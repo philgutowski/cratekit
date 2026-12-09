@@ -1,0 +1,102 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [
+      {
+        "detail": "apply, skip",
+        "key": "gate.sync.pair.rekordbox",
+        "remedy": "answer-decision",
+        "status": "open",
+        "title": "sync.pair.rekordbox"
+      }
+    ],
+    "summary": {
+      "created": "2026-01-01T00:00:00+00:00",
+      "gate": {
+        "answer": "crate run decide run-fixture-pair sync.pair.rekordbox <option>",
+        "continue": "crate --run run-fixture-pair sync pair",
+        "cut": null,
+        "digest": "digest-fixture-1",
+        "explicit": true,
+        "kind": "open",
+        "name": "sync.pair.rekordbox",
+        "options": [
+          "apply",
+          "skip"
+        ],
+        "pins": {},
+        "prompt": "Write these additions, removals and order to the rekordbox playlists, and queue these tracks for acquisition?",
+        "screen_missing": null,
+        "shown": {
+          "calls to continue": {
+            "calls": 500,
+            "calls_per_hour": null
+          },
+          "count": 3,
+          "digest": "digest-fixture-1",
+          "items": [
+            {
+              "action": "add",
+              "artist": "Artist t3",
+              "content_id": "3",
+              "pair": "acc-sunset",
+              "remote_id": "t3",
+              "side": "rekordbox",
+              "title": "Title t3"
+            },
+            {
+              "action": "remove",
+              "artist": "Artist t2",
+              "content_id": "2",
+              "pair": "acc-sunset",
+              "remote_id": "t2",
+              "side": "account",
+              "title": "Title t2"
+            },
+            {
+              "action": "acquire",
+              "artist": "Artist t-missing",
+              "pair": "acc-sunset",
+              "remote_id": "t-missing",
+              "side": "library",
+              "title": "Title t-missing"
+            }
+          ],
+          "pair acc-sunset": "'Sunset Warmup' on the account with 'My Sunset' (rekordbox-playlist-fixture) in rekordbox; order follows the account's",
+          "pairs": 1,
+          "pairs to sync": [
+            {
+              "account": "Sunset Warmup",
+              "account_adds": 0,
+              "account_removes": 1,
+              "acquire": 1,
+              "on_hold": 0,
+              "pair": "acc-sunset",
+              "rekordbox": "My Sunset",
+              "rekordbox_adds": 1,
+              "rekordbox_removes": 0,
+              "writes": true
+            }
+          ],
+          "pairs waiting": 1,
+          "provider calls": "the plan took 0; the command that writes is expected to make about 11, 3 to check the lists and 8 to write; one command may make 500"
+        },
+        "writes_database": true
+      },
+      "open_gate": "sync.pair.rekordbox",
+      "run_id": "run-fixture-pair",
+      "verb": "sync.pair"
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "ok",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "run.show",
+  "warnings": []
+}

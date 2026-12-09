@@ -235,7 +235,7 @@ public struct GateSummary: Equatable, Sendable {
         func sum(_ key: String) -> Int {
             changing.reduce(0) { $0 + Int($1[key]?.numberValue ?? 0) }
         }
-        let place = rekordbox ? "rekordbox" : "the account"
+        let place = rekordbox ? "in rekordbox" : "on the account"
         let (added, removed) = rekordbox ? (sum("rekordbox_adds"), sum("rekordbox_removes"))
             : (sum("account_adds"), sum("account_removes"))
         var parts: [String] = []
@@ -246,9 +246,10 @@ public struct GateSummary: Equatable, Sendable {
         let pairsSaid = changing.count == 1 ? "1 playlist pair" : "\(changing.count) playlist pairs"
         var headline: [String]
         if parts.isEmpty {
-            headline = ["No track changes in \(place); approving records \(pairsSaid) as synced on this side."]
+            headline = ["No track changes \(place); approving records \(pairsSaid) as synced on this side."]
         } else {
-            headline = ["\(pairsSaid) change in \(place): " + parts.joined(separator: ", ") + "."]
+            headline = ["\(pairsSaid) \(changing.count == 1 ? "changes" : "change") \(place): "
+                + parts.joined(separator: ", ") + "."]
         }
         let held = sum("on_hold")
         if rekordbox, held > 0 {

@@ -1,0 +1,96 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [
+      {
+        "detail": "rekordbox is closed and no backup is running",
+        "key": "sync.land.preflight",
+        "remedy": null,
+        "status": "ok",
+        "title": "preflight"
+      },
+      {
+        "detail": "the outbound hearts write is not this verb's and was not run: sync.favorites queued nothing, since no export is handed to the pass",
+        "key": "sync.land.sync",
+        "remedy": null,
+        "status": "info",
+        "title": "sync"
+      },
+      {
+        "detail": "sync all queued nothing new under run id-fixture-1",
+        "key": "sync.land.sync",
+        "remedy": null,
+        "status": "info",
+        "title": "sync"
+      },
+      {
+        "detail": "2 pair(s) wait at sync.pair.rekordbox under run run-pairs, nothing answered; the crate-sync skill's pair step answers it, or Approve it in the menu bar app's approval window; held for your choice and not queued: Peak twin (2); left for the next sync: acc-d: its account playlist's window read lags its unpaged read",
+        "key": "sync.land.pair",
+        "remedy": null,
+        "status": "info",
+        "title": "pair"
+      }
+    ],
+    "summary": {
+      "commands": [
+        [
+          "crate",
+          "sync",
+          "all"
+        ],
+        [
+          "crate",
+          "sync",
+          "pair"
+        ]
+      ],
+      "download_refused": [],
+      "pairs": {
+        "calls": {
+          "calls": 600,
+          "calls_per_hour": null
+        },
+        "gate": "sync.pair.rekordbox",
+        "left_out": [
+          "acc-d: its account playlist's window read lags its unpaged read"
+        ],
+        "message": "2 pair(s) wait at sync.pair.rekordbox under run run-pairs, nothing answered; the crate-sync skill's pair step answers it, or Approve it in the menu bar app's approval window",
+        "on_hold": [
+          {
+            "count": 2,
+            "pair": "Peak twin"
+          }
+        ],
+        "reason": null,
+        "run": "run-pairs",
+        "state": "waiting",
+        "waiting": 2
+      },
+      "pass_run": "id-fixture-1",
+      "replaced": [],
+      "steps": [
+        "preflight",
+        "sync",
+        "pair"
+      ],
+      "stopped_at": "sync",
+      "sync_run": "id-fixture-1"
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "no_op",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "sync.land",
+  "warnings": [
+    {
+      "code": "sync-source-not-queued",
+      "message": "sync: favorites: this verb decides what to write from a rekordbox collection export, and none was named, so it has no work to queue"
+    }
+  ]
+}

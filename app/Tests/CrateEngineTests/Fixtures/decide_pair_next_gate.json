@@ -1,0 +1,107 @@
+{
+  "cause": {
+    "code": 10,
+    "detail": {
+      "explicit": true,
+      "gate": "sync.pair.account",
+      "options": [
+        "apply",
+        "skip"
+      ],
+      "prompt": "Write these additions, removals and order to the streaming account's playlists?",
+      "run_id": "run-fixture-pair",
+      "shown": {
+        "calls to continue": {
+          "calls": 500,
+          "calls_per_hour": null
+        },
+        "count": 3,
+        "digest": "digest-fixture-1",
+        "items": [
+          {
+            "action": "add",
+            "artist": "Artist t3",
+            "content_id": "3",
+            "pair": "acc-sunset",
+            "remote_id": "t3",
+            "side": "rekordbox",
+            "title": "Title t3"
+          },
+          {
+            "action": "remove",
+            "artist": "Artist t2",
+            "content_id": "2",
+            "pair": "acc-sunset",
+            "remote_id": "t2",
+            "side": "account",
+            "title": "Title t2"
+          },
+          {
+            "action": "acquire",
+            "artist": "Artist t-missing",
+            "pair": "acc-sunset",
+            "remote_id": "t-missing",
+            "side": "library",
+            "title": "Title t-missing"
+          }
+        ],
+        "pair acc-sunset": "'Sunset Warmup' on the account with 'My Sunset' (rekordbox-playlist-fixture) in rekordbox; order follows the account's",
+        "pairs": 1,
+        "pairs to sync": [
+          {
+            "account": "Sunset Warmup",
+            "account_adds": 0,
+            "account_removes": 1,
+            "acquire": 1,
+            "on_hold": 0,
+            "pair": "acc-sunset",
+            "rekordbox": "My Sunset",
+            "rekordbox_adds": 1,
+            "rekordbox_removes": 0,
+            "writes": true
+          }
+        ],
+        "pairs waiting": 1,
+        "provider calls": "the plan took 0; the command that writes is expected to make about 11, 3 to check the lists and 8 to write; one command may make 500"
+      }
+    },
+    "inner": null,
+    "message": "the gate 'sync.pair.account' needs a decision before this run continues",
+    "origin": [
+      "gates",
+      "cli"
+    ],
+    "reason": "decision-required",
+    "remediation": {
+      "doc": null,
+      "remedy": "answer-decision",
+      "steps": []
+    },
+    "retryable": true,
+    "scope": "run"
+  },
+  "data": {
+    "checks": [],
+    "summary": {}
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 10,
+  "outcome": "blocked",
+  "pending_human_action": null,
+  "resumable": true,
+  "run_id": "run-fixture-pair",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "sync.pair",
+  "warnings": [
+    {
+      "code": "decision-recorded",
+      "message": "sync.pair.rekordbox answered apply as app on run run-fixture-pair, then sync pair continued"
+    },
+    {
+      "code": "gate-sibling-run",
+      "message": "another run of sync.pair, id-fixture-1, answered sync.pair.account apply as a-person at 2026-01-01T00:00:00+00:00; a plan read after or during its write differs from the one it answered"
+    }
+  ]
+}

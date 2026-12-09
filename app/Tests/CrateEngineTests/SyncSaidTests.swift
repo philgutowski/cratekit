@@ -86,7 +86,8 @@ final class SyncSaidTests: XCTestCase {
     }
 
     func testEveryStepHasAPlainWord() {
-        XCTAssertEqual(SyncWords.steps.count, 12)
+        // sync_land.PAIRED_STEPS: the twelve, then the pair step (U1089).
+        XCTAssertEqual(SyncWords.steps.count, 13)
         for (_, word) in SyncWords.steps { Self.assertPlain(word) }
     }
 

@@ -1397,3 +1397,51 @@ def test_an_unreadable_spend_at_a_daytime_hour_says_no_false_time(plain, one_pas
 
     assert "noon to noon window" in record["line"], record["line"]
     assert "tonight" not in record["line"], record["line"]
+
+
+# U1089. The night plans the pairs and answers neither of their gates.
+
+
+def test_a_night_pass_at_the_landing_gate_names_the_pairs_waiting_beside_it(
+    machine, monkeypatch, tail
+):
+    from tests.test_sync_land_pairs import PAIR_RUN, Pairs, _waiting
+
+    _ready(machine, monkeypatch, "101")
+    pairs = Pairs(_waiting())
+    pairs.bind(monkeypatch, tail)
+    envelope = exited(drive(["sync", "night"]), ExitCode.PENDING_HUMAN)
+    record = _status()
+    # THE LANDING'S GATE IS UNCHANGED.
+    assert record["outcome"] == sync_night.WAITING_GATE and record["gate_run"] == "land-run"
+    assert (record["pairs_waiting"], record["pair_run"], record["pair_gate"]) == (
+        2, PAIR_RUN, "sync.pair.rekordbox")
+    assert record["pair_state"] == "waiting"
+    assert f"2 playlist pair(s) wait at sync.pair.rekordbox under run {PAIR_RUN}" in record["line"]
+    assert pairs.calls == [["sync", "pair"]]
+    words = [" ".join(argv) for argv in tail.calls]
+    assert not any("run decide" in w or "session ack" in w or "--actor" in w for w in words)
+    assert envelope["data"]["summary"]["night"] == record
+
+
+def test_a_night_with_nothing_new_and_pairs_waiting_names_the_run_to_answer(plain, monkeypatch):
+    waiting = {"state": "waiting", "waiting": 1, "run": "run-p", "gate": "sync.pair.rekordbox"}
+    stand_in = _standing(
+        monkeypatch, _ok({"checks": [], "summary": {"stopped_at": "sync", "pairs": waiting}}, "no_op")
+    )
+    code, envelope = drive(["sync", "night"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert (record["pairs_waiting"], record["pair_run"]) == (1, "run-p")
+    assert "1 playlist pair(s) wait at sync.pair.rekordbox under run run-p" in record["line"]
+    assert "run-p" in record["next"]
+    assert stand_in.calls == [["sync", "land", "--pairs"]]
+
+
+def test_a_night_whose_pass_planned_no_pairs_keeps_the_fields_empty(plain, one_pass):
+    drive(["sync", "night"])
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert (record["pairs_waiting"], record["pair_run"], record["pair_gate"]) == (None, None, None)
+    assert record["next"] is None and "playlist pair" not in record["line"]

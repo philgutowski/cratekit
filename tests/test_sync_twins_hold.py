@@ -477,3 +477,31 @@ def test_a_track_dated_at_the_very_mark_is_held():
     assert pair_cli.held_for_choice(held, "t1", {"t1": "2026-11-05T12:00:00+02:00"})
     assert not pair_cli.held_for_choice(held, "t1", {"t1": "2026-11-05T10:00:01+00:00"})
     assert pair_cli.held_for_choice(held, "t1", {"t1": "2026-11-05T09:59:59+00:00"})
+
+
+# U1089. A sync's pair step keeps the holds held and names them.
+
+
+def test_a_syncs_pair_step_queues_no_held_track_and_names_the_hold_and_its_count(world, cfg):
+    from cratekit.cli import sync_pair_step
+
+    _backfilled(world)
+    # Backfilled, the twin is the same list: no gate, and the hold is named and counted.
+    code, same_envelope = drive(["sync", "pair"])
+    same = sync_pair_step.read(code, same_envelope)
+    assert same["state"] == sync_pair_step.PAIRS_SAME, same_envelope
+    assert same["on_hold"] == [{"pair": PHIL, "count": 3}]
+    assert f"{PHIL_NAME}: 3" in same["message"]
+    # An owned track added on the account: the plan writes it, still queueing none held.
+    world.playlist(PHIL, PHIL_NAME, ["t3", "t20", "t1", "t21", "t22", "t4"])
+    code, envelope = drive(["sync", "pair"])
+    assert code == int(ExitCode.DECISION_REQUIRED), envelope
+    waiting = sync_pair_step.read(code, envelope)
+    assert waiting["state"] == sync_pair_step.PAIRS_WAITING and waiting["waiting"] == 1
+    ((held,),) = [waiting["on_hold"]]
+    assert held["count"] == 3 and held["pair"], waiting
+    (row,) = envelope["cause"]["detail"]["shown"]["pairs to sync"]
+    assert row["acquire"] == 0 and row["on_hold"] == 3 and row["rekordbox_adds"] == 1
+    applied = exited(sync_pair())
+    assert applied["data"]["totals"]["queued_jobs"] == []
+    assert _holding(cfg) == THREE

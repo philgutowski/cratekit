@@ -28,7 +28,15 @@ from typing import Any
 from cratekit.cli import gates, tail
 from cratekit.core import jobs
 from cratekit.core.exit_codes import ExitCode
-from cratekit.sync.pair_model import ACCOUNT_GATE, INTAKE_HANDLER, PAIR_SOURCE, REKORDBOX_GATE
+from cratekit.sync.pair_model import (
+    ACCOUNT_GATE,
+    INTAKE_HANDLER,
+    LEFT_OUT,
+    ON_HOLD,
+    ON_HOLD_ACTION,
+    PAIR_SOURCE,
+    REKORDBOX_GATE,
+)
 from cratekit.sync.pair_screen import CALLS_FACT, LEFT_OUT_FACT, PAIRS_FACT, WAITING_FACT
 
 #: The pass's step, after the landing's, in ``sync_land.PAIRED_STEPS``.
@@ -53,7 +61,8 @@ PAIR_ARGV = ("sync", "pair")
 GATES = (REKORDBOX_GATE, ACCOUNT_GATE)
 #: The warnings of a plan with nothing to write, whose message the step keeps.
 _SAID = ("sync-pair-same", "sync-pair-nothing")
-_LEFT_OUT = "sync-pair-left-out"
+_LEFT_OUT = LEFT_OUT
+_ON_HOLD = ON_HOLD
 #: The backup acknowledgment's refusal, which the night never mints.
 _ACK = "backup-acknowledgment-missing"
 
@@ -132,13 +141,16 @@ def read(code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
         if code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
             warned = [w for w in envelope.get("warnings") or () if isinstance(w, dict)]
             said = [str(w.get("message")) for w in warned if w.get("code") in _SAID]
-            # The pairs left for the next sync are said in the verb's own warning.
+            # The pairs left for the next sync, and the holds by name, are said in
+            # the verb's own warnings; the holds are counted off its items.
             left = [str(w.get("message")) for w in warned if w.get("code") == _LEFT_OUT]
+            holds = [str(w.get("message")) for w in warned if w.get("code") == _ON_HOLD]
             return _record(
                 PAIRS_SAME,
                 0,
                 left_out=left,
-                message=said[0] if said else "no pair has anything to write",
+                on_hold=_holds_of(envelope.get("data")),
+                message="; ".join([said[0] if said else "no pair has anything to write", *holds]),
             )
         return _record(
             PAIRS_UNPLANNED,
@@ -183,6 +195,17 @@ def read(code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
         reason=reason,
         message=f"the pairs were not planned, {reason}: {cause.get('message') or ''}".rstrip(": "),
     )
+
+
+def _holds_of(data: Any) -> list[dict[str, Any]]:
+    """Each pair holding tracks for the author's choice and its count, off a plan's items."""
+    items = data.get("items") if isinstance(data, dict) else None
+    counted: dict[str, int] = {}
+    for item in items if isinstance(items, list) else ():
+        if isinstance(item, dict) and item.get("side") == "library" and item.get("action") == ON_HOLD_ACTION:
+            key = str(item.get("pair") or "")
+            counted[key] = counted.get(key, 0) + 1
+    return [{"pair": key, "count": count} for key, count in counted.items()]
 
 
 def _record(state: str, waiting: int | None, **more: Any) -> dict[str, Any]:

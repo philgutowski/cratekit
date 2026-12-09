@@ -1,0 +1,287 @@
+"""U1089: ``crate sync land --pairs`` plans every marked pair last and answers neither gate.
+
+The machine, account and tail stand ins are ``tests/test_sync_land.py``'s;
+``sync pair`` stands in here by its answer, since its own suites drive it
+(``tests/test_sync_pair_waiting.py`` reads the real refusal into the same
+summary). A fresh pass also takes the downloads ``sync pair`` queued (U227's
+way), driven on the real queue.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from cratekit.cli import gates, registry, sync_land, sync_pair_step
+from cratekit.core import config, jobs
+from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import cli as intake_cli
+from cratekit.label import catalogue
+from cratekit.sync import pair_cli
+from tests._sync_builders import exited
+from tests.acquire_fakes import Landing
+from tests.cli_drive import drive
+from tests.test_sync_all import _playlist, _tracks, bind_playlists
+from tests.test_sync_land import (
+    _account,
+    _backup_missing,
+    _gate,
+    _nothing_new,
+    _ok,
+    _ready,
+    _refused,
+    _summary,
+)
+from tests.test_sync_land import machine as machine  # noqa: PLC0414
+from tests.test_sync_land import tail as tail  # noqa: PLC0414
+
+PAIR_RUN = "run-pairs"
+
+#: What a plan of two pairs shows at its first gate, one holding two tracks.
+SHOWN = {
+    "pairs to sync": [
+        {"pair": "acc-a", "account": "Warmup", "rekordbox": "Warmup twin", "rekordbox_adds": 1,
+         "rekordbox_removes": 0, "account_adds": 0, "account_removes": 0, "acquire": 1,
+         "on_hold": 0, "writes": True},
+        {"pair": "acc-b", "account": "Peak", "rekordbox": "Peak twin", "rekordbox_adds": 0,
+         "rekordbox_removes": 0, "account_adds": 1, "account_removes": 0, "acquire": 0,
+         "on_hold": 2, "writes": True},
+        {"pair": "acc-c", "account": "Same", "rekordbox": "Same twin", "rekordbox_adds": 0,
+         "rekordbox_removes": 0, "account_adds": 0, "account_removes": 0, "acquire": 0,
+         "on_hold": 0, "writes": False},
+    ],
+    "pairs waiting": 2,
+    "left out": ["acc-d: its account playlist's window read lags its unpaged read"],
+    "calls to continue": {"calls": 600, "calls_per_hour": None},
+}
+
+
+class Pairs:
+    """``sync pair`` standing in by its answer, every command line it was given kept."""
+
+    def __init__(self, answer: tuple[int, dict[str, Any]]) -> None:
+        self.answer = answer
+        self.calls: list[list[str]] = []
+
+    def bind(self, monkeypatch, tail) -> None:
+        inner = tail.__call__
+
+        def routed(argv: list[str]) -> tuple[int, dict[str, Any]]:
+            if list(argv[-2:]) == ["sync", "pair"]:
+                self.calls.append(list(argv))
+                return self.answer
+            return inner(argv)
+
+        monkeypatch.setattr(type(tail), "__call__", lambda _self, argv: routed(argv))
+
+
+def _waiting(run_id: str = PAIR_RUN) -> tuple[int, dict[str, Any]]:
+    return _refused(_gate(run_id, pair_cli.REKORDBOX_GATE, shown=SHOWN), outcome="blocked")
+
+
+def _same() -> tuple[int, dict[str, Any]]:
+    code, envelope = _ok({"digest": "d", "items": [], "totals": {}}, "no_op")
+    envelope["warnings"] = [
+        {"code": pair_cli.SAME, "message": "every pair is already the same list on both sides"}
+    ]
+    return code, envelope
+
+
+@pytest.fixture
+def pairs(monkeypatch, tail) -> Pairs:
+    stand_in = Pairs(_waiting())
+    stand_in.bind(monkeypatch, tail)
+    return stand_in
+
+
+def _decided(tail) -> list[list[str]]:
+    return [argv for argv in tail.calls if "decide" in argv]
+
+
+def _pair_row(envelope: dict) -> dict:
+    cause = envelope.get("cause") or {}
+    data = (cause.get("detail") or {}).get("sync_land") or envelope["data"]
+    (row,) = [row for row in data["checks"] if row["key"] == "sync.land.pair"]
+    return row
+
+
+def test_a_pass_at_its_landing_gate_plans_the_pairs_beside_it_and_answers_neither(
+    machine, monkeypatch, tail, pairs
+):
+    _ready(machine, monkeypatch, "101")
+    envelope = exited(drive(["sync", "land", "--pairs"]), ExitCode.PENDING_HUMAN)
+    summary = _summary(envelope)
+    # THE LANDING'S GATE IS UNCHANGED, the pairs wait beside it.
+    assert summary["stopped_at"] == sync_land.LAND_GATE and summary["gate_run"] == "land-run"
+    assert envelope["pending_human_action"]["verify_verb"] == "intake.land"
+    found = summary["pairs"]
+    assert found["state"] == sync_pair_step.PAIRS_WAITING
+    assert (found["waiting"], found["run"], found["gate"]) == (2, PAIR_RUN, pair_cli.REKORDBOX_GATE)
+    assert found["on_hold"] == [{"pair": "Peak twin", "count": 2}]
+    assert found["left_out"] == SHOWN["left out"]
+    assert found["calls"] == {"calls": 600, "calls_per_hour": None}
+    assert pairs.calls == [["sync", "pair"]]
+    assert not _decided(tail), "the pass answered a gate"
+    row = _pair_row(envelope)
+    assert row["status"] == "info" and "Peak twin (2)" in row["detail"] and "acc-d" in row["detail"]
+    assert ["crate", "sync", "pair"] in summary["commands"]
+
+
+def test_a_pass_with_nothing_new_plans_the_pairs_and_ends_as_it_did(tmp_path, monkeypatch, tail):
+    _nothing_new(tmp_path, monkeypatch)
+    stand_in = Pairs(_waiting())
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    found = _summary(envelope)["pairs"]
+    assert found["state"] == sync_pair_step.PAIRS_WAITING and found["waiting"] == 2
+    assert stand_in.calls == [["sync", "pair"]]
+    assert not _decided(tail)
+
+
+def test_pairs_already_the_same_list_are_said_and_ask_nothing(tmp_path, monkeypatch, tail):
+    _nothing_new(tmp_path, monkeypatch)
+    stand_in = Pairs(_same())
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    found = _summary(envelope)["pairs"]
+    assert found["state"] == sync_pair_step.PAIRS_SAME and found["waiting"] == 0
+    assert found["run"] is None and "already the same list" in found["message"]
+    assert _pair_row(envelope)["status"] == "info"
+
+
+def test_without_pairs_the_pass_plans_none(machine, monkeypatch, tail, pairs):
+    _ready(machine, monkeypatch, "101")
+    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    assert "pairs" not in _summary(envelope)
+    assert pairs.calls == []
+
+
+def test_a_pass_stopped_at_the_acknowledgment_plans_no_pairs(machine, monkeypatch, tail, pairs):
+    _ready(machine, monkeypatch, "101")
+    tail.landing = _backup_missing
+    envelope = exited(drive(["sync", "land", "--pairs"]), ExitCode.PENDING_HUMAN)
+    assert _summary(envelope)["stopped_at"] == "backup-acknowledgment-missing"
+    assert "pairs" not in _summary(envelope)
+    assert pairs.calls == []
+
+
+def test_a_pair_step_refused_for_another_reason_is_a_warning_row_not_the_pass(
+    tmp_path, monkeypatch, tail
+):
+    from cratekit.core.cause import refuse
+
+    _nothing_new(tmp_path, monkeypatch)
+    cause = refuse("unavailable-transient", "the provider did not answer", origin=("test",)).cause
+    stand_in = Pairs(_refused(cause))
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    found = _summary(envelope)["pairs"]
+    assert found["state"] == sync_pair_step.PAIRS_UNPLANNED
+    assert found["reason"] == "unavailable-transient" and found["waiting"] is None
+    assert _pair_row(envelope)["status"] == "warn"
+
+
+def test_the_acknowledgment_missing_is_an_info_row(tmp_path, monkeypatch, tail):
+    _nothing_new(tmp_path, monkeypatch)
+    stand_in = Pairs(_backup_missing([]))
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK), envelope
+    found = _summary(envelope)["pairs"]
+    assert (found["state"], found["reason"]) == (
+        sync_pair_step.PAIRS_UNPLANNED, "backup-acknowledgment-missing")
+    assert _pair_row(envelope)["status"] == "info"
+
+
+# A pair run already waiting
+
+
+def _pair_run(*, answered: bool) -> str:
+    """A ``sync pair`` run waiting at its rekordbox gate, answered on the account side or not."""
+    entry = registry.entry("sync.pair")
+    state = gates.new_run(entry)
+    spec = {one.name: one for one in entry.gates}
+    state.open_gate = pair_cli.REKORDBOX_GATE
+    state.offers[pair_cli.REKORDBOX_GATE] = "digest-a"
+    state.offers[pair_cli.ACCOUNT_GATE] = "digest-a"
+    if answered:
+        gates.record(state, spec[pair_cli.ACCOUNT_GATE], "apply", actor="a-person")
+    gates.save(state)
+    return state.run_id
+
+
+def test_a_pair_run_waiting_unanswered_is_planned_again_in_place(tmp_path, monkeypatch, tail):
+    _nothing_new(tmp_path, monkeypatch)
+    waiting = _pair_run(answered=False)
+    stand_in = Pairs(_waiting(waiting))
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK), envelope
+    assert stand_in.calls == [["--run", waiting, "sync", "pair"]]
+    assert _summary(envelope)["pairs"]["run"] == waiting
+
+
+def test_a_pair_run_answered_in_part_is_left_and_named(tmp_path, monkeypatch, tail):
+    _nothing_new(tmp_path, monkeypatch)
+    answered = _pair_run(answered=True)
+    stand_in = Pairs(_waiting())
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK), envelope
+    assert stand_in.calls == [], "a run answered in part was planned again"
+    found = _summary(envelope)["pairs"]
+    assert found["state"] == sync_pair_step.PAIRS_ANSWERED
+    assert (found["run"], found["gate"]) == (answered, pair_cli.REKORDBOX_GATE)
+    assert answered in _pair_row(envelope)["detail"]
+
+
+def test_an_unreadable_run_record_is_named_not_read_as_no_pair_run(tmp_path, monkeypatch, tail):
+    _nothing_new(tmp_path, monkeypatch)
+    gates.run_dir().mkdir(parents=True, exist_ok=True)
+    (gates.run_dir() / "run-torn.json").write_text("{not json", encoding="utf-8")
+    stand_in = Pairs(_waiting())
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK), envelope
+    found = _summary(envelope)["pairs"]
+    assert found["unreadable_runs"] == ["run-torn"]
+    assert "run-torn" in _pair_row(envelope)["detail"]
+
+
+# The downloads sync pair queued
+
+
+PAIRED = "pl-paired"
+
+
+def _pair_job(monkeypatch, cfg: config.Config, *ids: str) -> jobs.Job:
+    """The job ``sync pair`` queues for a paired playlist's missing tracks, under no run."""
+    bind_playlists(monkeypatch, (_playlist(PAIRED, "Paired Set"), _tracks(*ids)))
+    listing = intake_cli.list_playlist_readable(catalogue.resolve(cfg), PAIRED)
+    with jobs.open_store() as store:
+        return intake_cli.queue_playlist(
+            store, cfg, handler_key=pair_cli.INTAKE_HANDLER, reference=PAIRED,
+            tracks={one: dict(listing.tracks[one]) for one in ids},
+            source_id=pair_cli.PAIR_SOURCE, name="Paired Set",
+        )
+
+
+def test_a_fresh_pass_takes_the_download_sync_pair_queued_and_lands_it(machine, monkeypatch, tail):
+    cfg, script = machine
+    script.landings["301"] = Landing()
+    queued = _pair_job(monkeypatch, cfg, "301")
+    _account(monkeypatch, script, "101")
+    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    summary = _summary(envelope)
+    with jobs.open_store() as store:
+        taken = jobs.get(store, queued.job_id)
+    assert taken.payload["run_id"] == summary["pass_run"]
+    assert taken.state is jobs.JobState.SUCCEEDED, "the pass did not drive the pair's job"
+    assert summary["pair_downloads_taken"] == [queued.job_id]
+    assert "mirror_downloads_taken" not in summary
+    assert queued.job_id not in (summary.get("left_open") or [])
+    assert ("intake", "land") in tail.verbs()
