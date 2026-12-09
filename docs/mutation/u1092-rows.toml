@@ -122,14 +122,12 @@ new = '''    return verdict'''
 
 [[rows]]
 id = "G2_other_code"
-description = "assert_rehearsed: a matching rehearsal of other write code stands for today's"
+description = "rehearsal_verdict: a matching rehearsal of other write code stands for today's"
 file = "src/cratekit/intake/land_cli.py"
 surface = "user"
 tests = ["tests/test_rehearsal_rule.py"]
-old = '''        if verdict.get("fingerprint") == requirement.fingerprint:
-            return verdict'''
-new = '''        if True:
-            return verdict'''
+old = '''        and found.get("fingerprint") != requirement.fingerprint'''
+new = '''        and False'''
 
 [[rows]]
 id = "G3_live_mark"
