@@ -80,8 +80,13 @@
           ],
           "left in staging": 0,
           "paths stored": "under the mounted path",
+          "plan writes": {
+            "adds": 1,
+            "changes": 0
+          },
           "playlist": "2026-09-29_favourites under INBOX (row 1)",
           "reads and writes": "/fixture/library/db/master.db",
+          "rehearsal requirement": "a rehearsal is required (1 add(s), 0 change(s)): intake land has no recorded live apply that followed an equal rehearsal",
           "rehearsal_verdict": {
             "at": null,
             "fields": [],

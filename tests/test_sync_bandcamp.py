@@ -185,7 +185,7 @@ def test_a_labels_new_release_and_its_owned_one_reach_the_gate_named_for_the_lab
     (landed,) = chain.landing.landed
     assert landed == ["intake", "land", str(folder), "--name", name, "--label-from-tags"]
     # THE REHEARSAL IS THE LANDING'S OWN ARGUMENTS, so the gate names it.
-    assert chain.landing.rehearsed == [[*landed, "--rehearse"]]
+    assert chain.landing.rehearsed == [[*landed, "--rehearse", "--if-required"]]
     summary = _summary(envelope)
     assert summary["landing_name"] == name
     assert summary["staged"] == sorted(PULS_FILES)
@@ -423,6 +423,18 @@ def test_the_same_batch_again_takes_the_staged_files_on_and_fetches_nothing_twic
     assert landed[-3:] == ["--name", "2026-11-01 Bandcamp PULS", "--label-from-tags"]
 
 
+def test_a_skipped_rehearsal_is_said_skipped_never_rehearsed(signed_in, account, puls, chain):
+    """A plan that only adds skips its rehearsal, and the pass says so (U1092)."""
+    reason = "adds only, not rehearsed: 1 add(s), 0 change(s)"
+    chain.landing.rehearsal = _ok(
+        {"digest": "d1", "items": [], "totals": {"rehearsal": {"verdict": "skipped", "reason": reason}}}
+    )
+    envelope = exited(run("--seller", "PULS", "--batch", BATCH), ExitCode.PENDING_HUMAN)
+    assert _summary(envelope)["rehearsal"]["verdict"] == "skipped"
+    said = envelope["pending_human_action"]["summary"]
+    assert "its rehearsal skipped as adds only" in said and "named and rehearsed" not in said
+
+
 def test_a_failed_rehearsal_plans_no_live_landing(signed_in, account, puls, chain):
     chain.landing.rehearsal = _rehearsal_refused(
         "decision-stale", "the rehearsal's plan differs from the live plan",
@@ -435,7 +447,7 @@ def test_a_failed_rehearsal_plans_no_live_landing(signed_in, account, puls, chai
     assert _summary(envelope)["rehearsal"]["verdict"] == "failed"
     steps = envelope["pending_human_action"]["steps"]
     assert f"then run the step again: crate {shlex.join(rehearsed)}" in steps
-    assert f"then plan the landing: crate {shlex.join(rehearsed[:-1])}" in steps
+    assert f"then plan the landing: crate {shlex.join(rehearsed[:-2])}" in steps
 
 
 def test_a_rehearsal_that_needs_the_acknowledgment_names_the_rehearsal_then_the_landing(
@@ -451,7 +463,7 @@ def test_a_rehearsal_that_needs_the_acknowledgment_names_the_rehearsal_then_the_
     (rehearsed,) = chain.landing.rehearsed
     steps = envelope["pending_human_action"]["steps"]
     assert f"then rehearse the landing again: crate {shlex.join(rehearsed)}" in steps
-    assert f"then plan the landing: crate {shlex.join(rehearsed[:-1])}" in steps
+    assert f"then plan the landing: crate {shlex.join(rehearsed[:-2])}" in steps
     assert any("Analyze Tracks" in step for step in steps)
 
 

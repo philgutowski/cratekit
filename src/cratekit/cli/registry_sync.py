@@ -41,7 +41,8 @@ SYNC_VERBS: tuple[Entry, ...] = (
         summary=(
             "take a sync pass to its landing in one verb: the pass, its intake "
             "jobs, the missing list, the download and the tail, then the landing "
-            "rehearsed on a disposable copy, stopping at the landing's gate"
+            "rehearsed on a disposable copy when the rehearsal rule requires it, "
+            "stopping at the landing's gate"
         ),
         module="cratekit.cli.sync_land", builder="build", handler_key="sync.land",
         feature_rows=(25,),
@@ -107,8 +108,8 @@ SYNC_VERBS: tuple[Entry, ...] = (
         name="sync.bandcamp",
         summary=(
             "take new Bandcamp purchases to their landing in one verb: the plan, the "
-            "fetch tagged by label, the tail and a rehearsal, stopping at the "
-            "landing's gate"
+            "fetch tagged by label, the tail and a rehearsal when the rehearsal rule "
+            "requires one, stopping at the landing's gate"
         ),
         module="cratekit.cli.sync_bandcamp", builder="build", handler_key="sync.bandcamp",
         feature_rows=(6,),

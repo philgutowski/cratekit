@@ -20,7 +20,7 @@ import pytest
 
 from cratekit.cli import output
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import drift
+from cratekit.intake import drift, rehearsal_rule
 from tests import test_intake_land_dyn_native as dyn_suite
 from tests import test_intake_land_native as land
 from tests import test_intake_land_vox_native as vox_suite
@@ -88,6 +88,7 @@ LANDINGS: dict[str, tuple[Callable[..., list[str]], str]] = {
     "run_show_landing_paths": (paths, "differs-in-paths"),
     "run_show_landing_writes": (writes, "differs-in-writes"),
     "run_show_landing_none": (none, "none"),
+    "run_show_landing_skipped": (none, "skipped"),
     "run_show_landing_tags": (tagged, "equal"),
 }
 
@@ -96,7 +97,11 @@ def landing_shown(name: str, staged, tmp_path) -> dict[str, Any]:
     """``run show`` on the landing ``name`` names, waiting at its gate."""
     cfg, silence = staged
     prepare, verdict = LANDINGS[name]
-    asked = land._asked(prepare(cfg, silence, tmp_path))
+    with pytest.MonkeyPatch.context() as patch:
+        if verdict == "none":
+            # NEVER REHEARSED NOR PROVEN, so the rule requires one (U1092).
+            patch.setattr(rehearsal_rule, "last_proven", lambda _verb: None)
+        asked = land._asked(prepare(cfg, silence, tmp_path))
     code, document = drive(["run", "show", asked["run_id"]])
     assert code == int(ExitCode.OK), document
     assert output.envelope_problems(document) == [], document
