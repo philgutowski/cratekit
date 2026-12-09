@@ -1,0 +1,29 @@
+name = "u1086"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_date_anchored_again"
+description = "backup_fixed: the date rule anchored to a bare value again, the base's rule, so a date in a sentence passes through"
+file = "tests/test_app_backup_fixtures.py"
+surface = "maintainer"
+tests = ["tests/test_app_backup_fixtures.py"]
+old = '''_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")'''
+new = '''_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")'''
+
+[[rows]]
+id = "M2_date_without_boundaries"
+description = "backup_fixed: the date rule without its word boundaries, so it rewrites the held instants' and stamps' own dates"
+file = "tests/test_app_backup_fixtures.py"
+surface = "maintainer"
+tests = ["tests/test_app_backup_fixtures.py"]
+old = '''_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")'''
+new = '''_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")'''
+
+[[rows]]
+id = "M3_date_not_held"
+description = "backup_fixed: no date held at all, bare or in a sentence"
+file = "tests/test_app_backup_fixtures.py"
+surface = "maintainer"
+tests = ["tests/test_app_backup_fixtures.py"]
+old = '''            item = _DATE.sub(HELD_DATE, item)'''
+new = '''            item = item'''
