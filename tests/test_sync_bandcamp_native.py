@@ -95,6 +95,7 @@ def chain(monkeypatch) -> Tail:
     return stand_in
 
 
+@pytest.mark.rehearsal_unproven
 def test_one_new_puls_release_and_one_owned_land_one_batch_filed_under_its_label(
     native_library, account, chain
 ):

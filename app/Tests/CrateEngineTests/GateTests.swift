@@ -9,7 +9,7 @@ final class GateTests: XCTestCase {
     /// Every `run show` fixture the gate view reads.
     static let screens = [
         "run_show_landing_equal", "run_show_landing_paths", "run_show_landing_writes",
-        "run_show_landing_none", "run_show_other_verb", "run_show_cut", "run_show_missing",
+        "run_show_landing_none", "run_show_landing_skipped", "run_show_other_verb", "run_show_cut", "run_show_missing",
     ]
 
     private func result(_ name: String) throws -> VerbResult {
@@ -107,6 +107,7 @@ final class GateTests: XCTestCase {
             ("run_show_landing_paths", .differsInPaths, true),
             ("run_show_landing_writes", .differsInWrites, false),
             ("run_show_landing_none", .noRehearsal, false),
+            ("run_show_landing_skipped", .skipped, true),
         ]
         for (name, verdict, applies) in expected {
             let read = try screen(name)
@@ -142,6 +143,8 @@ final class GateTests: XCTestCase {
         XCTAssertNil(read.unavailable("abort"))
         XCTAssertFalse(RehearsalVerdict(word: "differs-somehow").appMayApply)
         XCTAssertEqual(RehearsalVerdict(word: "none"), .noRehearsal)
+        XCTAssertEqual(RehearsalVerdict(word: "skipped"), .skipped)
+        XCTAssertTrue(RehearsalVerdict.skipped.appMayApply)
     }
 
     func testApplyOnAWritesLandingIsRefusedAndSendsNothing() async throws {

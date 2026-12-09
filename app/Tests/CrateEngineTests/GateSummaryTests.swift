@@ -81,6 +81,7 @@ final class GateSummaryTests: XCTestCase {
         for (name, applies) in [
             ("run_show_landing_equal", true), ("run_show_landing_paths", true),
             ("run_show_landing_writes", false), ("run_show_landing_none", false),
+            ("run_show_landing_skipped", true),
         ] {
             let shown = try screen(name)
             XCTAssertEqual(shown.offeredOptions, applies ? ["abort", "apply"] : ["abort"], name)

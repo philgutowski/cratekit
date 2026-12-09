@@ -23,7 +23,14 @@ from tests import test_intake_land_account_playlists_native as accounts
 from tests.cli_drive import drive
 from tests.test_intake_land_account_playlists_native import PASS, RUN, _inbox, _stage
 from tests.test_intake_land_account_playlists_native import pinned_day as pinned_day
-from tests.test_intake_land_native import _answered, _members, _music, _query, _two_acts
+from tests.test_intake_land_native import (
+    _answered,
+    _members,
+    _music,
+    _query,
+    _rehearse,
+    _two_acts,
+)
 from tests.test_intake_land_native import _platform_seams as _platform_seams
 from tests.test_intake_land_native import _release_process_locks as _release_process_locks
 from tests.test_intake_land_native import acknowledged as acknowledged
@@ -112,6 +119,8 @@ def _land(pass_name: str = PASS) -> list[str]:
 
 
 def _landed() -> tuple[dict, dict]:
+    # A MONTH MADE AMONG THE MONTHS RENUMBERS THEM, a change, so rehearsed first (U1092).
+    _rehearse(_land())
     code, acted, refused = _two_acts(_land())
     assert code == int(ExitCode.OK), acted
     return acted, refused

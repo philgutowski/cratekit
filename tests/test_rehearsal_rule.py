@@ -1,0 +1,526 @@
+"""A write is rehearsed on a copy only when it can touch what the library holds, or is large or new (U1092).
+
+The rule (:mod:`cratekit.core.rehearsal_rule`), the native landing's
+classification of its own plan, the gate that refuses an apply the rule
+requires a rehearsal for, ``--rehearse --if-required``, and the guarded
+writer's adds only mark, the backstop for a wrong classification. The landings
+run on the disposable native database; every other test reads each verb as
+proven by today's code, so the ones here that read the real record are marked
+``rehearsal_unproven``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from cratekit.core import config, rb_writer
+from cratekit.core.config_validate import validate
+from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import land_cli, land_native, landing, native, rehearsal, rehearsal_rule
+from tests import test_intake_land_native as land
+from tests.cli_drive import drive
+from tests.test_intake_land_native import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_intake_land_native import _release_process_locks as _release_process_locks
+from tests.test_intake_land_native import acknowledged as acknowledged  # noqa: PLC0414
+from tests.test_intake_land_native import library as library  # noqa: PLC0414
+from tests.test_intake_land_native import machine as machine  # noqa: PLC0414
+from tests.test_intake_land_native import native_library as native_library  # noqa: PLC0414
+from tests.test_intake_land_native import silence as silence  # noqa: PLC0414
+
+VERB = land_cli.REHEARSAL_VERB
+REQUIRED = land_native.REHEARSAL_REQUIRED
+
+
+@pytest.fixture
+def cfg(native_library, silence) -> config.Config:
+    """The native library with One.flac staged."""
+    cfg, _root = native_library
+    land._stage(cfg, silence, "One.flac")
+    return cfg
+
+
+def _cfg(threshold: int = 300):
+    return SimpleNamespace(gates=SimpleNamespace(rehearsal_threshold=threshold))
+
+
+def _proven(monkeypatch, fingerprint: str | None = None) -> str:
+    """The verb read as proven under ``fingerprint``, today's by default; answers it."""
+    now = rehearsal_rule.fingerprint(land_cli.WRITE_SOURCES)
+    said = now if fingerprint is None else fingerprint
+    monkeypatch.setattr(
+        rehearsal_rule, "last_proven",
+        lambda verb: {"verb": verb, "fingerprint": said, "rehearsal_run": "r1"},
+    )
+    return now
+
+
+def _database(cfg: config.Config) -> str:
+    return hashlib.sha256(Path(cfg.library.db_path).read_bytes()).hexdigest()
+
+
+def _shown(verb: list[str]) -> dict:
+    return land._shown(verb)
+
+
+def _applied(verb: list[str]) -> tuple[int, dict]:
+    _refused, run_id = land._answered(verb)
+    return drive(["--run", run_id, *verb])
+
+
+# The rule
+
+
+def test_an_adds_only_plan_under_the_threshold_of_a_proven_verb_is_skipped(monkeypatch):
+    _proven(monkeypatch)
+    needed = rehearsal_rule.rehearsal_required(
+        rehearsal_rule.Classified(adds=4, changes=0), VERB, cfg=_cfg(),
+        sources=land_cli.WRITE_SOURCES,
+    )
+    assert not needed.required and needed.reasons == ()
+    assert needed.sentence() == "adds only, not rehearsed: 4 add(s), 0 change(s)"
+
+
+def test_one_change_requires_a_rehearsal_and_says_so(monkeypatch):
+    _proven(monkeypatch)
+    needed = rehearsal_rule.rehearsal_required(
+        rehearsal_rule.Classified(adds=4, changes=1, changed=("x",)), VERB, cfg=_cfg(),
+        sources=land_cli.WRITE_SOURCES,
+    )
+    assert needed.required
+    assert needed.reasons == ("the plan holds 1 change(s) to what the library already holds",)
+
+
+@pytest.mark.parametrize(("adds", "required"), [(300, False), (301, True)])
+def test_three_hundred_items_skip_and_three_hundred_and_one_are_rehearsed(monkeypatch, adds, required):
+    _proven(monkeypatch)
+    needed = rehearsal_rule.rehearsal_required(
+        rehearsal_rule.Classified(adds=adds, changes=0), VERB, cfg=_cfg(),
+        sources=land_cli.WRITE_SOURCES,
+    )
+    assert needed.required is required
+    if required:
+        assert needed.reasons == (
+            "the plan holds 301 items, more than gates.rehearsal_threshold, 300",
+        )
+
+
+def test_the_threshold_is_the_setting_s(monkeypatch):
+    _proven(monkeypatch)
+    needed = rehearsal_rule.rehearsal_required(
+        rehearsal_rule.Classified(adds=2, changes=0), VERB, cfg=_cfg(1),
+        sources=land_cli.WRITE_SOURCES,
+    )
+    assert needed.required and "more than gates.rehearsal_threshold, 1" in needed.reasons[0]
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_verb_with_no_proven_apply_requires_a_rehearsal():
+    needed = rehearsal_rule.rehearsal_required(
+        rehearsal_rule.Classified(adds=1, changes=0), VERB, cfg=_cfg(),
+        sources=land_cli.WRITE_SOURCES,
+    )
+    assert needed.reasons == (f"{VERB} has no recorded live apply that followed an equal rehearsal",)
+
+
+def test_write_code_changed_since_its_last_equal_rehearsal_requires_one(monkeypatch):
+    _proven(monkeypatch, fingerprint="an older write")
+    needed = rehearsal_rule.rehearsal_required(
+        rehearsal_rule.Classified(adds=1, changes=0), VERB, cfg=_cfg(),
+        sources=land_cli.WRITE_SOURCES,
+    )
+    assert needed.required
+    assert needed.reasons[0].startswith(f"the code that writes for {VERB} has changed")
+
+
+def test_the_fingerprint_reads_every_file_under_a_named_folder(tmp_path, monkeypatch):
+    root = tmp_path / "pkg"
+    (root / "core" / "deep").mkdir(parents=True)
+    (root / "__init__.py").write_text("")
+    (root / "core" / "rb_positions.py").write_text("order = 'by position'\n")
+    (root / "core" / "deep" / "more.py").write_text("x = 1\n")
+    monkeypatch.setattr(rehearsal_rule, "cratekit", SimpleNamespace(__file__=str(root / "__init__.py")))
+    before = rehearsal_rule.fingerprint(("core",))
+    assert before == rehearsal_rule.fingerprint(("core",))
+    (root / "core" / "rb_positions.py").write_text("order = 'by membership id'\n")
+    moved = rehearsal_rule.fingerprint(("core",))
+    assert moved != before
+    (root / "core" / "deep" / "more.py").write_text("x = 2\n")
+    assert rehearsal_rule.fingerprint(("core",)) != moved
+    assert rehearsal_rule.fingerprint(("absent",)) != rehearsal_rule.fingerprint(("other",))
+
+
+def test_every_module_a_landing_s_write_runs_is_under_a_fingerprinted_folder():
+    """The review's trace of a landing's apply, each module it ran held to the list (U1092)."""
+    root = Path(rehearsal_rule.__file__).resolve().parents[1]
+    traced = (
+        "core/rb_positions.py", "core/rb_removal.py", "core/rb_dates.py", "core/rb_probes.py",
+        "core/rb_copies.py", "core/rb_call_time.py", "core/rb_writer.py", "core/rb_adds_only.py",
+        "write/vox_tag.py", "write/trees.py", "intake/ingest.py", "core/convergence.py",
+        "intake/native.py", "intake/land_cli.py", "favorites/placement.py", "sync/twins.py",
+    )
+    for one in traced:
+        assert (root / one).is_file(), one
+        assert one.split("/", 1)[0] in land_cli.WRITE_SOURCES, one
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_proven_record_round_trips_and_an_unreadable_one_proves_nothing():
+    assert rehearsal_rule.last_proven(VERB) is None
+    path = rehearsal_rule.record_proven(VERB, run_id="run", rehearsal_run="r", fingerprint="f")
+    body = rehearsal_rule.last_proven(VERB)
+    assert body is not None and body["fingerprint"] == "f" and body["rehearsal_run"] == "r"
+    # Never a rehearsal record: those are read by their own glob.
+    assert path.parent.parent == rehearsal.local_root()
+    assert rehearsal.latest(verb=VERB, key={}) is None
+    path.write_text("{not json")
+    assert rehearsal_rule.last_proven(VERB) is None
+    path.write_text(json.dumps({"verb": "another verb", "fingerprint": "f"}))
+    assert rehearsal_rule.last_proven(VERB) is None
+
+
+def test_the_threshold_setting_defaults_to_three_hundred_and_refuses_nonsense():
+    assert config.GatesConfig().rehearsal_threshold == 300
+    for bad in (-1, True, "300", 100_001):
+        problems = validate({"gates": {"rehearsal_threshold": bad}})
+        assert any("gates.rehearsal_threshold" in one for one in problems), (bad, problems)
+
+
+# The native landing's classification
+
+
+def _row(action: str, target: Path, content_id: str | None = None):
+    return SimpleNamespace(action=action, target=target, content_id=content_id)
+
+
+def _plan(*rows, favorites=None):
+    return SimpleNamespace(rows=rows, favorites=favorites)
+
+
+def _hearts(items=(), *, pink="9", colour=(), owned=(), present=(), creates=()):
+    return SimpleNamespace(
+        items=items, owned=owned, pink=pink, colour=colour, skipped="", present=present,
+        creates=creates,
+    )
+
+
+def test_new_rows_and_a_held_row_joining_a_playlist_are_adds(tmp_path):
+    found = land_native.classify(
+        _plan(
+            _row(native.ADD, tmp_path / "new.flac"),
+            _row(native.PRESENT, tmp_path / "held.flac", "7"),
+            _row(native.UNSUPPORTED, tmp_path / "odd.xyz"),
+        )
+    )
+    assert (found.adds, found.changes, found.adds_only) == (2, 0, True)
+
+
+def test_an_occupied_target_is_neither_since_the_move_refuses_it(tmp_path):
+    occupied = tmp_path / "there.flac"
+    occupied.write_bytes(b"x")
+    found = land_native.classify(_plan(_row(native.ADD, occupied)))
+    assert (found.adds, found.changes) == (0, 0)
+
+
+def test_pink_on_a_row_already_held_and_on_an_owned_heart_are_changes(tmp_path):
+    held = tmp_path / "held.flac"
+    hearts = _hearts(
+        items=(SimpleNamespace(target=held),), colour=("42",), owned=(SimpleNamespace(),)
+    )
+    found = land_native.classify(_plan(_row(native.PRESENT, held, "7"), favorites=hearts))
+    assert found.changes == 2 and found.adds == 2
+    assert found.changed == (
+        "the row 7 already held takes the Pink colour", "the owned row 42 takes the Pink colour",
+    )
+    unpinked = land_native.classify(
+        _plan(_row(native.PRESENT, held, "7"), favorites=_hearts(items=hearts.items, pink=""))
+    )
+    assert unpinked.adds_only
+
+
+def test_a_month_made_among_the_months_there_is_a_change(tmp_path):
+    new = tmp_path / "new.flac"
+    hearts = _hearts(
+        items=(SimpleNamespace(target=new),), pink="", present=("2026-11",), creates=("2026-12",)
+    )
+    found = land_native.classify(_plan(_row(native.ADD, new), favorites=hearts))
+    assert found.changes == 1 and "'2026-12' is made among the months" in found.changed[0]
+    first = land_native.classify(
+        _plan(_row(native.ADD, new), favorites=_hearts(items=hearts.items, pink="", creates=("2026-12",)))
+    )
+    assert first.adds_only
+
+
+# The gate
+
+
+def test_an_adds_only_landing_goes_straight_to_its_gate_and_lands_unrehearsed(cfg):
+    shown = _shown(land._land())
+    assert shown["plan writes"] == {"adds": 1, "changes": 0}
+    assert shown["rehearsal requirement"] == "adds only, not rehearsed: 1 add(s), 0 change(s)"
+    verdict = shown["rehearsal_verdict"]
+    assert verdict["verdict"] == "skipped" and verdict["rehearsal_run"] is None
+    assert verdict["reason"] == shown["rehearsal requirement"]
+    code, acted = _applied(land._land())
+    assert code == int(ExitCode.OK), acted
+    assert [row[1].rsplit(" - ", 1)[-1] for row in land._landed_rows(cfg)] == ["One"]
+    assert not rehearsal.local_root().exists() or not any(rehearsal.local_root().glob("*.json"))
+
+
+def test_the_run_record_keeps_the_skipped_verdict_and_its_reason(cfg):
+    asked = land._asked(land._land())
+    code, document = drive(["run", "show", asked["run_id"]])
+    assert code == int(ExitCode.OK), document
+    verdict = document["data"]["summary"]["gate"]["shown"]["rehearsal_verdict"]
+    assert verdict["verdict"] == "skipped"
+    assert verdict["reason"].startswith("adds only, not rehearsed")
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_first_apply_is_refused_unrehearsed_then_lands_rehearsed_and_proves_the_verb(cfg, silence):
+    staged, database = land._staged_names(cfg), _database(cfg)
+    code, refused = _applied(land._land())
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == REQUIRED
+    assert refused["cause"]["detail"]["rehearsal_verdict"]["verdict"] == "none"
+    assert "no recorded live apply" in refused["cause"]["message"]
+    assert land._staged_names(cfg) == staged and _database(cfg) == database
+    assert land._landed_rows(cfg) == []
+    assert rehearsal_rule.last_proven(VERB) is None
+
+    rehearsed = land._rehearse(land._land())
+    code, acted = _applied(land._land())
+    assert code == int(ExitCode.OK), acted
+    proven = rehearsal_rule.last_proven(VERB)
+    assert proven is not None
+    assert proven["fingerprint"] == rehearsal_rule.fingerprint(land_cli.WRITE_SOURCES)
+    assert proven["rehearsal_run"] == rehearsed["run_id"]
+
+    # The next landing that only adds, a batch of its own, goes straight to its gate.
+    land._stage(cfg, silence, "Two.flac")
+    again = ["intake", "land", "--name", "2026-12-09 next"]
+    assert _shown(again)["rehearsal_verdict"]["verdict"] == "skipped"
+
+
+def test_write_code_changed_since_the_proof_refuses_an_unrehearsed_apply(cfg, monkeypatch):
+    _proven(monkeypatch, fingerprint="an older write")
+    code, refused = _applied(land._land())
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == REQUIRED
+    assert "has changed since its last equal rehearsal" in refused["cause"]["message"]
+    assert land._landed_rows(cfg) == []
+
+
+def test_a_plan_over_the_threshold_is_refused_unrehearsed(cfg, monkeypatch):
+    monkeypatch.setattr(rehearsal_rule, "threshold", lambda _cfg: 0)
+    shown = _shown(land._land())
+    assert shown["rehearsal_verdict"]["verdict"] == "none"
+    assert "more than gates.rehearsal_threshold, 0" in shown["rehearsal requirement"]
+    code, refused = _applied(land._land())
+    assert code == int(ExitCode.REFUSED_BY_POLICY) and refused["cause"]["reason"] == REQUIRED
+    assert land._landed_rows(cfg) == []
+
+
+def test_a_plan_with_a_change_is_refused_unrehearsed_and_lands_rehearsed(cfg, monkeypatch):
+    real = land_native.classify
+
+    def with_a_change(rows):
+        found = real(rows)
+        return rehearsal_rule.Classified(found.adds, 1, ("an existing row's field rewritten",))
+
+    monkeypatch.setattr(land_native, "classify", with_a_change)
+    shown = _shown(land._land())
+    assert shown["plan writes"] == {"adds": 1, "changes": 1}
+    code, refused = _applied(land._land())
+    assert code == int(ExitCode.REFUSED_BY_POLICY) and refused["cause"]["reason"] == REQUIRED
+    assert refused["cause"]["detail"]["rehearsal_requirement"]["changed"] == [
+        "an existing row's field rewritten"
+    ]
+    assert land._landed_rows(cfg) == []
+    land._rehearse(land._land())
+    code, acted = _applied(land._land())
+    assert code == int(ExitCode.OK), acted
+    assert len(land._landed_rows(cfg)) == 1
+
+
+# --rehearse --if-required
+
+
+def test_if_required_on_an_adds_only_plan_copies_nothing_and_says_skipped(cfg):
+    database = _database(cfg)
+    code, answered = drive([*land._land(), "--rehearse", "--if-required"])
+    assert code == int(ExitCode.OK), answered
+    said = answered["data"]["totals"]["rehearsal"]
+    assert said["verdict"] == "skipped" and said["required"] is False
+    assert said["reason"].startswith("adds only, not rehearsed")
+    assert (said["adds"], said["changes"]) == (1, 0)
+    assert answered["data"]["digest"] == _shown(land._land())["digest"]
+    assert _database(cfg) == database and land._landed_rows(cfg) == []
+    assert not rehearsal.local_root().exists() or not any(rehearsal.local_root().glob("*.json"))
+
+
+@pytest.mark.rehearsal_unproven
+def test_if_required_rehearses_a_plan_the_rule_requires_one_for(cfg):
+    code, answered = drive([*land._land(), "--rehearse", "--if-required"])
+    assert code == int(ExitCode.OK), answered
+    facts = answered["data"]["totals"]["rehearsal"]
+    assert facts["area removed"] is True and facts["integrity"] == "ok"
+    assert _shown(land._land())["rehearsal_verdict"]["verdict"] == "equal"
+
+
+def test_if_required_without_rehearse_is_refused(cfg):
+    code, refused = drive([*land._land(), "--if-required"])
+    assert code != int(ExitCode.OK), refused
+    assert "--if-required" in refused["cause"]["message"]
+    assert land._landed_rows(cfg) == []
+
+
+# The guarded writer's backstop
+
+
+def test_an_adds_only_landing_whose_commit_renames_a_playlist_there_is_rolled_back(
+    cfg, native_library, monkeypatch
+):
+    """A wrong classification never reaches the library: the writer refuses, its cause named."""
+    _cfg_, root_id = native_library
+    real = landing.apply_native
+
+    def renaming(planned, *, cfg, db, rows, declared):
+        db.get_playlist(ID=root_id).Name = "INBOX renamed"
+        return real(planned, cfg=cfg, db=db, rows=rows, declared=declared)
+
+    monkeypatch.setattr(landing, "apply_native", renaming)
+    before = land._query(cfg, "SELECT Name FROM djmdPlaylist WHERE ID = ?", root_id)
+    code, refused = _applied(land._land())
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    message = json.dumps(refused["cause"])
+    assert rb_writer.ADDS_ONLY_VIOLATED in message
+    assert "rewrites ['Name'] on a row of 'djmdPlaylist' that existed before this run" in message
+    assert land._query(cfg, "SELECT Name FROM djmdPlaylist WHERE ID = ?", root_id) == before
+    assert land._query(cfg, "SELECT COUNT(*) FROM djmdContent WHERE Title LIKE '%One%'") == [(0,)]
+
+
+def test_the_mark_is_held_only_for_its_body_and_admits_real_adds(native_library):
+    cfg, root_id = native_library
+    db = rb_writer.open_db(Path(cfg.library.db_path), require_closed=True, cfg=cfg)
+    try:
+        with rb_writer.adds_only(db) as mark:
+            assert rb_writer.marked_adds_only(db) is mark
+            made = db.create_playlist("U1092 made", parent=db.get_playlist(ID=root_id))
+            made.Name = "U1092 made and named"
+            rb_writer.commit_guarded(db)
+        assert rb_writer.marked_adds_only(db) is None
+        with rb_writer.adds_only(db, False) as none:
+            assert none is None and rb_writer.marked_adds_only(db) is None
+    finally:
+        rb_writer.close_db(db)
+    assert land._query(cfg, "SELECT COUNT(*) FROM djmdPlaylist WHERE Name = ?", "U1092 made and named") == [(1,)]
+
+
+class _Row:
+    def __init__(self, table: str) -> None:
+        self.__table__ = SimpleNamespace(name=table)
+
+
+def test_the_violations_name_every_way_a_commit_is_not_adds_only():
+    made, kept, gone, marked, touched = (_Row(t) for t in ("a", "b", "c", "d", "e"))
+    bookkeeping = frozenset({"updated_at", "usn"})
+    objects = [
+        (made, "modify", frozenset({"Title"})),
+        (_Row("f"), "create", frozenset({"Title"})),
+        (kept, "modify", frozenset({"Name", "usn"})),
+        (gone, "delete", frozenset()),
+        (marked, "modify", frozenset({rb_writer.SOFT_DELETE_COLUMN})),
+        (touched, "modify", bookkeeping),
+    ]
+    found = rb_writer.adds_only_violations(
+        objects, [id(made)], admitted=[("remove", ["djmdSongPlaylist"]), ("delete", [])]
+    )
+    assert found == [
+        "asks to remove rows in ['djmdSongPlaylist'], which an adds only write never does",
+        "rewrites ['Name'] on a row of 'b' that existed before this run",
+        "deletes a row of 'c' that existed before this run",
+        "sets the soft delete marker of a row of 'd' that existed before this run",
+    ]
+    assert rb_writer.adds_only_violations([(made, "delete", frozenset())], [id(made)]) == []
+
+
+def test_a_direct_update_of_a_row_there_under_the_mark_is_refused_and_rolled_back(native_library):
+    """A statement run straight through the session is kept by the mark, never passed (U1092)."""
+    from sqlalchemy import text
+
+    cfg, root_id = native_library
+    before = land._query(cfg, "SELECT Name FROM djmdPlaylist WHERE ID = ?", root_id)
+    db = rb_writer.open_db(Path(cfg.library.db_path), require_closed=True, cfg=cfg)
+    try:
+        with rb_writer.adds_only(db):
+            db.session.execute(
+                text("UPDATE djmdPlaylist SET Name = 'INBOX renamed' WHERE ID = :id"), {"id": root_id}
+            )
+            with pytest.raises(rb_writer.RekordboxUnavailable) as refused:
+                rb_writer.commit_guarded(db)
+    finally:
+        rb_writer.close_db(db)
+    assert refused.value.cause.reason == rb_writer.ADDS_ONLY_VIOLATED
+    assert "runs a statement that writes directly" in refused.value.cause.message
+    assert land._query(cfg, "SELECT Name FROM djmdPlaylist WHERE ID = ?", root_id) == before
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_rehearsal_of_other_write_code_does_not_stand_for_this_code(cfg):
+    """An upgrade between the rehearsal and the apply rehearses again (U1092)."""
+    land._rehearse(land._land())
+    (record,) = rehearsal.local_root().glob("*.json")
+    body = json.loads(record.read_text())
+    body["fingerprint"] = "older write code"
+    record.write_text(json.dumps(body))
+    shown = _shown(land._land())
+    verdict = shown["rehearsal_verdict"]
+    assert verdict["verdict"] == "differs-in-writes", verdict
+    assert verdict["lines"][-2:] == [
+        '- write code = "older write code"',
+        f'+ write code = "{rehearsal_rule.fingerprint(land_cli.WRITE_SOURCES)}"',
+    ]
+    code, refused = _applied(land._land())
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == REQUIRED
+    assert "in write code" in refused["cause"]["message"]
+    assert land._landed_rows(cfg) == [] and rehearsal_rule.last_proven(VERB) is None
+
+
+def test_the_rehearsal_s_copy_is_marked_adds_only_too(cfg, native_library, monkeypatch):
+    """A plan read as adds only that changes what is there fails on the copy first (U1092)."""
+    _cfg_, root_id = native_library
+    real = landing.apply_native
+
+    def renaming(planned, *, cfg, db, rows, declared):
+        db.get_playlist(ID=root_id).Name = "INBOX renamed"
+        return real(planned, cfg=cfg, db=db, rows=rows, declared=declared)
+
+    monkeypatch.setattr(landing, "apply_native", renaming)
+    database = _database(cfg)
+    code, refused = drive([*land._land(), "--rehearse"])
+    assert code != int(ExitCode.OK), refused
+    assert rb_writer.ADDS_ONLY_VIOLATED in json.dumps(refused["cause"])
+    assert _database(cfg) == database
+
+
+def test_an_app_answer_over_an_adds_only_landing_lands_with_no_rehearsal(cfg):
+    """The app applies over skipped, as the engine lets it (U1092)."""
+    from cratekit.core import session
+
+    refused = land._asked(land._land())
+    assert refused["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "skipped"
+    digest = refused["cause"]["detail"]["shown"]["digest"]
+    code, decided = drive([
+        "run", "decide", refused["run_id"], land.GATE, "apply", "--actor", session.APP_ACTOR,
+        "--expect-digest", digest,
+    ])
+    assert code == int(ExitCode.OK), decided
+    code, acted = drive(["--run", refused["run_id"], *land._land()])
+    assert code == int(ExitCode.OK), acted
+    assert len(land._landed_rows(cfg)) == 1

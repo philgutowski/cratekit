@@ -348,6 +348,27 @@ class ReportsConfig:
     open_gate_stale_days: int = DEFAULT_OPEN_GATE_STALE_DAYS
 
 
+#: U1092. The most items a plan that only adds may hold and still go straight
+#: to its gate unrehearsed, decided by Phillip on 2026-12-09.
+DEFAULT_REHEARSAL_THRESHOLD = 300
+
+#: A ceiling rather than a policy, so a typo cannot excuse every plan.
+MAX_REHEARSAL_THRESHOLD = 100_000
+
+REHEARSAL_THRESHOLD_KEY = "gates.rehearsal_threshold"
+
+
+@dataclass(frozen=True, slots=True)
+class GatesConfig:
+    """How the gated database writes are rehearsed (U1092).
+
+    ``rehearsal_threshold``: a plan holding more items than this is rehearsed
+    on a disposable copy even when it only adds.
+    """
+
+    rehearsal_threshold: int = DEFAULT_REHEARSAL_THRESHOLD
+
+
 #: How old a hand made collection export may be before the outbound verbs say
 #: so. A constant for the reason the intake ages give.
 DEFAULT_EXPORT_STALE_DAYS = 7
@@ -578,6 +599,7 @@ class Config:
     provider: ProviderConfig = field(default_factory=ProviderConfig)
     labels: LabelsConfig = field(default_factory=LabelsConfig)
     swipe: SwipeConfig = field(default_factory=SwipeConfig)
+    gates: GatesConfig = field(default_factory=GatesConfig)
 
     # Derived views.
 

@@ -80,12 +80,18 @@
           ],
           "left in staging": 0,
           "paths stored": "under the mounted path",
+          "plan writes": {
+            "adds": 1,
+            "changes": 0
+          },
           "playlist": "2026-09-29_favourites under INBOX (row 1)",
           "reads and writes": "/fixture/library/db/master.db",
           "rehearsal": "run id-fixture-2 at 2026-01-01T00:00:00+00:00: digest digest-fixture-1, equal to this plan's",
+          "rehearsal requirement": "adds only, not rehearsed: 1 add(s), 0 change(s)",
           "rehearsal_verdict": {
             "at": "2026-01-01T00:00:00+00:00",
             "fields": [],
+            "fingerprint": "digest-fixture-2",
             "lines": [],
             "more_lines": 0,
             "plan_digest": "digest-fixture-1",

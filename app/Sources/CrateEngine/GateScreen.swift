@@ -1,12 +1,14 @@
 import Foundation
 
-/// The landing's verdict on its rehearsal, as `land_native` names it (U964).
+/// The landing's verdict on its rehearsal, as `land_native` names it (U964),
+/// `skipped` when the plan only adds and the rule required none (U1092).
 /// A word this app does not know is kept, and allows no apply.
 public enum RehearsalVerdict: Equatable, Sendable {
     case equal
     case differsInPaths
     case differsInWrites
     case noRehearsal
+    case skipped
     case unrecognised(String)
 
     public init(word: String) {
@@ -15,6 +17,7 @@ public enum RehearsalVerdict: Equatable, Sendable {
         case "differs-in-paths": self = .differsInPaths
         case "differs-in-writes": self = .differsInWrites
         case "none": self = .noRehearsal
+        case "skipped": self = .skipped
         default: self = .unrecognised(word)
         }
     }
@@ -26,12 +29,13 @@ public enum RehearsalVerdict: Equatable, Sendable {
         case .differsInPaths: return "The rehearsal differs from this plan only in paths"
         case .differsInWrites: return "The rehearsal differs from this plan in what is written"
         case .noRehearsal: return "No rehearsal of this plan was kept"
+        case .skipped: return "This plan only adds, so no rehearsal was required"
         case .unrecognised(let word): return "The rehearsal's verdict is \(word), which this app does not know"
         }
     }
 
     /// `land_native.APP_MAY_APPLY`: the verdicts the engine lets the app apply over.
-    public var appMayApply: Bool { self == .equal || self == .differsInPaths }
+    public var appMayApply: Bool { self == .equal || self == .differsInPaths || self == .skipped }
 }
 
 /// One fact a gate showed, read generically: a scalar as a line, a list as a
