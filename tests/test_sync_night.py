@@ -1457,7 +1457,7 @@ def test_a_night_whose_pairs_alone_want_the_acknowledgment_is_nothing_new_and_sa
         int(ExitCode.PENDING_HUMAN),
         {"outcome": "pending", "warnings": [],
          "data": {"checks": [], "summary": {"stopped_at": "backup-acknowledgment-missing",
-                                            "pairs": pairs}}},
+                                            "ended_at": "sync", "pairs": pairs}}},
     )
     _standing(monkeypatch, answer)
     code, envelope = drive(["sync", "night"])
@@ -1466,3 +1466,20 @@ def test_a_night_whose_pairs_alone_want_the_acknowledgment_is_nothing_new_and_sa
     assert record["outcome"] == sync_night.NOTHING
     assert record["pair_state"] == "not-planned"
     assert "the playlist pairs were not planned" in record["line"]
+
+
+def test_a_night_whose_download_landed_nothing_and_whose_pairs_want_the_ack_is_nothing_new(
+    machine, monkeypatch, tail
+):
+    """Round two: a pass that named its list and landed nothing records no landing wait."""
+    from tests.test_sync_land_pairs import Pairs
+
+    _ready(machine, monkeypatch, "101", "102", lossy=("101", "102"))
+    Pairs(_backup_missing([])).bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "night"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    record = _status()
+    assert record["outcome"] == sync_night.NOTHING
+    assert "the pass ended at its download step" in record["line"]
+    assert "the playlist pairs were not planned" in record["line"]
+    assert "landing waits" not in record["line"]

@@ -882,6 +882,7 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
 
 def _pairs_acknowledged(ctx: Context, report: _Pass) -> Envelope:
     """The PENDING envelope a pass with nothing to land ends on when its pairs need the acknowledgment (U1089)."""
+    report.summary[sync_pair_step.ENDED_AT] = report.summary.get("stopped_at")
     report.summary["stopped_at"] = ACK_STOP
     pending = PendingHumanAction(
         kind="backup_ack",

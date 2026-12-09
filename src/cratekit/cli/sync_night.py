@@ -605,7 +605,8 @@ def _pairs_alone_unacknowledged(summary: Mapping[str, Any]) -> bool:
         summary.get("stopped_at") == tail.ACK_STOP
         and isinstance(pairs, Mapping)
         and sync_pair_step.needs_acknowledgment(pairs)
-        and not summary.get("land_name")
+        # The pass's own end, kept only when nothing landed before the pairs stopped it.
+        and bool(summary.get(sync_pair_step.ENDED_AT))
     )
 
 
@@ -897,7 +898,7 @@ def _ended(
             pending=pending, warnings=_with(warnings, trouble), child=summary,
         )
     if code == int(ExitCode.OK) and outcome in (str(Outcome.OK), str(Outcome.NO_OP)):
-        stopped = summary.get("stopped_at")
+        stopped = summary.get(sync_pair_step.ENDED_AT) or summary.get("stopped_at")
         line = f"{head}: nothing new to land (the pass ended at its {stopped} step); {spend}"
         pair_run = firing.fields.get("pair_run")
         then = (

@@ -738,7 +738,10 @@ def _settled(one: PairPlan, kept: Any) -> bool:
         # A short listing records the links alone.
         return True
     held = tuple(pair_merge.distinct(one.account_now))
-    if kept.account is None or tuple(kept.account) != held:
+    # The record keeps the listed order, unread tracks among it (R-1264), which
+    # the plan's own list leaves out and no merge reads, so they are set aside.
+    unread = {named.remote_id for named in one.unread}
+    if kept.account is None or tuple(x for x in kept.account if x not in unread) != held:
         return False
     rows = tuple((member.content_id, member.row_id) for member in kept.rekordbox or ())
     if kept.rekordbox is None or rows != tuple(tuple(row) for row in one.rekordbox_before):

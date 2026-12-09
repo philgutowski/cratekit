@@ -505,3 +505,13 @@ def test_a_syncs_pair_step_queues_no_held_track_and_names_the_hold_and_its_count
     applied = exited(sync_pair())
     assert applied["data"]["totals"]["queued_jobs"] == []
     assert _holding(cfg) == THREE
+
+
+def test_a_pair_holding_an_unread_track_is_quiet_once_synced(world, cfg):
+    """Round two: the record keeps an unread track the plan's list leaves out (R-1264)."""
+    from tests.test_sync_pair_unread import _backfilled as unread_backfilled
+
+    unread_backfilled(world, untitled="t20")
+    exited(sync_pair())
+    code, envelope = drive(["sync", "pair"])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope

@@ -196,3 +196,14 @@ def test_the_steps_own_spellings_are_the_pair_verbs():
     assert sync_pair_step.GATES == (pair_model.REKORDBOX_GATE, pair_model.ACCOUNT_GATE)
     assert sync_pair_step.INTAKE_HANDLER == pair_model.INTAKE_HANDLER
     assert sync_pair_step.PAIR_SOURCE == pair_model.PAIR_SOURCE
+
+
+def test_a_persons_own_pairing_run_is_never_taken_over_by_a_pass(world, cfg):
+    """Round two: the pass reuses a run of every pair alone, never a pairing of one playlist."""
+    w = world(account=("1", "2"), rekordbox=("2", "3"))
+    code, envelope = drive(w.args())
+    assert code == int(ExitCode.DECISION_REQUIRED), envelope
+    mine = envelope["run_id"]
+    found = sync_pair_step.plan_pairs(_chain())
+    assert found["run"] != mine
+    assert gates.waiting(gates.load(mine)) is not None, "the person's pairing stopped waiting"

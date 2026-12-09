@@ -39,6 +39,10 @@ FLAG = "--pairs"
 SUMMARY_KEY = "pairs"
 TAKEN_KEY = "pair_downloads_taken"
 
+#: The step a pass with nothing to land ended at, kept in its summary when its
+#: pairs then stop it at the acknowledgment, so a reader tells that stop from
+#: a landing's.
+ENDED_AT = "ended_at"
 #: ``summary["pairs"]["state"]``: a pair gate waits under ``run``; an earlier
 #: pair run waits answered in part; every pair is already the same list (or
 #: none is paired); the pairs were not planned, ``reason`` and ``message`` say why.
@@ -83,7 +87,9 @@ def open_pair_run() -> tuple[OpenRun | None, list[str]]:
         return None, [f"the run folder ({type(exc).__name__})"]
     found: list[tuple[Any, str, str, bool]] = []
     for path, state in ((path, _state_of(path, unreadable)) for path in paths):
-        waits = gates.waiting(state) if state is not None and state.verb == PAIR_VERB else None
+        # A run of every pair alone: a person's own pairing of one playlist is theirs.
+        ours = state is not None and state.verb == PAIR_VERB and tuple(state.argv or ()) == PAIR_ARGV
+        waits = gates.waiting(state) if ours else None
         if waits is not None and waits.gate in GATES:
             found.append(
                 (gates.idle_since(state, path), state.run_id, waits.gate, bool(state.decisions))
@@ -268,7 +274,7 @@ def _said(chain: tail.Chain, record: dict[str, Any], status: str, unreadable: li
 
 
 __all__ = [
-    "FLAG", "GATES", "PAIR", "PAIRS_ANSWERED", "PAIRS_SAME", "PAIRS_UNPLANNED", "PAIRS_WAITING",
+    "ENDED_AT", "FLAG", "GATES", "PAIR", "PAIRS_ANSWERED", "PAIRS_SAME", "PAIRS_UNPLANNED", "PAIRS_WAITING",
     "PAIR_ARGV", "PAIR_VERB", "SUMMARY_KEY", "TAKEN_KEY", "OpenRun", "needs_acknowledgment",
     "open_pair_run", "pair_download", "plan_pairs", "read",
 ]

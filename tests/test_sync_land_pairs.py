@@ -215,6 +215,7 @@ def _pair_run(*, answered: bool) -> str:
     state = gates.new_run(entry)
     spec = {one.name: one for one in entry.gates}
     state.open_gate = pair_cli.REKORDBOX_GATE
+    state.argv = ("sync", "pair")  # a run of every pair, as the pass plans one
     state.offers[pair_cli.REKORDBOX_GATE] = "digest-a"
     state.offers[pair_cli.ACCOUNT_GATE] = "digest-a"
     if answered:
@@ -294,3 +295,17 @@ def test_a_fresh_pass_takes_the_download_sync_pair_queued_and_lands_it(machine, 
     assert "mirror_downloads_taken" not in summary
     assert queued.job_id not in (summary.get("left_open") or [])
     assert ("intake", "land") in tail.verbs()
+
+
+def test_a_pass_whose_download_landed_nothing_stops_at_the_acknowledgment_keeping_its_end(
+    machine, monkeypatch, tail
+):
+    """Round two: the night reads it as nothing new, never as a landing waiting (U1089)."""
+    _ready(machine, monkeypatch, "101", "102", lossy=("101", "102"))
+    Pairs(_backup_missing([])).bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    summary = _summary(envelope)
+    assert code == int(ExitCode.PENDING_HUMAN), envelope
+    assert summary["stopped_at"] == "backup-acknowledgment-missing"
+    assert summary[sync_pair_step.ENDED_AT] and summary["land_name"]
+    assert ("intake", "land") not in tail.verbs()
