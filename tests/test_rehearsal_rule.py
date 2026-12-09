@@ -507,3 +507,20 @@ def test_the_rehearsal_s_copy_is_marked_adds_only_too(cfg, native_library, monke
     assert code != int(ExitCode.OK), refused
     assert rb_writer.ADDS_ONLY_VIOLATED in json.dumps(refused["cause"])
     assert _database(cfg) == database
+
+
+def test_an_app_answer_over_an_adds_only_landing_lands_with_no_rehearsal(cfg):
+    """The app applies over skipped, as the engine lets it (U1092)."""
+    from cratekit.core import session
+
+    refused = land._asked(land._land())
+    assert refused["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "skipped"
+    digest = refused["cause"]["detail"]["shown"]["digest"]
+    code, decided = drive([
+        "run", "decide", refused["run_id"], land.GATE, "apply", "--actor", session.APP_ACTOR,
+        "--expect-digest", digest,
+    ])
+    assert code == int(ExitCode.OK), decided
+    code, acted = drive(["--run", refused["run_id"], *land._land()])
+    assert code == int(ExitCode.OK), acted
+    assert len(land._landed_rows(cfg)) == 1

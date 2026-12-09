@@ -1,0 +1,11 @@
+name = "u1092-b"
+pass_kind = "light"
+
+[[rows]]
+id = "B1_app_skipped"
+description = "APP_MAY_APPLY: the app may not apply over skipped, measured again after its test (u1092's G8 zero)"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_intake_land_verdict.py"]
+old = '''frozenset({VERDICT_EQUAL, VERDICT_PATHS, VERDICT_SKIPPED})'''
+new = '''frozenset({VERDICT_EQUAL, VERDICT_PATHS})'''
