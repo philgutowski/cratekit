@@ -1030,6 +1030,29 @@ STATE_FILES: tuple[StateFile, ...] = (
         fork=ForkAnswer.LEFT_BEHIND,
         fork_why="A cache keyed on this drive's paths and mtimes, re-derived.",
     ),
+    # U1087's entries, beside the index cache.
+    _library(
+        "setbuild_pairings", "setbuild_pairings.json", SnapshotRole.SURVIVES_ROLLBACK,
+        "U1087: the pairing playlists setbuild --from-sets made on THIS library's account, by "
+        "anchor, with every track added and refused. SURVIVES rollback: the account does not "
+        "roll back, and a forgotten id makes the next run make the playlist twice.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="Remote ids on the first person's account; kept, a run edits theirs.",
+    ),
+    _library(
+        "setbuild_pairings_lock", "setbuild_pairings.lock", SnapshotRole.NEVER_RESTORED,
+        "Serializes the pairing record so two runs never both make one anchor's playlist. "
+        "NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
+    ),
+    _library(
+        "setbuild_page_cache", "setbuild_pages.json", SnapshotRole.NEVER_RESTORED,
+        "U1087: tracklist pages set79 and MixesDB answered in the last week, by address, so a "
+        "second run on one anchor asks the sites nothing. NEVER_RESTORED: re-fetched.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A cache of public pages, re-fetched.",
+    ),
     _library(
         "taxonomy_active", "taxonomy.toml", SnapshotRole.COUPLED,
         "S6: the active taxonomy, copied from the shipped template at setup, so a library is "

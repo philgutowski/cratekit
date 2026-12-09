@@ -763,6 +763,40 @@ def render_import_proof(envelope: Envelope) -> list[str]:
     return lines
 
 
+def render_pairings(envelope: Envelope) -> list[str]:
+    """``setbuild --from-sets``'s report (U1087): every set, then the ranking, or nothing.
+
+    Gated on the verb and the payload's own ``from_sets`` total, so a plain
+    ``setbuild`` prints exactly what it printed before.
+    """
+    if not envelope.schema.startswith("plan/") or envelope.verb != "setbuild":
+        return []
+    totals = envelope.data.get("totals")
+    if not isinstance(totals, Mapping) or totals.get("from_sets") is not True:
+        return []
+    lines = ["", f"Played around {totals['anchor']['track']}:"]
+    for one in totals.get("sets", ()):
+        lines.append(
+            f"  {one['dj']}, {one['title']} ({one['date'] or 'undated'}; {one['source']}, "
+            f"{one['identified_by']}; anchor at {one['position']})"
+        )
+        for near in one["near"]:
+            shown = near["track"] if near["identified"] else f"{near['track']} (unidentified)"
+            lines.append(f"    {near['offset']:+d}  {shown}")
+    for source in totals.get("sources", ()):
+        if source.get("failure"):
+            lines.append(f"  {source['source']} not read ({source['failure']}): {source['why']}")
+    lines.append("Ranked:")
+    for item in envelope.data.get("items", ()):
+        lines.append(
+            f"  {item['track']}: {item['sets']} set(s), nearest {item['nearest']}, "
+            f"{item['library']}, {item['playlist']}"
+        )
+    for left in totals.get("left_out", ()):
+        lines.append(f"  left out of the playlists: {left['track']} ({left['reason']})")
+    return lines
+
+
 def _review_item_line(item: Any) -> str:
     """One review item as a person should read it."""
     if not isinstance(item, Mapping):
@@ -810,6 +844,7 @@ def render(envelope: Envelope, *, drive: Sequence[str] | None = None) -> str:
     lines += render_job_list(envelope)
     lines += render_stale_cancel(envelope)
     lines += render_import_proof(envelope)
+    lines += render_pairings(envelope)
     lines += render_waiting_gate(envelope)
 
     for warning in envelope.warnings:

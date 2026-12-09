@@ -10,8 +10,35 @@ KEBAB_LITERALS = {
         'setbuild-anchor-not-indexed',
         'setbuild-anchor-outside-library',
         'setbuild-anchor-unknown',
+        'setbuild-from-sets-flag-unused',
         'setbuild-supplied-needs-unowned',
         'setbuild-unowned-key-missing',
+    ],
+    # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuilder/from_sets.py': [
+        'library-root-absent',
+        'setbuild-anchor-unknown',
+        'setbuild-from-sets',
+        'setbuild-no-sets',
+        'setbuild-pairings-folder-ambiguous',
+        'setbuild-pairings-taken',
+        'setbuild-source-unread',
+        'setbuild-sources-unread',
+    ],
+    # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuilder/pairing_record.py': [
+        'setbuild-pairings-unusable',
+        'utf-8',
+    ],
+    # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuilder/set79.py': [
+        'search-results',
+        'set-dj',
+        'track-sets',
+    ],
+    # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuilder/tracklists.py': [
+        'utf-8',
     ],
 }
 
@@ -23,7 +50,20 @@ LITERAL_HOLDERS = {
         'setbuild-anchor-not-indexed',
         'setbuild-anchor-outside-library',
         'setbuild-anchor-unknown',
+        'setbuild-from-sets-flag-unused',
         'setbuild-supplied-needs-unowned',
         'setbuild-unowned-key-missing',
+    ],
+    # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuilder/from_sets.py': [
+        'library-root-absent',
+        'setbuild-anchor-unknown',
+        'setbuild-no-sets',
+        'setbuild-pairings-folder-ambiguous',
+        'setbuild-sources-unread',
+    ],
+    # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuilder/pairing_record.py': [
+        'setbuild-pairings-unusable',
     ],
 }

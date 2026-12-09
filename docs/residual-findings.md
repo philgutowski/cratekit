@@ -4369,3 +4369,87 @@ sign in is needed.
 refusals in a row on different tracks, reads the next refusal as the
 session's, so an account that lost streaming stops the pass while one track
 the account may not stream is still declined.
+
+---
+
+## R-2570. a pairing playlist whose move into Pairings failed is never filed there, and the failure names nothing written
+
+**Found:** at the review of #1423, U1087, 2026-12-09.
+
+**The mechanism.** `from_sets.apply` moves a playlist into the `Pairings` folder only on the run that made it. If the move raises, the playlist is recorded and stays at the account root; a rerun reuses it and never moves it, and `crate organize` may then file it in `Mine`. The raise reaches the person as `internal-error`, naming nothing that was written, where `export set` says what a failed run wrote part way.
+
+**Measured cost.** Driven at the review through the fake account: the rerun placed only the related playlist. The provider refusing a move (`tidal_account.move_to_folder`) was not driven live.
+
+**Closes when:** a reused pairing playlist the record says was made by this verb and that no folder holds is moved on the next run, and a failure part way says what was written.
+
+---
+
+## R-2571. setbuild --from-sets fails all of MixesDB as a layout change when its search passes 200 hits, and asks for a retry that cannot help
+
+**Found:** at the review of #1423, U1087, 2026-12-09.
+
+**The mechanism.** `mixesdb.searched` reads at most four result pages of 50 and raises `LayoutChanged` past them, so the whole source is a `layout` failure; with set79 holding no set the verb refuses `setbuild-sources-unread` with a retry later remedy, which the same hit count never cures, and with set79 holding sets every MixesDB set is dropped behind a warning. A search whose every hit is a page with no Tracklist section fails the same way, as it did before the bound.
+
+**Measured cost.** Driven at the review with fixture answers through the verb. Whether a live anchor's full text search passes 200 hits is unmeasured, since no live page is fetched in the cloud.
+
+**Closes when:** the reader keeps the sets it read up to the bound and the report names what was cut, with its own failure word rather than `layout`.
+
+---
+
+## R-2572. setbuild --from-sets reads any refusal of the Extended Mix ask as no Extended Mix, and takes the original
+
+**Found:** at the review of #1423, U1087, 2026-12-09.
+
+**The mechanism.** `from_sets.matched` asks for a neighbour with no named version as the Extended Mix first and, when that row is unmatched, as the original. An unmatched row is any of `export set`'s refusals: no hit, several exact candidates, a full page, an ambiguous title, an unreadable row. So two exact Extended Mix tracks (an album and a compilation copy) make the playlist take the original.
+
+**Measured cost.** Driven at the review with two exact Extended Mix hits: the close playlist got the original, with nothing left out and no warning; the item's `asked_as` now says `original`. A live provider answer with duplicates was not driven, though `docs/cutover.md` records the same track on an album and a compilation.
+
+**Closes when:** the fallback runs only when the Extended Mix search found no exact candidate at all, and any other refusal is named on the gate.
+
+---
+
+## R-2573. setbuild --from-sets drops a set79 set it read but could not place the anchor in, without a word
+
+**Found:** at the review of #1423, U1087, 2026-12-09.
+
+**The mechanism.** set79's track page lists every set that played the anchor, so each of those sets played it. `pairings.found_in` keeps only a set whose tracklist names the anchor by `is_anchor`; a set crediting it differently ("R. Vale"), or whose tracklist block holds no rows, is dropped and set79 still reads as answered. A search link that does not read as `Artist - Title` gives no track page, and `setbuild-no-sets` then says neither source lists a set.
+
+**Measured cost.** Driven at the review on the fixture pages: each case drops the set with set79's failure empty, and the third refuses with a message that is false for that page. The live layout is assumed by design (U1087's record), so whether a live page produces it is unmeasured.
+
+**Closes when:** a set a track page lists and the reader cannot place the anchor in is named in the report, and the attended run that records the live pages settles the search link's shape.
+
+---
+
+## R-2574. doctor names setbuild among the verbs a missing provider credential stops, though only --from-sets needs it
+
+**Found:** at the review of #1423, U1087, 2026-12-09.
+
+**The mechanism.** A verb that writes must declare a doctor check (`tests/test_cli_contract.py` conformance 8), and checks are declared per verb, so `setbuild` declares `credential.provider` for `--from-sets` and doctor lists plain `setbuild` under that row.
+
+**Measured cost.** Driven at the review: under the full profile, `setbuild` is in the row's `verbs_requiring`. No run is stopped: doctor checks feed the report only.
+
+**Closes when:** a check can be declared for one mode of a verb, or doctor's wording says which mode needs it.
+
+---
+
+## R-2575. setbuild --from-sets identifies tracks by artist and title alone, so a remix is its original, and reads the anchor's artist by substring
+
+**Found:** at the review of #1423, U1087, 2026-12-09.
+
+**The mechanism.** `pairings.track_key` folds artist and title with the version dropped, as the brief's "merged by artist and title" says, so a remix anchor shares its original's record and playlists, and a remix and its original played near an anchor merge into one neighbour under the first version named. The folded key also joins `A` + `B C` and `A B` + `C`. `is_anchor` accepts an entry whose artist contains the anchor's or is contained in it, character by character, so `Vale` reads as `Rowan Vale`. One performance listed on both sources counts as two sets, and two anchors sharing a title make two playlists of the same name.
+
+**Measured cost.** Each driven at the review on hand built sets; none on live tracklists, so how often a live anchor meets one is unmeasured.
+
+**Closes when:** the merge keeps versions apart where a tracklist names two, the artist test compares whole names, a set listed on both sources is counted once, and a playlist name carries the artist when a title is shared.
+
+---
+
+## R-2576. setbuild --from-sets warns about a taken pairing playlist only from the mark record, not sync's cursor or an open job
+
+**Found:** at the review of #1423, U1087, 2026-12-09.
+
+**The mechanism.** `from_sets._taken_warnings` warns that tracks a rerun adds to a reused pairing playlist will not download only when `sync.playlists.taken_ids` holds the playlist. Sync also leaves a playlist out when its cursor records a succeeded job for it (`recorded`), or while a job is open (`in-flight`), and the gap between a job's success and its mark is the same shape.
+
+**Measured cost.** Driven at the review: a succeeded playlist job reconciled into the cursor, then a rerun adding one track; the gate showed `add 1` with no warning while `exclusion()` answered `recorded`. Whether that track is then lost, or reaches the library through `sync pair`'s twin hold, was not driven.
+
+**Closes when:** the warning reads every reason sync's `exclusion` would give for the playlist, or a rerun's additions are proven to download by another path. Ledger only: the write is made and named; what is unmeasured is whether a later pass downloads it.
