@@ -3678,3 +3678,31 @@ The skip is the pending units check with an empty register, as at sitting 121.
 **Decided by the session under Phillip's instruction of 2026-11-21**, each on its card: two throwaway tracks not in the library hearted on the streaming site for A260 (Jeff Buckley, Last Goodbye, a 192 kHz master; Floating Points, Key103, at 44.1 kHz), to be removed after their landing; a click of sixty seconds at 192 kHz made for the hand drop; five skips for A259, the answer with the least effect; the export stick for A260's export, one test playlist to be removed after; the configuration back to `lossless`, its value before the sitting, once hi res stopped every pass; the frozen download job cancelled and the pass continued rather than a new pass. **Asked of Phillip:** desktop control, and how the menu bar app is driven.
 
 **Left in place for the next sitting:** the pass's 33 settled tracks in download staging, which hold the night pass back until the pass is continued; the two hearts on the account; the configuration equal to its backup. Once U1085 lands, `crate sync land --pass-run 2026-12-08T12:07:22Z-24aa1cb72bc34011` on the checkout continues the pass to its landing, which serves A260, A261 and A258's reading together.
+
+## Sitting 124, 2026-12-09, driven by the crate-sync and rekordbox-visit skills, on the development checkout at `de15b442`
+
+From 16:54Z to 17:50Z on 2026-12-09, about 56 minutes, with three messages from Phillip against sitting 47's 25 and about three hours. The installed copy reads 0.20.0, which predates U1085 and R-2566, so every `crate` line ran from the development checkout's own `crate`; `tests/test_hi_res_tiers.py` and `tests/test_vendored_drive.py` ran first on this Mac, 139 passed. Sitting 123 left no record here. The night pass of 2026-12-08 refused with the library volume not mounted, so nothing waited from it.
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| Preflight | `crate job list --state running`, `crate doctor`, ListAgents | no job running, backups one day old, rekordbox closed; no other session driving the library | ok |
+| Today's pass | `crate sync land`, pass run `2026-12-09T16:57:00Z-fc11c68c0c9da317` | read one new playlist of 20 and the favourites at 385, then refused beside the 2026-12-08 pass's 30 staged tracks (R-1499), as its rule says | refused, rule |
+| The 2026-12-08 pass | `crate sync land --pass-run 2026-12-08T12:07:22Z-24aa1cb72bc34011`, the session's backup acknowledgment minted between | downloaded the rest, 176357803 and 176357807 declined `unavailable-permanent` after the confirming lookup, 308906099 not found, two lossy only refused; tail over 47 files; rehearsal `equal`, digest `66c7a96230b8646e` | landed 47 |
+| Today's pass, continued | `crate sync land --pass-run 2026-12-09T16:57:00Z-fc11c68c0c9da317` | 12 files, two lossy only refused (Calvin Harris, Satisfy; Dennis Ferrer, Son Of Raw); rehearsal `equal`, digest `cb4ee212c3a4fdae` | landed 12 |
+| Playlists | the two landings | Custom Playlists 2026 / Good opening vibes (9), Guts finest selections (22), lisa_12/7/26 (8), body stars (19); 20 favourites into All Favorites, Pink | written |
+| Visit, launch | rekordbox opened in the background, the Auto Analysis dialog read | High precision off, Analysis Mode Dynamic, BPM 78 to 155, KEY, Phrase and Vocal on, CUE(Manual) off; cancelled for the mode, nothing written in 30 s | cancelled |
+| Visit, Dynamic run | 18 `dyn` rows by Command clicks, Analyze Tracks through the row menu, every field the standard but Dynamic | 18 of 18 in 42 s | ok |
+| Visit, Normal run | Command A, then the 18 `dyn` rows taken out, 41 selected; Analysis Mode set to Normal by a held press and read back | 41 of 41 in 73 s; the last OK left Normal | ok |
+| Quit | the application menu | both processes gone in 10 s | ok |
+| Check | `crate analyze check` | exit 0, 59 analysed, 41 constant and 18 variable grids, key filled 59, 59 headless, vocal read on 59 | done |
+| Adopt | copy rehearsal to the gate, then live | both digests `1f53aeb1749dc135`; 59 heads written, 59 vocal levels, 44 gained `vox` | applied |
+| Clear | copy refreshed after the adopt, rehearsal to the gate, then live | both digests `b19c654a2ca250d0`; 59 left INBOX / Analyze, it holds 0 | applied |
+| Marks | `crate organize --only marks`, run `2026-12-09T17:45:44Z-3a20b1fe60c824f4` | lisa_12/7/26 marked; Good opening vibes, Guts finest selections and body stars held by tracks still missing | applied |
+| Filing | `crate organize --only file`, run `2026-12-09T17:46:37Z-be739d366489bc92` | lisa_12/7/26 moved to its year folder, 11 working playlists left at the root | applied |
+| Swipe tail | `crate swipe unlist`, `crate swipe unheart` | nothing to take off; nothing waiting | no op |
+
+**Read at the next pass, R-2566 and U1085:** the configuration reads `lossless`, so no hi res pass ran. At lossless, 176357803 was skipped, named and the pass reached its gate, which meets U1085's lossless clause. The hi res halves of both lines wait for a hi res pass (A260, #1405).
+
+**Left for an attended step with rekordbox closed:** `crate route resort` for the 44 rows that gained `vox` (`adopt-vox-to-file`), and `crate sync removed`, neither run so Phillip could play. The two throwaway hearts from sitting 122 (Jeff Buckley, Last Goodbye; Floating Points, Key103) landed in this batch; removing them is A260's step.
+
+**Genres by hand:** 6 files carried no genre and drew no vote (`tag-guess-no-votes`), and 4 ties were written as Breaks / D&B / Dubstep (`tag-guess-split`).
