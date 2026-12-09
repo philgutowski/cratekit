@@ -419,6 +419,8 @@ def test_a_gap_in_a_month_beside_a_root_source_is_counted_and_refused_unrehearse
     code, acted = drive(["--run", run_id, *_land()])
     assert code == int(ExitCode.REFUSED_BY_POLICY), acted
     assert acted["cause"]["reason"] == "rehearsal-required"
+    numbers = _query(cfg, "SELECT TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ?", month_id)
+    assert sorted(number for (number,) in numbers) == [2, 4]
     _landed()
     numbers = _query(cfg, "SELECT TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ?", month_id)
     assert sorted(number for (number,) in numbers) == [1, 2, 3]
