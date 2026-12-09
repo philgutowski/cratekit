@@ -1907,7 +1907,10 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   either side land on both, and a track the library lacks is queued once,
   however many pairs list it: a pair listing a track another pair's job
   holds names it awaiting. A track a landing brought in through any account playlist is the library's
-  and is added, never queued again. When one side added and the other removed between syncs, the later change
+  and is added, never queued again. A track a pair's own job queued joins
+  the pair at the next `sync pair` once any crate landing since brings it
+  in, found by its file's ISRC, so a job driven by hand with `intake land
+  --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
   wins; with either time unknown the track stays and is named.
 - A twin's missing tracks are held, not downloaded, until `sync release`
   names that twin.
