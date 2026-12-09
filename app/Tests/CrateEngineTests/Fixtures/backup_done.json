@@ -236,7 +236,7 @@
     },
     {
       "code": "backup-kind",
-      "message": "this backup was a full check: the files were compared with the whole remote in under a second, because no full check is on record; the database was snapshotted into a new dated folder. The next full check is due 2026-12-15; to run one now: crate backup run --check"
+      "message": "this backup was a full check: the files were compared with the whole remote in under a second, because no full check is on record; the database was snapshotted into a new dated folder. The next full check is due 2026-01-08; to run one now: crate backup run --check"
     }
   ]
 }

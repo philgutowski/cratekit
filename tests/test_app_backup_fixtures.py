@@ -17,6 +17,7 @@ import json
 import os
 import re
 import shutil
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -120,7 +121,11 @@ BACKUPS: dict[str, Callable[[Any, pytest.MonkeyPatch], dict[str, Any]]] = {
 #: Every value of a run that is its clock's: an instant, a dated stamp, a date.
 _INSTANT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?\+00:00")
 _STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{6}Z")
-_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+#: A calendar date anywhere in a string, a bare value or inside a sentence
+#: (U1086), read after the instants and stamps are held, whose own dates the
+#: boundaries leave alone.
+_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+HELD_DATE = "2026-01-08"
 _TOOK = re.compile(r"took \d+ seconds")
 
 
@@ -145,8 +150,7 @@ def backup_fixed(document: dict[str, Any], places: dict[Path, str]) -> dict[str,
             item = _INSTANT.sub(INSTANT, item)
             item = _STAMP.sub("2026-01-01T000000Z", item)
             item = _TOOK.sub("took 0 seconds", item)
-            if _DATE.match(item):
-                item = "2026-01-08"
+            item = _DATE.sub(HELD_DATE, item)
         return item
 
     return value(made)
@@ -162,6 +166,47 @@ def test_each_backup_fixture_is_what_the_verb_emits(name, cfg, rclone, places, m
     if os.environ.get("REGEN") == "1":
         (FIXTURES / f"{name}.json").write_text(text, encoding="utf-8")
     check(name, text, FIXTURES)
+
+
+def _pin_the_clock(patch: pytest.MonkeyPatch, moment: datetime) -> None:
+    """Every clock the backup verb and its facts read, read as ``moment``."""
+
+    class Pinned(datetime):
+        @classmethod
+        def now(cls, tz=None):  # type: ignore[override]
+            return moment if tz is None else moment.astimezone(tz)
+
+    for module in ("cratekit.modules.tools.backup", "cratekit.core.backup_facts", "cratekit.cli.jobs"):
+        patch.setattr(f"{module}.datetime", Pinned)
+
+
+@pytest.mark.parametrize("day", ["2026-03-02", "2026-03-09"])
+def test_backup_done_reads_the_same_on_any_day(day, cfg, rclone, places, monkeypatch, tmp_path):
+    """Two days a week apart give the committed text (U1086): the next full
+    check's date, in its own field and in the warning's sentence, is held."""
+    _pin_the_clock(monkeypatch, datetime.fromisoformat(f"{day}T12:00:00+00:00"))
+    document = backup_done(cfg, monkeypatch)
+    due = {row["portion"]: row.get("full_check_due") for row in document["data"]["ages"]}
+    assert due["files"] == f"{day[:8]}{int(day[8:]) + 7:02d}", due  # the pin reached the verb
+    assert any(due["files"] in w["message"] for w in document["warnings"]), document["warnings"]
+    check("backup_done", text_of(backup_fixed(document, places)), FIXTURES)
+
+
+def test_a_date_is_held_in_a_sentence_and_bare_but_not_inside_an_instant_or_stamp(places):
+    document = {
+        "run_id": "run-under-test",
+        "started": "",
+        "ended": "",
+        "bare": "2031-07-04",
+        "said": "The next full check is due 2031-07-04; to run one now",
+        "instant": "2031-07-04T05:06:07+00:00",
+        "stamp": "remote:database-snapshots/2031-07-04T050607Z/db/",
+    }
+    held = backup_fixed(document, places)
+    assert held["bare"] == HELD_DATE
+    assert held["said"] == f"The next full check is due {HELD_DATE}; to run one now"
+    assert held["instant"] == INSTANT
+    assert held["stamp"] == "remote:database-snapshots/2026-01-01T000000Z/db/"
 
 
 def test_the_apps_drive_call_is_the_one_the_queue_names(cfg):
