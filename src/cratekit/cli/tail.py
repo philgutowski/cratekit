@@ -47,7 +47,7 @@ STEPS: tuple[str, ...] = (TAG, GUESS, ANALYZE, RESTAMP, NAME, LAND)
 #: the ``intake land`` flag that asks for it.
 REHEARSE = "rehearse"
 REHEARSE_FLAG = "--rehearse"
-#: Beside :data:`REHEARSE_FLAG`, the rehearsal only when the rule requires one (U1090).
+#: Beside :data:`REHEARSE_FLAG`, the rehearsal only when the rule requires one (U1092).
 IF_REQUIRED_FLAG = "--if-required"
 
 #: The tail, in its order: each step's verb and the words that queue it over a
@@ -747,7 +747,7 @@ REHEARSAL_FAILED = "failed"
 #: The summary's verdict when no rehearsal ran, the gate's own spelling (U964).
 VERDICT_NONE = "none"
 
-#: The summary's verdict when the rule required no rehearsal, the gate's own spelling (U1090).
+#: The summary's verdict when the rule required no rehearsal, the gate's own spelling (U1092).
 VERDICT_SKIPPED = "skipped"
 
 
@@ -762,7 +762,7 @@ def lift_verdict(chain: Chain, cause: Cause) -> None:
     if isinstance(verdict, dict):
         chain.summary["rehearsal"] = {key: verdict.get(key) for key in VERDICT_KEYS}
         if verdict.get("reason"):
-            # WHY IT WAS SKIPPED (U1090), the rule's own sentence.
+            # WHY IT WAS SKIPPED (U1092), the rule's own sentence.
             chain.summary["rehearsal"]["reason"] = verdict["reason"]
 
 
@@ -792,7 +792,7 @@ def rehearse(chain: Chain, folder: Path, landing: Sequence[str] = ()) -> None:
     rehearsal. A missing acknowledgment stops for a person; any other refusal
     ends the chain, since a failed rehearsal is no landing to ask. Ends by
     :class:`Done` when there was nothing to rehearse. ONLY WHEN THE RULE
-    REQUIRES ONE (U1090): a plan that only adds is answered ``skipped``, its
+    REQUIRES ONE (U1092): a plan that only adds is answered ``skipped``, its
     reason recorded, and the chain goes on to the landing's gate.
     """
     argv = ["intake", "land", str(folder), *landing, REHEARSE_FLAG, IF_REQUIRED_FLAG]

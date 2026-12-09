@@ -47,7 +47,7 @@ terminal and itself refuses unless both ages are under five days. Until the
 installed copy carries U184, use the gate; until it carries U138, run it
 under `script -q /dev/null`. Answer as `session` either way.
 
-**A rehearsal is read off the gate, not assumed** (U1090, decided by Phillip
+**A rehearsal is read off the gate, not assumed** (U1092, decided by Phillip
 on 2026-12-09): a landing's gate says in `rehearsal requirement` whether its
 plan needs one, and a `skipped` verdict (a plan that only adds, its verb
 proven by an equal rehearsal of today's code) is answered as `session` with no

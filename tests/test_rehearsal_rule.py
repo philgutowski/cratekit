@@ -1,4 +1,4 @@
-"""A write is rehearsed on a copy only when it can touch what the library holds, or is large or new (U1090).
+"""A write is rehearsed on a copy only when it can touch what the library holds, or is large or new (U1092).
 
 The rule (:mod:`cratekit.core.rehearsal_rule`), the native landing's
 classification of its own plan, the gate that refuses an apply the rule
@@ -155,7 +155,7 @@ def test_the_fingerprint_reads_every_file_under_a_named_folder(tmp_path, monkeyp
 
 
 def test_every_module_a_landing_s_write_runs_is_under_a_fingerprinted_folder():
-    """The review's trace of a landing's apply, each module it ran held to the list (U1090)."""
+    """The review's trace of a landing's apply, each module it ran held to the list (U1092)."""
     root = Path(rehearsal_rule.__file__).resolve().parents[1]
     traced = (
         "core/rb_positions.py", "core/rb_removal.py", "core/rb_dates.py", "core/rb_probes.py",
@@ -410,15 +410,15 @@ def test_the_mark_is_held_only_for_its_body_and_admits_real_adds(native_library)
     try:
         with rb_writer.adds_only(db) as mark:
             assert rb_writer.marked_adds_only(db) is mark
-            made = db.create_playlist("U1090 made", parent=db.get_playlist(ID=root_id))
-            made.Name = "U1090 made and named"
+            made = db.create_playlist("U1092 made", parent=db.get_playlist(ID=root_id))
+            made.Name = "U1092 made and named"
             rb_writer.commit_guarded(db)
         assert rb_writer.marked_adds_only(db) is None
         with rb_writer.adds_only(db, False) as none:
             assert none is None and rb_writer.marked_adds_only(db) is None
     finally:
         rb_writer.close_db(db)
-    assert land._query(cfg, "SELECT COUNT(*) FROM djmdPlaylist WHERE Name = ?", "U1090 made and named") == [(1,)]
+    assert land._query(cfg, "SELECT COUNT(*) FROM djmdPlaylist WHERE Name = ?", "U1092 made and named") == [(1,)]
 
 
 class _Row:
@@ -450,7 +450,7 @@ def test_the_violations_name_every_way_a_commit_is_not_adds_only():
 
 
 def test_a_direct_update_of_a_row_there_under_the_mark_is_refused_and_rolled_back(native_library):
-    """A statement run straight through the session is kept by the mark, never passed (U1090)."""
+    """A statement run straight through the session is kept by the mark, never passed (U1092)."""
     from sqlalchemy import text
 
     cfg, root_id = native_library
@@ -472,7 +472,7 @@ def test_a_direct_update_of_a_row_there_under_the_mark_is_refused_and_rolled_bac
 
 @pytest.mark.rehearsal_unproven
 def test_a_rehearsal_of_other_write_code_does_not_stand_for_this_code(cfg):
-    """An upgrade between the rehearsal and the apply rehearses again (U1090)."""
+    """An upgrade between the rehearsal and the apply rehearses again (U1092)."""
     land._rehearse(land._land())
     (record,) = rehearsal.local_root().glob("*.json")
     body = json.loads(record.read_text())
@@ -486,7 +486,7 @@ def test_a_rehearsal_of_other_write_code_does_not_stand_for_this_code(cfg):
 
 
 def test_the_rehearsal_s_copy_is_marked_adds_only_too(cfg, native_library, monkeypatch):
-    """A plan read as adds only that changes what is there fails on the copy first (U1090)."""
+    """A plan read as adds only that changes what is there fails on the copy first (U1092)."""
     _cfg_, root_id = native_library
     real = landing.apply_native
 

@@ -737,7 +737,7 @@ guess`, `analyze run`, `analyze restamp`, `name apply`. No step runs the
 vocal model (U974): a new track's vocal level and its `vox` My Tag come from
 rekordbox after the visit, through `analyze adopt`, so a pass needs no
 `vocals` extra and asks nothing about one. It then rehearses the landing on a disposable copy of its own, with
-the landing's own arguments, when the rehearsal rule requires one (U1090, `intake
+the landing's own arguments, when the rehearsal rule requires one (U1092, `intake
 land --rehearse --if-required`, below), plans `intake land` and stops at
 `intake.land.native`, printing the two commands that answer and apply it and
 the rekordbox visit after. The gate's verdict on that rehearsal is
@@ -1507,7 +1507,7 @@ analyze adopt` after the visit. Neither is a warning.
   `none` when no rehearsal was kept, `skipped` when none was kept and the
   rehearsal rule requires none. A failed rehearsal keeps its folder and
   names it. `crate sync land` rehearses for you, when the rule requires it.
-- **The rehearsal rule** (U1090, decided by Phillip on 2026-12-09): the gate
+- **The rehearsal rule** (U1092, decided by Phillip on 2026-12-09): the gate
   shows `plan writes`, the plan's adds (a new row over a file placed where
   none was, a row already held joining a playlist, a new playlist or
   membership) and changes (Pink put on a row that existed, a month playlist

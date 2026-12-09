@@ -152,7 +152,7 @@ report.
 The landing writes the database, so its gate is answered by CLAUDE.md's
 rehearsal rule. `crate sync land` rehearsed the landing on a disposable copy
 of its own, with the landing's own arguments, before it planned the live
-landing (U964), when the rule requires a rehearsal (U1090: a change to what
+landing (U964), when the rule requires a rehearsal (U1092: a change to what
 the library holds, more than `gates.rehearsal_threshold` items, or a landing
 unproven or changed since its last equal rehearsal), so nothing more is run
 to rehearse it. The gate's verdict on

@@ -84,7 +84,7 @@ def test_a_native_pass_rehearses_for_real_and_its_gate_reads_equal(
 def test_an_adds_only_native_pass_skips_its_rehearsal_and_stops_at_the_gate(
     pass_machine, monkeypatch, chain
 ):
-    """Proven and only adding, the pass copies nothing and its gate reads skipped (U1090)."""
+    """Proven and only adding, the pass copies nothing and its gate reads skipped (U1092)."""
     cfg, _script = _ready(pass_machine, monkeypatch, "101")
     database = _hashed(Path(cfg.library.db_path))
     envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)

@@ -1,15 +1,15 @@
 ---
 title: The filing after a landing and the owned hearts alone are written outside the rehearsal rule and its adds only mark
-found: at the review of #1429, U1090, 2026-12-09.
+found: at the review of #1429, U1092, 2026-12-09.
 issue: no
 ---
 
-**The mechanism.** U1090 puts the native landing's own commit on the
+**The mechanism.** U1092 puts the native landing's own commit on the
 rehearsal rule and marks its handle adds only. Two writes answered by the same
 gate are not on it: the filing after the commit (`filing.file_landed`, adopt's
 `file_plan` on its own handle, scoped to the rows the landing made) and the
 pass's owned hearts placed with nothing downloaded (`land_native._place_owned`),
-which `--rehearse` refuses as not built. Both run as they did before U1090,
+which `--rehearse` refuses as not built. Both run as they did before U1092,
 unrehearsed and unmarked.
 
 **Measured cost.** None measured: neither was rehearsed on the base either,

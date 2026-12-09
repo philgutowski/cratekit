@@ -333,7 +333,7 @@ def record(
         "facts": dict(facts),
     }
     if fingerprint is not None:
-        # THE WRITE CODE REHEARSED (U1090), so a live apply after it proves only that code.
+        # THE WRITE CODE REHEARSED (U1092), so a live apply after it proves only that code.
         body["fingerprint"] = fingerprint
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(json.dumps(body, sort_keys=True, indent=1, default=str))

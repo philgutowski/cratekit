@@ -54,7 +54,7 @@ list of what could run next is the failure this skill exists to prevent
    `session` once its rehearsal is read (a difference in a path read,
    recorded and approved; a failed rehearsal or a difference in what is
    written a stop; a plan the rehearsal rule reads as adds only, `skipped`,
-   answered with no rehearsal, U1090), the backup rule, the conditions for opening rekordbox and
+   answered with no rehearsal, U1092), the backup rule, the conditions for opening rekordbox and
    the check after quitting it, and DJ_tools read only for code. Beside them
    METHOD's do not touch list, no personal data, credentials, library paths
    or absolute home paths in any committed file, and METHOD's commit forms with no model name, no co

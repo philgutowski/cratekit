@@ -119,7 +119,7 @@ def _land(pass_name: str = PASS) -> list[str]:
 
 
 def _landed() -> tuple[dict, dict]:
-    # A MONTH MADE AMONG THE MONTHS RENUMBERS THEM, a change, so rehearsed first (U1090).
+    # A MONTH MADE AMONG THE MONTHS RENUMBERS THEM, a change, so rehearsed first (U1092).
     _rehearse(_land())
     code, acted, refused = _two_acts(_land())
     assert code == int(ExitCode.OK), acted

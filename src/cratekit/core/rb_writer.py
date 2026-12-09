@@ -1235,7 +1235,7 @@ def commit_guarded(
             )
             assert_created_rows_are_gridless(db)
             assert_foreign_untouched(db)
-            # A HANDLE MARKED ADDS ONLY (U1090) changes nothing that was there:
+            # A HANDLE MARKED ADDS ONLY (U1092) changes nothing that was there:
             # its plan went to its gate unrehearsed, so this is the backstop. The
             # mark kept what every flush carried, the gridless check's included.
             mark = marked_adds_only(db)

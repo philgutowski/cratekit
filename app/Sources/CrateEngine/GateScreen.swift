@@ -1,7 +1,7 @@
 import Foundation
 
 /// The landing's verdict on its rehearsal, as `land_native` names it (U964),
-/// `skipped` when the plan only adds and the rule required none (U1090).
+/// `skipped` when the plan only adds and the rule required none (U1092).
 /// A word this app does not know is kept, and allows no apply.
 public enum RehearsalVerdict: Equatable, Sendable {
     case equal

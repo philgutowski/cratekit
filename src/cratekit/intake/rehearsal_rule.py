@@ -1,4 +1,4 @@
-"""Whether a gated database write is rehearsed on a disposable copy first (U1090).
+"""Whether a gated database write is rehearsed on a disposable copy first (U1092).
 
 Decided by Phillip on 2026-12-09, replacing the rule that rehearsed every
 write: a plan is rehearsed when it can touch what the library already holds,

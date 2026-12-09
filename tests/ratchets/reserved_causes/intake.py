@@ -101,7 +101,7 @@ KEBAB_LITERALS = {
         'intake-land-archive-failed',
         'internal-error',
         'land-native',
-        'rehearsal-required',  # 2026-12-09, U1090: an apply the rule requires a rehearsal for.
+        'rehearsal-required',  # 2026-12-09, U1092: an apply the rule requires a rehearsal for.
         'rehearsal-verdict-refused',  # 2026-12-01, U964: the app's answer refused.
         'rows-await-analysis',
         # 2026-12-03, U974: vox-mostly-unscored and vox-unscored left, no warning now.
@@ -261,7 +261,7 @@ KEBAB_LITERALS = {
 
 NAMED_WITHOUT_OWN = {
     # 2026-12-01, U964: the app's answer refused over its rehearsal's verdict.
-    'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1090 joined
+    'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1092 joined
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -269,7 +269,7 @@ NAMED_WITHOUT_OWN = {
 
 NAMED_WITH_OWN = {
     # 2026-12-01, U964: the app's answer refused over its rehearsal's verdict.
-    'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1090 joined
+    'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1092 joined
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -309,7 +309,7 @@ LITERAL_HOLDERS = {
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/file_cli.py': ['intake-list-unusable'],
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
-    'intake/land_native.py': ['internal-error', 'rehearsal-required', 'rehearsal-verdict-refused'],  # 2026-12-01, U964; U1090
+    'intake/land_native.py': ['internal-error', 'rehearsal-required', 'rehearsal-verdict-refused'],  # 2026-12-01, U964; U1092
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/native_plan.py': ['collection-unreadable', 'intake-list-unusable', 'tree-unconverged'],
     # 2026-10-26, U154: the shelve engine and its shell joined.

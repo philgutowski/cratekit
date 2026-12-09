@@ -156,7 +156,7 @@ def test_on_the_bridge_the_pass_lands_unrehearsed_and_says_why(machine, monkeypa
 def test_an_adds_only_landing_skips_its_rehearsal_and_goes_to_the_gate(
     machine, monkeypatch, native, landing
 ):
-    """The rule required no rehearsal, so the pass records skipped and lands (U1090)."""
+    """The rule required no rehearsal, so the pass records skipped and lands (U1092)."""
     reason = "adds only, not rehearsed: 1 add(s), 0 change(s)"
     landing.rehearsal = _ok(
         {"digest": "d1", "items": [], "totals": {"rehearsal": {"verdict": "skipped", "reason": reason}}}

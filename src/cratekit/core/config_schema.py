@@ -348,7 +348,7 @@ class ReportsConfig:
     open_gate_stale_days: int = DEFAULT_OPEN_GATE_STALE_DAYS
 
 
-#: U1090. The most items a plan that only adds may hold and still go straight
+#: U1092. The most items a plan that only adds may hold and still go straight
 #: to its gate unrehearsed, decided by Phillip on 2026-12-09.
 DEFAULT_REHEARSAL_THRESHOLD = 300
 
@@ -360,7 +360,7 @@ REHEARSAL_THRESHOLD_KEY = "gates.rehearsal_threshold"
 
 @dataclass(frozen=True, slots=True)
 class GatesConfig:
-    """How the gated database writes are rehearsed (U1090).
+    """How the gated database writes are rehearsed (U1092).
 
     ``rehearsal_threshold``: a plan holding more items than this is rehearsed
     on a disposable copy even when it only adds.

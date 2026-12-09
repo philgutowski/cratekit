@@ -99,7 +99,7 @@ def landing_shown(name: str, staged, tmp_path) -> dict[str, Any]:
     prepare, verdict = LANDINGS[name]
     with pytest.MonkeyPatch.context() as patch:
         if verdict == "none":
-            # NEVER REHEARSED NOR PROVEN, so the rule requires one (U1090).
+            # NEVER REHEARSED NOR PROVEN, so the rule requires one (U1092).
             patch.setattr(rehearsal_rule, "last_proven", lambda _verb: None)
         asked = land._asked(prepare(cfg, silence, tmp_path))
     code, document = drive(["run", "show", asked["run_id"]])

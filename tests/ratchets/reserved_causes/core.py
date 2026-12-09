@@ -25,7 +25,7 @@ KEBAB_LITERALS = {
     'core/cause.py': [
         'account-mirror-ambiguous',  # 2026-10-15, U147
         'adapter-broken',
-        'adds-only-violated',  # 2026-12-09, U1090
+        'adds-only-violated',  # 2026-12-09, U1092
         'adopt-entries-failed',
         'adopt-item-absent',
         'adoption-file-unidentifiable',
@@ -206,7 +206,7 @@ KEBAB_LITERALS = {
         'recovery-target-refused',
         'refill-playlist-outside-inbox',
         'refused-by-policy',
-        'rehearsal-required',  # 2026-12-09, U1090
+        'rehearsal-required',  # 2026-12-09, U1092
         'rehearsal-verdict-refused',  # 2026-12-01, U964
         'rekordbox-absence-unconfirmed',  # 2026-11-05, U211.
         'rekordbox-running',
@@ -428,7 +428,7 @@ KEBAB_LITERALS = {
     # 2026-11-21, U293: the night pass's line joined.
     'core/provider_gate.py': ['provider-budget', 'provider-call-ceiling', 'provider-cooldown', 'provider-gate-held', 'provider-night-budget', 'utf-8'],  # 2026-11-12, U278
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
-    'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1090
+    'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1092
     'core/rb_copies.py': ['canary-read-failed'],
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/rb_nodes.py': ['mytag-category-template-missing', 'utf-8', 'whitelist-violation'],
@@ -640,7 +640,7 @@ KEBAB_LITERALS = {
 }
 
 NAMED_WITHOUT_OWN = {
-    'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1090
+    'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1092
     # 2026-11-05, U211: the scan's refusal for a process it could not read.
     'core/processes.py': ['rekordbox-absence-unconfirmed'],
     'core/backup_facts.py': ['grant-path-access', 'repair-backup-facts', 'upgrade-cratekit'],
@@ -667,7 +667,7 @@ NAMED_WITHOUT_OWN = {
 }
 
 NAMED_WITH_OWN = {
-    'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1090
+    'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1092
     # 2026-11-05, U211: the scan's refusal for a process it could not read.
     'core/processes.py': ['rekordbox-absence-unconfirmed'],
     # 2026-11-30, U978: the probe's refusal, named once as a constant.
@@ -805,7 +805,7 @@ LITERAL_HOLDERS = {
     # 2026-11-21, U293: the night pass's line joined.
     'core/provider_gate.py': ['provider-budget', 'provider-call-ceiling', 'provider-cooldown', 'provider-gate-held', 'provider-night-budget'],  # 2026-11-12, U278
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
-    'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1090
+    'core/rb_adds_only.py': ['adds-only-violated'],  # 2026-12-09, U1092
     'core/rb_copies.py': ['canary-read-failed'],
     # 2026-11-22, U300: the split of rb_writer, session and restore moved it.
     'core/rb_nodes.py': ['mytag-category-template-missing', 'whitelist-violation'],

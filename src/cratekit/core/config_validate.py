@@ -589,7 +589,7 @@ def _validate_open_gate_staleness(data: Mapping) -> list[str]:
 
 
 def _validate_rehearsal_threshold(data: Mapping) -> list[str]:
-    """The most items a plan that only adds may hold and skip its rehearsal (U1090)."""
+    """The most items a plan that only adds may hold and skip its rehearsal (U1092)."""
     value = _dig(data, REHEARSAL_THRESHOLD_KEY)
     if value is None:
         return []

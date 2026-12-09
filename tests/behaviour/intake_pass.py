@@ -73,7 +73,7 @@ def test_hearts_downloaded_and_owned_join_all_favorites_and_their_months(
     for title in ("One", "Fresh"):
         _stage(cfg, silence, title)
 
-    # PINK ON AN OWNED HEART AND A MONTH MADE ARE CHANGES, so rehearsed first (U1090).
+    # PINK ON AN OWNED HEART AND A MONTH MADE ARE CHANGES, so rehearsed first (U1092).
     rehearsed = stage.json(*_land(), "--rehearse")
     assert rehearsed.code == OK, rehearsed.stdout
     acted = _two_acts(stage, _land())

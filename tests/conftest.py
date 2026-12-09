@@ -429,13 +429,13 @@ def _favourites_without_pink(request):
         yield
 
 
-#: The marker a test carries to read the real record of a verb's proven apply (U1090).
+#: The marker a test carries to read the real record of a verb's proven apply (U1092).
 REHEARSAL_UNPROVEN = "rehearsal_unproven"
 
 
 @pytest.fixture(autouse=True)
 def _rehearsal_proven(request):
-    """Read every verb on the rehearsal rule as proven by today's code (U1090).
+    """Read every verb on the rehearsal rule as proven by today's code (U1092).
 
     The steady state a library is in after its first rehearsed landing, so a
     test of a landing that only adds goes straight to its gate as a sitting's
@@ -532,7 +532,7 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers",
         f"{REHEARSAL_UNPROVEN}: read the real record of a verb's live apply after an "
-        "equal rehearsal, which every other test reads as proven by today's code (U1090)",
+        "equal rehearsal, which every other test reads as proven by today's code (U1092)",
     )
 
 

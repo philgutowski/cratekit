@@ -1,4 +1,4 @@
-"""The guarded writer's adds only mark, the backstop of the rehearsal rule (U1090).
+"""The guarded writer's adds only mark, the backstop of the rehearsal rule (U1092).
 
 A plan classified as adds only goes to its gate without a rehearsal on a copy
 (:mod:`cratekit.core.rehearsal_rule`). So a wrong classification can never
@@ -169,7 +169,7 @@ def adds_only_violations(
 def assert_adds_only(
     db: Any, mark: AddsOnly, asked: Iterable[tuple[str, Iterable[str]]] = ()
 ) -> None:
-    """Refuse a commit on a handle marked adds only that would change what existed (U1090).
+    """Refuse a commit on a handle marked adds only that would change what existed (U1092).
 
     ``asked`` is each admission the commit asks, by its verb, as
     :func:`adds_only_violations` reads it.

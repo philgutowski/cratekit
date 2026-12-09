@@ -844,7 +844,7 @@ def _land_native(
     def write(db, rows: native.NativePlan) -> landing.LandedNative:
         # THE APP APPLIES ONLY OVER A REHEARSAL THAT MATCHES (U964), read off
         # the recorded decision, so a decide recorded by any route meets it;
-        # and ANY ANSWER ONLY OVER ONE THE RULE REQUIRES (U1090).
+        # and ANY ANSWER ONLY OVER ONE THE RULE REQUIRES (U1092).
         needed = requirement(cfg, rows)
         actor = approving_actor(ctx, spec)
         if ctx.gate.answered_by_app(spec.name):
@@ -852,7 +852,7 @@ def _land_native(
         verdict = assert_rehearsed(planned, spec.name, actor=actor, requirement=needed, **compared(rows))
         applied.append(rows)
         # ONE LANDING PER BATCH NAME, HELD ACROSS THE WHOLE APPLY (R-432); THE
-        # HANDLE MARKED ADDS ONLY when the plan is (U1090), the writer's backstop.
+        # HANDLE MARKED ADDS ONLY when the plan is (U1092), the writer's backstop.
         with landing.batch_lock(planned.batch), rb_writer.adds_only(
             db, needed.classified.adds_only
         ):
@@ -874,7 +874,7 @@ def _land_native(
         shown["files after landing"] = filing.fact(rows.filing, why=unfiled, tree=declared.tree.id)
         if archive_planned is not None:
             shown["account archive"] = archive_planned.shown
-        # WHAT THE PLAN ADDS AND CHANGES, AND WHETHER IT IS REHEARSED (U1090).
+        # WHAT THE PLAN ADDS AND CHANGES, AND WHETHER IT IS REHEARSED (U1092).
         needed = requirement(cfg, rows)
         shown["plan writes"] = needed.classified.counts()
         shown["rehearsal requirement"] = needed.sentence()
@@ -981,7 +981,7 @@ REHEARSAL_VERB = "intake land"
 REHEARSAL_ARCHIVE_SKIPPED = "intake-rehearsal-archive-skipped"
 
 #: The packages whose code performs a native landing's write, relative to the
-#: package (U1090), every source file under each: a change to any of them since
+#: package (U1092), every source file under each: a change to any of them since
 #: the landing's last equal rehearsal requires a rehearsal again. WHOLE
 #: PACKAGES, never a hand list of modules, which misses one the write calls (the
 #: review's trace found nine): the CLI, the plan, the move and the rows in
@@ -991,7 +991,7 @@ WRITE_SOURCES: tuple[str, ...] = ("core", "intake", "favorites", "sync", "write"
 
 
 def requirement(cfg: config.Config, rows: native.NativePlan) -> rehearsal_rule.Requirement:
-    """Whether this native landing's plan must be rehearsed before its apply (U1090)."""
+    """Whether this native landing's plan must be rehearsed before its apply (U1092)."""
     return rehearsal_rule.rehearsal_required(
         land_native.classify(rows), REHEARSAL_VERB, cfg=cfg, sources=WRITE_SOURCES
     )
@@ -1001,7 +1001,7 @@ def assert_rehearsed(
     planned: landing.Plan, gate: str, *, actor: str,
     requirement: rehearsal_rule.Requirement, digest: str, plan: list[str],
 ) -> dict[str, Any]:
-    """Refuse, for every actor, an apply the rule requires a rehearsal for and none matches (U1090).
+    """Refuse, for every actor, an apply the rule requires a rehearsal for and none matches (U1092).
 
     A plan the rule requires none for applies over any verdict, as one with no
     rehearsal kept does; the app's own refusal (:func:`assert_app_may_apply`)
@@ -1011,7 +1011,7 @@ def assert_rehearsed(
     if not requirement.required:
         return verdict
     if verdict["verdict"] in land_native.REHEARSED:
-        # A REHEARSAL OF OTHER WRITE CODE IS NO REHEARSAL OF THIS (U1090), so an
+        # A REHEARSAL OF OTHER WRITE CODE IS NO REHEARSAL OF THIS (U1092), so an
         # upgrade between the rehearsal and the apply rehearses again.
         if verdict.get("fingerprint") == requirement.fingerprint:
             return verdict
@@ -1020,7 +1020,7 @@ def assert_rehearsed(
 
 
 def prove(run_id: str, verdict: dict[str, Any], requirement: rehearsal_rule.Requirement) -> None:
-    """Record a live apply that followed an equal or path only rehearsal of today's code (U1090).
+    """Record a live apply that followed an equal or path only rehearsal of today's code (U1092).
 
     Only a rehearsal whose recorded fingerprint is the code's now proves it, so
     a rehearsal of older code never stands for newer.
@@ -1039,7 +1039,7 @@ def _skipped_rehearsal(
     cfg: config.Config, planned: landing.Plan, plan: Callable[[Any], native.NativePlan],
     payload_of: Callable[[native.NativePlan], dict],
 ) -> dict[str, Any] | None:
-    """The answer of ``--rehearse --if-required`` when no rehearsal is required, else None (U1090).
+    """The answer of ``--rehearse --if-required`` when no rehearsal is required, else None (U1092).
 
     Planned on the live database read with write intent refused while
     rekordbox runs, as a rehearsal's copy is; nothing is copied or written.
@@ -1224,7 +1224,7 @@ def _rehearse_in(
         with rehearsal.redirected(area):
             session.assert_backup_acknowledged(area.cfg)
             rows_before = _active_rows(db)
-            # THE COPY'S HANDLE MARKED AS THE LIVE ONE WILL BE (U1090), so a
+            # THE COPY'S HANDLE MARKED AS THE LIVE ONE WILL BE (U1092), so a
             # plan classified adds only that changes what was there fails here.
             adds_only = land_native.classify(scratch_rows).adds_only
             with landing.batch_lock(planned.batch), rb_writer.adds_only(db, adds_only):
@@ -1349,7 +1349,7 @@ def rehearsal_verdict(
     line is a path (:data:`REHEARSAL_PATH_FIELDS`), ``differs-in-writes`` for
     any other difference, a differing digest with no differing line included,
     and ``none`` when no rehearsal was kept, or ``skipped`` when none was kept
-    and ``requirement`` requires none (U1090). ``lines`` is every differing
+    and ``requirement`` requires none (U1092). ``lines`` is every differing
     line, and ``fingerprint`` the rehearsal's record of the write code.
     """
     found = rehearsal.latest(verb=REHEARSAL_VERB, key=rehearsal_key(planned))
@@ -1425,7 +1425,7 @@ def assert_app_may_apply(
 ) -> None:
     """Refuse an answer recorded as the app unless the verdict is equal or differs in paths (U964).
 
-    Or ``skipped``, the plan only adding with nothing else requiring a rehearsal (U1090).
+    Or ``skipped``, the plan only adding with nothing else requiring a rehearsal (U1092).
     """
     verdict = rehearsal_verdict(planned, digest=digest, plan=plan, requirement=requirement)
     if verdict["verdict"] in land_native.APP_MAY_APPLY:

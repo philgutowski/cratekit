@@ -90,14 +90,14 @@ VERDICT_PATHS = "differs-in-paths"
 VERDICT_WRITES = "differs-in-writes"
 VERDICT_NONE = "none"
 
-#: The verdict of a plan no kept rehearsal covers and none was required for (U1090).
+#: The verdict of a plan no kept rehearsal covers and none was required for (U1092).
 VERDICT_SKIPPED = rehearsal_rule.VERDICT_SKIPPED
 
 #: The verdicts an answer recorded as the app may apply over (U964), and
-#: ``skipped`` (U1090), which the rehearsal rule alone gives.
+#: ``skipped`` (U1092), which the rehearsal rule alone gives.
 APP_MAY_APPLY: frozenset[str] = frozenset({VERDICT_EQUAL, VERDICT_PATHS, VERDICT_SKIPPED})
 
-#: The verdicts any answer may apply over when the rule requires a rehearsal (U1090).
+#: The verdicts any answer may apply over when the rule requires a rehearsal (U1092).
 REHEARSED: frozenset[str] = frozenset({VERDICT_EQUAL, VERDICT_PATHS})
 
 
@@ -110,14 +110,14 @@ def no_rehearsal(plan_digest: str) -> dict[str, Any]:
 
 
 def skipped_rehearsal(plan_digest: str, requirement: rehearsal_rule.Requirement) -> dict[str, Any]:
-    """The verdict of a plan that went straight to its gate, its reason beside it (U1090)."""
+    """The verdict of a plan that went straight to its gate, its reason beside it (U1092)."""
     return {
         **no_rehearsal(plan_digest), "verdict": VERDICT_SKIPPED, "reason": requirement.sentence(),
     }
 
 
 #: The refusal an answer, by any actor, meets when the rehearsal rule requires
-#: a rehearsal and none equals the plan or differs from it in a path alone (U1090).
+#: a rehearsal and none equals the plan or differs from it in a path alone (U1092).
 REHEARSAL_REQUIRED = "rehearsal-required"
 
 
@@ -1176,11 +1176,11 @@ def _place_owned(
     return ctx.envelope(data={**payload, "totals": totals}, warnings=warnings)
 
 
-# The rehearsal rule's classification (U1090)
+# The rehearsal rule's classification (U1092)
 
 
 def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
-    """A native landing's plan split into adds and changes, from its own rows (U1090).
+    """A native landing's plan split into adds and changes, from its own rows (U1092).
 
     Adds: a row added over a file placed where none was, with its memberships,
     tags and lookup words; a row already held joining a playlist; an owned

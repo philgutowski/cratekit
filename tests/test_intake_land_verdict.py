@@ -256,7 +256,7 @@ def test_a_session_answer_over_a_write_difference_applies_as_today(cfg, silence)
 
 @pytest.mark.rehearsal_unproven
 def test_a_session_answer_over_a_write_difference_the_rule_requires_is_refused(cfg, silence):
-    """Unproven, the plan must match a rehearsal; one that moved since does not (U1090)."""
+    """Unproven, the plan must match a rehearsal; one that moved since does not (U1092)."""
     _rehearsed()
     land._stage(cfg, silence, "Two.flac")
     staged, database = _bytes(land._staging(cfg)), _database(cfg)
