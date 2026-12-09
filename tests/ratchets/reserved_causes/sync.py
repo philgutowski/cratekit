@@ -168,6 +168,8 @@ KEBAB_LITERALS = {
         'sync-twins-made',
         'sync-twins-missing',
         'sync-twins-nothing',
+        # 2026-12-09, U1093: the backfill rehearsed on a copy.
+        'sync-twins-rehearsed',
     ],
     # 2026-11-21, U320: the record of not found answers.
     'sync/unavailable.py': ['sync-unavailable-record-unusable', 'utf-8'],

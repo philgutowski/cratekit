@@ -10,7 +10,10 @@ KEBAB_LITERALS = {
         'analysis-suspect',
     ],
     # 2026-11-23, U331: the rehearsal moved from core to the one package that used it.
-    'intake/rehearsal.py': ['internal-error', 'output-exists'],
+    # 2026-12-09, U1093: the copy's integrity check joined, one home for both rehearsals.
+    'intake/rehearsal.py': ['internal-error', 'output-exists', 'snapshot-integrity-failed'],
+    # 2026-12-09, U1093: the rehearsal rule's driver for a verb beside the landing.
+    'intake/rehearsal_verbs.py': ['differs-in-writes', 'internal-error', 'rehearsal-required'],
     # 2026-11-23, U331: analyze check's engine moved from analysis with its verb.
     'intake/rekordbox_check.py': ['analysis-check-landing-unknown'],
     # Re-pinned on the merge of main at 004cb9d (U128) into grok/290, 2026-10-10:
@@ -162,7 +165,7 @@ KEBAB_LITERALS = {
         'landing-clips',
         'library-export-unusable',
         'library-root-unreachable',
-        'snapshot-integrity-failed',
+        # 2026-12-09, U1093: the copy's integrity check moved to rehearsal.py, its one home.
     ],
     'intake/landing.py': [
         'decision-stale',
@@ -262,6 +265,8 @@ KEBAB_LITERALS = {
 NAMED_WITHOUT_OWN = {
     # 2026-12-01, U964: the app's answer refused over its rehearsal's verdict.
     'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1092 joined
+    # 2026-12-09, U1093: the rehearsal rule's driver names its refusal.
+    'intake/rehearsal_verbs.py': ['rehearsal-required'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -270,6 +275,8 @@ NAMED_WITHOUT_OWN = {
 NAMED_WITH_OWN = {
     # 2026-12-01, U964: the app's answer refused over its rehearsal's verdict.
     'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1092 joined
+    # 2026-12-09, U1093: the rehearsal rule's driver names its refusal.
+    'intake/rehearsal_verbs.py': ['rehearsal-required'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -279,7 +286,10 @@ LITERAL_HOLDERS = {
     # 2026-11-23, U331: analyze check moved from analysis, no toggle gating its verb.
     'intake/check_cli.py': ['analysis-suspect'],
     # 2026-11-23, U331: the rehearsal moved from core to the one package that used it.
-    'intake/rehearsal.py': ['internal-error', 'output-exists'],
+    # 2026-12-09, U1093: the copy's integrity check joined, one home for both rehearsals.
+    'intake/rehearsal.py': ['internal-error', 'output-exists', 'snapshot-integrity-failed'],
+    # 2026-12-09, U1093: the rehearsal rule's driver for a verb beside the landing.
+    'intake/rehearsal_verbs.py': ['internal-error', 'rehearsal-required'],
     # 2026-11-23, U331: analyze check's engine moved from analysis with its verb.
     'intake/rekordbox_check.py': ['analysis-check-landing-unknown'],
     'intake/acrcloud.py': [
@@ -346,8 +356,7 @@ LITERAL_HOLDERS = {
         'library-export-unusable',
         # 2026-10-28, U156: --label on an unreachable library root.
         'library-root-unreachable',
-        # 2026-10-31, U162: a rehearsal's copy failing its integrity check.
-        'snapshot-integrity-failed',
+        # 2026-12-09, U1093: a rehearsal's copy failing its integrity check moved to rehearsal.py.
     ],
     'intake/landing.py': [
         'decision-stale',

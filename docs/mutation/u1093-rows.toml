@@ -1,0 +1,242 @@
+name = "u1093"
+pass_kind = "light"
+
+[[rows]]
+id = "V1_none_read_skipped"
+description = "verdict: a plan no rehearsal covers reads skipped whether or not one is required"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''        if not needed.required:
+'''
+new = '''        if True:
+'''
+
+[[rows]]
+id = "V2_other_code_equal"
+description = "verdict: a rehearsal of other write code reads equal"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''    if found.get("fingerprint") == needed.fingerprint:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "V3_gate_shows_counts"
+description = "facts: the gate no longer shows what the plan adds and changes"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''        "plan writes": needed.classified.counts(),
+'''
+new = ''''''
+
+[[rows]]
+id = "V4_refusal_dropped"
+description = "assert_may_apply: an apply the rule requires a rehearsal for is let through"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''    if needed.required and found["verdict"] != VERDICT_EQUAL:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "V5_refusal_over_writes"
+description = "assert_may_apply: a rehearsal of other write code is accepted"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''    if needed.required and found["verdict"] != VERDICT_EQUAL:'''
+new = '''    if needed.required and found["verdict"] == VERDICT_NONE:'''
+
+[[rows]]
+id = "V6_proof_dropped"
+description = "prove: a live apply after an equal rehearsal records no proof"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''    rehearsal_rule.record_proven(
+        verb.name,'''
+new = '''    (lambda *a, **k: None)(
+        verb.name,'''
+
+[[rows]]
+id = "V7_copy_unmarked"
+description = "rehearse: the copy's handle is not marked adds only"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''                with rb_writer.adds_only(db, needed.classified.adds_only):'''
+new = '''                with rb_writer.adds_only(db, False):'''
+
+[[rows]]
+id = "V8_record_key"
+description = "rehearse: the record is kept under another key, so no live plan finds it"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''run_id, verb=verb.name, key=_key(digest), digest=digest,'''
+new = '''run_id, verb=verb.name, key=_key(""), digest=digest,'''
+
+[[rows]]
+id = "V9_copy_integrity"
+description = "assert_copy_sound: a copy that fails SQLite's integrity check is recorded as rehearsed"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''    if not sound:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "T1_classify_counts"
+description = "twins classify: the folder and the twin are not counted as adds"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py"]
+old = '''    adds = len(folders) + sum(1 + len(one.rows) for one in made)'''
+new = '''    adds = sum(len(one.rows) for one in made)'''
+
+[[rows]]
+id = "T2_live_unmarked"
+description = "twins written: the live handle is not marked adds only"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py"]
+old = '''        with rb_writer.adds_only(db, adds_only):'''
+new = '''        with rb_writer.adds_only(db, False):'''
+
+[[rows]]
+id = "T3_twins_refusal"
+description = "sync_twins: the rule's refusal is not asked before the write"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py"]
+old = '''    rehearsal_verbs.assert_may_apply(
+'''
+new = '''    (lambda *a, **k: None)(
+'''
+
+[[rows]]
+id = "T4_twins_proof"
+description = "sync_twins: an apply after an equal rehearsal proves nothing"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py"]
+old = '''    rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)'''
+new = '''    del found'''
+
+[[rows]]
+id = "T5_if_required"
+description = "twins --if-required: an adds only plan is rehearsed on a copy anyway"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py"]
+old = '''    if getattr(ctx.args, "if_required", False) and not needed.required:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "T6_if_required_alone"
+description = "sync_twins: --if-required alone asks the gate instead of rehearsing"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py"]
+old = '''    rehearse = bool(getattr(ctx.args, "rehearse", False) or getattr(ctx.args, "if_required", False))'''
+new = '''    rehearse = bool(getattr(ctx.args, "rehearse", False))'''
+
+[[rows]]
+id = "O1_pink_change"
+description = "classify_owned: Pink on a row that existed is not a change"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''    changed = [f"the owned row {one} takes the Pink colour" for one in shown.to_colour]'''
+new = '''    changed = []'''
+
+[[rows]]
+id = "O2_month_change"
+description = "classify_owned: a month made beside All Favorites is not a change"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''    if shown.home.present:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "O3_move_change"
+description = "classify_owned: a colour moved by person is not a change"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''        f"the owned row {content_id} takes the colour {name}"
+        for content_id, _colour, name in shown.moves
+'''
+new = '''        f"the owned row {content_id} takes the colour {name}"
+        for content_id, _colour, name in ()
+'''
+
+[[rows]]
+id = "O4_app_over_none"
+description = "_place_owned: the app's answer is not held to equal or skipped"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''        if ctx.gate.answered_by_app(spec.name) and found["verdict"] not in ('''
+new = '''        if False and found["verdict"] not in ('''
+
+[[rows]]
+id = "O5_owned_refusal"
+description = "_place_owned: the rule's refusal is not asked before the write"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''        rehearsal_verbs.assert_may_apply(OWNED_VERB, spec.name, found, needed, actor=actor)'''
+new = '''        del actor'''
+
+[[rows]]
+id = "O6_owned_unmarked"
+description = "_place_owned: the live handle is not marked adds only"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''        with rb_writer.adds_only(db, needed.classified.adds_only):
+            done = backfill.apply('''
+new = '''        with rb_writer.adds_only(db, False):
+            done = backfill.apply('''
+
+[[rows]]
+id = "O7_owned_if_required"
+description = "rehearse_owned: an adds only plan is rehearsed on a copy under --if-required"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''    if if_required and not needed.required:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "O8_owned_dispatch"
+description = "land_cli: --rehearse over owned hearts alone drops --if-required"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_owned_hearts_native.py", "tests/test_intake_land_verdict.py"]
+old = '''                    if_required=bool(getattr(ctx.args, "if_required", False)),'''
+new = '''                    if_required=False,'''
+
+[[rows]]
+id = "L1_go_rehearse"
+description = "label sync --go: the landing is planned with no rehearsal step"
+file = "src/cratekit/cli/label_sync.py"
+surface = "user"
+tests = ["tests/test_label_sync_go.py", "tests/test_sync_land_beside.py"]
+old = '''            tail.rehearse(chain, folder, landing)'''
+new = '''            pass'''
+
+[[rows]]
+id = "L2_go_bridge"
+description = "sync_land.unrehearsed: a landing on the xml bridge is rehearsed by label sync's go"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_label_sync_go.py", "tests/test_sync_land_beside.py"]
+old = '''    if not native:
+        return "the intake tree is on the xml bridge'''
+new = '''    if False:
+        return "the intake tree is on the xml bridge'''

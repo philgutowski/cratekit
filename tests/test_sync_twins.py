@@ -797,3 +797,144 @@ def test_the_pair_store_reads_a_pair_written_before_u149_as_no_twin(cfg):
     assert store.get("b").twin is True
     assert store.unmark("b", "9") is None and store.get("b") is not None
     assert store.unmark("b", "2") is not None and store.get("b") is None
+
+
+# The rehearsal rule (U1093): the backfill only adds, so a plan of it goes
+# straight to its gate unless it is large, unproven or of changed write code.
+
+
+def _decide(envelope, answer: str = "approve"):
+    run_id = envelope["run_id"]
+    exited(drive(["run", "decide", run_id, twins_cli.APPROVE_GATE, answer, "--actor", "session"]))
+    return drive(["--run", run_id, *VERB])
+
+
+def _kept(digest: str):
+    from cratekit.intake import rehearsal
+
+    return rehearsal.latest(verb=twins_cli.VERB.name, key={"digest": digest})
+
+
+def test_the_backfill_classifies_every_folder_twin_and_track_as_an_add(world):
+    _phil(world)
+    shown = _shown()
+    # The year folder, the twin, and its three owned tracks.
+    assert shown["plan writes"] == {"adds": 5, "changes": 0}
+    assert shown["rehearsal requirement"] == "adds only, not rehearsed: 5 add(s), 0 change(s)"
+    assert shown["rehearsal_verdict"]["verdict"] == "skipped"
+
+
+def test_an_adds_only_plan_of_a_proven_backfill_applies_with_no_copy(world, cfg):
+    _phil(world)
+    envelope = exited(backfill())
+    assert envelope["data"]["totals"]["made"] == 1
+    assert world.held(world.twin("Phil 9-30-26")) == ["3", "1", "2"]
+    assert _kept(envelope["data"]["digest"]) is None
+
+
+@pytest.mark.rehearsal_unproven
+def test_an_unproven_backfill_is_refused_unrehearsed_then_lands_after_its_rehearsal(world, cfg):
+    from cratekit.intake import rehearsal_rule
+
+    _phil(world)
+    asked = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    shown = asked["cause"]["detail"]["shown"]
+    assert "sync twins has no recorded live apply" in shown["rehearsal requirement"]
+    assert shown["rehearsal_verdict"]["verdict"] == "none"
+    refused = failed(_decide(asked))
+    assert refused["cause"]["reason"] == "rehearsal-required"
+    assert "crate sync twins --rehearse" in refused["cause"]["message"]
+    assert world.folder() == [] and pairs.PairStore(cfg).all() == {}
+
+    rehearsed = exited(drive([*VERB, "--rehearse"]))
+    said = rehearsed["data"]["totals"]["rehearsal"]
+    assert (said["made"], said["added"], said["integrity"]) == (1, 3, "ok")
+    assert twins_cli.REHEARSED in _codes(rehearsed)
+    # The copy took the twin; the library and the pairs did not.
+    assert world.folder() == [] and pairs.PairStore(cfg).all() == {}
+    assert _kept(rehearsed["data"]["digest"]) is not None
+
+    asked = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    assert asked["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "equal"
+    landed = exited(_decide(asked))
+    assert landed["data"]["totals"]["made"] == 1
+    assert pairs.PairStore(cfg).get(PHIL) is not None
+    proven = rehearsal_rule.last_proven(twins_cli.VERB.name)
+    assert proven is not None and proven["rehearsal_run"] == rehearsed["run_id"]
+
+
+def test_a_backfill_over_the_threshold_is_refused_unrehearsed(world, cfg, monkeypatch):
+    from cratekit.intake import rehearsal_rule
+
+    monkeypatch.setattr(rehearsal_rule, "threshold", lambda _cfg: 4)
+    _phil(world)
+    asked = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    assert "more than gates.rehearsal_threshold, 4" in (
+        asked["cause"]["detail"]["shown"]["rehearsal requirement"]
+    )
+    assert failed(_decide(asked))["cause"]["reason"] == "rehearsal-required"
+    assert world.folder() == []
+
+
+def test_a_rehearsal_of_other_write_code_is_no_rehearsal_of_this(world, cfg, monkeypatch):
+    from cratekit.intake import rehearsal_rule
+
+    monkeypatch.setattr(rehearsal_rule, "threshold", lambda _cfg: 0)
+    _phil(world)
+    exited(drive([*VERB, "--rehearse"]))
+    real = rehearsal_rule.fingerprint
+    monkeypatch.setattr(rehearsal_rule, "fingerprint", lambda sources: "x" + real(sources))
+    asked = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    verdict = asked["cause"]["detail"]["shown"]["rehearsal_verdict"]
+    assert verdict["verdict"] == "differs-in-writes"
+    assert any(line.startswith("+ write code") for line in verdict["lines"])
+    assert failed(_decide(asked))["cause"]["reason"] == "rehearsal-required"
+    assert world.folder() == []
+
+
+def test_if_required_on_an_adds_only_plan_copies_nothing_and_says_skipped(world, cfg):
+    _phil(world)
+    envelope = exited(drive([*VERB, "--rehearse", "--if-required"]))
+    said = envelope["data"]["totals"]["rehearsal"]
+    assert said["verdict"] == "skipped" and said["reason"].startswith("adds only")
+    assert _kept(envelope["data"]["digest"]) is None
+    assert world.folder() == []
+    # Alone it means the same.
+    assert exited(drive([*VERB, "--if-required"]))["data"]["totals"]["rehearsal"]["verdict"] == (
+        "skipped"
+    )
+
+
+def test_an_adds_only_backfill_whose_commit_rewrites_a_row_is_refused_and_rolled_back(
+    world, cfg, monkeypatch
+):
+    real = twins.write
+
+    def rewriting(cfg, db, approved, **kwargs):
+        # A defect the classification cannot see: an existing row rewritten.
+        db.get_content(ID="1").Commnt = "rewritten"
+        return real(cfg, db, approved, **kwargs)
+
+    monkeypatch.setattr(twins, "write", rewriting)
+    _phil(world)
+    refused = failed(backfill())
+    assert refused["cause"]["reason"] == "adds-only-violated"
+    assert world.folder() == [] and pairs.PairStore(cfg).all() == {}
+    assert world.sql("SELECT Commnt FROM djmdContent WHERE ID = '1'") != [("rewritten",)]
+
+
+def test_the_rehearsal_s_copy_is_marked_adds_only_as_the_live_handle_is(world, cfg, monkeypatch):
+    from cratekit.intake import rehearsal_rule
+
+    monkeypatch.setattr(rehearsal_rule, "threshold", lambda _cfg: 0)
+    real = twins.write
+
+    def rewriting(cfg, db, approved, **kwargs):
+        db.get_content(ID="1").Commnt = "rewritten"
+        return real(cfg, db, approved, **kwargs)
+
+    monkeypatch.setattr(twins, "write", rewriting)
+    _phil(world)
+    refused = failed(drive([*VERB, "--rehearse"]))
+    assert refused["cause"]["reason"] == "adds-only-violated"
+    assert "rehearsal area is kept" in refused["cause"]["message"]

@@ -803,14 +803,12 @@ def _land_native(
         identity = {"kind": "land-native", "folder": str(planned.folder), "batch": planned.batch}
         empty = land_native._plan(identity, [], 0)
         if rehearse:
-            # NOTHING TO REHEARSE, and never the owned hearts' write instead: a
-            # rehearsal asks no gate, so it must not reach one (U162).
+            # THE OWNED HEARTS ALONE ARE REHEARSED ON A COPY OF THEIR OWN (U1093),
+            # never written live: a rehearsal asks no gate (U162).
             if owned:
-                raise _unrunnable(
-                    f"{planned.folder} holds no file to land, and a rehearsal of the "
-                    f"pass's {len(owned)} owned heart(s) alone is not built; run the "
-                    f"landing without --rehearse to plan them, nothing was copied",
-                    {"folder": str(planned.folder), "owned_hearts": len(owned)},
+                return land_native.rehearse_owned(
+                    ctx, cfg, declared=declared, owned=owned, empty=empty,
+                    if_required=bool(getattr(ctx.args, "if_required", False)),
                 )
             return ctx.envelope(data=empty, outcome=Outcome.NO_OP)
         if owned:
@@ -1238,24 +1236,7 @@ def _rehearse_in(
             rows_after = _active_rows(db)
     finally:
         rb_writer.close_db(db)
-    # The check copies to the temporary volume, so its room is measured first
-    # and no room is never named a failed check (R-1677).
-    session.assert_room_for_check(area.database)
-    try:
-        sound = rb_writer.integrity_ok(area.database, raise_copy_failure=True)
-    except rb_writer.IntegrityCheckCopyFailed as failed:
-        no_room = session.check_had_no_room(failed, origin=_ORIGIN)
-        if no_room is not None:
-            raise no_room from failed
-        sound = False
-    if not sound:
-        raise refuse(
-            "snapshot-integrity-failed",
-            f"the database copy {area.database} fails SQLite's integrity check after "
-            f"the rehearsal's landing",
-            origin=_ORIGIN,
-            detail={"database": str(area.database)},
-        )
+    rehearsal.assert_copy_sound(area.database, origin=_ORIGIN, after="the rehearsal's landing")
     facts: dict[str, Any] = {
         "run": area.run_id, "landed": len(landed.moved), "refused": len(landed.refused),
         "added": len(landed.collection.added), "already present": len(landed.collection.present),

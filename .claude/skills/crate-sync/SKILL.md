@@ -178,8 +178,8 @@ that rehearsal is `data.summary.rehearsal.verdict`, beside
   written (a row, a playlist, a file that is in one plan and not the other, or
   a `write code` line, a rehearsal kept by other code than the installed copy,
   which an apply meets as `rehearsal-required`: rehearse again with the pass),
-  no rehearsal covering the plan (the pass's owned hearts alone, or an intake
-  tree on the xml bridge, as the `sync.land.rehearse` check says), or a
+  no rehearsal covering the plan (an intake tree on the xml bridge, as the
+  `sync.land.rehearse` check says), or a
   rehearsal that failed (its cause in `data.summary.rehearsal.cause`) stops
   the pass: report the verdict, both digests and the differing lines, and
   answer nothing. The lines are on the gate's screen, planned again on its

@@ -11,6 +11,7 @@ from cratekit import acquire
 from cratekit.acquire import cli as acquire_cli
 from cratekit.acquire import listdoc, match_cli
 from cratekit.cli import gates, registry
+from cratekit.cli import label_sync as label_sync_cli
 from cratekit.cli import tail as tail_chain
 from cratekit.core import config, jobs, provider_gate, review, session
 from cratekit.core.cause import Cause, Remediation, Scope, refuse
@@ -2185,3 +2186,62 @@ def test_a_label_download_line_says_which_stream_each_track_took():
         job=SimpleNamespace(state="succeeded"), done=1, refused=(), failed=(), settled=True,
     )
     assert go._downloaded(plain, 1) == "succeeded, 1 of 1 track(s) downloaded"
+
+
+# The landing's rehearsal on the rule (U1093, R-2586)
+
+
+def test_on_a_native_tree_the_go_rehearses_its_landing_when_the_rule_requires_then_plans_it(
+    installed, monkeypatch, script, tail
+):
+    monkeypatch.setattr(label_sync_cli, "_unrehearsed", lambda _cfg, _folder: None)
+    live = tail.landing
+    rehearsed: list[list[str]] = []
+
+    def landing(argv):
+        if tail_chain.REHEARSE_FLAG in argv:
+            rehearsed.append(list(argv))
+            skipped = {"verdict": "skipped", "reason": "adds only, not rehearsed: 3 add(s)"}
+            return _ok({"digest": "d", "items": [], "totals": {"rehearsal": skipped}})
+        return live(argv)
+
+    tail.landing = landing
+    two_releases_answered(monkeypatch, script)
+    run_id, envelope = approved_with(ExitCode.PENDING_HUMAN)
+    manifest = envelope["data"]["summary"]["go"]["manifest"]
+    assert rehearsed == [
+        [*land_call(installed, manifest, run_id), "--rehearse", "--if-required"]
+    ]
+    assert tail.calls[-1] == land_call(installed, manifest, run_id)
+    assert tail.verbs()[-2:] == [("intake", "land"), ("intake", "land")]
+    assert go_data(envelope)["summary"]["tail"]["rehearsal"]["verdict"] == "skipped"
+    assert "not rehearsed: adds only" in chain_check(envelope, tail_chain.REHEARSE)["detail"]
+
+
+def test_on_the_bridge_the_go_plans_its_landing_unrehearsed_and_says_why(
+    installed, monkeypatch, script, tail
+):
+    two_releases_answered(monkeypatch, script)
+    _run, envelope = approved_with(ExitCode.PENDING_HUMAN)
+    assert not any(tail_chain.REHEARSE_FLAG in argv for argv in tail.calls)
+    assert "xml bridge" in chain_check(envelope, tail_chain.REHEARSE)["detail"]
+
+
+def test_the_printed_tail_names_the_rehearsal_only_where_the_go_runs_it(
+    installed, monkeypatch, tmp_path
+):
+    landing = ["--pass", "P"]
+    monkeypatch.setattr(label_sync_cli, "_unrehearsed", lambda _cfg, _folder: None)
+    native_words = label_sync_cli._commands(tmp_path, landing, tail_chain.NAME)
+    assert native_words[1:] == [
+        f"crate intake land {tmp_path} --pass P --rehearse --if-required",
+        f"crate intake land {tmp_path} --pass P",
+    ]
+    monkeypatch.setattr(label_sync_cli, "_unrehearsed", lambda _cfg, _folder: "the xml bridge")
+    assert label_sync_cli._commands(tmp_path, landing, tail_chain.NAME)[1:] == [
+        f"crate intake land {tmp_path} --pass P"
+    ]
+    # A stop at the rehearsal on the bridge names the landing.
+    assert label_sync_cli._commands(tmp_path, landing, tail_chain.REHEARSE) == [
+        f"crate intake land {tmp_path} --pass P"
+    ]

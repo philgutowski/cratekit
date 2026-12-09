@@ -4656,6 +4656,10 @@ do not name.
 `sync land` and `sync bandcamp` do, or prints the rehearse step. Ledger only:
 the refusal blocks nothing a named step does not clear.
 
+**Closed 2026-12-09, U1093 (issue #1439).** `label sync --go` rehearses its
+landing with `intake land --rehearse --if-required` before planning it, on a
+native intake tree, and its printed tail names the step there.
+
 ---
 
 ## R-2587. The filing after a landing and the owned hearts alone are written outside the rehearsal rule and its adds only mark
@@ -4678,6 +4682,11 @@ review.
 **Closes when:** both writes classify their plans and carry the adds only
 mark, with the rest of the verbs on the follow on card. Ledger only: not a
 regression and no cost was measured.
+
+**Half closed 2026-12-09, U1093 (issue #1439).** The owned hearts alone are
+on the rule as their own verb, classified, rehearsed on a copy by `intake land
+--rehearse` and marked adds only. The filing after a landing is on #1443
+(U1094).
 
 ---
 

@@ -8,6 +8,14 @@ pair's hold (U221) until ``crate sync release``.
 A SECOND RUN PLANS NOTHING, since a paired playlist is never planned, so it
 opens no gate and ends NO_OP.
 
+ON THE REHEARSAL RULE (U1093): every item the backfill writes is new, a year
+folder, a twin playlist and its memberships, so its plan only adds, and goes
+straight to its gate, read ``skipped``, unless it is larger than
+``gates.rehearsal_threshold`` or its write is unproven or changed since its
+last equal rehearsal. ``--rehearse`` writes the plan on a copy instead, and
+the write's handle is marked adds only, live and on the copy, so a twin that
+would change a row already there is refused by the guarded writer.
+
 THE ORDER IS THE OTHER DATABASE WRITERS': the backup acknowledgment before
 anything is read (R-733), the plan on a read handle closed after, the gate,
 then the write on a write handle that rechecks the plan.
@@ -19,9 +27,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from cratekit.cli.output import Envelope, declared_gate
+from cratekit.cli.output import Envelope, approving_actor, declared_gate
 from cratekit.core import analysis_store, config, rb_writer, session
 from cratekit.core.cause import Outcome
+from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.sync import cli as sync_cli
 from cratekit.sync import twins
 
@@ -34,12 +43,48 @@ MADE = "sync-twins-made"
 LEFT = "sync-twins-left"
 MISSING = "sync-twins-missing"
 SHORT = "sync-twins-listing-short"
+REHEARSED = "sync-twins-rehearsed"
 
+#: The verb on the rehearsal rule (U1093), as its records and refusals name it.
+VERB = rehearsal_verbs.Verb(name="sync twins", rehearse="crate sync twins --rehearse")
 
 def build(parser, entry) -> None:
     """Declare the surface. ``entry`` is untyped so this layer does not name it."""
     del entry
+    parser.add_argument(
+        "--rehearse", action="store_true",
+        help=(
+            "rehearse the backfill instead of asking to apply it: write the plan on a "
+            "copy of the database in a scratch area of this run's own, check the "
+            "copy, record the plan's digest and remove the area; nothing in the "
+            "library is written and nothing is paired"
+        ),
+    )
+    parser.add_argument(
+        "--if-required", action="store_true",
+        help=(
+            "rehearse only when the rehearsal rule requires it: the "
+            "plan holds more items than gates.rehearsal_threshold, or the backfill's "
+            "write is unproven or changed since its last equal rehearsal; otherwise "
+            "nothing is copied and the answer says skipped, adds only, and why; implies --rehearse"
+        ),
+    )
     parser.set_defaults(_handler=sync_twins)
+
+
+def classify(plan: twins.Backfill) -> rehearsal_rule.Classified:
+    """The backfill's plan split into adds and changes, from its own twins (U1093).
+
+    Every write is an add: a year folder made where none was, a twin playlist
+    made beside what the folder holds (made last, so no sibling is renumbered),
+    and each membership of a twin. Nothing the backfill writes touches a row
+    that existed; :func:`twins.assert_confined` reads that from SQL, and the
+    guarded writer's adds only mark refuses a commit that would.
+    """
+    made = plan.made
+    folders = {one.folder.year for one in made if not one.folder.folder_id}
+    adds = len(folders) + sum(1 + len(one.rows) for one in made)
+    return rehearsal_rule.Classified(adds=adds, changes=0)
 
 
 def planned(cfg: config.Config) -> twins.Backfill:
@@ -69,13 +114,63 @@ def planned(cfg: config.Config) -> twins.Backfill:
         rb_writer.close_db(db)
 
 
-def written(cfg: config.Config, approved: twins.Backfill) -> twins.Written:
-    """Write the plan through a handle of this function's own, opened to write."""
+def written(
+    cfg: config.Config, approved: twins.Backfill, *, adds_only: bool = False
+) -> twins.Written:
+    """Write the plan through a handle of this function's own, opened to write.
+
+    MARKED ADDS ONLY when the plan is (U1093), the guarded writer's backstop.
+    """
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
-        return twins.write(cfg, db, approved, analysis_roots=analysis_store.watch_roots(cfg))
+        with rb_writer.adds_only(db, adds_only):
+            return twins.write(cfg, db, approved, analysis_roots=analysis_store.watch_roots(cfg))
     finally:
         rb_writer.close_db(db)
+
+
+def _rehearsed_write(approved: twins.Backfill):
+    """The backfill's write on a rehearsal's copy, read back; answers what it made."""
+
+    def write(area_cfg: config.Config, db: Any) -> dict[str, Any]:
+        done = twins.write(
+            area_cfg, db, approved, analysis_roots=analysis_store.watch_roots(area_cfg)
+        )
+        twins.assert_read_back(approved, done)
+        return {
+            "made": len(done.twins), "folders_made": len(done.folders_made), "added": done.added,
+        }
+
+    return write
+
+
+def _rehearse(ctx, cfg: config.Config, plan: twins.Backfill, data: dict[str, Any], notes, needed):
+    """``--rehearse``: the plan written on a copy and recorded, or skipped when not required."""
+    if getattr(ctx.args, "if_required", False) and not needed.required:
+        said = rehearsal_verbs.skipped(plan.digest, needed)
+        return ctx.envelope(
+            data={**data, "totals": {**data["totals"], "rehearsal": said}}, warnings=notes
+        )
+    facts = rehearsal_verbs.rehearse(
+        cfg, ctx.run.run_id, VERB, digest=plan.digest,
+        plan=[str(item) for item in data["items"]], needed=needed,
+        write=_rehearsed_write(plan),
+    )
+    return ctx.envelope(
+        data={**data, "totals": {**data["totals"], "rehearsal": facts}},
+        warnings=[
+            *notes,
+            {
+                "code": REHEARSED,
+                "message": (
+                    f"the backfill was rehearsed on a copy: {facts['made']} twin(s), "
+                    f"{facts['added']} track(s), read back and checked; nothing in the "
+                    f"library was written and nothing was paired, so run crate sync twins "
+                    f"to make them"
+                ),
+            },
+        ],
+    )
 
 
 def _notes(plan: twins.Backfill) -> list[dict[str, str]]:
@@ -124,6 +219,8 @@ def sync_twins(ctx) -> Envelope:
     """Plan every missing twin, ask, then make them and mark their pairs."""
     cfg = sync_cli._load()
     spec = declared_gate(ctx.entry, APPROVE_GATE)
+    # --if-required ALONE IS A REHEARSAL ONLY WHEN THE RULE REQUIRES ONE.
+    rehearse = bool(getattr(ctx.args, "rehearse", False) or getattr(ctx.args, "if_required", False))
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
     session.assert_backup_acknowledged(cfg)
     plan = planned(cfg)
@@ -145,9 +242,20 @@ def sync_twins(ctx) -> Envelope:
                 },
             ],
         )
-    if ctx.gate.require(spec, plan=data, context=twins.facts(plan)) != "approve":
+    # WHAT THE PLAN ADDS, AND WHETHER IT IS REHEARSED (U1093).
+    needed = rehearsal_verbs.requirement(VERB, classify(plan), cfg)
+    if rehearse:
+        return _rehearse(ctx, cfg, plan, data, notes, needed)
+    found = rehearsal_verbs.verdict(VERB, plan.digest, needed)
+    shown = {**twins.facts(plan), **rehearsal_verbs.facts(needed, found)}
+    if ctx.gate.require(spec, plan=data, context=shown) != "approve":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=notes)
-    done = written(cfg, plan)
+    # ANY ANSWER ONLY OVER ONE THE RULE REQUIRES (U1093).
+    rehearsal_verbs.assert_may_apply(
+        VERB, spec.name, found, needed, actor=approving_actor(ctx, spec)
+    )
+    done = written(cfg, plan, adds_only=needed.classified.adds_only)
+    rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
     twins.assert_read_back(plan, done)
     marked = twins.pair_backfilled(cfg, plan, done)
     totals: dict[str, Any] = {
@@ -179,4 +287,4 @@ def sync_twins(ctx) -> Envelope:
     )
 
 
-__all__ = ["APPROVE_GATE", "build", "planned", "sync_twins", "written"]
+__all__ = ["APPROVE_GATE", "VERB", "build", "classify", "planned", "sync_twins", "written"]

@@ -89,12 +89,17 @@ def _with_commands(error: CratekitError) -> CratekitError:
     )
 
 
+#: The go's steps: the tail, the landing's rehearsal when the rule requires
+#: one (U1093, as sync land's and sync bandcamp's), then the landing.
+STEPS: tuple[str, ...] = (*tail.STEPS[:-1], tail.REHEARSE, tail.LAND)
+
+
 def _chain(ctx: Context) -> tail.Chain:
     return tail.Chain(
         progress=ctx.progress,
         namespace=NAMESPACE,
         title="label sync --go",
-        steps=tail.STEPS,
+        steps=STEPS,
         origin=_ORIGIN,
         again="run the rest of the tail as this refusal names it",
     )
@@ -118,8 +123,37 @@ def _commands(folder: Path, landing: Sequence[str], step: str) -> list[str]:
         # No pass (U172): no account playlist asked for a label go's tracks.
     words[tail.GUESS] = ["crate", *tail.guess_argv(folder)]
     words[tail.NAME] = ["crate", "name", "apply", "--root", str(folder)]
+    words[tail.REHEARSE] = [
+        "crate", "intake", "land", str(folder), *landing, tail.REHEARSE_FLAG, tail.IF_REQUIRED_FLAG,
+    ]
     words[tail.LAND] = ["crate", "intake", "land", str(folder), *landing]
-    return [shlex.join(words[one]) for one in tail.STEPS[tail.STEPS.index(step):]]
+    steps = STEPS if _rehearsable(folder) else tail.STEPS
+    if step not in steps:
+        step = tail.LAND
+    return [shlex.join(words[one]) for one in steps[steps.index(step):]]
+
+
+def _unrehearsed(cfg, folder: Path) -> str | None:
+    """Why the go's landing over ``folder`` is not rehearsed, or None: the one reading the passes share."""
+    from cratekit.cli import sync_land  # noqa: PLC0415 - the pass's own reading, read when needed
+
+    return sync_land.unrehearsed(cfg, folder)
+
+
+def _rehearsable(folder: Path) -> bool:
+    """Whether the landing over ``folder`` is rehearsed, as the go itself decides (U1093).
+
+    So the printed tail names the rehearsal only where ``intake land --rehearse``
+    runs, never on the xml bridge, where it refuses. With no configuration
+    read, no go runs, so the step is not named.
+    """
+    from cratekit.core import config  # noqa: PLC0415 - read only when the tail is printed
+
+    try:
+        cfg = config.load()
+    except (CratekitError, config.ConfigError):
+        return False
+    return _unrehearsed(cfg, folder) is None
 
 
 def _data(envelope: Envelope, chain: tail.Chain) -> dict[str, Any]:
@@ -167,6 +201,13 @@ def _label_sync(ctx: Context) -> Envelope:
         changed = _arrived(land, folder, landing, before)
         if changed is not None:
             raise tail.Stop(tail.LAND, changed, continues=False)
+        # THE LANDING REHEARSED ON A COPY WHEN THE RULE REQUIRES IT (U1093),
+        # so its apply is never refused for want of one (R-2586); never on the bridge.
+        unrehearsed = _unrehearsed(cfg, folder)
+        if unrehearsed is None:
+            tail.rehearse(chain, folder, landing)
+        else:
+            chain.check(tail.REHEARSE, "info", f"the landing is not rehearsed: {unrehearsed}")
         try:
             tail.land(chain, folder, landing)
         except tail.Attend as stop:
@@ -393,10 +434,9 @@ def _attended(
     warnings: list[Any],
 ) -> Envelope:
     """The PENDING envelope the go ends on when the landing, or a step, waits for a person."""
-    if stop.step == tail.LAND:
-        after: Sequence[str] = tail.REKORDBOX_STEPS
-    else:
-        after = tuple(f"then: {one}" for one in _commands(folder, landing, stop.step)[1:])
+    after: Sequence[str] = tail.after_landing(stop) or tuple(
+        f"then: {one}" for one in _commands(folder, landing, stop.step)[1:]
+    )
     said = tail.attended(chain, stop, after=after)
     summary = "the go " + said.summary
     if stop.step == tail.LAND:
@@ -405,7 +445,7 @@ def _attended(
         kind=said.kind,
         id=f"label-sync-{ctx.run.run_id}",
         summary=summary,
-        verify_verb=tail.LAND_VERB if stop.step == tail.LAND else ctx.entry.name,
+        verify_verb=tail.LAND_VERB if stop.step in (tail.LAND, tail.REHEARSE) else ctx.entry.name,
         steps=said.steps,
     )
     return ctx.envelope(

@@ -119,10 +119,13 @@ hunt what a green suite cannot see, as METHOD lists.
   apply after an equal rehearsal, or its write code changed since. A plan that
   only adds goes straight to its gate, read `skipped`, and the guarded writer
   refuses and rolls back any commit of it that would change what was there.
-  `intake land`, and so `sync land`, `sync night` and the app's Sync, are on
-  the rule; every other verb rehearses every write, and `crate swipe apply`
-  always. Never relaxed: `rekordbox` and `rekordboxAgent` confirmed gone
-  before any write, the guarded writer and its integrity check after commit,
+  `intake land`, and so `sync land`, `sync night`, `label sync --go` and the
+  app's Sync, are on the rule, with the pass's owned hearts alone and `sync
+  twins` (U1093); `tag campaign`, `analyze adopt` and `inbox analyzed`
+  rewrite or remove what is there in every item, so they rehearse every
+  write; every other verb rehearses every write until #1443 (U1094)
+  classifies it, and `crate swipe apply` always. Never relaxed: `rekordbox`
+  and `rekordboxAgent` confirmed gone before any write, the guarded writer and its integrity check after commit,
   both backups under five days old before a live write, the beat grid suites
   and the keep folders.
 - **A database write gate is approved by the session only when a rehearsal
