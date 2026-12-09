@@ -4536,3 +4536,64 @@ just wrote. Ledger only.
 **Measured cost.** Driven at review: cancelling the job after such a landing gave `queued ['t40']`, the same on `main` before U1090. Whether the new job downloads the track again, or `intake missing` calls it owned, is unmeasured. The left open line now says to leave the job open until the next `sync pair`.
 
 **Closes when:** the step also reads tracks a cancelled pair job held, or a cancel names the tracks a landing since already brought in. Ledger only.
+
+---
+
+## R-2582. The intake aging report bands a name dated by month word alone from the month's first day
+
+**Found:** at the review of #1430, U1091, 2026-12-09.
+
+**The mechanism.** An INBOX account playlist named `Melodic and Deep nov 26`
+says only its month, so `report intake-aging` dates it 2026-11-01 and says
+"at most 38 days old, its name giving the month only". One landed on the 30th
+is banded stale up to a month early. Before U1091 the name carried the day.
+A front date on or after that first day wins and is claimed exact, as a set's
+posted day should, so an account playlist named `12_05_26 lisa` landed on the
+9th reads 4 days old, not 0. A lower case `mar 22` at the end of a name typed
+by hand is now read as a date too; no such name was driven.
+
+**Measured cost.** A playlist can show as stale or expired before it is, said
+as a bound and never as its age. Nothing is moved or removed by this report;
+`inbox rotate` ages by the landing record.
+
+**Closes when:** the report reads the landing record's day for a playlist a
+landing named, as rotation does, or Phillip accepts the bound. Ledger only.
+
+---
+
+## R-2583. A label's new releases playlist still ends in its ISO day, 2026 new 2026-10-03
+
+**Found:** at the review of #1430, U1091, 2026-12-09.
+
+**The mechanism.** `label/dated.py` names a label's dated playlist
+`<Label> <year> new <YYYY-MM-DD>`, a date appended to a playlist name, which
+Phillip's words for U1091 cover. The brief named only the INBOX and set names,
+and `label dated` ages these playlists by the day in the name
+(`labels.new_playlist_age_days`), which a month word cannot give.
+
+**Measured cost.** None from the change: the label playlists keep the form
+they had. Taken conservatively, unchanged, since a month word would cost the
+age check its day.
+
+**Closes when:** Phillip says whether label playlists take the month word too,
+which needs the age read from somewhere other than the name. Ledger only.
+
+---
+
+## R-2584. The set name form before U1091, ending 2-26, is still tried by every reader
+
+**Found:** at the build of #1430, U1091, 2026-12-09.
+
+**The mechanism.** `batch_name.old_set_month_word` and `old_set_playlist_form`
+write nothing; `set_playlist.playlist_names` returns the old form after the new
+one, so `set_common._names_for_job`, `set_playlist.name_found` and through them
+`export set`, `export set --rename`, a set landing's INBOX playlist and its
+account archive still find a set playlist named before U1091.
+
+**Measured cost.** None to a person: two extra candidate names per lookup. The
+code is kept only while a playlist made in the old form can still be looked up
+by a set job with no frozen name.
+
+**Closes when:** no frozen name and no open set job holds the old form, then
+the two functions and the second element of `playlist_names` are removed
+(METHOD's Retired code goes). Ledger only.
