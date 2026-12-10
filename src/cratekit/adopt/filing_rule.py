@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any
 
 from cratekit.adopt import plan as plan_engine
@@ -76,8 +77,8 @@ Pairs = Mapping[tuple[str, str], Sequence[str | None]]
 
 def pairs_of_places(
     declared: taxonomy.Taxonomy, places: Iterable[plan_engine.Predicted]
-) -> tuple[dict[tuple[str, str], list[str | None]], frozenset[str]]:
-    """The display pairs a landing's predicted places file into, one new row each, and the buckets.
+) -> dict[tuple[str, str], list[str | None]]:
+    """The display pairs a landing's predicted places file into, one new row each.
 
     By :func:`cratekit.write.routing_pass.destination`, as
     :func:`cratekit.adopt.apply_cli.membership_locations` names them; a place
@@ -85,11 +86,9 @@ def pairs_of_places(
     left out, as the writer's mapping leaves it.
     """
     pairs: dict[tuple[str, str], list[str | None]] = {}
-    buckets: set[str] = set()
     for place in places:
         if place.disposition is not Disposition.ROUTE:
             continue
-        buckets.add(place.bucket)
         for sub in (place.sub, place.vocal_sub):
             if not sub:
                 continue
@@ -98,7 +97,7 @@ def pairs_of_places(
             except KeyError:
                 continue
             pairs.setdefault(pair, []).append(None)
-    return pairs, frozenset(buckets)
+    return pairs
 
 
 def read(
@@ -107,7 +106,7 @@ def read(
     declared: taxonomy.Taxonomy,
     *,
     pairs: Pairs,
-    buckets: Iterable[str],
+    filed: Mapping[str, Iterable[str | None]] = MappingProxyType({}),
     hearted: Iterable[str] = (),
     source_fills: bool = False,
 ) -> Reading:
@@ -116,8 +115,9 @@ def read(
     A membership is an add only when the writer will insert it: a row made by
     the run, or one not live in every playlist the writer's find could answer
     for its pair. Only a playlist an add goes into is closed up, so only its
-    gaps are read. ``buckets`` names the genre folders the filing files into;
-    ``hearted`` the rows the run makes favourites before the filing, and
+    gaps are read. ``filed`` names, by genre folder, each row the filing files
+    there: a row id, or None for a new row the run makes a favourite;
+    ``hearted`` the rows already held the run makes favourites, and
     ``source_fills`` says it does, so a source empty now does not mean the
     additive half skips.
     """
@@ -134,8 +134,7 @@ def read(
         return Reading(adds=sum(len(rows) for rows in pairs.values()))
     adds, playlists = _inserted(db, root_id, pairs)
     into, made, others, unread = _genre_into(
-        cfg, db, declared, registry, frozenset(buckets), frozenset(hearted),
-        source_fills=source_fills,
+        cfg, db, declared, registry, filed, frozenset(hearted), source_fills=source_fills,
     )
     return Reading(
         adds=adds + made + others,
@@ -193,16 +192,17 @@ def _genre_into(
     db: Any,
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
-    buckets: frozenset[str],
+    filed: Mapping[str, Iterable[str | None]],
     hearted: frozenset[str],
     *,
     source_fills: bool,
 ) -> tuple[tuple[str, ...], int, int, tuple[str, ...]]:
-    """The genre Favorites the additive half may add to, how many it makes, the others it adds, and what is unknown.
+    """The genre Favorites the additive half adds to, how many it makes, its adds, and what is unknown.
 
-    A folder counts when the filing files into it, when it lacks a favourite
-    now, or when a row the run makes a favourite is already in it and not in
-    its Favorites (an owned heart, R-2585's shape one file over).
+    The half adds to a folder's Favorites only where the folder's members
+    that are favourites grow past what it holds: a favourite missing now, a
+    row already held the run makes a favourite (an owned heart), and a row the
+    filing files there that is a favourite or that the run makes one.
     """
     if genre_favorites.favorites_class(declared) is None:
         return (), 0, 0, ()
@@ -216,16 +216,23 @@ def _genre_into(
             f"the genre Favorites the filing adds to could not be planned before it runs "
             f"({exc.cause.message}), so what they write is not known",
         )
+    favourites = genre_favorites.live_members(db, planned.source_id) | hearted
     into: list[str] = []
-    made = others = 0
+    made = adds = 0
     for folder in planned.folders:
-        lacking = len(folder.adds)
-        joining = len((hearted & frozenset(folder.members)) - frozenset(folder.present))
-        others += lacking + joining
-        if not (lacking or joining or folder.bucket in buckets):
+        present = frozenset(folder.present)
+        rows = tuple(filed.get(folder.bucket, ()))
+        gained = (
+            set(folder.adds)
+            | ((hearted & frozenset(folder.members)) - present)
+            | {one for one in rows if one is not None and one in favourites and one not in present}
+        )
+        joining = len(gained) + sum(1 for one in rows if one is None)
+        if not joining:
             continue
+        adds += joining
         if folder.playlist_id:
             into.append(folder.playlist_id)
         else:
             made += 1
-    return tuple(into), made, others, ()
+    return tuple(into), made, adds, ()

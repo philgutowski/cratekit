@@ -337,13 +337,16 @@ def reading(
         wanted.setdefault(pair, []).extend(rows)
     if not wanted:
         return filing_rule.NOTHING
-    buckets = {entry.bucket for entry in plan.applicable()}
-    buckets.update(entry.bucket for entry in plan.vocal_additions())
+    # EACH ROW BY ITS GENRE FOLDER, so its Favorites counts only if it is a favourite.
+    filed: dict[str, list[str | None]] = {}
+    for entry in (*plan.applicable(), *plan.vocal_additions()):
+        if entry.content_id:
+            filed.setdefault(entry.bucket, []).append(entry.content_id)
     db = rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
     try:
-        return filing_rule.read(cfg, db, declared, pairs=wanted, buckets=buckets)
+        return filing_rule.read(cfg, db, declared, pairs=wanted, filed=filed)
     finally:
         rb_writer.close_db(db)
 

@@ -315,45 +315,50 @@ def _folder(bucket: str, playlist_id: str, *, members=(), present=(), wanted=())
     )
 
 
-def _genre(monkeypatch, folders=(), refused: str | None = None) -> list[tuple[str, ...]]:
-    """The additive half planned as ``folders``, or refused with ``refused``; answers what held_moves read."""
+def _genre(monkeypatch, folders=(), refused: str | None = None, favourites=()) -> None:
+    """The additive half planned as ``folders`` over a source of ``favourites``, or refused."""
     from cratekit.core.cause import refuse
-    from cratekit.write import genre_favorites, numbers
+    from cratekit.write import genre_favorites
 
     monkeypatch.setattr(genre_favorites, "favorites_class", lambda _declared: object())
 
     def planned(*_args):
         if refused is not None:
             raise refuse(refused, "the source holds no live track", origin=("tests",))
-        return SimpleNamespace(folders=tuple(folders))
+        return SimpleNamespace(folders=tuple(folders), source_id="source")
 
     monkeypatch.setattr(genre_favorites, "plan_refresh", planned)
-    read: list[tuple[str, ...]] = []
-    monkeypatch.setattr(numbers, "held_moves", lambda _db, ids: read.append(tuple(ids)) or ())
-    return read
+    monkeypatch.setattr(genre_favorites, "live_members", lambda _db, _id: frozenset(favourites))
 
 
 def _genre_reading(**how):
     return filing_rule._genre_into(
-        None, None, DECLARED, None, how.pop("buckets", frozenset()),
+        None, None, DECLARED, None, how.pop("filed", {}),
         how.pop("hearted", frozenset()), source_fills=how.pop("source_fills", False),
     )
 
 
-def test_the_genre_favorites_the_additive_half_may_add_to_are_read(monkeypatch):
+def test_the_genre_favorites_the_additive_half_adds_to_are_read(monkeypatch):
     _genre(monkeypatch, [
-        _folder("techno", "p-filed"),
+        _folder("techno", "p-favourite-filed"),
+        _folder("trance", "p-plain-filed"),
         _folder("house", "p-lacking", members=("a",), wanted=("a",)),
         _folder("disco", "p-hearted", members=("owned",)),
-        _folder("jazz", "p-untouched", members=("b",), present=("b",), wanted=("b",)),
+        _folder("jazz", "p-held", members=("b",), present=("b",), wanted=("b",)),
+        _folder("soul", "p-new-heart"),
         _folder("afro", ""),
-    ])
-    into, made, others, unread = _genre_reading(
-        buckets=frozenset({"techno", "afro"}), hearted=frozenset({"owned"})
+    ], favourites=("fav", "b"))
+    into, made, adds, unread = _genre_reading(
+        filed={
+            "techno": ["fav"], "trance": ["plain"], "jazz": ["b"], "soul": [None],
+            "afro": [None],
+        },
+        hearted=frozenset({"owned"}),
     )
-    # Filed into, lacking a favourite now, and joined by an owned heart; never the untouched.
-    assert into == ("p-filed", "p-lacking", "p-hearted")
-    assert (made, others, unread) == (1, 2, ())
+    # A favourite filed, one missing now, an owned heart beside, a new row hearted: never a
+    # row that is no favourite, nor one its Favorites already holds (round two's finding).
+    assert into == ("p-favourite-filed", "p-lacking", "p-hearted", "p-new-heart")
+    assert (made, adds, unread) == (1, 5, ())
 
 
 def test_an_empty_source_skips_unless_the_landing_fills_it(monkeypatch):
@@ -361,7 +366,7 @@ def test_an_empty_source_skips_unless_the_landing_fills_it(monkeypatch):
 
     _genre(monkeypatch, refused=genre_favorites.SOURCE_MISSING)
     assert _genre_reading() == ((), 0, 0, ())
-    into, _made, _others, unread = _genre_reading(source_fills=True)
+    into, _made, _adds, unread = _genre_reading(source_fills=True)
     assert into == () and len(unread) == 1
     assert "could not be planned before it runs" in unread[0]
 
@@ -467,3 +472,61 @@ def test_a_job_another_verb_queued_is_not_held_to_this_verb_s_rule(cfg, silence,
     apply_cli.handle(unruled, None, cfg)
     assert not any(seen), seen
     assert _homes(cfg, _row(cfg, "Two.flac")) != set()
+
+
+# A gapped genre Favorites, driven through both verbs (round two's finding)
+
+
+def _genre_favorites_gapped(cfg: config.Config, silence: Path) -> tuple[str, str]:
+    """One filed into Deep House; All Favorites holds One; Deep House's Favorites holds One at 3.
+
+    Answers (Favorites playlist, All Favorites playlist).
+    """
+    from tests.test_intake_land_account_playlists_native import _opened
+
+    playlist = _one_filed_then_gapped(cfg, silence, gap=False)
+    one = _row(cfg, "One.flac")
+    ((folder,),) = _query(cfg, "SELECT ParentID FROM djmdPlaylist WHERE ID = ?", playlist)
+    with _opened(cfg) as handle:
+        source = handle.create_playlist("All Favorites")
+        handle.add_to_playlist(source, one)
+        favorites = handle.create_playlist("Favorites", parent=handle.get_playlist(ID=str(folder)))
+        handle.add_to_playlist(favorites, one)
+        handle.session.commit()
+        ids = str(favorites.ID), str(source.ID)
+    _execute(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 3 WHERE PlaylistID = ?", ids[0])
+    collection.reset_cache()
+    return ids
+
+
+def test_a_landing_whose_new_row_is_no_favourite_closes_no_genre_favorites(cfg, silence):
+    favorites, _source = _genre_favorites_gapped(cfg, silence)
+    before = _members(cfg, favorites)
+    _file(cfg, silence, "Two.flac", genre="Deep House", energylevel=7)
+    shown = _shown(NEXT)
+    assert shown["plan writes"]["changes"] == 0, shown["plan writes"]
+    _refused, run_id = _answered(NEXT)
+    code, acted = drive(["--run", run_id, *NEXT])
+    assert code == int(ExitCode.OK), acted
+    assert _members(cfg, favorites) == before
+
+
+def test_adopt_apply_counts_a_genre_favorites_only_a_favourite_joins(cfg, silence):
+    favorites, source = _genre_favorites_gapped(cfg, silence)
+    _file(cfg, silence, "Two.flac", genre="Deep House", energylevel=7)
+    _lands(verb=[*NEXT, "--land-only"])
+    collection.reset_cache()
+    shown, _run = _adopt_asked()
+    assert shown["plan writes"]["changes"] == 0, shown["plan writes"]
+    # Two made a favourite: Deep House's Favorites now gains it, and its gap closes.
+    _execute(
+        cfg, "INSERT INTO djmdSongPlaylist (ID, PlaylistID, ContentID, TrackNo, UUID, "
+        "rb_local_deleted) SELECT 'm-two', ?, ?, 2, 'u-two', 0", source, _row(cfg, "Two.flac"),
+    )
+    collection.reset_cache()
+    shown, run_id = _adopt_asked()
+    assert shown["plan writes"]["changes"] == 1, shown["plan writes"]
+    code, refused = drive(["--run", run_id, *ADOPT])
+    assert refused["cause"]["reason"] == REQUIRED, refused
+    (changed,) = refused["cause"]["detail"]["rehearsal_requirement"]["changed"]
+    assert f"already held in the playlist {favorites} moves from place 3 to 1" in changed

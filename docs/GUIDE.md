@@ -1612,8 +1612,9 @@ analyze adopt` after the visit. Neither is a warning.
   commit differs, nothing is filed and the run names `crate adopt apply`.
   `--land-only` lands without filing. The filing is on the rehearsal rule with
   the landing (U1096): each row already held in a playlist it adds to, its
-  genre Favorites among them (those a filed row or a row the pass hearts
-  joins), that its commit moves as it closes that playlist's gaps is a change
+  genre Favorites among them where a favourite joins (a filed row that is a
+  favourite or that the pass hearts, or a row already held the pass hearts),
+  that its commit moves as it closes that playlist's gaps is a change
   in `plan writes`, and a genre Favorites it could not plan before the
   landing's hearts fill their source is one too. A rehearsal files the landed
   rows on its copy and says so under `totals.rehearsal.filing`; a landing that
@@ -3230,8 +3231,9 @@ adopt apply` shows the plan at `adopt.apply.approve` and files tracks and
 writes their genre tags. It is on the rehearsal rule (U1096): the gate shows
 `plan writes`, `rehearsal requirement` and `rehearsal_verdict`: each
 membership it inserts an add (one already held is neither), and each row
-already held in a playlist it inserts into, its genre Favorites among them,
-that a commit moves as it closes that playlist's gaps a change; an apply the
+already held in a playlist it inserts into, its genre Favorites among them
+where a favourite it files joins, that a commit moves as it closes that
+playlist's gaps a change; an apply the
 rule requires a rehearsal for is refused `rehearsal-required` before a job is
 queued, and again by the job if a gap appears after. `crate adopt apply
 --rehearse` files the plan on a copy and records it under the plan's digest

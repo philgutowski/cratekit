@@ -106,19 +106,25 @@ def read(
     predicted: Sequence[Prediction],
     *,
     hearted: frozenset[str] = frozenset(),
+    hearted_targets: frozenset[str] = frozenset(),
     source_fills: bool,
 ) -> filing_rule.Reading:
     """What filing ``predicted`` after the commit writes, read on the plan's handle (U1096).
 
     Every place the filing files into and every genre Favorites its additive
-    half may add to, read for the gaps their commits close; ``hearted`` the
-    rows already held that the landing's hearts make favourites, and
-    ``source_fills`` when they fill the favourites' source before it.
+    half adds to, read for the gaps their commits close; ``hearted`` the rows
+    already held that the landing's hearts make favourites, ``hearted_targets``
+    the new files they make favourites, which join their genre's Favorites,
+    and ``source_fills`` when the hearts fill the favourites' source before it.
     """
-    pairs, buckets = filing_rule.pairs_of_places(declared, (one.place for one in predicted))
+    filed: dict[str, list[str | None]] = {}
+    for one in predicted:
+        if one.place.disposition is Disposition.ROUTE and str(one.target) in hearted_targets:
+            filed.setdefault(one.place.bucket, []).append(None)
     return filing_rule.read(
-        cfg, db, declared, pairs=pairs, buckets=buckets, hearted=hearted,
-        source_fills=source_fills,
+        cfg, db, declared,
+        pairs=filing_rule.pairs_of_places(declared, (one.place for one in predicted)),
+        filed=filed, hearted=hearted, source_fills=source_fills,
     )
 
 

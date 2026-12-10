@@ -954,6 +954,9 @@ def native_planner(
                 made, predicted,
                 filing.read(
                     cfg, db, declared, predicted, hearted=_hearted(made) if fills else frozenset(),
+                    hearted_targets=(
+                        frozenset(str(item.target) for item in hearts.items) if fills else frozenset()
+                    ),
                     source_fills=fills,
                 ),
             )
