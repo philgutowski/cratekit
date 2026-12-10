@@ -897,3 +897,72 @@ def test_not_listed_with_no_other_sets_is_no_sets_never_sources_unread(world, mo
     pages[mixesdb.search_url(*ANCHOR)] = json.dumps({"query": {"search": []}})
     code, document = drive(ARGV)
     assert document["cause"]["reason"] == "setbuild-no-sets", document
+
+
+def test_the_anchors_record_key_keeps_its_order_so_a_saved_record_still_matches():
+    """Review round one: the order blind key is for merging only; records keep theirs."""
+    anchor = from_sets.Anchor(*ANCHOR, owned=False)
+    assert anchor.key == "rowan vale night garden"
+    assert pairings.merge_key("Night Garden", "Rowan Vale") == pairings.merge_key(*ANCHOR)
+
+
+def test_an_anchor_with_a_version_finds_set79s_page_without_it():
+    urls = set79.track_urls("Rowan Vale", "Night Garden (Original Mix)")
+    assert urls[2:] == set79.track_urls(*ANCHOR)
+    pages = site()
+
+    def get(url: str) -> str:
+        if url not in pages:
+            raise tracklists.NotFound(f"{url} did not answer (HTTP 404)")
+        return pages[url]
+
+    assert len(set79.read("Rowan Vale", "Night Garden (Original Mix)", get)) == 2
+
+
+def test_a_guessed_order_the_catalogue_matches_only_turned_round_is_asked_for_so(world):
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 3: Paper Moon - Quill", "Track 3: Quill - Paper Moon"
+    )
+    world.catalogue.searches[("Paper Moon", "Quill Extended Mix")] = []
+    world.catalogue.searches[("Paper Moon", "Quill")] = []
+    world.catalogue.searches[("Quill", "Paper Moon")] = [Hit("t-quill", "Quill", "Paper Moon")]
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    item = next(i for i in done["data"]["items"] if "Paper Moon" in i["track"])
+    assert (item["track"], item["remote_id"]) == ("Quill - Paper Moon", "t-quill")
+    assert "t-quill" in world.account.playlists["pl-2"]
+
+
+def test_a_set_row_whose_link_is_no_set_is_passed_over_and_none_at_all_is_layout_changed():
+    text = page("set79_track.html")
+    first = text.index('href="/tracklist/soundcloud.com/kestrel')
+    moved = text[:first] + 'href="/dj/kestrel' + text[first + len('href="/tracklist/soundcloud.com/kestrel'):]
+    assert [row.url for row in set79.set_rows(moved, "track")] == [SET_B]
+    nowhere = text.replace('href="/tracklist/', 'href="/dj/')
+    with pytest.raises(tracklists.LayoutChanged, match="no /tracklist/ link"):
+        set79.set_rows(nowhere, "track")
+
+
+def test_the_first_set_row_for_an_address_names_it_and_a_title_dates_an_undated_set():
+    text = page("set79_track.html").replace(
+        "<div class=\"set-row-dj\">Heron b2b Wren</div>", "<div class=\"set-row-dj\">Heron</div>"
+    ).replace("Sunrise Session</div>", "Sunrise Session 2025-08-02</div>")
+    text = text.replace("soundcloud.com/heron/sunrise-session#", "soundcloud.com/kestrel/live-at-harbour#")
+    (row,) = set79.set_rows(text, "track")
+    assert row.dj == "Kestrel"
+    dated = set79.SetRow(SET_B, "Heron", "Sunrise Session 2025-08-02", "")
+    assert set79.one_set(page("set79_set_b.html"), dated).date == "2025-08-02"
+
+
+def test_an_entry_naming_no_artist_is_never_the_anchor():
+    assert not pairings.is_anchor(Played("", "Night Garden"), *ANCHOR)
+
+
+def test_a_refusal_for_unread_sources_never_names_one_that_does_not_list_the_track(world, monkeypatch):
+    pages = _set79_not_listing(world, monkeypatch)
+    for url in [u for u in pages if "mixesdb" in u]:
+        del pages[url]
+    code, document = drive(ARGV)
+    assert document["cause"]["reason"] == "setbuild-sources-unread", document
+    message = document["cause"]["message"]
+    assert "mixesdb" in message and "set79" not in message

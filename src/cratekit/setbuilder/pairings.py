@@ -54,7 +54,15 @@ def split_version(title: str) -> tuple[str, str]:
 
 
 def track_key(artist: str, title: str) -> str:
-    """The merge form: artist and title folded, the version left out, either order the same."""
+    """A track's key: artist and title folded, the version left out.
+
+    The anchor's pairing record is filed under it, so it keeps its order.
+    """
+    return setbuilder.match_key(artist, split_version(title)[0])
+
+
+def merge_key(artist: str, title: str) -> str:
+    """The merge form: :func:`track_key` read either way round the same (U1100)."""
     base = split_version(title)[0]
     return min(setbuilder.match_key(artist, base), setbuilder.match_key(base, artist))
 
@@ -158,7 +166,7 @@ def ranked(found: Sequence[Found]) -> tuple[Neighbour, ...]:
             entry = near.entry
             if not entry.identified:
                 continue
-            key = track_key(entry.artist, entry.title)
+            key = merge_key(entry.artist, entry.title)
             base, version = split_version(entry.title)
             record = held.setdefault(key, {
                 "artist": entry.artist, "title": base, "version": version,
@@ -176,10 +184,10 @@ def ranked(found: Sequence[Found]) -> tuple[Neighbour, ...]:
     return tuple(sorted(
         (
             Neighbour(
-                r["artist"], r["title"], r["version"], key, r["sets"], r["nearest"],
-                tuple(r["heard"]), r["either_way"],
+                r["artist"], r["title"], r["version"], track_key(r["artist"], r["title"]),
+                r["sets"], r["nearest"], tuple(r["heard"]), r["either_way"],
             )
-            for key, r in held.items()
+            for r in held.values()
         ),
         key=lambda n: (-n.sets, n.nearest, n.key),
     ))
@@ -194,5 +202,5 @@ def split(neighbours: Sequence[Neighbour]) -> tuple[tuple[Neighbour, ...], tuple
 
 __all__ = [
     "CLOSE", "RELATED", "SPAN", "Found", "Near", "Neighbour", "found_in", "is_anchor", "ranked",
-    "split", "split_version", "track_key",
+    "merge_key", "split", "split_version", "track_key",
 ]

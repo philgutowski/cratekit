@@ -7,7 +7,7 @@ that played it, and each of those sets' pages with the tracklist in order.
 set79's search is a POST behind a form token, so it is never asked; the track
 page is found by its name instead, the address built as set79's own pages
 build it, title first as set79 mostly writes it and artist first when that
-answers 404. Both answering 404 is set79 not listing the track
+answers 404, then both again without the title's version. Both answering 404 is set79 not listing the track
 (:class:`NotListed`), never unreachable and never silently no sets.
 
 THE LAYOUT IS NAMED IN ONE PLACE, the markers below, recorded from the live
@@ -144,9 +144,17 @@ def track_url(name: str) -> str:
     return f"{SITE}{TRACK_PATH}{quote(name, safe='')}"
 
 
-def track_urls(artist: str, title: str) -> tuple[str, str]:
-    """The anchor's track page, title first as set79 mostly names it, then artist first."""
-    return track_url(f"{title} - {artist}"), track_url(f"{artist} - {title}")
+def track_urls(artist: str, title: str) -> tuple[str, ...]:
+    """The anchor's track page, title first as set79 mostly names it, then artist first.
+
+    A title with a version is asked for as written and then without it, since
+    set79 drops ``(Original Mix)`` and keeps a remix's name.
+    """
+    titles = dict.fromkeys((title, pairings.split_version(title)[0]))
+    return tracklists.unique([
+        track_url(name) for one in titles if one
+        for name in (f"{one} - {artist}", f"{artist} - {one}")
+    ])
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,13 +244,13 @@ def one_set(text: str, row: SetRow) -> PlayedSet:
 
 def track_page(artist: str, title: str, get: Get) -> tuple[str, str]:
     """The anchor's track page and its address, or :class:`NotListed`."""
-    first, second = track_urls(artist, title)
-    for url in (first, second):
+    urls = track_urls(artist, title)
+    for url in urls:
         try:
             return get(url), url
         except NotFound:
             continue
-    raise NotListed(f"set79 lists no track page for {artist} - {title} ({first} and {second} "
+    raise NotListed(f"set79 lists no track page for {artist} - {title} ({', '.join(urls)} "
                     f"answered HTTP 404)")
 
 

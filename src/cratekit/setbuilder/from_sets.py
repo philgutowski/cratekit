@@ -7,7 +7,9 @@ neighbours merged and ranked (:mod:`.pairings`), and each neighbour is marked
 owned or missing through the acquisition match, never a filename search. A
 neighbour whose source could not say which side is the artist (set79's
 ``title - artist`` rows with no version to tell by) is matched both ways
-round, and turned round when only the other order is owned (U1100).
+round, and turned round when the other order is matched better in the
+library, or, still unmatched on the account, when only the other order is
+matched in the catalogue (U1100).
 
 THE REPORT IS COMPLETE; THE PLAYLISTS ARE THE CURATED PART. Behind one
 explicit gate, two private playlists in the account's ``Pairings`` folder:
@@ -170,7 +172,10 @@ _RANK = {OWNED: 0, UNSURE: 1, MISSING: 2}
 
 def turned(n: pairings.Neighbour) -> pairings.Neighbour:
     """A neighbour read the other way round, its order no longer a guess."""
-    return replace(n, artist=n.title, title=n.artist, either_way=False)
+    return replace(
+        n, artist=n.title, title=n.artist, key=pairings.track_key(n.title, n.artist),
+        either_way=False,
+    )
 
 
 def owned_states(
@@ -363,6 +368,8 @@ class Plan:
     folder: Any
     release_note: str = ""
     warnings: list[dict[str, str]] = field(default_factory=list)
+    #: Guessed neighbours the catalogue matched only the other way round, by their old key.
+    turned: dict[str, pairings.Neighbour] = field(default_factory=dict)
 
     @property
     def writes(self) -> bool:
@@ -397,11 +404,21 @@ def plan_account(
 
     close, related = pairings.split(neighbours)
     asks = [(anchor.artist, *pairings.split_version(anchor.title))]
-    asks += [(n.artist, n.title, n.version) for n in (*close, *related)]
+    listed = [*close, *related]
+    asks += [(n.artist, n.title, n.version) for n in listed]
     rows = matched(cfg, account, asks)
+    # A guessed order the catalogue cannot match is asked the other way round.
+    unmatched = [n for n, one in enumerate(listed, start=1) if one.either_way and not rows[n].matched]
+    swapped = [turned(listed[n - 1]) for n in unmatched]
+    again = matched(cfg, account, [(t.artist, t.title, t.version) for t in swapped]) if swapped else []
+    flipped: dict[str, pairings.Neighbour] = {}
+    for n, other, row in zip(unmatched, swapped, again, strict=True):
+        if row.matched:
+            flipped[listed[n - 1].key] = other
+            listed[n - 1], rows[n], asks[n] = other, row, (other.artist, other.title, other.version)
     versions = _row_versions(rows, asks)
     places = [pairings.CLOSE] * (1 + len(close)) + [pairings.RELATED] * len(related)
-    displays = [anchor.display] + [n.display for n in (*close, *related)]
+    displays = [anchor.display] + [n.display for n in listed]
     picks = [
         Pick(shown, place, row.remote_id, row.how, version if row.matched else "", row.reason)
         for shown, place, row, version in zip(displays, places, rows, versions, strict=True)
@@ -439,7 +456,7 @@ def plan_account(
         cfg, account, anchor, pairings.RELATED, anchor.name + RELATED_SUFFIX, related_ids,
         elsewhere=_recorded(cfg, anchor, pairings.CLOSE) | frozenset(close_plan.wanted),
     )
-    plan = Plan(anchor, picks, close_plan, related_plan, folder, note)
+    plan = Plan(anchor, picks, close_plan, related_plan, folder, note, turned=flipped)
     plan.warnings += _taken_warnings(cfg, plan)
     return plan
 
@@ -605,6 +622,9 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
 
     account = account_module.resolve(cfg)
     plan = plan_account(cfg, anchor, neighbours, account)
+    for key, other in plan.turned.items():
+        states[other.key] = states.get(key, MISSING)
+    neighbours = tuple(plan.turned.get(n.key, n) for n in neighbours)
     data = payload(anchor, answers, found, neighbours, states, plan)
     warnings = [
         {"code": "setbuild-source-unread",

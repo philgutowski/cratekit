@@ -3717,7 +3717,9 @@ tracklists are read from there. set79 writes some names title first and some
 artist first, so the anchor is found either way round, a name with a version
 such as `(Extended Mix)` on one side is read by it, and any other set79 name
 is read title first and matched both ways against the library, turned round
-when only the other order is owned. A source that cannot be reached, or whose
+when the other order is matched better there, and, when the account's
+catalogue cannot match it, asked for the other way round. A title with a
+version is also looked for on set79 without it. A source that cannot be reached, or whose
 page no longer has the shape Cratekit reads, is named in the report while the
 other source's sets still show, and a track set79 has no page for is said as
 not listed there; with no set found at all the verb refuses, saying whether

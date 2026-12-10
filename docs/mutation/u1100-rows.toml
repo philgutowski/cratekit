@@ -107,3 +107,32 @@ surface = "user"
 tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
 old = '''    failed = [one for one in answers if one.failure in tracklists.UNREAD]'''
 new = '''    failed = [one for one in answers if one.failure]'''
+[[rows]]
+id = "M12_catalogue_turn"
+description = "plan_account: a guessed order the catalogue matches only turned round is left out"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        if row.matched:
+            flipped[listed[n - 1].key] = other'''
+new = '''        if False:
+            flipped[listed[n - 1].key] = other'''
+
+[[rows]]
+id = "M13_versionless_address"
+description = "track_urls: never ask for the anchor's page without its version"
+file = "src/cratekit/setbuilder/set79.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    titles = dict.fromkeys((title, pairings.split_version(title)[0]))'''
+new = '''    titles = dict.fromkeys((title,))'''
+
+[[rows]]
+id = "M14_anchor_key_order"
+description = "Anchor.key: file the record under the order blind key, so a saved record is lost"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        return pairings.track_key(self.artist, self.title)'''
+new = '''        return pairings.merge_key(self.artist, self.title)'''
+
