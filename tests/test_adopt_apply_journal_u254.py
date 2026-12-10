@@ -665,6 +665,9 @@ def _kill_ledger_write(monkeypatch, cfg_value, *, at: int, keep: int | None = No
                 raise _Killed(f"killed at ledger write {at}")
 
     def append(payload, path, real_append, args, kwargs):
+        if path != ledger:
+            # U1103: the tag write log appends too, and is not the ledger.
+            return
         calls["n"] += 1
         if calls["n"] == at:
             if keep is not None:

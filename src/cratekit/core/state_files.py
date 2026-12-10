@@ -1254,6 +1254,12 @@ STATE_FILES: tuple[StateFile, ...] = (
         "behind by a fork for that reason.",
         medium=Medium.DIRECTORY,
     ),
+    _installation(
+        "tag_write_log", "tag_writes.jsonl",
+        "U1103: one line per audio tag write, its file, fields, verb, time and sizes, so a "
+        "report shows which verbs rewrite which files between backups. Installation-scoped, "
+        "never on the music volume, so no backup carries it; rows age out after 90 days.",
+    ),
     # U975's entries, appended.
     _library(
         "volume_record", "volume.json", SnapshotRole.NEVER_RESTORED,

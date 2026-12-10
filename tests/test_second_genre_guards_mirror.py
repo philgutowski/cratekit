@@ -93,8 +93,9 @@ def two_genre_file(tmp_path):
 def test_a_second_genre_the_writer_drops_fails_the_read_back(two_genre_file, monkeypatch):
     real = tags.write_tags
 
-    def dropping(path, fields):
-        return real(path, {name: value for name, value in fields.items() if name != "secondgenre"})
+    def dropping(path, fields, *, clear=()):
+        kept = {name: value for name, value in fields.items() if name != "secondgenre"}
+        return real(path, kept, clear=clear)
 
     monkeypatch.setattr(tags, "write_tags", dropping)
     assert mirror_edits._write_tags(_two_genre(path=str(two_genre_file))) is False
@@ -102,15 +103,26 @@ def test_a_second_genre_the_writer_drops_fails_the_read_back(two_genre_file, mon
 
 
 def test_a_second_genre_the_clearer_skips_fails_the_read_back(two_genre_file, monkeypatch):
-    real = tags.clear_tags
+    real = tags.write_tags
 
-    def skipping(path, names):
-        kept = [name for name in names if name != "secondgenre"]
-        return real(path, kept) if kept else True
+    def skipping(path, fields, *, clear=()):
+        return real(path, fields, clear=[name for name in clear if name != "secondgenre"])
 
-    monkeypatch.setattr(tags, "clear_tags", skipping)
+    monkeypatch.setattr(tags, "write_tags", skipping)
     assert mirror_edits._write_tags(_two_genre(None, path=str(two_genre_file))) is False
     assert tags.read_tag(two_genre_file, "secondgenre") == TECH
+
+
+def test_a_second_genre_cleared_beside_a_genre_written_is_one_save(two_genre_file, monkeypatch):
+    """U1103: the values and the clears go in one save, so a backup sends the file once."""
+    monkeypatch.setattr(tags, "clear_tags", lambda *a: pytest.fail("a second save"))
+    saves = []
+    real = tags._save
+    monkeypatch.setattr(tags, "_save", lambda path, handle: (saves.append(path), real(path, handle)))
+
+    assert mirror_edits._write_tags(_two_genre(None, path=str(two_genre_file))) is True
+    assert tags.read_tag(two_genre_file, "secondgenre") is None
+    assert len(saves) == 1
 
 
 # M04: the gate item shows the second genre where one is in play, and only there.

@@ -24,7 +24,7 @@ from cratekit import __version__
 from cratekit.cli import gates, output, registry, render
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.cli.registry import Entry
-from cratekit.core import config, processes, profiles, provider_gate
+from cratekit.core import config, processes, profiles, provider_gate, tag_write_log
 from cratekit.core.cause import (
     Cause,
     CratekitError,
@@ -874,7 +874,8 @@ def _dispatched(
         getattr(args, "calls", None),
         calls_per_hour=getattr(args, "calls_per_hour", None),
         reserve=spends_reserve(entry, args),
-    ) as scope:
+    ) as scope, tag_write_log.verb(entry.name):
+        # U1103: every tag write the verb makes is logged under its name.
         envelope = _dispatched_in_scope(args, argv, entry, progress=progress)
     stopped = scope.stopped
     reported = envelope.cause is not None and envelope.cause.reason == (

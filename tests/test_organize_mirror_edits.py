@@ -675,7 +675,7 @@ def test_a_track_whose_row_left_the_collection_is_named_and_nothing_is_written(m
 def test_a_file_that_does_not_take_its_tags_keeps_its_row_and_tree_as_they_were(machine, monkeypatch):
     machine.move_on_account()
     _area, step, _shared = machine.plan()
-    monkeypatch.setattr(tags, "write_tags", lambda _path, _fields: False)
+    monkeypatch.setattr(tags, "write_tags", lambda _path, _fields, **_clear: False)
     done = step.apply()
     assert done["tagged"] == 0 and len(done["untagged"]) == 1
     assert machine.places("1") == {("Deep House", "Low")}

@@ -259,6 +259,8 @@ KEBAB_LITERALS = {
         'waiting-at-gate',
     ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
+    # 2026-12-10, U1103: the tag write report refuses a since date as the aging report does.
+    'cli/tag_writes.py': ['report-as-of-invalid'],
     'cli/tail.py': [
         'backup-acknowledgment-missing',
         'decision-required',
@@ -382,6 +384,7 @@ LITERAL_HOLDERS = {
         'refused-by-policy',
     ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
+    'cli/tag_writes.py': ['report-as-of-invalid'],  # 2026-12-10, U1103
     'cli/tail.py': [
         'backup-acknowledgment-missing',
         'decision-required',
@@ -482,4 +485,5 @@ LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'cli/fork.py',  # 2026-11-30, U981: a volume name's length limits.
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.
     'cli/output.py',
+    'cli/tag_writes.py',  # 2026-12-10, U1103: how many files the report names.
 })
