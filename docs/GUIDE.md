@@ -1630,7 +1630,9 @@ analyze adopt` after the visit. Neither is a warning.
   adds only: a commit of it that would update, delete or soft delete a row
   the landing did not make, renumber one as it closes a playlist's gaps, or
   run a writing statement directly, is refused
-  `adds-only-violated` and rolled back. `--rehearse --if-required` rehearses
+  `adds-only-violated` and rolled back. A change to a column no operation
+  may write, such as a track's comment, is refused `whitelist-violation`
+  before that check, on every handle. `--rehearse --if-required` rehearses
   only when the rule requires it, and otherwise copies nothing and answers
   `totals.rehearsal.verdict` `skipped` with the reason and the counts. The
   pass's owned hearts alone, with nothing to land, are on the rule as their

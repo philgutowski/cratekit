@@ -905,39 +905,88 @@ def test_if_required_on_an_adds_only_plan_copies_nothing_and_says_skipped(world,
     )
 
 
-def test_an_adds_only_backfill_whose_commit_rewrites_a_row_is_refused_and_rolled_back(
-    world, cfg, monkeypatch
-):
+#: What the backstop tests rewrite row 1's colour to: a column the whitelist
+#: admits, so the adds only check is what refuses it (U1098).
+REWRITTEN_COLOUR = "4"
+
+
+def _rewrite_row_one(monkeypatch, column: str, value: str) -> None:
+    """A defect the classification cannot see: an existing row rewritten before the write."""
     real = twins.write
 
     def rewriting(cfg, db, approved, **kwargs):
-        # A defect the classification cannot see: an existing row rewritten.
-        db.get_content(ID="1").Commnt = "rewritten"
+        setattr(db.get_content(ID="1"), column, value)
         return real(cfg, db, approved, **kwargs)
 
     monkeypatch.setattr(twins, "write", rewriting)
+
+
+def _rehearsed_and_refused(monkeypatch, world) -> dict:
+    from cratekit.intake import rehearsal_rule
+
+    monkeypatch.setattr(rehearsal_rule, "threshold", lambda _cfg: 0)
+    _phil(world)
+    refused = failed(drive([*VERB, "--rehearse"]))
+    assert "rehearsal area is kept" in refused["cause"]["message"]
+    return refused
+
+
+def test_an_adds_only_backfill_whose_commit_rewrites_a_row_is_refused_and_rolled_back(
+    world, cfg, monkeypatch
+):
+    _rewrite_row_one(monkeypatch, "ColorID", REWRITTEN_COLOUR)
     _phil(world)
     refused = failed(backfill())
     assert refused["cause"]["reason"] == "adds-only-violated"
     assert world.folder() == [] and pairs.PairStore(cfg).all() == {}
-    assert world.sql("SELECT Commnt FROM djmdContent WHERE ID = '1'") != [("rewritten",)]
+    assert world.sql("SELECT ColorID FROM djmdContent WHERE ID = '1'") != [(REWRITTEN_COLOUR,)]
 
 
 def test_the_rehearsal_s_copy_is_marked_adds_only_as_the_live_handle_is(world, cfg, monkeypatch):
-    from cratekit.intake import rehearsal_rule
-
-    monkeypatch.setattr(rehearsal_rule, "threshold", lambda _cfg: 0)
-    real = twins.write
-
-    def rewriting(cfg, db, approved, **kwargs):
-        db.get_content(ID="1").Commnt = "rewritten"
-        return real(cfg, db, approved, **kwargs)
-
-    monkeypatch.setattr(twins, "write", rewriting)
-    _phil(world)
-    refused = failed(drive([*VERB, "--rehearse"]))
+    _rewrite_row_one(monkeypatch, "ColorID", REWRITTEN_COLOUR)
+    refused = _rehearsed_and_refused(monkeypatch, world)
     assert refused["cause"]["reason"] == "adds-only-violated"
-    assert "rehearsal area is kept" in refused["cause"]["message"]
+
+
+def test_a_rewritten_comment_on_an_adds_only_backfill_is_a_whitelist_breach_first(
+    world, cfg, monkeypatch
+):
+    """U1098: no policy admits the comment, so the whitelist names it, on every platform.
+
+    The capture's integrity check opens a second handle after the rewrite was
+    flushed; on Linux its open emptied the buffer and only the backstop saw it.
+    """
+    _rewrite_row_one(monkeypatch, "Commnt", "rewritten")
+    _phil(world)
+    refused = failed(backfill())
+    assert refused["cause"]["reason"] == "whitelist-violation"
+    assert "Commnt" in refused["cause"]["message"]
+    assert world.folder() == [] and pairs.PairStore(cfg).all() == {}
+    assert world.sql("SELECT Commnt FROM djmdContent WHERE ID = '1'") != [("rewritten",)]
+
+
+def test_a_rewritten_comment_on_the_rehearsal_s_copy_is_a_whitelist_breach_first(
+    world, cfg, monkeypatch
+):
+    _rewrite_row_one(monkeypatch, "Commnt", "rewritten")
+    refused = _rehearsed_and_refused(monkeypatch, world)
+    assert refused["cause"]["reason"] == "whitelist-violation"
+
+
+def test_the_backstop_reads_the_same_through_a_linked_temporary_folder(
+    world, cfg, monkeypatch, tmp_path
+):
+    """U1098: the Mac's temporary folder is reached through a link, so the cloud runs one too."""
+    import tempfile
+
+    real = tmp_path / "real-temporary"
+    real.mkdir()
+    linked = tmp_path / "linked-temporary"
+    linked.symlink_to(real, target_is_directory=True)
+    monkeypatch.setattr(tempfile, "tempdir", str(linked))
+    _rewrite_row_one(monkeypatch, "ColorID", REWRITTEN_COLOUR)
+    refused = _rehearsed_and_refused(monkeypatch, world)
+    assert refused["cause"]["reason"] == "adds-only-violated"
 
 
 @pytest.mark.rehearsal_unproven

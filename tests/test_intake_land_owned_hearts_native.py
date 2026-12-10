@@ -414,7 +414,7 @@ def test_owned_hearts_classified_adds_only_whose_commit_rewrites_a_row_are_refus
 
     def rewriting(cfg, db, approved, **kwargs):
         # A defect the classification cannot see: a row that was there rewritten.
-        db.get_content(ID=other).Commnt = "rewritten"
+        db.get_content(ID=other).ColorID = "4"
         return real(cfg, db, approved, **kwargs)
 
     monkeypatch.setattr(backfill, "apply", rewriting)
@@ -422,7 +422,7 @@ def test_owned_hearts_classified_adds_only_whose_commit_rewrites_a_row_are_refus
     assert code != int(ExitCode.OK), refused
     assert refused["cause"]["reason"] == "adds-only-violated"
     assert hearts._favorites(cfg, folder_id) == {SOURCE: [], "2026-11": []}
-    assert _query(cfg, "SELECT Commnt FROM djmdContent WHERE ID = ?", other) != [("rewritten",)]
+    assert _query(cfg, "SELECT ColorID FROM djmdContent WHERE ID = ?", other) != [("4",)]
 
 
 def test_owned_hearts_into_a_gapped_all_favorites_count_each_row_it_moves_and_rehearse(
