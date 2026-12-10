@@ -8,7 +8,9 @@ opened to write, which checks the plan again.
 TWO GATES, ASKED BEFORE ANYTHING IS WRITTEN. ``playlist.redate.approve`` over
 the rekordbox renames and the jobs refrozen with them, and, with ``--account``,
 ``playlist.redate.account`` over the account playlists retitled and their
-ledger records moved. An abort at either writes nothing, since a set's
+ledger records moved, and the account's set playlists the ledger never
+recorded retitled to match rekordbox and recorded (U1105), the account read
+before the plan. An abort at either writes nothing, since a set's
 playlists, its job and its account playlist find one another by one name.
 
 ON THE REHEARSAL RULE (U1092), ALWAYS REHEARSED: a rename changes a row that
@@ -42,6 +44,8 @@ HELD = "redate-held"
 ELSEWHERE = "redate-elsewhere"
 RENAMED = "redate-renamed"
 REHEARSED = "redate-rehearsed"
+#: U1105. Account playlists read again at the apply under another title, left.
+STALE = "redate-stale"
 
 #: The verb on the rehearsal rule, as its records and refusals name it.
 VERB = rehearsal_verbs.Verb(name="playlist redate", rehearse="crate playlist redate --rehearse")
@@ -57,7 +61,9 @@ def build(parser, entry) -> None:
         help=(
             "also rename the set playlists this product made on the streaming account, "
             "by identifier, and move their ledger records, behind a gate of their own; "
-            "a set whose account playlist is recorded under its old name is renamed only so"
+            "a set whose account playlist is recorded under its old name is renamed only so. "
+            "The account's set folders are read too, and a set playlist there the ledger "
+            "never recorded is renamed to match its set in rekordbox and recorded"
         ),
     )
     parser.add_argument(
@@ -83,14 +89,17 @@ def classify(planned: redate.Plan) -> rehearsal_rule.Classified:
 
 
 def planned(
-    cfg: config.Config, *, declared, registry: tree_registry.Registry, account: bool
+    cfg: config.Config, *, declared, registry: tree_registry.Registry, account: bool,
+    remote: Any = None,
 ) -> redate.Plan:
-    """The plan, over a handle opened to read and closed after."""
+    """The plan, over a handle opened to read and closed after; ``remote`` read with ``account``."""
     db = rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
     try:
-        return redate.plan(cfg, db, declared=declared, registry=registry, account=account)
+        return redate.plan(
+            cfg, db, declared=declared, registry=registry, account=account, remote=remote
+        )
     finally:
         rb_writer.close_db(db)
 
@@ -124,8 +133,9 @@ def _job(one: redate.Refreeze) -> dict[str, Any]:
 
 def _account_item(one: redate.AccountItem) -> dict[str, Any]:
     return {
-        "id": one.remote_id, "kind": "account", "where": "account", "name": one.key,
-        "to": one.to, "action": one.action, "why": one.why,
+        "id": one.remote_id, "kind": "account", "where": one.folder or "account",
+        "name": one.key, "to": one.to, "action": one.action, "why": one.why,
+        "recorded": one.recorded,
     }
 
 
@@ -179,9 +189,14 @@ def _shown(planned: redate.Plan) -> dict[str, Any]:
 def _account_shown(planned: redate.Plan) -> dict[str, Any]:
     return {
         "account playlists": [
-            f"{one.remote_id}: {one.key} -> {one.to}" for one in planned.account_renames
+            f"{one.remote_id}: {one.key} -> {one.to}"
+            + ("" if one.recorded else f" (in {one.folder}, not recorded)")
+            for one in planned.account_renames
         ],
-        "ledger records": "each moves to its playlist's new title, after the title",
+        "ledger records": (
+            "each moves to its playlist's new title, after the title; one the ledger never "
+            "recorded is read again first and recorded under its new title"
+        ),
         "removes": "nothing: no track or playlist is taken away",
     }
 
@@ -203,11 +218,21 @@ def _notes(planned: redate.Plan) -> list[dict[str, str]]:
             "message": f"{len(away)} playlist(s) outside INBOX and INSPIRATION end in an "
             "old form and are left: " + "; ".join(f"{one.where} / {one.name}" for one in away),
         })
+    off = [one for one in planned.account if one.action == redate.ELSEWHERE]
+    if off:
+        notes.append({
+            "code": ELSEWHERE,
+            "message": f"{len(off)} account playlist(s) read as a set's but are not "
+            "Cratekit's to rename, and are left: "
+            + "; ".join(f"{one.folder} / {one.title}: {one.why}" for one in off),
+        })
     return notes
 
 
 def _said(one) -> str:
-    return one.name if isinstance(one, redate.Item) else f"account playlist {one.key}"
+    if isinstance(one, redate.Item):
+        return one.name
+    return f"account playlist {one.key}" if one.remote_id else f"account folder {one.key}"
 
 
 def _rehearsed_write(approved: redate.Plan):
@@ -283,7 +308,15 @@ def playlist_redate(ctx) -> Envelope:
     session.assert_backup_acknowledged(cfg)
     declared = active_taxonomy.load(cfg)
     registry = tree_registry.read(cfg)
-    built = planned(cfg, declared=declared, registry=registry, account=account)
+    rehearse = bool(getattr(ctx.args, "rehearse", False))
+    # THE ACCOUNT RESOLVED BEFORE THE PLAN, which reads its set folders (U1105),
+    # so a missing sign in refuses with nothing written; a rehearsal reads none.
+    remote = None
+    if account and not rehearse:
+        from cratekit.modules.outbound import account as outbound_account
+
+        remote = outbound_account.resolve(cfg)
+    built = planned(cfg, declared=declared, registry=registry, account=account, remote=remote)
     data = payload(built)
     notes = _notes(built)
     if not built.local_writes and not built.account_renames:
@@ -296,7 +329,7 @@ def playlist_redate(ctx) -> Envelope:
             )}],
         )
     needed = rehearsal_verbs.requirement(VERB, classify(built), cfg) if built.renames else None
-    if getattr(ctx.args, "rehearse", False):
+    if rehearse:
         return _rehearse(ctx, cfg, built, data, notes, needed)
     found = rehearsal_verbs.verdict(VERB, built.digest, needed) if needed is not None else None
     # BOTH GATES BEFORE ANY WRITE: a set's names move together or not at all.
@@ -319,13 +352,6 @@ def playlist_redate(ctx) -> Envelope:
         )
         if option != "approve":
             return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=notes)
-    # THE ACCOUNT RESOLVED BEFORE ANY WRITE, so a missing sign in refuses with
-    # nothing written rather than after the library's renames.
-    remote = None
-    if built.account_renames:
-        from cratekit.modules.outbound import account as outbound_account
-
-        remote = outbound_account.resolve(cfg)
     wrote = None
     if built.renames:
         wrote = written(cfg, built, registry)
@@ -342,6 +368,7 @@ def playlist_redate(ctx) -> Envelope:
         **data["totals"],
         "renamed": len(wrote.renamed) if wrote is not None else 0,
         "account_renamed": len(done.renamed),
+        "account_stale": len(done.stale),
         "refrozen": len(done.refrozen),
     }
     said = (
@@ -350,6 +377,12 @@ def playlist_redate(ctx) -> Envelope:
     )
     if wrote is not None and wrote.session_id:
         said += f"; session {wrote.session_id}"
+    if done.stale:
+        notes = [*notes, {"code": STALE, "message": (
+            f"{len(done.stale)} account playlist(s) read again under another title or "
+            "elsewhere than planned, so each is left for the next run: "
+            + "; ".join(f"{one.remote_id} ({one.title})" for one in done.stale)
+        )}]
     return ctx.envelope(
         data={**data, "totals": totals},
         warnings=[*notes, {"code": RENAMED, "message": said}],

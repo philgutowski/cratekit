@@ -764,3 +764,209 @@ def test_a_rehearsal_off_the_pin_answers_as_the_version_record_does(library, mon
     code, done = _redate()
     assert code == int(ExitCode.OK), done
     assert set(_names(cfg).values()) >= {"Name oct 26"}
+
+
+# U1105: the account's set playlists the ledger never recorded
+
+
+SETS_2026 = "Downloaded Sets 2026"
+#: A set with no rekordbox twin, only on the account.
+LONE_OLD = "6_17_26 Probe Bass House Mix 6-26"
+LONE_NEW = "6_17_26 Probe Bass House Mix jun 26"
+
+
+def _on_account(fake, title: str, folder: str = SETS_2026) -> str:
+    """An account playlist titled ``title`` in the root folder ``folder``, made for the test."""
+    folder_id = next(
+        (key for key, name in fake.folder_names.items() if name == folder), None
+    ) or fake.create_folder(folder)
+    remote_id = fake.create_playlist(title)
+    fake.move_to_folder(remote_id, folder_id)
+    return remote_id
+
+
+def _account_items(envelope) -> dict[str, dict]:
+    return {one["id"] or one["name"]: one for one in envelope["data"]["totals"]["account"]["items"]}
+
+
+@pytest.mark.parametrize("twin", [NEW_SET, f"{NEW_SET} 2"])
+def test_an_unrecorded_account_set_whose_twin_was_renamed_earlier_takes_its_name(
+    library, remote, twin
+):
+    cfg, ids = library
+    _node(cfg, twin, under=ids.inspiration)
+    _succeeded_set_job(cfg, twin)
+    remote_id = _on_account(remote, OLD_SET)
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed == [(remote_id, twin)]
+    recorded = ledger.set_playlist(cfg, twin)
+    assert (recorded.remote_id, recorded.year) == (remote_id, "2026")
+    assert done["data"]["totals"]["account_renamed"] == 1
+    # A RERUN PLANS NOTHING on either side, and asks nothing.
+    code, again = drive([*VERB, "--account"])
+    assert again["outcome"] == "no_op", again
+
+
+@pytest.mark.parametrize("other", [False, True])
+def test_an_unrecorded_account_set_follows_its_twin_renamed_in_this_run(library, remote, other):
+    cfg, ids = library
+    if other:
+        _node(cfg, NEW_SET, under=ids.inspiration)
+    kept, _inbox, job = _set_library(cfg, ids)
+    remote_id = _on_account(remote, OLD_SET)
+    _rehearsed("--account")
+    code, done = _redate("--account")
+    assert code == int(ExitCode.OK), done
+    to = f"{NEW_SET} 2" if other else NEW_SET
+    assert _names(cfg)[kept] == to and _frozen(job.job_id) == to
+    assert remote.renamed == [(remote_id, to)]
+    assert ledger.set_playlist(cfg, to).remote_id == remote_id
+    assert drive([*VERB, "--account"])[1]["outcome"] == "no_op"
+
+
+def test_an_unrecorded_account_set_with_no_twin_is_renamed_by_the_same_rule(library, remote):
+    cfg, _ids = library
+    remote_id = _on_account(remote, LONE_OLD)
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed == [(remote_id, LONE_NEW)]
+    assert ledger.set_playlist(cfg, LONE_NEW).remote_id == remote_id
+    assert drive([*VERB, "--account"])[1]["outcome"] == "no_op"
+
+
+def test_a_name_collision_on_the_account_takes_two_as_the_rekordbox_half_does(library, remote):
+    cfg, _ids = library
+    theirs = _on_account(remote, LONE_NEW)
+    remote_id = _on_account(remote, LONE_OLD)
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed == [(remote_id, f"{LONE_NEW} 2")]
+    assert remote.titles[theirs] == LONE_NEW
+    assert ledger.set_playlist(cfg, f"{LONE_NEW} 2").remote_id == remote_id
+
+
+def test_a_set_playlist_outside_the_set_folders_or_in_a_form_cratekit_never_wrote_is_left(
+    library, remote
+):
+    cfg, _ids = library
+    away = _on_account(remote, LONE_OLD, folder="2026")
+    padded = _on_account(remote, "6_19_26 Probe Lost Episode 093 05-26")
+    prefixed = _on_account(remote, f"DOWNLOADED {OLD_SET}")
+    mine = _on_account(remote, "Not a set at all")
+    code, envelope = drive([*VERB, "--account"])
+    assert envelope["outcome"] == "no_op", envelope
+    shown = _account_items(envelope)
+    assert shown[away]["action"] == redate.ELSEWHERE
+    assert "set folders" in shown[away]["why"]
+    assert shown[padded]["action"] == redate.ELSEWHERE
+    assert "zero padded" in shown[padded]["why"]
+    assert shown[prefixed]["action"] == redate.REFERENCED
+    assert mine not in shown
+    assert redate_cli.ELSEWHERE in _codes(envelope) and redate_cli.HELD in _codes(envelope)
+    assert remote.renamed == [] and ledger.set_playlist_names(cfg) == ()
+
+
+def test_a_second_copy_of_a_recorded_set_is_left_and_the_recorded_one_renamed(library, remote):
+    cfg, ids = library
+    _set_library(cfg, ids)
+    remote_id = _recorded(cfg, remote)
+    copy = _on_account(remote, OLD_SET)
+    _rehearsed("--account")
+    code, done = _redate("--account")
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed == [(remote_id, NEW_SET)]
+    shown = _account_items(done)
+    assert shown[copy]["action"] == redate.REFERENCED
+    assert "second copy" in shown[copy]["why"]
+    assert remote.titles[copy] == OLD_SET
+
+
+def test_two_unrecorded_account_sets_of_one_name_are_both_left(library, remote):
+    cfg, _ids = library
+    first = _on_account(remote, LONE_OLD)
+    second = _on_account(remote, LONE_OLD, folder="Downloaded Sets 2025")
+    code, envelope = drive([*VERB, "--account"])
+    assert envelope["outcome"] == "no_op", envelope
+    shown = _account_items(envelope)
+    assert {shown[first]["action"], shown[second]["action"]} == {redate.REFERENCED}
+    assert remote.renamed == []
+
+
+def test_an_account_playlist_read_stale_is_left_for_the_next_run_and_named(
+    library, remote, monkeypatch
+):
+    cfg, _ids = library
+    remote_id = _on_account(remote, LONE_OLD)
+    real = redate.apply_rest
+
+    def lagging(cfg, account, planned, done):
+        # What the plan read is not what the account holds now.
+        account.titles[remote_id] = f"{LONE_OLD} edited"
+        return real(cfg, account, planned, done)
+
+    monkeypatch.setattr(redate, "apply_rest", lagging)
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed == [] and ledger.set_playlist(cfg, LONE_NEW) is None
+    assert redate_cli.STALE in _codes(done)
+    assert remote_id in " ".join(one["message"] for one in done["warnings"])
+    assert done["data"]["totals"]["account_stale"] == 1
+
+
+def test_a_set_folder_that_cannot_be_listed_is_named_and_the_rest_planned(library, remote, monkeypatch):
+    from cratekit.core.cause import refuse
+
+    cfg, _ids = library
+    remote_id = _on_account(remote, LONE_OLD)
+    _on_account(remote, OLD_SET, folder="Downloaded Sets 2025")
+    unread = next(key for key, name in remote.folder_names.items() if name == "Downloaded Sets 2025")
+    listed = remote.folder_playlists
+
+    def refusing(folder_id):
+        if folder_id == unread:
+            raise refuse("unavailable-transient", "the provider did not answer")
+        return listed(folder_id)
+
+    monkeypatch.setattr(remote, "folder_playlists", refusing)
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed == [(remote_id, LONE_NEW)]
+    shown = _account_items(done)
+    assert shown["Downloaded Sets 2025"]["action"] == redate.REFERENCED
+    assert "could not be listed" in shown["Downloaded Sets 2025"]["why"]
+
+
+def test_the_account_digest_moves_with_the_account_items_and_the_rekordbox_one_does_not(
+    library, remote
+):
+    from cratekit.core import tree_registry
+
+    cfg, ids = library
+    _set_library(cfg, ids)
+
+    def planned():
+        with _handle(cfg, require_closed=False, check_app_version=False) as handle:
+            return redate.plan(
+                cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg),
+                account=True, remote=remote,
+            )
+
+    before = planned()
+    remote_id = _on_account(remote, LONE_OLD)
+    after = planned()
+    assert after.digest == before.digest
+    assert after.account_digest != before.account_digest
+    # Another old form, another item: the digest moves again.
+    remote.titles[remote_id] = "6_17_26 Probe Bass House Mix 7-26"
+    assert planned().account_digest not in {before.account_digest, after.account_digest}
+
+
+def test_the_ledger_records_a_found_set_playlist_once_and_never_over_another(machine):
+    cfg = machine
+    assert ledger.record_found_set_playlist(cfg, LONE_NEW, "pl-9", "2026") is True
+    assert ledger.record_found_set_playlist(cfg, LONE_NEW, "pl-9", "2026") is False
+    with pytest.raises(CratekitError):
+        ledger.record_found_set_playlist(cfg, LONE_NEW, "pl-10", "2026")
+    assert ledger.set_playlist(cfg, LONE_NEW).remote_id == "pl-9"
+    assert ledger.product_made(cfg, "pl-9")
