@@ -89,6 +89,10 @@ def _asked(wanted: Sequence[Target], every: bool) -> dict[str, Any]:
 
 
 
+#: U1095. The held plan's mark that its pairs' held moves were read with it.
+MOVES_READ = "held_moves_read"
+
+
 def _held_plan(
     run_id: str, offered: Mapping[str, str], asked: Mapping[str, Any]
 ) -> tuple[Plan | None, int, str]:
@@ -107,6 +111,10 @@ def _held_plan(
         return None, 0, why
     if not isinstance(planned, Plan):
         return None, 0, "the held plan is not a plan of this verb"
+    if extra.get(MOVES_READ) is not True:
+        # U1095. HELD BEFORE ITS HELD MOVES WERE READ, so its rekordbox half
+        # would read as adds only though it may move rows already there.
+        return None, 0, "the held plan was made before it read what its write moves"
     moved = sorted(gate for gate, offer in offered.items() if offer != digest)
     if moved:
         return None, 0, f"the held plan is not the plan {', '.join(moved)} showed"
@@ -166,7 +174,7 @@ def _hold(run_id: str, planned: Plan, calls: int, asked: Mapping[str, Any]) -> s
         planned,
         registry=_held_classes(),
         digest=planned.digest,
-        extra={"plan_calls": calls, "asked": dict(asked)},
+        extra={"plan_calls": calls, "asked": dict(asked), MOVES_READ: True},
     )
 
 

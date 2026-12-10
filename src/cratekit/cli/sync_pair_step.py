@@ -158,7 +158,10 @@ def plan_pairs(chain: tail.Chain) -> dict[str, Any]:
     status = "warn" if record["state"] == PAIRS_UNPLANNED and record["reason"] != _ACK else "info"
     if record["state"] == PAIRS_WAITING and record["run"] and record["gate"] == GATES[0]:
         record = rehearse(chain, record)
-        if record["rehearsal"]["verdict"] == REHEARSAL_FAILED:
+        # A FAILED REHEARSAL, OR A GATE SHOWN AGAIN THAT NO LONGER WAITS, warns.
+        if record["rehearsal"]["verdict"] == REHEARSAL_FAILED or (
+            record["state"] == PAIRS_UNPLANNED and record["reason"] != _ACK
+        ):
             status = "warn"
     return _said(chain, record, status, unreadable)
 
@@ -174,6 +177,8 @@ def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
     run = str(record["run"])
     argv = ["--run", run, *PAIR_ARGV, tail.REHEARSE_FLAG, tail.IF_REQUIRED_FLAG]
     command = "crate " + shlex.join(argv)
+    # What a person runs to rehearse it, as the gate's own refusal names it.
+    by_hand = "crate " + shlex.join(["--run", run, *PAIR_ARGV, tail.REHEARSE_FLAG])
     chain.say(PAIR, command, command=command)
     chain.summary["commands"].append(["crate", *argv])
     code, envelope = tail.dispatch(argv)
@@ -191,7 +196,7 @@ def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
             "message": (
                 f"{record['message']}; the rekordbox half needs a rehearsal the pass could not "
                 f"make ({reason}: {why}), so an Approve of {record['gate']} is refused until "
-                f"{command} rehearses it"
+                f"{by_hand} rehearses it"
             ),
         }
     if said.get("verdict") == REHEARSAL_SKIPPED:

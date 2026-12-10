@@ -23,15 +23,14 @@ new = '''    if False:
 '''
 
 [[rows]]
-id = "P3_marked_parked_untouched"
-description = "held_moves: a marked row is counted as parked though the write closes nothing up"
-file = "src/cratekit/write/playlist_pair.py"
+id = "L1_landed_half_asked_again"
+description = "_rekordbox_left: a pair whose rekordbox half an earlier command landed is asked and rehearsed again"
+file = "src/cratekit/sync/pair_cli.py"
 surface = "user"
 tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
-old = '''    if new or taken:
+old = '''        and not _steps_of(steps, one).has(STEP_REKORDBOX)
 '''
-new = '''    if True:
-'''
+new = ''''''
 
 [[rows]]
 id = "P4_new_rows_first"
@@ -143,10 +142,10 @@ description = "sync_pair: an apply of the rekordbox gate is not held to the rule
 file = "src/cratekit/sync/pair_cli.py"
 surface = "user"
 tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
-old = '''        if on_rekordbox:
-            # ANY ANSWER'''
+old = '''        if on_rekordbox and _rekordbox_left(planned, steps):
+'''
 new = '''        if False:
-            # ANY ANSWER'''
+'''
 
 [[rows]]
 id = "C7_handle_unmarked"
@@ -185,8 +184,8 @@ description = "_rehearse: --if-required rehearses a plan the rule does not requi
 file = "src/cratekit/sync/pair_cli.py"
 surface = "user"
 tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
-old = '''if getattr(ctx.args, "if_required", False) and not needed.required:'''
-new = '''if False and not needed.required:'''
+old = '''(getattr(ctx.args, "if_required", False) and not needed.required) or not left:'''
+new = '''(False and not needed.required) or not left:'''
 
 [[rows]]
 id = "C11_refusal_names_wrong_command"

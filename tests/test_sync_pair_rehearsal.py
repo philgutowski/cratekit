@@ -13,6 +13,7 @@ Approve reads ``equal`` or ``skipped``.
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 import pytest
@@ -374,3 +375,67 @@ def test_a_rehearsal_the_pass_could_not_make_is_said_and_the_app_is_refused(worl
     code, refused = _as_app(found["run"])
     assert refused["cause"]["reason"] == "rehearsal-required", refused
     assert w.held() == ["1", "2", "3"]
+
+
+# Round one (U1095): a continue after an upgrade, a plan held before the moves, the digest
+
+
+def _stopped_after_the_rekordbox_half(w, monkeypatch) -> str:
+    """The resume suite's world, rehearsed, both gates applied, stopped after rekordbox landed."""
+    gate_the_account(w.account, monkeypatch)
+    w.account.playlists[ACCOUNT].append("t4")
+    w.rekordbox_remove("2")
+    w.rekordbox_add("5")
+    run_id = _gate()["run_id"]
+    exited(rehearse_pair_run(run_id))
+    pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "session"])
+    exited(drive(["--run", run_id, *ARGS]), ExitCode.DECISION_REQUIRED)
+    exited(drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, "apply", "--actor", "session"]))
+    exited(write(run_id, ARGS, 1), CEILING)
+    assert sorted(w.held()) == ["1", "3", "4", "5"], "rekordbox was not written first"
+    return run_id
+
+
+def test_a_continue_whose_rekordbox_half_landed_asks_no_rehearsal_after_an_upgrade(
+    world, monkeypatch
+):
+    w = paired(world, ("1", "2", "3"), ("1", "2", "3"))
+    run_id = _stopped_after_the_rekordbox_half(w, monkeypatch)
+    # THE WRITE CODE CHANGED SINCE THE REHEARSAL, as an upgrade between the commands.
+    monkeypatch.setattr(rehearsal_rule, "fingerprint", lambda sources: "0" * 64)
+    said = exited(rehearse_pair_run(run_id))["data"]["totals"]["rehearsal"]
+    assert said["verdict"] == "skipped" and "is left to make" in said["reason"], said
+    done = exited(write(run_id, ARGS, 100))
+    assert done["data"]["totals"]["rekordbox_added"] == 0, "rekordbox was written twice"
+    assert sorted(w.on_account()) == ["t1", "t3", "t4", "t5"]
+
+
+def test_a_plan_held_before_its_moves_were_read_is_planned_again(world):
+    from cratekit.sync import held_plan, pair_check
+
+    w = paired(world, ("1", "2", "3"), ("1", "2", "3"))
+    w.account.playlists[ACCOUNT] = ["t3", "t1", "t2"]
+    run_id = _gate()["run_id"]
+    where = held_plan.path(run_id)
+    document = json.loads(where.read_text())
+    del document["extra"][pair_check.MOVES_READ]
+    where.write_text(json.dumps(document))
+    again = exited(drive(["--run", run_id, *ARGS]), ExitCode.DECISION_REQUIRED)
+    said = _shown(again)["planned again"]
+    assert "before it read what its write moves" in said, said
+    assert _shown(again)["plan writes"] == {"adds": 0, "changes": 3}
+
+
+def test_a_rehearsal_of_a_plan_without_a_gap_is_no_rehearsal_of_the_plan_with_one(world):
+    w = paired(world, ("1", "2", "3"), ("1", "2", "3"))
+    w.account.playlists[ACCOUNT] = ["t1", "t3"]
+    first = _gate()
+    exited(rehearse_pair_run(first["run_id"]))
+    # THE SAME TRACKS, the last now numbered past a gap, so the write moves it further.
+    _gap(w)
+    second = _gate()
+    assert _shown(second)["rehearsal_verdict"]["verdict"] == "none"
+    assert (
+        gates.load(second["run_id"]).offers[pair_cli.REKORDBOX_GATE]
+        != gates.load(first["run_id"]).offers[pair_cli.REKORDBOX_GATE]
+    )

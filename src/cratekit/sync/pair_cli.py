@@ -286,22 +286,50 @@ def requirement(planned: Plan, cfg: config.Config) -> rehearsal_rule.Requirement
     return rehearsal_verbs.requirement(VERB, classified, cfg)
 
 
+def _rekordbox_left(planned: Plan, steps: Any) -> tuple[PairPlan, ...]:
+    """The pairs whose rekordbox half the plan writes and no command of the run has landed (U1095).
+
+    A continued run (U210) whose rekordbox half landed asks no rehearsal of
+    it again, and a rehearsal under such a run writes only what is left, so
+    the copy, which holds what landed, is never written twice.
+    """
+    return tuple(
+        one
+        for one in planned.pairs
+        if (one.home is not None if one.target.rekordbox_new else one.rekordbox_writes)
+        and not _steps_of(steps, one).has(STEP_REKORDBOX)
+        and not _steps_of(steps, one).has(STEP_DONE)
+    )
+
+
 def _verb(ctx) -> rehearsal_verbs.Verb:
     """The verb as this run's refusal names it: the command that rehearses this run's plan."""
     words = ["crate", "--run", ctx.run.run_id, *(ctx.run.argv or VERB_PATH), "--rehearse"]
     return dataclasses.replace(VERB, rehearse=shlex.join(words))
 
 
-def _rehearse(ctx, cfg: config.Config, planned: Plan, data, warnings, needed) -> Envelope:
-    """``--rehearse``: the rekordbox half written on a copy and recorded, or skipped when not required."""
-    if getattr(ctx.args, "if_required", False) and not needed.required:
+def _rehearse(
+    ctx, cfg: config.Config, planned: Plan, data, warnings, needed, steps: Any = None
+) -> Envelope:
+    """``--rehearse``: the rekordbox half written on a copy and recorded, or skipped when not required.
+
+    ``steps`` are the run's own (U210): a pair whose rekordbox half an earlier
+    command landed is not written again, and with none left nothing is copied.
+    """
+    left = _rekordbox_left(planned, steps)
+    if (getattr(ctx.args, "if_required", False) and not needed.required) or not left:
         said = rehearsal_verbs.skipped(planned.digest, needed)
+        if not left and planned.pairs:
+            said["reason"] = (
+                f"no rekordbox write of run {ctx.run.run_id} is left to make, so nothing "
+                f"was rehearsed"
+            )
         return ctx.envelope(
             data={**data, "totals": {**data["totals"], "rehearsal": said}}, warnings=warnings
         )
 
     def write(area_cfg: config.Config, db: Any) -> dict[str, Any]:
-        return rekordbox_half(area_cfg, db, planned.pairs)
+        return rekordbox_half(area_cfg, db, left)
 
     facts = rehearsal_verbs.rehearse(
         cfg, ctx.run.run_id, _verb(ctx), digest=planned.digest,
@@ -557,10 +585,12 @@ def sync_pair(ctx) -> Envelope:
             store_of_pairs.remember(planned.misses, forget=planned.matched)
             not_held = _hold(run_id, planned, plan_calls, asked)
         elif rehearse:
-            # THE PLAN THIS RUN'S GATE SHOWED, rehearsed as it was held (U1095).
+            # THE PLAN THIS RUN'S GATE SHOWED, rehearsed as it was held (U1095),
+            # less what an earlier command of the run landed.
+            landed, _why = held_plan.load_steps(run_id, planned.digest)
             return _rehearse(
                 ctx, cfg, planned, payload(planned), [*notes, *_warnings(planned)],
-                requirement(planned, cfg),
+                requirement(planned, cfg), landed,
             )
         # U210. THE WRITE'S STEPS, read back when an earlier command held this
         # plan, begun fresh when this command planned it, none when not held.
@@ -702,8 +732,9 @@ def sync_pair(ctx) -> Envelope:
             )
             == APPLY
         )
-        if on_rekordbox:
-            # ANY ANSWER ONLY OVER ONE THE RULE REQUIRES, before the account is asked.
+        if on_rekordbox and _rekordbox_left(planned, steps):
+            # ANY ANSWER ONLY OVER ONE THE RULE REQUIRES, before the account is
+            # asked; a continue whose rekordbox half landed asks none again.
             rehearsal_verbs.assert_may_apply(
                 verb, REKORDBOX_GATE, found, needed,
                 actor=approving_actor(ctx, gates[REKORDBOX_GATE]),

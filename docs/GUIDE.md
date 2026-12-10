@@ -2007,6 +2007,7 @@ crate sync twins
 crate sync pair
 crate sync release ACCOUNT_ID    # or --all
 crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
+crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half on a copy
 ```
 
 - A custom account playlist lands as an INBOX playlist, which rotates out.
@@ -2041,7 +2042,8 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   the same step. A night pass and the menu bar app's Sync plan it too
   (`crate sync land --pairs`) and stop at its gates answering neither; the
   app's approval window shows each twin and Tidal playlist with the tracks it
-  adds, takes off and queues, and finishes it on your Approve. A sync with
+  adds, takes off and queues, and finishes it on your Approve, once the
+  pass has rehearsed its rekordbox half where the rule requires it. A sync with
   nothing to write asks no gate: no marked pair, or every pair already the
   same list as its last sync recorded. A pair whose two sides changed alike
   since (a track added on both) still asks, since its record must take the
