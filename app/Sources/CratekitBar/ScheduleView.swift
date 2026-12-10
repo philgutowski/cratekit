@@ -64,3 +64,18 @@ struct ScheduleControls: View {
         .disabled(model.busy)
     }
 }
+
+/// When the app backs the files up each day (U1102), kept in the app's own
+/// settings; the app starts it from that time once rekordbox, a job and a
+/// sync leave the library free.
+struct BackupScheduleControls: View {
+    @AppStorage(BackupSchedule.key) private var filesAt = BackupSchedule.defaultTime
+
+    var body: some View {
+        let slots = BackupSchedule.slots.contains(filesAt) ? BackupSchedule.slots : [filesAt] + BackupSchedule.slots
+        Picker("Back up the files at", selection: $filesAt) {
+            ForEach(slots, id: \.self) { Text($0).tag($0) }
+        }
+        .frame(maxWidth: 260)
+    }
+}

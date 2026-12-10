@@ -122,8 +122,11 @@ final class StatusModel: ObservableObject {
         state = await refresher.refresh()
         if let glance = state.current?.glance {
             // A backup running holds the apply, as the apply holds a backup (U1081).
-            stuck.read(glance, busy: sync.phase.isRunning || backup.underWay(self), status: self)
+            let applying = stuck.read(glance, busy: sync.phase.isRunning || backup.underWay(self), status: self)
             sync.read(glance, opened: stuck.opened)
+            // After the swipe watch, so a quit that starts the apply holds the
+            // backup it also owes until the apply ends (U1102).
+            backup.read(glance, applyDue: applying, status: self, sync: sync, stuck: stuck)
         }
     }
 }
