@@ -23,10 +23,16 @@ final class GateModel: ObservableObject {
     @Published private(set) var refusal: String?
     private var session: GateSession!
 
-    init() {
-        session = GateSession.live { [weak self] phase in
-            Task { @MainActor in self?.phase = phase }
-        }
+    /// `sync` hears each answer's result, so the sync's ending says how the
+    /// landing it stopped at ended (U1106).
+    init(sync: SyncModel) {
+        session = GateSession.live(
+            changed: { [weak self] phase in
+                Task { @MainActor in self?.phase = phase }
+            },
+            answered: { [weak sync] answer in
+                Task { @MainActor in sync?.settle(answer) }
+            })
     }
 
     var confirmingShown: Bool {
