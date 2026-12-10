@@ -109,7 +109,8 @@ class AccountItem:
 
     ``recorded`` is False for one the ledger never recorded (U1105), read from
     its folder: its folder, its title as read and its set folder's year, so
-    the apply reads it again before retitling it and records it under ``to``.
+    the apply reads it again, records it under ``key`` and, once retitled,
+    moves the record to ``to``.
     """
 
     remote_id: str
@@ -1076,14 +1077,18 @@ def apply_rest(cfg: config.Config, remote: Any, planned: Plan, done: AccountDone
 
     SET BY SET, so a refusal part way leaves every set before it whole and
     every set after it where a rerun finds it. The jobs of a set with no
-    recorded account playlist to retitle move first; one the ledger never
-    recorded is read again, retitled and recorded in its turn (U1105). For each one retitled: the title,
+    account playlist to retitle move first; one the ledger never recorded is
+    read again, recorded under its old title, retitled and its record moved in
+    its turn, its jobs after it, even when it is left stale (U1105). For each one retitled: the title,
     the write a person sees, then the ledger record, then its jobs, so a rerun
     after a failure finds the playlist under the name its record still has.
     """
     from cratekit.modules.outbound import ledger
 
-    retitled = {one.key: one for one in planned.account_renames if one.recorded}
+    # EVERY SET WHOSE ACCOUNT PLAYLIST IS RETITLED moves its jobs after the
+    # title, a found one's too (U1105 round two): a job moved first, its title
+    # then refused, would read to the rerun as another holder of the new name.
+    retitled = {one.key: one for one in planned.account_renames}
     by_set: dict[str, list[Refreeze]] = {}
     for one in planned.refreezes:
         by_set.setdefault(one.key, []).append(one)
@@ -1100,6 +1105,8 @@ def apply_rest(cfg: config.Config, remote: Any, planned: Plan, done: AccountDone
             if not item.recorded:
                 if _found_retitled(cfg, remote, item, done):
                     _refrozen_now(store, moved.get(item.key, ()), done)
+                # Its rekordbox playlists were renamed, retitled or left stale.
+                _refrozen_now(store, by_set.get(item.key, ()), done)
                 continue
             remote.rename_playlist(item.remote_id, item.to)
             done.renamed.append(item.remote_id)

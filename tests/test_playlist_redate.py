@@ -1126,3 +1126,93 @@ def test_a_retitle_refused_after_the_record_is_finished_by_the_rerun(library, re
     assert ledger.set_playlist(cfg, LONE_NEW).remote_id == remote_id
     assert ledger.set_playlist(cfg, LONE_OLD) is None
     assert drive([*VERB, "--account"])[1]["outcome"] == "no_op"
+
+
+@pytest.mark.parametrize("fails", ["retitle", "record"])
+def test_a_found_set_whose_retitle_fails_after_its_twin_moved_is_finished_unnumbered(
+    library, remote, monkeypatch, fails
+):
+    """Round two: the job moved before the retitle, so the rerun numbered the account copy ` 2`."""
+    cfg, ids = library
+    kept, _inbox, job = _set_library(cfg, ids)
+    remote_id = _on_account(remote, OLD_SET)
+    if fails == "retitle":
+        remote.fail_on, remote.provider_error = {remote_id}, True
+    else:
+        real, calls = ledger.rename_set_playlist, []
+
+        def once(*args):
+            calls.append(args)
+            if len(calls) == 1:
+                raise OSError("the ledger could not be written")
+            return real(*args)
+
+        monkeypatch.setattr(ledger, "rename_set_playlist", once)
+    _rehearsed("--account")
+    code, failed = _redate("--account")
+    assert code != int(ExitCode.OK), failed
+    assert _names(cfg)[kept] == NEW_SET
+    assert _frozen(job.job_id) == OLD_SET
+
+    remote.fail_on = set()
+    code, done = _redate("--account")
+    assert code == int(ExitCode.OK), done
+    assert remote.titles[remote_id] == NEW_SET and _frozen(job.job_id) == NEW_SET
+    assert ledger.set_playlist(cfg, NEW_SET).remote_id == remote_id
+    assert ledger.set_playlist_names(cfg) == (NEW_SET,)
+    assert drive([*VERB, "--account"])[1]["outcome"] == "no_op"
+
+
+def test_a_found_set_left_stale_moves_no_job_only_it_carries(library, remote, monkeypatch):
+    cfg, _ids = library
+    job = _succeeded_set_job(cfg, OLD_SET)
+    remote_id = _on_account(remote, OLD_SET)
+    real = redate.apply_rest
+
+    def lagging(cfg, account, planned, done):
+        account.titles[remote_id] = f"{OLD_SET} edited"
+        return real(cfg, account, planned, done)
+
+    monkeypatch.setattr(redate, "apply_rest", lagging)
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert redate_cli.STALE in _codes(done)
+    assert _frozen(job.job_id) == OLD_SET and done["data"]["totals"]["refrozen"] == 0
+
+
+@pytest.mark.parametrize("job_state", ["running", "numbered"])
+def test_a_found_set_whose_only_job_cannot_follow_it_is_left(library, remote, job_state):
+    cfg, ids = library
+    job = _succeeded_set_job(cfg, OLD_SET)
+    if job_state == "running":
+        with jobs.open_store() as store, store.immediate() as conn:
+            conn.execute("UPDATE jobs SET state = ? WHERE job_id = ?", ("running", job.job_id))
+    else:
+        _node(cfg, f"{NEW_SET} 2", under=ids.inspiration)
+    remote_id = _on_account(remote, OLD_SET)
+    code, envelope = drive([*VERB, "--account"])
+    assert envelope["outcome"] == "no_op", envelope
+    shown = _account_items(envelope)[remote_id]
+    assert shown["action"] == redate.REFERENCED
+    assert ("has not finished" if job_state == "running" else "still frozen") in shown["why"]
+    assert remote.renamed == [] and _frozen(job.job_id) == OLD_SET
+
+
+def test_the_account_digest_carries_the_jobs_only_an_account_set_moves(library, remote):
+    from cratekit.core import tree_registry
+
+    cfg, _ids = library
+    _on_account(remote, OLD_SET)
+
+    def planned():
+        with _handle(cfg, require_closed=False, check_app_version=False) as handle:
+            return redate.plan(
+                cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg),
+                account=True, remote=remote,
+            )
+
+    before = planned()
+    job = _succeeded_set_job(cfg, OLD_SET)
+    after = planned()
+    assert [one.job_id for one in after.account_refreezes] == [job.job_id]
+    assert after.digest == before.digest and after.account_digest != before.account_digest

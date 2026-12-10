@@ -1551,8 +1551,9 @@ there that the ledger never recorded is renamed too: one in a set folder
 (`Downloaded Sets <year>`, or one the ledger records for sets) whose title
 ends in the old month takes its set's new name in rekordbox, number and all,
 whether that set was renamed in this run or an earlier one, or with no set in
-rekordbox the same rule's new name, and is then recorded in the ledger under
-it. One outside the set folders, one ending in a form Cratekit never wrote
+rekordbox the same rule's new name. It is recorded in the ledger under its old
+title first and the record moves with the title, so a retitle the account
+refuses is finished by the next run like any recorded set. One outside the set folders, one ending in a form Cratekit never wrote
 (`05-26`), a second copy of a set the ledger records, one whose set in
 rekordbox is itself left (`elsewhere` or `referenced`), or one whose set cannot
 be told is listed with why and left, as is a folder the account would not

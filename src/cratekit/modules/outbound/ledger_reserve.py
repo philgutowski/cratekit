@@ -477,9 +477,11 @@ def rename_set_playlist(cfg: config.Config, old: str, new: str, remote_id: str) 
 
 
 def record_found_set_playlist(cfg: config.Config, name: str, remote_id: str, year: str) -> bool:
-    """Record a set playlist the ledger never held, under its new title, once retitled (U1105).
+    """Record a set playlist the ledger never held, under the title it carries now (U1105).
 
-    So the next set export or sync finds it by that name. A NAME HELD FOR
+    BEFORE ITS RETITLE, so a retitle refused part way leaves a record the next
+    run finishes; :func:`rename_set_playlist` then moves it with the title, and
+    the next set export or sync finds it by its new name. A NAME HELD FOR
     ANOTHER PLAYLIST REFUSES; one held for this playlist answers ``False``.
     Answers whether it recorded.
     """
@@ -489,7 +491,7 @@ def record_found_set_playlist(cfg: config.Config, name: str, remote_id: str, yea
             raise _refused(
                 cfg,
                 f"it already holds the set playlist {held} under {name!r}, so "
-                f"{remote_id}, just retitled, cannot be recorded under it",
+                f"{remote_id} cannot be recorded under it",
             )
         if held:
             return False
