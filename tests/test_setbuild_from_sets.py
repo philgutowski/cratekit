@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from cratekit.cli import registry
+from cratekit.cli import gates, registry
 from cratekit.core import config, tags
 from cratekit.core.exit_codes import ExitCode
 from cratekit.label import catalogue
@@ -1000,3 +1000,178 @@ def test_a_refusal_for_unread_sources_never_names_one_that_does_not_list_the_tra
     assert document["cause"]["reason"] == "setbuild-sources-unread", document
     message = document["cause"]["message"]
     assert "mixesdb" in message and "set79" not in message
+
+
+# ── U1111: a continue applies the plan its gate showed ──────────────────────
+
+
+def _record(run_id: str) -> dict:
+    return json.loads(gates.run_path(run_id).read_text())
+
+
+def _continue(refused: dict, option: str = "apply") -> tuple[int, dict]:
+    run_id = refused["run_id"]
+    code, decided = drive(["run", "decide", run_id, GATE, option, "--actor", "a-person"])
+    assert code == int(ExitCode.OK), decided
+    return drive(["--run", run_id, *ARGV])
+
+
+def test_a_continue_applies_the_shown_plan_when_the_searches_answer_otherwise(world, monkeypatch):
+    refused = _asked(ARGV)
+    shown = refused["cause"]["detail"]["shown"]
+    searched = len(world.catalogue.searched_for)
+    assert searched, "the planning run searched"
+    # A minute later the provider answers otherwise: a row with nothing now has
+    # a hit, a row with one hit now has many, and a resolved id moved.
+    world.catalogue.searches[("Quill", "Paper Moon")] = [Hit("t-quill", "Quill", "Paper Moon")]
+    world.catalogue.searches[("Fennel", "Copper Sky Extended Mix")] = [
+        Hit(f"t-fennel-{n}", "Fennel", "Copper Sky", version="Extended Mix") for n in range(119)
+    ]
+    world.catalogue.searches[("Moss Arc", "Tidewater Extended Mix")] = [
+        Hit("t-moss-moved", "Moss Arc", "Tidewater", version="Extended Mix")
+    ]
+    asked: list[str] = []
+    monkeypatch.setattr(from_sets, "page_getter", lambda cfg: getter(world.pages, asked))
+    code, done = _continue(refused)
+    assert code == int(ExitCode.OK), done
+    assert asked == [], "the continue reads no set page"
+    assert len(world.catalogue.searched_for) == searched, "the continue searches nothing"
+    assert world.catalogue.releases_asked_for == ["rel-1"], "nor reads the release again"
+    account = world.account
+    assert account.playlists["pl-1"] == ["t-anchor", "t-fennel-ext", "t-moss-ext"]
+    assert account.playlists["pl-2"] == ["t-linden", "t-mate"]
+    assert done["data"]["digest"] == shown["digest"]
+    assert [x["track"] for x in done["data"]["totals"]["left_out"]] == ["Quill - Paper Moon"]
+    assert done["data"]["totals"]["applied"]["close"]["added"] == 3
+
+
+def test_a_continue_spends_no_call_on_a_set_page_even_while_the_gate_waits(world, monkeypatch):
+    refused = _asked(ARGV)
+    searched = len(world.catalogue.searched_for)
+    asked: list[str] = []
+    monkeypatch.setattr(from_sets, "page_getter", lambda cfg: getter(world.pages, asked))
+    code, again = drive(["--run", refused["run_id"], *ARGV])
+    assert code == int(ExitCode.DECISION_REQUIRED), again
+    assert asked == [] and len(world.catalogue.searched_for) == searched
+    assert again["cause"]["detail"]["shown"]["digest"] == refused["cause"]["detail"]["shown"]["digest"]
+    assert from_sets.CHANGED not in again["cause"]["detail"]["shown"]
+
+
+def test_a_write_set_changed_on_the_account_refuses_naming_the_playlist_and_track(world):
+    # The first pass made both playlists while Moss Arc had no match.
+    world.catalogue.searches[("Moss Arc", "Tidewater Extended Mix")] = []
+    two_acts()
+    assert world.account.playlists["pl-1"] == ["t-anchor", "t-fennel-ext"]
+    world.catalogue.searches[("Moss Arc", "Tidewater Extended Mix")] = [
+        Hit("t-moss-ext", "Moss Arc", "Tidewater", version="Extended Mix")
+    ]
+    refused = _asked(ARGV)
+    playlists = refused["cause"]["detail"]["shown"]["playlists"]
+    assert "Night Garden: reuse, add 1" in playlists
+    # A person puts the track on by hand before the answer is continued.
+    world.account.playlists["pl-1"].append("t-moss-ext")
+    chunks = list(world.account.chunks)
+    code, stale = _continue(refused)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    changed = stale["cause"]["detail"]["shown"][from_sets.CHANGED]
+    assert changed == ["Night Garden: no longer adds Moss Arc - Tidewater"]
+    assert world.account.chunks == chunks, "nothing was written"
+
+
+def test_a_playlist_another_run_made_meanwhile_is_named_and_nothing_is_made_twice(world):
+    refused = _asked(ARGV)
+    two_acts()  # another run makes both playlists before this one is continued
+    code, stale = _continue(refused)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    changed = stale["cause"]["detail"]["shown"][from_sets.CHANGED]
+    assert "Night Garden: action was 'create', now 'reuse'" in changed
+    assert "Night Garden: remote_id was '', now 'pl-1'" in changed
+    assert "Night Garden related: no longer adds Linden - First Light" in changed
+    assert world.account.created == ["Night Garden", "Night Garden related"]
+    # Answered again over the moved plan, it adds nothing and makes nothing.
+    code, done = _continue(stale)
+    assert code == int(ExitCode.OK), done
+    assert done["outcome"] == "no_op"
+    assert world.account.created == ["Night Garden", "Night Garden related"]
+
+
+def test_a_run_recorded_with_no_frozen_plan_plans_again_and_still_refuses_a_changed_one(world):
+    refused = _asked(ARGV)
+    path = gates.run_path(refused["run_id"])
+    record = _record(refused["run_id"])
+    assert set(record["frozen"]) == {GATE}
+    del record["frozen"]  # as a build before U1111 recorded it
+    path.write_text(json.dumps(record))
+    world.catalogue.searches[("Moss Arc", "Tidewater Extended Mix")] = [
+        Hit("t-moss-moved", "Moss Arc", "Tidewater", version="Extended Mix")
+    ]
+    code, stale = _continue(refused)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    assert world.account.created == [], "nothing unseen is written"
+    # The moved plan is frozen now, so its answer applies what it showed.
+    searched = len(world.catalogue.searched_for)
+    code, done = _continue(stale)
+    assert code == int(ExitCode.OK), done
+    assert world.account.playlists["pl-1"] == ["t-anchor", "t-fennel-ext", "t-moss-moved"]
+    assert len(world.catalogue.searched_for) == searched
+
+
+@pytest.mark.parametrize("damage", [
+    lambda held: held.update(version=from_sets.FROZEN_VERSION + 1),
+    lambda held: held.update(anchor="someone else - another track"),
+    lambda held: held.pop("picks"),
+    lambda held: held["report"].pop("items"),
+    lambda held: held["picks"][0].pop("remote_id"),
+    lambda held: held.update(picks=None),
+    lambda held: held["report"]["items"][0].pop("remote_id"),
+])
+def test_a_frozen_plan_of_another_shape_is_planned_again_never_trusted(world, damage):
+    refused = _asked(ARGV)
+    path = gates.run_path(refused["run_id"])
+    record = _record(refused["run_id"])
+    damage(record["frozen"][GATE])
+    path.write_text(json.dumps(record))
+    searched = len(world.catalogue.searched_for)
+    code, done = _continue(refused)
+    assert code == int(ExitCode.OK), done
+    assert len(world.catalogue.searched_for) > searched, "planned afresh"
+    assert world.account.playlists["pl-1"] == ["t-anchor", "t-fennel-ext", "t-moss-ext"]
+
+
+def test_a_left_out_rows_search_wording_is_not_in_the_digest(world):
+    first = _asked(ARGV)["cause"]["detail"]["shown"]
+    # The same row is left out for another reason: two hits in place of none.
+    world.catalogue.searches[("Quill", "Paper Moon")] = [
+        Hit("t-quill-a", "Quill", "Paper Moon"), Hit("t-quill-b", "Quill", "Paper Moon"),
+    ]
+    second = _asked(ARGV)["cause"]["detail"]["shown"]
+    reasons = [line for line in (first["left out"], second["left out"])]
+    assert reasons[0] != reasons[1], "the wording moved"
+    assert first["digest"] == second["digest"]
+
+
+def test_the_frozen_plan_rides_the_run_record_and_an_older_record_keeps_its_shape():
+    state = gates.RunState(run_id="r1", verb="setbuild", created="2026-12-10T00:00:00Z")
+    assert "frozen" not in state.to_json()
+    state.frozen[GATE] = {"version": 1, "picks": [{"display": "x"}]}
+    again = gates.RunState.from_json(json.loads(json.dumps(state.to_json())))
+    assert again.frozen == state.frozen
+    assert gates.RunState.from_json({**state.to_json(), "frozen": ["not", "a", "map"]}).frozen == {}
+
+
+def test_differences_name_each_playlist_field_and_track_and_nothing_when_equal():
+    picks = [from_sets.Pick("A - One", "close", "t-1"), from_sets.Pick("B - Two", "close", "t-2")]
+    before = {"anchor": "k", "folder": "f:create:", "close": {
+        "name": "N", "action": "create", "remote_id": "", "add": ["t-1", "t-2"]}, "related": {}}
+    assert from_sets.differences(before, before, picks) == []
+    after = {**before, "folder": "f:reuse:9", "close": {**before["close"], "add": ["t-2", "t-3"]}}
+    assert from_sets.differences(before, after, picks) == [
+        "the folder: was 'f:create:', now 'f:reuse:9'",
+        "N: now adds t-3",
+        "N: no longer adds A - One",
+    ]
+    turned = {**before, "close": {**before["close"], "add": ["t-2", "t-1"]}}
+    assert from_sets.differences(before, turned, picks) == ["N: adds the same tracks in another order"]
+    assert from_sets.differences(before, {**before, "kind": "other"}, picks) == [
+        "the write set, in a field this build does not name"
+    ]

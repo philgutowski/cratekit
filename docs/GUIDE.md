@@ -3793,6 +3793,14 @@ tracks on the anchor's own release. A track is in one of the two, never both,
 owned and missing alike. Each neighbour takes the version its tracklist names;
 with none named, the Extended Mix when the catalogue has one, else the
 original; one the catalogue does not match is named on the gate and left out.
+Answered and continued (`crate run decide <run> setbuild.from_sets.confirm
+apply --continue`), the run writes the plan its gate showed: the tracks the
+catalogue matched when it planned are kept on the run, so the continue reads
+no set page and searches nothing, and a catalogue that answers a search
+otherwise a minute later changes nothing. The gate's digest covers only what
+is written, the two playlists, their folder and the tracks each adds, so it
+stops only when that changed on the account meanwhile (a playlist another run
+made, a track you added by hand), naming each playlist and track that did.
 The next `crate sync all` queues both like any playlist you made by hand, and
 sync's own match keeps an owned track from downloading twice. A second run on
 the same anchor reuses both playlists and adds only what is new, never putting
