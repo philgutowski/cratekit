@@ -1,0 +1,60 @@
+{
+ "NULL_CONTROL": {
+  "result": "survived",
+  "failed": []
+ },
+ "M1_answering_read_as_answered": {
+  "result": "killed",
+  "failed": [
+   "SyncSettledTests.testAReadingWhileTheAppsAnswerRunsLeavesItsGateAndPairs"
+  ]
+ },
+ "M2_unreadable_record_read_as_answered": {
+  "result": "killed",
+  "failed": [
+   "SyncSettledTests.testARunWhoseRecordCannotBeReadIsNotReadAsAnswered"
+  ]
+ },
+ "M3_refused_read_as_elsewhere": {
+  "result": "killed",
+  "failed": [
+   "CrateRunnerTests.testAnEnvelopeOnStdoutIsDecoded",
+   "CrateRunnerTests.testOutputLargerThanAPipeBufferIsReadWhole",
+   "SyncSettledTests.testARefusedApproveStaysRefusedWhenItsGateIsGoneAtTheNextRead"
+  ]
+ },
+ "M4_nonzero_exit_landed": {
+  "result": "killed",
+  "failed": [
+   "SyncSettledTests.testAnEnvelopeThatIsNotASuccessOrExitsNonZeroIsNeverLanded"
+  ]
+ },
+ "M5_dismiss_reads_landed": {
+  "result": "killed",
+  "failed": [
+   "SyncSettledTests.testADismissReadsAsNothingWritten"
+  ]
+ },
+ "M6_pair_sentence_kept": {
+  "result": "killed",
+  "failed": [
+   "SyncSettledTests.testAPairStepDroppedKeepsWhatItHoldsForYourChoice",
+   "SyncSettledTests.testAReadingWhileTheAppsAnswerRunsLeavesItsGateAndPairs",
+   "SyncSettledTests.testThePairSentenceIsDroppedOnceNoPairGateWaits"
+  ]
+ },
+ "M7_moved_offer_refused": {
+  "result": "killed",
+  "failed": [
+   "CrateRunnerTests.testOutputLargerThanAPipeBufferIsReadWhole",
+   "SyncSettledTests.testAMovedOfferOrTheRunsNextGateChangesNothing"
+  ]
+ },
+ "M8_settled_never_dated": {
+  "result": "killed",
+  "failed": [
+   "SyncSettledTests.testAReadingWhileTheAppsAnswerRunsLeavesItsGateAndPairs",
+   "SyncSettledTests.testARefusedApproveStaysRefusedWhenItsGateIsGoneAtTheNextRead"
+  ]
+ }
+}

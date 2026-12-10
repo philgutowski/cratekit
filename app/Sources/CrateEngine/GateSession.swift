@@ -114,26 +114,52 @@ public enum AnswerStart {
     case refused(String)
 }
 
+/// One answer the gate view sent and how its verb ended, handed on so the
+/// sync's ending can say how the landing it stopped at ended (U1106).
+public struct GateAnswer: Equatable, Sendable {
+    public let run: String
+    public let gate: String
+    public let option: String
+    public let result: VerbResult
+
+    public init(run: String, gate: String, option: String, result: VerbResult) {
+        self.run = run
+        self.gate = gate
+        self.option = option
+        self.result = result
+    }
+}
+
 /// The gate view's engine: shows one run's waiting gate and answers it, as
 /// the app, over the digest shown, one answer at a time.
 public final class GateSession: @unchecked Sendable {
     public typealias Run = SyncController.Run
+    public typealias Answered = @Sendable (GateAnswer) -> Void
 
     private let lock = NSLock()
     private let run: Run
     private let changed: @Sendable (GatePhase) -> Void
+    private let answeredWith: Answered
     private var current = GatePhase.idle
     private var sent: [VerbCall] = []
     private var loads = 0
 
-    public init(run: @escaping Run, changed: @escaping @Sendable (GatePhase) -> Void = { _ in }) {
+    /// `answered` hears every answer sent and how its verb ended, before the
+    /// phase after it is shown.
+    public init(
+        run: @escaping Run, changed: @escaping @Sendable (GatePhase) -> Void = { _ in },
+        answered: @escaping Answered = { _ in }
+    ) {
         self.run = run
         self.changed = changed
+        self.answeredWith = answered
     }
 
     /// A session that runs crate at the path the settings hold.
-    public static func live(changed: @escaping @Sendable (GatePhase) -> Void) -> GateSession {
-        GateSession(run: liveRun, changed: changed)
+    public static func live(
+        changed: @escaping @Sendable (GatePhase) -> Void, answered: @escaping Answered = { _ in }
+    ) -> GateSession {
+        GateSession(run: liveRun, changed: changed, answered: answered)
     }
 
     /// Runs crate at the settings' path, standard error handed on by line.
@@ -248,6 +274,7 @@ public final class GateSession: @unchecked Sendable {
         return .sent(
             Task {
                 let result = await self.run(call) { line in self.read(line) }
+                self.answeredWith(GateAnswer(run: screen.runId, gate: screen.name, option: option, result: result))
                 let phase = await self.after(result, screen: screen)
                 self.set(phase)
                 return phase
