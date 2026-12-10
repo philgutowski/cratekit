@@ -185,4 +185,46 @@ final class PairGateTests: XCTestCase {
         XCTAssertTrue(ending.said.sentence.hasSuffix("1 playlist pair waits for your approval."), ending.said.sentence)
         XCTAssertTrue(SyncWatch.notice(ending).body.hasSuffix("1 playlist pair waits for your approval."))
     }
+
+    // MARK: a pair run answered in part (U1107)
+
+    private func answered(openable: Bool?) -> SyncPairs? {
+        var pairs: [String: JSONValue] = [
+            "state": .string(SyncPairs.answeredState), "waiting": .null, "run": .string("run-p"),
+            "gate": .string(GateScreen.pairRekordboxGate),
+            "clears": .string("crate run decide run-p sync.pair.rekordbox skip"),
+            "message": .string("pair run run-p waits at sync.pair.rekordbox, answered in part"),
+        ]
+        if let openable { pairs["openable"] = .bool(openable) }
+        return SyncPairs.of(.object(["pairs": .object(pairs)]))
+    }
+
+    func testARunAnsweredInPartWithAGateOpenIsAnApprovalToOpen() throws {
+        let pairs = try XCTUnwrap(answered(openable: true))
+        XCTAssertTrue(pairs.waitsForYou)
+        XCTAssertNil(pairs.stuck)
+        XCTAssertEqual(pairs.sentence, "Playlist pairs wait for your approval.")
+        XCTAssertNotNil(pairs.step)
+        let ending = SyncEnding.nothingToLand(step: "missing", pairs: pairs)
+        XCTAssertEqual(SyncWatch.notice(ending).title, "Cratekit: sync finished, playlist pairs wait for your approval")
+    }
+
+    func testARunAnsweredInPartWithNoGateOpenSaysWhatIsStuckAndTheCommandNotAnApproval() throws {
+        for openable in [false, nil] as [Bool?] {
+            let pairs = try XCTUnwrap(answered(openable: openable))
+            XCTAssertFalse(pairs.waitsForYou)
+            XCTAssertNil(pairs.step)
+            let sentence = try XCTUnwrap(pairs.sentence)
+            XCTAssertFalse(sentence.contains("wait for your approval"), sentence)
+            XCTAssertTrue(sentence.hasPrefix("Playlist pairs are stuck: pair run run-p waits at sync.pair.rekordbox"))
+            XCTAssertTrue(sentence.contains("Run crate run decide run-p sync.pair.rekordbox skip to clear it"))
+            let ending = SyncEnding.nothingToLand(step: "missing", pairs: pairs)
+            XCTAssertEqual(ending.said.sentence, "Nothing new landed. " + sentence)
+            XCTAssertNil(ending.said.step)
+            let notice = SyncWatch.notice(ending)
+            XCTAssertEqual(notice.title, "Cratekit: sync finished, playlist pairs are stuck")
+            XCTAssertEqual(notice.body, ending.said.sentence)
+            XCTAssertEqual(ending.lastWords, "nothing new, playlist pairs stuck")
+        }
+    }
 }
