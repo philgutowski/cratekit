@@ -1,0 +1,242 @@
+name = "u1096"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_filing_gaps_dropped"
+description = "filing_rule.read: no gap of what the filing adds to is read"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''        gaps=numbers.held_moves(db, (*playlists, *into)),'''
+new = '''        gaps=(),'''
+
+[[rows]]
+id = "M2_tree_playlists_dropped"
+description = "filing_rule.read: the tree playlists the filing inserts into are not read for gaps"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''        gaps=numbers.held_moves(db, (*playlists, *into)),'''
+new = '''        gaps=numbers.held_moves(db, (*into,)),'''
+
+[[rows]]
+id = "M3_genre_into_dropped"
+description = "filing_rule.read: the genre Favorites the additive half adds to are not read for gaps"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''        gaps=numbers.held_moves(db, (*playlists, *into)),'''
+new = '''        gaps=numbers.held_moves(db, (*playlists,)),'''
+
+[[rows]]
+id = "M4_held_membership_is_an_add"
+description = "_inserted: a membership already held in every candidate is counted inserted, the review's overcount"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''            if one is None or not found or not all(str(one) in live(pl) for pl in found)'''
+new = '''            if True'''
+
+[[rows]]
+id = "M5_gaps_of_uninserted_playlists"
+description = "_inserted: a playlist no add goes into is read for gaps all the same"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''        if new:
+            into.extend(found)'''
+new = '''        if True:
+            into.extend(found)'''
+
+[[rows]]
+id = "M6_favourites_unread"
+description = "_genre_into: the source is not read, so a filed favourite joins no Favorites"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    favourites = genre_favorites.live_members(db, planned.source_id) | hearted'''
+new = '''    favourites = hearted'''
+
+[[rows]]
+id = "M7_lacking_dropped"
+description = "_genre_into: a genre Favorites lacking a favourite now is not counted"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''            set(folder.adds)
+            | ((hearted'''
+new = '''            set()
+            | ((hearted'''
+
+[[rows]]
+id = "M8_hearted_dropped"
+description = "_genre_into: a genre Favorites an owned heart joins is not counted, round one's finding one"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''            | ((hearted & frozenset(folder.members)) - present)
+'''
+new = ''''''
+
+[[rows]]
+id = "M9_filed_favourite_dropped"
+description = "_genre_into: a favourite the filing files into a folder joins no Favorites"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''            | {one for one in rows if one is not None and one in favourites and one not in present}'''
+new = '''            | set()'''
+
+[[rows]]
+id = "M10_fills_ignored"
+description = "_genre_into: an empty source reads as a skip even when the landing's hearts fill it"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''        if exc.cause.reason == genre_favorites.SOURCE_MISSING and not source_fills:'''
+new = '''        if exc.cause.reason == genre_favorites.SOURCE_MISSING:'''
+
+[[rows]]
+id = "M11_unplanned_half_read_as_nothing"
+description = "_genre_into: a genre half that cannot be planned reads as no write"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''        if exc.cause.reason == genre_favorites.SOURCE_MISSING and not source_fills:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "M12_unread_not_a_change"
+description = "Reading.changed: what could not be read is no change"
+file = "src/cratekit/adopt/filing_rule.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''        return (*land_native.gap_changes(self.gaps), *self.unread)'''
+new = '''        return (*land_native.gap_changes(self.gaps),)'''
+
+[[rows]]
+id = "M13_with_filing_drops_gaps"
+description = "with_filing: the filing's gaps do not join the landing's"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''            gaps=tuple(sorted({*filed.gaps, *reading.gaps})),'''
+new = '''            gaps=filed.gaps,'''
+
+[[rows]]
+id = "M14_classify_drops_unread"
+description = "land_native.classify: the filing's unread parts are no change"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    changed.extend(getattr(rows, "filing_unread", ()))
+'''
+new = ''''''
+
+[[rows]]
+id = "M15_hearted_owned_dropped"
+description = "_hearted: an owned heart is not among the rows the hearts make favourites"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    return frozenset({*(one.content_id for one in hearts.owned), *map(str, again)})'''
+new = '''    return frozenset({*map(str, again)})'''
+
+[[rows]]
+id = "M16_live_filing_unmarked"
+description = "the live landing's filing is never marked adds only"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''            adds_only=bool(marked and marked[-1]),'''
+new = '''            adds_only=False,'''
+
+[[rows]]
+id = "M17_rehearsal_files_nothing"
+description = "file_rehearsed: the rehearsal files nothing on its copy"
+file = "src/cratekit/intake/filing.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    if predicted is None:
+        return None
+    with rehearsal.redirected(area):'''
+new = '''    if True:
+        return None
+    with rehearsal.redirected(area):'''
+
+[[rows]]
+id = "M18_favorites_skip_unsaid"
+description = "_favorites_skipped: a genre half refused reads as filed whole"
+file = "src/cratekit/intake/filing.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    if not favorites or apply_cli.favorites_read_back(favorites):'''
+new = '''    if True:'''
+
+[[rows]]
+id = "M19_memberships_handle_unmarked"
+description = "_write_memberships: the tree writer's handle is never marked"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''        with rb_writer.adds_only(handle, adds_only):'''
+new = '''        with rb_writer.adds_only(handle, False):'''
+
+[[rows]]
+id = "M20_genre_handle_unmarked"
+description = "file_plan: the additive half's handle is never marked"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''            cfg, declared, analysis_roots=analysis_store.watch_roots(cfg), adds_only=adds_only'''
+new = '''            cfg, declared, analysis_roots=analysis_store.watch_roots(cfg), adds_only=False'''
+
+[[rows]]
+id = "M21_no_refusal_before_queue"
+description = "apply_adoption: an apply the rule requires a rehearsal for is queued unrefused"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    rehearsal_verbs.assert_may_apply(VERB, spec.name, found, needed, actor=actor)
+'''
+new = ''''''
+
+[[rows]]
+id = "M22_worker_unruled"
+description = "handle: the worker holds no rule on a job this verb queued"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''        rehearsal_verbs.assert_may_apply(VERB, _GATE, found, needed, actor=actor)
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "M23_no_proof"
+description = "handle: an apply over an equal rehearsal proves nothing"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    if needed is not None and not report.failed and favorites_read_back(favorites):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M24_digest_ignores_gaps"
+description = "rehearsal_digest: a rehearsal is kept under the plan's digest alone, its gaps ignored"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    if not moved:
+        return plan.digest()'''
+new = '''    if True:
+        return plan.digest()'''
+
+[[rows]]
+id = "M25_skips_as_live_widened"
+description = "favorites_read_back: any skip reads as one a live run meets the same way"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_rehearsal_rule.py", "tests/test_adopt_apply_cli.py", "tests/test_adopt_workers.py"]
+old = '''    return not skipped or favorites.get("cause") in _SKIPS_AS_LIVE'''
+new = '''    return True'''
