@@ -464,9 +464,13 @@ def database_fileset(cfg: config.Config) -> tuple[Path, ...]:
     return (config.state_path("rekordbox_db", cfg), *config.sidecar_paths("rekordbox_db", cfg))
 
 
+#: The library's rehearsal scratch, never restored, so never mirrored (U1101).
+_REHEARSAL_AREAS_KEY = "rehearsal_areas"
+
+
 def _mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
-    """Volume clutter, the destination's own marker, and the database fileset
-    anchored at the volume root."""
+    """Volume clutter, the destination's own marker, and the database fileset and
+    the rehearsal areas, each anchored at the volume root."""
     root = cfg.library.root
     patterns = [*VOLUME_EXCLUDES, DESTINATION_MARKER_EXCLUDE]
     for path in database_fileset(cfg):
@@ -475,6 +479,12 @@ def _mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
         except ValueError:
             # A database outside the library root is not in the mirror's tree.
             continue
+    try:
+        areas = config.state_path(_REHEARSAL_AREAS_KEY, cfg).relative_to(root)
+    except ValueError:
+        # State kept off the library volume is not in the mirror's tree either.
+        return tuple(patterns)
+    patterns.append("/" + areas.as_posix() + "/**")
     return tuple(patterns)
 
 
