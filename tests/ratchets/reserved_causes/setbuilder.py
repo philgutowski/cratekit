@@ -22,6 +22,7 @@ KEBAB_LITERALS = {
         'setbuild-no-sets',
         'setbuild-pairings-folder-ambiguous',
         'setbuild-pairings-taken',
+        'setbuild-source-not-listed',
         'setbuild-source-unread',
         'setbuild-sources-unread',
     ],
@@ -30,11 +31,15 @@ KEBAB_LITERALS = {
         'setbuild-pairings-unusable',
         'utf-8',
     ],
-    # 2026-12-09, U1087: setbuild --from-sets.
+    # 2026-12-10, U1100: set79's markers as recorded live.
     'setbuilder/set79.py': [
-        'search-results',
-        'set-dj',
-        'track-sets',
+        'aria-label',
+        'set-row',
+        'set-row-date',
+        'set-row-dj',
+        'set-row-link',
+        'set-row-title',
+        'track-row',
     ],
     # 2026-12-09, U1087: setbuild --from-sets.
     'setbuilder/tracklists.py': [

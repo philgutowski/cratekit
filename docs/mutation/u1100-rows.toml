@@ -1,0 +1,164 @@
+name = "u1100"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_track_page_no_set_row"
+description = "set_rows: a track page with no set row reads as no sets, not LayoutChanged"
+file = "src/cratekit/setbuilder/set79.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    if not rows:
+        raise LayoutChanged(f"set79's track page {url} has no {SET_ROW!r} row")'''
+new = '''    if not rows:
+        return ()'''
+
+[[rows]]
+id = "M2_fragment_kept"
+description = "set_rows: keep the #t= fragment, so a set address is not the set page's"
+file = "src/cratekit/setbuilder/set79.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        address = urldefrag(urljoin(SITE, link.attrs["href"]))[0]'''
+new = '''        address = urljoin(SITE, link.attrs["href"])'''
+
+[[rows]]
+id = "M3_unknown_track_identified"
+description = "named: read Unknown track of a release as an identified track"
+file = "src/cratekit/setbuilder/set79.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    if text.lower().startswith(UNKNOWN_ROW):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M4_title_side_by_version"
+description = "named: a version on the left side no longer says it is the title"
+file = "src/cratekit/setbuilder/set79.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    if _versioned(left) and not _versioned(right):
+        return Played(right, left)'''
+new = '''    if _versioned(left) and not _versioned(right):
+        return Played(left, right)'''
+
+[[rows]]
+id = "M5_artist_first_fallback"
+description = "track_page: stop at the first 404, never asking the artist first address"
+file = "src/cratekit/setbuilder/set79.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        except NotFound:
+            continue'''
+new = '''        except NotFound:
+            break'''
+
+[[rows]]
+id = "M6_404_not_found"
+description = "cached_get: a 404 is plain Unreachable, so not listed reads as unreachable"
+file = "src/cratekit/setbuilder/tracklists.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''            if getattr(answer, "status", None) == 404:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M7_en_dash"
+description = "played: split at a hyphen only, so an en dash row is unidentified"
+file = "src/cratekit/setbuilder/tracklists.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''_DASH = re.compile(r" [-\u2013] ")'''
+new = '''_DASH = re.compile(r" - ")'''
+
+[[rows]]
+id = "M8_anchor_either_order"
+description = "is_anchor: match the anchor only artist first, as before"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    return _is_anchor_as(entry.artist, entry.title, artist, title) or _is_anchor_as(
+        entry.title, entry.artist, artist, title
+    )'''
+new = '''    return _is_anchor_as(entry.artist, entry.title, artist, title)'''
+
+[[rows]]
+id = "M9_decided_over_guessed"
+description = "ranked: a guessed order is kept over a decided one"
+file = "src/cratekit/setbuilder/pairings.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''            if record["either_way"] and not entry.either_way:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M10_turn_round"
+description = "marked: never turn a guessed neighbour round, whatever the library owns"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''            if _RANK[swapped_state] < _RANK[state]:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M11_not_listed_is_read"
+description = "found_or_refuse: count not listed as unread, so the refusal says sets may be unread"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    failed = [one for one in answers if one.failure in tracklists.UNREAD]'''
+new = '''    failed = [one for one in answers if one.failure]'''
+[[rows]]
+id = "M12_catalogue_turn"
+description = "plan_account: a guessed order the catalogue matches only turned round is left out"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        if row.matched:
+            flipped[listed[n - 1].key] = other'''
+new = '''        if False:
+            flipped[listed[n - 1].key] = other'''
+
+[[rows]]
+id = "M13_versionless_address"
+description = "track_urls: never ask for the anchor's page without its version"
+file = "src/cratekit/setbuilder/set79.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    titles = dict.fromkeys((title, base if plain else title))'''
+new = '''    titles = dict.fromkeys((title,))'''
+
+[[rows]]
+id = "M14_anchor_key_order"
+description = "Anchor.key: file the record under the order blind key, so a saved record is lost"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        return pairings.track_key(self.artist, self.title)'''
+new = '''        return pairings.merge_key(self.artist, self.title)'''
+
+[[rows]]
+id = "M15_only_guessed_turn"
+description = "plan_account: ask any unmatched neighbour the other way round, a decided order included"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    unmatched = [n for n, one in enumerate(listed, start=1) if one.either_way and not rows[n].matched]'''
+new = '''    unmatched = [n for n, one in enumerate(listed, start=1) if not rows[n].matched]'''
+
+[[rows]]
+id = "M16_turned_state"
+description = "from_sets: a neighbour the catalogue turned round loses its library state"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        states[other.key] = states.get(key, MISSING)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M17_remix_not_original"
+description = "track_urls: ask for a remix anchor's page without its version too"
+file = "src/cratekit/setbuilder/set79.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    titles = dict.fromkeys((title, base if plain else title))'''
+new = '''    titles = dict.fromkeys((title, base))'''

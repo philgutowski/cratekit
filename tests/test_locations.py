@@ -278,10 +278,14 @@ def test_leading_prefix_names_no_platform_mount_root():
 #: The four call names that encode or decode a Location, by name alone.
 _LOCATION_CODEC_CALLS = frozenset({"unquote", "unquote_plus", "quote", "quote_plus"})
 
-#: The one call that wears this shape and is not it, as (module, function): U56's searcher
-#: builds a ``?q=`` query string with ``quote_plus`` and never sees a Location. Stating the
-#: exemption is the honest form of routing around a guard (P7).
-_PERMITTED_CODEC_CALLS = frozenset({("cratekit/tagging/searchers.py", "quote_plus")})
+#: The calls that wear this shape and are not it, as (module, function): U56's searcher
+#: builds a ``?q=`` query string with ``quote_plus``, and U1100's set79 reader builds a
+#: track page's address from a track's name with ``quote``; neither sees a Location.
+#: Stating the exemption is the honest form of routing around a guard (P7).
+_PERMITTED_CODEC_CALLS = frozenset({
+    ("cratekit/tagging/searchers.py", "quote_plus"),
+    ("cratekit/setbuilder/set79.py", "quote"),
+})
 
 
 def _location_codec_offenders(root: Path) -> list[str]:

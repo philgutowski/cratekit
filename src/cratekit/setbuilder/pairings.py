@@ -8,9 +8,13 @@ exist. A set that never names the anchor is not one of its sets.
 UNIDENTIFIED IS KEPT IN ITS PLACE AND NEVER MATCHED: it is shown under its set
 at its distance, and is in no ranking and no playlist.
 
-MERGED BY ARTIST AND TITLE, version aside, so one track two sets list in two
-spellings of its version is one neighbour; the first version a set names is
-the one kept. RANKED by how many sets played it near the anchor, then by its
+MERGED BY ARTIST AND TITLE, version aside and in either order, so one track
+two sets list in two spellings of its version, or one source writes title
+first, is one neighbour; the first version a set names is the one kept, and
+an order a source decided replaces one it guessed (U1100).
+
+THE ANCHOR IS FOUND IN EITHER ORDER (U1100), since set79 mostly writes
+``title - artist``. RANKED by how many sets played it near the anchor, then by its
 nearest position, then by name, so a tie is told the same way every run.
 
 SPLIT, NEVER BOTH: a neighbour one position from the anchor in any set is
@@ -50,21 +54,37 @@ def split_version(title: str) -> tuple[str, str]:
 
 
 def track_key(artist: str, title: str) -> str:
-    """The merge form: artist and title folded, the version left out."""
+    """A track's key: artist and title folded, the version left out.
+
+    The anchor's pairing record is filed under it, so it keeps its order.
+    """
     return setbuilder.match_key(artist, split_version(title)[0])
 
 
-def is_anchor(entry: Played, artist: str, title: str) -> bool:
-    """Whether an identified entry is the anchor: its title, and the anchor's artist among its own."""
-    if not entry.identified:
-        return False
-    if setbuilder.match_key("", split_version(entry.title)[0]) != setbuilder.match_key(
+def merge_key(artist: str, title: str) -> str:
+    """The merge form: :func:`track_key` read either way round the same (U1100)."""
+    base = split_version(title)[0]
+    return min(setbuilder.match_key(artist, base), setbuilder.match_key(base, artist))
+
+
+def _is_anchor_as(entry_artist: str, entry_title: str, artist: str, title: str) -> bool:
+    if setbuilder.match_key("", split_version(entry_title)[0]) != setbuilder.match_key(
         "", split_version(title)[0]
     ):
         return False
     wanted = setbuilder.match_key(artist, "")
-    held = setbuilder.match_key(entry.artist, "")
-    return bool(wanted) and (wanted in held or held in wanted)
+    held = setbuilder.match_key(entry_artist, "")
+    return bool(wanted) and bool(held) and (wanted in held or held in wanted)
+
+
+def is_anchor(entry: Played, artist: str, title: str) -> bool:
+    """Whether an identified entry is the anchor, read either way round: its title, and the
+    anchor's artist among its own."""
+    if not entry.identified:
+        return False
+    return _is_anchor_as(entry.artist, entry.title, artist, title) or _is_anchor_as(
+        entry.title, entry.artist, artist, title
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +141,8 @@ class Neighbour:
     nearest: int
     #: Each place it was heard: source, set address, offset.
     heard: tuple[tuple[str, str, int], ...]
+    #: No source decided which side is the artist, so the order is set79's usual guess.
+    either_way: bool = False
 
     @property
     def display(self) -> str:
@@ -144,12 +166,15 @@ def ranked(found: Sequence[Found]) -> tuple[Neighbour, ...]:
             entry = near.entry
             if not entry.identified:
                 continue
-            key = track_key(entry.artist, entry.title)
+            key = merge_key(entry.artist, entry.title)
             base, version = split_version(entry.title)
             record = held.setdefault(key, {
                 "artist": entry.artist, "title": base, "version": version,
-                "sets": 0, "nearest": near.distance, "heard": [],
+                "sets": 0, "nearest": near.distance, "heard": [], "either_way": entry.either_way,
             })
+            if record["either_way"] and not entry.either_way:
+                # A source that decided the order speaks over one that guessed it.
+                record.update(artist=entry.artist, title=base, either_way=False)
             record["version"] = record["version"] or version
             record["nearest"] = min(record["nearest"], near.distance)
             record["heard"].append((one.played.source, one.played.url, near.offset))
@@ -159,10 +184,10 @@ def ranked(found: Sequence[Found]) -> tuple[Neighbour, ...]:
     return tuple(sorted(
         (
             Neighbour(
-                r["artist"], r["title"], r["version"], key, r["sets"], r["nearest"],
-                tuple(r["heard"]),
+                r["artist"], r["title"], r["version"], track_key(r["artist"], r["title"]),
+                r["sets"], r["nearest"], tuple(r["heard"]), r["either_way"],
             )
-            for key, r in held.items()
+            for r in held.values()
         ),
         key=lambda n: (-n.sets, n.nearest, n.key),
     ))
@@ -177,5 +202,5 @@ def split(neighbours: Sequence[Neighbour]) -> tuple[tuple[Neighbour, ...], tuple
 
 __all__ = [
     "CLOSE", "RELATED", "SPAN", "Found", "Near", "Neighbour", "found_in", "is_anchor", "ranked",
-    "split", "split_version", "track_key",
+    "merge_key", "split", "split_version", "track_key",
 ]

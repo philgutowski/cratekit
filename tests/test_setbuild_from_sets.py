@@ -1,7 +1,8 @@
 """U1087: ``crate setbuild --from-sets`` reads what DJs played around an anchor.
 
-The two sources are read from hand written fixture pages (``tests/fixtures/
-setbuild_sets``, whose README says they are not recorded), the catalogue and
+The two sources are read from hand written fixture pages in each site's live
+layout and from the pages recorded live on 2026-12-10 (``tests/fixtures/
+setbuild_sets``, whose README says which is which, U1100), the catalogue and
 the account are faked, and the verb runs through the real dispatcher. A live
 run is attended.
 """
@@ -48,6 +49,21 @@ FIXTURES = Path(__file__).parent / "fixtures" / "setbuild_sets"
 GATE = "setbuild.from_sets.confirm"
 ANCHOR = ("Rowan Vale", "Night Garden")
 LABEL = "Rowan Vale - Night Garden"
+SET_A = set79.SITE + "/tracklist/soundcloud.com/kestrel/live-at-harbour"
+SET_B = set79.SITE + "/tracklist/soundcloud.com/heron/sunrise-session"
+
+
+def track_row(name: str) -> str:
+    """One set79 tracklist row as the live page writes it, numbered as any row."""
+    return f'<tr class="track-row" aria-label="Track 9: {name} at 00:00:00"></tr>\n'
+
+
+def before_anchor(name: str, page_name: str = "set79_set_b.html", anchor: str = "Night Garden") -> str:
+    """A set page with one more row just before the anchor's."""
+    text = page(page_name)
+    at = text.index(anchor, text.index('<tr class="track-row"'))
+    at = text.rindex("<tr ", 0, at)
+    return text[:at] + track_row(name) + text[at:]
 
 
 def page(name: str) -> str:
@@ -57,10 +73,9 @@ def page(name: str) -> str:
 def site() -> dict[str, str]:
     """Every fixture page by the address its reader asks for."""
     return {
-        set79.search_url(*ANCHOR): page("set79_search.html"),
-        set79.SITE + "/track/rowan-vale-night-garden": page("set79_track.html"),
-        set79.SITE + "/set/kestrel-live-at-harbour-2025": page("set79_set_a.html"),
-        set79.SITE + "/set/heron-b2b-wren-2025": page("set79_set_b.html"),
+        set79.track_urls(*ANCHOR)[0]: page("set79_track.html"),
+        SET_A: page("set79_set_a.html"),
+        SET_B: page("set79_set_b.html"),
         mixesdb.search_url(*ANCHOR): page("mixesdb_search.json"),
         mixesdb.page_url("2025-09-20 - Sable @ Pier Stage, Open Air"): page("mixesdb_page.json"),
     }
@@ -75,10 +90,6 @@ def getter(pages: dict[str, str], asked: list[str] | None = None):
         return pages[url]
 
     return get
-
-
-def is_anchor(entry: Played) -> bool:
-    return pairings.is_anchor(entry, *ANCHOR)
 
 
 def read_all(pages: dict[str, str]) -> tuple[tracklists.SourceRead, ...]:
@@ -100,25 +111,23 @@ ANCHORED = one(*ANCHOR)
 # ── the readers, over the fixture pages ─────────────────────────────────────
 
 
-def test_set79_reads_the_search_the_track_page_and_each_set_in_order():
-    sets = set79.read(*ANCHOR, getter(site()), matches=is_anchor)
-    assert [s.url.rsplit("/", 1)[1] for s in sets] == [
-        "kestrel-live-at-harbour-2025", "heron-b2b-wren-2025"
-    ]
+def test_set79_reads_the_track_page_and_each_set_in_order():
+    sets = set79.read(*ANCHOR, getter(site()))
+    assert [s.url for s in sets] == [SET_A, SET_B]
     first = sets[0]
-    assert (first.dj, first.title, first.date) == ("Kestrel", "Kestrel - Live at Harbour",
-                                                   "2025-06-14")
+    assert (first.dj, first.title, first.date) == ("Kestrel", "Live at Harbour", "2025-06-14")
+    assert sets[1].date == ""
     assert [t.display for t in first.tracks] == [
         "Linden - First Light", "Moss Arc - Tidewater (Extended Mix)", "Rowan Vale - Night Garden",
-        "Fennel - Copper Sky", "ID - ID", "Ash Field - Late Bloom",
+        "Fennel - Copper Sky", "Unknown track", "Ash Field - Late Bloom",
     ]
     assert [t.identified for t in first.tracks] == [True, True, True, True, False, True]
 
 
-def test_set79_follows_only_the_anchors_track_link_and_the_sets_block():
+def test_set79_follows_only_the_set_rows_never_a_footer_or_a_script():
     asked: list[str] = []
-    set79.read(*ANCHOR, getter(site(), asked), matches=is_anchor)
-    assert not any("morning-garden" in url or "unrelated" in url for url in asked), asked
+    set79.read(*ANCHOR, getter(site(), asked))
+    assert asked == [set79.track_urls(*ANCHOR)[0], SET_A, SET_B], asked
 
 
 def test_mixesdb_reads_the_tracklist_section_its_date_and_dj():
@@ -139,6 +148,175 @@ def test_an_unknown_entry_is_unidentified(line):
     assert tracklists.played(line).identified is False
 
 
+# ── set79 as it is live, read from the pages recorded on 2026-12-10 ─────────
+
+LIVE_TRACK = "/track/Body%20Stars%20-%20Tim%20Green"
+LIVE_SET_A = "/tracklist/soundcloud.com/djvince/steady-progression-vol-72"
+LIVE_SET_B = "/tracklist/soundcloud.com/nigelasmith1970/organica-july-mixed-by-nigel-s"
+
+
+def live_rows() -> tuple[set79.SetRow, ...]:
+    return set79.set_rows(page("live_set79_track.html"), set79.SITE + LIVE_TRACK)
+
+
+def test_the_live_track_page_gives_its_eight_sets_in_order_and_nothing_from_scripts():
+    rows = live_rows()
+    assert [row.url.removeprefix(set79.SITE) for row in rows] == [
+        LIVE_SET_A,
+        LIVE_SET_B,
+        "/tracklist/soundcloud.com/fuzzeesounds/burning-man-2025",
+        "/tracklist/soundcloud.com/hurricanetrax/bmm062",
+        "/tracklist/soundcloud.com/myrne/rasa",
+        "/tracklist/soundcloud.com/bengomori/live-at-sisyphos-wintergarten-berlin-200925",
+        "/tracklist/soundcloud.com/atsou/atsou-at-burning-man-2025-polaris-art-car",
+        "/tracklist/soundcloud.com/jimridermusic/jim-rider-all-day-i-dream-radio-show-sirius-xm",
+    ]
+    assert (rows[0].dj, rows[0].title, rows[0].date) == (
+        "DJ Vince", "Steady Progression Vol. 72", ""
+    )
+    assert {row.date for row in rows} == {"", "2025-09-20", "2026-06-27"}
+    assert dict((row.url, row.date) for row in rows)[set79.SITE + "/tracklist/soundcloud.com/myrne/rasa"] == "2026-06-27"
+
+
+def test_the_live_anchor_address_is_title_first_as_set79_encodes_it():
+    title_first, artist_first = set79.track_urls("Tim Green", "Body Stars")
+    assert title_first == set79.SITE + LIVE_TRACK
+    assert artist_first == set79.SITE + "/track/Tim%20Green%20-%20Body%20Stars"
+    assert set79.track_url("Sunday's Memory (Edit) - A & B") == (
+        set79.SITE + "/track/Sunday%27s%20Memory%20%28Edit%29%20-%20A%20%26%20B"
+    )
+
+
+def test_the_live_set_a_gives_25_rows_the_anchor_second_its_neighbours_the_right_way_round():
+    (row, *_) = live_rows()
+    played = set79.one_set(page("live_set79_set_a.html"), row)
+    assert (played.dj, played.title, len(played.tracks)) == ("DJ Vince", "Steady Progression Vol. 72", 25)
+    (found,) = pairings.found_in([played], "Tim Green", "Body Stars")
+    assert found.position == 2
+    near = [(n.offset, n.entry.artist, n.entry.title, n.entry.identified) for n in found.near]
+    assert near == [
+        (-1, "Makebo", "Molecules", True),
+        (1, "Cary Crank & Taylan", "November Rain (Taylan Remix)", True),
+        (2, "Kasey Taylor & Amega", "Impressions (GMJ & Matter Remix)", True),
+    ]
+    # set79's own words for a row it could not name keep their place.
+    unknown = played.tracks[4]
+    assert not unknown.identified and unknown.title.startswith("Unknown track of Electrifying Love")
+
+
+def test_the_live_set_b_gives_18_rows_the_anchor_17th_an_artist_first_row_read_right():
+    row = live_rows()[1]
+    played = set79.one_set(page("live_set79_set_b.html"), row)
+    assert (played.dj, len(played.tracks)) == ("Nigel S.", 18)
+    (found,) = pairings.found_in([played], "Tim Green", "Body Stars")
+    assert found.position == 17
+    near = {n.offset: (n.entry.artist, n.entry.title) for n in found.near}
+    assert near[-2] == ("Erre", "Always The Same Eyes (Andres Luque Remix)")
+    assert near[-1] == ("Luna Solstice", "Oleander")
+    assert near[1] == ("Molac", "Sacred Hoop")
+
+
+def test_the_whole_live_read_follows_the_track_page_to_each_set():
+    rows = live_rows()
+    pages = {set79.SITE + LIVE_TRACK: page("live_set79_track.html"),
+             rows[0].url: page("live_set79_set_a.html"),
+             rows[1].url: page("live_set79_set_b.html")}
+    # The other six set pages were not recorded; a trimmed copy of set b stands for each.
+    for other in rows[2:]:
+        pages[other.url] = page("live_set79_set_b.html").replace("Body Stars - Tim Green", "Elsewhere - Someone")
+    asked: list[str] = []
+    sets = set79.read("Tim Green", "Body Stars", getter(pages, asked))
+    assert len(sets) == 8 and asked[0] == set79.SITE + LIVE_TRACK
+    assert not any("search" in url for url in asked)
+    found = pairings.found_in(sets, "Tim Green", "Body Stars")
+    assert [(f.played.dj, f.position) for f in found] == [("DJ Vince", 2), ("Nigel S.", 17)]
+
+
+@pytest.mark.parametrize("name, artist, title, either_way", [
+    ("Molecules - Makebo", "Makebo", "Molecules", True),
+    ("November Rain (Taylan Remix) - Cary Crank & Taylan", "Cary Crank & Taylan",
+     "November Rain (Taylan Remix)", False),
+    ("Erre - Always The Same Eyes (Andres Luque Remix)", "Erre",
+     "Always The Same Eyes (Andres Luque Remix)", False),
+    ("Kerri Chandler – Bar A Thym (Dub) [Madhouse]", "Kerri Chandler", "Bar A Thym (Dub)", False),
+    ("Bar A Thym – Kerri Chandler [Madhouse]", "Kerri Chandler", "Bar A Thym", True),
+    ("Aurora - WESLEY (BR) & Trigger Finger", "WESLEY (BR) & Trigger Finger", "Aurora", True),
+])
+def test_a_set79_name_is_read_either_way_round(name, artist, title, either_way):
+    entry = set79.named(name)
+    assert (entry.artist, entry.title, entry.identified, entry.either_way) == (
+        artist, title, True, either_way
+    )
+
+
+@pytest.mark.parametrize("name", ["Unknown track", "Unknown track of Electrifying Love - Alex O'Rion"])
+def test_a_set79_unknown_track_is_unidentified_and_holds_its_place(name):
+    text = page("set79_set_a.html").replace("Track 2: Tidewater (Extended Mix) - Moss Arc", f"Track 2: {name}")
+    rows = set79.tracks(text, "set")
+    assert len(rows) == 6 and not rows[1].identified and rows[2].display == "Rowan Vale - Night Garden"
+
+
+def test_the_anchor_is_found_written_either_way_round():
+    for entry in (Played("Body Stars", "Tim Green"), Played("Tim Green", "Body Stars")):
+        assert pairings.is_anchor(entry, "Tim Green", "Body Stars"), entry
+    assert not pairings.is_anchor(Played("Body Stars", "Someone Else"), "Tim Green", "Body Stars")
+
+
+def test_a_404_on_both_track_addresses_is_not_listed_named_beside_the_other_source():
+    pages = {url: text for url, text in site().items() if "set79" not in url}
+
+    def get(url: str) -> str:
+        if url.startswith(set79.SITE):
+            raise tracklists.NotFound(f"{url} did not answer (HTTP 404)")
+        return pages[url]
+
+    anchor = from_sets.Anchor(*ANCHOR, owned=False)
+    answers = tracklists.read_sources(*ANCHOR, get, from_sets.readers(anchor))
+    by = {a.source: a for a in answers}
+    assert by[tracklists.SET79].failure == tracklists.NOT_LISTED
+    assert set79.track_urls(*ANCHOR)[1] in by[tracklists.SET79].why
+    assert len(by[tracklists.MIXESDB].sets) == 1
+
+
+def test_the_artist_first_address_is_asked_when_the_title_first_one_is_404():
+    title_first, artist_first = set79.track_urls(*ANCHOR)
+    pages = site()
+    pages[artist_first] = pages.pop(title_first)
+    asked: list[str] = []
+
+    def get(url: str) -> str:
+        asked.append(url)
+        if url not in pages:
+            raise tracklists.NotFound(f"{url} did not answer (HTTP 404)")
+        return pages[url]
+
+    assert len(set79.read(*ANCHOR, get)) == 2
+    assert asked[:2] == [title_first, artist_first]
+
+
+def test_a_404_from_the_fetch_is_not_found_and_another_refusal_is_unreachable(tmp_path):
+    cache = tracklists.PageCache(tmp_path / "cache.json")
+    get = tracklists.cached_get(lambda url: Fetched(note="HTTP 404", status=404), lambda: None, cache)
+    with pytest.raises(tracklists.NotFound):
+        get("u")
+    get = tracklists.cached_get(lambda url: Fetched(note="HTTP 405", status=405), lambda: None, cache)
+    with pytest.raises(tracklists.Unreachable) as caught:
+        get("u")
+    assert not isinstance(caught.value, tracklists.NotFound)
+
+
+@pytest.mark.parametrize("reader, name, url", [
+    (set79.set_rows, "live_set79_track.html", "track"),
+    (set79.tracks, "live_set79_set_a.html", "set"),
+])
+def test_a_live_page_stripped_of_its_rows_is_layout_changed(reader, name, url):
+    stripped = page(name).replace('class="set-row"', 'class="set-line"').replace(
+        'class="track-row"', 'class="track-line"'
+    )
+    with pytest.raises(tracklists.LayoutChanged):
+        reader(stripped, url)
+
+
 # ── the engine ──────────────────────────────────────────────────────────────
 
 
@@ -152,7 +330,7 @@ def test_the_fixture_run_names_every_set_its_position_and_its_neighbours():
     near = {f.played.dj: [(n.offset, n.entry.display) for n in f.near] for f in found}
     assert near["Kestrel"] == [
         (-2, "Linden - First Light"), (-1, "Moss Arc - Tidewater (Extended Mix)"),
-        (1, "Fennel - Copper Sky"), (2, "ID - ID"),
+        (1, "Fennel - Copper Sky"), (2, "Unknown track"),
     ]
     # First and last: only the neighbours that exist.
     assert near["Heron b2b Wren"] == [(1, "Fennel - Copper Sky"), (2, "Quill - Paper Moon")]
@@ -214,6 +392,7 @@ def test_a_source_that_cannot_be_reached_is_named_and_the_other_still_shows():
 @pytest.mark.parametrize("name, broken", [
     ("set79_track.html", "<html><body><p>a new design</p></body></html>"),
     ("set79_set_a.html", "<html><body><h1>Kestrel</h1></body></html>"),
+    ("set79_set_b.html", page("set79_set_b.html").replace("aria-label=\"Track 2:", "aria-label=\"Row 2:")),
     ("mixesdb_page.json", json.dumps({"parse": {"title": "x", "wikitext": "no headings"}})),
     ("mixesdb_search.json", "<html>not json</html>"),
 ])
@@ -365,8 +544,8 @@ def test_the_terminal_report_lists_every_set_then_the_ranking(world):
     code, said = drive_human(["--run", run_id, *ARGV])
     assert code == int(ExitCode.OK), said
     sets_at, ranked_at = said.index("Played around"), said.index("Ranked:")
-    assert sets_at < said.index("Kestrel, Kestrel - Live at Harbour") < ranked_at
-    assert "+2  ID - ID (unidentified)" in said
+    assert sets_at < said.index("Kestrel, Live at Harbour") < ranked_at
+    assert "+2  Unknown track (unidentified)" in said
     assert "Fennel - Copper Sky: 2 set(s), nearest 1, missing, close" in said[ranked_at:]
     assert "left out of the playlists: Quill - Paper Moon" in said
 
@@ -427,10 +606,9 @@ def test_an_aborted_gate_writes_nothing_on_the_account(world):
 
 
 def test_no_set_found_refuses_saying_both_sources_were_read(world):
-    # The search answers, and lists only another track.
-    world.pages[set79.search_url(*ANCHOR)] = page("set79_search.html").replace(
-        '<a href="/track/rowan-vale-night-garden">Rowan Vale - Night Garden</a>', ""
-    )
+    # The track page answers, and its sets never name the anchor.
+    for url in (SET_A, SET_B):
+        world.pages[url] = world.pages[url].replace("Night Garden", "Day Garden")
     world.pages[mixesdb.search_url(*ANCHOR)] = json.dumps({"query": {"search": []}})
     code, document = drive(ARGV)
     assert document["cause"]["reason"] == "setbuild-no-sets", document
@@ -476,8 +654,8 @@ def test_an_owned_anchor_named_or_by_path_reads_the_same_sets(world, tmp_path):
 
 
 def test_a_named_version_is_asked_for_as_named_never_as_the_extended_mix(world):
-    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
-        "Copper Sky</span>", "Copper Sky (Dub)</span>"
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 2: Copper Sky - Fennel", "Track 2: Copper Sky (Dub) - Fennel"
     )
     world.catalogue.searches[("Fennel", "Copper Sky Dub")] = [
         Hit("t-fennel-dub", "Fennel", "Copper Sky", version="Dub")
@@ -491,10 +669,7 @@ def test_a_named_version_is_asked_for_as_named_never_as_the_extended_mix(world):
 def test_a_track_on_one_playlist_never_joins_the_other_on_a_rerun(world):
     """Review round one: Linden two away first, then one away in a later set."""
     two_acts()
-    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
-        "<li><span class=\"artist\">Rowan Vale",
-        "<li>Linden - First Light</li>\n  <li><span class=\"artist\">Rowan Vale",
-    )
+    world.pages[SET_B] = before_anchor("First Light - Linden")
     code, again = two_acts()
     assert code == int(ExitCode.OK), again
     close, related = world.account.playlists["pl-1"], world.account.playlists["pl-2"]
@@ -562,10 +737,7 @@ def test_a_rerun_onto_a_taken_playlist_warns_the_new_tracks_will_not_download(wo
 
 def _rerun_with_linden_one_away(world) -> dict:
     two_acts()
-    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
-        "<li><span class=\"artist\">Rowan Vale",
-        "<li>Linden - First Light</li>\n  <li><span class=\"artist\">Rowan Vale",
-    )
+    world.pages[SET_B] = before_anchor("First Light - Linden")
     code, again = two_acts()
     assert code == int(ExitCode.OK), again
     return again
@@ -587,8 +759,8 @@ def test_a_track_taken_off_by_hand_is_reported_on_neither_playlist(world):
 
 
 def test_a_release_track_played_one_away_is_close_only(world):
-    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
-        "Fennel</span> - <span class=\"title\">Copper Sky", "Rowan Vale</span> - <span class=\"title\">Day Garden"
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 2: Copper Sky - Fennel", "Track 2: Day Garden - Rowan Vale"
     )
     world.catalogue.searches[("Rowan Vale", "Day Garden Extended Mix")] = []
     world.catalogue.searches[("Rowan Vale", "Day Garden")] = [
@@ -602,11 +774,8 @@ def test_a_release_track_played_one_away_is_close_only(world):
 
 def test_a_close_track_later_heard_only_two_away_stays_close_only(world):
     two_acts()
-    for name, url in (("set79_set_a.html", "/set/kestrel-live-at-harbour-2025"),
-                      ("set79_set_b.html", "/set/heron-b2b-wren-2025")):
-        world.pages[set79.SITE + url] = page(name).replace(
-            "<li><span class=\"artist\">Fennel", "<li>Spacer - Gap</li>\n  <li><span class=\"artist\">Fennel"
-        )
+    for name, url in (("set79_set_a.html", SET_A), ("set79_set_b.html", SET_B)):
+        world.pages[url] = before_anchor("Gap - Spacer", name, anchor="Copper Sky")
     world.catalogue.searches[("Spacer", "Gap Extended Mix")] = []
     world.catalogue.searches[("Spacer", "Gap")] = []
     code, again = two_acts()
@@ -619,10 +788,7 @@ def test_a_track_refused_on_related_may_still_be_asked_for_on_close(world):
     world.account.unaddable.add("t-linden")
     two_acts()
     world.account.unaddable.clear()
-    world.pages[set79.SITE + "/set/heron-b2b-wren-2025"] = page("set79_set_b.html").replace(
-        "<li><span class=\"artist\">Rowan Vale",
-        "<li>Linden - First Light</li>\n  <li><span class=\"artist\">Rowan Vale",
-    )
+    world.pages[SET_B] = before_anchor("First Light - Linden")
     code, again = two_acts()
     assert code == int(ExitCode.OK), again
     assert "t-linden" in world.account.playlists["pl-1"]
@@ -667,3 +833,170 @@ def test_a_music_folder_that_is_not_there_refuses_rather_than_calling_all_missin
     assert code != int(ExitCode.OK), out
     assert out["cause"]["reason"] == "library-root-absent", out
     assert world.account.created == []
+
+
+# ── U1100: names either way round, and a track set79 does not list ──────────
+
+
+def test_a_guessed_order_is_turned_round_when_only_the_other_order_is_owned(world, tmp_path):
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 3: Paper Moon - Quill", "Track 3: Quill - Paper Moon"
+    )
+    own(world.cfg, "Quill", "Paper Moon", tmp_path)
+    code, done = two_acts()
+    items = done["data"]["items"]
+    item = next(i for i in items if "Paper Moon" in i["track"])
+    assert (item["track"], item["library"]) == ("Quill - Paper Moon", from_sets.OWNED)
+
+
+def test_a_guessed_order_the_library_cannot_tell_keeps_set79s_usual_order(world):
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 3: Paper Moon - Quill", "Track 3: Quill - Paper Moon"
+    )
+    code, done = two_acts()
+    tracks = [i["track"] for i in done["data"]["items"]]
+    assert "Paper Moon - Quill" in tracks and "Quill - Paper Moon" not in tracks
+
+
+def test_a_decided_order_speaks_over_a_guessed_one_and_both_merge():
+    guessed = Played("Copper Sky", "Fennel", either_way=True)
+    sets = [
+        played_set("a", guessed, ANCHORED),
+        played_set("b", ANCHORED, one("Fennel", "Copper Sky")),
+    ]
+    (merged,) = pairings.ranked(pairings.found_in(sets, *ANCHOR))
+    assert (merged.display, merged.sets, merged.either_way) == ("Fennel - Copper Sky", 2, False)
+
+
+def _set79_not_listing(world, monkeypatch):
+    pages = {url: text for url, text in world.pages.items() if "set79" not in url}
+
+    def get(url: str) -> str:
+        if url.startswith(set79.SITE):
+            raise tracklists.NotFound(f"{url} did not answer (HTTP 404)")
+        if url not in pages:
+            raise tracklists.Unreachable(f"{url} did not answer (HTTP 503)")
+        return pages[url]
+
+    monkeypatch.setattr(from_sets, "page_getter", lambda cfg: get)
+    return pages
+
+
+def test_a_track_set79_does_not_list_is_said_beside_mixesdbs_sets(world, monkeypatch):
+    _set79_not_listing(world, monkeypatch)
+    refused = _asked(ARGV)
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["unread"] == [] and shown["not listed"][0].startswith("set79: ")
+    assert "Sable" in json.dumps(refused)
+    code, done = two_acts()
+    assert [w["code"] for w in done["warnings"]] == ["setbuild-source-not-listed"]
+
+
+def test_not_listed_with_no_other_sets_is_no_sets_never_sources_unread(world, monkeypatch):
+    pages = _set79_not_listing(world, monkeypatch)
+    pages[mixesdb.search_url(*ANCHOR)] = json.dumps({"query": {"search": []}})
+    code, document = drive(ARGV)
+    assert document["cause"]["reason"] == "setbuild-no-sets", document
+
+
+def test_the_anchors_record_key_keeps_its_order_so_a_saved_record_still_matches():
+    """Review round one: the order blind key is for merging only; records keep theirs."""
+    anchor = from_sets.Anchor(*ANCHOR, owned=False)
+    assert anchor.key == "rowan vale night garden"
+    assert pairings.merge_key("Night Garden", "Rowan Vale") == pairings.merge_key(*ANCHOR)
+
+
+def test_a_remix_anchor_is_never_read_from_the_originals_page():
+    assert set79.track_urls("Rowan Vale", "Night Garden (Kestrel Remix)") == (
+        set79.track_url("Night Garden (Kestrel Remix) - Rowan Vale"),
+        set79.track_url("Rowan Vale - Night Garden (Kestrel Remix)"),
+    )
+
+
+def test_an_anchor_with_a_version_finds_set79s_page_without_it():
+    urls = set79.track_urls("Rowan Vale", "Night Garden (Original Mix)")
+    assert urls[2:] == set79.track_urls(*ANCHOR)
+    pages = site()
+
+    def get(url: str) -> str:
+        if url not in pages:
+            raise tracklists.NotFound(f"{url} did not answer (HTTP 404)")
+        return pages[url]
+
+    assert len(set79.read("Rowan Vale", "Night Garden (Original Mix)", get)) == 2
+
+
+def test_a_guessed_order_the_catalogue_matches_only_turned_round_is_asked_for_so(world):
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 3: Paper Moon - Quill", "Track 3: Quill - Paper Moon"
+    )
+    world.catalogue.searches[("Paper Moon", "Quill Extended Mix")] = []
+    world.catalogue.searches[("Paper Moon", "Quill")] = []
+    world.catalogue.searches[("Quill", "Paper Moon")] = [Hit("t-quill", "Quill", "Paper Moon")]
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    item = next(i for i in done["data"]["items"] if "Paper Moon" in i["track"])
+    assert (item["track"], item["remote_id"]) == ("Quill - Paper Moon", "t-quill")
+    assert (item["asked_as"], item["library"]) == ("original", from_sets.MISSING)
+    assert "t-quill" in world.account.playlists["pl-2"]
+
+
+def test_a_turned_neighbour_keeps_the_library_state_it_was_marked_with(world, tmp_path):
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 3: Paper Moon - Quill", "Track 3: Quill - Paper Moon"
+    )
+    own(world.cfg, "Paper Moon", "Quill", tmp_path)
+    world.catalogue.searches[("Paper Moon", "Quill Extended Mix")] = []
+    world.catalogue.searches[("Paper Moon", "Quill")] = []
+    world.catalogue.searches[("Quill", "Paper Moon")] = [Hit("t-quill", "Quill", "Paper Moon")]
+    code, done = two_acts()
+    item = next(i for i in done["data"]["items"] if "Paper Moon" in i["track"])
+    assert (item["track"], item["library"]) == ("Quill - Paper Moon", from_sets.OWNED)
+
+
+def test_a_decided_order_the_catalogue_cannot_match_is_never_turned_round(world):
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 3: Paper Moon - Quill", "Track 3: Paper Moon (Dub) - Quill"
+    )
+    world.catalogue.searches[("Quill", "Paper Moon Dub")] = []
+    world.catalogue.searches[("Paper Moon", "Quill Dub")] = [
+        Hit("t-wrong", "Paper Moon", "Quill", version="Dub")
+    ]
+    code, done = two_acts()
+    item = next(i for i in done["data"]["items"] if "Paper Moon" in i["track"])
+    assert item["track"] == "Quill - Paper Moon" and item["remote_id"] == ""
+
+
+def test_a_set_row_whose_link_is_no_set_is_passed_over_and_none_at_all_is_layout_changed():
+    text = page("set79_track.html")
+    first = text.index('href="/tracklist/soundcloud.com/kestrel')
+    moved = text[:first] + 'href="/dj/kestrel' + text[first + len('href="/tracklist/soundcloud.com/kestrel'):]
+    assert [row.url for row in set79.set_rows(moved, "track")] == [SET_B]
+    nowhere = text.replace('href="/tracklist/', 'href="/dj/')
+    with pytest.raises(tracklists.LayoutChanged, match="no /tracklist/ link"):
+        set79.set_rows(nowhere, "track")
+
+
+def test_the_first_set_row_for_an_address_names_it_and_a_title_dates_an_undated_set():
+    text = page("set79_track.html").replace(
+        "<div class=\"set-row-dj\">Heron b2b Wren</div>", "<div class=\"set-row-dj\">Heron</div>"
+    ).replace("Sunrise Session</div>", "Sunrise Session 2025-08-02</div>")
+    text = text.replace("soundcloud.com/heron/sunrise-session#", "soundcloud.com/kestrel/live-at-harbour#")
+    (row,) = set79.set_rows(text, "track")
+    assert row.dj == "Kestrel"
+    dated = set79.SetRow(SET_B, "Heron", "Sunrise Session 2025-08-02", "")
+    assert set79.one_set(page("set79_set_b.html"), dated).date == "2025-08-02"
+
+
+def test_an_entry_naming_no_artist_is_never_the_anchor():
+    assert not pairings.is_anchor(Played("", "Night Garden"), *ANCHOR)
+
+
+def test_a_refusal_for_unread_sources_never_names_one_that_does_not_list_the_track(world, monkeypatch):
+    pages = _set79_not_listing(world, monkeypatch)
+    for url in [u for u in pages if "mixesdb" in u]:
+        del pages[url]
+    code, document = drive(ARGV)
+    assert document["cause"]["reason"] == "setbuild-sources-unread", document
+    message = document["cause"]["message"]
+    assert "mixesdb" in message and "set79" not in message

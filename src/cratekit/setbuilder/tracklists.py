@@ -8,7 +8,9 @@ date, its address and its tracks in order.
 
 A SOURCE THAT FAILS IS NAMED, NEVER READ AS HOLDING NOTHING. A page that could
 not be fetched is :class:`Unreachable`; a page that came back and no longer has
-the shape its reader knows is :class:`LayoutChanged`. :func:`read_sources` asks
+the shape its reader knows is :class:`LayoutChanged`; a source whose every
+address for the anchor answered 404 is :class:`NotListed` (U1100), read and
+holding no page for it, said as such. :func:`read_sources` asks
 every source, and a failure of one is carried beside the other's sets in its
 :class:`SourceRead`, so the report shows what was read and says what was not.
 
@@ -20,7 +22,8 @@ on the same anchor asks the sites nothing.
 
 AN ENTRY A SOURCE LISTS AS UNKNOWN IS UNIDENTIFIED (:func:`played`): ``ID``,
 ``?`` or ``unknown`` on either side, or a line naming no artist, is kept in its
-place, shown, and never matched.
+place, shown, and never matched. A line's two sides are split at a hyphen or
+an en dash, and a trailing ``[Label]`` is not part of either (U1100).
 
 Layer: modules.
 """
@@ -48,6 +51,10 @@ IDENTIFIED_BY = {SET79: "automatic identification", MIXESDB: "edited by people"}
 #: Why a source gave no sets, beside its sets being absent.
 UNREACHABLE = "unreachable"
 LAYOUT = "layout"
+NOT_LISTED = "not listed"
+
+#: The failures that leave a source's sets unread, as against not listed.
+UNREAD = frozenset({UNREACHABLE, LAYOUT})
 
 #: How long a fetched page is read from the cache rather than asked for again.
 CACHE_DAYS = 7
@@ -58,16 +65,27 @@ CACHE_VERSION = 1
 #: Words a tracklist writes for a track nobody identified, compared folded.
 UNKNOWN_WORDS = frozenset({"id", "?", "??", "???", "unknown", "unknown artist", "unknown track"})
 
-#: The separator between artist and title on a tracklist line.
-_DASH = " - "
+#: The separators between the two sides of a tracklist line, a hyphen or an en dash.
+_DASH = re.compile(r" [-\u2013] ")
+
+#: A record label in brackets at the end of a line, ``[Label - CAT01]``.
+_LABEL = re.compile(r"\s*\[[^\[\]]*\]\s*$")
 
 
 class Unreachable(Exception):
     """A source's page could not be fetched; the message names the address and why."""
 
 
+class NotFound(Unreachable):
+    """A page answered HTTP 404: there is no such page, which a reader may read as not listed."""
+
+
 class LayoutChanged(Exception):
     """A source's page came back without the shape its reader knows; the message says which."""
+
+
+class NotListed(Exception):
+    """A source answered and lists no page for the anchor; the message names the addresses."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +96,8 @@ class Played:
     #: The title as the tracklist spells it, a named version included.
     title: str
     identified: bool = True
+    #: The source could not say which side is the artist, so the order is a guess.
+    either_way: bool = False
 
     @property
     def display(self) -> str:
@@ -103,7 +123,7 @@ class SourceRead:
 
     source: str
     sets: tuple[PlayedSet, ...] = ()
-    #: ``""`` when read, else :data:`UNREACHABLE` or :data:`LAYOUT`.
+    #: ``""`` when read, else :data:`UNREACHABLE`, :data:`LAYOUT` or :data:`NOT_LISTED`.
     failure: str = ""
     why: str = ""
 
@@ -124,9 +144,9 @@ def _folded(text: str) -> str:
 def played(line: str) -> Played:
     """One tracklist line as an entry, unidentified when either side is unknown."""
     text = " ".join(str(line or "").split())
-    artist, separator, title = text.partition(_DASH)
-    artist, title = artist.strip(), title.strip()
-    if not separator or not artist or not title:
+    sides = _DASH.split(_LABEL.sub("", text), maxsplit=1)
+    artist, title = (sides[0].strip(), sides[1].strip()) if len(sides) == 2 else ("", "")
+    if not artist or not title:
         return Played("", text, identified=False)
     if _folded(artist) in UNKNOWN_WORDS or _folded(title) in UNKNOWN_WORDS:
         return Played(artist, title, identified=False)
@@ -152,6 +172,8 @@ def read_sources(
             answers.append(SourceRead(source, failure=UNREACHABLE, why=str(exc)))
         except LayoutChanged as exc:
             answers.append(SourceRead(source, failure=LAYOUT, why=str(exc)))
+        except NotListed as exc:
+            answers.append(SourceRead(source, failure=NOT_LISTED, why=str(exc)))
     return tuple(answers)
 
 
@@ -210,6 +232,8 @@ def cached_get(fetch: Callable[[str], Any], wait: Callable[[], Any], cache: Page
         wait()
         answer = fetch(url)
         if answer.text is None:
+            if getattr(answer, "status", None) == 404:
+                raise NotFound(f"{url} did not answer ({answer.note or 'HTTP 404'})")
             raise Unreachable(f"{url} did not answer ({answer.note or 'no answer'})")
         cache.put(url, answer.text)
         return answer.text
@@ -229,7 +253,8 @@ def unique(urls: Sequence[str]) -> tuple[str, ...]:
 
 
 __all__ = [
-    "CACHE_DAYS", "IDENTIFIED_BY", "LAYOUT", "MIXESDB", "SET79", "SOURCES", "UNKNOWN_WORDS",
-    "UNREACHABLE", "Get", "LayoutChanged", "PageCache", "Played", "PlayedSet", "Reader",
+    "CACHE_DAYS", "IDENTIFIED_BY", "LAYOUT", "MIXESDB", "NOT_LISTED", "SET79", "SOURCES",
+    "UNKNOWN_WORDS", "UNREACHABLE", "UNREAD", "Get", "LayoutChanged", "NotFound", "NotListed",
+    "PageCache", "Played", "PlayedSet", "Reader",
     "SourceRead", "Unreachable", "cached_get", "date_of", "played", "read_sources", "unique",
 ]
