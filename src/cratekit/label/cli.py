@@ -1168,14 +1168,14 @@ def handle(job, item, cfg) -> jobs.Produced | None:
         # U238), where the person deciding reads it, ``crate review list
         # --queue label-release --group-by label``, and only once
         # ``_refuse_unfinished`` has passed.
-        for swept, listing in source.listings:
+        for swept, swept_listing in source.listings:
             review.record_round(
                 store,
                 queue=review.Queue.LABEL_RELEASE,
                 run_id=run_id,
                 group=swept.label_id,
                 name=swept.name,
-                beyond=listing.beyond,
+                beyond=swept_listing.beyond,
             )
     return None
 

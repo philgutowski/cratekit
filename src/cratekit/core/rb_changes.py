@@ -7,8 +7,9 @@ name of the writer outside this file, and every seam a test patches, is read thr
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from enum import StrEnum
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 from cratekit.core.rb_call_time import writer as _writer
 from cratekit.core.rb_tables import (
@@ -148,15 +149,97 @@ def guard_violations(
 
 
 def clear_registry_buffer() -> None:
-    """Empty the binding's process-wide update buffer when a write session opens.
+    """Empty the binding's process-wide update buffer when a handle opens.
 
-    The guard DEPENDS on the buffer describing this session only, so it is asserted here.
+    The guard DEPENDS on the buffer describing live handles only, so it is asserted
+    here; :func:`open_db` calls it inside :func:`registry_buffer_kept`, which keeps
+    another live handle's entries (U1098), and each commit judges only its own.
     """
     try:
         from pyrekordbox.db6.registry import RekordboxAgentRegistry
     except Exception:  # noqa: BLE001 - binding absent means no buffer to clear
         return
     RekordboxAgentRegistry.clear_buffer()
+
+
+def _owning_session(instance: Any) -> Any:
+    """The session holding ``instance`` (a deleted row's until its transaction ends), or None.
+
+    None too for an object that cannot say, which the buffer's readers keep and
+    :func:`registry_buffer_kept` lets the binding drop, each as before (U1098).
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    try:
+        return sa_inspect(instance).session
+    except Exception:  # noqa: BLE001 - not a mapped instance, so held by no session
+        return None
+
+
+def _held_by_another(entry: Any, closing: Any) -> bool:
+    """True when an instance of this buffer entry is held by a live session other than ``closing``."""
+    try:
+        target = entry[0]
+    except (TypeError, IndexError, KeyError):
+        return False
+    instances = list(target) if isinstance(target, (list, tuple)) else [target]
+    for instance in instances:
+        owner = _owning_session(instance)
+        if owner is not None and owner is not closing:
+            return True
+    return False
+
+
+@contextmanager
+def registry_buffer_kept(closing: Any = None) -> Iterator[None]:
+    """Keep what another live handle recorded across the binding's open, close or commit of one (U1098).
+
+    THE BINDING EMPTIES ITS PROCESS WIDE BUFFER on every open, close, commit and
+    rollback. A second handle opened mid write, the capture's integrity check on
+    its copy, so wiped what the write handle had recorded, and a change its
+    session had already flushed was then in neither source the whitelist reads:
+    on Linux a rewritten column no policy admits reached the commit unseen.
+    Every entry an instance of which a live session other than ``closing``
+    holds is SET ASIDE for the block, so a commit neither counts nor stamps
+    another handle's rows, and put back after it ahead of anything recorded
+    since; one held by no session, or by ``closing``, goes as the binding meant.
+    """
+    try:
+        from pyrekordbox.db6.registry import RekordboxAgentRegistry
+    except Exception:  # noqa: BLE001 - binding absent means no buffer to keep
+        yield
+        return
+    sequence = RekordboxAgentRegistry.__update_sequence__
+    kept = [entry for entry in list(sequence) if _held_by_another(entry, closing)]
+    sequence[:] = [entry for entry in sequence if not any(entry is one for one in kept)]
+    try:
+        yield
+    finally:
+        sequence = RekordboxAgentRegistry.__update_sequence__
+        sequence[:] = [*kept, *sequence]
+
+
+def forget_when_ended(session: Any) -> None:
+    """Drop ``session``'s own buffer entries when its transaction ends, committed or rolled back (U1098).
+
+    The buffer must describe what is PENDING: a transaction committed or rolled
+    back outside the binding's own commit (a raw ``session.commit()``) left its
+    entries behind, and once a second handle's open stopped wiping them they
+    were judged again on the next commit of that handle. Entries another live
+    handle holds stay, as :func:`registry_buffer_kept` keeps them.
+    """
+    from sqlalchemy import event
+
+    def ended(finished: Any) -> None:
+        try:
+            from pyrekordbox.db6.registry import RekordboxAgentRegistry
+        except Exception:  # noqa: BLE001 - binding absent means no buffer to trim
+            return
+        sequence = RekordboxAgentRegistry.__update_sequence__
+        sequence[:] = [entry for entry in sequence if _held_by_another(entry, finished)]
+
+    event.listen(session, "after_commit", ended)
+    event.listen(session, "after_rollback", ended)
 
 
 def _table_of(obj: Any) -> str | None:
@@ -226,6 +309,7 @@ def _buffer_entries(db: Any) -> list[tuple[Any, str | None, str, list[Any]]]:
         from pyrekordbox.db6.registry import RekordboxAgentRegistry
     except Exception:  # noqa: BLE001 - binding absent means no buffer to read
         return []
+    session = getattr(db, "session", None)
     walked: list[tuple[Any, str | None, str, list[Any]]] = []
     for entry in list(getattr(RekordboxAgentRegistry, "__update_sequence__", [])):
         try:
@@ -234,7 +318,15 @@ def _buffer_entries(db: Any) -> list[tuple[Any, str | None, str, list[Any]]]:
             walked.append((entry, None, "", []))
             continue
         instances = list(target) if isinstance(target, (list, tuple)) else [target]
-        walked.append((entry, str(op), str(key) if key else "", instances))
+        # AN INSTANCE ANOTHER LIVE HANDLE HOLDS IS THAT HANDLE'S (U1098): the buffer
+        # outlives a second handle's open now, and this commit cannot write it.
+        mine = (
+            instances if session is None
+            else [obj for obj in instances if not _held_by_another((obj,), session)]
+        )
+        if instances and not mine:
+            continue
+        walked.append((entry, str(op), str(key) if key else "", mine))
     return walked
 
 

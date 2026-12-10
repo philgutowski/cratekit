@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.cli import registry
-from cratekit.core import jobs, rb_writer, session
+from cratekit.core import jobs, rb_versions, rb_writer, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.export import set_common
@@ -30,6 +30,7 @@ from tests.test_inbox_rotate import (
 )
 from tests.test_inbox_rotate import acknowledged as acknowledged  # noqa: PLC0414
 from tests.test_inbox_rotate import machine as machine  # noqa: PLC0414
+from tests.test_rehearsal_version_record import accept_off_pin, assert_refused_as_live
 from tests.test_u129_set_account_playlist import _succeeded_set_job
 
 VERB = ["playlist", "redate"]
@@ -745,3 +746,21 @@ def test_an_inbox_name_is_numbered_past_a_set_name_renamed_in_inspiration_alone(
     assert code == int(ExitCode.OK), done
     names = _names(cfg)
     assert (names[kept], names[inbox_form]) == (NEW_SET, f"{NEW_SET} 2")
+
+
+@pytest.mark.parametrize("accepted", [True, False], ids=["accepted", "not accepted"])
+def test_a_rehearsal_off_the_pin_answers_as_the_version_record_does(library, monkeypatch, accepted):
+    """U1099: off the pin, an accepted version rehearses to the plan the live verb writes."""
+    cfg, ids = library
+    _node(cfg, "Name 2026-10-27", under=ids.inbox)
+    live = accept_off_pin(monkeypatch, cfg, accepted=accepted)
+    code, rehearsed = drive([*VERB, "--rehearse"])
+    if not accepted:
+        assert_refused_as_live(code, rehearsed, cfg)
+        return
+    assert code == int(ExitCode.OK), rehearsed
+    assert rehearsed["data"]["totals"]["rehearsal"]["renamed"] == 1
+    assert rb_versions.record_path().read_bytes() == live, "the rehearsal wrote the live record"
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    assert set(_names(cfg).values()) >= {"Name oct 26"}

@@ -351,7 +351,7 @@ def _probe_copy(
     checks = dict.fromkeys(CHECKS, NOT_RUN)
     db = None
     try:
-        with writer._binding_probe(strict=False):
+        with writer._binding_probe(strict=False), writer.registry_buffer_kept():
             db = Rekordbox6Database(path=str(copied), unlock=writer.unlock_needed(copied))
         db.session.execute(text("SELECT count(*) FROM sqlite_master")).scalar()
     except Exception as exc:  # noqa: BLE001 - any failure to open or read is the key's

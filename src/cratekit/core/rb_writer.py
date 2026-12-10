@@ -61,7 +61,9 @@ from cratekit.core.rb_changes import (
     pending_changes,
     pending_objects,
 )
+from cratekit.core.rb_changes import forget_when_ended as forget_when_ended
 from cratekit.core.rb_changes import metadata_decision as metadata_decision
+from cratekit.core.rb_changes import registry_buffer_kept as registry_buffer_kept
 from cratekit.core.rb_changes import write_metadata_field as write_metadata_field
 from cratekit.core.rb_copies import CANARY_TABLES as CANARY_TABLES
 from cratekit.core.rb_copies import IntegrityCheckCopyFailed as IntegrityCheckCopyFailed
@@ -347,10 +349,14 @@ def close_db(db: Any) -> None:
     The binding's close leaves the pooled connection holding the file, log and
     index, so a later restore underneath it gives the next reader an I/O error on
     an intact database. Tolerates a half-closed handle, since recovery unwinds.
+    The binding's close empties the process wide buffer, so what another live
+    handle recorded is kept (U1098).
     """
     try:
-        if getattr(db, "session", None) is not None:
-            db.close()
+        session = getattr(db, "session", None)
+        if session is not None:
+            with registry_buffer_kept(closing=session):
+                db.close()
     finally:
         engine = getattr(db, "engine", None)
         if engine is not None:
@@ -704,20 +710,25 @@ def open_db(
     if unlock is None:
         unlock = unlock_needed(target)
 
-    try:
-        with _binding_probe(strict=False):
-            db = Rekordbox6Database(path=str(target), unlock=unlock)
-    except Exception as exc:  # noqa: BLE001 - every open failure is one refusal
-        # Kills nothing today (recorded in the mutation table), kept because this
-        # slug shares the canary's ``restore-from-snapshot`` default.
-        name_the_database(exc, target)
-        raise _unavailable(
-            "database-open-failed",
-            f"the rekordbox database at {target} could not be opened: {exc}",
-            detail={"path": str(target)},
-        ) from exc
+    # A HANDLE'S OPEN EMPTIES ONLY WHAT NO LIVE HANDLE HOLDS (U1098): a second
+    # handle opened mid write, the capture's check on its copy, blinded the
+    # write handle's whitelist to a change it had already flushed.
+    with registry_buffer_kept():
+        try:
+            with _binding_probe(strict=False):
+                db = Rekordbox6Database(path=str(target), unlock=unlock)
+        except Exception as exc:  # noqa: BLE001 - every open failure is one refusal
+            # Kills nothing today (recorded in the mutation table), kept because this
+            # slug shares the canary's ``restore-from-snapshot`` default.
+            name_the_database(exc, target)
+            raise _unavailable(
+                "database-open-failed",
+                f"the rekordbox database at {target} could not be opened: {exc}",
+                detail={"path": str(target)},
+            ) from exc
 
-    clear_registry_buffer()
+        clear_registry_buffer()
+    forget_when_ended(db.session)
 
     try:
         canary(
@@ -1240,6 +1251,9 @@ def commit_guarded(
             # A HANDLE MARKED ADDS ONLY (U1092) changes nothing that was there:
             # its plan went to its gate unrehearsed, so this is the backstop. The
             # mark kept what every flush carried, the gridless check's included.
+            # THE ORDER IS DELIBERATE (U1098): the whitelist first, so a column no
+            # policy admits reads ``whitelist-violation`` on any handle, then this,
+            # which refuses what the whitelist admits on a row that was there.
             mark = marked_adds_only(db)
             if mark is not None:
                 assert_adds_only(
@@ -1248,7 +1262,8 @@ def commit_guarded(
                      ("unlink", unlinks)),
                 )
         except RekordboxUnavailable:
-            db.rollback()
+            with registry_buffer_kept(closing=db.session):
+                db.rollback()
             raise
 
     # AFTER THE WHITELIST, BEFORE THE BINDING'S COMMIT (U958): every playlist a
@@ -1260,7 +1275,8 @@ def commit_guarded(
     previous = reconciliation_logger.level
     reconciliation_logger.setLevel(logging.ERROR)
     try:
-        with _binding_probe(strict=True):
+        # Another live handle's entries are neither counted nor emptied (U1098).
+        with _binding_probe(strict=True), registry_buffer_kept(closing=db.session):
             db.commit()
     finally:
         reconciliation_logger.setLevel(previous)

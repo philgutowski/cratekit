@@ -1594,7 +1594,8 @@ sync pass scores no vocals (U974), so most rows land with no level and no
 total each say so in one line: vocal levels come from rekordbox through `crate
 analyze adopt` after the visit. Neither is a warning.
 
-- `--rehearse` copies the database and library state to a scratch folder,
+- `--rehearse` copies the database, library state and the rekordbox version
+  record (When rekordbox updates itself) to a scratch folder,
   applies the landing to the copy over clones of the staged files, reports the
   digest and removes the folder. Nothing in the library or the database
   changes; a staged file rekordbox cannot export is converted in staging
@@ -1629,7 +1630,9 @@ analyze adopt` after the visit. Neither is a warning.
   adds only: a commit of it that would update, delete or soft delete a row
   the landing did not make, renumber one as it closes a playlist's gaps, or
   run a writing statement directly, is refused
-  `adds-only-violated` and rolled back. `--rehearse --if-required` rehearses
+  `adds-only-violated` and rolled back. A change to a column no operation
+  may write, such as a track's comment, is refused `whitelist-violation`
+  before that check, on every handle. `--rehearse --if-required` rehearses
   only when the rule requires it, and otherwise copies nothing and answers
   `totals.rehearsal.verdict` `skipped` with the reason and the counts. The
   pass's owned hearts alone, with nothing to land, are on the rule as their
@@ -3900,6 +3903,13 @@ version is accepted, recorded in the installation's state folder, and the
 write goes on; the pin in `config.toml` stays as you wrote it. It is probed
 once, and doctor's `rekordbox.pins` line reads ok, naming the version, the day
 it was accepted and whether a write has confirmed it.
+
+A rehearsal on a copy (`--rehearse`, and the one a gate asks for) reads a copy
+of that record in its scratch folder, so it accepts or refuses the installed
+version as the live write would. What it records there, a probe's acceptance
+or a write's confirmation, goes with the folder and never reaches the
+installation's record, so a version first met by a rehearsal is probed again
+by the live write, and doctor reads it as accepted only after that.
 
 The fingerprint is recorded by `crate setup` with the pin, or by the first
 committed write under the pinned version of a verb that opens the database to
