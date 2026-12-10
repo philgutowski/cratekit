@@ -8,4 +8,6 @@ issue: no
 
 **Measured cost.** Driven at round one with a fake account (probe B): the rerun ends `no_op` and lists the copy as held, "its new name is held under several numbers (1, 2)". It is named, not hidden. A person retitles it by hand.
 
-**Closes when:** the found playlist's record carries the number the plan chose, so a rerun reads it rather than guessing. Ledger only: it closes at a person's hand and is listed, never silent.
+Beside it, round two measured one extra `playlist.redate.approve` gate when a set whose only holder is a job is rerun after a refused retitle, since the rerun's ledger item moves the job through the rekordbox half, as U1097's recorded path does.
+
+**Closes when:** the found playlist's record carries the number the plan chose, and the job it moves, so a rerun reads them rather than guessing. Ledger only: it closes at a person's hand and is listed, never silent.
