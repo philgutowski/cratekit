@@ -183,7 +183,16 @@ def capture_root_of(recorded: str | Path) -> Path:
     one value two ways.
     """
     path = Path(recorded)
-    return path if path.is_dir() else path.parent
+    if path.is_dir():
+        return path
+    if path.exists() or not path.parent.is_dir():
+        return path.parent
+    # NOTHING AT THE RECORDED PATH (U1101): a capture the retention rule pruned. A
+    # file named inside a capture still on disk keeps its directory; otherwise the
+    # recorded path is the capture directory itself, never the store above it.
+    if (path.parent / snapshot.MANIFEST_NAME).is_file():
+        return path.parent
+    return path
 
 
 def list_sessions(cfg: config.Config) -> tuple[Restorable, ...]:

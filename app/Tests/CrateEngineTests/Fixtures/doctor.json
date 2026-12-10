@@ -262,6 +262,13 @@
         "title": "destructive sessions"
       },
       {
+        "detail": "0 snapshots, 0.0 GB, in /fixture/library/.cratekit/history/snapshots; the rule keeps the newest 5 and every one under 30 days old",
+        "key": "restore.snapshots",
+        "remedy": null,
+        "status": "ok",
+        "title": "write snapshots"
+      },
+      {
         "detail": "no run has sat at a gate for more than a day",
         "key": "runs.open-gates",
         "remedy": null,
@@ -319,11 +326,11 @@
       }
     ],
     "summary": {
-      "checked": 45,
+      "checked": 46,
       "counts": {
         "fail": 0,
         "info": 15,
-        "ok": 30
+        "ok": 31
       },
       "failing": 0
     }

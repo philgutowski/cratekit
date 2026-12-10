@@ -21,6 +21,7 @@ from cratekit.core import (
     config,
     preflight,
     rb_writer,
+    reconcile,
     session,
     snapshot,
 )
@@ -240,7 +241,8 @@ def prune(
 
     A non-terminal ``owning`` session refuses, so pruning never precedes the commit
     its snapshot protects. ``owning=None`` widens the check to every session in
-    the log. What is deleted is the plan a caller could have been shown, narrowed
+    the log. An unreconciled restore refuses too, since its latch, not a session,
+    is what names the capture it restores from. What is deleted is the plan a caller could have been shown, narrowed
     to captures made on or after ``made_since`` and to those in ``only`` (U1101):
     a capture the plan no longer names is kept even when ``only`` names it.
     """
@@ -271,6 +273,10 @@ def prune(
                 remedy=Remedy.REPORT_DEFECT,
                 detail={"open_sessions": [entry.session_id for entry in open_runs[:20]]},
             )
+    # A RESTORE NOT SEEN TO FINISH NAMES THE CAPTURE IT IS RESTORING FROM in its
+    # latch, which outlives its abandoned session, so nothing is pruned until it is
+    # reconciled (U1101, review round one): the latch's own refusal says how.
+    reconcile.assert_converged(cfg)
     decided = retention_plan(
         cfg, policy=policy, root=root, protected_provider=protected_provider, now=now
     )

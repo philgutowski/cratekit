@@ -380,3 +380,95 @@ def test_the_quick_walk_never_carries_a_rehearsal_file(cfg):
     names = set(walked.entries)
     assert "Music/track.mp3" in names
     assert not any("rehearsals" in name for name in names), sorted(names)
+
+def test_a_recovery_session_prunes_nothing(cfg, floored):
+    """A restore spends a capture; the store is pruned after writes, not after undoing one."""
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+    acknowledge(cfg)
+
+    with session.assert_gates(
+        cfg, workflow="capture-restore", intent=session.Intent.RECOVERY,
+        keep=session.Keep.RECORD, **gate_seams(cfg),
+    ) as gates:
+        session.attach_capture(gates.record, made[0], cfg)
+
+    assert gates.record.state is session.SessionState.CLOSED
+    assert made[5].is_dir(), "a recovery session pruned the store"
+
+
+def test_a_write_that_took_no_capture_prunes_nothing(cfg, floored):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+    acknowledge(cfg)
+
+    with session.assert_gates(
+        cfg, workflow="library-sweep", keep=session.Keep.RECORD, **gate_seams(cfg)
+    ) as gates:
+        pass
+
+    assert gates.record.state is session.SessionState.CLOSED
+    assert made[5].is_dir(), "a session with no capture pruned the store"
+
+
+def test_an_answer_to_a_store_that_has_since_moved_is_stale(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    code, refused = _drive(["restore", "prune"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    _drive(["run", "decide", refused["run_id"], CONFIRM, "prune", "--actor", "a-person"])
+    _aged(take_capture(installed, stamp="aged-since").root, days=200)
+
+    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+
+    assert code == int(ExitCode.DECISION_STALE), envelope
+    assert made[5].is_dir()
+
+
+def test_a_restore_not_seen_to_finish_keeps_the_capture_it_restores_from(installed, monkeypatch):
+    """Its latch outlives its abandoned session, so the latch is what refuses (review round one)."""
+    from tests.test_restore import completed_session
+
+    acknowledge(installed)
+    record, *_ = completed_session(installed, stamp="the-restore-source")
+    source = restore.capture_root_of(record.snapshot_path)
+    real = restore._perform
+    calls = {"count": 0}
+
+    def failing_second(step, decided, cfg_, **keywords):
+        calls["count"] += 1
+        if calls["count"] == 2:
+            raise OSError("the disk went away part way")
+        return real(step, decided, cfg_, **keywords)
+
+    monkeypatch.setattr(restore, "_perform", failing_second)
+    with pytest.raises(OSError):
+        with restore.recovery_session(installed, **gate_seams(installed)) as held:
+            restore.run(restore.plan(installed, record.session_id, held=held), installed, held=held)
+    monkeypatch.setattr(restore, "_perform", real)
+    _aged(source, days=300)
+    _store(installed, [1, 2, 3, 4, 5])
+    code, refused = _drive(["restore", "prune"])
+    _drive(["run", "decide", refused["run_id"], CONFIRM, "prune", "--actor", "a-person"])
+
+    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+
+    assert envelope["cause"]["reason"] == "restore-reconciliation-outstanding", envelope
+    assert source.is_dir(), "the capture an unfinished restore needs was pruned"
+    assert restore_retention.prune_after_write(installed, floor=NOW - timedelta(days=400), now=NOW) == ()
+    assert source.is_dir()
+
+
+def test_a_pruned_session_is_listed_as_gone_at_its_own_path(installed):
+    from tests.test_restore import completed_session
+
+    record, *_ = completed_session(installed, stamp="pruned-one")
+    root = restore.capture_root_of(record.snapshot_path)
+    _aged(root, days=300)
+    _store(installed, [1, 2, 3, 4, 5])
+    restore.prune(installed, now=NOW)
+    assert not root.exists()
+
+    listed = next(e for e in restore.list_sessions(installed) if e.session_id == record.session_id)
+
+    assert restore.capture_root_of(record.snapshot_path) == root
+    assert not listed.restorable
+    assert str(root) in listed.unusable and "is gone" in listed.unusable, listed.unusable
+    assert "could not be read" not in listed.unusable

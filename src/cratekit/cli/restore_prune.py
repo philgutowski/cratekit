@@ -110,8 +110,9 @@ def prune_captures(ctx) -> Envelope:
     cfg: config.Config = load_config(("cli.restore_prune",))
     decided = restore.retention_plan(cfg)
     offered = _offer(decided)
+    # The plan itself, so the screen lists every capture the answer deletes.
     option = ctx.gate.require(
-        _gate(ctx.entry), digest=offered["digest"], context={"totals": offered["totals"]}
+        _gate(ctx.entry), plan=offered, context={"totals": offered["totals"]}
     )
     if option == "abort" or not decided.deleting:
         return ctx.envelope(data=offered, outcome=Outcome.NO_OP)
