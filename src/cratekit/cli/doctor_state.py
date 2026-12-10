@@ -51,7 +51,9 @@ def _check_snapshot_store(inputs: _Inputs) -> Finding:
     INFO while it holds snapshots the rule would delete, since that is a store never
     pruned and ``crate restore prune`` is the act; INFO too where it could not read
     which snapshots an open run holds, since then every one is kept and an empty plan
-    says nothing. Never a failure: a kept snapshot costs only disk.
+    says nothing. Open sessions holding snapshots past the rule are named, and so are
+    open sessions holding none of them (U1109). Never a failure: a kept snapshot costs
+    only disk.
     """
     key, title = SNAPSHOT_STORE_CHECK, "write snapshots"
     if inputs.cfg is None:
@@ -60,7 +62,10 @@ def _check_snapshot_store(inputs: _Inputs) -> Finding:
     if unreadable is not None:
         return Finding(key=key, title=title, status=Status.INFO, detail=unreadable)
     try:
-        decided = restore_retention.retention_plan(inputs.cfg, now=inputs.probes.now)
+        read = restore_retention.open_session_holds(inputs.cfg)
+        decided = restore_retention.retention_plan(
+            inputs.cfg, now=inputs.probes.now, holds=read.holds
+        )
     except OSError as exc:
         return Finding(
             key=key, title=title, status=Status.INFO, error=exc,
@@ -72,21 +77,46 @@ def _check_snapshot_store(inputs: _Inputs) -> Finding:
         f"{decided.policy.max_age.days if decided.policy.max_age else 'any'} days old"
     )
     said = f"{held} snapshots, {_gigabytes(decided.total_bytes)}, in {decided.root}"
-    if decided.protection_unread:
+    if decided.protection_unread or read.unread:
         return Finding(
             key=key, title=title, status=Status.INFO,
             detail=f"{said}; which of them an open session holds could not be read, so "
             f"none would be pruned now",
         )
+    held = _held_clause(decided, read)
     if decided.deleting:
         return Finding(
             key=key, title=title, status=Status.INFO,
             detail=f"{said}; {len(decided.deleting)} of them "
             f"({_gigabytes(decided.reclaimed_bytes)}) are past the retention rule, so the "
             f"store has not been pruned ({rule}): crate restore prune lists them and "
-            f"deletes them at its gate",
+            f"deletes them at its gate{held}",
+        )
+    if decided.held_back:
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=f"{said}; {rule}{held}",
         )
     return Finding(key=key, title=title, status=Status.OK, detail=f"{said}; {rule}")
+
+
+def _held_clause(
+    decided: restore_retention.RetentionPlan, read: restore_retention.OpenHolds
+) -> str:
+    """What open sessions hold of the backlog, naming them (U1109), or nothing to say."""
+    if not read.holds:
+        return ""
+    if decided.held_back:
+        sessions = sorted({name for entry in decided.held_back for name in entry.held_by})
+        size = sum(entry.size for entry in decided.held_back)
+        return (
+            f"; {len(decided.held_back)} more past the rule ({_gigabytes(size)}) are kept "
+            f"as the undo of open session(s) {', '.join(sessions)}, until they end"
+        )
+    return (
+        f"; the {len(read.holds)} open session(s) ({', '.join(h.session_id for h in read.holds)}) "
+        f"hold none of the snapshots past the rule"
+    )
 
 
 def _check_unresolved_session(inputs: _Inputs) -> Finding:

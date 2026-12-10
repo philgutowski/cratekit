@@ -3996,11 +3996,18 @@ still open, a restore not seen to finish, a store it cannot read) keeps every
 snapshot and never fails the write. Snapshots made before then are deleted only by `crate restore prune`,
 which lists every snapshot the rule would delete with its size and asks
 `restore.prune.confirm`; `prune` deletes exactly what it listed, `abort`
-deletes nothing, and it refuses while a write session is open or a restore
-has not been seen to finish (`restore-reconciliation-outstanding`, before it
-asks). Doctor's
-`restore.snapshots` line counts the store and its size, and names
-`crate restore prune` while it holds snapshots the rule would delete. A
+deletes nothing. A write session still open keeps only the snapshot its own
+record names, the one `restore run` would undo it from, and the screen lists
+it with the session before it asks, beside each open session whose write took
+no snapshot and so holds none (an XML bridge import waiting for the cutover
+is one). It refuses, before it asks, when a session record cannot be read
+(`restore-prune-session-open`), since what that session holds is unknown, or
+when a restore has not been seen to finish (`restore-reconciliation-outstanding`).
+The prune after a write still prunes nothing while any session is open.
+Doctor's `restore.snapshots` line counts the store and its size, names
+`crate restore prune` while it holds snapshots the rule would delete, and
+names the open sessions holding snapshots past the rule, or says they hold
+none of them. A
 pruned snapshot leaves the backup mirror at the next backup, which moves it
 into that day's dated archive, aged out with the rest of the archive.
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -63,6 +63,80 @@ class RetentionPolicy:
 
 
 @dataclass(frozen=True, slots=True)
+class SessionHold:
+    """What one OPEN session needs from the store as its undo (U1109).
+
+    ``recorded`` is the capture its own record names, the only one ``restore run``
+    reads for it, or None when its write took no capture and so needs none.
+    """
+
+    session_id: str
+    state: str
+    recorded: Path | None
+    #: Open, no capture, and a proven import whose placement waits for a cutover.
+    awaiting_placement: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class OpenHolds:
+    """Every open session's hold, and every session record that could not be read.
+
+    A record not read holds what nobody can say, so a prune that keeps only what
+    the holds name refuses while ``unread`` is not empty.
+    """
+
+    holds: tuple[SessionHold, ...] = ()
+    unread: tuple[Path, ...] = ()
+
+    @property
+    def holding_none(self) -> tuple[SessionHold, ...]:
+        return tuple(hold for hold in self.holds if hold.recorded is None)
+
+
+def open_session_holds(cfg: config.Config) -> OpenHolds:
+    """Read the session log once: each open session's capture, and what was not read.
+
+    A log that cannot be listed is returned as unread, the log directory itself, never
+    as a log holding no open session (R-1255).
+    """
+    parsed, unread = session.scan_log(cfg)
+    holds = tuple(
+        SessionHold(
+            session_id=record.session_id,
+            state=str(record.state),
+            recorded=Path(record.snapshot_path) if record.snapshot_path else None,
+            awaiting_placement=session.owes_only_deferred_routing(record),
+        )
+        for record in parsed
+        if not record.terminal
+    )
+    return OpenHolds(holds=holds, unread=tuple(unread))
+
+
+def _held_by(directory: Path, holds: Sequence[SessionHold]) -> tuple[str, ...]:
+    """The open sessions whose recorded capture is this directory or a file directly in it.
+
+    A superset of :func:`cratekit.core.restore.capture_root_of`, the reading
+    ``restore run`` gives the same value, so no spelling of a record frees its capture.
+    """
+    try:
+        here = directory.resolve()
+    except (OSError, ValueError):
+        return ()
+    held: list[str] = []
+    for hold in holds:
+        if hold.recorded is None:
+            continue
+        try:
+            named = hold.recorded.resolve()
+        except (OSError, ValueError):
+            continue
+        if named == here or named.parent == here:
+            held.append(hold.session_id)
+    return tuple(held)
+
+
+@dataclass(frozen=True, slots=True)
 class StoredCapture:
     """One capture directory on disk, with what retention needs to judge it.
 
@@ -73,6 +147,8 @@ class StoredCapture:
     modified: float
     size: int
     protected: bool
+    #: The open sessions whose undo this capture is (U1109).
+    held_by: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +164,8 @@ class RetentionPlan:
     #: The protected-capture provider raised, so every capture was kept as
     #: protected and an empty ``deleting`` says nothing about the policy (U1101).
     protection_unread: bool = False
+    #: Captures an open session holds that the rule would otherwise delete (U1109).
+    held_back: tuple[StoredCapture, ...] = ()
 
     @property
     def reclaimed_bytes(self) -> int:
@@ -129,11 +207,13 @@ def retention_plan(
     root: Path | str | None = None,
     protected_provider: Callable[[], set[Path]] | None = None,
     now: datetime | None = None,
+    holds: Sequence[SessionHold] = (),
 ) -> RetentionPlan:
     """Decide what retention would delete. Reads only.
 
     A capture an OPEN session references is spared whatever else holds (R30),
-    using the guarded writer's own provider. A provider that raises deletes
+    using the guarded writer's own provider, and so is one ``holds`` names, marked
+    with the sessions holding it (U1109). A provider that raises deletes
     nothing, since a kept capture costs only disk.
     """
     rules = policy or RetentionPolicy()
@@ -167,28 +247,35 @@ def retention_plan(
             modified = directory.stat().st_mtime
         except OSError:
             continue
+        held_by = _held_by(directory, holds)
         found.append(
             StoredCapture(
                 root=directory,
                 modified=modified,
                 size=_directory_size(directory),
                 protected=spared is None
+                or bool(held_by)
                 or _is_protected(directory, database, spared),
+                held_by=held_by,
             )
         )
     found.sort(key=lambda entry: entry.modified, reverse=True)
 
+    cutoff = (moment - rules.max_age).timestamp() if rules.max_age is not None else None
     keeping: list[StoredCapture] = []
     candidates: list[StoredCapture] = []
+    held_back: list[StoredCapture] = []
     for position, entry in enumerate(found):
-        if entry.protected or position < max(rules.keep, 0):
+        counted = position < max(rules.keep, 0)
+        if entry.held_by and not counted and cutoff is not None and entry.modified < cutoff:
+            held_back.append(entry)
+        if entry.protected or counted:
             keeping.append(entry)
         else:
             candidates.append(entry)
 
     deleting: list[StoredCapture] = []
-    if rules.max_age is not None:
-        cutoff = (moment - rules.max_age).timestamp()
+    if cutoff is not None:
         for entry in list(candidates):
             if entry.modified < cutoff:
                 candidates.remove(entry)
@@ -212,6 +299,7 @@ def retention_plan(
         total_bytes=sum(entry.size for entry in found),
         shares_the_database_volume=plan_shares,
         protection_unread=spared is None,
+        held_back=tuple(held_back),
     )
 
 
@@ -236,6 +324,7 @@ def prune(
     now: datetime | None = None,
     made_since: datetime | None = None,
     only: Collection[Path] | None = None,
+    hold_open_sessions: bool = False,
 ) -> tuple[Path, ...]:
     """Delete what :func:`retention_plan` decided, and refuse before a commit.
 
@@ -245,6 +334,11 @@ def prune(
     is what names the capture it restores from. What is deleted is the plan a caller could have been shown, narrowed
     to captures made on or after ``made_since`` and to those in ``only`` (U1101):
     a capture the plan no longer names is kept even when ``only`` names it.
+
+    ``hold_open_sessions`` is the gated prune's (U1109): instead of refusing while any
+    session is open, it reads each open session's hold itself and keeps the capture
+    that session's undo reads, refusing only when a session record cannot be read.
+    The caller holds the session lock, so no session opens while it deletes.
     """
     if owning is not None and not owning.terminal:
         raise refuse(
@@ -255,7 +349,21 @@ def prune(
             remedy=Remedy.REPORT_DEFECT,
             detail={"session_id": owning.session_id, "state": str(owning.state)},
         )
-    if owning is None:
+    holds: tuple[SessionHold, ...] = ()
+    if owning is None and hold_open_sessions:
+        read = open_session_holds(cfg)
+        if read.unread:
+            raise refuse(
+                "internal-error",
+                f"{len(read.unread)} session record(s) could not be read "
+                f"({', '.join(path.name for path in read.unread[:20])}), so which "
+                f"capture an open session needs as its undo is unknown and nothing "
+                f"is pruned",
+                remedy=Remedy.REPORT_DEFECT,
+                detail={"unread": [str(path) for path in read.unread[:20]]},
+            )
+        holds = read.holds
+    elif owning is None:
         open_runs = [entry for entry in session.records(cfg) if not entry.terminal]
         if open_runs:
             raise refuse(
@@ -278,7 +386,12 @@ def prune(
     # reconciled (U1101, review round one): the latch's own refusal says how.
     reconcile.assert_converged(cfg)
     decided = retention_plan(
-        cfg, policy=policy, root=root, protected_provider=protected_provider, now=now
+        cfg,
+        policy=policy,
+        root=root,
+        protected_provider=protected_provider,
+        now=now,
+        holds=holds,
     )
     floor = made_since.timestamp() if made_since is not None else None
     allowed = frozenset(only) if only is not None else None

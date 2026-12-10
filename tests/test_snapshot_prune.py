@@ -279,7 +279,8 @@ def test_the_gated_prune_deletes_what_it_showed(installed):
     assert all(path.is_dir() for path in made[:5])
 
 
-def test_the_gated_prune_refuses_while_a_session_is_open(installed):
+def test_a_session_opened_with_no_capture_after_the_answer_holds_nothing(installed):
+    """U1109 replaced U1101's refusal of any open session: one with no capture needs none."""
     made = _store(installed, [1, 2, 3, 4, 5, 300])
     code, refused = _drive(["restore", "prune"])
     assert code == int(ExitCode.DECISION_REQUIRED), refused
@@ -288,8 +289,8 @@ def test_the_gated_prune_refuses_while_a_session_is_open(installed):
 
     code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
 
-    assert envelope["cause"]["reason"] == "restore-prune-session-open", envelope
-    assert made[5].is_dir()
+    assert code == int(ExitCode.OK), envelope
+    assert not made[5].exists()
 
 
 # Doctor
@@ -478,3 +479,196 @@ def test_a_pruned_session_is_listed_as_gone_at_its_own_path(installed):
     assert not listed.restorable
     assert str(root) in listed.unusable and "is gone" in listed.unusable, listed.unusable
     assert "could not be read" not in listed.unusable
+
+
+# U1109: an open session holds only the capture its own undo reads
+
+
+def _open_holding(cfg, capture: Path | None, **detail) -> session.SessionRecord:
+    """An open write session whose record names ``capture``, or none."""
+    record = session.open_session(cfg, workflow="library-sweep")
+    if capture is not None:
+        session.attach_capture(record, capture, cfg)
+    if detail:
+        record.detail.update(detail)
+        session.write_record(record, cfg)
+    return record
+
+
+def _awaiting_placement(cfg) -> session.SessionRecord:
+    """An XML bridge import, proven, whose placement waits for the cutover (R-501)."""
+    return _open_holding(cfg, None, **{session.IMPORT_VERIFIED_KEY: "2026-09-23T10:00:00Z"})
+
+
+def test_an_open_session_from_before_the_offered_range_holds_only_its_own_capture(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300, 400, 500])
+    holder = _open_holding(installed, made[6])
+
+    code, refused, envelope = _two_acts("prune")
+
+    assert code == int(ExitCode.OK), envelope
+    assert [item["capture"] for item in envelope["data"]["items"]] == [made[5].name, made[7].name]
+    assert not made[5].exists() and not made[7].exists()
+    assert made[6].is_dir(), "the capture an open session's undo reads was pruned"
+    assert all(path.is_dir() for path in made[:5])
+    assert envelope["data"]["held"] == [
+        {**envelope["data"]["held"][0], "capture": made[6].name, "sessions": [holder.session_id]}
+    ]
+    assert envelope["data"]["totals"]["held_past_rule"] == 1
+
+
+def test_a_session_naming_the_database_inside_its_capture_holds_that_capture(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300, 400])
+    database = rb_writer.snapshot_database_in(made[6])
+    assert database is not None
+    _open_holding(installed, database)
+
+    removed = restore.prune(installed, now=NOW, hold_open_sessions=True)
+
+    assert removed == (made[5],)
+    assert made[6].is_dir()
+
+
+def test_a_session_naming_any_file_in_its_capture_holds_that_capture(installed):
+    """``capture_root_of`` reads the directory of any recorded file, so the hold does too."""
+    made = _store(installed, [1, 2, 3, 4, 5, 300, 400])
+    _open_holding(installed, made[6] / "capture.json")
+
+    removed = restore.prune(installed, now=NOW, hold_open_sessions=True)
+
+    assert removed == (made[5],)
+    assert made[6].is_dir()
+
+
+def test_an_import_proven_session_waiting_for_placement_holds_none_and_is_said_so(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300, 400])
+    waiting = _awaiting_placement(installed)
+
+    code, refused, envelope = _two_acts("prune")
+
+    assert code == int(ExitCode.OK), envelope
+    assert not made[5].exists() and not made[6].exists()
+    assert envelope["data"]["held"] == []
+    assert envelope["data"]["holding_none"] == [
+        {
+            "session": waiting.session_id,
+            "state": "open, import proven, placement waits for a cutover",
+            "capture": None,
+        }
+    ]
+
+
+def test_the_plan_shows_a_held_capture_before_the_question(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300, 400])
+    holder = _open_holding(installed, made[6])
+    waiting = _awaiting_placement(installed)
+
+    code, refused = _drive(["restore", "prune"])
+
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    shown = json.dumps(refused)
+    assert made[6].name in shown and holder.session_id in shown, refused
+    assert waiting.session_id in shown and "placement waits for a cutover" in shown, refused
+    assert all(path.is_dir() for path in made)
+
+
+def test_an_unreadable_session_record_refuses_before_the_question(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    log = session.log_dir(installed)
+    log.mkdir(parents=True, exist_ok=True)
+    (log / "written-by-a-later-build.json").write_text("{not json")
+
+    code, envelope = _drive(["restore", "prune"])
+
+    assert code != int(ExitCode.DECISION_REQUIRED), envelope
+    assert envelope["cause"]["reason"] == "restore-prune-session-open", envelope
+    assert "written-by-a-later-build.json" in envelope["cause"]["message"]
+    assert made[5].is_dir()
+    with pytest.raises(CratekitError):
+        restore.prune(installed, now=NOW, hold_open_sessions=True)
+    assert made[5].is_dir()
+
+
+def test_an_unreadable_record_after_the_answer_refuses_under_the_lock(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    code, refused = _drive(["restore", "prune"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    _drive(["run", "decide", refused["run_id"], CONFIRM, "prune", "--actor", "a-person"])
+    log = session.log_dir(installed)
+    log.mkdir(parents=True, exist_ok=True)
+    (log / "half-written.json").write_text("{")
+
+    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+
+    assert envelope["cause"]["reason"] == "restore-prune-session-open", envelope
+    assert made[5].is_dir()
+
+
+def test_a_session_that_takes_an_offered_capture_after_the_answer_makes_it_stale(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    code, refused = _drive(["restore", "prune"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    _drive(["run", "decide", refused["run_id"], CONFIRM, "prune", "--actor", "a-person"])
+    _open_holding(installed, made[5])
+
+    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+
+    assert code == int(ExitCode.DECISION_STALE), envelope
+    assert made[5].is_dir()
+
+
+def test_the_deletion_keeps_a_hold_it_reads_under_the_lock(installed):
+    """``only`` names the capture, and the hold read at deletion keeps it all the same."""
+    made = _store(installed, [1, 2, 3, 4, 5, 300, 400])
+    _open_holding(installed, made[6])
+
+    removed = restore.prune(
+        installed, now=NOW, only=frozenset(made[5:]), hold_open_sessions=True
+    )
+
+    assert removed == (made[5],)
+    assert made[6].is_dir()
+
+
+def test_the_automatic_prune_still_refuses_while_a_session_is_open(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    _awaiting_placement(installed)
+
+    with pytest.raises(CratekitError):
+        restore.prune(installed, now=NOW)
+    assert restore_retention.prune_after_write(
+        installed, floor=NOW - timedelta(days=400), now=NOW
+    ) == ()
+    assert made[5].is_dir()
+
+
+def test_doctor_names_the_open_sessions_holding_the_backlog(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300, 400])
+    holder = _open_holding(installed, made[6])
+
+    found = _doctor_line(installed)
+
+    assert found.status is Status.INFO, found
+    assert "1 of them" in found.detail, found.detail
+    assert "1 more past the rule" in found.detail and holder.session_id in found.detail
+
+
+def test_doctor_names_a_held_backlog_with_nothing_else_to_prune(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    holder = _open_holding(installed, made[5])
+
+    found = _doctor_line(installed)
+
+    assert found.status is Status.INFO, found
+    assert holder.session_id in found.detail and "until they end" in found.detail
+
+
+def test_doctor_says_open_sessions_holding_none_of_the_backlog(installed):
+    _store(installed, [1, 2, 3, 4, 5, 300])
+    waiting = _awaiting_placement(installed)
+
+    found = _doctor_line(installed)
+
+    assert found.status is Status.INFO, found
+    assert "crate restore prune" in found.detail
+    assert waiting.session_id in found.detail and "hold none" in found.detail, found.detail
