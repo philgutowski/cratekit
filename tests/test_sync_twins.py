@@ -787,6 +787,24 @@ def test_the_confinement_refuses_what_no_twin_explains(changes):
     assert twins.addition_violations(BEFORE, _after(**changes), **PLANNED)
 
 
+def test_the_confinement_refuses_a_playlist_row_that_disappeared():
+    """A twin removes nothing, so a playlist row gone from the reading after is named."""
+    after = _after()
+    del after.playlists["10"]
+    assert twins.addition_violations(BEFORE, after, **PLANNED) == [
+        "the djmdPlaylist row '10' disappeared"
+    ]
+
+
+def test_the_confinement_refuses_an_existing_membership_that_changed():
+    """A twin changes no membership it did not make, its removal marker included."""
+    before = _tables(BEFORE.playlists, {"m0": ("m0", "10", "2", 0)})
+    after = _after(memberships={"m0": ("m0", "10", "2", 1)})
+    assert twins.addition_violations(before, after, **PLANNED) == [
+        "the djmdSongPlaylist row 'm0' changed, and a twin changes no membership it did not make"
+    ]
+
+
 @pytest.mark.parametrize(
     ("content", "named"),
     [
