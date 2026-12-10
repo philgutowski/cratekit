@@ -566,8 +566,15 @@ def addition_violations(
     * every membership added is live and puts a planned row in its twin.
     """
     violations: list[str] = []
-    if before.content != after.content:
-        violations.append(f"a {rb_writer.CONTENT_TABLE} row changed, and a twin touches no track")
+    touched = sorted(
+        key
+        for key in set(before.content) | set(after.content)
+        if before.content.get(key) != after.content.get(key)
+    )
+    if touched:
+        violations.append(
+            f"the {rb_writer.CONTENT_TABLE} row(s) {touched} changed, and a twin touches no track"
+        )
     cols = before.playlist_columns
     marker_at = cols.index(rb_writer.SOFT_DELETE_COLUMN)
     parent_at = cols.index("ParentID")
@@ -764,6 +771,13 @@ def write(
             "library's grids; name the roots this write could touch"
         )
     made_twins = planned.made
+    # THE READING BEFORE IS TAKEN FIRST, WITH THE AUTOMATIC FLUSH SUSPENDED
+    # (U1104), so it is the database as committed and work already pending on
+    # the handle is judged with the write. SQLAlchemy 2.1 flushes on a textual
+    # read and 2.0 does not, so a reading after ``recheck`` held a pending
+    # rewrite on one and not the other, and this check was blind on 2.1.
+    with rb_writer._no_autoflush(db.session):
+        before = rb_writer.node_tables(db)
     recheck(db, made_twins)
     # THE FOLDER IS NO TREE, so an out of band restore is marked, never refused.
     convergence.detect_out_of_band_restore(cfg, db, tree_registry.read(cfg))
@@ -776,7 +790,6 @@ def write(
         record, capture = trees.attached_capture(gates, cfg, db)
         with rb_writer.commit_witness(db) as witness:
             try:
-                before = rb_writer.node_tables(db)
                 parents: dict[str, Any] = {}
                 planned_rows: dict[str, tuple[str, str, frozenset[str]]] = {}
                 for one in made_twins:
