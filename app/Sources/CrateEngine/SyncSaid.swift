@@ -187,6 +187,10 @@ extension SyncEnding {
             return SyncSaid(sentence: "The sync stopped: \(said).", step: nil)
         case .failed:
             return SyncSaid(sentence: "The sync could not finish.", step: "Details says why.")
+        case .settled(let settled):
+            // THE PAIRS STILL WAITING ARE SAID AFTER IT, and dropped once none waits (U1106).
+            let more = settled.pairs?.sentence.map { " " + $0 } ?? ""
+            return SyncSaid(sentence: settled.sentence + more, step: settled.pairs?.step)
         }
     }
 
@@ -216,6 +220,8 @@ extension SyncEnding {
             return SyncWords.refusals[reason].map { "stopped, \($0.short)" } ?? "stopped"
         case .failed:
             return "failed"
+        case .settled(let settled):
+            return settled.lastWords
         }
     }
 }
@@ -400,6 +406,10 @@ public struct SyncWatch: Equatable, Sendable {
         case .refused, .failed, .openPasses:
             title = "Cratekit: the sync stopped"
             body = [said.sentence, said.step].compactMap { $0 }.joined(separator: " ")
+        case .settled:
+            // Never a pass's own ending; read once its landing is answered (U1106).
+            title = "Cratekit: sync finished"
+            body = said.sentence
         }
         if let left = leftSaid(leftovers) { body += " " + left }
         return SyncNotice(identifier: SyncNotice.passIdentifier, title: title, body: body)

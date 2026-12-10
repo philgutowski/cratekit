@@ -1,0 +1,67 @@
+# U1106's Swift guards, measured on a fenced Linux copy of app/ with a Swift
+# 6.0.3 toolchain (CrateEngine and its tests; the views cannot build there),
+# since scripts/mutate.py drives pytest and no Python guard changed.
+name = "u1106-swift"
+
+[[rows]]
+id = "NULL_CONTROL"
+description = "a comment added, a semantically empty change"
+file = "app/Sources/CrateEngine/SyncSettled.swift"
+old = '''    /// The runs the app is answering now.'''
+new = '''    /// The runs the app is answering now. (null control)'''
+
+[[rows]]
+id = "M1_answering_read_as_answered"
+description = "reread: a run the app is answering counts as not listed, so a reading mid apply says answered elsewhere (round one)"
+file = "app/Sources/CrateEngine/SyncSettled.swift"
+old = '''        var listed = answering'''
+new = '''        var listed = Set<String>()'''
+
+[[rows]]
+id = "M2_unreadable_record_read_as_answered"
+description = "reread: a run whose record cannot be read counts as answered (round one)"
+file = "app/Sources/CrateEngine/SyncSettled.swift"
+old = '''            case .unreadable(let run, _): listed.insert(run)'''
+new = '''            case .unreadable: break'''
+
+[[rows]]
+id = "M3_refused_read_as_elsewhere"
+description = "reread: a gate gone after the app's refused answer reads as answered elsewhere, round one's BLOCKING"
+file = "app/Sources/CrateEngine/SyncSettled.swift"
+old = '''                    how: lines == nil ? .elsewhere : .refused, gate: gate, run: run,'''
+new = '''                    how: .elsewhere, gate: gate, run: run,'''
+
+[[rows]]
+id = "M4_nonzero_exit_landed"
+description = "answered: an ok envelope that exits non zero reads as landed"
+file = "app/Sources/CrateEngine/SyncSettled.swift"
+old = '''        guard envelope.cause == nil, envelope.outcome.succeeded, status == 0 else {'''
+new = '''        guard envelope.cause == nil, envelope.outcome.succeeded else {'''
+
+[[rows]]
+id = "M5_dismiss_reads_landed"
+description = "answered: a Dismiss reads as landed"
+file = "app/Sources/CrateEngine/SyncSettled.swift"
+old = '''        case PlainWords.dismissOption: how = .dismissed'''
+new = '''        case PlainWords.dismissOption: how = .landed'''
+
+[[rows]]
+id = "M6_pair_sentence_kept"
+description = "reread: a pair step whose run is no longer listed keeps its sentence"
+file = "app/Sources/CrateEngine/SyncSettled.swift"
+old = '''$0.waitsForYou && !listed.contains($0.run ?? "") ? $0.answered : $0'''
+new = '''$0'''
+
+[[rows]]
+id = "M7_moved_offer_refused"
+description = "answered: a moved offer is named as a refusal under the ending"
+file = "app/Sources/CrateEngine/SyncSettled.swift"
+old = '''            if movedReasons.contains(cause.reason) { return nil }'''
+new = ''''''
+
+[[rows]]
+id = "M8_settled_never_dated"
+description = "SyncShown.show: Last sync keeps the pass's time when the landing settles"
+file = "app/Sources/CrateEngine/SyncSettled.swift"
+old = '''        let dated = next.settled != nil && (ending?.settled == nil || ending?.settled?.how == .elsewhere)'''
+new = '''        let dated = false'''
