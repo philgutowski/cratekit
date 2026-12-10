@@ -319,6 +319,13 @@ def playlist_redate(ctx) -> Envelope:
         )
         if option != "approve":
             return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=notes)
+    # THE ACCOUNT RESOLVED BEFORE ANY WRITE, so a missing sign in refuses with
+    # nothing written rather than after the library's renames.
+    remote = None
+    if built.account_renames:
+        from cratekit.modules.outbound import account as outbound_account
+
+        remote = outbound_account.resolve(cfg)
     wrote = None
     if built.renames:
         wrote = written(cfg, built, registry)
@@ -328,11 +335,7 @@ def playlist_redate(ctx) -> Envelope:
             rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
     done = redate.AccountDone()
     try:
-        if built.account_renames:
-            from cratekit.modules.outbound import account as outbound_account
-
-            redate.apply_account(cfg, outbound_account.resolve(cfg), built, done)
-        redate.refreeze(built, done)
+        redate.apply_rest(cfg, remote, built, done)
     except Exception as exc:
         raise _failed(exc, wrote, done) from exc
     totals = {

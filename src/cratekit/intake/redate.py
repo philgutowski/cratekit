@@ -82,11 +82,16 @@ class Item:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Refreeze:
-    """A set job whose frozen name moves with its playlists."""
+    """A set job whose frozen name moves with its playlists, ``name`` empty for one frozen first.
+
+    ``key`` is the set's old name, spelled as the account and the ledger spell
+    it, so the apply moves each job as soon as its own set's writes landed.
+    """
 
     job_id: str
     name: str
     to: str
+    key: str = ""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -159,8 +164,12 @@ class Readers:
     inbox_names: frozenset[str]
     #: Batch playlists a native landing recorded, by id: their name is the batch's.
     batch_ids: frozenset[str]
-    #: Set jobs by the name they find their playlists by: frozen, then recomputed.
-    frozen: Mapping[str, tuple[jobs.Job, ...]]
+    #: Set jobs by the name they find their playlists by, each with the name
+    #: frozen on it: its own, or empty for a job with none whose landing
+    #: recorded its INSPIRATION playlist under that name (R-1017), which is
+    #: frozen with the new name so the job still finds it.
+    frozen: Mapping[str, tuple[tuple[jobs.Job, str], ...]]
+    #: Set jobs with no frozen name, by each name they recompute.
     computed: Mapping[str, tuple[jobs.Job, ...]]
     #: The outbound ledger's set playlists, by the key each is recorded under.
     ledger_sets: Mapping[str, Any]
@@ -191,24 +200,31 @@ def readers(cfg: config.Config) -> Readers:
 
     inbox_names: set[str] = set()
     batch_ids: set[str] = set()
+    landed: dict[str, set[str]] = {}
     for record in _records(cfg):
+        kept = record.detail.get(set_playlist.RECORD_KEY)
+        if isinstance(kept, Mapping) and kept.get("job") and kept.get("name"):
+            landed.setdefault(str(kept["job"]), set()).add(str(kept["name"]))
         for entry in record.detail.get(ingest.INBOX_PLAYLISTS_KEY) or ():
             if isinstance(entry, Mapping) and not entry.get("id") and entry.get("name"):
                 inbox_names.add(str(entry["name"]))
         batch = record.detail.get(native.BATCH_PLAYLIST_KEY)
         if isinstance(batch, Mapping) and batch.get("id"):
             batch_ids.add(str(batch["id"]))
-    frozen: dict[str, list[jobs.Job]] = {}
+    frozen: dict[str, list[tuple[jobs.Job, str]]] = {}
     computed: dict[str, list[jobs.Job]] = {}
     with jobs.open_store() as store:
         set_jobs = [one for one in jobs.list_jobs(store) if one.handler_key == set_playlist.SET_KEY]
     for job in set_jobs:
         held = set_playlist.frozen_name(job)
         if held:
-            frozen.setdefault(set_common.set_name(held), []).append(job)
+            frozen.setdefault(set_common.set_name(held), []).append((job, held))
             continue
         for name in set_common.names_for_job(job):
             computed.setdefault(name, []).append(job)
+        # R-1017: a name its landing recorded, which no page word spells now.
+        for name in sorted(landed.get(job.job_id, ())):
+            frozen.setdefault(set_common.set_name(name), []).append((job, ""))
     ledger_sets = {name: ledger.set_playlist(cfg, name) for name in ledger.set_playlist_names(cfg)}
     return Readers(
         inbox_names=frozenset(inbox_names),
@@ -346,58 +362,83 @@ def _spelled(name: str) -> str:
     return set_common.set_name(name)
 
 
-def _free(group: _Group, count: int, held: Mapping[str, set[str]], seen: Readers) -> bool:
-    """Whether the group's new name, numbered ``count``, is held nowhere a reader looks."""
+def _free(
+    group: _Group, count: int, held: Mapping[str, set[str]], seen: Readers, own: str
+) -> bool:
+    """Whether the group's new name, numbered ``count``, is held nowhere a reader looks.
+
+    ``own`` is the remote id of the group's own account playlist, whose record
+    a rerun may find already moved to the new name: that is no collision.
+    """
     name = batch_name.numbered(group.base, count)
     spelled = _spelled(name)
     if any(name in held[one.where] for one in group.found):
         return False
-    if spelled in seen.ledger_sets or spelled in seen.frozen:
+    recorded = seen.ledger_sets.get(spelled)
+    if recorded is not None and recorded.remote_id != own:
         return False
-    return True
+    return spelled not in seen.frozen
 
 
-def _set_decision(
-    group: _Group, held: Mapping[str, set[str]], seen: Readers, *, account: bool, cfg: config.Config
-) -> tuple[str, int, tuple[AccountItem, ...]]:
-    """Why the group is held, or ``""``, the count its new name takes, and its account item."""
+def _held_by_reader(group: _Group, count: int, seen: Readers, *, account: bool, cfg) -> str:
+    """Why a reader could not follow the group's rename, or ``""`` when every one can."""
     from cratekit.export import set_rename
     from cratekit.modules.outbound import ledger
 
-    count = 1
-    while not _free(group, count, held, seen):
-        count += 1
-    to = _spelled(batch_name.numbered(group.base, count))
     recorded = seen.ledger_sets.get(group.key)
-    frozen = seen.frozen.get(group.key, ())
-    why = ""
+    unfinished = [
+        job for job, _name in seen.frozen.get(group.key, ())
+        if job.state is not jobs.JobState.SUCCEEDED
+    ]
     if count > 1 and seen.computed.get(group.key):
-        why = (
-            f"its new name {batch_name.numbered(group.base, 1)!r} is already held, and its "
-            f"set's job finds it by that name with no number"
+        return (
+            f"its new name {group.base!r} is already held, and its set's job finds it by "
+            f"that name with no number"
         )
-    elif any(job.state is not jobs.JobState.SUCCEEDED for job in frozen):
-        unfinished = next(job for job in frozen if job.state is not jobs.JobState.SUCCEEDED)
-        why = (
-            f"its set's job {unfinished.job_id} has not finished, so the name frozen on it "
-            f"cannot move with it"
+    if unfinished:
+        return (
+            f"its set's job {unfinished[0].job_id} has not finished, so the name frozen on "
+            f"it cannot move with it"
         )
-    elif recorded is not None and not account:
-        why = (
+    if recorded is not None and not account:
+        return (
             "its set's account playlist is recorded under this name, so it is renamed only "
             "with --account, which moves the two together"
         )
-    elif recorded is not None and not ledger.product_made(cfg, recorded.remote_id):
-        why = "the account playlist recorded under this name is not one this product made"
-    elif recorded is not None and set_rename.standing_mark(cfg, recorded.remote_id) is not None:
-        why = (
+    if recorded is not None and not ledger.product_made(cfg, recorded.remote_id):
+        return "the account playlist recorded under this name is not one this product made"
+    if recorded is not None and set_rename.standing_mark(cfg, recorded.remote_id) is not None:
+        return (
             "its account playlist still carries an archive pass's mark, which crate sync "
             "unmark expects to find under this title"
         )
-    if recorded is None or not account:
-        return why, count, ()
-    action, said = (REFERENCED, why) if why else (RENAME, "a set playlist's name made before U1091")
-    return why, count, (AccountItem(recorded.remote_id, group.key, "" if why else to, action, said),)
+    return ""
+
+
+def _refrozen(group: _Group, count: int, seen: Readers) -> list[Refreeze]:
+    """Each succeeded job that finds the set by its old name, moved to the new one."""
+    to = batch_name.numbered(group.base, count)
+    moved: list[Refreeze] = []
+    for job, name in seen.frozen.get(group.key, ()):
+        if job.state is not jobs.JobState.SUCCEEDED:
+            continue
+        old = batch_name.old_set_form(name) if name else None
+        # A frozen name keeps its own spelling; one frozen first takes the library's.
+        moved.append(Refreeze(job.job_id, name, batch_name.numbered(old.base, count) if old else to, group.key))
+    return moved
+
+
+def _landed(group: _Group, seen: Readers, held: Mapping[str, set[str]]) -> bool:
+    """Whether the group's rename landed and only its jobs were left behind.
+
+    Nothing in rekordbox carries the old name and no ledger record either,
+    while its new name is held where Cratekit lands or recorded on the account.
+    """
+    if group.found or group.key in seen.ledger_sets:
+        return False
+    return any(group.base in names for names in held.values()) or (
+        _spelled(group.base) in seen.ledger_sets
+    )
 
 
 def _set_items(
@@ -422,42 +463,39 @@ def _set_items(
     for key in sorted(extra - set(groups)):
         old = batch_name.old_set_form(key)
         if old is not None:
-            groups[key] = _Group(key, old.base)
+            groups[key] = _Group(key, _spelled(old.base))
     items: list[Item] = []
     refreezes: list[Refreeze] = []
     accounted: list[AccountItem] = []
     for key in sorted(groups):
         group = groups[key]
-        why, count, account_items = _set_decision(group, held, seen, account=account, cfg=cfg)
-        accounted.extend(account_items)
+        recorded = seen.ledger_sets.get(key)
+        if _landed(group, seen, held):
+            refreezes.extend(_refrozen(group, 1, seen))
+            continue
+        if not group.found and (recorded is None or not account):
+            continue
+        own = recorded.remote_id if recorded is not None else ""
+        count = 1
+        while not _free(group, count, held, seen, own):
+            count += 1
+        why = _held_by_reader(group, count, seen, account=account, cfg=cfg)
+        to = batch_name.numbered(group.base, count)
         for one in sorted(group.found, key=lambda each: _by_id(each.row_id)):
-            to = batch_name.numbered(group.base, count)
             items.append(
                 Item(one.row_id, one.parent_id, one.where, one.old.kind, one.name,
                      "" if why else to, REFERENCED if why else RENAME,
                      why or "a set playlist's name made before U1091")
             )
-        moving = bool(group.found) or any(one.action == RENAME for one in account_items)
-        if why or not moving and not _landed(group, count, held, seen):
-            continue
-        for job in seen.frozen.get(key, ()):
-            frozen = set_playlist.frozen_name(job)
-            old = batch_name.old_set_form(frozen)
-            if old is not None:
-                refreezes.append(Refreeze(job.job_id, frozen, batch_name.numbered(old.base, count)))
+        if recorded is not None and account:
+            accounted.append(
+                AccountItem(recorded.remote_id, key, "" if why else _spelled(to),
+                            REFERENCED if why else RENAME,
+                            why or "a set playlist's name made before U1091")
+            )
+        if not why:
+            refreezes.extend(_refrozen(group, count, seen))
     return items, refreezes, accounted
-
-
-def _landed(group: _Group, count: int, held: Mapping[str, set[str]], seen: Readers) -> bool:
-    """Whether a rename of the group already landed and only its jobs are left behind.
-
-    Its new name is held in INSPIRATION or INBOX, and no ledger record still
-    names it under its old name, which a refreeze would leave unfound.
-    """
-    name = batch_name.numbered(group.base, count)
-    if group.key in seen.ledger_sets:
-        return False
-    return any(name in names for names in held.values())
 
 
 def plan(
@@ -473,14 +511,21 @@ def plan(
     root_id = rotate.anchored_root(db, tree_id, registry, holds="playlists", act="rename", origin=_ORIGIN)
     found, elsewhere, held = _found(db, root_id, _inspiration_id(db, declared))
     seen = readers(cfg)
-    inbox = _inbox_items(
-        [one for one in found if one.old.kind == batch_name.OLD_INBOX], held[INBOX], seen
-    )
     sets, refreezes, accounted = _set_items(
         [one for one in found if one.old.kind == batch_name.OLD_SET], held, seen,
         account=account, cfg=cfg,
     )
-    items = sorted([*inbox, *sets, *elsewhere], key=lambda one: (one.action != RENAME, one.where, one.name, _by_id(one.playlist_id)))
+    # ONE NAME PER PLAYLIST UNDER INBOX, whichever form it came from: the
+    # INBOX names are numbered past every set name planned there too.
+    planned_there = {one.to for one in sets if one.action == RENAME and one.where == INBOX}
+    inbox = _inbox_items(
+        [one for one in found if one.old.kind == batch_name.OLD_INBOX],
+        held[INBOX] | planned_there, seen,
+    )
+    items = sorted(
+        [*inbox, *sets, *elsewhere],
+        key=lambda one: (one.action != RENAME, one.where, one.name, _by_id(one.playlist_id)),
+    )
     return Plan(
         items=tuple(items),
         refreezes=tuple(refreezes),
@@ -558,9 +603,13 @@ def _recheck(db: Any, renames: Sequence[Item]) -> dict[str, Any]:
             siblings.setdefault(str(getattr(row, "ParentID", "") or ""), set()).add(
                 str(getattr(row, "Name", "") or "")
             )
+    targets: set[tuple[str, str]] = set()
     for item in renames:
         if item.to in siblings.get(item.parent_id, set()):
             raise _stale(item, f"would take the name {item.to!r}, which its folder now holds,")
+        if (item.parent_id, item.to) in targets:
+            raise _stale(item, f"would take the name {item.to!r}, which another rename takes,")
+        targets.add((item.parent_id, item.to))
     return rows
 
 
@@ -671,35 +720,44 @@ class AccountDone:
     refrozen: list[str] = dataclasses.field(default_factory=list)
 
 
-def apply_account(cfg: config.Config, remote: Any, planned: Plan, done: AccountDone) -> AccountDone:
-    """Retitle each account playlist by id, then move its ledger record, one at a time, into ``done``.
+def _refrozen_now(store: Any, refreezes: Sequence[Refreeze], done: AccountDone) -> None:
+    for one in refreezes:
+        jobs.refreeze(store, one.job_id, PLAYLIST_NAME, one.to)
+        done.refrozen.append(one.job_id)
 
-    The title first, the write a person sees, then the record, so a rerun
-    after a failure finds the playlist under the name it still has.
+
+def apply_rest(cfg: config.Config, remote: Any, planned: Plan, done: AccountDone) -> AccountDone:
+    """After the rekordbox commit: each set's account playlist, its record, then its jobs, into ``done``.
+
+    SET BY SET, so a refusal part way leaves every set before it whole and
+    every set after it where a rerun finds it. The jobs of a set with no
+    account playlist to retitle move first. For each one retitled: the title,
+    the write a person sees, then the ledger record, then its jobs, so a rerun
+    after a failure finds the playlist under the name its record still has.
     """
     from cratekit.modules.outbound import ledger
 
-    for item in planned.account_renames:
-        remote.rename_playlist(item.remote_id, item.to)
-        done.renamed.append(item.remote_id)
-        if ledger.rename_set_playlist(cfg, item.key, item.to, item.remote_id):
-            done.rekeyed.append(item.remote_id)
-    return done
-
-
-def refreeze(planned: Plan, done: AccountDone) -> AccountDone:
-    """Move each job's frozen name to its playlists' new one, last, into ``done``."""
-    if not planned.refreezes:
-        return done
+    retitled = {one.key: one for one in planned.account_renames}
+    by_set: dict[str, list[Refreeze]] = {}
+    for one in planned.refreezes:
+        by_set.setdefault(one.key, []).append(one)
     with jobs.open_store() as store:
-        for one in planned.refreezes:
-            jobs.refreeze(store, one.job_id, PLAYLIST_NAME, one.to)
-            done.refrozen.append(one.job_id)
+        _refrozen_now(
+            store,
+            [one for key, kept in by_set.items() if key not in retitled for one in kept],
+            done,
+        )
+        for item in planned.account_renames:
+            remote.rename_playlist(item.remote_id, item.to)
+            done.renamed.append(item.remote_id)
+            if ledger.rename_set_playlist(cfg, item.key, item.to, item.remote_id):
+                done.rekeyed.append(item.remote_id)
+            _refrozen_now(store, by_set.get(item.key, ()), done)
     return done
 
 
 __all__ = [
     "ELSEWHERE", "INBOX", "INSPIRATION", "REFERENCED", "RENAME", "WORKFLOW", "AccountDone",
-    "AccountItem", "Item", "Plan", "Readers", "Refreeze", "Written", "apply_account",
-    "assert_read_back", "plan", "readers", "refreeze", "rename_violations", "write",
+    "AccountItem", "Item", "Plan", "Readers", "Refreeze", "Written", "apply_rest",
+    "assert_read_back", "plan", "readers", "rename_violations", "write",
 ]

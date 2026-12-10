@@ -472,13 +472,20 @@ def _write(cfg, planned):
         )
 
 
-def test_a_playlist_renamed_after_the_plan_refuses_the_write_stale(library):
+@pytest.mark.parametrize("change", ["renamed", "moved", "removed"])
+def test_a_playlist_changed_after_the_plan_refuses_the_write_stale(library, change):
     cfg, ids = library
     made = _node(cfg, "Name 2026-10-27", under=ids.inbox)
     other = _node(cfg, "Mix 2026-10-27", under=ids.inbox)
     planned = _planned_now(cfg)
     with _handle(cfg) as handle:
-        handle.get_playlist(ID=made).Name = "Renamed by hand"
+        row = handle.get_playlist(ID=made)
+        if change == "renamed":
+            row.Name = "Renamed by hand"
+        elif change == "moved":
+            row.ParentID = ids.elsewhere
+        else:
+            row.rb_local_deleted = 1
         handle.session.commit()
     with pytest.raises(CratekitError) as caught:
         _write(cfg, planned)
@@ -518,3 +525,160 @@ def test_a_write_that_reaches_a_row_it_did_not_plan_is_refused_and_rolled_back(
     assert caught.value.cause.reason == "whitelist-violation"
     names = _names(cfg)
     assert (names[made], names[bystander]) == ("Name 2026-10-27", "Bystander")
+
+
+def test_a_refusal_part_way_leaves_every_set_before_it_whole_and_a_rerun_finishes(library, remote):
+    """Set by set: the first set's job moves with its account playlist, before the second refuses."""
+    cfg, ids = library
+    first = _set_library(cfg, ids)
+    second_old = "5_03_26 Probe Zeta Mix 5-26"
+    second_new = "5_03_26 Probe Zeta Mix may 26"
+    _node(cfg, second_old, under=ids.inspiration)
+    second_job = _succeeded_set_job(cfg, second_old)
+    first_id = _recorded(cfg, remote)
+    second_id = _recorded(cfg, remote, second_old)
+    remote.fail_on, remote.provider_error = {second_id}, True
+    _rehearsed("--account")
+    code, failed = _redate("--account")
+    assert failed["cause"]["reason"] == "unavailable-transient", failed
+    assert _frozen(first[2].job_id) == NEW_SET, "the first set is whole before the refusal"
+    assert ledger.set_playlist(cfg, NEW_SET).remote_id == first_id
+    assert _frozen(second_job.job_id) == second_old
+
+    remote.fail_on = set()
+    code, done = _redate("--account")
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed[-1] == (second_id, second_new)
+    assert _frozen(second_job.job_id) == second_new
+    assert _frozen(first[2].job_id) == NEW_SET
+    assert drive([*VERB, "--account"])[1]["outcome"] == "no_op"
+
+
+def test_a_job_left_on_its_old_name_after_its_account_moved_is_refrozen_on_a_rerun(library, remote):
+    cfg, ids = library
+    kept, inbox, job = _set_library(cfg, ids)
+    remote_id = _recorded(cfg, remote)
+    # Everything but the job moved, as a refreeze lost part way would leave it.
+    with _handle(cfg) as handle:
+        for one in (kept, inbox):
+            handle.get_playlist(ID=one).Name = NEW_SET
+        handle.session.commit()
+    ledger.rename_set_playlist(cfg, set_common.set_name(OLD_SET), NEW_SET, remote_id)
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    assert _frozen(job.job_id) == NEW_SET
+
+
+def test_an_inbox_name_and_a_set_name_that_become_one_are_numbered_apart(library):
+    cfg, ids = library
+    inbox_form = _node(cfg, "5_03_26 Probe Friday Night Mix 2026-05-10", under=ids.inbox)
+    set_form = _node(cfg, OLD_SET, under=ids.inbox)
+    _rehearsed()
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    names = _names(cfg)
+    assert names[set_form] == NEW_SET
+    assert names[inbox_form] == f"{NEW_SET} 2"
+
+
+def test_an_account_that_cannot_be_reached_refuses_before_anything_is_written(
+    library, remote, monkeypatch
+):
+    from cratekit.core.cause import refuse
+
+    cfg, ids = library
+    kept, _inbox, job = _set_library(cfg, ids)
+    _recorded(cfg, remote)
+
+    def unsigned(_cfg):
+        raise refuse("credential-missing", "no streaming provider session is stored")
+
+    monkeypatch.setattr(account_module, "resolve", unsigned)
+    _rehearsed("--account")
+    code, failed = _redate("--account")
+    assert failed["cause"]["reason"] == "credential-missing", failed
+    assert _names(cfg)[kept] == OLD_SET
+    assert _frozen(job.job_id) == OLD_SET
+
+
+def test_a_set_its_landing_recorded_by_name_freezes_its_job_on_the_new_name(library):
+    """R-1017: a job with no frozen name finds its playlist by the name its landing recorded."""
+    cfg, ids = library
+    recorded = "6_01_26 Probe Friday Night Mix 5-26"
+    kept = _node(cfg, recorded, under=ids.inspiration)
+    job = _succeeded_set_job(cfg, None)
+    record = session.open_session(cfg, workflow="intake", sources=("library",))
+    record.sources["library"] = str(session.SourceState.COMMITTED)
+    record.detail[set_playlist.RECORD_KEY] = {"id": kept, "name": recorded, "job": job.job_id}
+    record.state = session.SessionState.CLOSED
+    session.write_record(record, cfg)
+    _rehearsed()
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    assert _names(cfg)[kept] == "6_01_26 Probe Friday Night Mix may 26"
+    assert _frozen(job.job_id) == "6_01_26 Probe Friday Night Mix may 26"
+
+
+def test_a_landings_batch_playlist_is_held(library):
+    cfg, ids = library
+    batch = _node(cfg, "Promo 2026-10-03", under=ids.inbox)
+    record = session.open_session(cfg, workflow="intake", sources=("library",))
+    record.detail["batch_playlist"] = {"id": batch, "name": "Promo 2026-10-03"}
+    record.state = session.SessionState.CLOSED
+    session.write_record(record, cfg)
+    code, envelope = drive(VERB)
+    assert envelope["outcome"] == "no_op", envelope
+    assert _items(envelope, redate.REFERENCED) == {"Promo 2026-10-03": ""}
+
+
+def test_an_unreadable_session_record_refuses_rather_than_reading_as_none(library):
+    cfg, ids = library
+    made = _node(cfg, "Name 2026-10-27", under=ids.inbox)
+    folder = session.log_dir(cfg)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "unreadable.json").write_text("{not json")
+    code, envelope = drive(VERB)
+    assert code != int(ExitCode.OK), envelope
+    assert "nothing was planned or written" in envelope["cause"]["message"]
+    assert _names(cfg)[made] == "Name 2026-10-27"
+
+
+def test_a_set_name_inside_inspiration_s_subfolder_or_an_inbox_name_in_inspiration_is_elsewhere(
+    library,
+):
+    cfg, ids = library
+    sub = _node(cfg, "Older", under=ids.inspiration, folder=True)
+    deeper = _node(cfg, OLD_SET, under=sub)
+    stray = _node(cfg, "Name 2026-10-27", under=ids.inspiration)
+    code, envelope = drive(VERB)
+    assert envelope["outcome"] == "no_op", envelope
+    assert set(_items(envelope, redate.ELSEWHERE)) == {OLD_SET, "Name 2026-10-27"}
+    names = _names(cfg)
+    assert (names[deeper], names[stray]) == (OLD_SET, "Name 2026-10-27")
+
+
+def test_a_new_set_name_another_account_playlist_holds_is_numbered(library, remote):
+    cfg, ids = library
+    kept, _inbox, job = _set_library(cfg, ids)
+    _recorded(cfg, remote)
+    _recorded(cfg, remote, NEW_SET)
+    _rehearsed("--account")
+    code, done = _redate("--account")
+    assert code == int(ExitCode.OK), done
+    assert _names(cfg)[kept] == f"{NEW_SET} 2"
+    assert _frozen(job.job_id) == f"{NEW_SET} 2"
+    assert ledger.set_playlist(cfg, f"{NEW_SET} 2") is not None
+
+
+def test_the_account_gate_answered_before_the_first_is_refused_as_not_reached(library, remote):
+    cfg, ids = library
+    _set_library(cfg, ids)
+    _recorded(cfg, remote)
+    _rehearsed("--account")
+    code, asked = drive([*VERB, "--account"])
+    assert asked["cause"]["detail"]["gate"] == APPROVE, asked
+    code, refused = drive(
+        ["run", "decide", asked["run_id"], ACCOUNT, "approve", "--actor", "a-person"]
+    )
+    assert code != int(ExitCode.OK)
+    assert refused["cause"]["reason"] == "gate-not-reached", refused
