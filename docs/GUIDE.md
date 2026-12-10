@@ -3852,9 +3852,11 @@ it (rekordbox's analysis files) is mirrored to `analysis-share/` under
 `db_dest_root`.
 
 **What makes a files backup large** is audio rewritten by a tag change, since
-the mirror sends a changed file whole. Every tag write Cratekit makes, cover
-art embedded or repaired included, is logged with the file, the fields, the
-verb that made it, the time and the file's size before and after, and a write that asks for what the file already
+the mirror sends a changed file whole. Every tag write Cratekit makes to a
+file it holds, cover art embedded or repaired included, is logged with the
+file, the fields, the verb that made it, the time and the file's size before
+and after (the downloader's own tagging of a new download, and the tags an
+intake conversion copies onto the file it makes, are not, being new files), and a write that asks for what the file already
 holds saves nothing: its bytes and modification time stay as they were, so the
 backup has nothing to send, and the log records it as a no op. A verb that
 sets some fields and removes others on one file saves it once.

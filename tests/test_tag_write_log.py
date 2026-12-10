@@ -12,6 +12,7 @@ import io
 import json
 import os
 import shutil
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -168,12 +169,16 @@ def test_stripping_logs_a_rewrite_then_a_no_op(container, suffix):
 
     assert tags.strip_tags(probe)
     assert tags.read_tag(probe, "genre") is None
+    # A container whose delete leaves an empty block (MP4) strips it again,
+    # since an empty looking block is no proof it holds no tempo frame (R17).
+    blockless = tags._open(probe).tags is None
     before, mtime = _aged(probe)
     assert tags.strip_tags(probe)
 
-    assert (probe.read_bytes(), probe.stat().st_mtime_ns) == (before, mtime)
+    if blockless:
+        assert (probe.read_bytes(), probe.stat().st_mtime_ns) == (before, mtime)
     strip = [row for row in _rows() if row.action == tag_write_log.STRIP]
-    assert [row.no_op for row in strip] == [False, True]
+    assert [row.no_op for row in strip] == [False, blockless]
 
 
 def test_two_fields_written_by_one_verb_make_one_save_and_one_row(container, monkeypatch):
@@ -598,11 +603,18 @@ def test_a_log_just_past_its_retention_is_appended_to_not_rewritten():
     assert tag_write_log.path_for().stat().st_ino == inode
 
 
-def test_a_since_date_is_local_midnight(isolated_config):
-    code, envelope = drive(["report", "tag-writes", "--since", "2026-12-01"])
-
-    since = datetime.fromisoformat(envelope["data"]["summary"]["since"])
-    assert since == datetime(2026, 12, 1).astimezone()
+def test_a_since_date_is_local_midnight(isolated_config, monkeypatch):
+    # A zone away from UTC, so a reading as UTC differs on a UTC host too.
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        code, envelope = drive(["report", "tag-writes", "--since", "2026-12-01"])
+        since = datetime.fromisoformat(envelope["data"]["summary"]["since"])
+        assert since.utcoffset() == timedelta(hours=-5)
+        assert since == datetime(2026, 12, 1, 5, tzinfo=timezone.utc)
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 def test_the_window_is_said_in_the_checks(isolated_config):

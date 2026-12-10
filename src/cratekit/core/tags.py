@@ -481,7 +481,7 @@ def _write_and_clear(path: Path, fields: dict[str, object], cleared: Sequence[st
 
 
 def strip_tags(path: Path) -> bool:
-    """Remove EVERY tag block ``path`` carries that holds anything, known field or not.
+    """Remove EVERY tag block ``path`` carries, known field or not.
 
     Only for a file this product did not tag and will tag from scratch: a
     tempo frame an uploader wrote is the one thing :func:`clear_tags` cannot
@@ -492,11 +492,10 @@ def strip_tags(path: Path) -> bool:
     try:
         size_before = tag_write_log.file_size(path)
         handle = _open(path)
-        # An empty block holds nothing to strip, so it is left (U1103); a frame
-        # mutagen could not parse (an encrypted tempo frame) is something.
-        changed = handle.tags is not None and (
-            bool(_tag_state(handle)) or bool(getattr(handle.tags, "unknown_frames", None))
-        )
+        # Any block present is stripped, empty or not: mutagen drops or keeps
+        # unread a tempo frame it cannot parse, so what it read is no proof the
+        # block holds nothing (R17). Only a file with no block is a no op.
+        changed = handle.tags is not None
         if changed:
             handle.delete()
     except Exception as exc:  # noqa: BLE001 - one bad file must not abort a batch
