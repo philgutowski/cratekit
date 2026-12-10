@@ -454,8 +454,10 @@ rekordbox is seen open, so one quit starts one backup. Once a day, from the
 time **Back up the files at** in the Sync and night pass section keeps
 (05:47 unless changed, after the night pass's 03:17), it runs `crate backup
 run --only files`, and again the next day if that one did not run. Each
-waits while a job, a sync, the swipe review, the swipe apply or rekordbox
-holds the library (the apply goes first when one quit owes both), and Library
+starts only while no job, sync, swipe review, swipe apply or open rekordbox
+holds the library (the apply goes first when one quit owes both); once
+started, every portion owed runs in turn, so the files still back up when
+rekordbox opened during the database portion before them, and Library
 says `Backing up the database` (or the files) while one runs and `A backup of
 the database is owed: Waiting for ...` while one waits. If rekordbox opens
 during a database backup, the verb stops the copy and refuses

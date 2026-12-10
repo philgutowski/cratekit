@@ -134,6 +134,7 @@ def test_rekordbox_opening_during_the_copy_stops_the_portion_before_its_marker(c
     (portion,) = outcome.portions
     assert not portion.ran and portion.refusal is backup.Refusal.REKORDBOX_RUNNING
     assert "stopped before it finished" in portion.detail
+    assert "not marked as this library's" in portion.detail
     labels = [command.label for command in runner.seen]
     assert backup.SNAPSHOT_DATABASE in labels
     assert backup.SNAPSHOT_IDENTITY not in labels
