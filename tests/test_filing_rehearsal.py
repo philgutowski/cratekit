@@ -530,3 +530,12 @@ def test_adopt_apply_counts_a_genre_favorites_only_a_favourite_joins(cfg, silenc
     assert refused["cause"]["reason"] == REQUIRED, refused
     (changed,) = refused["cause"]["detail"]["rehearsal_requirement"]["changed"]
     assert f"already held in the playlist {favorites} moves from place 3 to 1" in changed
+
+
+def test_a_reading_s_unread_parts_are_changes_beside_its_gaps():
+    """What adopt apply reads of a genre half it cannot plan is a change, as the landing's is."""
+    read = filing_rule.Reading(adds=2, gaps=(("p1", "m1", 3, 1),), unread=("the genre half x",))
+    found = read.classified()
+    assert (found.adds, found.changes) == (2, 2)
+    assert found.changed[-1] == "the genre half x"
+    assert not found.adds_only
