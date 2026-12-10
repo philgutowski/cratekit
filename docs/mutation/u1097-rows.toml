@@ -119,8 +119,8 @@ description = "_free: ignore another job frozen on the new name"
 file = "src/cratekit/intake/redate.py"
 surface = "user"
 tests = ["tests/test_playlist_redate.py"]
-old = '''    return spelled not in seen.frozen'''
-new = '''    return True'''
+old = '''    return spelled not in seen.ledger_sets and spelled not in seen.frozen'''
+new = '''    return spelled not in seen.ledger_sets'''
 
 [[rows]]
 id = "R14_computed_hold"
@@ -178,11 +178,11 @@ new = '''        if False:'''
 
 [[rows]]
 id = "R20_inbox_past_set_targets"
-description = "plan: INBOX names numbered without the set names planned under INBOX, so two share one"
+description = "plan: INBOX names numbered without the set names planned, so an INBOX name takes a set name its job finds"
 file = "src/cratekit/intake/redate.py"
 surface = "user"
 tests = ["tests/test_playlist_redate.py"]
-old = '''    planned_there = {one.to for one in sets if one.action == RENAME and one.where == INBOX}'''
+old = '''    planned_there = {one.to for one in sets if one.action == RENAME}'''
 new = '''    planned_there = set()'''
 
 [[rows]]
