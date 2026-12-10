@@ -1,0 +1,248 @@
+name = "u1105"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_set_year_any_folder"
+description = "_set_year: read every root folder as a year's set folder"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    return year if len(year) == 4 and year.isascii() and year.isdigit() else ""'''
+new = '''    return year if len(year) == 4 and year.isascii() and year.isdigit() else "2026"'''
+
+[[rows]]
+id = "A2_recorded_set_folder"
+description = "_account_listed: ignore the folders the ledger records for sets, reading only the Downloaded Sets name"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        year = recorded.get(folder_id) or _set_year(folder)'''
+new = '''        year = _set_year(folder)'''
+
+[[rows]]
+id = "A3_unread_folder_kept"
+description = "_account_listed: drop a folder that could not be listed instead of naming it"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''            unread.append(
+                AccountItem('''
+new = '''            [].append(
+                AccountItem('''
+
+[[rows]]
+id = "A4_near_form"
+description = "_near_set_form: never read a zero padded month, so the card's two are not listed"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    return batch_name.old_set_form(f"{head} {last[1:]}") is not None'''
+new = '''    return False'''
+
+[[rows]]
+id = "A5_ledger_own_skipped"
+description = "_account_items: read the ledger's own set playlists as found ones too"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if one.remote_id in recorded:
+            continue'''
+new = '''        if False:
+            continue'''
+
+[[rows]]
+id = "A6_found_jobs_after_title"
+description = "apply_rest: move a found set's jobs before its account title, the round two defect"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    retitled = {one.key: one for one in planned.account_renames}'''
+new = '''    retitled = {one.key: one for one in planned.account_renames if one.recorded}'''
+
+[[rows]]
+id = "A7_outside_set_folders"
+description = "_account_items: treat a playlist outside the set folders as one in them"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if not one.sets:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A8_second_copy_by_key"
+description = "_unprovable: drop the refusal of an old name the ledger records for another playlist"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    other = seen.ledger_sets.get(key)
+    if other is not None:'''
+new = '''    other = seen.ledger_sets.get(key)
+    if False:'''
+
+[[rows]]
+id = "A9_product_made_other_kind"
+description = "_unprovable: drop the refusal of a playlist the ledger records as another kind"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if ledger.product_made(cfg, one.remote_id):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "A10_archive_mark"
+description = "_unprovable: drop the refusal of a playlist an archive pass still marks"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if set_rename.standing_mark(cfg, one.remote_id) is not None:
+        return (
+            "it still carries an archive pass's mark, which crate sync unmark expects to "
+            "find under this title"
+        )
+    return ""'''
+new = '''    return ""'''
+
+[[rows]]
+id = "A11_two_of_one_name"
+description = "_account_items: drop the hold on two account playlists of one name"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if not why and keys[key] > 1:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A12_unfinished_job"
+description = "_account_items: drop the hold on a set whose frozen job has not finished"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if not why and unfinished and key not in twins:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A13_twin_held"
+description = "_account_target: rename an account copy whose rekordbox twin is held or elsewhere"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if twin.why:
+            return "", 0, f"its set's playlists'''
+new = '''        if False:
+            return "", 0, f"its set's playlists'''
+
+[[rows]]
+id = "A14_several_numbers"
+description = "_account_target: take the lowest of several numbers instead of holding"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if len(numbers) > 1:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A15_stranded_job"
+description = "_account_target: rename past a job still frozen on the old name with its new name held numbered"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if any(number > 1 for number in numbers) and seen.frozen.get(_spelled(one.title)):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A16_twin_number"
+description = "_account_target: take number 1 for a twin held only numbered"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        count = min(numbers) if numbers else 1'''
+new = '''        count = 1'''
+
+[[rows]]
+id = "A17_collision_numbered"
+description = "_account_target: never number a name with no twin past a title the set folders hold"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        while not numbers and _spelled(batch_name.numbered(base, count)) in others:'''
+new = '''        while False:'''
+
+[[rows]]
+id = "A18_ledger_new_name"
+description = "_account_target: drop the hold on a new name the ledger records for another playlist"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    recorded = seen.ledger_sets.get(to)
+    if recorded is not None:'''
+new = '''    recorded = seen.ledger_sets.get(to)
+    if False:'''
+
+[[rows]]
+id = "A19_twin_title_taken"
+description = "_account_target: rename to a twin's name another playlist in the set folders holds"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if to in others:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "A20_elsewhere_is_a_twin"
+description = "plan: read a set left elsewhere in rekordbox as no twin"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if one.kind == batch_name.OLD_SET:
+            twins.setdefault('''
+new = '''        if False:
+            twins.setdefault('''
+
+[[rows]]
+id = "A21_twin_this_run"
+description = "_set_items: record no twin for a group decided this run"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        twins[key] = _Twin("" if why else to, why)'''
+new = '''        pass'''
+
+[[rows]]
+id = "A22_stale_reread"
+description = "_found_retitled: retitle on the plan's reading without reading the folder again"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if now != item.title or any('''
+new = '''    if any('''
+
+[[rows]]
+id = "A23_stale_ledger"
+description = "_found_retitled: retitle although the ledger now holds its old or new name for another"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if now != item.title or any(one is not None and one.remote_id != item.remote_id for one in others):'''
+new = '''    if now != item.title:'''
+
+[[rows]]
+id = "A24_record_before_retitle"
+description = "_found_retitled: retitle before recording, so a refused retitle leaves no record"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    ledger.record_found_set_playlist(cfg, item.key, item.remote_id, item.year)
+    remote.rename_playlist(item.remote_id, item.to)'''
+new = '''    remote.rename_playlist(item.remote_id, item.to)
+    ledger.record_found_set_playlist(cfg, item.key, item.remote_id, item.year)'''
+
+[[rows]]
+id = "A25_account_refreeze"
+description = "apply_rest: never refreeze the jobs only a found account playlist carries"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''                if _found_retitled(cfg, remote, item, done):
+                    _refrozen_now(store, moved.get(item.key, ()), done)'''
+new = '''                _found_retitled(cfg, remote, item, done)'''
+

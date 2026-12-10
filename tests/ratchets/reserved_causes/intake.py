@@ -10,6 +10,7 @@ KEBAB_LITERALS = {
         'playlist-redate',
         'whitelist-violation',
     ],
+    # 2026-12-10, U1105: the account read again under another title, and a folder unread.
     'intake/redate_cli.py': [
         'internal-error',
         'redate-elsewhere',
@@ -17,6 +18,8 @@ KEBAB_LITERALS = {
         'redate-nothing',
         'redate-rehearsed',
         'redate-renamed',
+        'redate-stale',
+        'redate-unread',
     ],
     # 2026-11-23, U331: analyze check moved from analysis, no toggle gating its verb.
     'intake/check_cli.py': [

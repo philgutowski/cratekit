@@ -25,6 +25,15 @@ new form while that needs no number, and the outbound ledger's record of its
 account playlist moves only when ``--account`` renames that playlist too, by
 identifier. A group any of these cannot follow is held ``referenced`` whole.
 
+THE ACCOUNT'S OWN SET PLAYLISTS (U1105). With ``--account`` the account's root
+folders are read too: a playlist in a set folder (``Downloaded Sets <year>``,
+or one the ledger records for sets) whose title is a set's old form, which the
+ledger does not record, is renamed to its rekordbox twin's new name, this
+run's or an earlier one's, number and all, or with no twin by the same rule,
+then recorded in the ledger under it. One Cratekit cannot show it made, or
+whose twin cannot be told, is listed with why and left; one read again under
+another title at the apply is left for the next run.
+
 The rekordbox half renames by playlist id in one guarded commit, confined from
 SQL to the names it planned. A rename changes a row that existed, so the
 rehearsal rule always requires a rehearsal of it (U1092).
@@ -96,13 +105,24 @@ class Refreeze:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class AccountItem:
-    """One set playlist on the account, recorded under an old form name, and what ``--account`` does."""
+    """One set playlist on the account under an old form name, and what ``--account`` does.
+
+    ``recorded`` is False for one the ledger never recorded (U1105), read from
+    its folder: its folder, its title as read and its set folder's year, so
+    the apply reads it again, records it under ``key`` and, once retitled,
+    moves the record to ``to``.
+    """
 
     remote_id: str
     key: str
     to: str
     action: str
     why: str
+    folder: str = ""
+    folder_id: str = ""
+    title: str = ""
+    year: str = ""
+    recorded: bool = True
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -114,6 +134,9 @@ class Plan:
     account: tuple[AccountItem, ...]
     asked_account: bool
     tree_id: str
+    #: U1105. Jobs frozen on a set's old name that only an account playlist the
+    #: ledger never recorded carries, moved once that playlist is retitled.
+    account_refreezes: tuple[Refreeze, ...] = ()
 
     @property
     def renames(self) -> tuple[Item, ...]:
@@ -147,6 +170,7 @@ class Plan:
                 "kind": "playlist.redate.account",
                 "account": [dataclasses.asdict(one) for one in self.account],
                 "refreezes": [dataclasses.asdict(one) for one in self.refreezes],
+                "account_refreezes": [dataclasses.asdict(one) for one in self.account_refreezes],
             }
         )
 
@@ -458,8 +482,12 @@ def _set_items(
     *,
     account: bool,
     cfg: config.Config,
-) -> tuple[list[Item], list[Refreeze], list[AccountItem]]:
-    """Each set name decided as one group with its jobs and its ledger record."""
+) -> tuple[list[Item], list[Refreeze], list[AccountItem], dict[str, _Twin]]:
+    """Each set name decided as one group with its jobs and its ledger record.
+
+    Also each group rekordbox carries, by its key, with its new name or why it
+    is held: the twin an account playlist the ledger never recorded follows.
+    """
     groups: dict[str, _Group] = {}
     for one in found:
         key = _spelled(one.name)
@@ -477,6 +505,7 @@ def _set_items(
     items: list[Item] = []
     refreezes: list[Refreeze] = []
     accounted: list[AccountItem] = []
+    twins: dict[str, _Twin] = {}
     for key in sorted(groups):
         group = groups[key]
         recorded = seen.ledger_sets.get(key)
@@ -512,6 +541,7 @@ def _set_items(
                 "be told; rename one by hand"
             )
         to = batch_name.numbered(group.base, count)
+        twins[key] = _Twin("" if why else to, why)
         for one in sorted(group.found, key=lambda each: _by_id(each.row_id)):
             items.append(
                 Item(one.row_id, one.parent_id, one.where, one.old.kind, one.name,
@@ -526,7 +556,265 @@ def _set_items(
             )
         if not why:
             refreezes.extend(_refrozen(group, count, seen))
-    return items, refreezes, accounted
+    return items, refreezes, accounted, twins
+
+
+# ---------------------------------------------------------------------------
+# The account's own set playlists, those the ledger never recorded (U1105)
+# ---------------------------------------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Listed:
+    """One account playlist as the plan read it, in a root folder of the account."""
+
+    remote_id: str
+    title: str
+    folder_id: str
+    folder: str
+    #: The year of the set folder it is in, empty outside one.
+    year: str
+    sets: bool
+
+
+def _set_folder_years(cfg: config.Config) -> dict[str, str]:
+    """Each root folder id the ledger records for a year's sets, to its year."""
+    from cratekit.modules.outbound import ledger
+
+    return {
+        folder_id: year
+        for name, folder_id in ledger.set_folders(cfg).items()
+        if (year := _set_year(name))
+    }
+
+
+def _set_year(name: str) -> str:
+    """The year a ``Downloaded Sets <year>`` folder is named for, or ``""`` for any other name."""
+    from cratekit.modules.outbound import sets
+
+    year = name[len(sets.FOLDER_PREFIX):] if name.startswith(sets.FOLDER_PREFIX) else ""
+    return year if len(year) == 4 and year.isascii() and year.isdigit() else ""
+
+
+def _account_listed(cfg: config.Config, remote: Any) -> tuple[list[_Listed], list[AccountItem]]:
+    """Every playlist in a root folder of the account, and each folder that could not be listed.
+
+    READ ONLY. A SET FOLDER is ``Downloaded Sets <year>`` or one the ledger
+    records for a year's sets; the rest are read so a set filed elsewhere is
+    listed rather than passed over.
+    """
+    from cratekit.core.cause import CratekitError
+
+    recorded = _set_folder_years(cfg)
+    listed: list[_Listed] = []
+    unread: list[AccountItem] = []
+    for folder_id, folder in sorted(remote.folders().items(), key=lambda one: (one[1], one[0])):
+        year = recorded.get(folder_id) or _set_year(folder)
+        try:
+            playlists = remote.folder_playlists(folder_id)
+        except CratekitError as exc:
+            unread.append(
+                AccountItem(
+                    "", folder, "", REFERENCED,
+                    f"the account folder could not be listed ({exc.cause.message}), so any "
+                    f"set playlist in it is left for the next run",
+                    folder=folder, folder_id=folder_id, recorded=False,
+                )
+            )
+            continue
+        for remote_id, title in sorted(playlists.items(), key=lambda one: (one[1], one[0])):
+            listed.append(_Listed(str(remote_id), str(title or ""), folder_id, folder, year, bool(year)))
+    return listed, unread
+
+
+def _near_set_form(title: str) -> bool:
+    """Whether a title reads as a set's old form once a zero padded month loses its zero.
+
+    Cratekit never wrote ``05-26``, so such a title is listed and left, never renamed.
+    """
+    head, _, last = title.rpartition(" ")
+    if not (len(last) == 5 and last[0] == "0" and last[1].isdigit() and last[2] == "-"):
+        return False
+    return batch_name.old_set_form(f"{head} {last[1:]}") is not None
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Twin:
+    """What the rekordbox half decided for a set this run: its new name, or why it is held."""
+
+    to: str
+    why: str
+
+
+def _left(one: _Listed, key: str, action: str, why: str) -> AccountItem:
+    return AccountItem(
+        one.remote_id, key, "", action, why,
+        folder=one.folder, folder_id=one.folder_id, title=one.title, year=one.year, recorded=False,
+    )
+
+
+def _unprovable(cfg: config.Config, one: _Listed, key: str, seen: Readers) -> str:
+    """Why Cratekit cannot show it made this set playlist, or ``""`` when it can."""
+    from cratekit.export import set_rename
+    from cratekit.modules.outbound import ledger
+
+    other = seen.ledger_sets.get(key)
+    if other is not None:
+        return (
+            f"the ledger records another account playlist, {other.remote_id}, under this "
+            f"name, so this one is a second copy of the set; left for a person"
+        )
+    if ledger.product_made(cfg, one.remote_id):
+        return "the ledger records it as another kind of playlist, so it is not a set's to rename"
+    if set_rename.standing_mark(cfg, one.remote_id) is not None:
+        return (
+            "it still carries an archive pass's mark, which crate sync unmark expects to "
+            "find under this title"
+        )
+    return ""
+
+
+def _account_target(
+    one: _Listed,
+    old: batch_name.OldName,
+    twin: _Twin | None,
+    held: Mapping[str, set[str]],
+    seen: Readers,
+    others: set[str],
+) -> tuple[str, int, str]:
+    """``(new title, its number, "")``, or ``("", 0, why)`` when it cannot be renamed to match.
+
+    ``others`` are the titles the set folders hold for other playlists and
+    this run's other account renames: a twin's name one of them holds is left,
+    and a name with no twin is numbered past them. A name with no twin needs
+    nothing else, since any number a reader holds is a twin.
+    """
+    base = old.base
+    if twin is not None:
+        if twin.why:
+            return "", 0, f"its set's playlists in rekordbox are left as they are: {twin.why}"
+        to, count = _spelled(twin.to), 0
+    else:
+        numbers = _numbers(_Group(_spelled(one.title), base), held, seen)
+        if len(numbers) > 1:
+            return "", 0, (
+                f"its new name is held under several numbers "
+                f"({', '.join(map(str, sorted(numbers)))}), so which is its set's twin "
+                f"cannot be told"
+            )
+        if any(number > 1 for number in numbers) and seen.frozen.get(_spelled(one.title)):
+            return "", 0, (
+                "its set's job is still frozen on its old name and its new name is held "
+                "numbered, so which playlist is its set's cannot be told"
+            )
+        count = min(numbers) if numbers else 1
+        while not numbers and _spelled(batch_name.numbered(base, count)) in others:
+            count += 1
+        if not numbers:
+            return _spelled(batch_name.numbered(base, count)), count, ""
+        to = _spelled(batch_name.numbered(base, count))
+    recorded = seen.ledger_sets.get(to)
+    if recorded is not None:
+        return "", 0, (
+            f"the ledger records another account playlist, {recorded.remote_id}, under "
+            f"its new name {to!r}, so this one is a second copy of the set; left for a person"
+        )
+    if to in others:
+        return "", 0, (
+            f"its new name {to!r} is already taken by another playlist in the set folders on "
+            f"the account or by another rename, so it is left for a person"
+        )
+    return to, count, ""
+
+
+def _account_items(
+    cfg: config.Config,
+    listed: Sequence[_Listed],
+    twins: Mapping[str, _Twin],
+    held: Mapping[str, set[str]],
+    seen: Readers,
+    renamed: Iterable[str],
+    refrozen: Iterable[str],
+) -> tuple[list[AccountItem], list[Refreeze]]:
+    """Each account set playlist the ledger does not record, decided, and the jobs it moves (U1105).
+
+    One the ledger records as a set is left to the ledger's own item. One whose
+    rekordbox twin was renamed, this run or before, takes the twin's new name,
+    number and all; one with no twin takes the same rule's, numbered past every
+    title the set folders hold. Every other is listed with why and left. A
+    succeeded job frozen on its old name that nothing in rekordbox carries
+    moves with it, unless the rekordbox half already moves it (``refrozen``).
+    """
+    from cratekit.sync.playlists import is_swept_name, untaken_name
+
+    recorded = {one.remote_id for one in seen.ledger_sets.values()}
+    keys: dict[str, int] = {}
+    reads: list[tuple[_Listed, batch_name.OldName]] = []
+    items: list[AccountItem] = []
+    for one in listed:
+        if one.remote_id in recorded:
+            continue
+        old = batch_name.old_set_form(one.title)
+        if old is None:
+            if is_swept_name(one.title) and batch_name.old_set_form(untaken_name(one.title)):
+                items.append(_left(one, _spelled(one.title), REFERENCED, (
+                    "it carries the old DOWNLOADED prefix, so it is an archive pass's to "
+                    "rename, not this one's"
+                )))
+            elif _near_set_form(one.title):
+                items.append(_left(one, _spelled(one.title), ELSEWHERE, (
+                    "it ends in a zero padded month, a form Cratekit never wrote, so it is "
+                    "not Cratekit's to rename; rename it by hand"
+                )))
+            continue
+        if not one.sets:
+            items.append(_left(one, _spelled(one.title), ELSEWHERE, (
+                "outside the account's set folders, so Cratekit cannot show it made it"
+            )))
+            continue
+        keys[_spelled(one.title)] = keys.get(_spelled(one.title), 0) + 1
+        reads.append((one, old))
+    titles = {_spelled(one.title) for one in listed if one.sets}
+    taken = set(renamed)
+    moved = set(refrozen)
+    refreezes: list[Refreeze] = []
+    for one, old in reads:
+        key = _spelled(one.title)
+        why = _unprovable(cfg, one, key, seen)
+        if not why and keys[key] > 1:
+            why = (
+                "two account playlists in the set folders carry this name, so which is the "
+                "set's cannot be told; rename one by hand"
+            )
+        unfinished = [
+            job for job, _name in seen.frozen.get(key, ())
+            if job.state is not jobs.JobState.SUCCEEDED
+        ]
+        if not why and unfinished and key not in twins:
+            why = (
+                f"its set's job {unfinished[0].job_id} has not finished, so it cannot be "
+                f"refrozen on its set's new name"
+            )
+        to, count = "", 0
+        if not why:
+            to, count, why = _account_target(
+                one, old, twins.get(key), held, seen, {*taken, *(titles - {key})}
+            )
+        if why:
+            items.append(_left(one, key, REFERENCED, why))
+            continue
+        taken.add(to)
+        if key not in twins and key not in moved:
+            # NOTHING IN REKORDBOX MOVES ITS JOB, so the account's rename does.
+            refreezes.extend(_refrozen(_Group(key, old.base), max(count, 1), seen))
+        items.append(AccountItem(
+            one.remote_id, key, to, RENAME,
+            "a set playlist on the account the ledger never recorded, renamed to match "
+            "its set's name in rekordbox",
+            folder=one.folder, folder_id=one.folder_id, title=one.title, year=one.year,
+            recorded=False,
+        ))
+    return items, refreezes
 
 
 def plan(
@@ -536,16 +824,38 @@ def plan(
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
     account: bool = False,
+    remote: Any = None,
 ) -> Plan:
-    """Plan both halves on a handle opened to read. Reads, writes nothing."""
+    """Plan both halves on a handle opened to read. Reads, writes nothing.
+
+    With ``account`` and a ``remote``, the account's folders are read too, for
+    the set playlists the ledger never recorded (U1105); a rehearsal passes
+    none, since it touches nothing on the account.
+    """
     tree_id = declared.intake.id
     root_id = rotate.anchored_root(db, tree_id, registry, holds="playlists", act="rename", origin=_ORIGIN)
     found, elsewhere, held = _found(db, root_id, _inspiration_id(db, declared))
     seen = readers(cfg)
-    sets, refreezes, accounted = _set_items(
+    sets, refreezes, accounted, twins = _set_items(
         [one for one in found if one.old.kind == batch_name.OLD_SET], held, seen,
         account=account, cfg=cfg,
     )
+    # A SET LEFT ELSEWHERE IN REKORDBOX is a twin too: its account copy is left with it.
+    for one in elsewhere:
+        if one.kind == batch_name.OLD_SET:
+            twins.setdefault(_spelled(one.name), _Twin("", (
+                f"its playlist in rekordbox is in {one.where}, outside the folders Cratekit "
+                f"lands into, and is left there"
+            )))
+    account_refreezes: list[Refreeze] = []
+    if account and remote is not None:
+        listed, unread = _account_listed(cfg, remote)
+        found_items, account_refreezes = _account_items(
+            cfg, listed, twins, held, seen,
+            [one.to for one in accounted if one.action == RENAME],
+            [one.key for one in refreezes],
+        )
+        accounted = [*accounted, *found_items, *unread]
     # ONE NAME PER PLAYLIST UNDER INBOX, whichever form it came from: the
     # INBOX names are numbered past every set's new name, since a set's job
     # finds its INBOX playlist by that name wherever the set was renamed.
@@ -564,6 +874,7 @@ def plan(
         account=tuple(accounted),
         asked_account=account,
         tree_id=tree_id,
+        account_refreezes=tuple(account_refreezes),
     )
 
 
@@ -750,6 +1061,9 @@ class AccountDone:
     renamed: list[str] = dataclasses.field(default_factory=list)
     rekeyed: list[str] = dataclasses.field(default_factory=list)
     refrozen: list[str] = dataclasses.field(default_factory=list)
+    #: U1105. Account playlists the ledger never recorded whose title, read
+    #: again, was not the one planned, each left for the next run.
+    stale: list[AccountItem] = dataclasses.field(default_factory=list)
 
 
 def _refrozen_now(store: Any, refreezes: Sequence[Refreeze], done: AccountDone) -> None:
@@ -763,12 +1077,17 @@ def apply_rest(cfg: config.Config, remote: Any, planned: Plan, done: AccountDone
 
     SET BY SET, so a refusal part way leaves every set before it whole and
     every set after it where a rerun finds it. The jobs of a set with no
-    account playlist to retitle move first. For each one retitled: the title,
+    account playlist to retitle move first; one the ledger never recorded is
+    read again, recorded under its old title, retitled and its record moved in
+    its turn, its jobs after it, even when it is left stale (U1105). For each one retitled: the title,
     the write a person sees, then the ledger record, then its jobs, so a rerun
     after a failure finds the playlist under the name its record still has.
     """
     from cratekit.modules.outbound import ledger
 
+    # EVERY SET WHOSE ACCOUNT PLAYLIST IS RETITLED moves its jobs after the
+    # title, a found one's too (U1105 round two): a job moved first, its title
+    # then refused, would read to the rerun as another holder of the new name.
     retitled = {one.key: one for one in planned.account_renames}
     by_set: dict[str, list[Refreeze]] = {}
     for one in planned.refreezes:
@@ -779,13 +1098,48 @@ def apply_rest(cfg: config.Config, remote: Any, planned: Plan, done: AccountDone
             [one for key, kept in by_set.items() if key not in retitled for one in kept],
             done,
         )
+        moved = {}
+        for one in planned.account_refreezes:
+            moved.setdefault(one.key, []).append(one)
         for item in planned.account_renames:
+            if not item.recorded:
+                if _found_retitled(cfg, remote, item, done):
+                    _refrozen_now(store, moved.get(item.key, ()), done)
+                # Its rekordbox playlists were renamed, retitled or left stale.
+                _refrozen_now(store, by_set.get(item.key, ()), done)
+                continue
             remote.rename_playlist(item.remote_id, item.to)
             done.renamed.append(item.remote_id)
             if ledger.rename_set_playlist(cfg, item.key, item.to, item.remote_id):
                 done.rekeyed.append(item.remote_id)
             _refrozen_now(store, by_set.get(item.key, ()), done)
     return done
+
+
+def _found_retitled(cfg: config.Config, remote: Any, item: AccountItem, done: AccountDone) -> bool:
+    """One account set playlist the ledger never recorded: read again, recorded, retitled (U1105).
+
+    READ AGAIN FIRST: a playlist whose title in its folder is not the one
+    planned, or which left the folder, or whose old or new name the ledger now
+    holds for another, is left for the next run and named, never retitled on a
+    stale reading. Then it is RECORDED UNDER ITS OLD NAME before the title is
+    touched, so a retitle refused or answered as failed leaves a record the
+    next run's ledger item finishes; then the title by identifier, then the
+    record moved to the new name. Answers whether it was retitled.
+    """
+    from cratekit.modules.outbound import ledger
+
+    now = remote.folder_playlists(item.folder_id).get(item.remote_id)
+    others = [ledger.set_playlist(cfg, name) for name in (item.key, item.to)]
+    if now != item.title or any(one is not None and one.remote_id != item.remote_id for one in others):
+        done.stale.append(item)
+        return False
+    ledger.record_found_set_playlist(cfg, item.key, item.remote_id, item.year)
+    remote.rename_playlist(item.remote_id, item.to)
+    done.renamed.append(item.remote_id)
+    if ledger.rename_set_playlist(cfg, item.key, item.to, item.remote_id):
+        done.rekeyed.append(item.remote_id)
+    return True
 
 
 __all__ = [

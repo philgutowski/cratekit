@@ -81,3 +81,29 @@ all. An amendment to an archived entry is made in its archive file.
 **Measured cost.** The full check was driven at the review. The rclone behaviour was not, since no rclone runs in the container. The cost is about 2.7 GB of scratch kept on the remote, and a first backup after landing that is slower than the card's timing comparison assumes.
 
 **Closes when:** a one off `rclone delete` of the rehearsal folder on the mirror at an attended sitting, or a mirror run with `--delete-excluded` scoped to it, and the attended timing is read from the second backup after landing. Ledger only.
+
+---
+
+## R-2609. An account set playlist the ledger never recorded, whose rekordbox twin took a number in the run that refused its retitle, is held by every rerun
+
+**Found:** at the review of #1466, U1105, 2026-12-10.
+
+**The mechanism.** `crate playlist redate --account` renames a set's rekordbox playlists to `<new> 2` when `<new>` is already held, and the account copy the ledger never recorded is recorded under its old name, then retitled to match. If the account refuses that retitle, the rerun reads the set through its ledger record and finds the new name held as both `<new>` and `<new> 2`. Under R-2598's rule, which never guesses, the copy is listed `referenced` and left for good. The failure message still says a rerun finishes it. This is the class of R-2598, reached from U1105's found playlists.
+
+**Measured cost.** Driven at round one with a fake account (probe B): the rerun ends `no_op` and lists the copy as held, "its new name is held under several numbers (1, 2)". It is named, not hidden. A person retitles it by hand.
+
+Beside it, round two measured one extra `playlist.redate.approve` gate when a set whose only holder is a job is rerun after a refused retitle, since the rerun's ledger item moves the job through the rekordbox half, as U1097's recorded path does.
+
+**Closes when:** the found playlist's record carries the number the plan chose, and the job it moves, so a rerun reads them rather than guessing. Ledger only: it closes at a person's hand and is listed, never silent.
+
+---
+
+## R-2610. A set playlist on the account ending in a zero padded month, a form Cratekit never wrote, is listed and left by playlist redate, so A266's account step cannot reach it
+
+**Found:** at the build of #1466, U1105, 2026-12-10.
+
+**The mechanism.** `batch_name.old_set_form` reads only the month form Cratekit wrote (`5-26`). The card names two account playlists that end `05-26` and `06-26`. U1105 lists any set folder playlist in that near form as `elsewhere`, "a form Cratekit never wrote", and leaves it. The question is on the card, and its recommended option was taken: the reader stays exact.
+
+**Measured cost.** Two account playlists keep the old form, by the card's own list. A person renames them by hand. Nothing is renamed that Cratekit cannot prove it wrote.
+
+**Closes when:** Phillip answers the card's question. If he picks the second option, the account half reads a zero padded month as Cratekit's form. Ledger only: listed, never silent, and a wording of scope.
