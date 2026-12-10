@@ -160,7 +160,13 @@ TOGGLE_HOMES = {
 #: config.mkdir_mounted, the recursive mkdir that asks whether the drive is away: sixteen
 #: feature modules made folders with a raw mkdir, and mkdir_private would make a
 #: destination owner only.
-CORE_NAMES_CEILING = 436
+#:
+#: 2026-12-10, U1102, asked of the coordinator for #1463, raised by one for
+#: restore.RetentionPolicy, which the backup engine's rotation of the remote's dated
+#: database snapshots reads, so they are ranked by U1101's own rule and numbers rather
+#: than a second copy of them. No trade was open: no retention name was a feature
+#: package's yet, and the rotation runs inside the engine, so it cannot sit in cli.
+CORE_NAMES_CEILING = 437
 
 
 # ── Fixtures: a package of synthetic modules ─────────────────────────────────

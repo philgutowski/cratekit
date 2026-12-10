@@ -15,7 +15,18 @@
       "properties": {
         "state": {"enum": ["known", "never-recorded", "recorded-in-the-future"]},
         "age_seconds": {"type": ["integer", "null"]},
-        "completed_at": {"type": ["string", "null"]}
+        "completed_at": {"type": ["string", "null"]},
+        "last_run": {
+          "$comment": "U1102: the last run's whole seconds, files sent and bytes sent, each null where the fact recorded none. Optional, so a glance from before it still reads.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["seconds", "sent", "sent_bytes"],
+          "properties": {
+            "seconds": {"type": ["integer", "null"]},
+            "sent": {"type": ["integer", "null"]},
+            "sent_bytes": {"type": ["integer", "null"]}
+          }
+        }
       }
     },
     "job": {

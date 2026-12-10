@@ -262,4 +262,42 @@ final class BackupRunTests: XCTestCase {
         XCTAssertFalse(AcknowledgmentOutcome(try fixture("ack_minted")).offersBackup)
         XCTAssertTrue(try XCTUnwrap(SwipeReviewCall.said["backup-not-fresh"]).contains("Back up now"))
     }
+
+    // MARK: the app's own backups (U1102)
+
+    func testTheAppsOwnBackupRunsEachPortionAloneInOrder() async throws {
+        let fake = Fake([try fixture("backup_queued"), try fixture("backup_done"),
+                         try fixture("backup_queued"), try fixture("backup_done")])
+        let made = controller(fake)
+        let ending = try await XCTUnwrap(made.start(.available, portions: [.database, .files])).value
+        let job = try queuedJob()
+        XCTAssertEqual(fake.calls.map(\.arguments), [
+            ["backup", "run", "--only", "database"], ["backup", "run", "--job", job],
+            ["backup", "run", "--only", "files"], ["backup", "run", "--job", job],
+        ])
+        guard case .backedUp(let lines) = ending else { return XCTFail("\(ending)") }
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertEqual(made.portions, [], "the portions outlived the run")
+    }
+
+    func testAPortionAloneIsJudgedByItsOwnAgeOnly() throws {
+        let staleFiles = try fixture("backup_done", replacing: (
+            "\"portion\": \"files\",\n        \"state\": \"known\"",
+            "\"portion\": \"files\",\n        \"state\": \"never-recorded\""))
+        guard case .backedUp(let lines) = BackupEnding(driven: staleFiles, portions: [.database]) else {
+            return XCTFail("a database backup was judged by the files' age")
+        }
+        XCTAssertEqual(lines.count, 1)
+        guard case .failed = BackupEnding(driven: staleFiles) else {
+            return XCTFail("Back up now read as done with the files never recorded")
+        }
+    }
+
+    func testAPortionRefusedStillRunsTheRestAndSaysTheRefusal() async throws {
+        let fake = Fake([try fixture("backup_refused_rekordbox"), try fixture("backup_queued"), try fixture("backup_done")])
+        let ending = try await XCTUnwrap(controller(fake).start(.available, portions: [.database, .files])).value
+        XCTAssertEqual(fake.calls.first?.arguments, ["backup", "run", "--only", "database"])
+        XCTAssertEqual(fake.calls.count, 3, "the day's files were dropped after the database was refused")
+        guard case .refused = ending else { return XCTFail("\(ending)") }
+    }
 }

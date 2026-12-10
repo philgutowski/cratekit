@@ -61,6 +61,7 @@ PLAIN_NAMES: Mapping[str, str] = MappingProxyType(
         "repair.paths.confirm": "Path repair",
         "repair.rows.confirm": "Row repair",
         "restore.prune.confirm": "Snapshot prune",
+        "backup.prune.confirm": "Remote snapshot prune",
         "restore.run.confirm": "Restore",
         "route.inbox.apply": "Routing approval",
         "route.resort.apply": "Routing tree additions",

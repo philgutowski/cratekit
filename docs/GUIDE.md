@@ -445,6 +445,27 @@ the backup holds a phone's answers, Phones and swipes offers `Back up now...`
 beside the swipe action, and a backup acknowledgment refused for a backup too
 old offers it in the approval window; each scrolls the window to Library.
 
+**The app also backs up on its own** (U1102), so a sitting finds both ages
+fresh without waiting on an upload. When it sees rekordbox and its agent quit,
+through the same reading that starts the waiting swipe apply, it runs `crate
+backup run --only database`, and `--only files` after it when the files'
+last backup is two days old or more; it is armed at launch and again each time
+rekordbox is seen open, so one quit starts one backup. Once a day, from the
+time **Back up the files at** in the Sync and night pass section keeps
+(05:47 unless changed, after the night pass's 03:17), it runs `crate backup
+run --only files`, and again the next day if that one did not run. Each
+starts only while no job, sync, swipe review, swipe apply or open rekordbox
+holds the library (the apply goes first when one quit owes both); once
+started, every portion owed runs in turn, so the files still back up when
+rekordbox opened during the database portion before them, and Library
+says `Backing up the database` (or the files) while one runs and `A backup of
+the database is owed: Waiting for ...` while one waits. If rekordbox opens
+during a database backup, the verb stops the copy and refuses
+`rekordbox-running`: no age is published, a snapshot stopped before its marker
+is left unmarked, so a restore never pulls it unless named, and the next quit
+backs up again. Library's backup lines carry how long each portion's last run took and
+what it sent.
+
 The window's Sync and night pass section shows the schedule as `crate schedule
 show` reads it: installed or off, the time, whether launchd holds it, the next
 run and the `crate` it runs. Pick a slot (03:17, 06:00, 12:00, 13:30, 18:00)
@@ -3767,7 +3788,8 @@ the source and refuses to replace a master without `--overwrite`.
 
 ```bash
 crate backup run --dry-run
-crate backup run [--check | --full] [--library-emptied]
+crate backup run [--check | --full] [--library-emptied] [--only database|files]
+crate backup prune
 crate restore list
 crate restore run [SESSION_ID] --dry-run
 crate restore run --from-backup --target /path/to/empty/dir
@@ -3784,6 +3806,34 @@ The mirror leaves out volume clutter, the database files (the snapshot
 carries them), and the library's rehearsal areas, the scratch each rehearsal
 on a copy leaves in the library's state folder, which is nobody's state and
 is never restored; each is left out only when it sits under the library root.
+
+`--only database` or `--only files` backs up that portion alone (U1102), the
+way the menu bar app does when rekordbox quits and on its schedule; the
+database portion still refuses while rekordbox or its agent runs and still
+snapshots into a new dated folder. While the database portion copies, it
+watches the process table: if rekordbox or its agent opens, or the database
+changed since it was planned, the copy is stopped, the portion refuses
+`rekordbox-running`, and no age is published, so nothing half copied counts as
+a backup. Stopped before the marker that says which library the snapshot is
+from, the snapshot stays unmarked; stopped later, while its settings or
+analysis share copy, it holds a whole database and is marked, and the refusal
+says which. Each
+portion's record keeps how long its last run took, how many files it sent and
+how many bytes, which doctor's backup age lines and the menu bar app show.
+
+**The dated database snapshots on the remote** are kept by the same rule as
+the write snapshots below, newest five and every one under thirty days. After
+a database portion completes, it deletes the snapshots that rule no longer
+keeps among those taken from 2026-12-11 on; a rotation that cannot list the
+remote or remove a folder deletes nothing more, says so as a warning, and
+never fails the backup. Only a snapshot whose one marker names this library is
+ever deleted: an unmarked one (taken before markers, or stopped part way) and
+another library's are kept. The older backlog is `crate backup prune`'s: it
+lists the remote once, shows every snapshot the rule would delete and how
+many it keeps, unmarked or another library's, and asks
+`backup.prune.confirm`; `prune` lists the remote again and deletes only what
+it showed and the rule still deletes, `abort` deletes nothing, and a remote
+that does not answer is refused (`snapshot-listing-failed`) before it asks.
 
 A run is one of three kinds, and its report says which, what changed, how
 long it took and when the next full check is due:

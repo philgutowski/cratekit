@@ -115,12 +115,14 @@ def _by_kind(answer) -> str:
     """
     summary = answer.summary or {}
     took = backup_facts.took(summary.get("seconds"))
+    # The files and bytes the run sent (U1102), or nothing where it kept no count.
+    sent = backup_facts.sent(summary)
     if answer.kind == backup_facts.KIND_QUICK:
         found = ", ".join(
             f"{summary.get(name, 0)} {name}"
             for name in ("added", "changed", "rewritten", "removed")
         )
-        return f", by a quick run that sent only what changed ({found}){took}"
+        return f", by a quick run that sent only what changed ({found}){took}{sent}"
     words = {
         backup_facts.KIND_FULL: "by a full check of the whole remote",
         backup_facts.KIND_SKIPPED: "by a skip, since nothing had changed",
@@ -128,7 +130,7 @@ def _by_kind(answer) -> str:
         backup_facts.KIND_UNCHANGED: "unchanged since its last snapshot, so none was taken",
     }
     said = words.get(answer.kind or "")
-    return f", {said}{took}" if said else ""
+    return f", {said}{took}{sent}" if said else ""
 
 
 def _check_backup_acknowledgment(inputs: _Inputs) -> Finding:

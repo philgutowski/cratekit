@@ -36,6 +36,8 @@ DRY_RUN = "dry_run"
 FULL = "full"
 CHECK = "check"
 EMPTIED = "library_emptied"
+#: The one portion a job backs up, absent for both (U1102).
+ONLY = "only"
 
 #: The advisory saying which kind of run a backup was (U317).
 KIND = "backup-kind"
@@ -341,14 +343,28 @@ def build(parser, entry) -> None:
         "carries the library's own record of a completed files backup, and "
         "never one on another volume than the library's"
     ))
+    parser.add_argument(
+        "--only", default=None, dest="only",
+        choices=[portion.value for portion in backup_facts.Portion], help=(
+            "back up one portion alone, database or files, as the menu bar app "
+            "does when rekordbox quits and on its schedule. The database still "
+            "needs rekordbox and its agent gone, and its snapshot still goes to a "
+            "new dated folder"
+        ),
+    )
     parser.set_defaults(_handler=backup_library)
 
 
 def frozen_payload(
-    dry_run: bool, full: bool = False, check: bool = False, emptied: bool = False
+    dry_run: bool, full: bool = False, check: bool = False, emptied: bool = False,
+    only: str | None = None,
 ) -> dict[str, Any]:
-    """What the queued job carries, as JSON booleans, and all a resume reads."""
-    return {DRY_RUN: bool(dry_run), FULL: bool(full), CHECK: bool(check), EMPTIED: bool(emptied)}
+    """What the queued job carries, as JSON booleans, and all a resume reads; the
+    portion only when one is named, so a job for both reads as it always did."""
+    return {
+        DRY_RUN: bool(dry_run), FULL: bool(full), CHECK: bool(check), EMPTIED: bool(emptied),
+        **({ONLY: str(backup_facts.Portion(only))} if only else {}),
+    }
 
 
 def backup_argv(job) -> list[str]:
@@ -368,16 +384,20 @@ def backup_argv(job) -> list[str]:
         argv.append("--check")
     if payload.get(EMPTIED):
         argv.append(backup.EMPTIED_FLAG)
+    if payload.get(ONLY):
+        argv += ["--only", str(payload[ONLY])]
     return [*argv, "--job", job.job_id]
 
 
-def backup_items() -> tuple[str, ...]:
-    """The items one backup job carries: one per declared portion.
+def backup_items(only: str | None = None) -> tuple[str, ...]:
+    """The items one backup job carries: one per declared portion, or the one named.
 
     Derived from the enum (P3), and not from ``plan_backup``, which would make
     queueing need rclone, the process table and the volume.
     """
-    return tuple(str(portion) for portion in backup_facts.Portion)
+    return tuple(
+        str(portion) for portion in backup_facts.Portion if only is None or portion.value == only
+    )
 
 
 def _refuse_an_empty_job(store, job) -> None:
@@ -538,7 +558,8 @@ def backup_library(ctx) -> Envelope:
             )
             return ctx.envelope(data=reported, warnings=warnings)
         payload = frozen_payload(
-            ctx.args.dry_run, ctx.args.full, ctx.args.check, ctx.args.library_emptied
+            ctx.args.dry_run, ctx.args.full, ctx.args.check, ctx.args.library_emptied,
+            getattr(ctx.args, "only", None),
         )
         found = _open_twin(
             store, handler_key=ctx.entry.handler_key, dry_run=payload[DRY_RUN], cfg=cfg
@@ -563,7 +584,7 @@ def backup_library(ctx) -> Envelope:
         job = jobs.enqueue(
             store, handler_key=ctx.entry.handler_key, payload=payload,
             # One portion is one item; a job of zero items would succeed empty.
-            item_ids=backup_items(),
+            item_ids=backup_items(payload.get(ONLY)),
             cfg=cfg,
         )
         # Said at queue time, the one moment the identifier is certainly read.
@@ -802,7 +823,7 @@ def handle(job, item, cfg) -> "jobs.Produced | None":
 
 
 __all__ = [
-    "ALREADY_QUEUED", "COMPARISON", "DRY_RUN", "FULL", "OUTCOMES", "REHEARSAL", "backup_argv",
+    "ALREADY_QUEUED", "COMPARISON", "DRY_RUN", "FULL", "ONLY", "OUTCOMES", "REHEARSAL", "backup_argv",
     "backup_items", "backup_library", "build", "comparison_warning", "frozen_payload", "handle",
     "perform_backup", "published_ages", "refusal_for", "rehearsal_warning",
 ]

@@ -82,7 +82,11 @@ final class SwipeStuckModel: ObservableObject {
 
     /// Act on a reading that succeeded. `busy` holds an apply back while the
     /// app's own sync pass runs; `status` is read again when an apply ends.
-    func read(_ glance: Glance, busy: Bool, status: StatusModel) {
+    /// Whether this reading started the apply, which the backup owed by the
+    /// same quit waits behind (U1102).
+    @discardableResult
+    func read(_ glance: Glance, busy: Bool, status: StatusModel) -> Bool {
+        var started = false
         for step in watch.read(glance, busy: busy || applying || reviewing) {
             switch step {
             case .notify(let notice):
@@ -90,9 +94,11 @@ final class SwipeStuckModel: ObservableObject {
             case .clear(let reason):
                 notices.clear(reason)
             case .apply:
+                started = true
                 apply(status)
             }
         }
+        return started
     }
 
     private func apply(_ status: StatusModel) {

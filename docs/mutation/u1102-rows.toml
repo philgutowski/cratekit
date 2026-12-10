@@ -1,0 +1,241 @@
+name = "u1102"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_items_ignore_only"
+description = "backup_items: the named portion is ignored, so a job asked for one portion carries both"
+file = "src/cratekit/backup/cli.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_app_backup_fixtures.py"]
+old = '''str(portion) for portion in backup_facts.Portion if only is None or portion.value == only'''
+new = '''str(portion) for portion in backup_facts.Portion if True'''
+
+[[rows]]
+id = "M2_argv_drops_only"
+description = "backup_argv: the resume line drops --only, so a resumed one portion job runs both"
+file = "src/cratekit/backup/cli.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_app_backup_fixtures.py"]
+old = '''    if payload.get(ONLY):
+        argv +='''
+new = '''    if False:
+        argv +='''
+
+[[rows]]
+id = "M3_payload_drops_only"
+description = "frozen_payload: the portion is never frozen, so the queued job forgets what was asked"
+file = "src/cratekit/backup/cli.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_app_backup_fixtures.py"]
+old = '''**({ONLY: str(backup_facts.Portion(only))} if only else {}),'''
+new = '''**({}),'''
+
+[[rows]]
+id = "M4_unwatched"
+description = "run_backup: the database portion is never watched, so a copy torn by rekordbox opening is published fresh"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''watched = entry.portion is backup_facts.Portion.DATABASE and not dry_run'''
+new = '''watched = False'''
+
+[[rows]]
+id = "M5_rehearsal_watched"
+description = "run_backup: a rehearsal is watched too, so rekordbox opening refuses a rehearsal that copies nothing"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''watched = entry.portion is backup_facts.Portion.DATABASE and not dry_run'''
+new = '''watched = entry.portion is backup_facts.Portion.DATABASE'''
+
+[[rows]]
+id = "M6_no_fingerprint_before_marker"
+description = "run_backup: the fingerprint is never asked before the marker, so a database changed during its copy is marked and published"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''marker=command.label == SNAPSHOT_IDENTITY'''
+new = '''marker=False'''
+
+[[rows]]
+id = "M7_no_check_after_command"
+description = "run_backup: nothing is asked after a command, so rekordbox opening during the copy goes unseen until the next one"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''            if watched:
+                stopped = backup_watch.reopened(entry)
+'''
+new = '''            if False:
+                stopped = backup_watch.reopened(entry)
+'''
+
+[[rows]]
+id = "M8_stop_not_refused"
+description = "run_backup: a stopped portion carries no refusal, so the narrowed run reads it as a transfer failure"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''refusal=Refusal.REKORDBOX_RUNNING,'''
+new = '''refusal=None,'''
+
+[[rows]]
+id = "M9_runner_not_watched"
+description = "run_backup: the real runner is never replaced by the watched one, so a running copy is never stopped"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''portion_runner = backup_watch.watched_runner(runner, entry.lister) if watched else runner'''
+new = '''portion_runner = runner'''
+
+[[rows]]
+id = "M10_no_database_figures"
+description = "run_backup: the database portion's copies are never summed, so its fact records no files or bytes"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''        if sent is None and watched:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M11_no_rotation"
+description = "run_backup: a completed snapshot never rotates the remote"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''        if publish and watched and entry.commands and not marker_failed:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M12_rotation_after_unmarked"
+description = "run_backup: the rotation runs after a copy whose marker failed"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''        if publish and watched and entry.commands and not marker_failed:'''
+new = '''        if publish and watched and entry.commands:'''
+
+[[rows]]
+id = "M13_no_sent_bytes"
+description = "_summary: bytes sent are never recorded in the fact"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''for name in ("sent", "sent_bytes", "archived", "checked"):'''
+new = '''for name in ("sent", "archived", "checked"):'''
+
+[[rows]]
+id = "M14_process_never_asked"
+description = "reopened: the process table is never asked, so rekordbox open goes unseen"
+file = "src/cratekit/modules/tools/backup_watch.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''    if _not_confirmed_gone(lister):
+        return'''
+new = '''    if False:
+        return'''
+
+[[rows]]
+id = "M15_fingerprint_never_compared"
+description = "reopened: the fingerprint is never compared, so a database changed during its copy passes"
+file = "src/cratekit/modules/tools/backup_watch.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''        if backup_record.database_fingerprint(fileset, folders) != fingerprint:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M16_running_never_stopped"
+description = "run_watched: rekordbox opening never stops the running command"
+file = "src/cratekit/modules/tools/backup_watch.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''                if _not_confirmed_gone(lister):
+                    stopped_at'''
+new = '''                if False:
+                    stopped_at'''
+
+[[rows]]
+id = "M17_watch_never_installed"
+description = "watched_runner: the real runner is returned unwatched"
+file = "src/cratekit/modules/tools/backup_watch.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/modules/test_tools.py"]
+old = '''    if runner is not subprocess_runner:
+        return runner'''
+new = '''    if True:
+        return runner'''
+
+[[rows]]
+id = "M18_any_marker_deletes"
+description = "rotation_plan: a snapshot of another library or with two markers is ranked as this library's and deleted"
+file = "src/cratekit/modules/tools/backup_rotation.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py"]
+old = '''        elif expected is not None and entry.identities == (expected,) and entry.taken is not None:'''
+new = '''        elif True:'''
+
+[[rows]]
+id = "M19_newest_five_dropped"
+description = "rotation_plan: the newest five are not kept when old"
+file = "src/cratekit/modules/tools/backup_rotation.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py"]
+old = '''        if position < max(rules.keep, 0) or not old:'''
+new = '''        if not old:'''
+
+[[rows]]
+id = "M20_age_dropped"
+description = "rotation_plan: a snapshot under thirty days is deleted once five newer exist"
+file = "src/cratekit/modules/tools/backup_rotation.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py"]
+old = '''        if position < max(rules.keep, 0) or not old:'''
+new = '''        if position < max(rules.keep, 0):'''
+
+[[rows]]
+id = "M21_failed_listing_read"
+description = "rotation_plan: a failed listing is read as an answer, so what it printed is deleted"
+file = "src/cratekit/modules/tools/backup_rotation.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py"]
+old = '''    if result.returncode != 0:
+        return ('''
+new = '''    if False:
+        return ('''
+
+[[rows]]
+id = "M22_floor_ignored"
+description = "rotate: the floor is ignored, so the automatic rotation deletes the backlog"
+file = "src/cratekit/modules/tools/backup_rotation.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py"]
+old = '''        if made_since is not None and taken < made_since:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M23_only_ignored"
+description = "rotate: only is ignored, so the verb deletes what it did not show"
+file = "src/cratekit/modules/tools/backup_rotation.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py"]
+old = '''        if only is not None and entry.stamp not in only:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M24_abort_deletes"
+description = "prune_snapshots: abort is not honoured, so an aborted prune deletes"
+file = "src/cratekit/backup/prune_cli.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py"]
+old = '''    if option == "abort" or not plan.deleting:'''
+new = '''    if not plan.deleting:'''
+
+[[rows]]
+id = "M25_no_second_read"
+description = "prune_snapshots: the remote is not read again, so a snapshot the rule no longer deletes is deleted because it was shown"
+file = "src/cratekit/backup/prune_cli.py"
+surface = "user"
+tests = ["tests/test_backup_on_quit.py", "tests/test_backup_cli.py"]
+old = '''backup_rotation.rotate(cfg, again, runner=runner, only=shown)'''
+new = '''backup_rotation.rotate(cfg, plan, runner=runner, only=shown)'''
