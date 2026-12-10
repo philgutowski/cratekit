@@ -4920,3 +4920,72 @@ which no playlist carries, and makes a new one.
 **Closes when:** the run records each set's numbered name before it writes (the
 session record or the job) and a rerun reads it. Ledger only: it needs a set
 numbered past another playlist and a failure in the same run, and the run says so.
+
+---
+
+## R-2599. A rekordbox version first probed in a rehearsal is probed again by the live write, so swipe apply copies the database three times after an update
+
+**Found:** at the review of #1456, U1099, 2026-12-10.
+
+**The mechanism.** Since U1099 a rehearsal's write open reads and writes the
+area's copy of the version record (`intake/rehearsal.py`, `open_copy` and
+`_carry_installation_state`), so a probe that accepts a new rekordbox version
+inside the area records the acceptance there, and the area goes with it. The
+live write that follows finds the version unaccepted and probes again. `crate
+swipe apply` rehearses at its gate and again at its apply, so after an update
+the first pass probes three times (gate rehearsal, apply rehearsal, live)
+where the base probed once, and wrote the live record from the rehearsal.
+
+**Measured cost.** Driven by the review in a container: three calls to
+`rb_versions.probe` against one. Each is a full database copy and an
+integrity check; the time on Phillip's library is unmeasured. Once per
+rekordbox update; no write is refused or wrong. Until the live write probes,
+doctor's `rekordbox.pins` reads the version as not accepted.
+
+**Closes when:** a rehearsal's acceptance is carried back only when it is
+proven equal to what a live probe would record, or the cost is measured on the
+Mac and judged acceptable. Ledger only: the card's requirement that nothing in
+the area reaches the live record is what makes it.
+
+---
+
+## R-2600. A rehearsal refusing over a version record live cannot read names the area's copy, or says no record is kept
+
+**Found:** at the review of #1456, U1099, 2026-12-10.
+
+**The mechanism.** With rekordbox off the pin, a live write open over a
+version record it cannot read refuses `app-version-pin-drift` naming the live
+file. Inside a rehearsal area the same refusal names the area's carried copy
+when the record is readable as a file but not as a record, and says "no
+database fingerprint is recorded" when the file cannot be read at all, since
+`_carry_installation_state` carries nothing then (so the area does not refuse
+a rehearsal that live, under the pin, lets through).
+
+**Measured cost.** Driven by the review with a record of garbage bytes and with
+the record's path a directory: the reason slug and the remedy, `crate
+rekordbox accept`, are the same as live; the message sends a person to a file
+in the kept area, or names no file. No producer of an unreadable record on a
+real Mac was driven.
+
+**Closes when:** a refusal inside an area names the live record it was carried
+from, and an unreadable one is named as unreadable. Ledger only.
+
+---
+
+## R-2601. CI installs ruff unpinned, so a ruff release reddens every pull request at once
+
+**Found:** at the merge of #1459, U1099, 2026-12-10.
+
+**The mechanism.** `.github/workflows/ci.yml` runs `pip install ruff` with no
+version, while the battery runs the ruff the local venv holds (`ruff>=0.6` in
+`pyproject.toml`'s dev extra). Ruff 0.17.7, released on 2026-12-10, added F402
+findings at two loops (`acquire/provider_session.py`, `label/cli.py`), so the
+pull request of U1099 read red at Lint on code it did not touch, while `main`'s
+last run, an hour earlier, was green and the local battery was clean.
+
+**Measured cost.** Every open pull request fails Lint until one branch fixes
+the new findings and the rest merge it; U1099 carried the two renames. No
+product cost; a builder's merge waits.
+
+**Closes when:** CI and the dev extra pin the same ruff version, moved on
+purpose. Ledger only: it touches `.github/`, which a card about CI changes.
