@@ -44,6 +44,8 @@ HELD = "redate-held"
 ELSEWHERE = "redate-elsewhere"
 RENAMED = "redate-renamed"
 REHEARSED = "redate-rehearsed"
+#: U1105. Account folders that could not be listed, their playlists left.
+UNREAD = "redate-unread"
 #: U1105. Account playlists read again at the apply under another title, left.
 STALE = "redate-stale"
 
@@ -166,7 +168,10 @@ def account_payload(planned: redate.Plan) -> dict[str, Any]:
     """The account half's gate payload."""
     return {
         "digest": planned.account_digest,
-        "items": [*map(_account_item, planned.account), *map(_job, planned.refreezes)],
+        "items": [
+            *map(_account_item, planned.account), *map(_job, planned.refreezes),
+            *map(_job, planned.account_refreezes),
+        ],
         "totals": {
             "count": len(planned.account), **_counts(planned.account),
             "writes": bool(planned.account_renames),
@@ -193,9 +198,12 @@ def _account_shown(planned: redate.Plan) -> dict[str, Any]:
             + ("" if one.recorded else f" (in {one.folder}, not recorded)")
             for one in planned.account_renames
         ],
+        "jobs refrozen with them": [
+            f"{one.job_id}: {one.name} -> {one.to}" for one in planned.account_refreezes
+        ] or "none",
         "ledger records": (
             "each moves to its playlist's new title, after the title; one the ledger never "
-            "recorded is read again first and recorded under its new title"
+            "recorded is read again first, recorded under its old title, then moved with it"
         ),
         "removes": "nothing: no track or playlist is taken away",
     }
@@ -204,12 +212,26 @@ def _account_shown(planned: redate.Plan) -> dict[str, Any]:
 def _notes(planned: redate.Plan) -> list[dict[str, str]]:
     """What a person reads beside the counts, whatever the answer."""
     notes: list[dict[str, str]] = []
-    held = [one for one in (*planned.items, *planned.account) if one.action == redate.REFERENCED]
+    held = [
+        one for one in (*planned.items, *planned.account)
+        if one.action == redate.REFERENCED and (isinstance(one, redate.Item) or one.remote_id)
+    ]
     if held:
         notes.append({
             "code": HELD,
             "message": f"{len(held)} name(s) are left as they are, since a reader finds "
             "them by that name: " + "; ".join(f"{_said(one)}: {one.why}" for one in held),
+        })
+    unread = [
+        one for one in planned.account
+        if one.action == redate.REFERENCED and not one.remote_id
+    ]
+    if unread:
+        notes.append({
+            "code": UNREAD,
+            "message": f"{len(unread)} account folder(s) could not be listed, so whether "
+            "they hold a set playlist to rename is not known; run again to read them: "
+            + "; ".join(f"{one.folder}: {one.why}" for one in unread),
         })
     away = [one for one in planned.items if one.action == redate.ELSEWHERE]
     if away:
@@ -230,9 +252,7 @@ def _notes(planned: redate.Plan) -> list[dict[str, str]]:
 
 
 def _said(one) -> str:
-    if isinstance(one, redate.Item):
-        return one.name
-    return f"account playlist {one.key}" if one.remote_id else f"account folder {one.key}"
+    return one.name if isinstance(one, redate.Item) else f"account playlist {one.key}"
 
 
 def _rehearsed_write(approved: redate.Plan):
@@ -324,7 +344,7 @@ def playlist_redate(ctx) -> Envelope:
         return ctx.envelope(
             data=data, outcome=Outcome.NO_OP,
             warnings=[*notes, {"code": NOTHING, "message": (
-                "no playlist Cratekit dated before U1091 is left to rename where it lands, "
+                "no playlist Cratekit dated before U1091 is left to rename where it was read, "
                 "so nothing was written"
             )}],
         )

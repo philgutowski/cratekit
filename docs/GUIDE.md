@@ -1553,9 +1553,12 @@ ends in the old month takes its set's new name in rekordbox, number and all,
 whether that set was renamed in this run or an earlier one, or with no set in
 rekordbox the same rule's new name, and is then recorded in the ledger under
 it. One outside the set folders, one ending in a form Cratekit never wrote
-(`05-26`), a second copy of a set the ledger records, or one whose set cannot
-be told is listed with why and left; one the account shows under another
-title when it is about to be renamed is left for the next run and named. A
+(`05-26`), a second copy of a set the ledger records, one whose set in
+rekordbox is itself left (`elsewhere` or `referenced`), or one whose set cannot
+be told is listed with why and left, as is a folder the account would not
+list; one the account shows under another title when it is about to be
+renamed is left for the next run and named. A set's job frozen on the old name
+moves with its account playlist when nothing in rekordbox carries the set. A
 rename changes what the library holds, so it is always rehearsed first:
 
 ```bash
