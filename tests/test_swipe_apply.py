@@ -20,7 +20,7 @@ from types import MappingProxyType
 import pytest
 
 from cratekit.acquire import match, match_cli
-from cratekit.core import config, rb_writer, session
+from cratekit.core import config, rb_versions, rb_writer, session
 from cratekit.core.exit_codes import ExitCode
 from cratekit.deletion import run as deletion_run
 from cratekit.deletion import stores, trash
@@ -29,6 +29,7 @@ from cratekit.swipe import answers, apply_cli, phones, plan, store
 from cratekit.swipe import apply as engine
 from tests.cli_drive import drive
 from tests.test_genre_favorites import DECLARED, DEEP, _closed
+from tests.test_rehearsal_version_record import UPDATED, live_baseline
 from tests.test_swipe_plan import _batch, _kept_by
 from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_swipe_plan import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -875,3 +876,17 @@ def test_a_disliked_vox_track_leaves_with_its_link_and_the_value_row_is_untouche
         assert conn.execute("SELECT COUNT(*) FROM djmdSongMyTag WHERE ContentID = '1'").fetchone() == (0,)
         assert conn.execute("SELECT * FROM djmdMyTag ORDER BY ID").fetchall() == values
     assert _states(cfg)["1"] == (str(answers.State.APPLIED), "")
+
+
+def test_a_rehearsal_off_the_pin_probes_on_its_area_and_records_nothing_live(
+    tree, db, on, tmp_path, offline, monkeypatch
+):
+    """U1099: the rehearsal's open reads and writes the area's copy of the version record."""
+    cfg = on
+    _ready(tree, db, tmp_path, cfg)
+    rb_versions.save_record(rb_versions.Record(baseline=live_baseline(cfg)))
+    live = rb_versions.record_path().read_bytes()
+    monkeypatch.setattr(rb_writer, "read_installed_app_version", lambda **_: UPDATED)
+    shown = _gated()["cause"]["detail"]["shown"]
+    assert shown["rehearsal"]["rehearsed"] is True and shown["rehearsal"]["integrity"] == "ok"
+    assert rb_versions.record_path().read_bytes() == live, "the area's probe wrote the live record"
