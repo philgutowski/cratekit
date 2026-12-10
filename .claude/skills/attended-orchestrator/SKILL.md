@@ -523,9 +523,12 @@ is free (`crate doctor`'s `provider.budget` names when), and report the
 
 **A rehearsal of an account write stops at its gate.** A disposable copy
 redirects the library and its state, never the streaming account, so a copy
-run of a verb that writes the account (a mirror run of `crate organize`, a `sync
-pair`, a mirror step) is taken to its gate, its digest read, and answered
-`abort`; only the live run is applied, after its digest is compared. These
+run of a verb that writes the account (a mirror run of `crate organize`, a
+mirror step) is taken to its gate, its digest read, and answered
+`abort`; only the live run is applied, after its digest is compared. `sync
+pair` needs no copy run: the crate-sync skill's pair step rehearses its
+rekordbox half under the run its gate waits in, and its account half is no
+database write. These
 verbs spend more than one command's default ceiling: put `--calls 3000
 --calls-per-hour 4000` before the verb on the report, the copy and the live
 run alike (sitting 111's mirror report hit 500, the live apply took 965).
