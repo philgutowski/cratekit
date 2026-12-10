@@ -47,7 +47,8 @@ TBPM underneath the row's artist and title.
 
 Treat any file the product did not write as untrusted and strip it whole
 before tagging it: `core.tags.strip_tags(path)` removes the entire tag block
-through the same `_open` container dispatch as every writer, so an ID3 chunk
+(since U1103 it leaves a file alone only when its block holds nothing, not even
+a frame mutagen could not parse, such as an encrypted TBPM) through the same `_open` container dispatch as every writer, so an ID3 chunk
 inside WAV or AIFF is removed by the class that accounts for the chunk. The
 fallback worker calls it before `write_tags`, and
 `tests/test_acquire_fallback_fetch.py` drives it on a real MP3 carrying TBPM

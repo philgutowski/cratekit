@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -43,11 +44,17 @@ RETENTION_DAYS = 90
 #: The verb a write outside any dispatched verb is logged under.
 UNATTRIBUTED = "unattributed"
 
-#: What a writer did: set fields, removed fields, or removed every tag block.
+#: What a writer did: set fields, removed fields, removed every tag block, or
+#: embedded or repaired cover art.
 WRITE = "write"
 CLEAR = "clear"
 STRIP = "strip"
-ACTIONS = (WRITE, CLEAR, STRIP)
+ART = "art"
+ACTIONS = (WRITE, CLEAR, STRIP, ART)
+
+#: Slack past :data:`RETENTION_DAYS` before an append rewrites the log, so a
+#: job run at one time each day does not rewrite it on every append.
+PRUNE_SLACK = timedelta(days=1)
 
 _VERB: ContextVar[str | None] = ContextVar("cratekit_tag_write_verb", default=None)
 
@@ -119,7 +126,8 @@ def record(
     """Append one row for a write that finished. Never raises."""
     row = Row(
         at=now or datetime.now(timezone.utc),
-        path=str(path),
+        # Absolute, so one file written by two spellings of its path is one file.
+        path=os.path.abspath(path),
         verb=current_verb(),
         action=action,
         fields=tuple(fields),
@@ -143,11 +151,24 @@ def _append(row: Row) -> None:
         if not target.exists():
             config.atomic_write_bytes(_encode(row), target)
             return
-        if _first_is_stale(target, row.at):
+        if _first_is_stale(target, row.at - PRUNE_SLACK):
             kept = [one for one in _parse(target) if not _expired(one, row.at)]
             config.atomic_write_bytes(b"".join(_encode(one) for one in [*kept, row]), target)
             return
-        config.append_durable_bytes(_encode(row), target)
+        # A torn last line (a write cut off) is closed first, so it stays one
+        # unreadable line and never swallows this row.
+        lead = b"" if _ends_whole(target) else b"\n"
+        config.append_durable_bytes(lead + _encode(row), target)
+
+
+def _ends_whole(target: Path) -> bool:
+    """True when the log is empty or its last byte ends a line."""
+    with target.open("rb") as handle:
+        handle.seek(0, os.SEEK_END)
+        if handle.tell() == 0:
+            return True
+        handle.seek(-1, os.SEEK_END)
+        return handle.read(1) == b"\n"
 
 
 def _expired(row: Row, now: datetime) -> bool:

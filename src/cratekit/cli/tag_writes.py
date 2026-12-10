@@ -10,7 +10,7 @@ verbs responsible. It reads two state files and writes nothing.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from cratekit.cli import registry
 from cratekit.cli.findings import Finding, Status
@@ -35,7 +35,10 @@ def build(parser, entry: registry.Entry) -> None:
         dest="since",
         default=None,
         metavar="DATE",
-        help="count writes from this ISO date on; the last backup of the files by default",
+        help=(
+            "count writes from this ISO date on, local midnight unless a time is given; "
+            "the last backup of the files by default"
+        ),
     )
     parser.set_defaults(_handler=report_tag_writes)
 
@@ -55,7 +58,8 @@ def _since(ctx) -> tuple[datetime | None, str, str | None]:
                 steps=("pass the since flag as an ISO date, for example 2026-12-01",),
             ) from exc
         if day.tzinfo is None:
-            day = day.replace(tzinfo=timezone.utc)
+            # A date or time with no zone is this machine's local time.
+            day = day.astimezone()
         return day, SINCE_GIVEN, None
     cfg = load_config(("cli.tag_writes",))
     try:
@@ -74,7 +78,20 @@ def report_tag_writes(ctx) -> Envelope:
     reading = tag_write_log.read(since=since)
     summary = tag_write_log.summarize(reading.rows)
 
-    findings: list[Finding] = []
+    findings: list[Finding] = [
+        Finding(
+            key="window",
+            title="the writes counted",
+            status=Status.INFO,
+            detail=(
+                f"every logged write, {source}"
+                if since is None
+                else f"since {since.isoformat()}, the {source}"
+                if source == SINCE_BACKUP
+                else f"since {since.isoformat()}, as given"
+            ),
+        )
+    ]
     if why is not None:
         findings.append(
             Finding(

@@ -270,6 +270,20 @@ def _save(path: Path, handle) -> None:
         _restore_id3v1_trailer(path, trailer)
 
 
+def _save_logged(path: Path, handle, *, action: str, size_before: int | None) -> None:
+    """Save ``handle`` and log the rewrite: the seam for a save outside the field
+    table, cover art (:mod:`cratekit.core.art`), so it reaches the log too (U1103)."""
+    _save(path, handle)
+    tag_write_log.record(
+        path,
+        action=action,
+        fields=(),
+        size_before=size_before,
+        size_after=tag_write_log.file_size(path),
+        no_op=False,
+    )
+
+
 def _refuse_unknown(names: Iterable[str]) -> None:
     """Raise for a field name the table lacks, the beat grid rule's enforcement point."""
     unknown = set(names) - set(FIELDS)
@@ -467,7 +481,7 @@ def _write_and_clear(path: Path, fields: dict[str, object], cleared: Sequence[st
 
 
 def strip_tags(path: Path) -> bool:
-    """Remove EVERY tag block ``path`` carries, known field or not.
+    """Remove EVERY tag block ``path`` carries that holds anything, known field or not.
 
     Only for a file this product did not tag and will tag from scratch: a
     tempo frame an uploader wrote is the one thing :func:`clear_tags` cannot
@@ -478,8 +492,11 @@ def strip_tags(path: Path) -> bool:
     try:
         size_before = tag_write_log.file_size(path)
         handle = _open(path)
-        # An empty block holds nothing to strip, so it is left (U1103).
-        changed = bool(_tag_state(handle))
+        # An empty block holds nothing to strip, so it is left (U1103); a frame
+        # mutagen could not parse (an encrypted tempo frame) is something.
+        changed = handle.tags is not None and (
+            bool(_tag_state(handle)) or bool(getattr(handle.tags, "unknown_frames", None))
+        )
         if changed:
             handle.delete()
     except Exception as exc:  # noqa: BLE001 - one bad file must not abort a batch

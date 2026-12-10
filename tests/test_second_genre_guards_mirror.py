@@ -113,6 +113,18 @@ def test_a_second_genre_the_clearer_skips_fails_the_read_back(two_genre_file, mo
     assert tags.read_tag(two_genre_file, "secondgenre") == TECH
 
 
+def test_a_second_genre_cleared_beside_a_genre_written_is_one_save(two_genre_file, monkeypatch):
+    """U1103: the values and the clears go in one save, so a backup sends the file once."""
+    monkeypatch.setattr(tags, "clear_tags", lambda *a: pytest.fail("a second save"))
+    saves = []
+    real = tags._save
+    monkeypatch.setattr(tags, "_save", lambda path, handle: (saves.append(path), real(path, handle)))
+
+    assert mirror_edits._write_tags(_two_genre(None, path=str(two_genre_file))) is True
+    assert tags.read_tag(two_genre_file, "secondgenre") is None
+    assert len(saves) == 1
+
+
 # M04: the gate item shows the second genre where one is in play, and only there.
 
 

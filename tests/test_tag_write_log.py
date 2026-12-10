@@ -8,6 +8,7 @@ writer claims; a missing ffmpeg fails, never skips.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
@@ -283,7 +284,7 @@ NOW = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
 
 
 def test_rows_older_than_the_retention_age_out_on_the_next_append():
-    old = NOW - timedelta(days=tag_write_log.RETENTION_DAYS + 1)
+    old = NOW - timedelta(days=tag_write_log.RETENTION_DAYS + 2)
     kept = NOW - timedelta(days=tag_write_log.RETENTION_DAYS - 1)
     _seed(_row("/m/a.flac", "x", at=old), _row("/m/b.flac", "x", at=kept))
 
@@ -465,3 +466,147 @@ def test_the_bytes_are_the_latest_size_of_each_file_once():
 def test_a_row_round_trips_through_its_json():
     one = _row("/m/a.flac", "tag campaign", at=NOW, size=5)
     assert tag_write_log._row(json.dumps(one.to_json()).encode()) == one
+
+
+# Round one of the review
+
+
+def _encrypted_tempo(path: Path) -> None:
+    """Prefix ``path`` with an ID3v2.4 tag holding one encrypted TBPM frame,
+    which mutagen keeps as an unknown frame, not a field."""
+
+    def synchsafe(n: int) -> bytes:
+        return bytes([(n >> 21) & 0x7F, (n >> 14) & 0x7F, (n >> 7) & 0x7F, n & 0x7F])
+
+    data = b"\x80" + b"\x03174"
+    frame = b"TBPM" + synchsafe(len(data)) + b"\x00\x04" + data
+    path.write_bytes(b"ID3\x04\x00\x00" + synchsafe(len(frame)) + frame + path.read_bytes())
+
+
+def test_a_strip_removes_a_block_holding_only_a_frame_mutagen_could_not_parse(container):
+    from mutagen.mp3 import MP3
+
+    probe = container(".mp3")
+    if MP3(probe).tags is not None:
+        MP3(probe).delete()
+    _encrypted_tempo(probe)
+    assert MP3(probe).tags.unknown_frames
+
+    assert tags.strip_tags(probe)
+
+    assert b"TBPM" not in probe.read_bytes()[:4096]
+    assert _rows()[-1].no_op is False
+
+
+def test_cover_art_embedded_and_repaired_is_logged(container):
+    from PIL import Image
+
+    from cratekit.core import art
+
+    for suffix in (".mp3", ".flac", ".m4a"):
+        probe = container(suffix, f"art{suffix[1:]}")
+        picture = io.BytesIO()
+        Image.new("RGB", (64, 64), (200, 10, 10)).save(picture, "JPEG")
+        size = probe.stat().st_size
+
+        with tag_write_log.verb("tag.folder"):
+            assert art.write_front_cover(probe, picture.getvalue())
+
+        last = _rows()[-1]
+        assert (last.action, last.verb, last.no_op) == (tag_write_log.ART, "tag folder", False)
+        assert (last.size_before, last.size_after) == (size, probe.stat().st_size)
+
+
+def test_a_flac_art_repair_is_logged(container):
+    from mutagen.flac import FLAC, Picture
+    from PIL import Image
+
+    from cratekit.core import art
+
+    probe = container(".flac")
+    picture = io.BytesIO()
+    Image.new("RGB", (64, 64), (10, 200, 10)).save(picture, "JPEG")
+    handle = FLAC(probe)
+    block = Picture()
+    block.type, block.mime, block.data = 3, "image/jpeg", picture.getvalue()
+    block.width = block.height = block.depth = 0
+    handle.add_picture(block)
+    handle.save()
+
+    assert art.repair_in_place(probe).status == art.REPAIR_FIXED
+
+    assert _rows()[-1].action == tag_write_log.ART
+
+
+def test_a_field_both_written_and_cleared_is_refused(container):
+    with pytest.raises(ValueError, match="both written and cleared"):
+        tags.write_tags(container(".flac"), {"genre": "House"}, clear=["genre"])
+
+
+@pytest.mark.parametrize("suffix", CONTAINERS)
+def test_a_set_and_a_clear_on_one_file_are_one_save(container, suffix, monkeypatch):
+    probe = container(suffix)
+    assert tags.write_tags(probe, {"genre": "House", "secondgenre": "Deep"})
+    saves: list[Path] = []
+    real = tags._save
+    monkeypatch.setattr(tags, "_save", lambda path, handle: (saves.append(path), real(path, handle)))
+
+    assert tags.write_tags(probe, {"genre": "Techno"}, clear=["secondgenre"])
+
+    assert saves == [probe]
+    assert tags.read_tag(probe, "genre") == "Techno"
+    assert tags.read_tag(probe, "secondgenre") is None
+    assert _rows()[-1].fields == ("genre", "secondgenre")
+
+
+def test_a_torn_tail_never_swallows_the_next_row():
+    _seed(_row("/m/a.flac", "x", at=NOW))
+    with tag_write_log.path_for().open("ab") as handle:
+        handle.write(b'{"at": "2026-12')
+
+    tag_write_log.record(
+        Path("/m/b.flac"), action=tag_write_log.WRITE, fields=("genre",),
+        size_before=1, size_after=2, no_op=False, now=NOW,
+    )
+
+    reading = tag_write_log.read()
+    assert [row.path for row in reading.rows] == ["/m/a.flac", "/m/b.flac"]
+    assert reading.unreadable == 1
+
+
+def test_one_file_by_two_spellings_of_its_path_is_one_file(container, monkeypatch):
+    probe = container(".flac")
+    monkeypatch.chdir(probe.parent)
+    assert tags.write_tags(Path(probe.name), {"genre": "A"})
+    assert tags.write_tags(probe, {"genre": "B"})
+
+    summary = tag_write_log.summarize(_rows())
+
+    assert [(one.path, one.rewrites) for one in summary.files] == [(str(probe), 2)]
+
+
+def test_a_log_just_past_its_retention_is_appended_to_not_rewritten():
+    """The slack: a job run at one time each day does not rewrite the log each run."""
+    _seed(_row("/m/a.flac", "x", at=NOW - timedelta(days=tag_write_log.RETENTION_DAYS, hours=1)))
+    inode = tag_write_log.path_for().stat().st_ino
+
+    tag_write_log.record(
+        Path("/m/b.flac"), action=tag_write_log.WRITE, fields=("genre",),
+        size_before=1, size_after=2, no_op=False, now=NOW,
+    )
+
+    assert tag_write_log.path_for().stat().st_ino == inode
+
+
+def test_a_since_date_is_local_midnight(isolated_config):
+    code, envelope = drive(["report", "tag-writes", "--since", "2026-12-01"])
+
+    since = datetime.fromisoformat(envelope["data"]["summary"]["since"])
+    assert since == datetime(2026, 12, 1).astimezone()
+
+
+def test_the_window_is_said_in_the_checks(isolated_config):
+    code, envelope = drive(["report", "tag-writes"])
+
+    checks = {one["key"]: one["detail"] for one in envelope["data"]["checks"]}
+    assert checks["window"] == "every logged write, no backup recorded"

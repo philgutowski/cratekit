@@ -3852,14 +3852,15 @@ it (rekordbox's analysis files) is mirrored to `analysis-share/` under
 `db_dest_root`.
 
 **What makes a files backup large** is audio rewritten by a tag change, since
-the mirror sends a changed file whole. Every tag write Cratekit makes is
-logged with the file, the fields, the verb that made it, the time and the
-file's size before and after, and a write that asks for what the file already
+the mirror sends a changed file whole. Every tag write Cratekit makes, cover
+art embedded or repaired included, is logged with the file, the fields, the
+verb that made it, the time and the file's size before and after, and a write that asks for what the file already
 holds saves nothing: its bytes and modification time stay as they were, so the
 backup has nothing to send, and the log records it as a no op. A verb that
 sets some fields and removes others on one file saves it once.
 `crate report tag-writes` reads the log since the last files backup (or since
-`--since DATE`, or every row when no backup is recorded, which it says): the
+`--since DATE`, local midnight unless a time is given, or every row when no
+backup is recorded; its `window` check says which): the
 files rewritten, how many times each and by which verbs, ranked, the bytes the
 next backup sends for them, and the verbs ranked by rewrites. A last backup it
 cannot read, or a log line it cannot parse, is a failed check rather than a
