@@ -476,6 +476,37 @@ def rename_set_playlist(cfg: config.Config, old: str, new: str, remote_id: str) 
         return True
 
 
+def rename_exported_playlist(cfg: config.Config, old: str, new: str, remote_id: str) -> bool:
+    """Move an exported playlist's record from the library path ``old`` to ``new`` (U1110).
+
+    Once its title on the account follows its set's rename, so the next
+    ``export playlist`` of the renamed library playlist finds it by its own
+    key rather than by an offer. THE IDENTIFIER MUST AGREE: ``old`` must record
+    it, and ``new`` nothing or it. Answers whether it moved.
+    """
+    with _open(cfg) as document:
+        playlists = document["playlists"]
+        holder = str((playlists.get(new) or {}).get("remote_id") or "")
+        if holder == remote_id:
+            return False
+        if holder:
+            raise _refused(
+                cfg,
+                f"it already records the exported playlist {holder} under {new!r}, so "
+                f"{remote_id}'s record cannot move there",
+            )
+        was = str((playlists.get(old) or {}).get("remote_id") or "")
+        if was != remote_id:
+            raise _refused(
+                cfg,
+                f"it records {was or 'no exported playlist'} under {old!r}, not "
+                f"{remote_id}, whose title was just renamed",
+            )
+        playlists[new] = playlists.pop(old)
+        ledger._write(cfg, document)
+        return True
+
+
 def record_found_set_playlist(cfg: config.Config, name: str, remote_id: str, year: str) -> bool:
     """Record a set playlist the ledger never held, under the title it carries now (U1105).
 

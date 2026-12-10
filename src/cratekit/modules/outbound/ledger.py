@@ -344,6 +344,16 @@ def exported_playlist_ids(cfg: config.Config) -> frozenset[str]:
     return _ids(_load(cfg)["playlists"].values())
 
 
+def exported_keys(cfg: config.Config) -> dict[str, tuple[str, ...]]:
+    """Each remote playlist an export recorded, to every key recording it, sorted (U1110). Read only."""
+    keys: dict[str, list[str]] = {}
+    for key, record in _load(cfg)["playlists"].items():
+        remote = str((record or {}).get("remote_id") or "")
+        if remote:
+            keys.setdefault(remote, []).append(str(key))
+    return {remote: tuple(sorted(found)) for remote, found in keys.items()}
+
+
 @dataclass(frozen=True, slots=True)
 class ExportedPlaylist:
     """One exported playlist's record, read once for a prune plan."""
@@ -675,6 +685,7 @@ from cratekit.modules.outbound.ledger_reserve import (  # noqa: E402, F401
     recognise,
     record_found_set_playlist,
     record_playlist,
+    rename_exported_playlist,
     rename_set_playlist,
     reserve_kind_folder,
     reserve_label_dated,
