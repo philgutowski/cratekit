@@ -794,11 +794,14 @@ def refresh_additive(
     declared: taxonomy.Taxonomy,
     *,
     analysis_roots: Iterable[Path | str],
+    adds_only: bool = False,
 ) -> AdditiveOutcome:
     """Add every favourite to its genre Favorites, through a write handle of its own.
 
     For the end of an adoption that filed a track. It removes nothing, as
     adoption's contract holds, and says how many removals it left owed.
+    ``adds_only`` marks the handle as the guarded writer's backstop, for a
+    caller whose plan was classified adds only (U1094).
     """
     sub = favorites_class(declared)
     if sub is None:
@@ -814,40 +817,57 @@ def refresh_additive(
     except CratekitError as exc:
         return AdditiveOutcome(skipped=exc.cause.message, cause=exc.cause.reason)
     try:
-        try:
-            plan = plan_refresh(cfg, db, declared, registry)
-        except CratekitError as exc:
-            return AdditiveOutcome(skipped=exc.cause.message, cause=exc.cause.reason)
-        if not plan.adds:
-            return AdditiveOutcome(
-                refreshed=Refreshed(
-                    tree_id=plan.tree_id, added=0, removed=0, created=(),
-                    removals_owed=plan.removes, session_id="",
-                )
-            )
-        try:
-            refreshed = apply_refresh(
-                cfg, db, plan, declared=declared, registry=registry,
-                analysis_roots=analysis_roots, remove=False,
-            )
-        except RefreshInterrupted as exc:
-            # The additions landed and are reported, the failure beside them.
-            inner = exc.__cause__
-            return AdditiveOutcome(
-                refreshed=exc.partial,
-                skipped=str(inner or exc),
-                cause=inner.cause.reason if isinstance(inner, CratekitError) else "",
-            )
-        except CratekitError as exc:
-            return AdditiveOutcome(skipped=exc.cause.message, cause=exc.cause.reason)
-        return AdditiveOutcome(refreshed=refreshed)
+        with rb_writer.adds_only(db, adds_only):
+            return additive_on(cfg, db, declared, registry, analysis_roots=analysis_roots)
     finally:
         rb_writer.close_db(db)
 
 
+def additive_on(
+    cfg: config.Config,
+    db: Any,
+    declared: taxonomy.Taxonomy,
+    registry: tree_registry.Registry,
+    *,
+    analysis_roots: Iterable[Path | str],
+) -> AdditiveOutcome:
+    """:func:`refresh_additive`'s plan and write on a handle the caller holds (U1094).
+
+    So a rehearsal writes the genre half on its copy's own marked handle.
+    Every refusal is a skip with its reason.
+    """
+    try:
+        plan = plan_refresh(cfg, db, declared, registry)
+    except CratekitError as exc:
+        return AdditiveOutcome(skipped=exc.cause.message, cause=exc.cause.reason)
+    if not plan.adds:
+        return AdditiveOutcome(
+            refreshed=Refreshed(
+                tree_id=plan.tree_id, added=0, removed=0, created=(),
+                removals_owed=plan.removes, session_id="",
+            )
+        )
+    try:
+        refreshed = apply_refresh(
+            cfg, db, plan, declared=declared, registry=registry,
+            analysis_roots=analysis_roots, remove=False,
+        )
+    except RefreshInterrupted as exc:
+        # The additions landed and are reported, the failure beside them.
+        inner = exc.__cause__
+        return AdditiveOutcome(
+            refreshed=exc.partial,
+            skipped=str(inner or exc),
+            cause=inner.cause.reason if isinstance(inner, CratekitError) else "",
+        )
+    except CratekitError as exc:
+        return AdditiveOutcome(skipped=exc.cause.message, cause=exc.cause.reason)
+    return AdditiveOutcome(refreshed=refreshed)
+
+
 __all__ = [
     "CLASS_UNDECLARED", "FAVORITES_DIMENSION", "SOURCE_MISSING", "WORKFLOW", "AdditiveOutcome",
-    "FolderPlan", "RefreshInterrupted", "RefreshPlan", "Refreshed", "apply_refresh",
+    "FolderPlan", "RefreshInterrupted", "RefreshPlan", "Refreshed", "additive_on", "apply_refresh",
     "assert_read_back", "facts", "favorites_class", "identity", "live_members", "payload",
     "placements", "plan_refresh", "refresh_additive", "require_class", "source_playlist",
     "undeclared_note", "undeclared_warnings",

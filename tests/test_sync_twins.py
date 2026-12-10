@@ -938,3 +938,19 @@ def test_the_rehearsal_s_copy_is_marked_adds_only_as_the_live_handle_is(world, c
     refused = failed(drive([*VERB, "--rehearse"]))
     assert refused["cause"]["reason"] == "adds-only-violated"
     assert "rehearsal area is kept" in refused["cause"]["message"]
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_backfill_whose_read_back_refuses_proves_nothing(world, cfg, monkeypatch):
+    """U1094: the proof follows the read back, so a write it cannot vouch for proves no verb."""
+    from cratekit.intake import rehearsal_rule
+
+    _phil(world)
+    exited(drive([*VERB, "--rehearse"]))
+
+    def short(plan, done):
+        raise refuse("session-committed-unverified", "the twin read back short", origin=("t", "t"))
+
+    monkeypatch.setattr(twins, "assert_read_back", short)
+    assert failed(backfill())["cause"]["reason"] == "session-committed-unverified"
+    assert rehearsal_rule.last_proven(twins_cli.VERB.name) is None

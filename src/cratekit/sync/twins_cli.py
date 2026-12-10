@@ -255,8 +255,9 @@ def sync_twins(ctx) -> Envelope:
         VERB, spec.name, found, needed, actor=approving_actor(ctx, spec)
     )
     done = written(cfg, plan, adds_only=needed.classified.adds_only)
-    rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
+    # PROVEN ONLY BY A WRITE THAT READ BACK (U1094).
     twins.assert_read_back(plan, done)
+    rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
     marked = twins.pair_backfilled(cfg, plan, done)
     totals: dict[str, Any] = {
         **data["totals"],

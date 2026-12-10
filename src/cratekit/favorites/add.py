@@ -150,6 +150,11 @@ class AddPlan:
     genre_unread: str = ""
     #: Whether the taxonomy declares the genre Favorites at all.
     genre_declared: bool = True
+    #: Each genre Favorites playlist already there the additive half adds to,
+    #: by row id, whose gaps its commit closes (U1094). Not digested.
+    genre_into: tuple[str, ...] = ()
+    #: How many genre Favorites playlists the additive half makes. Not digested.
+    genre_made: int = 0
     #: The day the rows are dated by.
     when: str = ""
     digest: str = ""
@@ -174,18 +179,36 @@ class AddPlan:
         }
 
 
+@dataclass(frozen=True, slots=True)
+class GenrePrediction:
+    """What the additive half will write once the named rows are favourites."""
+
+    #: The named rows' adds, each into one folder's Favorites.
+    adds: tuple[GenreAdd, ...] = ()
+    #: How many other favourites it also adds.
+    others: int = 0
+    #: Why it could not be predicted, empty when it was.
+    unread: str = ""
+    #: Each Favorites playlist already there that takes an add, by row id.
+    into: tuple[str, ...] = ()
+    #: How many Favorites playlists it makes to take an add.
+    made: int = 0
+
+
 def predict_genre(
     cfg: config.Config, db: Any, declared: Any, favourites: Iterable[str], named: Iterable[str]
-) -> tuple[tuple[GenreAdd, ...], int, str]:
+) -> GenrePrediction:
     """The additive half's adds once ``named`` join ``favourites``: the named ones, the rest counted.
 
     A CLASS THE TAXONOMY DOES NOT DECLARE ADDS NOTHING, and an empty source
     cannot be planned until the placement fills it, which is said. ANY OTHER
     REFUSAL, A TREE ON THE BRIDGE AMONG THEM, IS THE VERB'S, before the gate.
+    Each Favorites playlist that takes an add is named, or counted when made
+    (U1094), so the rehearsal rule reads what its commit closes up.
     """
     sub = genre_favorites.favorites_class(declared)
     if sub is None:
-        return (), 0, ""
+        return GenrePrediction()
     registry = tree_registry.read(cfg)
     try:
         plan = genre_favorites.plan_refresh(cfg, db, declared, registry)
@@ -193,16 +216,24 @@ def predict_genre(
         if exc.cause.reason != genre_favorites.SOURCE_MISSING:
             raise
         # NOT THE REFUSAL'S SENTENCE: the source is empty until the placement fills it.
-        return (), 0, f"{sub.signal_playlist!r} holds no live track until this placement fills it"
+        return GenrePrediction(
+            unread=f"{sub.signal_playlist!r} holds no live track until this placement fills it"
+        )
     wanted = frozenset(named)
     after = frozenset(favourites) | wanted
     adds: list[GenreAdd] = []
     others = 0
+    into: list[str] = []
+    made = 0
     for folder in plan.folders:
         new = sorted((frozenset(folder.members) & after) - frozenset(folder.present))
         adds.extend(GenreAdd(one, folder.folder_display) for one in new if one in wanted)
         others += sum(1 for one in new if one not in wanted)
-    return tuple(adds), others, ""
+        if new and folder.playlist_id:
+            into.append(folder.playlist_id)
+        elif new:
+            made += 1
+    return GenrePrediction(tuple(adds), others, "", tuple(into), made)
 
 
 def plan(
@@ -255,16 +286,16 @@ def plan_dated(
         ),
     )
     planned = backfill.replan(db, gathered, source=source)
-    genre, others, unread = predict_genre(
-        cfg, db, declared, in_source, (one.content_id for one in hearts)
-    )
+    genre = predict_genre(cfg, db, declared, in_source, (one.content_id for one in hearts))
     shaped = AddPlan(
         placed=planned,
         asked=tuple(one.content_id for one in hearts),
-        genre=genre,
-        genre_others=others,
-        genre_unread=unread,
+        genre=genre.adds,
+        genre_others=genre.others,
+        genre_unread=genre.unread,
         genre_declared=genre_favorites.favorites_class(declared) is not None,
+        genre_into=genre.into,
+        genre_made=genre.made,
         when=when,
     )
     if shaped.writes and shaped.genre_runs:
@@ -370,12 +401,14 @@ def apply(
     declared: Any,
     placed_by: Any,
     analysis_roots: Iterable[Path | str],
+    adds_only: bool = False,
 ) -> Added:
     """Place the approved rows through the backfill's writer, then run the genre additive half.
 
     ``placed_by(approved_backfill)`` is the backfill write on a handle of its
     own. THE PLACEMENT'S READ BACK IS ASKED BEFORE THE GENRE HALF RUNS, so a
-    placement the database does not hold adds nothing more.
+    placement the database does not hold adds nothing more. ``adds_only``
+    marks the genre half's own handle, as ``placed_by`` marks its (U1094).
     """
     done = None
     if approved.placed.writes:
@@ -384,7 +417,7 @@ def apply(
     outcome = None
     if approved.genre_runs:
         outcome = genre_favorites.refresh_additive(
-            cfg, declared, analysis_roots=analysis_roots
+            cfg, declared, analysis_roots=analysis_roots, adds_only=adds_only
         )
     return Added(placed=done, genre=outcome)
 
@@ -402,6 +435,7 @@ __all__ = [
     "Added",
     "AddPlan",
     "GenreAdd",
+    "GenrePrediction",
     "INVALID",
     "NAMED",
     "ROW_UNKNOWN",

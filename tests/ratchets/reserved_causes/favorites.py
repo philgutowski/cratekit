@@ -10,12 +10,15 @@ KEBAB_LITERALS = {
         'favorites-row-unknown',
         'utf-8-sig',
     ],
-    # 2026-12-01, U989: favorites add's notes.
+    # 2026-12-01, U989: favorites add's notes. 2026-12-09, U1094: its rehearsal's note, and
+    # the refusal of a genre half the copy could not write when it names no cause.
     'favorites/add_cli.py': [
         'favorites-add-colour-held',
         'favorites-add-genre-skipped',
         'favorites-add-nothing',
+        'favorites-add-rehearsed',
         'favorites-added',
+        'internal-error',
     ],
     # 2026-11-22, U308: the literal left with the helper it moved to.
     'favorites/backfill.py': ['favorites-placement'],
@@ -86,6 +89,8 @@ NAMED_WITH_OWN = {
 LITERAL_HOLDERS = {
     # 2026-12-01, U989: favorites add's two refusals.
     'favorites/add.py': ['favorites-add-invalid', 'favorites-row-unknown'],
+    # 2026-12-09, U1094: a genre half the rehearsal's copy could not write, naming no cause.
+    'favorites/add_cli.py': ['internal-error'],
     # 2026-10-16, U153: the Pink literal moved to colour.py, leaving cli.py this.
     'favorites/cli.py': ['outbound-item-absent'],
     'favorites/colour.py': ['favorites-pink-colour-missing'],

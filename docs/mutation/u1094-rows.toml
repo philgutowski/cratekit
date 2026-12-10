@@ -1,0 +1,287 @@
+name = "u1094"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_placed_gaps_dropped"
+description = "gaps_of: the placement's gaps are not read"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''    placed = land_native.owned_gaps(db, planned.placed) if planned.placed.writes else ()
+'''
+new = '''    placed = ()
+'''
+
+[[rows]]
+id = "C2_genre_gaps_dropped"
+description = "gaps_of: the genre half's gaps are not read"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''    genre = numbers.held_moves(db, planned.genre_into) if planned.genre_runs else ()
+'''
+new = '''    genre = ()
+'''
+
+[[rows]]
+id = "C3_placement_unclassified"
+description = "classify: the placement's Pink, months and gaps are not counted"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        land_native.classify_owned(planned.placed, placed_gaps)
+        if planned.placed.writes
+'''
+new = '''        land_native.classify_owned(planned.placed, placed_gaps)
+        if False
+'''
+
+[[rows]]
+id = "C4_genre_gap_changes"
+description = "classify: the genre half's gaps are not counted as changes"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        changed.extend(land_native.gap_changes(genre_gaps))
+'''
+new = ''''''
+
+[[rows]]
+id = "C5_genre_unread_add"
+description = "classify: a genre half that cannot be predicted is not a change"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        if planned.genre_unread:
+            changed.append('''
+new = '''        if False:
+            changed.append('''
+
+[[rows]]
+id = "C6_genre_made_dropped"
+description = "classify: a genre Favorites made is not counted an add"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        adds += len(planned.genre) + planned.genre_others + planned.genre_made
+'''
+new = '''        adds += len(planned.genre) + planned.genre_others
+'''
+
+[[rows]]
+id = "C7_digest_without_gaps"
+description = "rehearsal_digest: the gaps are not keyed, so a gap made after a rehearsal reads equal"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''    if not moved:
+        return planned.digest
+'''
+new = '''    return planned.digest
+'''
+
+[[rows]]
+id = "G1_admit_dropped"
+description = "favorites_add: an apply the rule requires a rehearsal for is let through"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        rehearsal_verbs.assert_may_apply(VERB, APPROVE_GATE, found, needed, actor=actor)
+'''
+new = '''        del found, needed, actor
+'''
+
+[[rows]]
+id = "G2_facts_unshown"
+description = "favorites_add: the gate shows no rehearsal facts"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        shown=lambda planned: {**add.facts(planned), **rehearsal_verbs.facts(*judged(planned))},
+'''
+new = '''        shown=lambda planned: add.facts(planned),
+'''
+
+[[rows]]
+id = "G3_placement_unmarked"
+description = "favorites_add: the placement's handle is never marked adds only"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''            placed_by=lambda approved: placed_by(cfg, approved, source=source, adds_only=marked),
+'''
+new = '''            placed_by=lambda approved: placed_by(cfg, approved, source=source, adds_only=False),
+'''
+
+[[rows]]
+id = "G4_genre_unmarked"
+description = "favorites_add: the genre half's handle is never marked adds only"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''            adds_only=marked,
+        )
+'''
+new = '''            adds_only=False,
+        )
+'''
+
+[[rows]]
+id = "G5_marked_always"
+description = "favorites_add: every plan is written marked adds only, changes included"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        marked = needed.classified.adds_only
+'''
+new = '''        marked = True
+'''
+
+[[rows]]
+id = "G6_prove_dropped"
+description = "favorites_add: an apply over an equal rehearsal proves nothing"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        if done.genre is None or not done.genre.skipped:
+            rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
+'''
+new = '''        if False:
+            rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
+'''
+
+[[rows]]
+id = "G7_prove_over_skip"
+description = "favorites_add: a genre half that skipped still proves the verb"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        if done.genre is None or not done.genre.skipped:
+'''
+new = '''        if True:
+'''
+
+[[rows]]
+id = "R1_if_required_ignored"
+description = "--if-required: a plan the rule requires none for is rehearsed anyway"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''    if getattr(ctx.args, "if_required", False) and not needed.required:
+        said'''
+new = '''    if False:
+        said'''
+
+[[rows]]
+id = "R2_genre_unrehearsed"
+description = "rehearse: the genre half is not written on the copy"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        if planned.genre_runs:
+            outcome = genre_favorites.additive_on('''
+new = '''        if False:
+            outcome = genre_favorites.additive_on('''
+
+[[rows]]
+id = "R3_skip_accepted"
+description = "rehearse: a genre half the copy could not write passes as rehearsed"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''            if outcome.skipped:
+                # A GENRE'''
+new = '''            if False:
+                # A GENRE'''
+
+[[rows]]
+id = "R4_ack_dropped"
+description = "rehearse path: no acknowledgment is asked before the plan and the copy"
+file = "src/cratekit/favorites/add_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        # BEFORE THE PLAN IS BUILT (R-733), as the apply asks it.
+        session.assert_backup_acknowledged(cfg)
+'''
+new = '''        # BEFORE THE PLAN IS BUILT (R-733), as the apply asks it.
+'''
+
+[[rows]]
+id = "P1_into_unnamed"
+description = "predict_genre: a Favorites playlist already there taking an add is not named"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        if new and folder.playlist_id:
+            into.append(folder.playlist_id)
+'''
+new = '''        if new and folder.playlist_id:
+            pass
+'''
+
+[[rows]]
+id = "P2_made_uncounted"
+description = "predict_genre: a Favorites playlist made is not counted"
+file = "src/cratekit/favorites/add.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        elif new:
+            made += 1
+'''
+new = '''        elif new:
+            pass
+'''
+
+[[rows]]
+id = "S1_admit_unwired"
+description = "spine.run: the admit hook is never called"
+file = "src/cratekit/favorites/spine.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''    if admit is not None:
+        admit(plan, approving_actor(ctx, spec))
+'''
+new = ''''''
+
+[[rows]]
+id = "S2_handle_unmarked"
+description = "spine.handles: the written handle ignores adds_only"
+file = "src/cratekit/favorites/spine.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''        with handle(cfg, write=True) as db, rb_writer.adds_only(db, adds_only):
+'''
+new = '''        with handle(cfg, write=True) as db, rb_writer.adds_only(db, False):
+'''
+
+[[rows]]
+id = "F1_refresh_unmarked"
+description = "refresh_additive: its own handle ignores adds_only"
+file = "src/cratekit/write/genre_favorites.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py", "tests/test_genre_favorites.py", "tests/test_swipe_apply.py"]
+old = '''        with rb_writer.adds_only(db, adds_only):
+            return additive_on('''
+new = '''        with rb_writer.adds_only(db, False):
+            return additive_on('''
+
+[[rows]]
+id = "T1_twins_prove_before_read_back"
+description = "sync twins: proven before the read back (fixed sample, the class one file over)"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py"]
+old = '''    twins.assert_read_back(plan, done)
+    rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
+'''
+new = '''    rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
+'''
+
+[[rows]]
+id = "V1_refusal_sample"
+description = "rehearsal_verbs: an apply the rule requires a rehearsal for is let through (fixed sample of U1093's guard)"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_favorites_add_rehearsal.py", "tests/test_favorites_add.py"]
+old = '''    if needed.required and found["verdict"] != VERDICT_EQUAL:'''
+new = '''    if False:'''

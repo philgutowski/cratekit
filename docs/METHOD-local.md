@@ -54,8 +54,8 @@ proven by an equal rehearsal of today's code) is answered as `session` with no
 copy, recorded in the sitting record as skipped with its reason. A
 `rehearsal-required` refusal names why: rehearse with the verb's own
 `--rehearse`, then answer the gate again. `sync twins` and the pass's owned
-hearts alone read the same lines (U1093). A verb not yet on the rule is
-rehearsed every time, as CLAUDE.md says.
+hearts alone read the same lines (U1093), and `favorites add` (U1094). A verb
+not yet on the rule is rehearsed every time, as CLAUDE.md says.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
 `crate swipe serve` runs `crate swipe apply --unattended` after each batch a

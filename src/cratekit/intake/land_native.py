@@ -1230,6 +1230,8 @@ def _place_owned(
             done = backfill.apply(
                 cfg, db, approved, source=source, analysis_roots=analysis_store.watch_roots(cfg)
             )
+        # PROVEN ONLY BY A WRITE THAT READ BACK (U1094).
+        backfill.assert_read_back(done)
         rehearsal_verbs.prove(OWNED_VERB, ctx.run.run_id, found, needed)
         return done
 
