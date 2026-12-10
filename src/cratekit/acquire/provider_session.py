@@ -290,10 +290,10 @@ def _login(name: str, gate: provider_gate.Gate) -> tuple[Any, dict]:
                 remedy=Remedy.REAUTHENTICATE_PROVIDER,
             )
         refreshed = dict(stored)
-        for field in SESSION_FIELDS:
-            value = getattr(client, field, None)
+        for session_field in SESSION_FIELDS:
+            value = getattr(client, session_field, None)
             if value is not None:
-                refreshed[field] = _epoch(value)
+                refreshed[session_field] = _epoch(value)
         # Only a changed session is written, so a file that cannot be written is
         # never reported over a session with nothing to store.
         if _canonical(refreshed) != _canonical(stored):

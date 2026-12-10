@@ -1206,7 +1206,7 @@ def _rehearse_in(
     payload_of: Callable[[native.NativePlan], dict], archived, declared,
 ) -> tuple[dict[str, Any], dict, list[str]]:
     """Plan live, plan at the area, compare, apply at the area, read back. Answers the facts."""
-    db = rb_writer.open_db(area.database, require_closed=True, cfg=area.cfg)
+    db = rehearsal.open_copy(area)
     try:
         rows = planner(cfg, planned)(db)
         target = _folder(rows)

@@ -733,7 +733,7 @@ def _rehearse_in(
     mirror: bool = True,
 ) -> dict[str, Any]:
     """Plan on the area's copy, compare, remove there with the state redirected, check the copy."""
-    db = rb_writer.open_db(area.database, require_closed=True, cfg=area.cfg)
+    db = rehearsal.open_copy(area)
     try:
         # THE LIVE CONFIGURATION PLANS, so the two plans differ only in the database.
         there = plan_apply(
