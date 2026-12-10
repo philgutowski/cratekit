@@ -787,6 +787,42 @@ def test_the_confinement_refuses_what_no_twin_explains(changes):
     assert twins.addition_violations(BEFORE, _after(**changes), **PLANNED)
 
 
+def test_the_confinement_refuses_a_playlist_row_that_disappeared():
+    """A twin removes nothing, so a playlist row gone from the reading after is named."""
+    after = _after()
+    del after.playlists["10"]
+    assert twins.addition_violations(BEFORE, after, **PLANNED) == [
+        "the djmdPlaylist row '10' disappeared"
+    ]
+
+
+def test_the_confinement_refuses_an_existing_membership_that_changed():
+    """A twin changes no membership it did not make, its removal marker included."""
+    before = _tables(BEFORE.playlists, {"m0": ("m0", "10", "2", 0)})
+    after = _after(memberships={"m0": ("m0", "10", "2", 1)})
+    assert twins.addition_violations(before, after, **PLANNED) == [
+        "the djmdSongPlaylist row 'm0' changed, and a twin changes no membership it did not make"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("content", "named"),
+    [
+        ({"1": "changed", "2": "b"}, "1 djmdContent row(s) changed, added or gone, and a twin touches no track: 1"),
+        ({"1": "a", "2": "b", "3": "c"}, "1 djmdContent row(s) changed, added or gone, and a twin touches no track: 3"),
+        ({"2": "b"}, "1 djmdContent row(s) changed, added or gone, and a twin touches no track: 1"),
+        (
+            {str(key): "new" for key in range(2, 14)},
+            "13 djmdContent row(s) changed, added or gone, and a twin touches no track: "
+            "1, 2, 3, 4, 5, 6, 7, 8, 9, 10",
+        ),
+    ],
+)
+def test_the_confinement_names_each_track_row_changed_added_or_gone(content, named):
+    """U1104: the track rows a refusal reads, changed, added or gone, by their keys."""
+    assert twins.addition_violations(BEFORE, _after(content=content), **PLANNED) == [named]
+
+
 def test_the_pair_store_reads_a_pair_written_before_u149_as_no_twin(cfg):
     store = pairs.PairStore(cfg)
     store.mark("a", "1", name="x")
@@ -905,9 +941,12 @@ def test_if_required_on_an_adds_only_plan_copies_nothing_and_says_skipped(world,
     )
 
 
-#: What the backstop tests rewrite row 1's colour to: a column the whitelist
-#: admits, so the adds only check is what refuses it (U1098).
+#: What the refusal tests rewrite row 1's colour to: a column the whitelist
+#: admits, so past the twins' own check the adds only backstop refuses it (U1098).
 REWRITTEN_COLOUR = "4"
+
+#: The twins' own check names the track row it found changed (U1104).
+ROW_ONE_CHANGED = "1 djmdContent row(s) changed, added or gone, and a twin touches no track: 1"
 
 
 def _rewrite_row_one(monkeypatch, column: str, value: str) -> None:
@@ -921,6 +960,17 @@ def _rewrite_row_one(monkeypatch, column: str, value: str) -> None:
     monkeypatch.setattr(twins, "write", rewriting)
 
 
+def _rewrite_row_one_past_the_check(monkeypatch, column: str, value: str) -> None:
+    """The same rewrite made after the twins' own SQL check passed, so the guarded commit decides."""
+    real = twins.assert_confined
+
+    def rewriting(db, before, **kwargs):
+        real(db, before, **kwargs)
+        setattr(db.get_content(ID="1"), column, value)
+
+    monkeypatch.setattr(twins, "assert_confined", rewriting)
+
+
 def _rehearsed_and_refused(monkeypatch, world) -> dict:
     from cratekit.intake import rehearsal_rule
 
@@ -928,13 +978,64 @@ def _rehearsed_and_refused(monkeypatch, world) -> dict:
     _phil(world)
     refused = failed(drive([*VERB, "--rehearse"]))
     assert "rehearsal area is kept" in refused["cause"]["message"]
+    assert world.folder() == []
     return refused
+
+
+def _refused_by_the_twins_check(refused: dict) -> None:
+    assert refused["cause"]["reason"] == "whitelist-violation"
+    assert "read from SQL before the commit" in refused["cause"]["message"]
+    assert ROW_ONE_CHANGED in refused["cause"]["message"]
+
+
+@pytest.mark.parametrize(
+    ("column", "value"), [("ColorID", REWRITTEN_COLOUR), ("Commnt", "rewritten")]
+)
+def test_a_row_rewritten_before_an_adds_only_backfill_is_refused_by_the_twins_check_first(
+    world, cfg, monkeypatch, column, value
+):
+    """U1104: an admitted and an unadmitted column alike, on every SQLAlchemy version."""
+    _rewrite_row_one(monkeypatch, column, value)
+    _phil(world)
+    _refused_by_the_twins_check(failed(backfill()))
+    assert world.folder() == [] and pairs.PairStore(cfg).all() == {}
+    assert world.sql(f"SELECT {column} FROM djmdContent WHERE ID = '1'") != [(value,)]
+
+
+@pytest.mark.parametrize(
+    ("column", "value"), [("ColorID", REWRITTEN_COLOUR), ("Commnt", "rewritten")]
+)
+def test_a_row_rewritten_before_the_rehearsal_s_write_is_refused_by_the_twins_check_first(
+    world, cfg, monkeypatch, column, value
+):
+    _rewrite_row_one(monkeypatch, column, value)
+    _refused_by_the_twins_check(_rehearsed_and_refused(monkeypatch, world))
+
+
+def test_a_flush_before_the_twins_check_reads_leaves_it_the_rewrite(world, cfg, monkeypatch):
+    """U1104: SQLAlchemy 2.1 flushes in ``recheck``'s textual read and 2.0 does not.
+
+    A flush there, forced here on every version, put the rewrite into the
+    reading before, so the twins' check saw no change on 2.1 and only the
+    backstop refused. The reading before is taken first, without the flush.
+    """
+    real = twins.recheck
+
+    def flushing(db, made):
+        db.session.flush()
+        return real(db, made)
+
+    monkeypatch.setattr(twins, "recheck", flushing)
+    _rewrite_row_one(monkeypatch, "ColorID", REWRITTEN_COLOUR)
+    _phil(world)
+    _refused_by_the_twins_check(failed(backfill()))
+    assert world.sql("SELECT ColorID FROM djmdContent WHERE ID = '1'") != [(REWRITTEN_COLOUR,)]
 
 
 def test_an_adds_only_backfill_whose_commit_rewrites_a_row_is_refused_and_rolled_back(
     world, cfg, monkeypatch
 ):
-    _rewrite_row_one(monkeypatch, "ColorID", REWRITTEN_COLOUR)
+    _rewrite_row_one_past_the_check(monkeypatch, "ColorID", REWRITTEN_COLOUR)
     _phil(world)
     refused = failed(backfill())
     assert refused["cause"]["reason"] == "adds-only-violated"
@@ -943,7 +1044,7 @@ def test_an_adds_only_backfill_whose_commit_rewrites_a_row_is_refused_and_rolled
 
 
 def test_the_rehearsal_s_copy_is_marked_adds_only_as_the_live_handle_is(world, cfg, monkeypatch):
-    _rewrite_row_one(monkeypatch, "ColorID", REWRITTEN_COLOUR)
+    _rewrite_row_one_past_the_check(monkeypatch, "ColorID", REWRITTEN_COLOUR)
     refused = _rehearsed_and_refused(monkeypatch, world)
     assert refused["cause"]["reason"] == "adds-only-violated"
 
@@ -951,12 +1052,12 @@ def test_the_rehearsal_s_copy_is_marked_adds_only_as_the_live_handle_is(world, c
 def test_a_rewritten_comment_on_an_adds_only_backfill_is_a_whitelist_breach_first(
     world, cfg, monkeypatch
 ):
-    """U1098: no policy admits the comment, so the whitelist names it, on every platform.
+    """U1098: no policy admits the comment, so the guarded commit's whitelist names it.
 
-    The capture's integrity check opens a second handle after the rewrite was
-    flushed; on Linux its open emptied the buffer and only the backstop saw it.
+    Past the twins' own check, so the order inside the guarded commit is what
+    is read: the whitelist, then the adds only backstop.
     """
-    _rewrite_row_one(monkeypatch, "Commnt", "rewritten")
+    _rewrite_row_one_past_the_check(monkeypatch, "Commnt", "rewritten")
     _phil(world)
     refused = failed(backfill())
     assert refused["cause"]["reason"] == "whitelist-violation"
@@ -968,13 +1069,17 @@ def test_a_rewritten_comment_on_an_adds_only_backfill_is_a_whitelist_breach_firs
 def test_a_rewritten_comment_on_the_rehearsal_s_copy_is_a_whitelist_breach_first(
     world, cfg, monkeypatch
 ):
-    _rewrite_row_one(monkeypatch, "Commnt", "rewritten")
+    _rewrite_row_one_past_the_check(monkeypatch, "Commnt", "rewritten")
     refused = _rehearsed_and_refused(monkeypatch, world)
     assert refused["cause"]["reason"] == "whitelist-violation"
 
 
+@pytest.mark.parametrize(
+    ("rewrite", "reason"),
+    [(_rewrite_row_one, "whitelist-violation"), (_rewrite_row_one_past_the_check, "adds-only-violated")],
+)
 def test_the_backstop_reads_the_same_through_a_linked_temporary_folder(
-    world, cfg, monkeypatch, tmp_path
+    world, cfg, monkeypatch, tmp_path, rewrite, reason
 ):
     """U1098: the Mac's temporary folder is reached through a link, so the cloud runs one too."""
     import tempfile
@@ -984,9 +1089,9 @@ def test_the_backstop_reads_the_same_through_a_linked_temporary_folder(
     linked = tmp_path / "linked-temporary"
     linked.symlink_to(real, target_is_directory=True)
     monkeypatch.setattr(tempfile, "tempdir", str(linked))
-    _rewrite_row_one(monkeypatch, "ColorID", REWRITTEN_COLOUR)
+    rewrite(monkeypatch, "ColorID", REWRITTEN_COLOUR)
     refused = _rehearsed_and_refused(monkeypatch, world)
-    assert refused["cause"]["reason"] == "adds-only-violated"
+    assert refused["cause"]["reason"] == reason
 
 
 @pytest.mark.rehearsal_unproven

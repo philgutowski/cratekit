@@ -272,5 +272,6 @@ LITERAL_HOLDERS = {
 
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'sync/removed.py',  # 2026-11-21, U288: the read back names its first twenty differences.
+    'sync/twins.py',  # 2026-12-10, U1104: the twins refusal names its first ten track rows.
     'sync/unavailable.py',  # 2026-11-21, U320: a playlist retires a day after its first not found.
 })

@@ -14,7 +14,7 @@ applies_when:
   - "A test commits its setup through the raw session rather than the binding"
   - "A test proves a backstop by writing a column the check before it already refuses"
 symptoms:
-  - "A test asserting adds-only-violated reads whitelist-violation on the Mac only"
+  - "A test asserting adds-only-violated reads whitelist-violation on the Mac only (since U1104, compare the SQLAlchemy versions first)"
   - "The whitelist sees no modification for a column no policy admits, once the session autoflushed"
   - "A guarded commit refuses a soft delete a test's setup committed earlier"
 related_components:
@@ -53,6 +53,15 @@ policy, so the Mac's `whitelist-violation` was the correct answer: the test's
 expectation was wrong on every platform, and Linux's pass was the blindness.
 Why the Mac kept the entry was not reproduced here; the fix makes the two
 read the same whichever it was.
+
+**Corrected by U1104.** The Mac's `whitelist-violation`, before this fix and
+after it, came from the twins' own SQL check, not the guarded commit's
+whitelist: U1104 drove the commit before this unit, `0dbe7d220`, under
+SQLAlchemy 2.0 (the Mac's) and read that check's message, and under 2.1 (the
+container's) `adds-only-violated`. So the platform difference was the
+SQLAlchemy version, not the buffer. The buffer blindness this entry fixes was
+real, but it reached the twins tests on 2.1, on Linux, alone. See
+`docs/solutions/integration-issues/sqlalchemy-2-1-flushes-on-a-textual-read-so-a-reading-before-holds-pending-work.md`.
 
 ## The fix
 

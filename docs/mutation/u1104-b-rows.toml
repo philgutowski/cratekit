@@ -1,0 +1,20 @@
+name = "u1104-b"
+pass_kind = "light"
+
+[[rows]]
+id = "S2_vanished_playlist_unseen"
+description = "addition_violations: never report a playlist row that disappeared"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''    for key in sorted(set(before.playlists) - set(after.playlists)):'''
+new = '''    for key in sorted(set()):'''
+
+[[rows]]
+id = "S3_changed_membership_unseen"
+description = "addition_violations: never report an existing membership row that changed"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''        if before.memberships[key] != after.memberships[key]:'''
+new = '''        if False:'''
