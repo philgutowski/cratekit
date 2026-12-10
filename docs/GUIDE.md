@@ -3758,12 +3758,17 @@ crate restore list
 crate restore run [SESSION_ID] --dry-run
 crate restore run --from-backup --target /path/to/empty/dir
 crate restore bare-metal --target /path/to/replacement --accept-replacement --dry-run
+crate restore prune
 ```
 
 **Backup** mirrors the library to the rclone remote, archives changed files
 by date and snapshots the database. `[backup]`'s `dest`, `archive_root` and
 `db_dest_root` are each an rclone `remote:path`. The database part refuses
 while rekordbox or its agent runs, so doctor reports the two ages apart.
+The mirror leaves out volume clutter, the database files (the snapshot
+carries them), and the library's rehearsal areas, the scratch each rehearsal
+on a copy leaves in the library's state folder, which is nobody's state and
+is never restored; each is left out only when it sits under the library root.
 
 A run is one of three kinds, and its report says which, what changed, how
 long it took and when the next full check is due:
@@ -3889,6 +3894,25 @@ needs `--discard SESSION_ID` for each.
   mirror carried that record, which it does from the second backup sent to
   it; a library recovered after only one, refused again, backs up to empty
   folders instead.
+
+**The snapshots each write leaves.** Every guarded write first copies the
+database into the library's snapshot store (about 280 MB at 11,000 tracks),
+the undo `restore run` spends. The store keeps the newest five and every one
+under thirty days old, and deletes the rest; a snapshot a session still open
+names is always kept. A write that ends cleanly prunes the store after it,
+but only among snapshots made from 2026-12-11 on, and never after a write
+that failed, was refused or was abandoned; a prune that cannot run (a session
+still open, a restore not seen to finish, a store it cannot read) keeps every
+snapshot and never fails the write. Snapshots made before then are deleted only by `crate restore prune`,
+which lists every snapshot the rule would delete with its size and asks
+`restore.prune.confirm`; `prune` deletes exactly what it listed, `abort`
+deletes nothing, and it refuses while a write session is open or a restore
+has not been seen to finish (`restore-reconciliation-outstanding`, before it
+asks). Doctor's
+`restore.snapshots` line counts the store and its size, and names
+`crate restore prune` while it holds snapshots the rule would delete. A
+pruned snapshot leaves the backup mirror at the next backup, which moves it
+into that day's dated archive, aged out with the rest of the archive.
 
 ### When rekordbox updates itself
 

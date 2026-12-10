@@ -218,6 +218,7 @@ KEBAB_LITERALS = {
         'restore-discards-committed-work',
         'restore-flag-needs-pull',
         'restore-not-confirmed',
+        'restore-prune-session-open',  # 2026-12-10, U1101
         'restore-reconciliation-outstanding',
         'restore-record-unusable',
         'restore-staging-occupied',
