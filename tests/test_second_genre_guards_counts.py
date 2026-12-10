@@ -65,7 +65,7 @@ def test_a_landed_two_genre_track_files_as_its_first_folder_predicts(monkeypatch
     monkeypatch.setattr(apply_cli, "current_plan", lambda *_args, **_kwargs: plan)
     written: list[tuple[str, ...]] = []
 
-    def file_plan(_cfg, filed, _declared, *, actor, refuse_unplaced):
+    def file_plan(_cfg, filed, _declared, *, actor, refuse_unplaced, adds_only=False):
         ids = tuple(entry.entry_id for entry in filed.applicable())
         written.append(ids)
         report = SimpleNamespace(failed=(), applied=ids, already_applied=())
