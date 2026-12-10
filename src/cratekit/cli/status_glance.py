@@ -125,6 +125,12 @@ def backup(cfg: config.Config, now: datetime) -> dict[str, Any]:
                 int(answer.age.total_seconds()) if answer.age is not None else None
             ),
             "completed_at": _iso(answer.completed_at),
+            # U1102: the last run's whole seconds, files sent and bytes sent,
+            # each null where the fact recorded none.
+            "last_run": {
+                name: None if value is None else int(value)
+                for name, value in backup_facts.figures(answer.summary).items()
+            },
         }
         for answer in ages
     }

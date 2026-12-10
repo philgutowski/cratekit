@@ -14,6 +14,7 @@ KEBAB_LITERALS = {
         'backup-transfer-failed',
         'internal-error',
     ],
+    'backup/prune_cli.py': ['backup-prune-unremoved', 'internal-error'],  # 2026-12-10, U1102
 }
 
 LITERAL_HOLDERS = {
@@ -24,4 +25,5 @@ LITERAL_HOLDERS = {
         'backup-transfer-failed',
         'internal-error',
     ],
+    'backup/prune_cli.py': ['internal-error'],  # 2026-12-10, U1102
 }

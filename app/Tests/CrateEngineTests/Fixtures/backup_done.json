@@ -47,7 +47,12 @@
                     "/fixture/library/db/master.db",
                     "remote:database-snapshots/2026-01-01T000000Z/db/",
                     "--transfers",
-                    "4"
+                    "4",
+                    "--use-json-log",
+                    "--stats",
+                    "1h",
+                    "--stats-log-level",
+                    "NOTICE"
                   ],
                   "label": "snapshot-database",
                   "returncode": 0
@@ -59,6 +64,18 @@
                     "remote:database-snapshots/2026-01-01T000000Z/library-volume.f1e2-d3c4"
                   ],
                   "label": "snapshot-identity",
+                  "returncode": 0
+                },
+                {
+                  "argv": [
+                    "/fixture/fake-rclone",
+                    "lsf",
+                    "remote:database-snapshots/",
+                    "-R",
+                    "--max-depth",
+                    "2"
+                  ],
+                  "label": "list-snapshot-rotation",
                   "returncode": 0
                 }
               ],

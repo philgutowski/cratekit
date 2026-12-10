@@ -338,7 +338,9 @@ public enum StatusMenu {
             guard let seconds = portion.ageSeconds else {
                 return MenuLine(.item, "\(name): known, with no age")
             }
-            return MenuLine(.item, "\(name): \(days(seconds)) old")
+            // U1102: how long the last run took and what it sent, when known.
+            let figures = portion.lastRun?.said ?? ""
+            return MenuLine(.item, "\(name): \(days(seconds)) old" + (figures.isEmpty ? "" : "; \(figures)"))
         case .neverRecorded:
             return MenuLine(.item, "\(name): never recorded")
         case .recordedInTheFuture:

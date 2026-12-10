@@ -11,6 +11,11 @@ public enum BackupCall {
     /// No timeout: a backup runs as long as its transfers do.
     public static let queue = VerbCall(["backup", "run"], timeout: .infinity)
 
+    /// One portion alone (U1102), the backup the app starts on its own.
+    public static func queue(only portion: BackupPortionName) -> VerbCall {
+        VerbCall(["backup", "run", "--only", portion.rawValue], timeout: .infinity)
+    }
+
     /// The command the queue's envelope names for a job it left queued.
     public static func drive(job: String) -> VerbCall {
         VerbCall(["backup", "run", "--job", job], timeout: .infinity)
@@ -75,12 +80,19 @@ public enum BackupAvailability: Equatable, Sendable {
     public static let backingUp = "Backing up..."
     /// What Sync, the review and the apply say while a backup holds them.
     public static let held = "A backup is running"
+    /// What a backup says while the swipe apply holds it.
+    public static let applyHeld = "Waiting for the swipe apply to finish"
 
     public static func of(_ state: StatusState, holds: BackupHolds = BackupHolds()) -> BackupAvailability {
         // A backup running, whoever started it, reads as one.
         if holds.backingUp { return .unavailable(backingUp) }
         guard let reading = state.current else { return .unavailable("Waiting for status") }
-        let glance = reading.glance
+        return of(glance: reading.glance, holds: holds)
+    }
+
+    /// The same rule over one glance, which the app's own backups read (U1102).
+    public static func of(glance: Glance, holds: BackupHolds) -> BackupAvailability {
+        if holds.backingUp { return .unavailable(backingUp) }
         switch glance.jobsRunning {
         case .unreadable:
             return .unavailable("Waiting for status")
@@ -92,7 +104,7 @@ public enum BackupAvailability: Equatable, Sendable {
             break
         }
         if holds.syncRunning { return .unavailable("Waiting for the sync pass to finish") }
-        if holds.applying { return .unavailable("Waiting for the swipe apply to finish") }
+        if holds.applying { return .unavailable(applyHeld) }
         if holds.reviewing { return .unavailable("Waiting for the swipe review to finish") }
         switch glance.rekordbox {
         case .value(.closed): return .available
@@ -172,8 +184,9 @@ public enum BackupEnding: Equatable, Sendable {
         }
     }
 
-    /// The ending of `crate backup run --job`.
-    public init(driven result: VerbResult) {
+    /// The ending of `crate backup run --job`, over the portions it was asked
+    /// for (U1102), both when none is named.
+    public init(driven result: VerbResult, portions: [BackupPortionName] = []) {
         if let problem = unread(result, "backup run") {
             self = .failed(problem)
             return
@@ -193,11 +206,14 @@ public enum BackupEnding: Equatable, Sendable {
                     + " which this app does not read as a backup made" + StatusFailure.said(stderr))
             return
         }
-        let ages = (envelope.data["ages"]?.arrayValue ?? []).map(Self.portion)
-        // Both portions read back fresh, or it is not said as done.
-        guard ages.count == 2, ages.allSatisfy({ $0.fresh }) else {
+        let asked = Set((portions.isEmpty ? BackupPortionName.allCases : portions).map(\.rawValue))
+        let ages = (envelope.data["ages"]?.arrayValue ?? [])
+            .filter { asked.contains($0["portion"]?.stringValue ?? "") }
+            .map(Self.portion)
+        // Every portion asked for read back fresh, or it is not said as done.
+        guard ages.count == asked.count, ages.allSatisfy({ $0.fresh }) else {
             self = .failed(
-                "the backup job ended but the ages it read back are not both under five days: "
+                "the backup job ended but the ages it read back are not all under five days: "
                     + ages.map { $0.line }.joined(separator: "; "))
             return
         }
@@ -265,6 +281,7 @@ public final class BackupController: @unchecked Sendable {
     private let changed: @Sendable (BackupPhase) -> Void
     private var current = BackupPhase.idle
     private var started = 0
+    private var running: [BackupPortionName] = []
 
     public init(run: @escaping Run, changed: @escaping @Sendable (BackupPhase) -> Void = { _ in }) {
         self.run = run
@@ -283,6 +300,14 @@ public final class BackupController: @unchecked Sendable {
         return current
     }
 
+    /// The portions the backup running now was asked for, empty for both
+    /// (Back up now) or when none runs (U1102).
+    public var portions: [BackupPortionName] {
+        lock.lock()
+        defer { lock.unlock() }
+        return running
+    }
+
     /// How many backups this controller has started.
     public var backupsStarted: Int {
         lock.lock()
@@ -292,8 +317,14 @@ public final class BackupController: @unchecked Sendable {
 
     /// Start a backup when `availability` allows one and none is running.
     /// Returns the task that ends with its ending, or nil when nothing started.
+    /// `portions` runs each named portion as a job of its own, in order, every
+    /// one whatever the one before came to, and ends on the first that did not
+    /// end backed up (U1102, review round one); none named is Back up now,
+    /// both portions in one job.
     @discardableResult
-    public func start(_ availability: BackupAvailability) -> Task<BackupEnding, Never>? {
+    public func start(
+        _ availability: BackupAvailability, portions: [BackupPortionName] = []
+    ) -> Task<BackupEnding, Never>? {
         guard availability == .available else { return nil }
         lock.lock()
         // ONE AT A TIME: a second click while one runs starts nothing.
@@ -302,24 +333,42 @@ public final class BackupController: @unchecked Sendable {
             return nil
         }
         current = .running
+        running = portions
         started += 1
         lock.unlock()
         changed(.running)
         return Task {
-            let ending: BackupEnding
-            switch BackupEnding.afterQueue(await self.run(BackupCall.queue) { _ in }) {
-            case .drive(let job):
-                ending = BackupEnding(driven: await self.run(BackupCall.drive(job: job)) { _ in })
-            case .end(let said):
-                ending = said
+            guard !portions.isEmpty else {
+                return self.finish(await self.backUp(BackupCall.queue, portions: []))
             }
-            return self.finish(ending)
+            var lines: [String] = []
+            var first: BackupEnding?
+            for portion in portions {
+                let ending = await self.backUp(BackupCall.queue(only: portion), portions: [portion])
+                if case .backedUp(let said) = ending {
+                    lines += said
+                } else if first == nil {
+                    first = ending
+                }
+            }
+            return self.finish(first ?? .backedUp(lines))
+        }
+    }
+
+    /// Queue one backup and drive the job the queue names.
+    private func backUp(_ queue: VerbCall, portions: [BackupPortionName]) async -> BackupEnding {
+        switch BackupEnding.afterQueue(await run(queue) { _ in }) {
+        case .drive(let job):
+            return BackupEnding(driven: await run(BackupCall.drive(job: job)) { _ in }, portions: portions)
+        case .end(let said):
+            return said
         }
     }
 
     private func finish(_ ending: BackupEnding) -> BackupEnding {
         lock.lock()
         current = .ended(ending)
+        running = []
         lock.unlock()
         changed(.ended(ending))
         return ending

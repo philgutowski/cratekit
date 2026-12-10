@@ -248,6 +248,23 @@ MODULE_VERBS: tuple[Entry, ...] = (
         # docstring: it only adds a mirror and an archive. So no ``--run``.
     ),
     Entry(
+        name="backup.prune",
+        summary="delete the dated database snapshots on the remote the retention rule no longer keeps, at a gate",
+        module="cratekit.backup.prune_cli", builder="build", handler_key="backup.prune",
+        feature_rows=(31,), module_id="backup", emits=frozenset({"plan"}),
+        output_schema="plan/1", writes=frozenset({"remote"}), destructive=True,
+        doctor_checks=("binary.rclone",),
+        gates=(
+            GateSpec(
+                name="backup.prune.confirm", options=("prune", "abort"),
+                prompt="Delete these dated database snapshots, keeping the newest five and the last thirty days?",
+                explicit=True, digest_source="plan",
+            ),
+        ),
+        # U1102: the remote's backlog of dated snapshots, which the rotation
+        # after a database backup leaves alone below its floor.
+    ),
+    Entry(
         name="skills.install", summary="install the operator skills that ship with the package",
         module="cratekit.skills.cli", builder="build", handler_key="skills.install",
         feature_rows=(33,), module_id="skills", emits=frozenset({"diagnostic"}),

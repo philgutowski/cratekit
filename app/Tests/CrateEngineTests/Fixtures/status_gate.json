@@ -45,11 +45,21 @@
           "database": {
             "age_seconds": 172800,
             "completed_at": "2025-12-30T12:00:00+00:00",
+            "last_run": {
+              "seconds": null,
+              "sent": null,
+              "sent_bytes": null
+            },
             "state": "known"
           },
           "files": {
             "age_seconds": 86400,
             "completed_at": "2025-12-31T12:00:00+00:00",
+            "last_run": {
+              "seconds": null,
+              "sent": null,
+              "sent_bytes": null
+            },
             "state": "known"
           }
         },

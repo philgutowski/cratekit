@@ -147,6 +147,7 @@ struct DetailView: View {
                 Text(SyncWords.explainer).foregroundStyle(.secondary)
             }
             ScheduleControls(model: schedule)
+            BackupScheduleControls()
         case .older:
             ForEach(summary.older, id: \.runId) { older in
                 HStack {
