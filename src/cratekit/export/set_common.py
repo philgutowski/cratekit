@@ -156,7 +156,7 @@ def _inspiration_folder(
         rb_writer.done_reading(db, one_read)
 
 
-def _names_for_job(job) -> tuple[str, ...]:
+def names_for_job(job) -> tuple[str, ...]:
     """Every name a set job's playlists may carry, most deliberate first.
 
     Its frozen name, then the source system's form on the posted day, then on
@@ -180,3 +180,7 @@ def _names_for_job(job) -> tuple[str, ...]:
     for form in zip(*(set_playlist.playlist_names(words, on=day) for day in days)):
         found.extend(map(set_name, form))
     return tuple(dict.fromkeys(name for name in found if name))
+
+
+#: The name the set verbs have always called it by.
+_names_for_job = names_for_job

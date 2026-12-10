@@ -36,6 +36,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date
 
 from cratekit.acquire import listdoc
@@ -338,3 +339,99 @@ def set_playlist_form(day: date, *, dj: str, name: str, month: date) -> str:
 def old_set_playlist_form(day: date, *, dj: str, name: str, month: date) -> str:
     """The set playlist name as made before U1091, ``3_25_26 ... Signal 2-26``, for readers only."""
     return f"{set_day_word(day)} {dj} {name} {old_set_month_word(month)}"
+
+
+def old_dated(account_name: str, day: date) -> str:
+    """An account playlist's INBOX name as made before U1091, ``Lisa_10_27_26 2026-10-27``.
+
+    Written by nothing; :func:`old_inbox_form` rebuilds a name with it to read it back (U1097).
+    """
+    return f"{account_name} {day.isoformat()}"
+
+
+#: What a name made before U1091 is: an account playlist's INBOX name, or a set's.
+OLD_INBOX = "inbox"
+OLD_SET = "set"
+
+
+@dataclass(frozen=True, slots=True)
+class OldName:
+    """A name in a form Cratekit appended before U1091, read back by rebuilding it (U1097).
+
+    ``base`` is the same name in the form made now, before any count; ``count``
+    the `` N`` an INBOX name carried, 1 for none; ``day`` the day the old form
+    names, which orders two landings of one month.
+    """
+
+    kind: str
+    base: str
+    day: date
+    count: int = 1
+
+
+def _iso_day(text: str) -> date | None:
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def count_of(text: str) -> int | None:
+    """`` N`` as :func:`inbox_names` writes it, 2 and on with no leading zero, or None."""
+    if text.isascii() and text.isdigit() and str(int(text)) == text and int(text) >= 2:
+        return int(text)
+    return None
+
+
+def old_inbox_form(name: str) -> OldName | None:
+    """``name`` read as an INBOX name made before U1091, ``<account name> YYYY-MM-DD [N]``, or None.
+
+    ONLY CRATEKIT'S EXACT FORM MATCHES: the account's name and the day are
+    taken off the end and the name is rebuilt with :func:`old_dated` and its
+    count, and anything that does not come back equal is not this form. A date
+    inside the account's own name stays part of it.
+    """
+    head, _, last = name.rpartition(" ")
+    count = count_of(last)
+    if count is not None:
+        head, _, last = head.rpartition(" ")
+    day = _iso_day(last)
+    if day is None or not head.strip():
+        return None
+    if old_dated(head, day) + (f" {count}" if count else "") != name:
+        return None
+    return OldName(OLD_INBOX, dated(head, day), day, count or 1)
+
+
+_SET_DAY = re.compile(r"(\d{1,2})_(\d{2})_(\d{2})")
+_OLD_SET_MONTH = re.compile(r"(\d{1,2})-(\d{2})")
+
+
+def old_set_form(name: str) -> OldName | None:
+    """``name`` read as a set playlist name made before U1091, ``3_25_26 <DJ> <set> 2-26``, or None.
+
+    Proven as :func:`old_inbox_form` is, by rebuilding it with
+    :func:`old_set_playlist_form`. The years are this century's, as
+    :func:`set_day_word` and :func:`old_set_month_word` wrote them.
+    """
+    first, _, rest = name.partition(" ")
+    middle, _, last = rest.rpartition(" ")
+    dj, _, words = middle.partition(" ")
+    opened, closed = _SET_DAY.fullmatch(first), _OLD_SET_MONTH.fullmatch(last)
+    if opened is None or closed is None or not dj or not words:
+        return None
+    try:
+        month_of_day, day_of_month, year = (int(one) for one in opened.groups())
+        day = date(2000 + year, month_of_day, day_of_month)
+        month = date(2000 + int(closed.group(2)), int(closed.group(1)), 1)
+    except ValueError:
+        return None
+    form = {"dj": dj, "name": words, "month": month}
+    if old_set_playlist_form(day, **form) != name:
+        return None
+    return OldName(OLD_SET, set_playlist_form(day, **form), day)
+
+
+def numbered(base: str, count: int) -> str:
+    """``base``, or ``base N`` from 2 on, as :func:`inbox_names` numbers a name."""
+    return base if count <= 1 else f"{base} {count}"

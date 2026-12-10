@@ -325,7 +325,8 @@ def playlist_names(words: SetWords, *, on: date | None = None) -> tuple[str, str
     """The name :func:`playlist_name` makes, then the one made before U1091 (``... 2-26``).
 
     A reader that finds a set playlist by recomputing its name tries both, in
-    this order, so a playlist made in the old form is found and never renamed.
+    this order, so a playlist made in the old form is found until ``crate
+    playlist redate`` renames it (U1097).
     """
     day = on or today()
     form = {"dj": words.dj, "name": words.name, "month": words.month}

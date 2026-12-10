@@ -3,6 +3,21 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-10, U1097: playlist redate, its engine and its verb.
+    'intake/redate.py': [
+        'decision-stale',
+        'internal-error',
+        'playlist-redate',
+        'whitelist-violation',
+    ],
+    'intake/redate_cli.py': [
+        'internal-error',
+        'redate-elsewhere',
+        'redate-held',
+        'redate-nothing',
+        'redate-rehearsed',
+        'redate-renamed',
+    ],
     # 2026-11-23, U331: analyze check moved from analysis, no toggle gating its verb.
     'intake/check_cli.py': [
         'analysis-check-nothing',
@@ -287,6 +302,9 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-10, U1097: playlist redate, its engine and its verb.
+    'intake/redate.py': ['decision-stale', 'internal-error', 'whitelist-violation'],
+    'intake/redate_cli.py': ['internal-error'],
     # 2026-11-23, U331: analyze check moved from analysis, no toggle gating its verb.
     'intake/check_cli.py': ['analysis-suspect'],
     # 2026-11-23, U331: the rehearsal moved from core to the one package that used it.

@@ -1134,6 +1134,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U134. Lazy: the tree cut over, one account pass run, no INBOX playlist, so NO_OP.
         "inbox.refill": _finished_account_playlist_pass_on_a_native_tree,
         "inbox.analyzed": _intake_cut_over,  # U166. Cut over, no Analyze playlist: NO_OP.
+        "playlist.redate": _intake_cut_over,  # U1097. Cut over, nothing dated old: NO_OP.
         "analyze.check": [],  # U167. The check reads a copy of the fixture's database.
         "analyze.adopt": _intake_cut_over,  # U327. Cut over, as the bridge refuses: NO_OP.
         "organize": [],  # U112. Its database area reads the acknowledgment first.
@@ -1680,6 +1681,15 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "for the unpinned rekordbox (S2); nothing to backfill asks nothing (U149), so NO_OP. "
             "Driven in tests/test_sync_twins.py."
         ),
+        "playlist.redate.approve": (
+            "asked only over a plan that renames, and approving writes, refused unrehearsed "
+            "(U1092); nothing dated before U1091 asks nothing (U1097), so NO_OP. Driven in "
+            "tests/test_playlist_redate.py."
+        ),
+        "playlist.redate.account": (
+            "asked only with --account over an account playlist to rename (U1097). Driven in "
+            "tests/test_playlist_redate.py."
+        ),
         "write.cloudsync.unreadable": (
             "raised only when rekordbox's Cloud Library Sync state cannot be READ, a property of "
             "the machine no test environment has. Closes with the disposable database fixture R-13 "
@@ -1716,6 +1726,8 @@ ACKNOWLEDGED_BEFORE_THE_GATE = {
         "intake.inspiration",
         # U112. Only its database area is refused without one; its own suite drives the rest.
         "organize", "sync.pair", "sync.twins",
+        # U1097. Its suite names the verb.
+        "playlist.redate",
     )
 }
 
@@ -2355,6 +2367,8 @@ EXPECTED_UNREACHABLE_GATES = frozenset({
     "swipe.unheart.confirm", "metadata.mytags-vocals.confirm",
     # U1089. A plan with nothing to write asks neither pair gate.
     "sync.pair.rekordbox", "sync.pair.account",
+    # U1097. Nothing dated before U1091 asks neither redate gate.
+    "playlist.redate.approve", "playlist.redate.account",
 })
 
 

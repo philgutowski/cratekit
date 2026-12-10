@@ -62,7 +62,7 @@ def _inspiration_of(cfg, job_id: str) -> tuple[str, str] | None:
         return set_playlist.recorded_playlist(cfg, db, job_id, folder_id)
 
 
-def _standing_mark(cfg, remote_id: str) -> mark_record.Marked | None:
+def standing_mark(cfg, remote_id: str) -> mark_record.Marked | None:
     """A legacy archive prefix still on this playlist, or None.
 
     ONLY ONE A PASS WROTE AND NO LATER STRIP TOOK OFF (U242).
@@ -81,6 +81,10 @@ def _standing_mark(cfg, remote_id: str) -> mark_record.Marked | None:
         if not superseded:
             return entry
     return None
+
+
+#: The name ``export set``'s callers and suites have always read it by.
+_standing_mark = standing_mark
 
 
 @dataclass
@@ -212,7 +216,7 @@ def plan_rename(cfg, job_id: str) -> RenamePlanned:
             twin=planned.twin.remote_id,
         )
     if planned.rename:
-        mark = _standing_mark(cfg, planned.playlist.remote_id)
+        mark = standing_mark(cfg, planned.playlist.remote_id)
         if mark is not None:
             raise _rename_unresolved(
                 job.job_id,

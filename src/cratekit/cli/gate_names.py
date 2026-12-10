@@ -51,6 +51,8 @@ PLAIN_NAMES: Mapping[str, str] = MappingProxyType(
         "name.apply.confirm": "Rename approval",
         "organize.account.apply": "Account tidy",
         "organize.rekordbox.approve": "Library tidy",
+        "playlist.redate.account": "Account playlist dates",
+        "playlist.redate.approve": "Playlist dates",
         "profile.set.apply": "Module change",
         "rebuild.accept": "Tree acceptance",
         "rekordbox.accept.apply": "rekordbox version acceptance",

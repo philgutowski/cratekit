@@ -1899,6 +1899,7 @@ def test_every_capture_taken_in_src_is_attached_to_a_record_and_its_commit_recor
         "write/row_defaults.py::apply_rows",  # R-923, rekordbox's defaults on bare rows.
         "write/row_link.py::apply_probes",  # A32, the row probe's values.
         "sync/twins.py::write",  # U149, the custom playlist twins.
+        "intake/redate.py::write",  # U1097, the playlists dated before U1091 renamed.
         "sync/pair_reverse.py::create",  # U202, a pair's rekordbox side for an account playlist.
         "sync/removed.py::commit_removal",  # U288, offered rows taken out of the collection; shared with swipe apply by U991.
         # R-758. One capture before two commits, and both are recorded.
@@ -2042,6 +2043,7 @@ def test_each_commit_helper_records_the_commit():
         ("favorites/split.py", "_record_split_commit"),
         ("favorites/order.py", "_record_order_commit"),
         ("sync/twins.py", "_record_twins_commit"),
+        ("intake/redate.py", "_record_redate_commit"),
     ):
         tree = ast.parse((src / relative).read_text())
         (function,) = [
