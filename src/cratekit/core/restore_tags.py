@@ -244,7 +244,7 @@ def _write(path: Path, changes: Mapping[str, str]) -> bool:
     cleared = [name for name, value in changes.items() if not value]
     try:
         # One save for both halves (U1103), so a backup sends the file once.
-        return tags.write_and_clear(path, dict(written), cleared)
+        return tags.write_tags(path, dict(written), clear=cleared)
     except (ValueError, OSError):
         # An unknown container raises rather than answers; it is one file.
         return False

@@ -398,16 +398,21 @@ def _set_field(handle, dialect: Dialect, spec: TagSpec, text: list[str], txxx_te
             handle.tags[frame_spec] = getattr(id3, frame_spec)(encoding=3, text=text)
 
 
-def write_tags(path: Path, fields: dict[str, object]) -> bool:
+def write_tags(
+    path: Path, fields: dict[str, object], *, clear: Sequence[str] = ()
+) -> bool:
     """Write logical fields into ``path`` using its container's own tag format.
 
     Values are coerced to text and a None value is skipped. Returns True on
     success and False on any failure, since one bad file must not abort a batch.
     Two things raise instead: an unknown FIELD (``write_tags(p, {"bpm": 124})``
     cannot succeed, R17) and an unknown CONTAINER, which could only be guessed.
-    A write of what the file already holds saves nothing (U1103).
+    A write of what the file already holds saves nothing (U1103). ``clear``
+    names fields to remove in the same save, so a caller that sets some fields
+    and removes others rewrites the file once and the next backup sends it
+    once; a field both written and cleared raises.
     """
-    return write_and_clear(path, fields, ())
+    return _write_and_clear(path, fields, clear)
 
 
 def write_genre(path: Path, genre: str) -> bool:
@@ -423,16 +428,14 @@ def clear_tags(path: Path, fields: Sequence[str]) -> bool:
     never had (U23). Returns True or False like its sibling, and an unknown
     FIELD still raises.
     """
-    return write_and_clear(path, {}, fields)
+    return _write_and_clear(path, {}, fields)
 
 
-def write_and_clear(path: Path, fields: dict[str, object], cleared: Sequence[str]) -> bool:
+def _write_and_clear(path: Path, fields: dict[str, object], cleared: Sequence[str]) -> bool:
     """Write ``fields`` and remove ``cleared`` from ``path`` in ONE save (U1103).
 
-    :func:`write_tags` and :func:`clear_tags` are its two halves; a caller that
-    needs both on one file calls this, so the file is rewritten once and the
-    next backup sends it once. A None value is skipped, as ``write_tags`` skips
-    it. An unknown field, or one both written and cleared, raises.
+    The body of :func:`write_tags` and :func:`clear_tags`. A None value is
+    skipped. An unknown field, or one both written and cleared, raises.
     """
     todo = {k: str(v) for k, v in fields.items() if v is not None}
     _refuse_unknown([*todo, *cleared])

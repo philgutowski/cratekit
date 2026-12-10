@@ -896,8 +896,8 @@ def _write_tags(change: Change) -> bool:
     # the one table, so a value a later pass fills in is never read as a person's.
     marks = [hand_marks.MARKS[name] for name in cleared if name in hand_marks.MARKS]
     # One save for the values and the clears (U1103), so a backup sends the file once.
-    if (written or cleared or marks) and not tags.write_and_clear(
-        path, written, [*cleared, *marks]
+    if (written or cleared or marks) and not tags.write_tags(
+        path, written, clear=[*cleared, *marks]
     ):
         return False
     return (
