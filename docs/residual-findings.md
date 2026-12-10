@@ -276,3 +276,83 @@ default restore refuse and ask for a named snapshot.
 **Closes when:** the prune verb also offers unmarked folders older than thirty
 days at its gate, or a stopped copy's folder is recorded by the run that made it
 so the next completed backup can remove it. Ledger only.
+
+---
+
+## R-2621. The node change check's refusal says changed for track rows added or gone and sorts their keys as text, and two other writers name no row at all
+
+**Found:** at the review of #1465, U1104, 2026-12-10.
+
+**The mechanism.** `rb_nodes.node_change_violations` lists the track rows a
+node change touched as "N djmdContent row(s) changed", whether a row changed,
+was added or is gone, and sorts their keys as text, so row 10 reads before
+row 2. `favorites/spine.py` and `intake/redate.py` name no row. U1104 gave
+the twins check the count, the wording and the numeric order; the siblings
+keep the old shape.
+
+**Measured cost.** Wording only: driven with row 1 gone and rows 2 to 13
+added, the node change check said "13 djmdContent row(s) changed ... 1, 10,
+11, 12, 13, 2, 3, 4, 5, 6". Every such refusal rolls back with nothing
+written.
+
+**Closes when:** the siblings share the twins check's wording and order.
+Ledger only.
+
+---
+
+## R-2622. Five other writers take their reading before after reads that flush on SQLAlchemy 2.1, so their own SQL check misses work already pending on the handle
+
+**Found:** at the build of #1465, U1104, 2026-12-10.
+
+**The mechanism.** U1104 moved the `sync twins` write's reading before to the
+start of the write, with the automatic flush suspended. The same shape stands
+in `sync/pair_reverse.py`, `favorites/split.py`, `favorites/order.py`,
+`intake/redate.py` and `intake/rotate.py`: each reads `node_tables` after a
+recheck, the gates and the capture, whose textual reads flush the session on
+SQLAlchemy 2.1, so a change pending on the handle before the write would sit
+in both readings and the writer's own comparison would not see it. The
+guarded commit's whitelist and, where the handle is marked, the adds only
+check still refuse it.
+
+**Measured cost.** Not driven, so the reachability is unmeasured: no producer
+of work pending on the handle before one of these writes was driven, and
+their callers were not read for one. A defence in depth gap, and the Mac's
+full battery read the five writers' suites green on 2.0.
+
+**Closes when:** each takes its reading before first under `no_autoflush`,
+with a test forcing a flush in its recheck. Ledger only.
+
+---
+
+## R-2623. The twins refusal tests find row 1 in the message by substring, so a refusal naming the wrong rows or too many would still pass
+
+**Found:** at the review of #1465, U1104, 2026-12-10.
+
+**The mechanism.** `_refused_by_the_twins_check` in
+`tests/test_sync_twins.py` asserts that `ROW_ONE_CHANGED`, which ends in
+"touches no track: 1", is in the refusal's message. A message naming row 12
+alone, or rows 1 to 11, contains it too.
+
+**Measured cost.** Maintainer facing: driven with `addition_violations` on
+row 12 alone and on rows 1 to 11, both messages carry the substring. No
+producer outside a test mutant.
+
+**Closes when:** the check matches the violation line whole. Ledger only.
+
+---
+
+## R-2624. SQLAlchemy is not pinned, so the Mac and the cloud container run different minor versions and the Linux battery does not measure the Mac's library
+
+**Found:** at the build of #1465, U1104, 2026-12-10.
+
+**The mechanism.** `pyproject.toml` pins `pyrekordbox==0.4.4` and leaves
+SQLAlchemy to it, so a venv takes whatever SQLAlchemy 2 resolves when it is
+built: 2.0.51 on the Mac, 2.1.10 in the container. 2.1 flushes the session on
+a textual read and 2.0 does not, which is what U1104 found behind four tests
+that read differently on each.
+
+**Measured cost.** Maintainer facing: a refusal's order read green on Linux
+and red on the Mac and stopped a release cut. A DJ installing fresh gets 2.1.
+
+**Closes when:** a decision on pinning SQLAlchemy to one minor version, or a
+CI job on the other, so both are measured. Ledger only.
