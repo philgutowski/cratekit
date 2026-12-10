@@ -1,0 +1,56 @@
+name = "u1108"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_rotation_runner_is_the_injected"
+description = "run_backup: the rotation after a database portion runs on the real subprocess runner, not the runner the portion was given, so a fake runner lists the real remote"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/test_backup_on_quit.py"]
+old = '''                return runner(command)'''
+new = '''                return subprocess_runner(command)'''
+
+[[rows]]
+id = "M2_rotation_follows_a_published_snapshot"
+description = "run_backup: no rotation follows a published database portion"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/test_backup_on_quit.py"]
+old = '''        if publish and watched and entry.commands and not marker_failed:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M3_record_scans_again_before_reading"
+description = "_settle_record: drop the second process scan, so the record reads the database again with rekordbox running"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/test_backup_on_quit.py"]
+old = '''            elif _not_confirmed_gone(lister):'''
+new = '''            elif False:'''
+
+[[rows]]
+id = "M4_reopened_reads_the_portions_lister"
+description = "reopened: scan this machine's process table instead of the lister the backup was given"
+file = "src/cratekit/modules/tools/backup_watch.py"
+surface = "user"
+tests = ["tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/test_backup_on_quit.py"]
+old = '''    lister = entry.lister'''
+new = '''    lister = None'''
+
+[[rows]]
+id = "M5_running_command_watched_by_the_injected_lister"
+description = "watched_runner: a running command is watched through this machine's process table, not the injected lister"
+file = "src/cratekit/modules/tools/backup_watch.py"
+surface = "user"
+tests = ["tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/test_backup_on_quit.py"]
+old = '''        return run_watched(command, lister)'''
+new = '''        return run_watched(command, None)'''
+
+[[rows]]
+id = "M6_a_stand_in_runner_is_kept"
+description = "watched_runner: replace a stand in runner with the watched subprocess runner too, so a fake runner's database portion runs rclone"
+file = "src/cratekit/modules/tools/backup_watch.py"
+surface = "user"
+tests = ["tests/test_backup_cli.py", "tests/test_backup_quick.py", "tests/test_backup_on_quit.py"]
+old = '''    if runner is not subprocess_runner:'''
+new = '''    if False:'''
