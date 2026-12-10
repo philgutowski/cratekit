@@ -25,7 +25,10 @@ final class GateModel: ObservableObject {
 
     /// `sync` hears each answer's result, so the sync's ending says how the
     /// landing it stopped at ended (U1106).
+    private weak var sync: SyncModel?
+
     init(sync: SyncModel) {
+        self.sync = sync
         session = GateSession.live(
             changed: { [weak self] phase in
                 Task { @MainActor in self?.phase = phase }
@@ -60,6 +63,8 @@ final class GateModel: ObservableObject {
         switch session.answer(option, confirmedOn: confirmedOn, named: named) {
         case .sent:
             confirming = nil
+            // Until it ends, a reading does not take its gate for answered elsewhere (U1106).
+            if case .answering(let screen, _, _) = session.phase { sync?.began(run: screen.runId) }
         case .needsConfirmation(let words, let screen):
             confirming = (option, words, screen)
         case .refused(let why):

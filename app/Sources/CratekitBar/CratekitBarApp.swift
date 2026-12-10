@@ -139,11 +139,11 @@ final class StatusModel: ObservableObject {
 @MainActor
 final class SyncModel: ObservableObject {
     @Published private(set) var phase = SyncPhase.idle
+    /// The ending shown, as its landing is answered, and `Last sync` (U1082,
+    /// U1106).
+    @Published private(set) var shown = SyncShown()
     /// The last ending and when the app read it, for `Last sync` (U1082).
-    @Published private(set) var last: LastSync?
-    /// What the engine said when it refused the app's answer to the landing
-    /// the pass stopped at, shown under its waiting ending (U1106).
-    @Published private(set) var refusal: [MenuLine] = []
+    var last: LastSync? { shown.last }
     /// How many passes have ended, so the watch tells two endings alike apart.
     private var ended = 0
     private var controller: SyncController!
@@ -161,10 +161,9 @@ final class SyncModel: ObservableObject {
         switch next {
         case .ended(let ending):
             ended += 1
-            last = LastSync(ending, at: Date())
+            shown.ended(ending, at: Date())
         case .running:
-            last = nil
-            refusal = []
+            shown.started()
         case .idle:
             break
         }
@@ -176,32 +175,18 @@ final class SyncModel: ObservableObject {
         switch phase {
         case .idle: return []
         case .running(let progress): return SyncWords.lines(progress)
-        case .ended(let ending):
-            // A refused answer is named under the sentence and its step, above Details.
-            let lines = ending.windowLines
-            let head = lines.prefix { $0.kind != .detail }
-            return Array(head) + refusal + lines.dropFirst(head.count)
+        case .ended: return shown.windowLines
         }
     }
 
-    /// The ending after the approval window's answer `answer` (U1106): a
-    /// landing applied or dismissed says so, a refusal is named under the
-    /// ending that still waits, and any other answer changes nothing.
-    func settle(_ answer: GateAnswer) {
-        guard case .ended(let ending) = phase,
-            let read = ending.answered(
-                run: answer.run, gate: answer.gate, option: answer.option, result: answer.result, at: Date())
-        else { return }
-        refusal = read.refusal
-        if read.ending != ending { show(read.ending) }
+    /// The approval window sent an answer to `run` (U1106).
+    func began(run: String) {
+        shown.began(run: run)
     }
 
-    /// Show `next` in place of the ended pass's ending; `Last sync` is
-    /// dated when the landing is first read settled.
-    private func show(_ next: SyncEnding) {
-        let firstSettled = next.settled != nil && last?.ending.settled == nil
-        phase = .ended(next)
-        last = LastSync(next, at: firstSettled ? Date() : last?.at ?? Date())
+    /// The answer the approval window sent ended (U1106).
+    func settle(_ answer: GateAnswer) {
+        shown.answered(answer, at: Date())
     }
 
     /// The running pass's progress, nil when none runs.
@@ -215,10 +200,7 @@ final class SyncModel: ObservableObject {
     func read(_ glance: Glance, opened: Set<String>) {
         // A GATE ANSWERED ELSEWHERE NO LONGER WAITS HERE (U1106): a landing
         // or pair run the reading no longer lists is read as answered.
-        if case .ended(let ending) = phase, let next = ending.reread(glance, at: Date()) {
-            refusal = []
-            show(next)
-        }
+        if case .ended = phase { shown.read(glance, at: Date()) }
         let seen = SyncSeen(
             running: phase.isRunning, ended: ended, ending: ending, leftovers: controller.leftovers)
         for step in watch.read(glance, sync: seen, opened: opened) {
@@ -233,7 +215,7 @@ final class SyncModel: ObservableObject {
     /// so the glance shows whatever now waits.
     /// The ending the last pass came to, nil while none has ended.
     var ending: SyncEnding? {
-        if case .ended(let ending) = phase { return ending }
+        if case .ended = phase { return shown.ending }
         return nil
     }
 

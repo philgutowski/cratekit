@@ -12,6 +12,9 @@ public struct SyncSettled: Equatable, Sendable {
         /// A good status reading no longer lists its gate: a terminal, the
         /// session, or an answer of the app's whose result could not be read.
         case elsewhere
+        /// The app's answer was recorded, then refused as it was carried out,
+        /// so the gate no longer waits and nothing landed (U1106 round one).
+        case refused
     }
 
     public let how: How
@@ -53,7 +56,9 @@ public struct SyncSettled: Equatable, Sendable {
         case .dismissed:
             return "The landing was dismissed, so nothing was written to the rekordbox library."
         case .elsewhere:
-            return "The landing no longer waits for your approval; it was answered outside this window."
+            return "The landing no longer waits for your approval; it was answered elsewhere."
+        case .refused:
+            return "The landing was answered in the app but not carried out, so nothing landed; Details says why."
         }
     }
 
@@ -63,6 +68,7 @@ public struct SyncSettled: Equatable, Sendable {
         case .landed: return landed.map { "landed \(MenuSummary.count($0, "track"))" } ?? "landed"
         case .dismissed: return "landing dismissed, nothing written"
         case .elsewhere: return "landing answered"
+        case .refused: return "landing refused, nothing landed"
         }
     }
 
@@ -73,6 +79,7 @@ public struct SyncSettled: Equatable, Sendable {
         case .landed: heading = "Sync landed after the app's approval"
         case .dismissed: heading = "Sync's landing dismissed in the app"
         case .elsewhere: heading = "Sync's landing gate no longer waits"
+        case .refused: heading = "Sync's landing answered in the app and refused"
         }
         return [
             MenuLine(.heading, heading),
@@ -116,14 +123,14 @@ extension SyncEnding {
         guard case .envelope(let envelope, let status, _) = result else {
             let problem = unread(result, "run decide") ?? "crate run decide printed no envelope"
             return SyncAnswered(ending: self, refusal: [
-                MenuLine(.problem, "The landing's answer could not be read, so it may not be \(action); Details says why."),
+                MenuLine(.problem, "The landing's answer could not be read, so whether it was \(action) is not known; Details says why."),
                 MenuLine(.detail, problem),
             ])
         }
         if let cause = envelope.cause {
             if movedReasons.contains(cause.reason) { return nil }
             if cause.reason == nextGateReason, cause.detail["run_id"]?.stringValue == run,
-                cause.detail["gate"]?.stringValue != gate { return nil }
+                let next = cause.detail["gate"]?.stringValue, next != gate { return nil }
         }
         guard envelope.cause == nil, envelope.outcome.succeeded, status == 0 else {
             return SyncAnswered(ending: self, refusal: [
@@ -143,22 +150,33 @@ extension SyncEnding {
         return SyncAnswered(ending: .settled(settled), refusal: [])
     }
 
-    /// The ending a good status reading leaves, nil when it changes nothing:
-    /// a landing gate the reading no longer lists is read as answered
-    /// elsewhere, and a pair step whose run it no longer lists drops its
-    /// sentence. An unreadable list changes nothing.
-    public func reread(_ glance: Glance, at: Date) -> SyncEnding? {
+    /// The ending a good status reading leaves, nil when it changes nothing.
+    /// A landing gate the reading no longer lists is read as answered
+    /// elsewhere, or as refused when the app's own answer to it was
+    /// (`refused`, its lines); a pair step whose run it no longer lists drops
+    /// its sentence and keeps what it holds. A run the app is answering now
+    /// (`answering`), or whose record could not be read, is not read as
+    /// answered, and an unreadable list changes nothing.
+    public func reread(
+        _ glance: Glance, at: Date, answering: Set<String> = [], refused: [String: [MenuLine]] = [:]
+    ) -> SyncEnding? {
         guard case .value(let items) = glance.gates else { return nil }
-        var waiting = Set<String>()
+        var listed = answering
         for item in items {
-            if case .gate(let one) = item { waiting.insert(one.runId) }
+            switch item {
+            case .gate(let one): listed.insert(one.runId)
+            case .unreadable(let run, _): listed.insert(run)
+            }
         }
         let pairs = self.pairs
-        let kept = pairs.flatMap { $0.waitsForYou && !waiting.contains($0.run ?? "") ? nil : $0 }
+        let kept = pairs.map { $0.waitsForYou && !listed.contains($0.run ?? "") ? $0.answered : $0 }
         switch self {
         case .atGate(let gate, let run, let rehearsal, let steps, _):
-            if !waiting.contains(run) {
-                return .settled(SyncSettled(how: .elsewhere, gate: gate, run: run, pairs: kept, at: at))
+            if !listed.contains(run) {
+                let lines = refused[run]
+                return .settled(SyncSettled(
+                    how: lines == nil ? .elsewhere : .refused, gate: gate, run: run,
+                    envelope: (lines ?? []).filter { $0.kind == .detail }, pairs: kept, at: at))
             }
             return kept == pairs ? nil : .atGate(gate: gate, run: run, rehearsal: rehearsal, steps: steps, pairs: kept)
         case .nothingToLand(let step, let warnings, _):
@@ -168,5 +186,84 @@ extension SyncEnding {
         default:
             return nil
         }
+    }
+}
+
+extension SyncPairs {
+    /// The pair step once its gate no longer waits: what it holds for your
+    /// choice kept, its run, gate and message dropped (U1106).
+    var answered: SyncPairs {
+        SyncPairs(state: "answered", waiting: nil, run: nil, gate: nil, held: held)
+    }
+}
+
+/// The app's sync ending as the menu and the window show it (U1106): the
+/// pass's ending, replaced as its landing is answered in the app or read
+/// answered elsewhere, the refusal of the app's own answer named under it,
+/// and `Last sync`'s time. It decides only what is said; nothing here writes.
+public struct SyncShown: Equatable, Sendable {
+    public private(set) var ending: SyncEnding?
+    public private(set) var last: LastSync?
+    /// The refusal of the app's answer to the landing that still waits.
+    public private(set) var refusal: [MenuLine] = []
+    /// The runs the app is answering now.
+    public private(set) var answering: Set<String> = []
+    /// The runs whose answer from the app was refused, with the refusal.
+    private var refused: [String: [MenuLine]] = [:]
+
+    public init() {}
+
+    /// A pass starts: nothing ended yet.
+    public mutating func started() {
+        self = SyncShown()
+    }
+
+    /// The pass ended at `ending`.
+    public mutating func ended(_ ending: SyncEnding, at: Date) {
+        self = SyncShown()
+        self.ending = ending
+        last = LastSync(ending, at: at)
+    }
+
+    /// The approval window sent an answer to `run`.
+    public mutating func began(run: String) {
+        answering.insert(run)
+        refused[run] = nil
+        refusal = []
+    }
+
+    /// The answer the approval window sent ended.
+    public mutating func answered(_ answer: GateAnswer, at: Date) {
+        answering.remove(answer.run)
+        guard let ending,
+            let read = ending.answered(
+                run: answer.run, gate: answer.gate, option: answer.option, result: answer.result, at: at)
+        else { return }
+        refusal = read.refusal
+        if !read.refusal.isEmpty { refused[answer.run] = read.refusal }
+        if read.ending != ending { show(read.ending, at: at) }
+    }
+
+    /// A good status reading.
+    public mutating func read(_ glance: Glance, at: Date) {
+        guard let ending, let next = ending.reread(glance, at: at, answering: answering, refused: refused)
+        else { return }
+        if next.settled != nil { refusal = [] }
+        show(next, at: at)
+    }
+
+    /// `Last sync` is dated when the landing is first read settled, and by
+    /// the app's own answer, which says when it landed.
+    private mutating func show(_ next: SyncEnding, at: Date) {
+        let dated = next.settled != nil && (ending?.settled == nil || ending?.settled?.how == .elsewhere)
+        ending = next
+        last = LastSync(next, at: dated ? at : last?.at ?? at)
+    }
+
+    /// The window's lines: the ending's sentence and step, the refusal, then Details.
+    public var windowLines: [MenuLine] {
+        guard let lines = ending?.windowLines else { return [] }
+        let head = lines.prefix { $0.kind != .detail }
+        return Array(head) + refusal + Array(lines.dropFirst(head.count))
     }
 }
