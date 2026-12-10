@@ -365,9 +365,12 @@ def test_a_rehearsal_the_pass_could_not_make_is_said_and_the_app_is_refused(worl
         raise OSError("no room for the copy")
 
     monkeypatch.setattr(rehearsal, "open_area", broken)
-    found = sync_pair_step.plan_pairs(_chain())
+    chain = _chain()
+    found = sync_pair_step.plan_pairs(chain)
     assert found["rehearsal"]["verdict"] == sync_pair_step.REHEARSAL_FAILED
     assert "is refused until crate --run" in found["message"]
+    (row,) = [one for one in chain.checks if one["title"] == sync_pair_step.PAIR]
+    assert row["status"] == "warn", row
     code, refused = _as_app(found["run"])
     assert refused["cause"]["reason"] == "rehearsal-required", refused
     assert w.held() == ["1", "2", "3"]

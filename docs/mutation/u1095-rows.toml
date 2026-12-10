@@ -1,0 +1,260 @@
+name = "u1095"
+pass_kind = "light"
+
+[[rows]]
+id = "P1_numbered_rank_dropped"
+description = "numbered: the merged order's ranks are not applied, so renumber and held_moves keep the old order"
+file = "src/cratekit/write/playlist_pair.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''    named.sort(key=lambda one: one[0])
+'''
+new = ''''''
+
+[[rows]]
+id = "P2_marked_rows_not_parked"
+description = "held_moves: a marked row an addition parks at 0 is not counted"
+file = "src/cratekit/write/playlist_pair.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''    if new or taken:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "P3_marked_parked_untouched"
+description = "held_moves: a marked row is counted as parked though the write closes nothing up"
+file = "src/cratekit/write/playlist_pair.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''    if new or taken:
+'''
+new = '''    if True:
+'''
+
+[[rows]]
+id = "P4_new_rows_first"
+description = "held_moves: the new rows are predicted before the held ones, not appended"
+file = "src/cratekit/write/playlist_pair.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''highest + 1 + index)'''
+new = '''index - len(change.adds))'''
+
+[[rows]]
+id = "P5_removed_rows_held"
+description = "held_moves: a row the change removes is read as held"
+file = "src/cratekit/write/playlist_pair.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''    removing = {str(one) for one in change.removes}
+'''
+new = '''    removing: set[str] = set()
+'''
+
+[[rows]]
+id = "P6_removal_always_admitted"
+description = "apply: the membership removal is admitted on every commit, so an adds only handle refuses every pair write"
+file = "src/cratekit/write/playlist_pair.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''removals=(rb_writer.MEMBERSHIP_TABLE,) if change.removes else ()'''
+new = '''removals=(rb_writer.MEMBERSHIP_TABLE,)'''
+
+[[rows]]
+id = "S1_moves_not_read"
+description = "plan: the held moves are not read with the plan"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''                one.held_moves = playlist_pair.held_moves(db, one.change)
+'''
+new = '''                one.held_moves = ()
+'''
+
+[[rows]]
+id = "M1_moves_not_digested"
+description = "identity: the held moves are left out of the plan's digest"
+file = "src/cratekit/sync/pair_model.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''                if self.held_moves
+'''
+new = '''                if False
+'''
+
+[[rows]]
+id = "C1_reverse_not_counted"
+description = "classify: a playlist a reverse pair makes is not counted"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''                adds += 1 + len(dict.fromkeys(one.change.order))
+'''
+new = '''                adds += 0
+'''
+
+[[rows]]
+id = "C2_adds_not_counted"
+description = "classify: a membership added is not counted"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''        adds += len(one.change.adds)
+'''
+new = ''''''
+
+[[rows]]
+id = "C3_removals_not_changes"
+description = "classify: a removal is not a change"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''        changed.extend(f"{named}: takes the track {track} off" for track in one.change.removes)
+'''
+new = ''''''
+
+[[rows]]
+id = "C4_moves_not_changes"
+description = "classify: a held move is not a change"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''            for row, before, after in one.held_moves
+'''
+new = '''            for row, before, after in ()
+'''
+
+[[rows]]
+id = "C5_nothing_written_required"
+description = "requirement: a plan writing nothing in rekordbox is judged by the rule"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''    if not classified.items:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "C6_gate_unguarded"
+description = "sync_pair: an apply of the rekordbox gate is not held to the rule"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''        if on_rekordbox:
+            # ANY ANSWER'''
+new = '''        if False:
+            # ANY ANSWER'''
+
+[[rows]]
+id = "C7_handle_unmarked"
+description = "sync_pair: the write is never marked adds only"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''adds_only=needed.classified.adds_only,'''
+new = '''adds_only=False,'''
+
+[[rows]]
+id = "C8_never_proven"
+description = "sync_pair: an apply over an equal rehearsal proves nothing"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''        rehearsal_verbs.prove(verb, run_id, found, needed)
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "C9_held_plan_not_rehearsed"
+description = "sync_pair: --rehearse under a run's held plan goes on to the gate"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''        elif rehearse:
+'''
+new = '''        elif False:
+'''
+
+[[rows]]
+id = "C10_if_required_ignored"
+description = "_rehearse: --if-required rehearses a plan the rule does not require"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''if getattr(ctx.args, "if_required", False) and not needed.required:'''
+new = '''if False and not needed.required:'''
+
+[[rows]]
+id = "C11_refusal_names_wrong_command"
+description = "_verb: the refusal names the rehearsal without the run's own arguments"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''*(ctx.run.argv or VERB_PATH), "--rehearse"]'''
+new = '''*VERB_PATH, "--rehearse"]'''
+
+[[rows]]
+id = "C12_verdict_not_shown"
+description = "sync_pair: the rekordbox gate shows no rehearsal facts"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''context={**shown, **rehearsal_verbs.facts(needed, found)},'''
+new = '''context=shown,'''
+
+[[rows]]
+id = "W1_reverse_handle_unmarked"
+description = "_made_in_rekordbox: the reverse made playlist's handle is never marked adds only"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''            with rb_writer.adds_only(db, adds_only):
+                holder'''
+new = '''            with rb_writer.adds_only(db, False):
+                holder'''
+
+[[rows]]
+id = "W2_rehearsal_writes_no_change"
+description = "rekordbox_half: a pair's change is not written on the copy"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_pair.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair_resume_one.py"]
+old = '''        elif one.rekordbox_writes:
+'''
+new = '''        elif False:
+'''
+
+[[rows]]
+id = "T1_pass_never_rehearses"
+description = "plan_pairs: the pass leaves the gate waiting unrehearsed"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py"]
+old = '''and record["gate"] == GATES[0]:'''
+new = '''and record["gate"] == "never":'''
+
+[[rows]]
+id = "T2_gate_not_shown_again"
+description = "rehearse: the gate is not shown again, so its screen keeps no verdict"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py"]
+old = '''    after = read(*tail.dispatch(again))
+'''
+new = '''    after = record
+'''
+
+[[rows]]
+id = "T3_failure_not_warned"
+description = "plan_pairs: a rehearsal the pass could not make is an info row"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_pair_rehearsal.py", "tests/test_sync_land_pairs.py", "tests/test_sync_pair_waiting.py"]
+old = '''            status = "warn"
+'''
+new = '''            status = "info"
+'''
