@@ -1111,7 +1111,21 @@ def _waits(state: RunState, gate: str, screen: Screen | None) -> bool:
         return screen is not None or offer is not None
     if screen is not None and answer.option not in screen.options:
         return True
-    return answer.digest is not None and offer is not None and answer.digest != offer
+    return answer_moved(state, gate)
+
+
+def answer_moved(state: RunState, gate: str) -> bool:
+    """Whether ``gate``'s answer binds another offer than the one the run makes it now (U1107).
+
+    The moved offer rule :func:`waiting` reads, which the next resume refuses
+    as stale; False for a gate with no answer, or an answer or offer with no digest.
+    """
+    answer = state.decisions.get(gate)
+    offer = state.offers.get(gate)
+    return (
+        answer is not None and answer.digest is not None and offer is not None
+        and answer.digest != offer
+    )
 
 
 def blocked_by(state: RunState, verb: str) -> Cause | None:

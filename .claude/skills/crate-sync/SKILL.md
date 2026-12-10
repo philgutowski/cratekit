@@ -275,6 +275,10 @@ the run that waits. Plan this step afresh as above, then answer `skip` on
 the gate that older run waits at (`pair_gate`: `crate run decide RUN GATE
 skip --actor session`), which writes nothing and leaves it waiting no more;
 skip this when Phillip already finished it in the app's approval window.
+Answer `skip` the same way on each run `data.summary.pairs.settled_runs`
+names (U1107), using its `clears` command with `--actor session`: a pair run
+whose answers bind a plan that has since moved, which the pass already reads
+as finished and plans past.
 
 ## 5. The account's tail: the pass's questions answered, every finished pass marked, then filed
 
