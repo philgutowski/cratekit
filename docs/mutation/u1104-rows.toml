@@ -37,12 +37,12 @@ new = '''    if False:
 
 [[rows]]
 id = "D4_track_rows_not_named"
-description = "addition_violations: say a track row changed without naming which"
+description = "addition_violations: count the track rows changed without naming which"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
 tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
-old = '''            f"the {rb_writer.CONTENT_TABLE} row(s) {touched} changed, and a twin touches no track"'''
-new = '''            f"a {rb_writer.CONTENT_TABLE} row changed, and a twin touches no track"'''
+old = '''            f"twin touches no track: {', '.join(touched[:_NAMED])}"'''
+new = '''            f"twin touches no track"'''
 
 [[rows]]
 id = "D5_added_track_row_unseen"
@@ -50,8 +50,8 @@ description = "addition_violations: judge only the track rows the reading before
 file = "src/cratekit/sync/twins.py"
 surface = "user"
 tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
-old = '''        for key in set(before.content) | set(after.content)'''
-new = '''        for key in set(before.content)'''
+old = '''            for key in set(before.content) | set(after.content)'''
+new = '''            for key in set(before.content)'''
 
 [[rows]]
 id = "S1_confined_never_refuses"

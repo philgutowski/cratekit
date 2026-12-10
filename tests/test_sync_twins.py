@@ -790,15 +790,19 @@ def test_the_confinement_refuses_what_no_twin_explains(changes):
 @pytest.mark.parametrize(
     ("content", "named"),
     [
-        ({"1": "changed", "2": "b"}, "['1']"),
-        ({"1": "a", "2": "b", "3": "c"}, "['3']"),
-        ({"2": "b"}, "['1']"),
+        ({"1": "changed", "2": "b"}, "1 djmdContent row(s) changed, added or gone, and a twin touches no track: 1"),
+        ({"1": "a", "2": "b", "3": "c"}, "1 djmdContent row(s) changed, added or gone, and a twin touches no track: 3"),
+        ({"2": "b"}, "1 djmdContent row(s) changed, added or gone, and a twin touches no track: 1"),
+        (
+            {str(key): "new" for key in range(2, 14)},
+            "13 djmdContent row(s) changed, added or gone, and a twin touches no track: "
+            "1, 2, 3, 4, 5, 6, 7, 8, 9, 10",
+        ),
     ],
 )
 def test_the_confinement_names_each_track_row_changed_added_or_gone(content, named):
     """U1104: the track rows a refusal reads, changed, added or gone, by their keys."""
-    said = twins.addition_violations(BEFORE, _after(content=content), **PLANNED)
-    assert said == [f"the djmdContent row(s) {named} changed, and a twin touches no track"]
+    assert twins.addition_violations(BEFORE, _after(content=content), **PLANNED) == [named]
 
 
 def test_the_pair_store_reads_a_pair_written_before_u149_as_no_twin(cfg):
@@ -924,7 +928,7 @@ def test_if_required_on_an_adds_only_plan_copies_nothing_and_says_skipped(world,
 REWRITTEN_COLOUR = "4"
 
 #: The twins' own check names the track row it found changed (U1104).
-ROW_ONE_CHANGED = "the djmdContent row(s) ['1'] changed"
+ROW_ONE_CHANGED = "1 djmdContent row(s) changed, added or gone, and a twin touches no track: 1"
 
 
 def _rewrite_row_one(monkeypatch, column: str, value: str) -> None:
@@ -987,8 +991,7 @@ def test_a_row_rewritten_before_the_rehearsal_s_write_is_refused_by_the_twins_ch
     world, cfg, monkeypatch, column, value
 ):
     _rewrite_row_one(monkeypatch, column, value)
-    refused = _rehearsed_and_refused(monkeypatch, world)
-    assert refused["cause"]["reason"] == "whitelist-violation"
+    _refused_by_the_twins_check(_rehearsed_and_refused(monkeypatch, world))
 
 
 def test_a_flush_before_the_twins_check_reads_leaves_it_the_rewrite(world, cfg, monkeypatch):

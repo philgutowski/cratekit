@@ -567,13 +567,17 @@ def addition_violations(
     """
     violations: list[str] = []
     touched = sorted(
-        key
-        for key in set(before.content) | set(after.content)
-        if before.content.get(key) != after.content.get(key)
+        (
+            key
+            for key in set(before.content) | set(after.content)
+            if before.content.get(key) != after.content.get(key)
+        ),
+        key=lambda key: (len(key), key),
     )
     if touched:
         violations.append(
-            f"the {rb_writer.CONTENT_TABLE} row(s) {touched} changed, and a twin touches no track"
+            f"{len(touched)} {rb_writer.CONTENT_TABLE} row(s) changed, added or gone, and a "
+            f"twin touches no track: {', '.join(touched[:_NAMED])}"
         )
     cols = before.playlist_columns
     marker_at = cols.index(rb_writer.SOFT_DELETE_COLUMN)
@@ -652,6 +656,9 @@ def addition_violations(
             )
     return violations
 
+
+#: How many track rows a refusal names; the count says how many there were.
+_NAMED = 10
 
 #: What an existing playlist row may change while a twin is made beside it.
 _BOOKKEEPING = frozenset({"Seq", "updated_at", "usn", "rb_local_usn"})
