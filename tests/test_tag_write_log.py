@@ -603,9 +603,11 @@ def test_a_log_just_past_its_retention_is_appended_to_not_rewritten():
     assert tag_write_log.path_for().stat().st_ino == inode
 
 
-def test_a_since_date_is_local_midnight(isolated_config, monkeypatch):
-    # A zone away from UTC, so a reading as UTC differs on a UTC host too.
-    monkeypatch.setenv("TZ", "America/New_York")
+def test_a_since_date_is_local_midnight(isolated_config):
+    # A zone away from UTC, so a reading as UTC differs on a UTC host too. Set
+    # and put back by hand, since the zone must be re-read after it is restored.
+    held = os.environ.get("TZ")
+    os.environ["TZ"] = "America/New_York"
     time.tzset()
     try:
         code, envelope = drive(["report", "tag-writes", "--since", "2026-12-01"])
@@ -613,7 +615,10 @@ def test_a_since_date_is_local_midnight(isolated_config, monkeypatch):
         assert since.utcoffset() == timedelta(hours=-5)
         assert since == datetime(2026, 12, 1, 5, tzinfo=timezone.utc)
     finally:
-        monkeypatch.undo()
+        if held is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = held
         time.tzset()
 
 
