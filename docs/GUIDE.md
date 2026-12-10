@@ -1530,7 +1530,33 @@ that swept your own account playlists also gives each its own INBOX
 playlist, named as on the account with the landing's month and year at the
 end, lower case: `Melodic and Deep dec 26`. A second landing of it in the same
 month gets `Melodic and Deep dec 26 2`. A playlist named before this form came
-in, `Melodic and Deep 2026-12-09`, keeps its name.
+in, `Melodic and Deep 2026-12-09`, keeps its name until you rename it with
+`crate playlist redate`, below.
+
+**Rename the playlists dated before the month word.** `crate playlist redate`
+plans every playlist under INBOX whose name ends in the old date,
+`Lisa_10_27_26 2026-10-27` to `Lisa_10_27_26 oct 26`, and every set playlist
+under INBOX or directly in INSPIRATION ending in the old month, `... 2-26` to
+`... feb 26`. A date the account's own name carries is never touched. Two old
+names that become one, or a new name the folder already holds, take ` 2` and
+on, the oldest first; nothing is merged. A matching name anywhere else is
+listed `elsewhere` and left, and a name something still finds the playlist by
+(an intake file's landing, a batch's folder) is listed `referenced` and left.
+A set is renamed with the name frozen on its job, so every later verb finds
+it; a set whose account playlist is recorded under its old name waits for
+`--account`, which retitles that playlist on the account by identifier and
+moves its record, behind a gate of its own (`playlist.redate.account`). A
+rename changes what the library holds, so it is always rehearsed first:
+
+```bash
+crate playlist redate --account --rehearse   # the renames on a copy, recorded
+crate playlist redate --account              # playlist.redate.approve, then the account's gate
+```
+
+Both gates are answered before anything is written, and an abort at either
+writes nothing. If the account refuses part way, the message names what was
+written, and running the same command again finishes it. A second run finds
+nothing to rename and asks nothing.
 
 **On the xml bridge** the landing needs `--export`, takes `intake.land.confirm`,
 and writes an importable file beside the library: `PASS_inboxed.xml` with
@@ -1636,8 +1662,8 @@ analyze adopt` after the visit. Neither is a warning.
 - `--set JOB` also writes the set's permanent playlist under INSPIRATION,
   named in the source system's form, the posted day, the DJ, the set's name and
   the set's month: `3_25_26 Public Service NYC Live at Signal feb 26`. A set
-  named before this form came in, ending `2-26`, keeps its name and is still
-  found by it.
+  named before this form came in, ending `2-26`, is still found by it until
+  `crate playlist redate` renames it (Land a batch, above).
   `crate intake inspiration --job JOB` does the same for a set landed without
   it.
 - A row landed by an older version that will not load to a deck is mended by

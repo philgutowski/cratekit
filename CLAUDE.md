@@ -124,8 +124,8 @@ hunt what a green suite cannot see, as METHOD lists.
   twins` (U1093), `favorites add` (U1094), the filing after a landing,
   rehearsed with it on its copy, and `adopt apply` (U1096), and `sync pair`'s
   rekordbox half, which the pass rehearses before the app answers it (U1095);
-  `tag campaign`, `analyze adopt` and `inbox analyzed` rewrite or remove what
-  is there in every item,
+  `tag campaign`, `analyze adopt`, `inbox analyzed` and `playlist redate`
+  (U1097) rewrite, rename or remove what is there in every item,
   and `restore`, `route resort`, `adopt move`, `organize` and `tree cutover`
   replace, remove or move what is there with no plan that can be read as adds
   only with certainty, so they rehearse every write; every other verb rehearses
