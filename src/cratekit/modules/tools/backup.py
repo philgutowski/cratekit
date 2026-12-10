@@ -175,6 +175,10 @@ class Refusal(StrEnum):
     DESTINATION_UNREADABLE = "backup-destination-unreadable"
 
 
+#: The database portion's copies, whose rclone totals are its figures (U1102).
+SNAPSHOT_COPIES: frozenset[str] = frozenset({SNAPSHOT_DATABASE, SNAPSHOT_SETTINGS, SNAPSHOT_SHARE})
+
+
 #: Every refusal, derived so the reservation check cannot fall behind.
 REFUSALS: tuple[Refusal, ...] = tuple(Refusal)
 
@@ -273,6 +277,8 @@ class PortionPlan:
     #: The listings the plan ran and what they answered, carried into the
     #: outcome ahead of the run's own commands.
     read: tuple[tuple[Command, CommandResult], ...] = field(default_factory=tuple)
+    #: The database portion's process scan, which its run asks again (U1102).
+    lister: ProcessLister | None = field(default=None, compare=False, repr=False)
 
     @property
     def will_run(self) -> bool:
@@ -1017,10 +1023,23 @@ def _summary(
     if entry.changes is not None:
         out.update(entry.changes)
     if comparison is not None:
-        for name in ("sent", "archived", "checked"):
+        for name in ("sent", "sent_bytes", "archived", "checked"):
             if comparison.get(name) is not None:
                 out[name] = comparison[name]
     return out
+
+
+def snapshot_report(ran: Sequence[tuple[Command, CommandResult]]) -> dict[str, object]:
+    """What the database portion's copies sent, summed from rclone's totals (U1102);
+    a total any copy did not give makes its sum None, never zero."""
+    found = [comparison_report(c, r) for c, r in ran if c.label in SNAPSHOT_COPIES]
+
+    def total(key: str) -> int | float | None:
+        if any(entry[key] is None for entry in found):
+            return None
+        return sum(entry[key] for entry in found)  # type: ignore[misc]
+
+    return {"sent": total("sent"), "sent_bytes": total("sent_bytes")}
 
 
 def quick_report(ran: Sequence[tuple[Command, CommandResult]]) -> dict[str, object]:
@@ -1212,10 +1231,17 @@ def run_backup(
         comparison: Mapping[str, object] | None = None
         quick: list[tuple[Command, CommandResult]] = []
         marker_failed = False
+        # U1102: a database copy is stopped when rekordbox opens during it, and
+        # asked again before each command and before its marker.
+        watched = entry.portion is backup_facts.Portion.DATABASE and not dry_run
+        portion_runner = backup_watch.watched_runner(runner, entry.lister) if watched else runner
+        stopped = ""
 
-        def recorded(command: Command, _executed: list[Command] = executed) -> CommandResult:
+        def recorded(
+            command: Command, _executed: list[Command] = executed, _run: Runner = portion_runner
+        ) -> CommandResult:
             _executed.append(command)
-            return runner(command)
+            return _run(command)
 
         for command in entry.commands:
             if command.label == PRUNE_ARCHIVE:
@@ -1259,8 +1285,16 @@ def run_backup(
                         returncode=1, stderr=f"nothing was sent or archived: {lost}"
                     )
                     break
+            if watched:
+                stopped = backup_watch.reopened(entry, marker=command.label == SNAPSHOT_IDENTITY)
+                if stopped:
+                    break
             result = recorded(command)
             results.append(result)
+            if watched:
+                stopped = backup_watch.reopened(entry)
+                if stopped:
+                    break
             if command.label == MIRROR:
                 # Read whether or not it succeeded, to say how far it got.
                 comparison = comparison_report(command, result)
@@ -1281,6 +1315,20 @@ def run_backup(
             if result.returncode != 0:
                 failed = result
                 break
+
+        if stopped:
+            outcomes.append(PortionOutcome(
+                portion=entry.portion, ran=False, refusal=Refusal.REKORDBOX_RUNNING,
+                detail=(
+                    f"{stopped}, so this backup of the database was stopped before it "
+                    f"finished and no backup age was published. What it copied is not "
+                    f"marked as this library's, so a restore does not pull it unless "
+                    f"named. It runs again once rekordbox and its agent have quit"
+                ),
+                results=tuple(results), warnings=tuple(warnings), commands=tuple(executed),
+                seconds=time.monotonic() - started, **planned,
+            ))
+            continue
 
         if failed is not None:
             said = _said(failed.stderr)[-400:]
@@ -1329,6 +1377,9 @@ def run_backup(
                     f"proves the library against the older count, or the record",
                 ))
         seconds = time.monotonic() - started + _walk_seconds(entry)
+        sent = comparison
+        if sent is None and watched:
+            sent = snapshot_report(list(zip(executed, results, strict=True)))
         if publish:
             backup_facts.record(
                 cfg, entry.portion, completed_at=moment,
@@ -1345,7 +1396,7 @@ def run_backup(
                 ),
                 kind=entry.kind or None,
                 summary={
-                    **_summary(entry, comparison, seconds, token=token),
+                    **_summary(entry, sent, seconds, token=token),
                     # Which archive root this files backup archived into, so an
                     # unmarked one is vouched for by its own record (U977).
                     **(
@@ -1355,6 +1406,17 @@ def run_backup(
                     ),
                 },
             )
+        if publish and watched and entry.commands and not marker_failed:
+            # U1102: after the age is published, so a rotation that fails costs
+            # the remote space and never the backup.
+            def plain(command: Command, _executed: list[Command] = executed) -> CommandResult:
+                _executed.append(command)
+                return runner(command)
+
+            rotated, warning = backup_rotation.rotate_after_backup(cfg, runner=plain, now=moment)
+            results.extend(result for _, result in rotated)
+            if warning is not None:
+                warnings.append(warning)
         outcomes.append(PortionOutcome(
             portion=entry.portion, ran=True, results=tuple(results),
             warnings=tuple(warnings), commands=tuple(executed), comparison=comparison,
@@ -1563,7 +1625,13 @@ def _ran(results: tuple[CommandResult, ...], plan: RestorePlan) -> tuple[Command
 
 # Whose a files destination is (U977), read by the plan above at call time.
 # Imported last for the same reason as the snapshot plans below.
-from cratekit.modules.tools import backup_owner  # noqa: E402
+# The database portion's watch and the snapshot rotation (U1102), read by the
+# run above at call time, imported last because each reads this module's names.
+from cratekit.modules.tools import (  # noqa: E402
+    backup_owner,  # noqa: E402
+    backup_rotation,
+    backup_watch,
+)
 
 # The snapshot plans, re-exported. Imported last because that module reads this
 # one's names: import this module, never that one first.
@@ -1593,7 +1661,7 @@ __all__ = [
     "BACKUP_RECORD_NOT_KEPT", "CLAIM_DESTINATION", "DESTINATION_MARKER_EXCLUDE",
     "DESTINATION_MARKER_NOT_WRITTEN", "LIST_DESTINATION", "COMPARISON_FAST", "COMPARISON_FULL", "COMPARISON_QUICK",
     "DEFAULT_ARCHIVE_KEEP", "FAST_LIST", "MIRROR", "MIRROR_STATS_ARGS", "PAYLOAD_VERSION",
-    "QUICK_ARCHIVE", "QUICK_LABELS", "QUICK_RESEND", "QUICK_SEND", "KINDS", "KIND_FULL",
+    "QUICK_ARCHIVE", "QUICK_LABELS", "QUICK_RESEND", "QUICK_SEND", "SNAPSHOT_COPIES", "KINDS", "KIND_FULL",
     "KIND_QUICK", "KIND_SKIPPED", "KIND_SNAPSHOT", "KIND_UNCHANGED", "RECORD_TOKEN",
     "REFUSALS", "REKORDBOX_PROCESSES", "RESTORE_WORKFLOW", "VOLUME_EXCLUDES",
     "BackupOutcome", "GateGuard", "BackupPlan", "BackupRefused", "Command", "CommandResult",
@@ -1603,7 +1671,7 @@ __all__ = [
     "comparison_report", "database_fileset", "database_target_for", "dry_run_argv",
     "exclude_args", "mirror_excludes", "rclone_path", "stamp_time",
     "latest_snapshot", "plan_backup", "snapshot_filenames", "plan_payload", "plan_restore",
-    "outcome_payload", "quick_report", "rekordbox_processes_running", "run_backup",
+    "outcome_payload", "quick_report", "rekordbox_processes_running", "run_backup", "snapshot_report",
     "run_restore", "running_process_names", "share_destination", "share_is_held",
     "settings_directories", "stamp_for", "subprocess_runner",
 ]

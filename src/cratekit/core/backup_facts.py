@@ -315,6 +315,43 @@ def took(seconds: object) -> str:
     return f" in {seconds:.0f} seconds"
 
 
+#: The figures a portion's fact keeps of the run that completed it (U1102).
+FIGURES = ("seconds", "sent", "sent_bytes")
+
+
+def _number(value: object) -> int | float | None:
+    """A recorded number, or None for anything else, a bool included."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def figures(summary: Mapping[str, object] | None) -> dict[str, int | float | None]:
+    """The last run's seconds, files sent and bytes sent, each None where unrecorded."""
+    held = summary or {}
+    return {name: _number(held.get(name)) for name in FIGURES}
+
+
+def _size(count: float) -> str:
+    """Bytes in the largest unit that leaves a number of one or more."""
+    for unit in ("bytes", "KB", "MB", "GB"):
+        if count < 1000 or unit == "GB":
+            return f"{count:.0f} {unit}" if unit == "bytes" else f"{count:.1f} {unit}"
+        count /= 1000
+    return f"{count:.1f} GB"  # pragma: no cover - the loop returns at GB
+
+
+def sent(summary: Mapping[str, object] | None) -> str:
+    """What a recorded run sent, as a clause, or nothing where it recorded no count."""
+    said = figures(summary)
+    files = said["sent"]
+    if files is None:
+        return ""
+    count = f"{files:.0f} file" + ("" if files == 1 else "s")
+    size = said["sent_bytes"]
+    return f", sending {count}" + (f" ({_size(size)})" if size is not None else "")
+
+
 def full_check_due(answer: PortionAge) -> datetime | None:
     """When the next full check is due, or None when one is due at once."""
     if answer.state is not AgeState.KNOWN or answer.completed_at is None:

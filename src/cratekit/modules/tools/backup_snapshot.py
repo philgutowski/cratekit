@@ -22,6 +22,7 @@ from cratekit.modules.tools.backup import (
     LIST_SNAPSHOT_CONTENTS,
     LIST_SNAPSHOT_IDENTITY,
     LIST_SNAPSHOTS,
+    MIRROR_STATS_ARGS,
     RCLONE_DIRECTORY_NOT_FOUND,
     RESTORE_DATABASE,
     RESTORE_MIRROR,
@@ -99,14 +100,17 @@ def _plan_database(
         )
 
     destination = f"{cfg.backup.db_dest_root}/{stamp}"
-    first = (rclone, "copy", str(database), f"{destination}/db/", "--transfers", "4")
+    # Each copy logs rclone's totals, the figures its fact records (U1102).
+    first = (
+        rclone, "copy", str(database), f"{destination}/db/", "--transfers", "4", *MIRROR_STATS_ARGS
+    )
     commands = [Command(label=SNAPSHOT_DATABASE, argv=first)]
     # Each present sidecar into the SAME folder under the database's label, the
     # one the dry run translator and the executor branch on; a checkpointed
     # database has none.
     for sidecar in config.sidecar_paths("rekordbox_db", cfg):
         if sidecar.is_file():
-            sent = (rclone, "copy", str(sidecar), f"{destination}/db/")
+            sent = (rclone, "copy", str(sidecar), f"{destination}/db/", *MIRROR_STATS_ARGS)
             commands.append(Command(label=SNAPSHOT_DATABASE, argv=sent))
     # THE MARKER FOLLOWS THE WHOLE DATABASE SET AND PRECEDES THE SETTINGS: it
     # must not sit beside a copy that failed, and a snapshot whose settings
@@ -144,7 +148,7 @@ def _plan_database(
             label=SNAPSHOT_SETTINGS,
             argv=(
                 rclone, "copy", str(directory), f"{destination}/{directory.name}",
-                "--transfers", "8", "--checkers", "16",
+                "--transfers", "8", "--checkers", "16", *MIRROR_STATS_ARGS,
             ),
         ))
     # THE SHARE GOES LAST, AND IN THIS PORTION: rekordbox writes it while it
@@ -162,13 +166,13 @@ def _plan_database(
                     # What this sync would overwrite or delete moves to a dated
                     # folder first, so an emptied share never empties its copy.
                     "--backup-dir", f"{kept}/archive/{stamp}",
-                    "--transfers", "8", "--checkers", "16",
+                    "--transfers", "8", "--checkers", "16", *MIRROR_STATS_ARGS,
                 ),
             )
         )
     return PortionPlan(
         portion=backup_facts.Portion.DATABASE, kind=KIND_SNAPSHOT, commands=tuple(commands),
-        warnings=tuple(warnings), basis=basis,
+        warnings=tuple(warnings), basis=basis, lister=process_lister,
     )
 
 

@@ -307,6 +307,7 @@ def test_an_unknown_backup_age_reads_backup_due(cfg, missing):
     found = glance_of(cfg)
     assert found["backup"][str(missing)] == {
         "state": "never-recorded", "age_seconds": None, "completed_at": None,
+        "last_run": {"seconds": None, "sent": None, "sent_bytes": None},
     }
     assert found["attention"] == status_glance.BACKUP_DUE
 

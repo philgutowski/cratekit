@@ -52,6 +52,13 @@ KEBAB_LITERALS = {
         'snapshot-share',
     ],
     'modules/tools/backup_record.py': ['utf-8'],  # 2026-11-21, U317
+    'modules/tools/backup_rotation.py': [  # 2026-12-10, U1102
+        'list-snapshot-rotation',
+        'prune-snapshot',
+        'snapshot-rotation-failed',
+        'snapshot-rotation-listing-failed',
+        'snapshot-rotation-purge-failed',
+    ],
     'modules/tools/mastering.py': [
         '24-bit',
         'archive-holds-a-different-recording',
@@ -80,6 +87,7 @@ NAMED_WITHOUT_OWN = {
         'library-root-foreign',  # 2026-11-21, #893
         'library-root-unproven',  # 2026-11-21, #893
         'rclone-missing',
+        'rekordbox-running',  # 2026-12-10, U1102: a copy stopped when rekordbox opens.
         'remote-not-configured',
         'restore-transfer-failed',
     ],
@@ -106,6 +114,7 @@ NAMED_WITH_OWN = {
         'library-root-foreign',  # 2026-11-21, #893
         'library-root-unproven',  # 2026-11-21, #893
         'rclone-missing',
+        'rekordbox-running',  # 2026-12-10, U1102: a copy stopped when rekordbox opens.
         'remote-not-configured',
         'restore-transfer-failed',
     ],
