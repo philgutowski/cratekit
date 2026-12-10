@@ -1,8 +1,8 @@
 """The snapshot half of the safety chain: capture, restore, and what pruning spares.
 
 Each property guarded here failed silently in the source system: the restore is
-write-ahead-log symmetric, pruning spares a snapshot an open run still references,
-and snapshotting does not prune."""
+write-ahead-log symmetric, an open run's snapshot is protected, and snapshotting
+does not prune. The prune is ``restore.prune``'s (U1101), tested beside it."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import importlib
 import json
 import os
 import sqlite3
-import time
 from pathlib import Path
 
 import pytest
@@ -136,72 +135,7 @@ def test_snapshotting_does_not_prune(tmp_path):
     assert len(list(root.iterdir())) == 8, "snapshotting pruned, which R30 forbids"
 
 
-# ── retention, and what it must spare ────────────────────────────────────────
-
-
-def _snapshot_dir(root: Path, name: str, order: int, *, real: bool = True) -> Path:
-    directory = root / name
-    directory.mkdir(parents=True)
-    if real:
-        (directory / "master.db").write_bytes(b"db")
-    stamp = time.time() - 10_000 + order
-    os.utime(directory, (stamp, stamp))
-    return directory
-
-
-def _eight_snapshots(root: Path) -> Path:
-    """Eight snapshots, oldest first, returning the oldest, the one pruning reaches first."""
-    return [_snapshot_dir(root, f"run{index}", index) for index in range(8)][0]
-
-
-def test_prunes_to_newest_five_and_spares_non_snapshots(tmp_path):
-    """Retention itself, with the provider passed as None so the test stays hermetic."""
-    snapshots = [_snapshot_dir(tmp_path, f"run{index}", index) for index in range(8)]
-    bystander = _snapshot_dir(tmp_path, "not-a-snapshot", 0, real=False)
-
-    pruned = W.prune_snapshots(tmp_path, keep=5, protected_provider=None)
-
-    assert sorted(path.name for path in pruned) == ["run0", "run1", "run2"]
-    assert all(not path.exists() for path in pruned)
-    assert all(path.exists() for path in snapshots[3:])
-    assert bystander.exists(), "a directory holding no database is not a snapshot"
-
-
-def test_never_prunes_below_one_and_a_missing_root_is_a_no_op(tmp_path):
-    assert W.prune_snapshots(tmp_path / "missing", protected_provider=None) == []
-    only = _snapshot_dir(tmp_path, "only", 1)
-    assert W.prune_snapshots(tmp_path, keep=1, protected_provider=None) == []
-    assert only.exists()
-    assert W.prune_snapshots(tmp_path, keep=0, protected_provider=None) == []
-    assert only.exists()
-
-
-def test_a_snapshot_a_non_terminal_run_references_survives_pruning(tmp_path):
-    doomed = _eight_snapshots(tmp_path)
-
-    held = {(doomed / "master.db").resolve()}
-    pruned = W.prune_snapshots(tmp_path, keep=5, protected_provider=lambda: held)
-
-    assert doomed.exists(), "an open run's recovery point was deleted"
-    assert sorted(path.name for path in pruned) == ["run1", "run2"]
-
-
-def test_the_same_snapshot_is_released_once_its_run_reaches_a_terminal_state(tmp_path):
-    """The other half. Protection that never releases is a store that never shrinks."""
-    doomed = _eight_snapshots(tmp_path)
-
-    vocabulary = W.RunStateVocabulary()
-    open_run = {vocabulary.state_key: "running", vocabulary.snapshot_key: str(doomed / "master.db")}
-    closed_run = dict(open_run) | {vocabulary.state_key: sorted(vocabulary.terminal_states)[0]}
-
-    def provider(records):
-        return lambda: W.default_protected_snapshot_paths(records=records)
-
-    assert W.prune_snapshots(tmp_path, keep=5, protected_provider=provider([open_run])) != []
-    assert doomed.exists()
-
-    pruned = W.prune_snapshots(tmp_path, keep=5, protected_provider=provider([closed_run]))
-    assert doomed in pruned and not doomed.exists()
+# ── what releases a snapshot (the prune itself is the restore's, U1101) ──────
 
 
 @pytest.mark.parametrize("terminal", sorted(W.RunStateVocabulary().terminal_states))
@@ -210,26 +144,6 @@ def test_every_declared_terminal_state_releases_its_snapshot(terminal):
     vocabulary = W.RunStateVocabulary()
     record = {vocabulary.state_key: terminal, vocabulary.snapshot_key: "/anywhere/master.db"}
     assert W.default_protected_snapshot_paths(records=[record]) == set()
-
-
-def test_protection_matches_the_directory_as_well_as_the_database_inside_it(tmp_path):
-    """Both, because a session log records the file and a person names the directory."""
-    doomed = _eight_snapshots(tmp_path)
-
-    by_directory = {doomed.resolve()}
-    assert W.prune_snapshots(tmp_path, keep=5, protected_provider=lambda: by_directory) != []
-    assert doomed.exists()
-
-
-def test_a_failing_protection_provider_deletes_nothing(tmp_path):
-    """Fail safe. A transient error elsewhere must not cost a recovery point."""
-    _eight_snapshots(tmp_path)
-
-    def broken():
-        raise RuntimeError("the run-state store is unreadable right now")
-
-    assert W.prune_snapshots(tmp_path, keep=5, protected_provider=broken) == []
-    assert len(list(tmp_path.iterdir())) == 8
 
 
 def test_a_snapshot_directory_is_recognised_by_shape_not_by_filename(tmp_path):

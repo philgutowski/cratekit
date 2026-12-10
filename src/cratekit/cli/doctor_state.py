@@ -27,6 +27,7 @@ from cratekit.cli.doctor_model import (
 from cratekit.core import (
     config,
     provider_gate,
+    restore_retention,
     session,
     tree_registry,
 )
@@ -35,6 +36,57 @@ from cratekit.core.cause import (
     access_remedy,
 )
 from cratekit.core.exit_codes import Remedy
+
+#: Doctor's line on the guarded writer's snapshot store (U1101).
+SNAPSHOT_STORE_CHECK = "restore.snapshots"
+
+
+def _gigabytes(size: int) -> str:
+    return f"{size / 1e9:.1f} GB"
+
+
+def _check_snapshot_store(inputs: _Inputs) -> Finding:
+    """The snapshot store's count and size, and whether U32's retention rule would delete any.
+
+    INFO while it holds snapshots the rule would delete, since that is a store never
+    pruned and ``crate restore prune`` is the act; INFO too where it could not read
+    which snapshots an open run holds, since then every one is kept and an empty plan
+    says nothing. Never a failure: a kept snapshot costs only disk.
+    """
+    key, title = SNAPSHOT_STORE_CHECK, "write snapshots"
+    if inputs.cfg is None:
+        return _unchecked(key, title)
+    unreadable = _library_state_unreadable(inputs, "the snapshot store")
+    if unreadable is not None:
+        return Finding(key=key, title=title, status=Status.INFO, detail=unreadable)
+    try:
+        decided = restore_retention.retention_plan(inputs.cfg, now=inputs.probes.now)
+    except OSError as exc:
+        return Finding(
+            key=key, title=title, status=Status.INFO, error=exc,
+            detail=f"the snapshot store could not be read, so its size is unknown: {exc}",
+        )
+    held = len(decided.keeping) + len(decided.deleting)
+    rule = (
+        f"the rule keeps the newest {decided.policy.keep} and every one under "
+        f"{decided.policy.max_age.days if decided.policy.max_age else 'any'} days old"
+    )
+    said = f"{held} snapshots, {_gigabytes(decided.total_bytes)}, in {decided.root}"
+    if decided.protection_unread:
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=f"{said}; which of them an open session holds could not be read, so "
+            f"none would be pruned now",
+        )
+    if decided.deleting:
+        return Finding(
+            key=key, title=title, status=Status.INFO,
+            detail=f"{said}; {len(decided.deleting)} of them "
+            f"({_gigabytes(decided.reclaimed_bytes)}) are past the retention rule, so the "
+            f"store has not been pruned ({rule}): crate restore prune lists them and "
+            f"deletes them at its gate",
+        )
+    return Finding(key=key, title=title, status=Status.OK, detail=f"{said}; {rule}")
 
 
 def _check_unresolved_session(inputs: _Inputs) -> Finding:

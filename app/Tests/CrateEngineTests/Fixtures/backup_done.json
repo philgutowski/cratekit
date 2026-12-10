@@ -152,6 +152,8 @@
                     "/db/master.db-wal",
                     "--exclude",
                     "/db/master.db-shm",
+                    "--exclude",
+                    "/.cratekit/local/rehearsals/**",
                     "--backup-dir",
                     "remote:mirror-archive/2026-01-01T000000Z",
                     "--transfers",

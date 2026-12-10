@@ -101,7 +101,8 @@ running Cratekit with an AI assistant. `crate --help` lists every verb.
 - **Music files change only by** tag writes, content-preserving renames, and a
   move to the system Trash once no library row references the file.
 
-`crate restore run` restores any write session's snapshot.
+`crate restore run` restores any write session whose snapshot the store still
+keeps: the newest five and every one under thirty days old.
 
 ## Licensing
 

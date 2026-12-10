@@ -60,6 +60,7 @@ PLAIN_NAMES: Mapping[str, str] = MappingProxyType(
         "repair.numbers.confirm": "Playlist numbering repair",
         "repair.paths.confirm": "Path repair",
         "repair.rows.confirm": "Row repair",
+        "restore.prune.confirm": "Snapshot prune",
         "restore.run.confirm": "Restore",
         "route.inbox.apply": "Routing approval",
         "route.resort.apply": "Routing tree additions",

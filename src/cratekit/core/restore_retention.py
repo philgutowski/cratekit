@@ -1,14 +1,17 @@
 """Which stored captures to keep, and the prune that deletes the rest (R30).
 
 Part of :mod:`cratekit.core.restore`, which re-exports every name its callers read; read
-them there. A name of restore outside this file, every seam a test patches, and ``os`` and
-``shutil``, which a test patches on restore to sample the disk, are read through ``restore``
-at call time, by the accessor ``restore_perform`` holds, so a patch on restore bites here
-too (U300).
+them there. It ranks infrastructure, below the rest of the restore, since the session gate
+calls :func:`prune_after_write` when a guarded write closes clean (U1101), so it reads its
+own ``os`` and ``shutil`` and logs as the restore does, and imports nothing write ranked.
 """
 
 from __future__ import annotations
 
+import logging
+import os
+import shutil
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -18,14 +21,17 @@ from cratekit.core import (
     config,
     preflight,
     rb_writer,
+    reconcile,
     session,
     snapshot,
 )
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.core.restore_perform import _restore, logger
 
-#: How many captures survive on count alone, the guarded writer's default.
+#: The restore's own logger, so a prune reads in the log beside the restore it serves.
+logger = logging.getLogger("cratekit.core.restore")
+
+#: How many captures survive on count alone.
 DEFAULT_KEEP = 5
 
 #: How old a capture may be before count stops protecting it.
@@ -36,6 +42,11 @@ DEFAULT_MAX_AGE = timedelta(days=30)
 #: scope, so a retention argument must not decide how much log a restore discards.
 #: ``tests/test_restore.py`` pins both with literal values.
 KEEP_STAGED_ATTEMPTS = DEFAULT_KEEP
+
+#: The automatic prune touches only captures made on or after this moment (U1101): a
+#: store of hundreds made before the prune existed is a gated step a person sees, the
+#: restore's own prune verb, never a silent deletion after the next write.
+AUTOMATIC_PRUNE_FLOOR = datetime(2026, 12, 11, tzinfo=timezone.utc)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +85,9 @@ class RetentionPlan:
     deleting: tuple[StoredCapture, ...] = ()
     total_bytes: int = 0
     shares_the_database_volume: bool = False
+    #: The protected-capture provider raised, so every capture was kept as
+    #: protected and an empty ``deleting`` says nothing about the policy (U1101).
+    protection_unread: bool = False
 
     @property
     def reclaimed_bytes(self) -> int:
@@ -82,7 +96,7 @@ class RetentionPlan:
 
 def _directory_size(root: Path) -> int:
     total = 0
-    for current, _directories, files in _restore().os.walk(root):
+    for current, _directories, files in os.walk(root):
         here = Path(current)
         for name in files:
             try:
@@ -197,6 +211,7 @@ def retention_plan(
         deleting=tuple(deleting),
         total_bytes=sum(entry.size for entry in found),
         shares_the_database_volume=plan_shares,
+        protection_unread=spared is None,
     )
 
 
@@ -219,12 +234,17 @@ def prune(
     root: Path | str | None = None,
     protected_provider: Callable[[], set[Path]] | None = None,
     now: datetime | None = None,
+    made_since: datetime | None = None,
+    only: Collection[Path] | None = None,
 ) -> tuple[Path, ...]:
     """Delete what :func:`retention_plan` decided, and refuse before a commit.
 
     A non-terminal ``owning`` session refuses, so pruning never precedes the commit
     its snapshot protects. ``owning=None`` widens the check to every session in
-    the log. What is deleted is exactly the plan a caller could have been shown.
+    the log. An unreconciled restore refuses too, since its latch, not a session,
+    is what names the capture it restores from. What is deleted is the plan a caller could have been shown, narrowed
+    to captures made on or after ``made_since`` and to those in ``only`` (U1101):
+    a capture the plan no longer names is kept even when ``only`` names it.
     """
     if owning is not None and not owning.terminal:
         raise refuse(
@@ -253,12 +273,46 @@ def prune(
                 remedy=Remedy.REPORT_DEFECT,
                 detail={"open_sessions": [entry.session_id for entry in open_runs[:20]]},
             )
+    # A RESTORE NOT SEEN TO FINISH NAMES THE CAPTURE IT IS RESTORING FROM in its
+    # latch, which outlives its abandoned session, so nothing is pruned until it is
+    # reconciled (U1101, review round one): the latch's own refusal says how.
+    reconcile.assert_converged(cfg)
     decided = retention_plan(
         cfg, policy=policy, root=root, protected_provider=protected_provider, now=now
     )
+    floor = made_since.timestamp() if made_since is not None else None
+    allowed = frozenset(only) if only is not None else None
     removed: list[Path] = []
     for entry in decided.deleting:
-        _restore().shutil.rmtree(entry.root, ignore_errors=False)
+        if floor is not None and entry.modified < floor:
+            continue
+        if allowed is not None and entry.root not in allowed:
+            continue
+        shutil.rmtree(entry.root, ignore_errors=False)
         removed.append(entry.root)
         logger.info("pruned capture %s", entry.root.name)
     return tuple(removed)
+
+
+def prune_after_write(
+    cfg: config.Config, *, floor: datetime | None = None, now: datetime | None = None
+) -> tuple[Path, ...]:
+    """The prune a guarded write runs once its session closes clean (U1101). Never raises.
+
+    Only captures made on or after ``floor`` (:data:`AUTOMATIC_PRUNE_FLOOR`) are
+    deleted; older ones are the prune verb's, at its gate. No session is
+    named, so a session still open anywhere in the log refuses the prune. A refusal
+    or a failure logs and deletes nothing more, since a kept capture costs only
+    disk and the write it follows has already committed.
+    """
+    try:
+        return prune(
+            cfg, now=now, made_since=floor if floor is not None else AUTOMATIC_PRUNE_FLOOR
+        )
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        logger.warning(
+            "the snapshot store was not pruned after this write, and every snapshot "
+            "it had not yet deleted is kept: %s",
+            exc,
+        )
+        return ()

@@ -1,0 +1,480 @@
+"""U1101: the guarded writer's snapshots pruned by U32's retention rule, and the backlog gated.
+
+The automatic prune runs after a write session closes clean and touches only captures made on
+or after its floor; ``crate restore prune`` shows the rest and deletes them at its gate. Doctor
+reads the store. Every path that cannot prune keeps every capture.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from cratekit import cli
+from cratekit.cli import doctor_state
+from cratekit.cli.doctor_model import Finding, Probes, _Inputs
+from cratekit.cli.findings import Status
+from cratekit.core import rb_writer, restore, restore_retention, session
+from cratekit.core.cause import CratekitError, Outcome
+from cratekit.core.exit_codes import ExitCode
+from tests import test_restore as restore_suite
+from tests.test_restore import _nothing_is_running as _nothing_is_running  # noqa: PLC0414
+from tests.test_restore import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_restore import acknowledge, gate_seams, take_capture
+
+UTC = timezone.utc
+cfg = restore_suite.cfg
+
+#: The verb's gate, spelled once.
+CONFIRM = "restore.prune.confirm"
+#: A moment well past the floor, so the store's ages are read against it.
+NOW = restore_retention.AUTOMATIC_PRUNE_FLOOR + timedelta(days=200)
+
+
+def _aged(root: Path, *, days: float, now: datetime = NOW) -> Path:
+    when = (now - timedelta(days=days)).timestamp()
+    os.utime(root, (when, when))
+    return root
+
+
+def _store(cfg, ages) -> list[Path]:
+    """One capture per age in days, named by its index."""
+    return [
+        _aged(take_capture(cfg, stamp=f"capture-{index:02d}").root, days=age)
+        for index, age in enumerate(ages)
+    ]
+
+
+def _forty_over_sixty_days(cfg) -> list[Path]:
+    return _store(cfg, [index * 1.5 + 0.25 for index in range(40)])
+
+
+def _expected_survivors(made: list[Path], ages: list[float]) -> set[Path]:
+    """The newest five, and every one under thirty days, read off the ages, not the code."""
+    by_age = sorted(zip(ages, made, strict=True))
+    return {path for _age, path in by_age[:5]} | {path for age, path in by_age if age < 30}
+
+
+def test_forty_captures_over_sixty_days_prune_to_the_newest_five_and_the_last_thirty_days(cfg):
+    ages = [index * 1.5 + 0.25 for index in range(40)]
+    made = _store(cfg, ages)
+
+    removed = restore.prune(cfg, protected_provider=set, now=NOW)
+
+    survivors = {path for path in made if path.is_dir()}
+    assert survivors == _expected_survivors(made, ages)
+    assert len(survivors) == 20
+    assert set(removed) == set(made) - survivors
+
+
+def test_the_newest_five_survive_however_old(cfg):
+    made = _store(cfg, [90, 91, 92, 93, 94, 95, 96])
+
+    restore.prune(cfg, protected_provider=set, now=NOW)
+
+    assert [path.is_dir() for path in made] == [True] * 5 + [False] * 2
+
+
+def test_a_capture_an_open_run_references_survives_spelled_either_way(cfg):
+    """By the directory or by the database inside it, since a log records the file."""
+    made = _store(cfg, [1, 2, 3, 4, 5, 300, 301])
+    by_directory, by_database = made[5], made[6]
+    held = {by_directory.resolve(), rb_writer.snapshot_database_in(by_database).resolve()}
+
+    removed = restore.prune(cfg, protected_provider=lambda: held, now=NOW)
+
+    assert removed == ()
+    assert by_directory.is_dir() and by_database.is_dir()
+
+
+def test_a_capture_is_released_once_its_session_ends(cfg):
+    """Protection that never releases is a store that never shrinks."""
+    made = _store(cfg, [1, 2, 3, 4, 5, 300])
+    record = session.open_session(cfg, workflow="library-sweep")
+    session.attach_capture(record, made[5], cfg)
+    record.state = session.SessionState.AWAITING_IMPORT
+    session.write_record(record, cfg)
+    open_plan = restore.retention_plan(cfg, now=NOW)
+    assert made[5] in [entry.root for entry in open_plan.keeping]
+
+    session.close_session(record, cfg, state=session.SessionState.ABANDONED)
+
+    assert restore.prune(cfg, now=NOW) == (made[5],)
+
+
+def test_a_protection_provider_that_raises_deletes_nothing_and_says_so(cfg):
+    made = _store(cfg, [1, 2, 3, 4, 5, 300, 400])
+
+    def broken() -> set[Path]:
+        raise RuntimeError("the session log could not be read")
+
+    decided = restore.retention_plan(cfg, protected_provider=broken, now=NOW)
+    removed = restore.prune(cfg, protected_provider=broken, now=NOW)
+
+    assert decided.deleting == () and decided.protection_unread
+    assert removed == ()
+    assert all(path.is_dir() for path in made)
+
+
+def test_prune_deletes_only_what_it_was_shown(cfg):
+    made = _store(cfg, [1, 2, 3, 4, 5, 300, 400])
+
+    removed = restore.prune(cfg, protected_provider=set, now=NOW, only=frozenset({made[6]}))
+
+    assert removed == (made[6],)
+    assert made[5].is_dir()
+
+
+def test_prune_after_a_floor_leaves_what_came_before_it(cfg):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40, 300])
+    floor = NOW - timedelta(days=100)
+
+    removed = restore.prune(cfg, protected_provider=set, now=NOW, made_since=floor)
+
+    assert removed == (made[5],)
+    assert made[6].is_dir(), "a capture made before the floor was pruned automatically"
+
+
+# The automatic prune, after a guarded write
+
+
+def _write(cfg, *, raising: BaseException | None = None) -> session.SessionRecord:
+    """One gated write that takes a capture, the way every verb that keeps a record does."""
+    acknowledge(cfg)
+    with session.assert_gates(cfg, workflow="library-sweep", keep=session.Keep.RECORD,
+                              **gate_seams(cfg)) as gates:
+        captured = take_capture(cfg, stamp="this-write")
+        session.attach_capture(gates.record, captured.root, cfg)
+        if raising is not None:
+            raise raising
+    return gates.record
+
+
+@pytest.fixture
+def floored(monkeypatch):
+    """The floor and the clock moved so a store made now reads as made after it."""
+    monkeypatch.setattr(restore_retention, "AUTOMATIC_PRUNE_FLOOR", NOW - timedelta(days=100))
+    real = restore_retention.prune
+
+    def at_now(*arguments, **keywords):
+        if keywords.get("now") is None:
+            keywords["now"] = NOW
+        return real(*arguments, **keywords)
+
+    monkeypatch.setattr(restore_retention, "prune", at_now)
+
+
+def test_a_clean_write_prunes_what_was_made_after_the_floor(cfg, floored):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40, 300])
+
+    record = _write(cfg)
+
+    assert record.state is session.SessionState.CLOSED
+    assert not made[5].exists(), "the write did not prune a capture past the policy"
+    assert made[6].is_dir(), "the write pruned a capture made before the floor"
+    assert Path(record.snapshot_path).is_dir()
+
+
+def test_a_write_that_raises_prunes_nothing(cfg, floored):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+
+    with pytest.raises(RuntimeError):
+        _write(cfg, raising=RuntimeError("the write failed part way"))
+
+    assert made[5].is_dir(), "a failed write pruned a capture"
+
+
+def test_an_open_session_refuses_the_prune_and_the_write_still_succeeds(cfg, floored, caplog):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+    waiting = session.open_session(cfg, workflow="an-import")
+    waiting.state = session.SessionState.AWAITING_IMPORT
+    session.write_record(waiting, cfg)
+
+    record = _write(cfg)
+
+    assert record.state is session.SessionState.CLOSED
+    assert made[5].is_dir()
+    assert "kept" in caplog.text
+
+
+def test_a_prune_that_fails_never_fails_the_write(cfg, floored, monkeypatch, caplog):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+
+    def failing(*_arguments, **_keywords):
+        raise OSError("the store went away")
+
+    monkeypatch.setattr(restore_retention.shutil, "rmtree", failing)
+
+    record = _write(cfg)
+
+    assert record.state is session.SessionState.CLOSED
+    assert made[5].is_dir()
+    assert "the store went away" in caplog.text
+
+
+# crate restore prune, the gated backlog
+
+
+@pytest.fixture
+def installed(cfg, monkeypatch):
+    """The library with the platform seams answered, and the clock at ``NOW``."""
+    from cratekit.core import preflight
+
+    monkeypatch.setattr(
+        preflight, "default_identity_provider", lambda: (lambda _path: cfg.library.volume_id)
+    )
+    monkeypatch.setattr(preflight, "local_mount_points", lambda: ())
+    real = restore.retention_plan
+
+    def at_now(*arguments, **keywords):
+        if keywords.get("now") is None:
+            keywords["now"] = NOW
+        return real(*arguments, **keywords)
+
+    monkeypatch.setattr(restore, "retention_plan", at_now)
+    return cfg
+
+
+def _drive(argv: list[str]) -> tuple[int, dict]:
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(["--output", "json", *argv], stdout=out, stderr=err)
+    return code, json.loads(out.getvalue())
+
+
+def _two_acts(option: str) -> tuple[int, dict, dict]:
+    code, refused = _drive(["restore", "prune"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    code, answered = _drive(["run", "decide", refused["run_id"], CONFIRM, option, "--actor", "a-person"])
+    assert code == int(ExitCode.OK), answered
+    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+    return code, refused, envelope
+
+
+def test_the_gated_prune_shows_its_plan_and_deletes_nothing_on_abort(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300, 400])
+
+    code, refused, envelope = _two_acts("abort")
+
+    assert code == int(ExitCode.OK), envelope
+    assert envelope["outcome"] == str(Outcome.NO_OP)
+    shown = [item["capture"] for item in envelope["data"]["items"]]
+    assert shown == [made[5].name, made[6].name]
+    assert envelope["data"]["totals"]["deleting"] == 2
+    assert all(path.is_dir() for path in made), "an aborted prune deleted a capture"
+
+
+def test_the_gated_prune_deletes_what_it_showed(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300, 400])
+
+    code, _refused, envelope = _two_acts("prune")
+
+    assert code == int(ExitCode.OK), envelope
+    assert [item["capture"] for item in envelope["data"]["items"]] == [made[5].name, made[6].name]
+    assert not made[5].exists() and not made[6].exists()
+    assert all(path.is_dir() for path in made[:5])
+
+
+def test_the_gated_prune_refuses_while_a_session_is_open(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    code, refused = _drive(["restore", "prune"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    _drive(["run", "decide", refused["run_id"], CONFIRM, "prune", "--actor", "a-person"])
+    session.open_session(installed, workflow="library-sweep")
+
+    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+
+    assert envelope["cause"]["reason"] == "restore-prune-session-open", envelope
+    assert made[5].is_dir()
+
+
+# Doctor
+
+
+def _doctor_line(cfg) -> Finding:
+    probes = Probes(
+        now=NOW,
+        identity_provider=lambda _path: cfg.library.volume_id,
+        mount_enumerator=lambda: (),
+    )
+    return doctor_state._check_snapshot_store(_Inputs(cfg, None, probes))
+
+
+def test_doctor_reads_an_unpruned_store_and_clears_after_the_prune(installed):
+    _store(installed, [1, 2, 3, 4, 5, 300, 400])
+
+    before = _doctor_line(installed)
+    restore.prune(installed, now=NOW)
+    after = _doctor_line(installed)
+
+    assert before.status is Status.INFO, before
+    assert "crate restore prune" in before.detail and before.detail.startswith("7 snapshots")
+    assert "2 of them" in before.detail
+    assert after.status is Status.OK, after
+    assert after.detail.startswith("5 snapshots")
+
+
+def test_doctor_never_calls_a_store_it_could_not_judge_pruned(installed, monkeypatch):
+    _store(installed, [1, 2, 3, 4, 5, 300, 400])
+
+    def broken(*_arguments, **_keywords):
+        raise RuntimeError("the session log could not be read")
+
+    monkeypatch.setattr(rb_writer, "default_protected_snapshot_paths", broken)
+
+    found = _doctor_line(installed)
+
+    assert found.status is Status.INFO, found
+    assert "could not be read" in found.detail
+
+
+# The backup leaves the rehearsal areas out
+
+
+def test_the_mirror_leaves_the_rehearsal_areas_out_anchored_at_the_volume_root(cfg):
+    from cratekit.core import config
+    from cratekit.modules.tools import backup
+
+    areas = config.state_path("rehearsal_areas", cfg)
+    anchored = "/" + areas.relative_to(cfg.library.root).as_posix() + "/**"
+
+    patterns = backup.mirror_excludes(cfg)
+
+    assert anchored in patterns
+    assert patterns.count(anchored) == 1
+    arguments = backup.exclude_args(patterns)
+    assert arguments[arguments.index(anchored) - 1] == "--exclude"
+
+
+def test_state_kept_off_the_library_volume_adds_no_rehearsal_exclude(cfg, tmp_path):
+    import dataclasses
+
+    from cratekit.modules.tools import backup
+
+    elsewhere = dataclasses.replace(
+        cfg, library=dataclasses.replace(cfg.library, state_dirname=str(tmp_path / "off-volume"))
+    )
+
+    patterns = backup.mirror_excludes(elsewhere)
+
+    assert not any("rehearsals" in pattern for pattern in patterns), patterns
+    assert patterns[: len(backup.VOLUME_EXCLUDES)] == backup.VOLUME_EXCLUDES
+
+
+def test_the_quick_walk_never_carries_a_rehearsal_file(cfg):
+    from cratekit.core import config
+    from cratekit.modules.tools import backup, backup_record
+
+    scratch = config.state_path("rehearsal_areas", cfg) / "run-1"
+    scratch.mkdir(parents=True)
+    (scratch / "master.db").write_bytes(b"a rehearsal's copy")
+    kept = cfg.library.root / "Music" / "track.mp3"
+    kept.write_bytes(b"audio")
+
+    walked = backup_record.walk(cfg.library.root, backup.mirror_excludes(cfg))
+
+    names = set(walked.entries)
+    assert "Music/track.mp3" in names
+    assert not any("rehearsals" in name for name in names), sorted(names)
+
+def test_a_recovery_session_prunes_nothing(cfg, floored):
+    """A restore spends a capture; the store is pruned after writes, not after undoing one."""
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+    acknowledge(cfg)
+
+    with session.assert_gates(
+        cfg, workflow="capture-restore", intent=session.Intent.RECOVERY,
+        keep=session.Keep.RECORD, **gate_seams(cfg),
+    ) as gates:
+        session.attach_capture(gates.record, made[0], cfg)
+
+    assert gates.record.state is session.SessionState.CLOSED
+    assert made[5].is_dir(), "a recovery session pruned the store"
+
+
+def test_a_write_that_took_no_capture_prunes_nothing(cfg, floored):
+    made = _store(cfg, [1, 2, 3, 4, 5, 40])
+    acknowledge(cfg)
+
+    with session.assert_gates(
+        cfg, workflow="library-sweep", keep=session.Keep.RECORD, **gate_seams(cfg)
+    ) as gates:
+        pass
+
+    assert gates.record.state is session.SessionState.CLOSED
+    assert made[5].is_dir(), "a session with no capture pruned the store"
+
+
+def test_an_answer_to_a_store_that_has_since_moved_is_stale(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    code, refused = _drive(["restore", "prune"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    _drive(["run", "decide", refused["run_id"], CONFIRM, "prune", "--actor", "a-person"])
+    _aged(take_capture(installed, stamp="aged-since").root, days=200)
+
+    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+
+    assert code == int(ExitCode.DECISION_STALE), envelope
+    assert made[5].is_dir()
+
+
+def test_a_restore_not_seen_to_finish_keeps_the_capture_it_restores_from(installed, monkeypatch):
+    """Its latch outlives its abandoned session, so the latch is what refuses (review round one)."""
+    from tests.test_restore import completed_session
+
+    acknowledge(installed)
+    record, *_ = completed_session(installed, stamp="the-restore-source")
+    source = restore.capture_root_of(record.snapshot_path)
+    real = restore._perform
+    calls = {"count": 0}
+
+    def failing_second(step, decided, cfg_, **keywords):
+        calls["count"] += 1
+        if calls["count"] == 2:
+            raise OSError("the disk went away part way")
+        return real(step, decided, cfg_, **keywords)
+
+    monkeypatch.setattr(restore, "_perform", failing_second)
+    with pytest.raises(OSError):
+        with restore.recovery_session(installed, **gate_seams(installed)) as held:
+            restore.run(restore.plan(installed, record.session_id, held=held), installed, held=held)
+    monkeypatch.setattr(restore, "_perform", real)
+    _aged(source, days=300)
+    _store(installed, [1, 2, 3, 4, 5])
+
+    code, envelope = _drive(["restore", "prune"])
+
+    # Refused before the question, so the capture is never offered (review round two).
+    assert envelope["cause"]["reason"] == "restore-reconciliation-outstanding", envelope
+    assert code != int(ExitCode.DECISION_REQUIRED)
+    assert source.is_dir(), "the capture an unfinished restore needs was pruned"
+    # The engine refuses on its own, for every caller, and the prune after a write keeps it.
+    with pytest.raises(CratekitError) as refused:
+        restore.prune(installed, now=NOW)
+    assert refused.value.cause.reason == "restore-reconciliation-outstanding"
+    assert restore_retention.prune_after_write(
+        installed, floor=NOW - timedelta(days=400), now=NOW
+    ) == ()
+    assert source.is_dir()
+
+
+def test_a_pruned_session_is_listed_as_gone_at_its_own_path(installed):
+    from tests.test_restore import completed_session
+
+    record, *_ = completed_session(installed, stamp="pruned-one")
+    root = restore.capture_root_of(record.snapshot_path)
+    _aged(root, days=300)
+    _store(installed, [1, 2, 3, 4, 5])
+    restore.prune(installed, now=NOW)
+    assert not root.exists()
+
+    listed = next(e for e in restore.list_sessions(installed) if e.session_id == record.session_id)
+
+    assert restore.capture_root_of(record.snapshot_path) == root
+    assert not listed.restorable
+    assert str(root) in listed.unusable and "is gone" in listed.unusable, listed.unusable
+    assert "could not be read" not in listed.unusable

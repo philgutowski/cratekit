@@ -786,6 +786,15 @@ def read_manifest(capture_root: Path | str) -> Capture:
     """
     root = Path(capture_root)
     path = root / MANIFEST_NAME
+    if not root.exists():
+        # GONE IS NOT UNREADABLE (U1101): the store keeps only what the retention
+        # rule keeps, so a session older than that has no capture left.
+        raise _defect(
+            f"the capture {root} is gone, so nothing may be restored from it: the "
+            f"snapshot store keeps the newest five captures and every one under "
+            f"thirty days old, and prunes the rest, or it was removed by hand",
+            detail={"path": str(root)},
+        )
     try:
         raw = path.read_bytes()
     except OSError as exc:
