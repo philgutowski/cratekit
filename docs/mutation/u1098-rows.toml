@@ -110,13 +110,9 @@ file = "src/cratekit/core/rb_writer.py"
 surface = "maintainer"
 tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
 old = '''        clear_registry_buffer()
-
-    try:
-        canary('''
+    forget_when_ended(db.session)'''
 new = '''        pass
-
-    try:
-        canary('''
+    forget_when_ended(db.session)'''
 
 [[rows]]
 id = "M12_commit_keeps_nothing"
@@ -139,3 +135,14 @@ old = '''            with registry_buffer_kept(closing=db.session):
 new = '''            if True:
                 db.rollback()
             raise'''
+
+[[rows]]
+id = "M14_ended_transactions_remembered"
+description = "open_db: install no listener, so a transaction committed or rolled back outside the binding leaves its entries to be judged again"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_genre_favorites.py", "tests/test_rebuild.py", "tests/test_sync_twins.py", "tests/test_rb_writer_guard.py"]
+old = '''    forget_when_ended(db.session)
+'''
+new = '''    pass
+'''

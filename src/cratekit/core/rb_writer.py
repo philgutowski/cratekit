@@ -61,6 +61,7 @@ from cratekit.core.rb_changes import (
     pending_changes,
     pending_objects,
 )
+from cratekit.core.rb_changes import forget_when_ended as forget_when_ended
 from cratekit.core.rb_changes import metadata_decision as metadata_decision
 from cratekit.core.rb_changes import registry_buffer_kept as registry_buffer_kept
 from cratekit.core.rb_changes import write_metadata_field as write_metadata_field
@@ -727,6 +728,7 @@ def open_db(
             ) from exc
 
         clear_registry_buffer()
+    forget_when_ended(db.session)
 
     try:
         canary(

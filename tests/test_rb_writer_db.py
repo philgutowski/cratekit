@@ -865,6 +865,18 @@ def test_a_refused_commit_s_rollback_leaves_another_handle_its_flushed_change(op
         W.close_db(other)
 
 
+@pytest.mark.parametrize("ended", ["commit", "rollback"])
+def test_a_transaction_ended_outside_the_binding_leaves_nothing_to_judge(opened, database, ended):
+    """A raw commit or rollback ends what was pending, so the next guarded commit judges only its own (U1098)."""
+    path, unlock = database
+    opened.get_content().first().Commnt = "ended already"
+    getattr(opened.session, ended)()
+    W.close_db(W.open_db(path, unlock=unlock))
+    opened.get_content().first().ColorID = "4"
+    W.commit_guarded(opened)
+    assert str(opened.get_content().first().ColorID) == "4"
+
+
 def test_a_closing_handle_takes_its_own_entries_and_keeps_another_s(opened, database):
     from pyrekordbox.db6.registry import RekordboxAgentRegistry
 

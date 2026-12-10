@@ -219,6 +219,29 @@ def registry_buffer_kept(closing: Any = None) -> Iterator[None]:
         sequence[:] = [*kept, *sequence]
 
 
+def forget_when_ended(session: Any) -> None:
+    """Drop ``session``'s own buffer entries when its transaction ends, committed or rolled back (U1098).
+
+    The buffer must describe what is PENDING: a transaction committed or rolled
+    back outside the binding's own commit (a raw ``session.commit()``) left its
+    entries behind, and once a second handle's open stopped wiping them they
+    were judged again on the next commit of that handle. Entries another live
+    handle holds stay, as :func:`registry_buffer_kept` keeps them.
+    """
+    from sqlalchemy import event
+
+    def ended(finished: Any) -> None:
+        try:
+            from pyrekordbox.db6.registry import RekordboxAgentRegistry
+        except Exception:  # noqa: BLE001 - binding absent means no buffer to trim
+            return
+        sequence = RekordboxAgentRegistry.__update_sequence__
+        sequence[:] = [entry for entry in sequence if _held_by_another(entry, finished)]
+
+    event.listen(session, "after_commit", ended)
+    event.listen(session, "after_rollback", ended)
+
+
 def _table_of(obj: Any) -> str | None:
     table = getattr(obj, "__table__", None)
     return getattr(table, "name", None)
