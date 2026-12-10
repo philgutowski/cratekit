@@ -831,6 +831,8 @@ def _land_native(
     )
     archive_notes: list[dict[str, str]] = []
     applied: list[native.NativePlan] = []
+    # WHETHER THE APPLIED PLAN WAS MARKED ADDS ONLY, so its filing is too (U1096).
+    marked: list[bool] = []
 
     def compared(rows: native.NativePlan) -> dict[str, Any]:
         """This plan's digest and lines, as its rehearsal is compared against them."""
@@ -849,6 +851,7 @@ def _land_native(
             assert_app_may_apply(planned, spec.name, actor=actor, requirement=needed, **compared(rows))
         verdict = assert_rehearsed(planned, spec.name, actor=actor, requirement=needed, **compared(rows))
         applied.append(rows)
+        marked.append(needed.classified.adds_only)
         # ONE LANDING PER BATCH NAME, HELD ACROSS THE WHOLE APPLY (R-432); THE
         # HANDLE MARKED ADDS ONLY when the plan is (U1092), the writer's backstop.
         with landing.batch_lock(planned.batch), rb_writer.adds_only(
@@ -908,7 +911,8 @@ def _land_native(
         # THE FILING, AFTER EVERY READ BACK OF THE LANDING (U165), under the
         # actor who answered its gate. It never fails the landing it follows.
         sorted_in = filing.file_landed(
-            cfg, declared, predicted, landed.collection, actor=approving_actor(ctx, spec)
+            cfg, declared, predicted, landed.collection, actor=approving_actor(ctx, spec),
+            adds_only=bool(marked and marked[-1]),
         )
         warnings.extend(filing.warnings(sorted_in))
         reported = land_native._with_filing(reported, sorted_in)
@@ -1175,6 +1179,15 @@ def _rehearse_native(ctx, cfg: config.Config, planned: landing.Plan, **how: Any)
     warnings = [] if how["archived"] is None else [
         land_native._note(REHEARSAL_ARCHIVE_SKIPPED, skipped)
     ]
+    if facts.get("filing") in (filing.NOT_FILED, filing.FILED_DIFFERENTLY):
+        warnings.append(
+            land_native._note(
+                filing.REHEARSAL_NOT_FILED_WARNING,
+                f"the rows landed on the copy and were not filed there ({facts['filing']}): "
+                f"{facts.get('filing why', '')}; the live landing stands without its filing "
+                f"the same way, and {filing.ADOPT_APPLY} files them",
+            )
+        )
     return ctx.envelope(data=data, warnings=warnings)
 
 
@@ -1236,12 +1249,17 @@ def _rehearse_in(
             rows_after = _active_rows(db)
     finally:
         rb_writer.close_db(db)
+    # THE FILING ON THE COPY TOO (U1096), after the landing's handle closes, as live.
+    filed = filing.file_rehearsed(
+        area, declared, scratch_rows.filing, landed.collection, adds_only=adds_only
+    )
     rehearsal.assert_copy_sound(area.database, origin=_ORIGIN, after="the rehearsal's landing")
     facts: dict[str, Any] = {
         "run": area.run_id, "landed": len(landed.moved), "refused": len(landed.refused),
         "added": len(landed.collection.added), "already present": len(landed.collection.present),
         "memberships": landed.collection.memberships_added, "active rows before": rows_before,
         "active rows after": rows_after, "landed rows gridless": True, "integrity": "ok",
+        **filing.rehearsed_facts(filed),
     }
     return facts, payload, lines
 

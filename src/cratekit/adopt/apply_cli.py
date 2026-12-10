@@ -647,17 +647,20 @@ def file_plan(
     *,
     actor: str,
     refuse_unplaced: Callable[[trees.MembershipReport], None],
+    adds_only: bool = False,
 ) -> _Filed:
     """Step three of :func:`handle`, shared with a native landing (U165).
 
     The approval is minted BEFORE anything is written, because
     ``require_approval`` runs inside the apply, after the membership write. Then
     the memberships, ``refuse_unplaced`` before the ledger is marked, the apply,
-    and the additive Favorites.
+    and the additive Favorites. ``adds_only`` marks both handles it opens, the
+    memberships' and the Favorites', when its caller's plan was classified adds
+    only (U1096), the guarded writer's backstop.
     """
     grant(plan, actor=actor)
 
-    membership = _write_memberships(cfg, plan, declared)
+    membership = _write_memberships(cfg, plan, declared, adds_only=adds_only)
     refuse_unplaced(membership)
 
     report, gathered = apply_outstanding(cfg, plan, declared, actor=actor)
@@ -669,7 +672,7 @@ def file_plan(
     favorites: dict[str, object] = {}
     if membership.added or genre_favorites.favorites_class(declared) is None:
         outcome = genre_favorites.refresh_additive(
-            cfg, declared, analysis_roots=analysis_store.watch_roots(cfg)
+            cfg, declared, analysis_roots=analysis_store.watch_roots(cfg), adds_only=adds_only
         )
         refreshed = outcome.refreshed
         favorites = {
@@ -726,7 +729,8 @@ def _commit(produced: jobs.Produced) -> None:
 
 
 def _write_memberships(
-    cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy
+    cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy,
+    *, adds_only: bool = False,
 ) -> trees.MembershipReport:
     """Write the plan's memberships in a session of their own.
 
@@ -734,24 +738,13 @@ def _write_memberships(
     two-process refusal and the application pin run first; the reader's closed
     handle cannot be reused. The reader's ``CollectionRow`` stands in for
     ``ContentRow``: ``index_active_rows`` reads ``content_id``, ``recorded`` and
-    ``deleted``, which both carry.
+    ``deleted``, which both carry. MARKED ADDS ONLY when ``adds_only`` (U1096).
     """
     handle = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
         known = {str(row.ID) for row in handle.get_playlist()}
-        return trees.write_tree_membership(
-            cfg,
-            handle,
-            tree_id=plan.tree,
-            registry=tree_registry.read(cfg),
-            plan=planned_memberships(plan, declared),
-            record_as=planned_destinations(plan, declared),
-            rows=collection.read_collection(cfg),
-            root_exists=lambda root_id: root_id in known,
-            # The library root and the analysis share, never empty (R17).
-            analysis_roots=analysis_store.watch_roots(cfg),
-            prefix_map=collection.prefix_rules(cfg),
-        )
+        with rb_writer.adds_only(handle, adds_only):
+            return _write_tree(cfg, handle, plan, declared, known)
     except tree_registry.TreeModeRefused as exc:
         named = _naming_the_cutover(exc)
         if named is None:
@@ -759,6 +752,26 @@ def _write_memberships(
         raise named from exc
     finally:
         rb_writer.close_db(handle)
+
+
+def _write_tree(
+    cfg: config.Config, handle, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy,
+    known: set[str],
+) -> trees.MembershipReport:
+    """The tree writer's call for :func:`_write_memberships`, on its handle."""
+    return trees.write_tree_membership(
+        cfg,
+        handle,
+        tree_id=plan.tree,
+        registry=tree_registry.read(cfg),
+        plan=planned_memberships(plan, declared),
+        record_as=planned_destinations(plan, declared),
+        rows=collection.read_collection(cfg),
+        root_exists=lambda root_id: root_id in known,
+        # The library root and the analysis share, never empty (R17).
+        analysis_roots=analysis_store.watch_roots(cfg),
+        prefix_map=collection.prefix_rules(cfg),
+    )
 
 
 def _naming_the_cutover(exc: tree_registry.TreeModeRefused) -> CratekitError | None:

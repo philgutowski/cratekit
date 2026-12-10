@@ -17,14 +17,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
-from cratekit.adopt import apply_cli, collection
+from cratekit.adopt import apply_cli, collection, filing_rule
 from cratekit.adopt import plan as plan_engine
 from cratekit.adopt.scan import Disposition
 from cratekit.core import config, tags, taxonomy
 from cratekit.core.cause import CratekitError, refuse
 
 if TYPE_CHECKING:
-    from cratekit.intake import native
+    from cratekit.intake import native, rehearsal
 
 _ORIGIN = ("intake", "filing")
 
@@ -40,6 +40,13 @@ NOT_FILED_WARNING = "landing-not-filed"
 
 #: The verb a person runs to file what a landing could not.
 ADOPT_APPLY = "crate adopt apply"
+
+#: Who a rehearsal's filing records as approving it on the copy (U1096): a
+#: rehearsal asks no gate, and the copy's ledger is removed with its area.
+REHEARSAL_ACTOR = "rehearsal"
+
+#: The warning a rehearsal carries when its filing on the copy did not file.
+REHEARSAL_NOT_FILED_WARNING = "intake-rehearsal-not-filed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +96,26 @@ def predict(declared: taxonomy.Taxonomy, rows: Sequence[native.RowPlan]) -> tupl
     return tuple(predicted)
 
 
+def read(
+    cfg: config.Config,
+    db: Any,
+    declared: taxonomy.Taxonomy,
+    predicted: Sequence[Prediction],
+    *,
+    source_fills: bool,
+) -> filing_rule.Reading:
+    """What filing ``predicted`` after the commit writes, read on the plan's handle (U1096).
+
+    Every place the filing files into and every genre Favorites its additive
+    half may add to, read for the gaps their commits close; ``source_fills``
+    when the landing's hearts fill the favourites' source before it.
+    """
+    pairs, buckets = filing_rule.pairs_of_places(declared, (one.place for one in predicted))
+    return filing_rule.read(
+        cfg, db, declared, pairs=pairs, buckets=buckets, source_fills=source_fills
+    )
+
+
 def fact(predicted: Sequence[Prediction] | None, *, why: str, tree: str) -> str:
     """The gate screen's one line on the filing after the landing."""
     if predicted is None:
@@ -130,12 +157,15 @@ def file_landed(
     landed: native.NativeLanded,
     *,
     actor: str,
+    adds_only: bool = False,
 ) -> Filed:
     """Plan adoption over the rows the landing made and file them when every one is as predicted.
 
     After the landing's handle closes, the collection cache forgotten since it
     may predate the commit. A refusal is a filing that did not happen
-    (:data:`NOT_FILED`), never a landing that failed.
+    (:data:`NOT_FILED`), never a landing that failed; ``adds_only`` marks both
+    of the filing's handles (U1096), so a commit of it that would change what
+    was there is one such refusal, rolled back.
     """
     by_target = {str(row.target): row.content_id for row in landed.added}
     expected = {
@@ -167,7 +197,8 @@ def file_landed(
         return Filed(state=FILED, nowhere=nowhere)
     try:
         membership, report, _gathered, favorites = apply_cli.file_plan(
-            cfg, plan, declared, actor=actor, refuse_unplaced=_refuse_unplaced
+            cfg, plan, declared, actor=actor, refuse_unplaced=_refuse_unplaced,
+            adds_only=adds_only,
         )
     except CratekitError as exc:
         return Filed(state=NOT_FILED, nowhere=nowhere, why=exc.cause.message)
@@ -229,3 +260,43 @@ def warnings(filed: Filed) -> list[dict[str, str]]:
             }
         ]
     return []
+
+
+def file_rehearsed(
+    area: rehearsal.Area,
+    declared: taxonomy.Taxonomy,
+    predicted: Sequence[Prediction] | None,
+    landed: native.NativeLanded,
+    *,
+    adds_only: bool,
+) -> Filed | None:
+    """The filing after a rehearsal's landing, on its copy, as the live run files (U1096).
+
+    Under the area's redirected config and installation state, its handles
+    marked as the live filing's will be; None when the landing files nothing.
+    The collection cache is forgotten after, since it read the copy.
+    """
+    from cratekit.intake import rehearsal  # noqa: PLC0415 - the landing's own area
+
+    if predicted is None:
+        return None
+    with rehearsal.redirected(area):
+        try:
+            return file_landed(
+                area.cfg, declared, predicted, landed, actor=REHEARSAL_ACTOR, adds_only=adds_only
+            )
+        finally:
+            collection.reset_cache()
+
+
+def rehearsed_facts(filed: Filed | None) -> dict[str, Any]:
+    """What a rehearsal's record says of its filing on the copy."""
+    if filed is None:
+        return {"filing": "none"}
+    facts: dict[str, Any] = {
+        "filing": filed.state, "filed": filed.filed, "filing memberships": filed.memberships,
+    }
+    if filed.why or filed.differing:
+        facts["filing why"] = filed.why or "; ".join(filed.differing)
+    return facts
+
