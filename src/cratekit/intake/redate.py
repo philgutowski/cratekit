@@ -79,9 +79,6 @@ class Item:
     action: str
     why: str
 
-    def identity(self) -> dict[str, str]:
-        return dataclasses.asdict(self)
-
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Refreeze:
@@ -90,9 +87,6 @@ class Refreeze:
     job_id: str
     name: str
     to: str
-
-    def identity(self) -> dict[str, str]:
-        return dataclasses.asdict(self)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -104,9 +98,6 @@ class AccountItem:
     to: str
     action: str
     why: str
-
-    def identity(self) -> dict[str, str]:
-        return dataclasses.asdict(self)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -138,8 +129,8 @@ class Plan:
         return digest_of(
             {
                 "kind": "playlist.redate",
-                "items": [one.identity() for one in self.items],
-                "refreezes": [one.identity() for one in self.refreezes],
+                "items": [dataclasses.asdict(one) for one in self.items],
+                "refreezes": [dataclasses.asdict(one) for one in self.refreezes],
             }
         )
 
@@ -149,8 +140,8 @@ class Plan:
         return digest_of(
             {
                 "kind": "playlist.redate.account",
-                "account": [one.identity() for one in self.account],
-                "refreezes": [one.identity() for one in self.refreezes],
+                "account": [dataclasses.asdict(one) for one in self.account],
+                "refreezes": [dataclasses.asdict(one) for one in self.refreezes],
             }
         )
 
