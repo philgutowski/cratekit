@@ -634,9 +634,20 @@ def _supported_only(
     return tuple(kept), tuple(dropped)
 
 
-def with_filing(plan: NativePlan, predicted: Sequence[Any]) -> NativePlan:
-    """``plan`` with where adoption would file its rows, digested again (U165)."""
+def with_filing(plan: NativePlan, predicted: Sequence[Any], reading: Any = None) -> NativePlan:
+    """``plan`` with where adoption would file its rows, digested again (U165).
+
+    ``reading``, a :class:`cratekit.adopt.filing_rule.Reading` made on the
+    plan's own handle, adds the gaps the filing's commits close to the
+    landing's and says what of the filing could not be read (U1096).
+    """
     filed = replace(plan, filing=tuple(predicted))
+    if reading is not None:
+        filed = replace(
+            filed,
+            gaps=tuple(sorted({*filed.gaps, *reading.gaps})),
+            filing_unread=tuple(reading.unread),
+        )
     return replace(filed, digest=digest_of(native.identity(filed)))
 
 

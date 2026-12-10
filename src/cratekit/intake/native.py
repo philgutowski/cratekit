@@ -445,8 +445,12 @@ class NativePlan:
     twins: tuple[Any, ...] = ()
     #: Each membership already held that the commit's closing up (U958) would
     #: move, ``(playlist id, membership id, place now, place after)``, read from
-    #: SQL with the plan over every playlist there the landing adds to (R-2585).
+    #: SQL with the plan over every playlist there the landing adds to (R-2585),
+    #: and the filing after it files into (U1096).
     gaps: tuple[tuple[str, str, int, int], ...] = ()
+    #: Each part of the filing after the landing that could not be read before
+    #: it runs, in words, each a change to the rehearsal rule (U1096).
+    filing_unread: tuple[str, ...] = ()
 
     def to_add(self) -> tuple[RowPlan, ...]:
         return tuple(row for row in self.rows if row.action == ADD)
@@ -607,6 +611,8 @@ def identity(plan: NativePlan) -> dict[str, Any]:
     # THE GAPS ITS COMMIT CLOSES (R-2585), only when there are any.
     if plan.gaps:
         found["gaps"] = [list(one) for one in plan.gaps]
+    if plan.filing_unread:
+        found["filing unread"] = list(plan.filing_unread)
     filing = (
         {"filing": [one.identity() for one in plan.filing]} if plan.filing is not None else {}
     )

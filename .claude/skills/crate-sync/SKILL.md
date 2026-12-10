@@ -157,7 +157,11 @@ of its own, with the landing's own arguments, before it planned the live
 landing (U964), when the rule requires a rehearsal (U1092: a change to what
 the library holds, more than `gates.rehearsal_threshold` items, or a landing
 unproven or changed since its last equal rehearsal), so nothing more is run
-to rehearse it. The gate's verdict on
+to rehearse it. The filing into BY GENRE + ENERGY after the landing is read
+with it and filed on the same copy (U1096), so a held row its commit would
+renumber is a change, and a `skipped` landing files under the adds only mark;
+memberships that mark refuses end `landing-not-filed`, the landing standing,
+and genre Favorites it refuses `landing-favorites-not-filed`, the rows filed. The gate's verdict on
 that rehearsal is `data.summary.rehearsal.verdict`, beside
 `data.summary.rehearsal.rehearsal_digest` and
 `data.summary.rehearsal.plan_digest` (a night's pass keeps it as
