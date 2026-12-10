@@ -54,6 +54,12 @@ expectation was wrong on every platform, and Linux's pass was the blindness.
 Why the Mac kept the entry was not reproduced here; the fix makes the two
 read the same whichever it was.
 
+**Corrected by U1104.** After this fix the Mac still refused those twins
+tests first, and by the twins' own SQL check, whose message names no column.
+That difference was the SQLAlchemy version, 2.1 here and 2.0 on the Mac, not
+the buffer: see
+`docs/solutions/integration-issues/sqlalchemy-2-1-flushes-on-a-textual-read-so-a-reading-before-holds-pending-work.md`.
+
 ## The fix
 
 - `registry_buffer_kept(closing)` sets aside, for the binding's open, close,

@@ -787,6 +787,20 @@ def test_the_confinement_refuses_what_no_twin_explains(changes):
     assert twins.addition_violations(BEFORE, _after(**changes), **PLANNED)
 
 
+@pytest.mark.parametrize(
+    ("content", "named"),
+    [
+        ({"1": "changed", "2": "b"}, "['1']"),
+        ({"1": "a", "2": "b", "3": "c"}, "['3']"),
+        ({"2": "b"}, "['1']"),
+    ],
+)
+def test_the_confinement_names_each_track_row_changed_added_or_gone(content, named):
+    """U1104: the track rows a refusal reads, changed, added or gone, by their keys."""
+    said = twins.addition_violations(BEFORE, _after(content=content), **PLANNED)
+    assert said == [f"the djmdContent row(s) {named} changed, and a twin touches no track"]
+
+
 def test_the_pair_store_reads_a_pair_written_before_u149_as_no_twin(cfg):
     store = pairs.PairStore(cfg)
     store.mark("a", "1", name="x")

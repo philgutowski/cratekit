@@ -2064,9 +2064,15 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   code changed since its last equal rehearsal; then an apply is refused
   `rehearsal-required` until `crate sync twins --rehearse` writes the plan on
   a copy and records it (`--if-required` rehearses only then). Its gate shows
-  `plan writes`, `rehearsal requirement` and `rehearsal_verdict`, and the
-  write is marked adds only, so a commit that would change a row already
-  there is refused `adds-only-violated` and rolled back.
+  `plan writes`, `rehearsal requirement` and `rehearsal_verdict`. A write
+  that would change a row already there is refused and rolled back with
+  nothing written, by the first of three checks to see it: the twins' own
+  check, read from the database before the commit against a reading taken
+  before anything is written, refuses `whitelist-violation` and names the
+  track rows changed (U1104); then the guarded commit's whitelist refuses a
+  column no operation may write, such as a track's comment,
+  `whitelist-violation`; then, since the write is marked adds only, any
+  other change to a row already there reads `adds-only-violated`.
 - `sync pair` keeps each pair one list both ways: additions and removals on
   either side land on both, and a track the library lacks is queued once,
   however many pairs list it: a pair listing a track another pair's job

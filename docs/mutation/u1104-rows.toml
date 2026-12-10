@@ -1,0 +1,121 @@
+name = "u1104"
+pass_kind = "light"
+
+[[rows]]
+id = "D1_before_read_after_recheck"
+description = "write: take the reading before after recheck again, as the base did, where SQLAlchemy 2.1's textual read has flushed work pending on the handle into it"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''    with rb_writer._no_autoflush(db.session):
+        before = rb_writer.node_tables(db)
+    recheck(db, made_twins)'''
+new = '''    recheck(db, made_twins)
+    before = rb_writer.node_tables(db)'''
+
+[[rows]]
+id = "D2_before_read_with_autoflush"
+description = "write: take the reading before first but with the automatic flush left on, so its own textual read flushes pending work into it on 2.1"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''    with rb_writer._no_autoflush(db.session):
+        before = rb_writer.node_tables(db)'''
+new = '''    if True:
+        before = rb_writer.node_tables(db)'''
+
+[[rows]]
+id = "D3_track_rows_never_judged"
+description = "addition_violations: never report a changed track row"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''    if touched:
+        violations.append('''
+new = '''    if False:
+        violations.append('''
+
+[[rows]]
+id = "D4_track_rows_not_named"
+description = "addition_violations: say a track row changed without naming which"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''            f"the {rb_writer.CONTENT_TABLE} row(s) {touched} changed, and a twin touches no track"'''
+new = '''            f"a {rb_writer.CONTENT_TABLE} row changed, and a twin touches no track"'''
+
+[[rows]]
+id = "D5_added_track_row_unseen"
+description = "addition_violations: judge only the track rows the reading before held, so one added is never named"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''        for key in set(before.content) | set(after.content)'''
+new = '''        for key in set(before.content)'''
+
+[[rows]]
+id = "S1_confined_never_refuses"
+description = "assert_confined: never refuse, whatever the twins' check found"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''    if violations:
+        db.rollback()'''
+new = '''    if False:
+        db.rollback()'''
+
+[[rows]]
+id = "S2_vanished_playlist_unseen"
+description = "addition_violations: never report a playlist row that disappeared"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''    for key in sorted(set(before.playlists) - set(after.playlists)):'''
+new = '''    for key in sorted(set()):'''
+
+[[rows]]
+id = "S3_changed_membership_unseen"
+description = "addition_violations: never report an existing membership row that changed"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''        if before.memberships[key] != after.memberships[key]:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S4_unplanned_member_admitted"
+description = "addition_violations: admit a membership added to a planned twin for a row the plan did not name"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''        if row[m_marker] or wanted is None or content_id not in wanted[2]:'''
+new = '''        if row[m_marker] or wanted is None:'''
+
+[[rows]]
+id = "S5_live_handle_unmarked"
+description = "twins_cli.written: never mark the live handle adds only, so the backstop is off"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
+old = '''        with rb_writer.adds_only(db, adds_only):'''
+new = '''        with rb_writer.adds_only(db, False):'''
+
+[[rows]]
+id = "S6_rehearsal_copy_unmarked"
+description = "rehearsal_verbs: never mark the rehearsal's copy adds only as the live handle is"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py", "tests/test_favorites_add_rehearsal.py", "tests/test_sync_land_rehearsal.py"]
+old = '''        with rb_writer.adds_only(db, needed.classified.adds_only):'''
+new = '''        with rb_writer.adds_only(db, False):'''
+
+[[rows]]
+id = "S7_backstop_skipped"
+description = "commit_guarded: skip the adds only check on a marked handle"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py", "tests/test_favorites_add_rehearsal.py", "tests/test_intake_land_owned_hearts_native.py"]
+old = '''            if mark is not None:
+                assert_adds_only('''
+new = '''            if False:
+                assert_adds_only('''
