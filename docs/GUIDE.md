@@ -1545,7 +1545,17 @@ listed `elsewhere` and left, and a name something still finds the playlist by
 A set is renamed with the name frozen on its job, so every later verb finds
 it; a set whose account playlist is recorded under its old name waits for
 `--account`, which retitles that playlist on the account by identifier and
-moves its record, behind a gate of its own (`playlist.redate.account`). A
+moves its record, behind a gate of its own (`playlist.redate.account`).
+`--account` also reads the account's folders, so a set playlist Cratekit made
+there that the ledger never recorded is renamed too: one in a set folder
+(`Downloaded Sets <year>`, or one the ledger records for sets) whose title
+ends in the old month takes its set's new name in rekordbox, number and all,
+whether that set was renamed in this run or an earlier one, or with no set in
+rekordbox the same rule's new name, and is then recorded in the ledger under
+it. One outside the set folders, one ending in a form Cratekit never wrote
+(`05-26`), a second copy of a set the ledger records, or one whose set cannot
+be told is listed with why and left; one the account shows under another
+title when it is about to be renamed is left for the next run and named. A
 rename changes what the library holds, so it is always rehearsed first:
 
 ```bash
