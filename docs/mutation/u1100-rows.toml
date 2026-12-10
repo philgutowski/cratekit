@@ -136,3 +136,30 @@ tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
 old = '''        return pairings.track_key(self.artist, self.title)'''
 new = '''        return pairings.merge_key(self.artist, self.title)'''
 
+[[rows]]
+id = "M15_only_guessed_turn"
+description = "plan_account: ask any unmatched neighbour the other way round, a decided order included"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    unmatched = [n for n, one in enumerate(listed, start=1) if one.either_way and not rows[n].matched]'''
+new = '''    unmatched = [n for n, one in enumerate(listed, start=1) if not rows[n].matched]'''
+
+[[rows]]
+id = "M16_turned_state"
+description = "from_sets: a neighbour the catalogue turned round loses its library state"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        states[other.key] = states.get(key, MISSING)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M17_remix_not_original"
+description = "track_urls: ask for a remix anchor's page without its version too"
+file = "src/cratekit/setbuilder/set79.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    titles = dict.fromkeys((title, base if plain else title))'''
+new = '''    titles = dict.fromkeys((title, base))'''
+

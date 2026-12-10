@@ -906,6 +906,13 @@ def test_the_anchors_record_key_keeps_its_order_so_a_saved_record_still_matches(
     assert pairings.merge_key("Night Garden", "Rowan Vale") == pairings.merge_key(*ANCHOR)
 
 
+def test_a_remix_anchor_is_never_read_from_the_originals_page():
+    assert set79.track_urls("Rowan Vale", "Night Garden (Kestrel Remix)") == (
+        set79.track_url("Night Garden (Kestrel Remix) - Rowan Vale"),
+        set79.track_url("Rowan Vale - Night Garden (Kestrel Remix)"),
+    )
+
+
 def test_an_anchor_with_a_version_finds_set79s_page_without_it():
     urls = set79.track_urls("Rowan Vale", "Night Garden (Original Mix)")
     assert urls[2:] == set79.track_urls(*ANCHOR)
@@ -930,7 +937,32 @@ def test_a_guessed_order_the_catalogue_matches_only_turned_round_is_asked_for_so
     assert code == int(ExitCode.OK), done
     item = next(i for i in done["data"]["items"] if "Paper Moon" in i["track"])
     assert (item["track"], item["remote_id"]) == ("Quill - Paper Moon", "t-quill")
+    assert (item["asked_as"], item["library"]) == ("original", from_sets.MISSING)
     assert "t-quill" in world.account.playlists["pl-2"]
+
+
+def test_a_turned_neighbour_keeps_the_library_state_it_was_marked_with(world, tmp_path):
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 3: Paper Moon - Quill", "Track 3: Quill - Paper Moon"
+    )
+    own(world.cfg, "Paper Moon", "Quill", tmp_path)
+    world.catalogue.searches[("Paper Moon", "Quill Extended Mix")] = []
+    world.catalogue.searches[("Paper Moon", "Quill")] = []
+    world.catalogue.searches[("Quill", "Paper Moon")] = [Hit("t-quill", "Quill", "Paper Moon")]
+    code, done = two_acts()
+    item = next(i for i in done["data"]["items"] if "Paper Moon" in i["track"])
+    assert (item["track"], item["library"]) == ("Quill - Paper Moon", from_sets.OWNED)
+
+
+def test_a_decided_order_the_catalogue_cannot_match_is_never_turned_round(world):
+    world.pages[SET_B] = page("set79_set_b.html").replace(
+        "Track 3: Paper Moon - Quill", "Track 3: Paper Moon (Dub) - Quill"
+    )
+    world.catalogue.searches[("Quill", "Paper Moon Dub")] = []
+    world.catalogue.searches[("Paper Moon", "Quill")] = [Hit("t-wrong", "Paper Moon", "Quill")]
+    code, done = two_acts()
+    item = next(i for i in done["data"]["items"] if "Paper Moon" in i["track"])
+    assert item["track"] == "Quill - Paper Moon" and item["remote_id"] == ""
 
 
 def test_a_set_row_whose_link_is_no_set_is_passed_over_and_none_at_all_is_layout_changed():

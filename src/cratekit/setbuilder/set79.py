@@ -63,6 +63,9 @@ TRACK_LABEL = re.compile(r"^Track \d+: (?P<name>.*) at \d{1,2}:\d{2}:\d{2}$")
 #: ``Unknown track of <release> - <artist>``, compared folded.
 UNKNOWN_ROW = "unknown track"
 
+#: The versions set79 may leave off a name, so the anchor is also asked for without them.
+_PLAIN_MIXES = frozenset({"original mix", "extended mix", "original", "extended"})
+
 #: A version tail that says which side of a row is the title.
 _VERSION_WORDS = re.compile(
     r"\b(remix|mix|mixed|edit|dub|version|rework|vip|bootleg|remaster(ed)?|instrumental)\b",
@@ -147,10 +150,13 @@ def track_url(name: str) -> str:
 def track_urls(artist: str, title: str) -> tuple[str, ...]:
     """The anchor's track page, title first as set79 mostly names it, then artist first.
 
-    A title with a version is asked for as written and then without it, since
-    set79 drops ``(Original Mix)`` and keeps a remix's name.
+    A title with an original or extended mix is asked for as written and then
+    without it, since set79 drops ``(Original Mix)``; a remix keeps its name,
+    so a remix is never read from the original's page.
     """
-    titles = dict.fromkeys((title, pairings.split_version(title)[0]))
+    base, version = pairings.split_version(title)
+    plain = version.lower() in _PLAIN_MIXES
+    titles = dict.fromkeys((title, base if plain else title))
     return tracklists.unique([
         track_url(name) for one in titles if one
         for name in (f"{one} - {artist}", f"{artist} - {one}")

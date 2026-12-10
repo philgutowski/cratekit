@@ -181,14 +181,14 @@ def turned(n: pairings.Neighbour) -> pairings.Neighbour:
 def owned_states(
     cfg: config.Config, neighbours: Sequence[pairings.Neighbour]
 ) -> dict[str, str]:
-    """Each neighbour's state against the library, by its merge key."""
+    """Each neighbour's state against the library, by its key."""
     return marked(cfg, neighbours)[1]
 
 
 def marked(
     cfg: config.Config, neighbours: Sequence[pairings.Neighbour]
 ) -> tuple[tuple[pairings.Neighbour, ...], dict[str, str]]:
-    """Each neighbour the way round the library reads it, and its state, by its merge key.
+    """Each neighbour the way round the library reads it, and its state, by its key.
 
     A neighbour whose order is a guess is matched both ways; it is turned round
     only when the other order is matched better, so a guess the library cannot
