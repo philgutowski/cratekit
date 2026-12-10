@@ -1587,7 +1587,15 @@ ends in the old month takes its set's new name in rekordbox, number and all,
 whether that set was renamed in this run or an earlier one, or with no set in
 rekordbox the same rule's new name. It is recorded in the ledger under its old
 title first and the record moves with the title, so a retitle the account
-refuses is finished by the next run like any recorded set. One outside the set folders, one ending in a form Cratekit never wrote
+refuses is finished by the next run like any recorded set. A set's old name
+in the account's Exports folder, where `export playlist` files what it makes,
+is an export's copy of the set: it is renamed by identifier to its set's new
+name when its set in rekordbox (renamed in this run or an earlier one) or the
+export ledger's record of it shows Cratekit made it, and that record moves to
+the library playlist's new name with it. It is never recorded as the set and
+moves no job, so a set with a copy in a set folder and one in Exports renames
+both to the one name; one there that nothing shows Cratekit made is listed
+`elsewhere` and left. One outside the set folders and Exports, one ending in a form Cratekit never wrote
 (`05-26`), a second copy of a set the ledger records, one whose set in
 rekordbox is itself left (`elsewhere` or `referenced`), or one whose set cannot
 be told is listed with why and left, as is a folder the account would not
