@@ -521,3 +521,20 @@ def test_a_rehearsal_under_a_run_whose_steps_cannot_be_read_says_so(world, monke
     held_plan.steps_path(run_id).write_text("{not json")
     code, said = rehearse_pair_run(run_id)
     assert pair_cli.STEPS_UNREAD in {one["code"] for one in said.get("warnings") or ()}, said
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_plan_writing_nothing_in_rekordbox_needs_no_rehearsal_of_an_unproven_verb(
+    world, monkeypatch
+):
+    """The account half alone, the verb never proven: skipped, and nothing copied."""
+    w = paired(world, ("1",), ("1",))
+    w.rekordbox_add("2")
+    first = _gate()
+    shown = _shown(first)
+    assert shown["plan writes"] == {"adds": 0, "changes": 0}
+    assert shown["rehearsal_verdict"]["verdict"] == "skipped", shown
+    _no_copy(monkeypatch)
+    said = exited(rehearse_pair_run(first["run_id"]))["data"]["totals"]["rehearsal"]
+    assert said["verdict"] == "skipped", said
+    assert rehearsal_rule.last_proven(pair_cli.VERB.name) is None
