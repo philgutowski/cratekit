@@ -649,7 +649,9 @@ run` posts none.
 The app also notifies, once each, what is new between two readings (U1082):
 a pass it started ends (`Cratekit: sync finished, nothing new`, `Cratekit:
 the sync is waiting for your approval`, `Cratekit: sync finished, playlist
-pairs wait for your approval` naming how many pairs wait, `Cratekit: the sync
+pairs wait for your approval` naming how many pairs wait, `Cratekit: sync
+finished, playlist pairs are stuck` naming a pair run answered in part with
+no gate open and the command that clears it (U1107), `Cratekit: the sync
 stopped` with the plain cause; a landing's notice names the pairs waiting
 beside it, and the pairs' approval the pass brought is not notified twice), an approval that was not in the last reading appears, such as
 a landing the night pass left (`Cratekit: Landing approval is waiting`), and
@@ -1123,8 +1125,8 @@ unattended run needs, each a refusal before any provider call:
   playlist) is planned afresh under the same run, its old plan
   let go, so the next firing never stacks a second and its screen is the
   lists as they stand; planned with nothing to write, it waits no more. One
-  answered in part is left as it is and named. One whose every gate holds
-  an answer, one of them over a plan that has since moved, is finished, so
+  answered in part is left as it is and named. One whose every gate it
+  reached holds an answer, one of them over a plan that has since moved, is finished, so
   the pairs are planned afresh under a new run and the old one is named
   (U1107). The landing's gate is
   unchanged, and a sync with nothing to write asks no pair gate. Without the
