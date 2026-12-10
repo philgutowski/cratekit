@@ -75,6 +75,44 @@ public struct BackupPortion: Equatable, Sendable {
     public let state: BackupAgeState
     public let ageSeconds: Int?
     public let completedAt: String?
+    /// The last run's figures (U1102), nil from a crate older than them.
+    public var lastRun: BackupFigures? = nil
+}
+
+/// How long a portion's last run took and what it sent (U1102), each nil
+/// where the fact recorded none.
+public struct BackupFigures: Equatable, Sendable {
+    public let seconds: Int?
+    public let sent: Int?
+    public let sentBytes: Int?
+
+    /// The figures as a clause the Library line ends with, empty when none.
+    public var said: String {
+        var parts: [String] = []
+        if let seconds { parts.append("took \(Self.duration(seconds))") }
+        if let sent {
+            let files = sent == 1 ? "1 file" : "\(sent) files"
+            parts.append("sent \(files)" + (sentBytes.map { " (\(Self.size($0)))" } ?? ""))
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    static func duration(_ seconds: Int) -> String {
+        if seconds < 60 { return "\(seconds)s" }
+        if seconds < 3600 { return "\(seconds / 60)m" }
+        return "\(seconds / 3600)h \(seconds % 3600 / 60)m"
+    }
+
+    static func size(_ bytes: Int) -> String {
+        let units = ["bytes", "KB", "MB", "GB"]
+        var value = Double(bytes)
+        var unit = 0
+        while value >= 1000 && unit < units.count - 1 {
+            value /= 1000
+            unit += 1
+        }
+        return unit == 0 ? "\(bytes) bytes" : String(format: "%.1f %@", value, units[unit])
+    }
 }
 
 /// Both backup portions.
@@ -304,7 +342,15 @@ extension Glance {
         BackupPortion(
             state: BackupAgeState(rawValue: try field.member("state").string()),
             ageSeconds: try field.member("age_seconds").optionalInt(),
-            completedAt: try field.member("completed_at").optionalString())
+            completedAt: try field.member("completed_at").optionalString(),
+            lastRun: try field.optionalMember("last_run").flatMap { run in
+                let figures = BackupFigures(
+                    seconds: try run.member("seconds").optionalInt(),
+                    sent: try run.member("sent").optionalInt(),
+                    sentBytes: try run.member("sent_bytes").optionalInt())
+                // None recorded is no figures, as a crate older than them says.
+                return figures.seconds == nil && figures.sent == nil && figures.sentBytes == nil ? nil : figures
+            })
     }
 
     private static func job(_ field: Field) throws -> RunningJob {

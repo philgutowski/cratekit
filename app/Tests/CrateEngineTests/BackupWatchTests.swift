@@ -111,4 +111,19 @@ final class BackupWatchTests: XCTestCase {
         XCTAssertEqual(BackupPortionName.said([.database]), "the database")
         XCTAssertEqual(BackupPortionName.said([]), "the files and the database")
     }
+
+    func testTheLastRunsFiguresEndTheLibraryLine() throws {
+        let read = try StatusTests.glance(["backup": """
+            {"files": {"state": "known", "age_seconds": 3600, "completed_at": "2025-11-25T11:00:00+00:00",
+                       "last_run": {"seconds": 7260, "sent": 12, "sent_bytes": 3400000000}},
+             "database": {"state": "known", "age_seconds": 3600, "completed_at": "2025-11-25T11:00:00+00:00",
+                          "last_run": {"seconds": null, "sent": null, "sent_bytes": null}}}
+            """])
+        guard case .value(let ages) = read.backup else { return XCTFail("the ages did not read") }
+        XCTAssertEqual(ages.files.lastRun, BackupFigures(seconds: 7260, sent: 12, sentBytes: 3_400_000_000))
+        XCTAssertNil(ages.database.lastRun, "no figures recorded read as figures")
+        let line = StatusMenu.portionLine("Files backup", ages.files).text
+        XCTAssertTrue(line.hasSuffix("; took 2h 1m, sent 12 files (3.4 GB)"), line)
+        XCTAssertFalse(StatusMenu.portionLine("Database backup", ages.database).text.contains(";"))
+    }
 }
