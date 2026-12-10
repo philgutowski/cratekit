@@ -167,3 +167,112 @@ Beside it, round two measured one extra `playlist.redate.approve` gate when a se
 **Measured cost.** Driven by the review on a seeded pair: 4 rows and 4000 bytes for 2 files. No verb was driven passing two spellings of one file, so reachability is unmeasured; the report overstates, never understates.
 
 **Closes when:** rows key on the resolved, NFC folded path, or the report folds them. Ledger only.
+
+---
+
+## R-2616. A backup driver killed outright leaves a running job that holds every later backup the app starts, and the quit apply
+
+**Found:** at the review of #1463, U1102, 2026-12-10.
+
+**The mechanism.** A backup job whose driver dies by SIGKILL (power loss, a
+forced restart, a crash) stays `running` in the queue, and `crate status`'s
+glance lists it in `jobs_running` because the glance does not reconcile a dead
+driver. `crate backup run --only database` then reports that job as already
+queued, the app's `BackupAvailability` reads `Backing up...`, and `SwipeWatch`
+holds the quit apply behind the job. SIGTERM to the process group ends the job
+`cancelled`, so only an outright kill produces it.
+
+**Measured cost.** Driven at the review: the job forked, killed mid copy, the
+glance and both `--only` asks read as above. The app's own backups and the quit
+apply wait until a person runs `crate job resume` or `crate job cancel` in the
+terminal. Pre-existing for Back up now; U1102 makes the producer more frequent
+by starting backups with nobody at the Mac.
+
+**Closes when:** the glance reconciles a running job whose driver is gone, as
+`crate backup run --job` already does. Ledger only: it closes at a terminal
+with one command and nothing is lost.
+
+---
+
+## R-2617. A snapshot marker uploaded in the moment the watch stops it is said to be unwritten
+
+**Found:** at the review of #1463, U1102, 2026-12-10.
+
+**The mechanism.** `run_watched` in `src/cratekit/modules/tools/backup_watch.py`
+reports -15 for a command it stopped that exited zero, so `run_backup` reads the
+identity marker as not written and the refusal says the copy is not marked and
+a restore does not pull it unless named. If `rclone touch` finished writing the
+marker in the stop window, the marker is on the remote and the default restore
+walk does pull that snapshot, whose database is whole (the fingerprint is asked
+before the marker).
+
+**Measured cost.** Driven at review round two with a stand in command that
+writes its file and exits zero on SIGTERM. Reachability with real rclone is
+unmeasured: the touch must complete inside the stop. A person is told a
+restore will not pull a snapshot it would pull, and that snapshot is sound.
+
+**Closes when:** a stopped command that exited zero keeps its own code, or the
+refusal says the marker's state is unknown when the marker command was the one
+stopped. Ledger only: a wording over a sound snapshot.
+
+---
+
+## R-2618. When one of the app's portions backs up and the next is refused, Library says only the refusal
+
+**Found:** at the review of #1463, U1102, 2026-12-10.
+
+**The mechanism.** `BackupController.start(portions:)` in
+`app/Sources/CrateEngine/BackupRun.swift` runs every owed portion and ends on
+the first that was not backed up, so the lines of a portion that did back up
+are dropped from its ending. The files portion also runs right after a
+database portion refused because rekordbox opened, which the verb allows since
+only the database portion needs rekordbox closed.
+
+**Measured cost.** Read off the App workflow's green
+`testAPortionRefusedStillRunsTheRestAndSaysTheRefusal`. Library says `Not backed
+up: ...` while the backup age line, read again from status when the run ends,
+shows the portion that did back up as fresh. Nothing is lost or misstated about
+the library.
+
+**Closes when:** the ending carries both, the ages backed up and the refusal.
+Ledger only: a wording.
+
+---
+
+## R-2619. crate backup run --only reports an open job for the other portion as the backup asked for
+
+**Found:** at the review of #1463, U1102, 2026-12-10.
+
+**The mechanism.** `_open_twin` in `src/cratekit/backup/cli.py` compares the
+verb, the library, the rehearsal flag and the destinations, not `--only`. Asking
+`--only files` while a `--only database` job is open returns the database job
+with `backup-already-queued`, and no files job is filed.
+
+**Measured cost.** Driven at the review from the terminal. The menu bar app runs
+its portions one after the other, so it cannot reach it. A person is shown a
+job that backs up the other portion, and the warning does not say so; resuming
+it and asking again backs up what was asked.
+
+**Closes when:** the twin rule says the portion differs, or treats jobs for two
+different portions as not twins. Ledger only: a wording and a terminal path.
+
+---
+
+## R-2620. A database copy stopped before its marker leaves an unmarked dated folder no rotation ever deletes
+
+**Found:** at the review of #1463, U1102, 2026-12-10.
+
+**The mechanism.** The rotation deletes only snapshots whose one marker names
+this library, so the dated folder a stopped copy leaves before its marker is
+kept for ever, by the automatic rotation and by `crate backup prune` alike, and
+nothing deletes on a stop by design. A restore's default walk reads the newest
+`NEWEST_WALK` (8) snapshots for a marked one.
+
+**Measured cost.** Not driven against a real remote: whether a killed `rclone
+copy` leaves a folder at all depends on the backend. Remote space per stop, and
+eight stopped copies in a row with no completed one between would make a
+default restore refuse and ask for a named snapshot.
+
+**Closes when:** the prune verb also offers unmarked folders older than thirty
+days at its gate, or a stopped copy's folder is recorded by the run that made it
+so the next completed backup can remove it. Ledger only.
