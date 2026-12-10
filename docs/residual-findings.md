@@ -4832,3 +4832,47 @@ row is lost and the order holds.
 **Measured cost.** None driven: each guards the rehearsal's own report or its fidelity to the live run, and the live run keeps the adds only mark, its read back and the `landing-not-filed` and `landing-favorites-not-filed` warnings, which are tested. A rehearsal with one of them removed could read cleaner than its live run will.
 
 **Closes when:** a test drives each: a copy whose tree cannot place a row, a genre half on the copy that reads back otherwise, a filing refused on the copy, and a collection read after a rehearsal. Ledger only, since the live path's own guards are tested.
+
+---
+
+## R-2595. The approval window offers Approve on the rekordbox pair gate whose verdict reads none, and the engine then refuses it
+
+**Found:** at the build of #1447, U1095, 2026-12-10.
+
+**The mechanism.** The menu bar app reads a gate's rehearsal verdict, and
+disables Approve over one it may not apply, only on the landing's gate
+(`app/Sources/CrateEngine/GateScreen.swift`, `name == landingGate`). The
+rekordbox pair gate now carries `rehearsal_verdict` too (U1095), shown among
+its facts, and the pass rehearses before it leaves the gate waiting, so the
+window normally reads `equal` or `skipped`. When the pass could not rehearse
+(`summary.pairs.rehearsal.verdict` `failed`), the window still offers
+Approve, and the engine refuses it `rehearsal-required`, writing nothing.
+
+**Measured cost.** Driven in `tests/test_sync_pair_rehearsal.py`: the
+refusal, nothing written. A tap that cannot succeed, said after the tap
+rather than before. No Swift change was made, as the card allows.
+
+**Closes when:** the app reads the verdict on `sync.pair.rekordbox` as it
+does on the landing's gate, a card of its own. Ledger only.
+
+---
+
+## R-2596. A pair run left waiting is planned and rehearsed again on every pass, a disposable copy of the database each time
+
+**Found:** at the review of #1447, U1095, 2026-12-10.
+
+**The mechanism.** `crate sync land --pairs` plans an unanswered pair run
+again in place (U1089) and then rehearses its rekordbox half under that run
+(`cli/sync_pair_step.rehearse`) whenever the rule requires one. A pair plan
+that changes what a twin holds and waits unanswered across several passes is
+therefore rehearsed on each, each rehearsal copying the database into a
+scratch area and removing it. The verdict and the record are the same each
+time.
+
+**Measured cost.** Driven at the review: an extra copy and its integrity
+check per pass, removed after; nothing written live, no wrong verdict. Not
+timed on a real library.
+
+**Closes when:** the pass reads an equal rehearsal of the same digest and
+today's write code before it rehearses again, or Phillip says the copy is
+cheap enough. Ledger only.
