@@ -2078,8 +2078,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   `apply` of `sync.pair.rekordbox`, for every actor, the app's Approve
   included, until `crate --run RUN sync pair --rehearse` (with the run's own
   arguments) writes the rekordbox half alone on a copy, on the plan the gate
-  showed, calling no provider and recording no pair; `--if-required`
-  rehearses only when the rule requires it. The gate shows `plan writes`,
+  showed, recording no pair and writing nothing on Tidal (only a plan that
+  can no longer be read is made again, which reads the account); `--if-required`
+  rehearses only when the rule requires it. A run stopped part way and
+  continued asks no rehearsal of a pair whose rekordbox half already landed,
+  and its rehearsal writes only the pairs left. The gate shows `plan writes`,
   `rehearsal requirement` and `rehearsal_verdict`, and each rekordbox write
   of a plan that only adds is marked so, so a commit that would change a row
   already there is refused `adds-only-violated` and rolled back.

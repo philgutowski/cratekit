@@ -23,17 +23,18 @@ from cratekit.core import config, rb_writer
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import rehearsal, rehearsal_rule
 from cratekit.label import catalogue
+from cratekit.label.catalogue import AccountPlaylist
 from cratekit.modules.outbound import account as account_module
 from cratekit.sync import pair_cli
 from cratekit.write import numbers, playlist_pair
-from tests._sync_builders import exited, pair_decide, rehearse_pair_run
+from tests._sync_builders import exited, failed, pair_decide, rehearse_pair_run
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
-from tests.test_sync_pair import ACCOUNT, VERB, paired
+from tests.test_sync_pair import ACCOUNT, VERB, LivePlaylist, paired, remote, sync, writing
 from tests.test_sync_pair import db as db  # noqa: PLC0414
 from tests.test_sync_pair import world as world  # noqa: PLC0414
 from tests.test_sync_pair_resume import CEILING, gate_the_account, write
@@ -369,7 +370,8 @@ def test_a_rehearsal_the_pass_could_not_make_is_said_and_the_app_is_refused(worl
     chain = _chain()
     found = sync_pair_step.plan_pairs(chain)
     assert found["rehearsal"]["verdict"] == sync_pair_step.REHEARSAL_FAILED
-    assert "is refused until crate --run" in found["message"]
+    named = found["message"].split("is refused until ", 1)[1]
+    assert named.startswith("crate --run") and "--if-required" not in named, named
     (row,) = [one for one in chain.checks if one["title"] == sync_pair_step.PAIR]
     assert row["status"] == "warn", row
     code, refused = _as_app(found["run"])
@@ -439,3 +441,83 @@ def test_a_rehearsal_of_a_plan_without_a_gap_is_no_rehearsal_of_the_plan_with_on
         gates.load(second["run_id"]).offers[pair_cli.REKORDBOX_GATE]
         != gates.load(first["run_id"]).offers[pair_cli.REKORDBOX_GATE]
     )
+
+
+# Round two (U1095): a continue with one of two pairs landed, and its rehearsal's key
+
+SECOND = "acc-second"
+
+
+def _two_pairs(world, monkeypatch):
+    """Two marked pairs, each with a rekordbox removal; the second sorts first and owes two account writes."""
+    w = paired(world, ("1", "2", "3"), ("1", "2", "3"))
+    other = w.make("Other Mix", ("4", "5", "6"))
+    w.account.playlists[SECOND] = [remote(one) for one in ("4", "5", "6")]
+    w.catalogue.playlists[SECOND] = LivePlaylist(w, SECOND)
+    w.catalogue.account.append(AccountPlaylist(playlist_id=SECOND, name="Other Mix"))
+    assert sync([*VERB, SECOND, "--rekordbox", other])[0] == int(ExitCode.OK)
+    gate_the_account(w.account, monkeypatch)
+    w.account.playlists[ACCOUNT].remove("t2")
+    w.account.playlists[SECOND].remove("t5")
+    w.sql(
+        "UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE PlaylistID = ? AND ContentID = ?",
+        other, "6",
+    )
+    with writing(w) as handle:
+        handle.add_to_playlist(handle.get_playlist(ID=other), "7")
+    return w, other
+
+
+def _stopped_part_way(w) -> str:
+    """Every pair planned, rehearsed, both gates applied, stopped after the first pair's rekordbox half."""
+    run_id = exited(drive(VERB), ExitCode.DECISION_REQUIRED)["run_id"]
+    exited(rehearse_pair_run(run_id))
+    pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "session"])
+    exited(drive(["--run", run_id, *VERB]), ExitCode.DECISION_REQUIRED)
+    exited(drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, "apply", "--actor", "session"]))
+    exited(write(run_id, VERB, 1), CEILING)
+    assert w.held() == ["1", "2", "3"], "the second pair's rekordbox half landed before the stop"
+    return run_id
+
+
+def test_a_continue_with_one_of_two_pairs_landed_rehearses_only_the_other(world, monkeypatch):
+    w, other = _two_pairs(world, monkeypatch)
+    run_id = _stopped_part_way(w)
+    monkeypatch.setattr(rehearsal_rule, "fingerprint", lambda sources: "1" * 64)
+    refused = failed(write(run_id, VERB, 100))
+    assert refused["cause"]["reason"] == "rehearsal-required", refused
+    said = exited(rehearse_pair_run(run_id))["data"]["totals"]["rehearsal"]
+    assert (said["verdict"], said["pairs_written"]) == ("rehearsed", 1), said
+    exited(write(run_id, VERB, 100))
+    assert w.held() == ["1", "3"]
+
+
+def test_a_rehearsal_of_part_of_a_plan_is_no_rehearsal_of_the_whole_for_another_run(
+    world, monkeypatch
+):
+    w, other = _two_pairs(world, monkeypatch)
+    database = Path(w.cfg.library.db_path)
+    before = database.read_bytes()
+    account = {key: list(value) for key, value in w.account.playlists.items()}
+    run_id = _stopped_part_way(w)
+    monkeypatch.setattr(rehearsal_rule, "fingerprint", lambda sources: "1" * 64)
+    exited(rehearse_pair_run(run_id))
+    # THE LIBRARY AND THE ACCOUNT PUT BACK, as a restore would: the same plan again.
+    database.write_bytes(before)
+    w.account.playlists.clear()
+    w.account.playlists.update(account)
+    again = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    assert gates.load(again["run_id"]).offers[pair_cli.REKORDBOX_GATE] == gates.load(
+        run_id
+    ).offers[pair_cli.REKORDBOX_GATE], "not the same plan"
+    assert _shown(again)["rehearsal_verdict"]["verdict"] == "none"
+
+
+def test_a_rehearsal_under_a_run_whose_steps_cannot_be_read_says_so(world, monkeypatch):
+    from cratekit.sync import held_plan
+
+    w, other = _two_pairs(world, monkeypatch)
+    run_id = exited(drive(VERB), ExitCode.DECISION_REQUIRED)["run_id"]
+    held_plan.steps_path(run_id).write_text("{not json")
+    code, said = rehearse_pair_run(run_id)
+    assert pair_cli.STEPS_UNREAD in {one["code"] for one in said.get("warnings") or ()}, said

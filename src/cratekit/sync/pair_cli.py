@@ -71,6 +71,8 @@ Layer: modules.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
+import json
 import shlex
 from collections.abc import Sequence
 from typing import Any
@@ -298,8 +300,22 @@ def _rekordbox_left(planned: Plan, steps: Any) -> tuple[PairPlan, ...]:
         for one in planned.pairs
         if (one.home is not None if one.target.rekordbox_new else one.rekordbox_writes)
         and not _steps_of(steps, one).has(STEP_REKORDBOX)
-        and not _steps_of(steps, one).has(STEP_DONE)
     )
+
+
+def _rehearsal_key(planned: Plan, left: Sequence[PairPlan]) -> str:
+    """The digest a rehearsal of ``left`` is kept and read under (U1095).
+
+    The plan's own digest when every rekordbox write of it is left, as at a
+    first command. With fewer, that digest and the pairs left, so a rehearsal
+    of part of a plan is never read as one of the whole by another run.
+    """
+    whole = {one.target.key for one in _rekordbox_left(planned, None)}
+    named = sorted(one.target.key for one in left)
+    if set(named) == whole:
+        return planned.digest
+    part = hashlib.sha256(json.dumps(named).encode()).hexdigest()[:16]
+    return f"{planned.digest}+{part}"
 
 
 def _verb(ctx) -> rehearsal_verbs.Verb:
@@ -332,7 +348,7 @@ def _rehearse(
         return rekordbox_half(area_cfg, db, left)
 
     facts = rehearsal_verbs.rehearse(
-        cfg, ctx.run.run_id, _verb(ctx), digest=planned.digest,
+        cfg, ctx.run.run_id, _verb(ctx), digest=_rehearsal_key(planned, left),
         plan=[str(item) for item in data["items"]], needed=needed, write=write,
     )
     return ctx.envelope(
@@ -587,9 +603,15 @@ def sync_pair(ctx) -> Envelope:
         elif rehearse:
             # THE PLAN THIS RUN'S GATE SHOWED, rehearsed as it was held (U1095),
             # less what an earlier command of the run landed.
-            landed, _why = held_plan.load_steps(run_id, planned.digest)
+            landed, why = held_plan.load_steps(run_id, planned.digest)
+            unread = [
+                {
+                    "code": STEPS_UNREAD,
+                    "message": f"{why}, so every rekordbox write of the plan is rehearsed",
+                }
+            ] if why else []
             return _rehearse(
-                ctx, cfg, planned, payload(planned), [*notes, *_warnings(planned)],
+                ctx, cfg, planned, payload(planned), [*notes, *unread, *_warnings(planned)],
                 requirement(planned, cfg), landed,
             )
         # U210. THE WRITE'S STEPS, read back when an earlier command held this
@@ -724,7 +746,8 @@ def sync_pair(ctx) -> Envelope:
         # U1095. THE REKORDBOX HALF ON THE REHEARSAL RULE, read off the plan held.
         verb = _verb(ctx)
         needed = requirement(planned, cfg)
-        found = rehearsal_verbs.verdict(verb, planned.digest, needed)
+        left = _rekordbox_left(planned, steps)
+        found = rehearsal_verbs.verdict(verb, _rehearsal_key(planned, left), needed)
         on_rekordbox = (
             ctx.gate.require(
                 gates[REKORDBOX_GATE], plan=data,
@@ -732,7 +755,7 @@ def sync_pair(ctx) -> Envelope:
             )
             == APPLY
         )
-        if on_rekordbox and _rekordbox_left(planned, steps):
+        if on_rekordbox and left:
             # ANY ANSWER ONLY OVER ONE THE RULE REQUIRES, before the account is
             # asked; a continue whose rekordbox half landed asks none again.
             rehearsal_verbs.assert_may_apply(
