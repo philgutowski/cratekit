@@ -14,11 +14,13 @@ import pytest
 
 from cratekit.cli import registry
 from cratekit.core import jobs, rb_writer, session
+from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.export import set_common
 from cratekit.intake import batch_name, ingest, redate, redate_cli, set_playlist
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import ledger
+from cratekit.sync import mark_record
 from tests import cutover_fixtures, outbound_fakes
 from tests.cli_drive import drive
 from tests.test_inbox_rotate import DECLARED, _cut_over_intake, _handle, _node
@@ -396,3 +398,123 @@ def test_an_account_playlist_the_product_did_not_make_is_never_renamed(library, 
     account = envelope["data"]["totals"]["account"]
     assert [one["action"] for one in account["items"]] == [redate.REFERENCED]
     assert remote.renamed == []
+
+
+def test_a_set_whose_job_has_not_finished_is_held(library):
+    cfg, ids = library
+    kept = _node(cfg, OLD_SET, under=ids.inspiration)
+    job = _succeeded_set_job(cfg, OLD_SET)
+    with jobs.open_store() as store, store.immediate() as conn:
+        conn.execute("UPDATE jobs SET state = ? WHERE job_id = ?", ("running", job.job_id))
+    code, envelope = drive(VERB)
+    assert envelope["outcome"] == "no_op", envelope
+    held = [one for one in envelope["data"]["items"] if one["action"] == redate.REFERENCED]
+    assert [one["name"] for one in held] == [OLD_SET]
+    assert "has not finished" in held[0]["why"]
+    assert _names(cfg)[kept] == OLD_SET
+
+
+def test_an_account_playlist_still_carrying_an_archive_mark_is_held(library, remote):
+    cfg, ids = library
+    _set_library(cfg, ids)
+    remote_id = _recorded(cfg, remote)
+    mark_record.MarkRecord(cfg).record_marked(
+        "set-pass", {remote_id: (set_common.set_name(OLD_SET), f"DOWNLOADED {OLD_SET}")}
+    )
+    code, envelope = drive([*VERB, "--account"])
+    assert envelope["outcome"] == "no_op", envelope
+    account = envelope["data"]["totals"]["account"]["items"]
+    assert [one["action"] for one in account] == [redate.REFERENCED]
+    assert "archive pass's mark" in account[0]["why"]
+    assert remote.renamed == []
+
+
+def test_a_new_set_name_another_job_froze_is_numbered_and_the_old_job_follows(library):
+    cfg, ids = library
+    kept, _inbox, job = _set_library(cfg, ids)
+    # The same set queued again after U1091, frozen under the new form.
+    _succeeded_set_job(cfg, NEW_SET)
+    _rehearsed()
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    assert _names(cfg)[kept] == f"{NEW_SET} 2"
+    assert _frozen(job.job_id) == f"{NEW_SET} 2"
+
+
+def test_a_rerun_refreezes_a_job_its_renamed_playlists_left_behind(library):
+    """A rename that landed with its refreeze lost: the job alone is moved, nothing renamed."""
+    cfg, ids = library
+    kept, inbox, job = _set_library(cfg, ids)
+    with _handle(cfg) as handle:
+        for one in (kept, inbox):
+            handle.get_playlist(ID=one).Name = NEW_SET
+        handle.session.commit()
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    assert done["data"]["totals"]["renamed"] == 0
+    assert _frozen(job.job_id) == NEW_SET
+    assert drive(VERB)[1]["outcome"] == "no_op"
+
+
+def _planned_now(cfg):
+    from cratekit.core import tree_registry
+
+    with _handle(cfg, require_closed=False, check_app_version=False) as handle:
+        return redate.plan(cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg))
+
+
+def _write(cfg, planned):
+    from cratekit.core import analysis_store
+
+    with _handle(cfg, require_closed=True) as handle:
+        return redate.write(
+            cfg, handle, planned, analysis_roots=analysis_store.watch_roots(cfg)
+        )
+
+
+def test_a_playlist_renamed_after_the_plan_refuses_the_write_stale(library):
+    cfg, ids = library
+    made = _node(cfg, "Name 2026-10-27", under=ids.inbox)
+    other = _node(cfg, "Mix 2026-10-27", under=ids.inbox)
+    planned = _planned_now(cfg)
+    with _handle(cfg) as handle:
+        handle.get_playlist(ID=made).Name = "Renamed by hand"
+        handle.session.commit()
+    with pytest.raises(CratekitError) as caught:
+        _write(cfg, planned)
+    assert caught.value.cause.reason == "decision-stale"
+    assert _names(cfg)[other] == "Mix 2026-10-27"
+
+
+def test_a_name_its_folder_took_after_the_plan_refuses_the_write_stale(library):
+    cfg, ids = library
+    made = _node(cfg, "Name 2026-10-27", under=ids.inbox)
+    planned = _planned_now(cfg)
+    _node(cfg, "Name oct 26", under=ids.inbox)
+    with pytest.raises(CratekitError) as caught:
+        _write(cfg, planned)
+    assert caught.value.cause.reason == "decision-stale"
+    assert _names(cfg)[made] == "Name 2026-10-27"
+
+
+def test_a_write_that_reaches_a_row_it_did_not_plan_is_refused_and_rolled_back(
+    library, monkeypatch
+):
+    cfg, ids = library
+    made = _node(cfg, "Name 2026-10-27", under=ids.inbox)
+    bystander = _node(cfg, "Bystander", under=ids.elsewhere)
+    from pyrekordbox.db6 import Rekordbox6Database
+
+    real = Rekordbox6Database.rename_playlist
+
+    def reaching(self, playlist, name):
+        real(self, playlist, name)
+        self.get_playlist(ID=bystander).Name = "Touched"
+
+    monkeypatch.setattr(Rekordbox6Database, "rename_playlist", reaching)
+    planned = _planned_now(cfg)
+    with pytest.raises(CratekitError) as caught:
+        _write(cfg, planned)
+    assert caught.value.cause.reason == "whitelist-violation"
+    names = _names(cfg)
+    assert (names[made], names[bystander]) == ("Name 2026-10-27", "Bystander")
