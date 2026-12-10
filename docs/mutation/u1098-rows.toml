@@ -1,0 +1,119 @@
+name = "u1098"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_open_keeps_nothing"
+description = "open_db: drop the keep context, so a second handle's open empties the write handle's buffer again"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''    with registry_buffer_kept():
+        try:
+            with _binding_probe(strict=False):'''
+new = '''    if True:
+        try:
+            with _binding_probe(strict=False):'''
+
+[[rows]]
+id = "M2_close_keeps_nothing"
+description = "close_db: drop the keep context, so a second handle's close empties the write handle's buffer again"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''            with registry_buffer_kept(closing=session):
+                db.close()'''
+new = '''            if True:
+                db.close()'''
+
+[[rows]]
+id = "M3_closing_keeps_its_own"
+description = "_held_by_another: keep the closing session's own entries too, so a closed handle's writes stay in the buffer"
+file = "src/cratekit/core/rb_changes.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''        if owner is not None and owner is not closing:'''
+new = '''        if owner is not None:'''
+
+[[rows]]
+id = "M4_nothing_kept"
+description = "registry_buffer_kept: keep no entry, as the binding did"
+file = "src/cratekit/core/rb_changes.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''        kept = [entry for entry in held if _held_by_another(entry, closing)]'''
+new = '''        kept = []'''
+
+[[rows]]
+id = "M5_since_dropped"
+description = "registry_buffer_kept: put back only what was held, dropping what was recorded inside the block"
+file = "src/cratekit/core/rb_changes.py"
+surface = "maintainer"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''        sequence[:] = [*kept, *since]'''
+new = '''        sequence[:] = [*kept]'''
+
+[[rows]]
+id = "M6_no_handle_scope"
+description = "_buffer_entries: judge every instance in the buffer, another live handle's included"
+file = "src/cratekit/core/rb_changes.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''            instances if session is None
+            else [obj for obj in instances if not _held_by_another((obj,), session)]'''
+new = '''            instances if True
+            else [obj for obj in instances if not _held_by_another((obj,), session)]'''
+
+[[rows]]
+id = "M7_owner_unknown"
+description = "_owning_session: answer None for every instance, so nothing is kept and nothing is scoped"
+file = "src/cratekit/core/rb_changes.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''        return sa_inspect(instance).session'''
+new = '''        return None'''
+
+[[rows]]
+id = "M8_copy_tables_keeps_nothing"
+description = "rb_copies._copy_tables: open the copy without the keep context"
+file = "src/cratekit/core/rb_copies.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_analyze_check.py", "tests/test_sync_twins.py"]
+old = '''        with _writer()._binding_probe(strict=False), _writer().registry_buffer_kept():'''
+new = '''        with _writer()._binding_probe(strict=False):'''
+
+[[rows]]
+id = "M9_version_probe_keeps_nothing"
+description = "rb_versions probe: open the copy without the keep context"
+file = "src/cratekit/core/rb_versions.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_rb_versions.py", "tests/test_sync_twins.py"]
+old = '''        with writer._binding_probe(strict=False), writer.registry_buffer_kept():'''
+new = '''        with writer._binding_probe(strict=False):'''
+
+[[rows]]
+id = "M10_adds_only_first"
+description = "commit_guarded: run the adds only check before the whitelist, against the stated order"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''            assert_session_whitelisted(
+                db.session, db, removals=removals, creations=creations, deletions=deletions,'''
+new = '''            if marked_adds_only(db) is not None:
+                assert_adds_only(db, marked_adds_only(db))
+            assert_session_whitelisted(
+                db.session, db, removals=removals, creations=creations, deletions=deletions,'''
+
+[[rows]]
+id = "M11_open_clear_dropped"
+description = "open_db: drop the explicit buffer clear after the open (an existing guard, sampled)"
+file = "src/cratekit/core/rb_writer.py"
+surface = "maintainer"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''        clear_registry_buffer()
+
+    try:
+        canary('''
+new = '''        pass
+
+    try:
+        canary('''
