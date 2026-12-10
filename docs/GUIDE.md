@@ -1554,9 +1554,12 @@ crate playlist redate --account              # playlist.redate.approve, then the
 ```
 
 Both gates are answered before anything is written, and an abort at either
-writes nothing. If the account refuses part way, the message names what was
-written, and running the same command again finishes it. A second run finds
-nothing to rename and asks nothing.
+writes nothing. The account is written set by set, each set's title, record
+and job together. If the account refuses part way, the message names what was
+written, and running the same command again finishes it; a set whose new name
+took a number (` 2`) and whose rename was cut short is listed `referenced`
+instead, since a rerun cannot tell its playlist from the one holding the name
+without the number. A second run finds nothing to rename and asks nothing.
 
 **On the xml bridge** the landing needs `--export`, takes `intake.land.confirm`,
 and writes an importable file beside the library: `PASS_inboxed.xml` with

@@ -376,7 +376,7 @@ def _iso_day(text: str) -> date | None:
         return None
 
 
-def _count(text: str) -> int | None:
+def count_of(text: str) -> int | None:
     """`` N`` as :func:`inbox_names` writes it, 2 and on with no leading zero, or None."""
     if text.isascii() and text.isdigit() and str(int(text)) == text and int(text) >= 2:
         return int(text)
@@ -392,7 +392,7 @@ def old_inbox_form(name: str) -> OldName | None:
     inside the account's own name stays part of it.
     """
     head, _, last = name.rpartition(" ")
-    count = _count(last)
+    count = count_of(last)
     if count is not None:
         head, _, last = head.rpartition(" ")
     day = _iso_day(last)

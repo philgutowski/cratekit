@@ -105,13 +105,13 @@ old = '''    ordered = sorted(found, key=lambda one: (one.old.base, one.old.day,
 new = '''    ordered = sorted(found, key=lambda one: (one.old.base, one.old.count, _by_id(one.row_id)))'''
 
 [[rows]]
-id = "R12_own_record_no_collision"
-description = "_free: count the set's own moved ledger record as a collision, round one's BLOCKING"
+id = "R12_numbered_never_guessed"
+description = "_set_items: finish a rerun over a new name held numbered by guessing, round two's BLOCKING"
 file = "src/cratekit/intake/redate.py"
 surface = "user"
 tests = ["tests/test_playlist_redate.py"]
-old = '''    if recorded is not None and recorded.remote_id != own:'''
-new = '''    if recorded is not None:'''
+old = '''            if any(number > 1 for number in numbers):'''
+new = '''            if False:'''
 
 [[rows]]
 id = "R13_frozen_collision"
@@ -168,13 +168,13 @@ old = '''    if recorded is not None and set_rename.standing_mark(cfg, recorded.
 new = '''    if False:'''
 
 [[rows]]
-id = "R19_landed_needs_record_gone"
-description = "_landed: take a set whose ledger record is still under its old name as landed"
+id = "R19_one_name_per_folder"
+description = "_set_items: rename two old set playlists of one name in one folder to one new name"
 file = "src/cratekit/intake/redate.py"
 surface = "user"
 tests = ["tests/test_playlist_redate.py"]
-old = '''    if group.found or group.key in seen.ledger_sets:'''
-new = '''    if group.found:'''
+old = '''        if not why and len(parents) != len(set(parents)):'''
+new = '''        if False:'''
 
 [[rows]]
 id = "R20_inbox_past_set_targets"

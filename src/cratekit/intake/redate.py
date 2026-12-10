@@ -362,22 +362,45 @@ def _spelled(name: str) -> str:
     return set_common.set_name(name)
 
 
-def _free(
-    group: _Group, count: int, held: Mapping[str, set[str]], seen: Readers, own: str
-) -> bool:
-    """Whether the group's new name, numbered ``count``, is held nowhere a reader looks.
-
-    ``own`` is the remote id of the group's own account playlist, whose record
-    a rerun may find already moved to the new name: that is no collision.
-    """
+def _free(group: _Group, count: int, held: Mapping[str, set[str]], seen: Readers) -> bool:
+    """Whether the group's new name, numbered ``count``, is held nowhere a reader looks."""
     name = batch_name.numbered(group.base, count)
     spelled = _spelled(name)
     if any(name in held[one.where] for one in group.found):
         return False
-    recorded = seen.ledger_sets.get(spelled)
-    if recorded is not None and recorded.remote_id != own:
-        return False
-    return spelled not in seen.frozen
+    return spelled not in seen.ledger_sets and spelled not in seen.frozen
+
+
+def _numbers(group: _Group, held: Mapping[str, set[str]], seen: Readers) -> set[int]:
+    """Every number the group's new name is held under anywhere a reader looks, 1 for none.
+
+    What a rerun reads when nothing carries the old name any more: a set
+    renamed with a number cannot be told from another playlist holding the
+    name without one, so it is never guessed.
+    """
+    names = {*held[INBOX], *held[INSPIRATION], *seen.ledger_sets, *seen.frozen}
+    spelled = _spelled(group.base)
+    found: set[int] = set()
+    for name in names:
+        for base in {group.base, spelled}:
+            if name == base:
+                found.add(1)
+            elif name.startswith(base + " ") and (count := batch_name.count_of(name[len(base) + 1:])):
+                found.add(count)
+    return found
+
+
+def _stranded(group: _Group, seen: Readers, numbers: set[int]) -> list[Item]:
+    """The group's jobs, held, when a rerun cannot tell which numbered name is their set's."""
+    why = (
+        f"nothing carries its old name any more and its new name is held numbered "
+        f"({', '.join(map(str, sorted(numbers)))}), so which playlist is its set's cannot "
+        f"be told; its job keeps the name frozen on it"
+    )
+    return [
+        Item(job.job_id, "", "frozen name", "job", name or group.key, "", REFERENCED, why)
+        for job, name in seen.frozen.get(group.key, ())
+    ]
 
 
 def _held_by_reader(group: _Group, count: int, seen: Readers, *, account: bool, cfg) -> str:
@@ -397,8 +420,8 @@ def _held_by_reader(group: _Group, count: int, seen: Readers, *, account: bool, 
         )
     if unfinished:
         return (
-            f"its set's job {unfinished[0].job_id} has not finished, so the name frozen on "
-            f"it cannot move with it"
+            f"its set's job {unfinished[0].job_id} has not finished, so it cannot be "
+            f"refrozen on its set's new name"
         )
     if recorded is not None and not account:
         return (
@@ -426,19 +449,6 @@ def _refrozen(group: _Group, count: int, seen: Readers) -> list[Refreeze]:
         # A frozen name keeps its own spelling; one frozen first takes the library's.
         moved.append(Refreeze(job.job_id, name, batch_name.numbered(old.base, count) if old else to, group.key))
     return moved
-
-
-def _landed(group: _Group, seen: Readers, held: Mapping[str, set[str]]) -> bool:
-    """Whether the group's rename landed and only its jobs were left behind.
-
-    Nothing in rekordbox carries the old name and no ledger record either,
-    while its new name is held where Cratekit lands or recorded on the account.
-    """
-    if group.found or group.key in seen.ledger_sets:
-        return False
-    return any(group.base in names for names in held.values()) or (
-        _spelled(group.base) in seen.ledger_sets
-    )
 
 
 def _set_items(
@@ -470,16 +480,37 @@ def _set_items(
     for key in sorted(groups):
         group = groups[key]
         recorded = seen.ledger_sets.get(key)
-        if _landed(group, seen, held):
-            refreezes.extend(_refrozen(group, 1, seen))
-            continue
-        if not group.found and (recorded is None or not account):
-            continue
-        own = recorded.remote_id if recorded is not None else ""
+        if not group.found:
+            # A RERUN AFTER A FAILURE PART WAY: the old name is gone from
+            # rekordbox. Finished only when the new name is held unnumbered.
+            numbers = _numbers(group, held, seen)
+            if any(number > 1 for number in numbers):
+                if recorded is not None and account:
+                    accounted.append(
+                        AccountItem(recorded.remote_id, key, "", REFERENCED,
+                                    _stranded(group, seen, numbers)[0].why
+                                    if seen.frozen.get(key) else
+                                    "its new name is held numbered, so which is its own "
+                                    "cannot be told")
+                    )
+                items.extend(_stranded(group, seen, numbers))
+                continue
+            if recorded is None:
+                if numbers == {1}:
+                    refreezes.extend(_refrozen(group, 1, seen))
+                continue
+            if not account:
+                continue
         count = 1
-        while not _free(group, count, held, seen, own):
+        while not _free(group, count, held, seen):
             count += 1
         why = _held_by_reader(group, count, seen, account=account, cfg=cfg)
+        parents = [one.parent_id for one in group.found]
+        if not why and len(parents) != len(set(parents)):
+            why = (
+                "two playlists in one folder carry this name, so which is the set's cannot "
+                "be told; rename one by hand"
+            )
         to = batch_name.numbered(group.base, count)
         for one in sorted(group.found, key=lambda each: _by_id(each.row_id)):
             items.append(
@@ -516,8 +547,9 @@ def plan(
         account=account, cfg=cfg,
     )
     # ONE NAME PER PLAYLIST UNDER INBOX, whichever form it came from: the
-    # INBOX names are numbered past every set name planned there too.
-    planned_there = {one.to for one in sets if one.action == RENAME and one.where == INBOX}
+    # INBOX names are numbered past every set's new name, since a set's job
+    # finds its INBOX playlist by that name wherever the set was renamed.
+    planned_there = {one.to for one in sets if one.action == RENAME}
     inbox = _inbox_items(
         [one for one in found if one.old.kind == batch_name.OLD_INBOX],
         held[INBOX] | planned_there, seen,

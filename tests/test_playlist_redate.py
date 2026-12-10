@@ -682,3 +682,66 @@ def test_the_account_gate_answered_before_the_first_is_refused_as_not_reached(li
     )
     assert code != int(ExitCode.OK)
     assert refused["cause"]["reason"] == "gate-not-reached", refused
+
+
+def test_a_rerun_never_guesses_which_numbered_name_a_set_took(library, remote):
+    """Round two: a set numbered past another playlist, its account refusing, is held on the rerun."""
+    cfg, ids = library
+    other = _node(cfg, NEW_SET, under=ids.inspiration)
+    kept, _inbox, job = _set_library(cfg, ids)
+    remote_id = _recorded(cfg, remote)
+    remote.fail_on, remote.provider_error = {remote_id}, True
+    _rehearsed("--account")
+    code, failed = _redate("--account")
+    assert failed["cause"]["reason"] == "unavailable-transient", failed
+    assert _names(cfg)[kept] == f"{NEW_SET} 2"
+
+    remote.fail_on = set()
+    code, again = drive([*VERB, "--account"])
+    assert again["outcome"] == "no_op", again
+    assert redate_cli.HELD in _codes(again)
+    held = [one for one in again["data"]["items"] if one["action"] == redate.REFERENCED]
+    assert [one["id"] for one in held] == [job.job_id]
+    assert "numbered" in held[0]["why"]
+    assert remote.renamed == [] and _frozen(job.job_id) == OLD_SET
+    assert _names(cfg)[other] == NEW_SET
+
+
+def test_a_job_left_behind_by_a_numbered_rename_is_listed_not_hidden(library):
+    cfg, ids = library
+    kept, inbox, job = _set_library(cfg, ids)
+    _succeeded_set_job(cfg, NEW_SET)
+    with _handle(cfg) as handle:
+        for one in (kept, inbox):
+            handle.get_playlist(ID=one).Name = f"{NEW_SET} 2"
+        handle.session.commit()
+    code, again = drive(VERB)
+    assert again["outcome"] == "no_op", again
+    assert redate_cli.HELD in _codes(again)
+    assert redate_cli.NOTHING in _codes(again)
+    assert [one["id"] for one in again["data"]["items"]] == [job.job_id]
+    assert _frozen(job.job_id) == OLD_SET
+
+
+def test_two_old_set_playlists_of_one_name_in_one_folder_are_held_and_the_rest_renamed(library):
+    cfg, ids = library
+    first = _node(cfg, OLD_SET, under=ids.inspiration)
+    second = _node(cfg, OLD_SET, under=ids.inspiration)
+    plain = _node(cfg, "Name 2026-10-27", under=ids.inbox)
+    _rehearsed()
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    names = _names(cfg)
+    assert (names[first], names[second], names[plain]) == (OLD_SET, OLD_SET, "Name oct 26")
+    assert "two playlists in one folder" in " ".join(one["why"] for one in done["data"]["items"])
+
+
+def test_an_inbox_name_is_numbered_past_a_set_name_renamed_in_inspiration_alone(library):
+    cfg, ids = library
+    kept = _node(cfg, OLD_SET, under=ids.inspiration)
+    inbox_form = _node(cfg, "5_03_26 Probe Friday Night Mix 2026-05-10", under=ids.inbox)
+    _rehearsed()
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    names = _names(cfg)
+    assert (names[kept], names[inbox_form]) == (NEW_SET, f"{NEW_SET} 2")
