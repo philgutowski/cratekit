@@ -115,9 +115,10 @@ def rotation_stands_still(monkeypatch) -> None:
     """U1102's rotation of the dated database snapshots answering nothing (U1108).
 
     It follows every database portion that published, through the portion's
-    runner, and lists the remote only where rclone resolves: on a Mac with
-    Homebrew's rclone a test saw the listing and on Linux it did not. A test
-    whose subject is not the rotation takes this, so it reads the same on both.
+    runner, and lists the remote only where rclone resolves, so a test saw the
+    listing on a machine with rclone (the Mac, by Homebrew) and not on one without
+    it (the cloud container). A test whose subject is not the rotation takes this,
+    so it reads the same with rclone and without it.
     """
     monkeypatch.setattr(backup_rotation, "rotate_after_backup", lambda cfg, **_: ([], None))
 
