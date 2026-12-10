@@ -1186,4 +1186,38 @@ LATER_VERBS: tuple[Entry, ...] = (
         #: A read: the leftovers log and the review queue, never the database.
         writes=frozenset(),
     ),
+    # ── The playlists dated before U1091, renamed into the new form (U1097) ──
+    Entry(
+        name="playlist.redate",
+        summary=(
+            "rename the INBOX and set playlists Cratekit dated before the month word, "
+            "Name 2026-10-27 to Name oct 26, in rekordbox and with --account on the account"
+        ),
+        module="cratekit.intake.redate_cli", builder="build", handler_key="playlist.redate",
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: The tree only: playlist names. Not destructive: it removes nothing.
+        writes=frozenset({"db_tree"}),
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+        gates=(
+            GateSpec(
+                name="playlist.redate.approve", options=("approve", "abort"),
+                prompt=(
+                    "Rename these playlists in rekordbox into the month word form, and move "
+                    "the names frozen on their set jobs with them?"
+                ),
+                #: Explicit, as every database write is (R34).
+                explicit=True, digest_source="plan",
+            ),
+            GateSpec(
+                name="playlist.redate.account", options=("approve", "abort"),
+                prompt=(
+                    "Rename these set playlists on the streaming account into the month word "
+                    "form, and move their records?"
+                ),
+                #: Explicit, as every account write is (R34).
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
 )

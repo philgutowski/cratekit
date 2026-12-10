@@ -1,0 +1,398 @@
+"""U1097: ``crate playlist redate`` renames the playlists Cratekit dated before U1091.
+
+On a disposable database with the intake tree cut over, a fake account and a
+real job store and ledger. The old forms are read back by rebuilding them, so
+the pure readers are held first; the verb is then driven through its gates.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from types import SimpleNamespace
+
+import pytest
+
+from cratekit.cli import registry
+from cratekit.core import jobs, rb_writer, session
+from cratekit.core.exit_codes import ExitCode
+from cratekit.export import set_common
+from cratekit.intake import batch_name, ingest, redate, redate_cli, set_playlist
+from cratekit.modules.outbound import account as account_module
+from cratekit.modules.outbound import ledger
+from tests import cutover_fixtures, outbound_fakes
+from tests.cli_drive import drive
+from tests.test_inbox_rotate import DECLARED, _cut_over_intake, _handle, _node
+from tests.test_inbox_rotate import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_inbox_rotate import (
+    _release_process_locks as _release_process_locks,  # noqa: PLC0414
+)
+from tests.test_inbox_rotate import acknowledged as acknowledged  # noqa: PLC0414
+from tests.test_inbox_rotate import machine as machine  # noqa: PLC0414
+from tests.test_u129_set_account_playlist import _succeeded_set_job
+
+VERB = ["playlist", "redate"]
+APPROVE = redate_cli.APPROVE_GATE
+ACCOUNT = redate_cli.ACCOUNT_GATE
+#: The set every set test lands: the page ``_succeeded_set_job`` freezes, posted 3 May 2026.
+OLD_SET = "5_03_26 Probe Friday Night Mix 5-26"
+NEW_SET = "5_03_26 Probe Friday Night Mix may 26"
+
+
+# The readers of the old forms, pure
+
+
+@pytest.mark.parametrize(
+    ("name", "base", "count"),
+    [
+        ("Name 2026-10-27", "Name oct 26", 1),
+        ("Name 2026-10-27 2", "Name oct 26", 2),
+        ("Name 2026-10-27 12", "Name oct 26", 12),
+        # The account's own date stays part of its name; only the appended one moves.
+        ("Lisa_10_27_26 2026-10-27", "Lisa_10_27_26 oct 26", 1),
+        ("Mix 2026-09-30 2026-10-27", "Mix 2026-09-30 oct 26", 1),
+        ("Deep 2 2026-01-05", "Deep 2 jan 26", 1),
+    ],
+)
+def test_an_inbox_name_made_before_u1091_reads_back_its_new_form(name, base, count):
+    old = batch_name.old_inbox_form(name)
+    assert old is not None and (old.kind, old.base, old.count) == ("inbox", base, count)
+    assert batch_name.numbered(old.base, old.count) == (base if count == 1 else f"{base} {count}")
+    assert batch_name.old_set_form(name) is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Name oct 26", "Name oct 26 2", "2026-10-27", " 2026-10-27", "Name 20261027",
+        "Name 2026-W43-2", "Name 2026-10-27 02", "Name 2026-10-27 1", "Name 2026-13-01",
+        "2026-10-03 Tidal playlists", "Name 2026-10-27 ", "Name 2026-10-27 ٢",
+    ],
+)
+def test_nothing_but_cratekits_exact_inbox_form_reads_as_one(name):
+    assert batch_name.old_inbox_form(name) is None
+
+
+def test_a_set_name_made_before_u1091_reads_back_its_new_form():
+    old = batch_name.old_set_form("3_25_26 Public Service NYC Live at Signal 2-26")
+    assert old is not None
+    assert (old.kind, old.base, old.day) == (
+        "set", "3_25_26 Public Service NYC Live at Signal feb 26", date(2026, 3, 25),
+    )
+    assert batch_name.old_set_form(OLD_SET).base == NEW_SET
+    assert batch_name.old_inbox_form(OLD_SET) is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        NEW_SET, "5_03_26 Probe 5-26", "5_03_26  Friday 5-26", "05_03_26 Probe Friday 5-26",
+        "5_3_26 Probe Friday 5-26", "13_03_26 Probe Friday 5-26", "5_03_26 Probe Friday 13-26",
+        "5_03_26 Probe Friday 05-26", "5_32_26 Probe Friday 5-26", "Probe Friday 5-26",
+    ],
+)
+def test_nothing_but_cratekits_exact_set_form_reads_as_one(name):
+    assert batch_name.old_set_form(name) is None
+
+
+def _tables(playlists, *, content=None, memberships=None) -> rb_writer.NodeTables:
+    return rb_writer.NodeTables(
+        content or {"c1": "x"}, playlists, memberships or {"m1": ("m1", "p1")},
+        ("ID", "Name", "ParentID", "updated_at", "Seq"), ("ID", "PlaylistID"),
+    )
+
+
+def test_the_confinement_explains_a_rename_and_nothing_else():
+    before = _tables({"p1": ("p1", "A 2026-10-27", "r", "t0", 1), "p2": ("p2", "B", "r", "t0", 2)})
+    after = _tables({"p1": ("p1", "A oct 26", "r", "t1", 1), "p2": ("p2", "B", "r", "t0", 2)})
+    assert redate.rename_violations(before, after, {"p1": "A oct 26"}) == []
+    # Not made, a stray column, an unplanned row, a track or a membership touched.
+    assert redate.rename_violations(before, before, {"p1": "A oct 26"})
+    moved = _tables({"p1": ("p1", "A oct 26", "x", "t1", 1), "p2": ("p2", "B", "r", "t0", 2)})
+    assert "ParentID" in " ".join(redate.rename_violations(before, moved, {"p1": "A oct 26"}))
+    other = _tables({"p1": ("p1", "A oct 26", "r", "t1", 1), "p2": ("p2", "C", "r", "t0", 2)})
+    assert redate.rename_violations(before, other, {"p1": "A oct 26"})
+    content = _tables(dict(after.playlists), content={"c1": "y"})
+    assert redate.rename_violations(before, content, {"p1": "A oct 26"})
+    member = _tables(dict(after.playlists), memberships={"m1": ("m1", "p2")})
+    assert redate.rename_violations(before, member, {"p1": "A oct 26"})
+    grown = _tables({**after.playlists, "p3": ("p3", "D", "r", "t0", 3)})
+    assert redate.rename_violations(before, grown, {"p1": "A oct 26"})
+
+
+def test_the_verb_declares_two_explicit_gates_and_writes_only_the_tree():
+    entry = registry.entry("playlist.redate")
+    gates = {one.name: one for one in entry.gates}
+    for name in (APPROVE, ACCOUNT):
+        assert (gates[name].explicit, gates[name].digest_source) == (True, "plan")
+    assert entry.writes == frozenset({"db_tree"})
+    assert not entry.destructive
+
+
+# The verb, on a disposable database
+
+
+@pytest.fixture
+def library(acknowledged):
+    """The acknowledged machine with INBOX cut over and an INSPIRATION folder. (cfg, ids)."""
+    cfg = acknowledged
+    inbox = _cut_over_intake(cfg)
+    inspiration = cutover_fixtures.add_folder(cfg, DECLARED.inspiration.display)
+    elsewhere = cutover_fixtures.add_folder(cfg, "Crates")
+    return cfg, SimpleNamespace(inbox=inbox, inspiration=inspiration, elsewhere=elsewhere)
+
+
+@pytest.fixture
+def remote(monkeypatch):
+    fake = outbound_fakes.FakeAccount({})
+    monkeypatch.setattr(account_module, "resolve", outbound_fakes.account_factory(fake))
+    return fake
+
+
+def _names(cfg) -> dict[str, str]:
+    with _handle(cfg) as handle:
+        return {
+            str(row.ID): str(row.Name)
+            for row in handle.get_playlist()
+            if not rb_writer.node_removed(row)
+        }
+
+
+def _decided(run_id: str, gate: str, option: str = "approve") -> None:
+    code, said = drive(["run", "decide", run_id, gate, option, "--actor", "a-person"])
+    assert code == int(ExitCode.OK), said
+
+
+def _redate(*args: str, answers=("approve", "approve")):
+    """Drive the verb through each gate it asks, answering in turn; the last code and envelope."""
+    run_id = None
+    answered = iter(answers)
+    for _ in range(4):
+        resume = ["--run", run_id] if run_id else []
+        code, envelope = drive([*resume, *VERB, *args])
+        if code != int(ExitCode.DECISION_REQUIRED):
+            return code, envelope
+        run_id = envelope["run_id"]
+        _decided(run_id, envelope["cause"]["detail"]["gate"], next(answered))
+    raise AssertionError("the verb kept asking")
+
+
+def _rehearsed(*args: str) -> dict:
+    code, envelope = drive([*VERB, *args, "--rehearse"])
+    assert code == int(ExitCode.OK), envelope
+    return envelope
+
+
+def _codes(envelope) -> set[str]:
+    return {one["code"] for one in envelope.get("warnings") or ()}
+
+
+def _items(envelope, action: str) -> dict[str, str]:
+    return {one["name"]: one["to"] for one in envelope["data"]["items"] if one["action"] == action}
+
+
+def _frozen(job_id: str) -> str:
+    with jobs.open_store() as store:
+        return set_playlist.frozen_name(jobs.get(store, job_id))
+
+
+def test_inbox_names_take_the_month_word_numbered_oldest_first_and_elsewhere_is_left(library):
+    cfg, ids = library
+    made = {
+        name: _node(cfg, name, under=ids.inbox)
+        for name in (
+            "Name 2026-10-27", "Name 2026-10-27 2", "Mix 2026-10-27", "Mix 2026-10-03",
+            "Lisa_10_27_26 2026-10-27", "Deep 2026-10-05", "Deep oct 26", "2026-10-03 Set",
+        )
+    }
+    away = _node(cfg, "Mix 2026-10-27", under=ids.elsewhere)
+    before = _names(cfg)
+    with _handle(cfg) as handle:
+        tables = rb_writer.node_tables(handle)
+
+    # REFUSED UNREHEARSED, whoever answers: every rename changes a row that existed.
+    code, refused = _redate()
+    assert refused["cause"]["reason"] == "rehearsal-required", refused
+    assert "crate playlist redate --rehearse" in refused["cause"]["message"]
+    assert _names(cfg) == before
+
+    rehearsed = _rehearsed()
+    assert rehearsed["data"]["totals"]["rehearsal"]["renamed"] == 6
+    assert redate_cli.REHEARSED in _codes(rehearsed)
+    assert _names(cfg) == before, "a rehearsal writes nothing live"
+
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    after = _names(cfg)
+    assert after[made["Name 2026-10-27"]] == "Name oct 26"
+    assert after[made["Name 2026-10-27 2"]] == "Name oct 26 2"
+    assert after[made["Mix 2026-10-03"]] == "Mix oct 26"
+    assert after[made["Mix 2026-10-27"]] == "Mix oct 26 2"
+    assert after[made["Lisa_10_27_26 2026-10-27"]] == "Lisa_10_27_26 oct 26"
+    # A new name INBOX already holds is numbered, never merged.
+    assert after[made["Deep 2026-10-05"]] == "Deep oct 26 2"
+    assert after[made["Deep oct 26"]] == "Deep oct 26"
+    assert after[made["2026-10-03 Set"]] == "2026-10-03 Set"
+    assert after[away] == "Mix 2026-10-27"
+    assert _items(done, redate.ELSEWHERE) == {"Mix 2026-10-27": ""}
+    assert done["data"]["totals"]["renamed"] == 6
+    # NO TRACK, MEMBERSHIP OR FIELD BUT A NAME MOVED.
+    with _handle(cfg) as handle:
+        now = rb_writer.node_tables(handle)
+    assert now.content == tables.content and now.memberships == tables.memberships
+
+    # A SECOND RUN RENAMES NOTHING, AND ASKS NOTHING.
+    code, again = drive(VERB)
+    assert code == int(ExitCode.OK), again
+    assert again["outcome"] == "no_op"
+    assert redate_cli.NOTHING in _codes(again)
+    assert _items(again, redate.RENAME) == {}
+    assert _names(cfg) == after
+
+
+def test_an_inbox_name_a_record_finds_by_name_is_held(library):
+    cfg, ids = library
+    bridged = _node(cfg, "Old 2026-10-01", under=ids.inbox)
+    record = session.open_session(cfg, workflow=ingest.INTAKE_WORKFLOW, sources=("library",))
+    record.detail[ingest.INBOX_PLAYLISTS_KEY] = [{"name": "Old 2026-10-01"}]
+    record.state = session.SessionState.CLOSED
+    session.write_record(record, cfg)
+    code, envelope = drive(VERB)
+    assert code == int(ExitCode.OK), envelope
+    assert envelope["outcome"] == "no_op"
+    assert _items(envelope, redate.REFERENCED) == {"Old 2026-10-01": ""}
+    assert redate_cli.HELD in _codes(envelope)
+    assert _names(cfg)[bridged] == "Old 2026-10-01"
+
+
+def test_with_no_acknowledgment_the_verb_refuses_before_the_gate(machine):
+    _cut_over_intake(machine)
+    code, envelope = drive(VERB)
+    assert code != int(ExitCode.OK)
+    assert code != int(ExitCode.DECISION_REQUIRED)
+    assert "acknowledg" in envelope["cause"]["message"]
+
+
+def _set_library(cfg, ids, *, frozen: str | None = OLD_SET):
+    """The set's INSPIRATION and INBOX playlists in the old form, and its job frozen as given."""
+    kept = _node(cfg, OLD_SET, under=ids.inspiration)
+    inbox = _node(cfg, OLD_SET, under=ids.inbox)
+    job = _succeeded_set_job(cfg, frozen)
+    return kept, inbox, job
+
+
+def test_a_set_and_its_frozen_job_move_together_and_its_lookups_find_the_new_name(library):
+    cfg, ids = library
+    kept, inbox, job = _set_library(cfg, ids)
+    _rehearsed()
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    after = _names(cfg)
+    assert after[kept] == after[inbox] == NEW_SET
+    assert _frozen(job.job_id) == NEW_SET
+    assert done["data"]["totals"]["refrozen"] == 1
+    with jobs.open_store() as store:
+        moved = jobs.get(store, job.job_id)
+    # Every reader that finds the set by its job finds the renamed playlist.
+    assert set_common.names_for_job(moved)[0] == NEW_SET
+    held = {after[kept]}
+    assert set_playlist.name_found(moved, None, held.__contains__) == NEW_SET
+    assert drive(VERB)[1]["outcome"] == "no_op"
+
+
+def test_a_set_its_job_recomputes_is_renamed_and_found_under_the_new_form_first(library):
+    cfg, ids = library
+    kept, _inbox, job = _set_library(cfg, ids, frozen=None)
+    _rehearsed()
+    code, done = _redate()
+    assert code == int(ExitCode.OK), done
+    assert _names(cfg)[kept] == NEW_SET
+    assert NEW_SET in set_common.names_for_job(job)
+    assert done["data"]["totals"]["refrozen"] == 0
+
+
+def test_a_set_whose_new_name_is_taken_and_its_job_recomputes_it_is_held(library):
+    cfg, ids = library
+    kept, _inbox, _job = _set_library(cfg, ids, frozen=None)
+    _node(cfg, NEW_SET, under=ids.inspiration)
+    code, envelope = drive(VERB)
+    assert envelope["outcome"] == "no_op", envelope
+    assert _items(envelope, redate.REFERENCED) == {OLD_SET: ""}
+    assert _names(cfg)[kept] == OLD_SET
+
+
+def _recorded(cfg, fake, name: str = set_common.set_name(OLD_SET)) -> str:
+    return ledger.reserve_set_playlist(cfg, name, "2026", lambda: fake.create_playlist(name))[0]
+
+
+def test_a_set_the_ledger_records_waits_for_account_then_all_four_move(library, remote):
+    cfg, ids = library
+    kept, inbox, job = _set_library(cfg, ids)
+    remote_id = _recorded(cfg, remote)
+
+    # WITHOUT --account the set is held whole: the ledger would lose its playlist.
+    code, held = drive(VERB)
+    assert held["outcome"] == "no_op", held
+    assert set(_items(held, redate.REFERENCED)) == {OLD_SET}
+    assert "--account" in " ".join(one["why"] for one in held["data"]["items"])
+    assert _frozen(job.job_id) == OLD_SET
+
+    _rehearsed("--account")
+    code, done = _redate("--account")
+    assert code == int(ExitCode.OK), done
+    assert _names(cfg)[kept] == _names(cfg)[inbox] == NEW_SET
+    assert remote.renamed == [(remote_id, NEW_SET)]
+    assert ledger.set_playlist(cfg, NEW_SET).remote_id == remote_id
+    assert ledger.set_playlist(cfg, OLD_SET) is None
+    assert _frozen(job.job_id) == NEW_SET
+    totals = done["data"]["totals"]
+    assert (totals["renamed"], totals["account_renamed"], totals["refrozen"]) == (2, 1, 1)
+    assert drive([*VERB, "--account"])[1]["outcome"] == "no_op"
+
+
+def test_an_abort_at_the_account_gate_writes_nothing_anywhere(library, remote):
+    cfg, ids = library
+    kept, _inbox, job = _set_library(cfg, ids)
+    _recorded(cfg, remote)
+    _rehearsed("--account")
+    code, envelope = _redate("--account", answers=("approve", "abort"))
+    assert envelope["outcome"] == "no_op", envelope
+    assert _names(cfg)[kept] == OLD_SET
+    assert remote.renamed == [] and _frozen(job.job_id) == OLD_SET
+
+
+def test_an_account_that_cannot_retitle_stops_the_run_and_a_rerun_finishes_it(library, remote):
+    cfg, ids = library
+    kept, _inbox, job = _set_library(cfg, ids)
+    remote_id = _recorded(cfg, remote)
+    # The provider's refusal, as a playlist the account cannot edit answers (no editor).
+    remote.fail_on, remote.provider_error = {remote_id}, True
+    _rehearsed("--account")
+    code, failed = _redate("--account")
+    assert code != int(ExitCode.OK), failed
+    assert failed["cause"]["reason"] == "unavailable-transient"
+    assert "renamed in rekordbox" in failed["cause"]["message"]
+    assert "crate playlist redate --account again" in " ".join(
+        failed["cause"]["remediation"]["steps"]
+    )
+    # The account refused: its record and the job are left for the rerun to find.
+    assert _names(cfg)[kept] == NEW_SET
+    assert ledger.set_playlist(cfg, set_common.set_name(OLD_SET)).remote_id == remote_id
+    assert _frozen(job.job_id) == OLD_SET
+
+    remote.fail_on = set()
+    code, done = _redate("--account")
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed[-1] == (remote_id, NEW_SET)
+    assert _frozen(job.job_id) == NEW_SET
+
+
+def test_an_account_playlist_the_product_did_not_make_is_never_renamed(library, remote, monkeypatch):
+    cfg, ids = library
+    _set_library(cfg, ids)
+    remote_id = _recorded(cfg, remote)
+    monkeypatch.setattr(ledger, "product_made", lambda _cfg, one: one != remote_id)
+    code, envelope = drive([*VERB, "--account"])
+    assert envelope["outcome"] == "no_op", envelope
+    account = envelope["data"]["totals"]["account"]
+    assert [one["action"] for one in account["items"]] == [redate.REFERENCED]
+    assert remote.renamed == []
