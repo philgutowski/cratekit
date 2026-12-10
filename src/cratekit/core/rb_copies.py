@@ -162,7 +162,7 @@ def _copy_tables(copied: Path) -> set[str] | None:
     from sqlalchemy import text
 
     try:
-        with _writer()._binding_probe(strict=False):
+        with _writer()._binding_probe(strict=False), _writer().registry_buffer_kept():
             db = Rekordbox6Database(path=str(copied), unlock=_writer().unlock_needed(copied))
     except Exception:  # noqa: BLE001 - an unlistable file keeps the canary's refusal
         return None

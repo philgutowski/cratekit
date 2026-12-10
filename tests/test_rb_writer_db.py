@@ -785,6 +785,65 @@ def test_a_key_the_mapper_writes_only_at_the_flush_is_refused_by_the_read_back(
     assert _stored_content(opened) is None, "a refused creation is still on the handle"
 
 
+# A second handle opened mid write (U1098)
+
+
+def _comment_flushed(db) -> None:
+    """Row one's comment, which no policy admits, rewritten and flushed so the session forgets it."""
+    db.get_content().first().Commnt = "rewritten"
+    db.session.flush()
+    assert not db.session.dirty, "the flush left the rewrite in the session"
+
+
+@pytest.mark.parametrize("second", ["integrity check", "open and close"])
+def test_a_second_handle_mid_write_leaves_the_whitelist_its_flushed_change(
+    opened, database, second
+):
+    """The capture's check opens a copy after the rewrite was flushed; the whitelist still sees it.
+
+    The binding empties its process wide buffer on every open and close, which
+    on Linux left a flushed change in neither source the whitelist reads.
+    """
+    path, unlock = database
+    _comment_flushed(opened)
+    if second == "integrity check":
+        assert W.integrity_ok(path, unlock=unlock)
+    else:
+        W.close_db(W.open_db(path, unlock=unlock))
+    error = _raised(W.RekordboxUnavailable, W.commit_guarded, opened)
+    assert error.cause.reason == "whitelist-violation"
+    assert "Commnt" in str(error)
+
+
+def test_a_second_handle_s_own_change_is_not_judged_on_the_first_s_commit(opened, database):
+    """The buffer is process wide, so each commit judges only the instances its own session holds."""
+    path, unlock = database
+    other = W.open_db(path, unlock=unlock)
+    try:
+        other.get_content().first().Commnt = "the other handle's"
+        opened.get_content().first().ColorID = "4"
+        W.commit_guarded(opened)
+    finally:
+        W.close_db(other)
+    assert str(opened.get_content().first().ColorID) == "4"
+
+
+def test_a_closing_handle_takes_its_own_entries_and_keeps_another_s(opened, database):
+    from pyrekordbox.db6.registry import RekordboxAgentRegistry
+
+    from cratekit.core.rb_changes import _owning_session
+
+    path, unlock = database
+    opened.get_content().first().ColorID = "4"
+    other = W.open_db(path, unlock=unlock)
+    other.get_content().first().ColorID = "5"
+    W.close_db(other)
+    owners = {
+        id(_owning_session(entry[0])) for entry in RekordboxAgentRegistry.__update_sequence__
+    }
+    assert owners == {id(opened.session)}
+
+
 # The lock, held across a real write
 
 

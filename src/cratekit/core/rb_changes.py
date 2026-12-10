@@ -7,8 +7,9 @@ name of the writer outside this file, and every seam a test patches, is read thr
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from enum import StrEnum
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 from cratekit.core.rb_call_time import writer as _writer
 from cratekit.core.rb_tables import (
@@ -159,6 +160,62 @@ def clear_registry_buffer() -> None:
     RekordboxAgentRegistry.clear_buffer()
 
 
+def _owning_session(instance: Any) -> Any:
+    """The session holding ``instance`` (a deleted row's until its transaction ends), or None.
+
+    None too for an object that cannot say, which the buffer's readers keep and
+    :func:`registry_buffer_kept` lets the binding drop, each as before (U1098).
+    """
+    from sqlalchemy import inspect as sa_inspect
+
+    try:
+        return sa_inspect(instance).session
+    except Exception:  # noqa: BLE001 - not a mapped instance, so held by no session
+        return None
+
+
+def _held_by_another(entry: Any, closing: Any) -> bool:
+    """True when an instance of this buffer entry is held by a live session other than ``closing``."""
+    try:
+        target = entry[0]
+    except (TypeError, IndexError, KeyError):
+        return False
+    instances = list(target) if isinstance(target, (list, tuple)) else [target]
+    for instance in instances:
+        owner = _owning_session(instance)
+        if owner is not None and owner is not closing:
+            return True
+    return False
+
+
+@contextmanager
+def registry_buffer_kept(closing: Any = None) -> Iterator[None]:
+    """Keep what another live handle recorded across the binding's open or close of one (U1098).
+
+    THE BINDING EMPTIES ITS PROCESS WIDE BUFFER on every open and close. A second
+    handle opened mid write, the capture's integrity check on its copy, so wiped
+    what the write handle had recorded, and a change its session had already
+    flushed was then in neither source the whitelist reads: on Linux a rewritten
+    column no policy admits reached the commit unseen. Afterwards every entry an
+    instance of which a live session other than ``closing`` holds is put back
+    ahead of anything recorded since; one held by no session, or by ``closing``,
+    goes as the binding meant.
+    """
+    try:
+        from pyrekordbox.db6.registry import RekordboxAgentRegistry
+    except Exception:  # noqa: BLE001 - binding absent means no buffer to keep
+        yield
+        return
+    held = list(getattr(RekordboxAgentRegistry, "__update_sequence__", []))
+    try:
+        yield
+    finally:
+        sequence = RekordboxAgentRegistry.__update_sequence__
+        kept = [entry for entry in held if _held_by_another(entry, closing)]
+        since = [entry for entry in sequence if not any(entry is one for one in kept)]
+        sequence[:] = [*kept, *since]
+
+
 def _table_of(obj: Any) -> str | None:
     table = getattr(obj, "__table__", None)
     return getattr(table, "name", None)
@@ -226,6 +283,7 @@ def _buffer_entries(db: Any) -> list[tuple[Any, str | None, str, list[Any]]]:
         from pyrekordbox.db6.registry import RekordboxAgentRegistry
     except Exception:  # noqa: BLE001 - binding absent means no buffer to read
         return []
+    session = getattr(db, "session", None)
     walked: list[tuple[Any, str | None, str, list[Any]]] = []
     for entry in list(getattr(RekordboxAgentRegistry, "__update_sequence__", [])):
         try:
@@ -234,7 +292,15 @@ def _buffer_entries(db: Any) -> list[tuple[Any, str | None, str, list[Any]]]:
             walked.append((entry, None, "", []))
             continue
         instances = list(target) if isinstance(target, (list, tuple)) else [target]
-        walked.append((entry, str(op), str(key) if key else "", instances))
+        # AN INSTANCE ANOTHER LIVE HANDLE HOLDS IS THAT HANDLE'S (U1098): the buffer
+        # outlives a second handle's open now, and this commit cannot write it.
+        mine = (
+            instances if session is None
+            else [obj for obj in instances if not _held_by_another((obj,), session)]
+        )
+        if instances and not mine:
+            continue
+        walked.append((entry, str(op), str(key) if key else "", mine))
     return walked
 
 
