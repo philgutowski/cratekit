@@ -783,7 +783,7 @@ def write(
     # the handle is judged with the write. SQLAlchemy 2.1 flushes on a textual
     # read and 2.0 does not, so a reading after ``recheck`` held a pending
     # rewrite on one and not the other, and this check was blind on 2.1.
-    with rb_writer._no_autoflush(db.session):
+    with db.session.no_autoflush:
         before = rb_writer.node_tables(db)
     recheck(db, made_twins)
     # THE FOLDER IS NO TREE, so an out of band restore is marked, never refused.

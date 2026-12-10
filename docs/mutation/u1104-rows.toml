@@ -7,7 +7,7 @@ description = "write: take the reading before after recheck again, as the base d
 file = "src/cratekit/sync/twins.py"
 surface = "user"
 tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
-old = '''    with rb_writer._no_autoflush(db.session):
+old = '''    with db.session.no_autoflush:
         before = rb_writer.node_tables(db)
     recheck(db, made_twins)'''
 new = '''    recheck(db, made_twins)
@@ -19,7 +19,7 @@ description = "write: take the reading before first but with the automatic flush
 file = "src/cratekit/sync/twins.py"
 surface = "user"
 tests = ["tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_sync_twins_hold.py", "tests/test_rehearsal_rule.py"]
-old = '''    with rb_writer._no_autoflush(db.session):
+old = '''    with db.session.no_autoflush:
         before = rb_writer.node_tables(db)'''
 new = '''    if True:
         before = rb_writer.node_tables(db)'''
