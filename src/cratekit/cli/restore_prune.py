@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from cratekit.cli.output import Envelope, digest_of, load_config
-from cratekit.core import config, restore, session
+from cratekit.core import config, reconcile, restore, session
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation
 from cratekit.core.exit_codes import Remedy
 
@@ -108,6 +108,9 @@ def prune_captures(ctx) -> Envelope:
     The gate fires over an empty plan too (conformance 3). ``abort`` deletes nothing.
     """
     cfg: config.Config = load_config(("cli.restore_prune",))
+    # Before the question, so it never lists the capture an unfinished restore needs;
+    # ``prune`` asks again under the lock (review round two).
+    reconcile.assert_converged(cfg)
     decided = restore.retention_plan(cfg)
     offered = _offer(decided)
     # The plan itself, so the screen lists every capture the answer deletes.

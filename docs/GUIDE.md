@@ -3902,11 +3902,13 @@ under thirty days old, and deletes the rest; a snapshot a session still open
 names is always kept. A write that ends cleanly prunes the store after it,
 but only among snapshots made from 2026-12-11 on, and never after a write
 that failed, was refused or was abandoned; a prune that cannot run (a session
-still open, a store it cannot read) keeps every snapshot and never fails the
-write. Snapshots made before then are deleted only by `crate restore prune`,
+still open, a restore not seen to finish, a store it cannot read) keeps every
+snapshot and never fails the write. Snapshots made before then are deleted only by `crate restore prune`,
 which lists every snapshot the rule would delete with its size and asks
 `restore.prune.confirm`; `prune` deletes exactly what it listed, `abort`
-deletes nothing, and it refuses while a write session is open. Doctor's
+deletes nothing, and it refuses while a write session is open or a restore
+has not been seen to finish (`restore-reconciliation-outstanding`, before it
+asks). Doctor's
 `restore.snapshots` line counts the store and its size, and names
 `crate restore prune` while it holds snapshots the rule would delete. A
 pruned snapshot leaves the backup mirror at the next backup, which moves it

@@ -20,7 +20,7 @@ from cratekit.cli import doctor_state
 from cratekit.cli.doctor_model import Finding, Probes, _Inputs
 from cratekit.cli.findings import Status
 from cratekit.core import rb_writer, restore, restore_retention, session
-from cratekit.core.cause import Outcome
+from cratekit.core.cause import CratekitError, Outcome
 from cratekit.core.exit_codes import ExitCode
 from tests import test_restore as restore_suite
 from tests.test_restore import _nothing_is_running as _nothing_is_running  # noqa: PLC0414
@@ -445,14 +445,20 @@ def test_a_restore_not_seen_to_finish_keeps_the_capture_it_restores_from(install
     monkeypatch.setattr(restore, "_perform", real)
     _aged(source, days=300)
     _store(installed, [1, 2, 3, 4, 5])
-    code, refused = _drive(["restore", "prune"])
-    _drive(["run", "decide", refused["run_id"], CONFIRM, "prune", "--actor", "a-person"])
 
-    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+    code, envelope = _drive(["restore", "prune"])
 
+    # Refused before the question, so the capture is never offered (review round two).
     assert envelope["cause"]["reason"] == "restore-reconciliation-outstanding", envelope
+    assert code != int(ExitCode.DECISION_REQUIRED)
     assert source.is_dir(), "the capture an unfinished restore needs was pruned"
-    assert restore_retention.prune_after_write(installed, floor=NOW - timedelta(days=400), now=NOW) == ()
+    # The engine refuses on its own, for every caller, and the prune after a write keeps it.
+    with pytest.raises(CratekitError) as refused:
+        restore.prune(installed, now=NOW)
+    assert refused.value.cause.reason == "restore-reconciliation-outstanding"
+    assert restore_retention.prune_after_write(
+        installed, floor=NOW - timedelta(days=400), now=NOW
+    ) == ()
     assert source.is_dir()
 
 
