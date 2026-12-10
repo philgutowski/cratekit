@@ -459,9 +459,9 @@ holds the library (the apply goes first when one quit owes both), and Library
 says `Backing up the database` (or the files) while one runs and `A backup of
 the database is owed: Waiting for ...` while one waits. If rekordbox opens
 during a database backup, the verb stops the copy and refuses
-`rekordbox-running`: the half copied snapshot is left unmarked, so a restore
-never pulls it unless named, no age is published, and the next quit backs up
-again. Library's backup lines carry how long each portion's last run took and
+`rekordbox-running`: no age is published, a snapshot stopped before its marker
+is left unmarked, so a restore never pulls it unless named, and the next quit
+backs up again. Library's backup lines carry how long each portion's last run took and
 what it sent.
 
 The window's Sync and night pass section shows the schedule as `crate schedule
@@ -3795,9 +3795,12 @@ way the menu bar app does when rekordbox quits and on its schedule; the
 database portion still refuses while rekordbox or its agent runs and still
 snapshots into a new dated folder. While the database portion copies, it
 watches the process table: if rekordbox or its agent opens, or the database
-changed since it was planned, the copy is stopped before the marker that says
-which library the snapshot is from, the portion refuses `rekordbox-running`,
-and no age is published, so nothing half copied counts as a backup. Each
+changed since it was planned, the copy is stopped, the portion refuses
+`rekordbox-running`, and no age is published, so nothing half copied counts as
+a backup. Stopped before the marker that says which library the snapshot is
+from, the snapshot stays unmarked; stopped later, while its settings or
+analysis share copy, it holds a whole database and is marked, and the refusal
+says which. Each
 portion's record keeps how long its last run took, how many files it sent and
 how many bytes, which doctor's backup age lines and the menu bar app show.
 

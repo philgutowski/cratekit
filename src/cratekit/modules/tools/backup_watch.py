@@ -5,11 +5,13 @@ open again while the copy is on its way to the remote, and a copy read while
 rekordbox writes opens cleanly and is torn. The portion therefore runs each of
 its commands under :func:`watched_runner`, which scans the process table while
 the command runs and stops it when rekordbox or its agent appears, and asks
-:func:`reopened` before each command and after it: a database still the one the
-plan fingerprinted, with both processes still gone. Either way the portion is
-refused ``rekordbox-running`` before its identity marker, so the copy is
-unmarked, no record is kept and no age is published: nothing half written is
-counted as fresh, and a restore's default walk steps over it.
+:func:`reopened` before each command and after it: both processes still gone,
+and before the identity marker a database still the one the plan fingerprinted.
+Either way the portion is refused ``rekordbox-running``, no record is kept and no
+age is published, so nothing half written is counted as fresh. A copy stopped
+before its marker is unmarked, so a restore's default walk steps over it; one
+stopped after it holds a whole database, and its settings or share may be
+partial, which the refusal says.
 
 :mod:`cratekit.modules.tools.backup` imports this module last; import that one.
 """
@@ -71,9 +73,11 @@ def watched_runner(runner: Runner, lister: ProcessLister | None) -> Runner:
 
 
 def run_watched(
-    command: Command, lister: ProcessLister | None, *, every: float = WATCH_EVERY
+    command: Command, lister: ProcessLister | None, *, every: float | None = None
 ) -> CommandResult:
-    """Run one command as :func:`subprocess_runner` does, stopping it when rekordbox opens."""
+    """Run one command as :func:`subprocess_runner` does, stopping it when rekordbox opens.
+    ``every`` is :data:`WATCH_EVERY` when None, read at call time."""
+    every = WATCH_EVERY if every is None else every
     started = time.monotonic()
     process = subprocess.Popen(
         list(command.argv),

@@ -498,3 +498,84 @@ def test_a_remote_that_did_not_answer_refuses_before_the_question(remote):
     code, envelope = _drive(["backup", "prune"])
     assert envelope["cause"]["reason"] == str(backup.Refusal.SNAPSHOT_LISTING_FAILED)
     assert remote["purged"] == []
+
+
+def test_a_library_with_no_remote_refuses_by_name_before_the_question(cfg):
+    from tests.test_backup_cli import _saved, _without_destinations
+
+    _saved(_without_destinations(cfg))
+    code, envelope = _drive(["backup", "prune"])
+    assert code != int(ExitCode.DECISION_REQUIRED), envelope
+    assert envelope["cause"]["reason"] == str(backup.Refusal.REMOTE_NOT_CONFIGURED), envelope
+
+
+def test_a_stop_after_the_marker_says_the_copy_is_marked(cfg):
+    # The plan, the copy's two checks and the marker's check before read clear;
+    # the read after the marker sees rekordbox.
+    lister = _lister(opens_after=4)
+    plan = _database_plan(cfg, lister)
+    runner = _recording()
+    outcome = backup.run_backup(cfg, plan, runner=runner, now=MOMENT)
+    (portion,) = outcome.portions
+    assert backup.SNAPSHOT_IDENTITY in [command.label for command in runner.seen]
+    assert portion.refusal is backup.Refusal.REKORDBOX_RUNNING
+    assert "whole and marked as this library's" in portion.detail
+    assert "not marked" not in portion.detail
+    assert backup_facts.read_facts(cfg) == {}
+
+
+def test_a_command_that_ignores_its_stop_is_killed():
+    script = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"
+    command = backup.Command(label="t", argv=(sys.executable, "-c", script))
+    began = time.monotonic()
+    original = backup_watch.STOP_GRACE
+    try:
+        backup_watch.STOP_GRACE = 0.5
+        result = backup_watch.run_watched(command, _lister(opens_after=1), every=0.1)
+    finally:
+        backup_watch.STOP_GRACE = original
+    assert time.monotonic() - began < 20
+    assert result.returncode != 0 and backup_watch.STOPPED in result.stderr
+
+
+def test_the_automatic_rotation_never_reaches_below_the_landed_floor(cfg):
+    before = [backup.stamp_for(backup_rotation.ROTATION_FLOOR - timedelta(days=d)) for d in (1, 2)]
+    young = [_stamp(days) for days in (1, 2, 3, 4, 5)]
+    runner = _remote(_listing(*young, *before))
+    _ran, warning = backup_rotation.rotate_after_backup(
+        cfg, runner=runner, now=backup_rotation.ROTATION_FLOOR + timedelta(days=60)
+    )
+    assert warning is None
+    assert _purged(runner) == []
+
+
+def test_a_snapshot_marked_twice_is_never_deleted(cfg):
+    stamps = [_stamp(days) for days in (1, 2, 3, 4, 5)]
+    shared = _stamp(90)
+    listing = _listing(*stamps, shared) + f"{shared}/library-volume.another-volume\n"
+    plan, _ = backup_rotation.rotation_plan(cfg, runner=_remote(listing), now=MOMENT)
+    assert [entry.stamp for entry in plan.others] == [shared]
+    assert plan.deleting == ()
+
+
+def test_a_sixth_snapshot_under_thirty_days_is_kept(cfg):
+    stamps = [_stamp(days) for days in (1, 2, 3, 4, 5, 29.5, 31)]
+    plan, _ = backup_rotation.rotation_plan(cfg, runner=_remote(_listing(*stamps)), now=MOMENT)
+    assert [entry.stamp for entry in plan.deleting] == [_stamp(31)]
+
+
+def test_rotate_deletes_only_the_stamps_it_is_given(cfg):
+    stamps = [_stamp(days) for days in (1, 2, 3, 4, 5, 40, 50)]
+    runner = _remote(_listing(*stamps))
+    plan, _ = backup_rotation.rotation_plan(cfg, runner=runner, now=MOMENT)
+    _ran, removed = backup_rotation.rotate(cfg, plan, runner=runner, only={_stamp(50)})
+    assert removed == (_stamp(50),) and _purged(runner) == [_stamp(50)]
+
+
+def test_a_snapshot_the_rule_deletes_but_did_not_show_is_kept(remote):
+    # The answered run's read again finds an older snapshot the question never showed.
+    remote["listing"]["later"] = _listing(*remote["stamps"], _stamp(60))
+    remote["listing"]["from"] = 3
+    code, _refused, envelope = _answered("prune")
+    assert code == int(ExitCode.OK), envelope
+    assert remote["purged"] == remote["stamps"][5:]

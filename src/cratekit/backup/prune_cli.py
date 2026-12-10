@@ -17,6 +17,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from cratekit.backup.cli import _engine_refusal
+
 # Aliased: the reserved-cause table a refusal's remediation is looked up in.
 from cratekit.cli import exit_codes as reservations
 from cratekit.cli.output import Envelope, digest_of, load_config
@@ -106,7 +108,11 @@ def prune_snapshots(ctx) -> Envelope:
     """
     cfg: config.Config = load_config(("backup.prune_cli",))
     runner = backup.subprocess_runner
-    plan, _read = backup_rotation.rotation_plan(cfg, runner=runner)
+    try:
+        plan, _read = backup_rotation.rotation_plan(cfg, runner=runner)
+    except backup.BackupRefused as exc:
+        # No remote, no destination or no rclone: refused by name, before the question.
+        raise _engine_refusal(exc.refusal, exc.detail, library=str(cfg.library.root)) from exc
     if not plan.listed:
         raise _listing_failed(plan)
     offered = _offer(plan)

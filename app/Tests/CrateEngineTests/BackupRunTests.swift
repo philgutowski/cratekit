@@ -293,10 +293,11 @@ final class BackupRunTests: XCTestCase {
         }
     }
 
-    func testAPortionThatDidNotEndBackedUpStopsTheRest() async throws {
-        let fake = Fake([try fixture("backup_refused_rekordbox")])
+    func testAPortionRefusedStillRunsTheRestAndSaysTheRefusal() async throws {
+        let fake = Fake([try fixture("backup_refused_rekordbox"), try fixture("backup_queued"), try fixture("backup_done")])
         let ending = try await XCTUnwrap(controller(fake).start(.available, portions: [.database, .files])).value
-        XCTAssertEqual(fake.calls.count, 1, "the files ran after the database was refused")
+        XCTAssertEqual(fake.calls.first?.arguments, ["backup", "run", "--only", "database"])
+        XCTAssertEqual(fake.calls.count, 3, "the day's files were dropped after the database was refused")
         guard case .refused = ending else { return XCTFail("\(ending)") }
     }
 }

@@ -1061,6 +1061,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "swipe.clips": ["status"],
         # U45. Queued off the configured destinations; tests/test_backup_cli.py refuses.
         "backup.run": [], "name.apply": [],
+        "backup.prune": _backup_prune_over_an_empty_remote,  # U1102. Gated, a no op.
         "repair.paths": ["--apply"],  # U102. The confirm gate over an empty queue.
         # U25. Run and restamp queue, so they still emit a job_state envelope.
         "analyze.run": [music], "analyze.calibrate": [], "analyze.validate": [],
@@ -1176,6 +1177,19 @@ def _setbuild_from_sets_with_nothing_matched(monkeypatch=None) -> list[str]:
     monkeypatch.setattr(account, "resolve", outbound_fakes.account_factory(
         outbound_fakes.StrictAccount()))
     return ["--from-sets", "--unowned", LABEL]
+
+
+def _backup_prune_over_an_empty_remote(monkeypatch=None) -> list[str]:
+    """``backup prune`` over a remote that answers with no snapshot root (U1102).
+
+    With no monkeypatch the remote is not configured, and the verb refuses by name."""
+    if monkeypatch is not None:
+        from cratekit.modules.tools import backup, backup_rotation
+        monkeypatch.setattr(backup_rotation, "_require_destinations", lambda cfg: None)
+        monkeypatch.setattr(backup_rotation, "_rclone", lambda: "rclone")
+        monkeypatch.setattr(backup, "subprocess_runner", lambda command: backup.CommandResult(
+            returncode=backup.RCLONE_DIRECTORY_NOT_FOUND))
+    return []
 
 
 def _swipe_serve_stopped_at_once(monkeypatch=None) -> list[str]:

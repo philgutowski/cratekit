@@ -1317,13 +1317,25 @@ def run_backup(
                 break
 
         if stopped:
+            # Said by whether the marker was written (review round one): the marker
+            # follows the whole database, so a marked copy holds one, checked.
+            marked = any(
+                command.label == SNAPSHOT_IDENTITY and result.returncode == 0
+                for command, result in zip(executed, results, strict=True)
+            )
+            kept = (
+                "The database it copied is whole and marked as this library's, so a "
+                "restore may pull it, but its settings or analysis share may be partial"
+                if marked
+                else "What it copied is not marked as this library's, so a restore does "
+                "not pull it unless named"
+            )
             outcomes.append(PortionOutcome(
                 portion=entry.portion, ran=False, refusal=Refusal.REKORDBOX_RUNNING,
                 detail=(
                     f"{stopped}, so this backup of the database was stopped before it "
-                    f"finished and no backup age was published. What it copied is not "
-                    f"marked as this library's, so a restore does not pull it unless "
-                    f"named. It runs again once rekordbox and its agent have quit"
+                    f"finished and no backup age was published. {kept}. It runs again "
+                    f"once rekordbox and its agent have quit"
                 ),
                 results=tuple(results), warnings=tuple(warnings), commands=tuple(executed),
                 seconds=time.monotonic() - started, **planned,

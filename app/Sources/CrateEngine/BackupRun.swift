@@ -317,9 +317,10 @@ public final class BackupController: @unchecked Sendable {
 
     /// Start a backup when `availability` allows one and none is running.
     /// Returns the task that ends with its ending, or nil when nothing started.
-    /// `portions` runs each named portion as a job of its own, in order,
-    /// stopping at the first that does not end backed up (U1102); none named
-    /// is Back up now, both portions in one job.
+    /// `portions` runs each named portion as a job of its own, in order, every
+    /// one whatever the one before came to, and ends on the first that did not
+    /// end backed up (U1102, review round one); none named is Back up now,
+    /// both portions in one job.
     @discardableResult
     public func start(
         _ availability: BackupAvailability, portions: [BackupPortionName] = []
@@ -341,12 +342,16 @@ public final class BackupController: @unchecked Sendable {
                 return self.finish(await self.backUp(BackupCall.queue, portions: []))
             }
             var lines: [String] = []
+            var first: BackupEnding?
             for portion in portions {
                 let ending = await self.backUp(BackupCall.queue(only: portion), portions: [portion])
-                guard case .backedUp(let said) = ending else { return self.finish(ending) }
-                lines += said
+                if case .backedUp(let said) = ending {
+                    lines += said
+                } else if first == nil {
+                    first = ending
+                }
             }
-            return self.finish(.backedUp(lines))
+            return self.finish(first ?? .backedUp(lines))
         }
     }
 
