@@ -181,6 +181,19 @@ def skipped(digest: str, needed: rehearsal_rule.Requirement) -> dict[str, Any]:
     }
 
 
+def _written_on_copy(
+    area: rehearsal.Area, needed: rehearsal_rule.Requirement,
+    write: Callable[[config.Config, Any], dict[str, Any]],
+) -> dict[str, Any]:
+    """``write`` on one handle of the copy, marked as the live handle will be."""
+    db = rb_writer.open_db(area.database, require_closed=True, cfg=area.cfg)
+    try:
+        with rb_writer.adds_only(db, needed.classified.adds_only):
+            return write(area.cfg, db)
+    finally:
+        rb_writer.close_db(db)
+
+
 def rehearse(
     cfg: config.Config,
     run_id: str,
@@ -190,13 +203,16 @@ def rehearse(
     plan: Sequence[str],
     needed: rehearsal_rule.Requirement,
     write: Callable[[config.Config, Any], dict[str, Any]],
+    own_handles: bool = False,
 ) -> dict[str, Any]:
     """Write the approved plan on a copy in a scratch area, check it, record it. Answers the facts.
 
     ``write`` is the verb's own write, given the area's config and a handle
     on the copy, MARKED ADDS ONLY AS THE LIVE HANDLE WILL BE, and answers the
-    facts it read back. NOTHING LIVE IS WRITTEN, witnessed before and after;
-    a failure keeps the area and names it.
+    facts it read back. ``own_handles`` is a write that opens its own handles
+    on the area's database and marks them itself, as ``adopt apply``'s filing
+    does (U1096); it is given None. NOTHING LIVE IS WRITTEN, witnessed before
+    and after; a failure keeps the area and names it.
     """
     before = rehearsal.witness(cfg, ())
     area = rehearsal.open_area(cfg, run_id)
@@ -204,12 +220,10 @@ def rehearse(
     try:
         with rehearsal.redirected(area):
             session.assert_backup_acknowledged(area.cfg)
-            db = rb_writer.open_db(area.database, require_closed=True, cfg=area.cfg)
-            try:
-                with rb_writer.adds_only(db, needed.classified.adds_only):
-                    done = write(area.cfg, db)
-            finally:
-                rb_writer.close_db(db)
+            if own_handles:
+                done = write(area.cfg, None)
+            else:
+                done = _written_on_copy(area, needed, write)
         rehearsal.assert_copy_sound(area.database, origin=_ORIGIN, after="the rehearsal's write")
     except CratekitError as exc:
         rehearsal.assert_untouched(before, kept=area.paths)

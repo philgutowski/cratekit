@@ -945,11 +945,35 @@ def native_planner(
             # answer covers the filing after the commit.
             if unfiled:
                 return made
-            return native.with_filing(made, filing.predict(declared, made.to_add()))
+            predicted = filing.predict(declared, made.to_add())
+            # WHAT THE FILING WRITES, READ ON THIS HANDLE (U1096): its gaps join
+            # the landing's, and a source the hearts fill is not read as empty.
+            hearts = made.favorites
+            fills = hearts is not None and not hearts.skipped and bool(hearts.items or hearts.owned)
+            return native.with_filing(
+                made, predicted,
+                filing.read(
+                    cfg, db, declared, predicted, hearted=_hearted(made) if fills else frozenset(),
+                    hearted_targets=(
+                        frozenset(str(item.target) for item in hearts.items) if fills else frozenset()
+                    ),
+                    source_fills=fills,
+                ),
+            )
 
         return plan
 
     return planner
+
+
+def _hearted(rows: native.NativePlan) -> frozenset[str]:
+    """The rows already held that the landing's hearts make favourites: owned, and landed again."""
+    hearts = rows.favorites
+    if hearts is None:
+        return frozenset()
+    held = {str(row.target): row.content_id for row in rows.rows if row.action == native.PRESENT}
+    again = {held[str(item.target)] for item in hearts.items if held.get(str(item.target))}
+    return frozenset({*(one.content_id for one in hearts.owned), *map(str, again)})
 
 
 def landed_warnings(
@@ -1317,7 +1341,9 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
     heart with no colour), a month playlist made in a Favorites folder
     that already holds months, which renumbers their order, and each row already
     held in a playlist the landing adds to that the commit's closing up of its
-    gaps would move (R-2585, ``rows.gaps``). A file whose target
+    gaps would move (R-2585, ``rows.gaps``), and so in each playlist the filing
+    after it files into, its genre Favorites among them, with each part of that
+    filing that could not be read before it runs (U1096). A file whose target
     is occupied is neither: the move asks again at the move and refuses it
     alone, never replacing what is there. Any other write the landing makes is
     to a row or playlist it made, and the guarded writer's adds only mark
@@ -1349,6 +1375,7 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
                 for month in hearts.creates
             )
     changed.extend(gap_changes(rows.gaps))
+    changed.extend(getattr(rows, "filing_unread", ()))
     return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))
 
 

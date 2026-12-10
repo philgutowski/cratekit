@@ -6,6 +6,7 @@ KEBAB_LITERALS = {
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'adopt/apply.py': ['utf-8'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
+    # 2026-12-10, U1096: a rehearsal's genre half read back otherwise than planned joined.
     'adopt/apply_cli.py': [
         'adopt-entries-failed',
         'adoption-nothing-applicable',
@@ -15,6 +16,7 @@ KEBAB_LITERALS = {
         'favorites-unverified',
         'internal-error',
         'no-op',
+        'session-committed-unverified',
     ],
     'adopt/approval.py': ['decision-required', 'decision-stale'],
     # 2026-11-23, U339: the rows tag set moved out of a genre folder.
@@ -83,10 +85,12 @@ NAMED_WITH_INTEGER = frozenset({
 
 LITERAL_HOLDERS = {
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
+    # 2026-12-10, U1096: a rehearsal's genre half read back otherwise than planned joined.
     'adopt/apply_cli.py': [
         'adopt-entries-failed',
         'decision-stale',
         'internal-error',
+        'session-committed-unverified',
     ],
     'adopt/approval.py': ['decision-required', 'decision-stale'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.

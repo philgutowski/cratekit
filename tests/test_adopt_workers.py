@@ -658,8 +658,8 @@ def test_a_track_the_tree_write_could_not_place_is_never_marked_applied(cut_over
 
     real = apply_cli._write_memberships
 
-    def one_skipped(cfg, plan, declared):
-        report = real(cfg, plan, declared)
+    def one_skipped(cfg, plan, declared, **marked):
+        report = real(cfg, plan, declared, **marked)
         skipped = trees.RowMatch("a-location-two-rows-claim", trees.MatchOutcome.AMBIGUOUS)
         return replace(report, skipped=(skipped,))
 

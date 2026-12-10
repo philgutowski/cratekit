@@ -35,10 +35,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from cratekit.adopt import apply as apply_engine
-from cratekit.adopt import artifacts, collection, placements, scan
+from cratekit.adopt import artifacts, collection, filing_rule, placements, scan
 from cratekit.adopt import plan as plan_engine
 from cratekit.adopt.approval import grant
-from cratekit.cli.output import Envelope, approving_actor, load_config, no_job
+from cratekit.cli.output import Envelope, approving_actor, digest_of, load_config, no_job
 from cratekit.core import (
     active_taxonomy,
     analysis_store,
@@ -51,6 +51,7 @@ from cratekit.core import (
 )
 from cratekit.core.cause import CratekitError, Outcome, Remediation, rebuilt, refuse
 from cratekit.core.exit_codes import Remedy
+from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.write import genre_favorites, trees
 from cratekit.write.routing_pass import destination
 
@@ -69,6 +70,17 @@ _Gathered = Mapping[tuple[str, str], list[str]]
 
 #: An apply has exactly one item, so its artifact always has ordinal zero.
 _ITEM_ZERO = SimpleNamespace(ordinal=0)
+
+#: The verb on the rehearsal rule (U1096), as its records and refusals name it.
+VERB = rehearsal_verbs.Verb(name="adopt apply", rehearse="crate adopt apply --rehearse")
+
+#: The payload key a job this verb queued carries, so its worker holds the rule;
+#: ``crate organize`` queues the same worker and rehearses every write by hand.
+RULE_KEY = "rehearsal_rule"
+
+#: Who a rehearsal's filing records as approving it on the copy: a rehearsal
+#: asks no gate, and the copy's ledger is removed with its area.
+REHEARSAL_ACTOR = "rehearsal"
 
 
 def census(
@@ -285,7 +297,183 @@ def build(parser, entry) -> None:
             "the verb"
         ),
     )
+    parser.add_argument(
+        "--rehearse", action="store_true",
+        help=(
+            "rehearse the plan instead of asking to apply it: file it on a copy of the "
+            "database in a scratch area of this run's own, check the copy, record the "
+            "plan's digest (with the gaps its commits would close, when it has any) and "
+            "remove the area; nothing in the library is written"
+        ),
+    )
+    parser.add_argument(
+        "--if-required", action="store_true",
+        help=(
+            "rehearse only when the rehearsal rule requires it: the filing would move "
+            "a membership already there as it closes a playlist's gaps, holds more "
+            "items than gates.rehearsal_threshold, or the verb's write is unproven or "
+            "changed since its last equal rehearsal; otherwise nothing is copied and "
+            "the answer says skipped, adds only, and why; implies --rehearse"
+        ),
+    )
     parser.set_defaults(_handler=apply_adoption)
+
+
+# The rehearsal rule (U1096)
+
+
+def reading(
+    cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy
+) -> filing_rule.Reading:
+    """What :func:`file_plan` writes of ``plan``, read on a handle of its own opened to read.
+
+    Each membership by its row, as :func:`planned_memberships` hands the tree
+    writer its path, so one already held is no add and closes up nothing.
+    """
+    wanted = _rows_by_pair(plan.applicable(), declared, lambda entry: entry.sub)
+    for pair, rows in _rows_by_pair(
+        plan.vocal_additions(), declared, lambda entry: entry.vocal_sub
+    ).items():
+        wanted.setdefault(pair, []).extend(rows)
+    if not wanted:
+        return filing_rule.NOTHING
+    # EACH ROW BY ITS GENRE FOLDER, so its Favorites counts only if it is a favourite.
+    filed: dict[str, list[str | None]] = {}
+    for entry in (*plan.applicable(), *plan.vocal_additions()):
+        if entry.content_id:
+            filed.setdefault(entry.bucket, []).append(entry.content_id)
+    db = rb_writer.open_db(
+        rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
+    )
+    try:
+        return filing_rule.read(cfg, db, declared, pairs=wanted, filed=filed)
+    finally:
+        rb_writer.close_db(db)
+
+
+def _rows_by_pair(
+    entries: Sequence[plan_engine.PlanEntry],
+    declared: taxonomy.Taxonomy,
+    sub_of: Callable[[plan_engine.PlanEntry], str],
+) -> dict[tuple[str, str], list[str | None]]:
+    """:func:`_locations`' grouping, by each entry's row rather than its path."""
+    grouped: dict[tuple[str, str], list[str | None]] = {}
+    for entry in entries:
+        if not entry.path:
+            continue
+        try:
+            pair = destination(declared, entry.bucket, sub_of(entry))
+        except KeyError:
+            continue
+        grouped.setdefault(pair, []).append(entry.content_id or None)
+    return grouped
+
+
+def rehearsal_digest(plan: plan_engine.AdoptionPlan, read: filing_rule.Reading) -> str:
+    """What a rehearsal of this plan is kept under: its digest, and its gaps when it has any.
+
+    The gate's digest is unchanged; a gap made after a rehearsal makes that
+    rehearsal no rehearsal of this plan.
+    """
+    moved = [list(one) for one in read.gaps]
+    if not moved:
+        return plan.digest()
+    return digest_of({"plan": plan.digest(), "gaps": moved})
+
+
+def judged(
+    cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy
+) -> tuple[rehearsal_rule.Requirement, dict]:
+    """Whether this plan must be rehearsed, and its verdict on the newest rehearsal of it."""
+    read = reading(cfg, plan, declared)
+    needed = rehearsal_verbs.requirement(VERB, read.classified(), cfg)
+    return needed, rehearsal_verbs.verdict(VERB, rehearsal_digest(plan, read), needed)
+
+
+def _rehearse(ctx, cfg: config.Config, declared: taxonomy.Taxonomy) -> Envelope:
+    """``--rehearse``: the plan filed on a copy and recorded, or skipped when not required."""
+    # BEFORE THE PLAN IS BUILT (R-733), as the apply asks it.
+    session.assert_backup_acknowledged(cfg)
+    plan = current_plan(cfg, declared)
+    if not plan.applicable():
+        return ctx.envelope(data=no_job("no-op"), outcome=Outcome.NO_OP)
+    read = reading(cfg, plan, declared)
+    needed = rehearsal_verbs.requirement(VERB, read.classified(), cfg)
+    key = rehearsal_digest(plan, read)
+    if getattr(ctx.args, "if_required", False) and not needed.required:
+        return ctx.envelope(
+            data=no_job(rehearsal_verbs.VERDICT_SKIPPED, rehearsal=rehearsal_verbs.skipped(key, needed))
+        )
+    facts = rehearsal_verbs.rehearse(
+        cfg, ctx.run.run_id, VERB, digest=key,
+        plan=[entry.entry_id for entry in plan.applicable()], needed=needed,
+        write=_rehearsed_write(plan, declared, adds_only=needed.classified.adds_only),
+        own_handles=True,
+    )
+    return ctx.envelope(data=no_job("rehearsed", rehearsal=facts))
+
+
+def _rehearsed_write(
+    plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy, *, adds_only: bool
+) -> Callable[[config.Config, object], dict]:
+    """The plan filed on a rehearsal's copy, its handles marked as live, read back."""
+
+    def write(area_cfg: config.Config, _db: object) -> dict:
+        membership, report, _gathered, favorites = file_plan(
+            area_cfg, plan, declared, actor=REHEARSAL_ACTOR,
+            refuse_unplaced=_refuse_unplaced_rehearsed, adds_only=adds_only,
+        )
+        if report.failed:
+            raise refuse(
+                "adopt-entries-failed",
+                f"{len(report.failed)} of this plan's entries could not be applied on the "
+                f"copy: {', '.join(sorted(report.failed))}",
+                origin=("adopt", "apply_cli"),
+                detail={"failed": sorted(report.failed)},
+            )
+        if not favorites_read_back(favorites):
+            # A GENRE HALF THE COPY COULD NOT WRITE WHOLE IS NO REHEARSAL OF IT.
+            raise refuse(
+                str(favorites.get("cause") or "session-committed-unverified"),
+                f"the genre Favorites were not written whole on the copy: "
+                f"{favorites.get('skipped') or '; '.join(map(str, favorites.get('disagreements') or ()))}",
+                origin=("adopt", "apply_cli"),
+                detail={"favorites": dict(favorites)},
+            )
+        return {
+            "filed": len(report.applied), "memberships": membership.added,
+            "genre added": int(favorites.get("added") or 0),
+        }
+
+    return write
+
+
+def _refuse_unplaced_rehearsed(membership: trees.MembershipReport) -> None:
+    """A row the copy's tree could not place stops the rehearsal before its ledger is marked."""
+    if not membership.skipped:
+        return
+    unplaced = sorted({str(match.requested) for match in membership.skipped})
+    raise refuse(
+        "adopt-entries-failed",
+        f"{len(unplaced)} track(s) in this plan could not be placed in the copy's library "
+        f"tree: {', '.join(unplaced)}",
+        origin=("adopt", "apply_cli"),
+        detail={"unplaced": unplaced},
+    )
+
+
+#: The additive half's skips a live run meets the same way, which write nothing:
+#: no class declared, or a source nothing in the filing fills
+#: (:mod:`cratekit.adopt.filing_rule` reads both as no genre write).
+_SKIPS_AS_LIVE = frozenset({genre_favorites.CLASS_UNDECLARED, genre_favorites.SOURCE_MISSING})
+
+
+def favorites_read_back(favorites: Mapping[str, object]) -> bool:
+    """Whether the additive half ran whole and read back as planned, or skipped as live would."""
+    if favorites.get("disagreements"):
+        return False
+    skipped = favorites.get("skipped")
+    return not skipped or favorites.get("cause") in _SKIPS_AS_LIVE
 
 
 def adopt_apply_argv(job) -> list[str]:
@@ -313,6 +501,10 @@ def _approval_gate(entry):
         origin=("adopt.apply_cli",),
         detail={"verb": entry.name},
     )
+
+
+#: The approval gate's name, as the registry declares it, for a refusal the worker raises.
+_GATE = "adopt.apply.approve"
 
 
 #: The plan document's facts the approval gate shows beside its items, in order.
@@ -354,11 +546,13 @@ def _digested(plan: plan_engine.AdoptionPlan) -> tuple[dict, dict]:
 
 def _ask(ctx, cfg: config.Config, declared: taxonomy.Taxonomy):
     """Rebuild the plan and ask the approval gate against it: the plan, the gate,
-    and the answer."""
+    the answer, and the rule's requirement and verdict (U1096), shown beside it."""
     plan = current_plan(cfg, declared)
     spec = _approval_gate(ctx.entry)
     digested, facts = _digested(plan)
-    return plan, spec, ctx.gate.require(spec, plan=digested, context=facts)
+    needed, found = judged(cfg, plan, declared)
+    shown = {**facts, **rehearsal_verbs.facts(needed, found)}
+    return plan, spec, ctx.gate.require(spec, plan=digested, context=shown), (needed, found)
 
 
 def apply_adoption(ctx) -> Envelope:
@@ -375,8 +569,11 @@ def apply_adoption(ctx) -> Envelope:
     declared = active_taxonomy.load(cfg)
     if ctx.args.job:
         return _resume(ctx, cfg)
+    # --if-required ALONE IS A REHEARSAL ONLY WHEN THE RULE REQUIRES ONE.
+    if getattr(ctx.args, "rehearse", False) or getattr(ctx.args, "if_required", False):
+        return _rehearse(ctx, cfg, declared)
 
-    plan, spec, option = _ask(ctx, cfg, declared)
+    plan, spec, option, (needed, found) = _ask(ctx, cfg, declared)
     if option == "abort":
         # ``job_id`` is the empty string, never None, which the declared
         # ``job_state/1`` schema refuses (R-234).
@@ -398,6 +595,9 @@ def apply_adoption(ctx) -> Envelope:
             ),
         )
 
+    actor = approving_actor(ctx, spec)
+    # ANY ANSWER ONLY OVER ONE THE RULE REQUIRES (U1096), before a job is queued.
+    rehearsal_verbs.assert_may_apply(VERB, spec.name, found, needed, actor=actor)
     with jobs.open_store() as store:
         job = jobs.enqueue(
             store,
@@ -406,7 +606,9 @@ def apply_adoption(ctx) -> Envelope:
                 "tree": plan.tree,
                 "digest": plan.digest(),
                 # WHO ANSWERED, off the run record and never a flag (R34).
-                ACTOR_KEY: approving_actor(ctx, spec),
+                ACTOR_KEY: actor,
+                # THE WORKER HOLDS THE RULE AGAIN, on the plan it rebuilds.
+                RULE_KEY: True,
                 # THE RUN, under the shared key, so the resume can answer the
                 # explicit gate; see ``adopt_apply_argv``.
                 jobs.GATE_RUN_KEY: ctx.run.run_id,
@@ -589,13 +791,24 @@ def handle(job, item, cfg) -> jobs.Produced:
         )
 
     actor = str((job.payload or {}).get(ACTOR_KEY) or "")
+    # THE RULE ON THE PERFORMING PATH TOO (U1096), for a job this verb queued.
+    ruled = bool((job.payload or {}).get(RULE_KEY))
+    needed, found = judged(cfg, plan, declared) if ruled else (None, None)
+    if needed is not None:
+        rehearsal_verbs.assert_may_apply(VERB, _GATE, found, needed, actor=actor)
     membership, report, gathered, favorites = file_plan(
         cfg,
         plan,
         declared,
         actor=actor,
-        refuse_unplaced=lambda found: _refuse_unplaced(found, job, cfg),
+        refuse_unplaced=lambda placed: _refuse_unplaced(placed, job, cfg),
+        adds_only=needed is not None and needed.classified.adds_only,
     )
+    if needed is not None and not report.failed and favorites_read_back(favorites):
+        # PROVEN ONLY BY A WRITE THAT READ BACK (U1094).
+        rehearsal_verbs.prove(
+            VERB, str((job.payload or {}).get(jobs.GATE_RUN_KEY) or job.job_id), found, needed
+        )
 
     produced = artifacts.produced(
         cfg,
@@ -647,17 +860,20 @@ def file_plan(
     *,
     actor: str,
     refuse_unplaced: Callable[[trees.MembershipReport], None],
+    adds_only: bool = False,
 ) -> _Filed:
     """Step three of :func:`handle`, shared with a native landing (U165).
 
     The approval is minted BEFORE anything is written, because
     ``require_approval`` runs inside the apply, after the membership write. Then
     the memberships, ``refuse_unplaced`` before the ledger is marked, the apply,
-    and the additive Favorites.
+    and the additive Favorites. ``adds_only`` marks both handles it opens, the
+    memberships' and the Favorites', when its caller's plan was classified adds
+    only (U1096), the guarded writer's backstop.
     """
     grant(plan, actor=actor)
 
-    membership = _write_memberships(cfg, plan, declared)
+    membership = _write_memberships(cfg, plan, declared, adds_only=adds_only)
     refuse_unplaced(membership)
 
     report, gathered = apply_outstanding(cfg, plan, declared, actor=actor)
@@ -669,7 +885,7 @@ def file_plan(
     favorites: dict[str, object] = {}
     if membership.added or genre_favorites.favorites_class(declared) is None:
         outcome = genre_favorites.refresh_additive(
-            cfg, declared, analysis_roots=analysis_store.watch_roots(cfg)
+            cfg, declared, analysis_roots=analysis_store.watch_roots(cfg), adds_only=adds_only
         )
         refreshed = outcome.refreshed
         favorites = {
@@ -726,7 +942,8 @@ def _commit(produced: jobs.Produced) -> None:
 
 
 def _write_memberships(
-    cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy
+    cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy,
+    *, adds_only: bool = False,
 ) -> trees.MembershipReport:
     """Write the plan's memberships in a session of their own.
 
@@ -734,24 +951,13 @@ def _write_memberships(
     two-process refusal and the application pin run first; the reader's closed
     handle cannot be reused. The reader's ``CollectionRow`` stands in for
     ``ContentRow``: ``index_active_rows`` reads ``content_id``, ``recorded`` and
-    ``deleted``, which both carry.
+    ``deleted``, which both carry. MARKED ADDS ONLY when ``adds_only`` (U1096).
     """
     handle = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
         known = {str(row.ID) for row in handle.get_playlist()}
-        return trees.write_tree_membership(
-            cfg,
-            handle,
-            tree_id=plan.tree,
-            registry=tree_registry.read(cfg),
-            plan=planned_memberships(plan, declared),
-            record_as=planned_destinations(plan, declared),
-            rows=collection.read_collection(cfg),
-            root_exists=lambda root_id: root_id in known,
-            # The library root and the analysis share, never empty (R17).
-            analysis_roots=analysis_store.watch_roots(cfg),
-            prefix_map=collection.prefix_rules(cfg),
-        )
+        with rb_writer.adds_only(handle, adds_only):
+            return _write_tree(cfg, handle, plan, declared, known)
     except tree_registry.TreeModeRefused as exc:
         named = _naming_the_cutover(exc)
         if named is None:
@@ -759,6 +965,26 @@ def _write_memberships(
         raise named from exc
     finally:
         rb_writer.close_db(handle)
+
+
+def _write_tree(
+    cfg: config.Config, handle, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy,
+    known: set[str],
+) -> trees.MembershipReport:
+    """The tree writer's call for :func:`_write_memberships`, on its handle."""
+    return trees.write_tree_membership(
+        cfg,
+        handle,
+        tree_id=plan.tree,
+        registry=tree_registry.read(cfg),
+        plan=planned_memberships(plan, declared),
+        record_as=planned_destinations(plan, declared),
+        rows=collection.read_collection(cfg),
+        root_exists=lambda root_id: root_id in known,
+        # The library root and the analysis share, never empty (R17).
+        analysis_roots=analysis_store.watch_roots(cfg),
+        prefix_map=collection.prefix_rules(cfg),
+    )
 
 
 def _naming_the_cutover(exc: tree_registry.TreeModeRefused) -> CratekitError | None:
