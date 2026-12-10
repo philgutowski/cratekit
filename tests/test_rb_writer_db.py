@@ -795,19 +795,28 @@ def _comment_flushed(db) -> None:
     assert not db.session.dirty, "the flush left the rewrite in the session"
 
 
-@pytest.mark.parametrize("second", ["integrity check", "open and close"])
+@pytest.mark.parametrize(
+    "second", ["integrity check", "open and close", "copy tables", "version probe"]
+)
 def test_a_second_handle_mid_write_leaves_the_whitelist_its_flushed_change(
     opened, database, second
 ):
     """The capture's check opens a copy after the rewrite was flushed; the whitelist still sees it.
 
     The binding empties its process wide buffer on every open and close, which
-    on Linux left a flushed change in neither source the whitelist reads.
+    on Linux left a flushed change in neither source the whitelist reads. Each
+    of the writer's four ways to open a second handle is driven.
     """
+    from cratekit.core import rb_copies, rb_versions
+
     path, unlock = database
     _comment_flushed(opened)
     if second == "integrity check":
         assert W.integrity_ok(path, unlock=unlock)
+    elif second == "copy tables":
+        assert "djmdContent" in rb_copies._copy_tables(path)
+    elif second == "version probe":
+        rb_versions.probe(path, "7.0.0", baseline=None)
     else:
         W.close_db(W.open_db(path, unlock=unlock))
     error = _raised(W.RekordboxUnavailable, W.commit_guarded, opened)
