@@ -149,9 +149,11 @@ def guard_violations(
 
 
 def clear_registry_buffer() -> None:
-    """Empty the binding's process-wide update buffer when a write session opens.
+    """Empty the binding's process-wide update buffer when a handle opens.
 
-    The guard DEPENDS on the buffer describing this session only, so it is asserted here.
+    The guard DEPENDS on the buffer describing live handles only, so it is asserted
+    here; :func:`open_db` calls it inside :func:`registry_buffer_kept`, which keeps
+    another live handle's entries (U1098), and each commit judges only its own.
     """
     try:
         from pyrekordbox.db6.registry import RekordboxAgentRegistry
@@ -190,30 +192,31 @@ def _held_by_another(entry: Any, closing: Any) -> bool:
 
 @contextmanager
 def registry_buffer_kept(closing: Any = None) -> Iterator[None]:
-    """Keep what another live handle recorded across the binding's open or close of one (U1098).
+    """Keep what another live handle recorded across the binding's open, close or commit of one (U1098).
 
-    THE BINDING EMPTIES ITS PROCESS WIDE BUFFER on every open and close. A second
-    handle opened mid write, the capture's integrity check on its copy, so wiped
-    what the write handle had recorded, and a change its session had already
-    flushed was then in neither source the whitelist reads: on Linux a rewritten
-    column no policy admits reached the commit unseen. Afterwards every entry an
-    instance of which a live session other than ``closing`` holds is put back
-    ahead of anything recorded since; one held by no session, or by ``closing``,
-    goes as the binding meant.
+    THE BINDING EMPTIES ITS PROCESS WIDE BUFFER on every open, close, commit and
+    rollback. A second handle opened mid write, the capture's integrity check on
+    its copy, so wiped what the write handle had recorded, and a change its
+    session had already flushed was then in neither source the whitelist reads:
+    on Linux a rewritten column no policy admits reached the commit unseen.
+    Every entry an instance of which a live session other than ``closing``
+    holds is SET ASIDE for the block, so a commit neither counts nor stamps
+    another handle's rows, and put back after it ahead of anything recorded
+    since; one held by no session, or by ``closing``, goes as the binding meant.
     """
     try:
         from pyrekordbox.db6.registry import RekordboxAgentRegistry
     except Exception:  # noqa: BLE001 - binding absent means no buffer to keep
         yield
         return
-    held = list(getattr(RekordboxAgentRegistry, "__update_sequence__", []))
+    sequence = RekordboxAgentRegistry.__update_sequence__
+    kept = [entry for entry in list(sequence) if _held_by_another(entry, closing)]
+    sequence[:] = [entry for entry in sequence if not any(entry is one for one in kept)]
     try:
         yield
     finally:
         sequence = RekordboxAgentRegistry.__update_sequence__
-        kept = [entry for entry in held if _held_by_another(entry, closing)]
-        since = [entry for entry in sequence if not any(entry is one for one in kept)]
-        sequence[:] = [*kept, *since]
+        sequence[:] = [*kept, *sequence]
 
 
 def _table_of(obj: Any) -> str | None:

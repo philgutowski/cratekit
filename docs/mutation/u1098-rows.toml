@@ -40,17 +40,17 @@ description = "registry_buffer_kept: keep no entry, as the binding did"
 file = "src/cratekit/core/rb_changes.py"
 surface = "user"
 tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
-old = '''        kept = [entry for entry in held if _held_by_another(entry, closing)]'''
-new = '''        kept = []'''
+old = '''    kept = [entry for entry in list(sequence) if _held_by_another(entry, closing)]'''
+new = '''    kept = []'''
 
 [[rows]]
-id = "M5_since_dropped"
-description = "registry_buffer_kept: put back only what was held, dropping what was recorded inside the block"
+id = "M5_nothing_set_aside"
+description = "registry_buffer_kept: leave another handle's entries in the buffer during the block, so a commit counts, stamps and empties them"
 file = "src/cratekit/core/rb_changes.py"
-surface = "maintainer"
+surface = "user"
 tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
-old = '''        sequence[:] = [*kept, *since]'''
-new = '''        sequence[:] = [*kept]'''
+old = '''    sequence[:] = [entry for entry in sequence if not any(entry is one for one in kept)]'''
+new = '''    pass'''
 
 [[rows]]
 id = "M6_no_handle_scope"
@@ -117,3 +117,25 @@ new = '''        pass
 
     try:
         canary('''
+
+[[rows]]
+id = "M12_commit_keeps_nothing"
+description = "commit_guarded: commit without the keep context, so a second handle's commit empties the write handle's buffer"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''        with _binding_probe(strict=True), registry_buffer_kept(closing=db.session):'''
+new = '''        with _binding_probe(strict=True):'''
+
+[[rows]]
+id = "M13_refusal_rollback_keeps_nothing"
+description = "commit_guarded: roll a refused commit back without the keep context"
+file = "src/cratekit/core/rb_writer.py"
+surface = "user"
+tests = ["tests/test_rb_writer_db.py", "tests/test_sync_twins.py", "tests/test_rb_removal_stamp.py", "tests/test_write_guard_completeness.py", "tests/test_rb_writer_guard.py"]
+old = '''            with registry_buffer_kept(closing=db.session):
+                db.rollback()
+            raise'''
+new = '''            if True:
+                db.rollback()
+            raise'''

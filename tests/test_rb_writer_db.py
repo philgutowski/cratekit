@@ -796,7 +796,8 @@ def _comment_flushed(db) -> None:
 
 
 @pytest.mark.parametrize(
-    "second", ["integrity check", "open and close", "copy tables", "version probe"]
+    "second",
+    ["integrity check", "open and close", "copy tables", "version probe", "copy committed"],
 )
 def test_a_second_handle_mid_write_leaves_the_whitelist_its_flushed_change(
     opened, database, second
@@ -805,7 +806,8 @@ def test_a_second_handle_mid_write_leaves_the_whitelist_its_flushed_change(
 
     The binding empties its process wide buffer on every open and close, which
     on Linux left a flushed change in neither source the whitelist reads. Each
-    of the writer's four ways to open a second handle is driven.
+    way the writer opens a second handle is driven, and a guarded commit on a
+    copy neither empties nor stamps the first handle's entries.
     """
     from cratekit.core import rb_copies, rb_versions
 
@@ -817,6 +819,16 @@ def test_a_second_handle_mid_write_leaves_the_whitelist_its_flushed_change(
         assert "djmdContent" in rb_copies._copy_tables(path)
     elif second == "version probe":
         rb_versions.probe(path, "7.0.0", baseline=None)
+    elif second == "copy committed":
+        stamp = opened.get_content().first().rb_local_usn
+        with W.disposable_copy(path) as copied:
+            other = W.open_db(copied, unlock=unlock)
+            try:
+                other.get_content().first().ColorID = "4"
+                W.commit_guarded(other)
+            finally:
+                W.close_db(other)
+        assert opened.get_content().first().rb_local_usn == stamp
     else:
         W.close_db(W.open_db(path, unlock=unlock))
     error = _raised(W.RekordboxUnavailable, W.commit_guarded, opened)
@@ -835,6 +847,22 @@ def test_a_second_handle_s_own_change_is_not_judged_on_the_first_s_commit(opened
     finally:
         W.close_db(other)
     assert str(opened.get_content().first().ColorID) == "4"
+
+
+def test_a_refused_commit_s_rollback_leaves_another_handle_its_flushed_change(opened, database):
+    """The refusal rolls back its own handle; the binding's rollback empties the buffer (U1098)."""
+    path, unlock = database
+    other = W.open_db(path, unlock=unlock)
+    try:
+        _comment_flushed(other)
+        opened.get_content().first().Commnt = "refused here"
+        assert _raised(W.RekordboxUnavailable, W.commit_guarded, opened).cause.reason == (
+            "whitelist-violation"
+        )
+        error = _raised(W.RekordboxUnavailable, W.commit_guarded, other)
+        assert error.cause.reason == "whitelist-violation"
+    finally:
+        W.close_db(other)
 
 
 def test_a_closing_handle_takes_its_own_entries_and_keeps_another_s(opened, database):

@@ -1260,7 +1260,8 @@ def commit_guarded(
                      ("unlink", unlinks)),
                 )
         except RekordboxUnavailable:
-            db.rollback()
+            with registry_buffer_kept(closing=db.session):
+                db.rollback()
             raise
 
     # AFTER THE WHITELIST, BEFORE THE BINDING'S COMMIT (U958): every playlist a
@@ -1272,7 +1273,8 @@ def commit_guarded(
     previous = reconciliation_logger.level
     reconciliation_logger.setLevel(logging.ERROR)
     try:
-        with _binding_probe(strict=True):
+        # Another live handle's entries are neither counted nor emptied (U1098).
+        with _binding_probe(strict=True), registry_buffer_kept(closing=db.session):
             db.commit()
     finally:
         reconciliation_logger.setLevel(previous)

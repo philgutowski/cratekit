@@ -233,7 +233,7 @@ def test_an_adds_only_placement_whose_commit_rewrites_a_row_is_refused_and_rolle
 
     def rewriting(cfg, db, approved, **kwargs):
         # A defect the classification cannot see: an existing row rewritten.
-        db.get_content(ID="1").Commnt = "rewritten"
+        db.get_content(ID="1").ColorID = "4"
         return real(cfg, db, approved, **kwargs)
 
     monkeypatch.setattr(backfill, "apply", rewriting)
@@ -242,7 +242,7 @@ def test_an_adds_only_placement_whose_commit_rewrites_a_row_is_refused_and_rolle
     assert code != int(ExitCode.OK)
     assert failed["cause"]["reason"] == "adds-only-violated", failed
     assert _memberships(cfg) == before
-    assert _query(cfg, "SELECT Commnt FROM djmdContent WHERE ID = '1'") != [("rewritten",)]
+    assert _query(cfg, "SELECT ColorID FROM djmdContent WHERE ID = '1'") != [("4",)]
 
 
 def test_an_adds_only_genre_half_whose_commit_rewrites_a_row_is_refused_and_rolled_back(
@@ -252,7 +252,7 @@ def test_an_adds_only_genre_half_whose_commit_rewrites_a_row_is_refused_and_roll
     real = genre_favorites.apply_refresh
 
     def rewriting(cfg, db, plan, **kwargs):
-        db.get_content(ID="1").Commnt = "rewritten"
+        db.get_content(ID="1").ColorID = "4"
         return real(cfg, db, plan, **kwargs)
 
     monkeypatch.setattr(genre_favorites, "apply_refresh", rewriting)
@@ -264,7 +264,7 @@ def test_an_adds_only_genre_half_whose_commit_rewrites_a_row_is_refused_and_roll
     assert "was classified as adds only" in skipped["message"]
     assert "rolled back and nothing was written" in skipped["message"]
     assert "3" in _live(cfg, SOURCE)
-    assert _query(cfg, "SELECT Commnt FROM djmdContent WHERE ID = '1'") != [("rewritten",)]
+    assert _query(cfg, "SELECT ColorID FROM djmdContent WHERE ID = '1'") != [("4",)]
     assert _query(
         cfg, "SELECT COUNT(*) FROM djmdPlaylist WHERE Name = ? AND ParentID = ?",
         FAVORITES.display, _afro(cfg),
@@ -281,7 +281,7 @@ def test_the_rehearsal_s_copy_is_marked_adds_only_as_the_live_handles_are(
     real = genre_favorites.apply_refresh
 
     def rewriting(cfg, db, plan, **kwargs):
-        db.get_content(ID="1").Commnt = "rewritten"
+        db.get_content(ID="1").ColorID = "4"
         return real(cfg, db, plan, **kwargs)
 
     monkeypatch.setattr(genre_favorites, "apply_refresh", rewriting)
