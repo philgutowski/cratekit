@@ -4,7 +4,10 @@ The anchor comes as setbuild takes it (a path, ``--named``, or ``--unowned``,
 which needs no key here, since the evidence is the tracklists). set79 and
 MixesDB are read (:mod:`.tracklists`), the anchor is found in every set and its
 neighbours merged and ranked (:mod:`.pairings`), and each neighbour is marked
-owned or missing through the acquisition match, never a filename search.
+owned or missing through the acquisition match, never a filename search. A
+neighbour whose source could not say which side is the artist (set79's
+``title - artist`` rows with no version to tell by) is matched both ways
+round, and turned round when only the other order is owned (U1100).
 
 THE REPORT IS COMPLETE; THE PLAYLISTS ARE THE CURATED PART. Behind one
 explicit gate, two private playlists in the account's ``Pairings`` folder:
@@ -29,8 +32,7 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
-from functools import partial
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -113,17 +115,15 @@ def page_getter(cfg: config.Config) -> tracklists.Get:
 
 
 def readers(anchor: Anchor) -> dict[str, tracklists.Reader]:
-    """The two sources, set79's told which search hit is the anchor."""
-    return {
-        tracklists.SET79: partial(
-            set79.read, matches=lambda entry: pairings.is_anchor(entry, anchor.artist, anchor.title)
-        ),
-        tracklists.MIXESDB: mixesdb.read,
-    }
+    """The two sources, in the order they are asked and reported."""
+    return {tracklists.SET79: set79.read, tracklists.MIXESDB: mixesdb.read}
 
 
 def _unread(answers: Sequence[tracklists.SourceRead]) -> str:
-    return "; ".join(f"{one.source} ({one.failure}: {one.why})" for one in answers if one.failure)
+    return "; ".join(
+        f"{one.source} ({one.failure}: {one.why})" for one in answers
+        if one.failure in tracklists.UNREAD
+    )
 
 
 def found_or_refuse(
@@ -133,7 +133,8 @@ def found_or_refuse(
     found = pairings.found_in((one for a in answers for one in a.sets), anchor.artist, anchor.title)
     if found:
         return found
-    failed = [one for one in answers if one.failure]
+    # A source that lists no page for the anchor was read: its sets are not there.
+    failed = [one for one in answers if one.failure in tracklists.UNREAD]
     if failed:
         raise refuse(
             "setbuild-sources-unread",
@@ -163,10 +164,31 @@ def wanted_for(artist: str, title: str, version: str, position: int) -> match.Wa
     return match.read_row({"artist": artist, "title": spelled}, origin=match.TEXT, position=position)
 
 
+#: The library states, best first, so a turned round order is taken only when it is better.
+_RANK = {OWNED: 0, UNSURE: 1, MISSING: 2}
+
+
+def turned(n: pairings.Neighbour) -> pairings.Neighbour:
+    """A neighbour read the other way round, its order no longer a guess."""
+    return replace(n, artist=n.title, title=n.artist, either_way=False)
+
+
 def owned_states(
     cfg: config.Config, neighbours: Sequence[pairings.Neighbour]
 ) -> dict[str, str]:
     """Each neighbour's state against the library, by its merge key."""
+    return marked(cfg, neighbours)[1]
+
+
+def marked(
+    cfg: config.Config, neighbours: Sequence[pairings.Neighbour]
+) -> tuple[tuple[pairings.Neighbour, ...], dict[str, str]]:
+    """Each neighbour the way round the library reads it, and its state, by its merge key.
+
+    A neighbour whose order is a guess is matched both ways; it is turned round
+    only when the other order is matched better, so a guess the library cannot
+    tell keeps set79's usual order.
+    """
     music = Path(cfg.library.root) / cfg.library.music_dir
     if not music.is_dir():
         raise refuse(
@@ -177,10 +199,11 @@ def owned_states(
             detail={"music": str(music)},
         )
     if not neighbours:
-        return {}
+        return (), {}
+    asked = [*neighbours, *(turned(n) for n in neighbours if n.either_way)]
     wanted = [
         wanted_for(n.artist, n.title, n.version, position)
-        for position, n in enumerate(neighbours, start=1)
+        for position, n in enumerate(asked, start=1)
     ]
     index, suppresses, identify = match_cli.library_view(cfg)
     result = match.resolve_all(wanted, index, suppresses=suppresses, suppression_id=identify)
@@ -188,10 +211,18 @@ def owned_states(
         match.MatchState.MATCHED: OWNED,
         match.MatchState.NEEDS_REVIEW: UNSURE,
     }
-    return {
-        n.key: words.get(found.state, MISSING)
-        for n, found in zip(neighbours, result.matches, strict=True)
-    }
+    states = [words.get(found.state, MISSING) for found in result.matches]
+    other = iter(zip(asked[len(neighbours):], states[len(neighbours):], strict=True))
+    kept: list[pairings.Neighbour] = []
+    held: dict[str, str] = {}
+    for n, state in zip(neighbours, states, strict=False):
+        if n.either_way:
+            swapped, swapped_state = next(other)
+            if _RANK[swapped_state] < _RANK[state]:
+                n, state = swapped, swapped_state
+        kept.append(n)
+        held[n.key] = state
+    return tuple(kept), held
 
 
 # ── the account plan ────────────────────────────────────────────────────────
@@ -547,7 +578,14 @@ def shown(data: Mapping[str, Any]) -> dict[str, Any]:
             for s in totals["sets"]
         ],
         "ranking": [f"{i['track']} ({i['sets']} set(s), {i['library']})" for i in data["items"]],
-        "unread": [f"{s['source']}: {s['why']}" for s in totals["sources"] if s["failure"]],
+        "unread": [
+            f"{s['source']}: {s['why']}" for s in totals["sources"]
+            if s["failure"] in tracklists.UNREAD
+        ],
+        "not listed": [
+            f"{s['source']}: {s['why']}" for s in totals["sources"]
+            if s["failure"] == tracklists.NOT_LISTED
+        ],
         "playlists": [
             f"{p['name']}: {p['action']}, add {len(p['add'])}"
             for p in (totals["playlists"][pairings.CLOSE], totals["playlists"][pairings.RELATED])
@@ -562,8 +600,7 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
         anchor.artist, anchor.title, get or page_getter(cfg), readers(anchor)
     )
     found = found_or_refuse(anchor, answers)
-    neighbours = pairings.ranked(found)
-    states = owned_states(cfg, neighbours)
+    neighbours, states = marked(cfg, pairings.ranked(found))
     from cratekit.modules.outbound import account as account_module
 
     account = account_module.resolve(cfg)
@@ -573,7 +610,12 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
         {"code": "setbuild-source-unread",
          "message": f"{one.source} could not be read ({one.failure}: {one.why}), so its sets "
                     f"are missing from this report"}
-        for one in answers if one.failure
+        for one in answers if one.failure in tracklists.UNREAD
+    ] + [
+        {"code": "setbuild-source-not-listed",
+         "message": f"{one.source} lists no page for {anchor.display} ({one.why}), so it has "
+                    f"no sets in this report"}
+        for one in answers if one.failure == tracklists.NOT_LISTED
     ] + plan.warnings
     option = ctx.gate.require(ctx.entry.gates[0], plan=data, context=shown(data))
     if option != "apply" or not plan.writes:
@@ -585,6 +627,6 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
 __all__ = [
     "CREATE", "EXTENDED", "MISSING", "NOWHERE", "OWNED", "RELATED_SUFFIX", "REUSE", "UNSURE", "Anchor",
     "Pick", "Plan", "Playlist", "apply", "decide", "found_or_refuse", "from_sets", "matched",
-    "owned_states", "page_getter", "payload", "plan_account", "readers", "release_mates",
+    "marked", "owned_states", "page_getter", "turned", "payload", "plan_account", "readers", "release_mates",
     "shown", "unowned", "wanted_for",
 ]

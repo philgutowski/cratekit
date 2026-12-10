@@ -1,38 +1,73 @@
-"""set79's tracklists, read from its pages (U1087).
+"""set79's tracklists, read from its pages (U1087, U1100).
 
 set79 identifies the tracks in a recorded set by machine, so its tracklists
-are automatic. Three pages are read: the search for the anchor, the anchor
-track's own page, which lists every set that played it, and each of those
-sets' pages with the tracklist in order.
+are automatic. Two kinds of page are read, both by a plain GET with no token,
+no cookie and no login: the anchor track's own page, which lists every set
+that played it, and each of those sets' pages with the tracklist in order.
+set79's search is a POST behind a form token, so it is never asked; the track
+page is found by its name instead, the address built as set79's own pages
+build it, title first as set79 mostly writes it and artist first when that
+answers 404. Both answering 404 is set79 not listing the track
+(:class:`NotListed`), never unreachable and never silently no sets.
 
-THE LAYOUT IS NAMED IN ONE PLACE, the markers below, each a class a page's
-element carries. They were written in the cloud from the site's described
-shape and not from pages recorded live, so the attended run that records the
-pages corrects them here (U1087's record). A page without its marker is
-:class:`LayoutChanged`, never no sets: a search page with no results block, a
-track page with no sets block, a set page with no tracklist.
+THE LAYOUT IS NAMED IN ONE PLACE, the markers below, recorded from the live
+site on 2026-12-10 (A263, sitting 125; the pages are the ``live_set79_*``
+fixtures). A page without its marker is :class:`LayoutChanged`, never no sets:
+a track page with no set row, a set page with no track row. A link inside a
+script's text is never a set, since the parser reads a script as text. The set
+page's JSON-LD playlist is not read: it leaves out the unknown rows, and the
+rows keep them in place.
+
+NAMES EITHER WAY ROUND: set79 mostly writes ``title - artist``, sometimes
+``artist - title``. A row whose one side ends in a version, ``(... Remix)``,
+is oriented by it; any other row is read title first and marked
+``either_way``, so the anchor is found in either order and a neighbour is
+tried both ways against the library (``from_sets.marked``).
 
 Layer: modules.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from urllib.parse import urlencode, urljoin
+from urllib.parse import quote, urldefrag, urljoin
 
-from cratekit.setbuilder import tracklists
-from cratekit.setbuilder.tracklists import Get, LayoutChanged, PlayedSet
+from cratekit.setbuilder import pairings, tracklists
+from cratekit.setbuilder.tracklists import (
+    Get,
+    LayoutChanged,
+    NotFound,
+    NotListed,
+    Played,
+    PlayedSet,
+)
 
 SITE = "https://set79.com"
 
-#: Each page's marker class, and the address shape its links carry.
-SEARCH_RESULTS = "search-results"
-TRACK_SETS = "track-sets"
-TRACKLIST = "tracklist"
-SET_DJ = "set-dj"
+#: The track page's address, and the set rows it lists the anchor's sets in.
 TRACK_PATH = "/track/"
-SET_PATH = "/set/"
+SET_ROW = "set-row"
+SET_ROW_LINK = "set-row-link"
+SET_ROW_DJ = "set-row-dj"
+SET_ROW_TITLE = "set-row-title"
+SET_ROW_DATE = "set-row-date"
+SET_PATH = "/tracklist/"
+
+#: A set page's tracklist rows, each named in its label.
+TRACK_ROW = "track-row"
+TRACK_LABEL = re.compile(r"^Track \d+: (?P<name>.*) at \d{1,2}:\d{2}:\d{2}$")
+
+#: How set79 names a row it could not identify, ``Unknown track`` or
+#: ``Unknown track of <release> - <artist>``, compared folded.
+UNKNOWN_ROW = "unknown track"
+
+#: A version tail that says which side of a row is the title.
+_VERSION_WORDS = re.compile(
+    r"\b(remix|mix|mixed|edit|dub|version|rework|vip|bootleg|remaster(ed)?|instrumental)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -68,6 +103,9 @@ class Node:
     def find(self, marker: str) -> Node | None:
         return next((one for one in self.walk() if marker in one.classes), None)
 
+    def every(self, marker: str, tag: str) -> list[Node]:
+        return [one for one in self.walk() if one.tag == tag and marker in one.classes]
+
 
 _VOID = frozenset({"br", "img", "meta", "link", "input", "hr", "source", "wbr", "area", "col"})
 
@@ -101,60 +139,120 @@ def parse(text: str) -> Node:
     return builder.root
 
 
-def _block(page: Node, marker: str, what: str, url: str) -> Node:
-    found = page.find(marker)
-    if found is None:
-        raise LayoutChanged(f"set79's {what} {url} has no {marker!r} block")
-    return found
+def track_url(name: str) -> str:
+    """A track page's address, the name encoded whole as set79's links encode it."""
+    return f"{SITE}{TRACK_PATH}{quote(name, safe='')}"
 
 
-def _links(block: Node, path: str) -> list[tuple[str, str]]:
-    return [
-        (urljoin(SITE, one.attrs["href"]), one.words())
-        for one in block.walk()
-        if one.tag == "a" and one.attrs.get("href", "").startswith(path)
-    ]
+def track_urls(artist: str, title: str) -> tuple[str, str]:
+    """The anchor's track page, title first as set79 mostly names it, then artist first."""
+    return track_url(f"{title} - {artist}"), track_url(f"{artist} - {title}")
 
 
-def search_url(artist: str, title: str) -> str:
-    return f"{SITE}/search?{urlencode({'q': f'{artist} {title}'})}"
+@dataclass(frozen=True, slots=True)
+class SetRow:
+    """One set a track page lists: its address, and what the row says of it."""
+
+    url: str
+    dj: str
+    title: str
+    #: ``YYYY-MM-DD`` from the row's ``datetime``, empty when set79 has none.
+    date: str
 
 
-def track_pages(text: str, url: str, matches) -> tuple[str, ...]:
-    """The anchor's track pages a search page links, by what each link says."""
-    block = _block(parse(text), SEARCH_RESULTS, "search page", url)
-    return tracklists.unique(
-        [link for link, said in _links(block, TRACK_PATH) if matches(tracklists.played(said))]
-    )
+def _said(row: Node, marker: str) -> str:
+    found = row.find(marker)
+    return found.words() if found else ""
 
 
-def set_pages(text: str, url: str) -> tuple[str, ...]:
-    """Every set a track page lists."""
-    block = _block(parse(text), TRACK_SETS, "track page", url)
-    return tracklists.unique([link for link, _ in _links(block, SET_PATH)])
+def set_rows(text: str, url: str) -> tuple[SetRow, ...]:
+    """Every set a track page lists, in order, each once."""
+    rows = parse(text).every(SET_ROW, "div")
+    if not rows:
+        raise LayoutChanged(f"set79's track page {url} has no {SET_ROW!r} row")
+    held: dict[str, SetRow] = {}
+    for row in rows:
+        link = next(
+            (one for one in row.walk() if one.tag == "a" and SET_ROW_LINK in one.classes
+             and one.attrs.get("href", "").startswith(SET_PATH)),
+            None,
+        )
+        if link is None:
+            continue
+        address = urldefrag(urljoin(SITE, link.attrs["href"]))[0]
+        dated = row.find(SET_ROW_DATE)
+        stamp = dated.attrs.get("datetime", "") if dated else ""
+        held.setdefault(address, SetRow(
+            address, _said(row, SET_ROW_DJ), _said(row, SET_ROW_TITLE),
+            tracklists.date_of(stamp),
+        ))
+    if not held:
+        raise LayoutChanged(f"set79's track page {url} has set rows with no {SET_PATH} link")
+    return tuple(held.values())
 
 
-def one_set(text: str, url: str) -> PlayedSet:
-    """One set page as a set, its tracklist in order."""
-    page = parse(text)
-    listed = _block(page, TRACKLIST, "set page", url)
-    rows = tuple(tracklists.played(one.words()) for one in listed.walk() if one.tag == "li")
-    heading = next((one.words() for one in page.walk() if one.tag == "h1"), "")
-    dj = page.find(SET_DJ)
-    stamp = next((one.attrs.get("datetime", "") for one in page.walk() if one.tag == "time"), "")
+def _versioned(side: str) -> bool:
+    tail = pairings.split_version(side)[1]
+    return bool(tail) and bool(_VERSION_WORDS.search(tail))
+
+
+def named(name: str) -> Played:
+    """One set79 row's name as an entry, its two sides put the right way round."""
+    text = " ".join(str(name or "").split())
+    if text.lower().startswith(UNKNOWN_ROW):
+        return Played("", text, identified=False)
+    entry = tracklists.played(text)
+    if not entry.identified:
+        return entry
+    left, right = entry.artist, entry.title
+    if _versioned(right) and not _versioned(left):
+        return Played(left, right)
+    if _versioned(left) and not _versioned(right):
+        return Played(right, left)
+    return Played(right, left, either_way=True)
+
+
+def tracks(text: str, url: str) -> tuple[Played, ...]:
+    """A set page's tracklist, every row in its place."""
+    rows = parse(text).every(TRACK_ROW, "tr")
+    if not rows:
+        raise LayoutChanged(f"set79's set page {url} has no {TRACK_ROW!r} row")
+    listed: list[Played] = []
+    for row in rows:
+        label = TRACK_LABEL.match(" ".join(row.attrs.get("aria-label", "").split()))
+        if label is None:
+            raise LayoutChanged(f"set79's set page {url} has a track row with no track label")
+        listed.append(named(label["name"]))
+    return tuple(listed)
+
+
+def one_set(text: str, row: SetRow) -> PlayedSet:
+    """One set page as a set, named and dated by the track page's row for it."""
     return PlayedSet(
-        tracklists.SET79, dj.words() if dj else "", heading,
-        tracklists.date_of(stamp) or tracklists.date_of(heading), url, rows,
+        tracklists.SET79, row.dj, row.title, row.date or tracklists.date_of(row.title),
+        row.url, tracks(text, row.url),
     )
 
 
-def read(artist: str, title: str, get: Get, *, matches) -> tuple[PlayedSet, ...]:
+def track_page(artist: str, title: str, get: Get) -> tuple[str, str]:
+    """The anchor's track page and its address, or :class:`NotListed`."""
+    first, second = track_urls(artist, title)
+    for url in (first, second):
+        try:
+            return get(url), url
+        except NotFound:
+            continue
+    raise NotListed(f"set79 lists no track page for {artist} - {title} ({first} and {second} "
+                    f"answered HTTP 404)")
+
+
+def read(artist: str, title: str, get: Get) -> tuple[PlayedSet, ...]:
     """Every set set79 lists as playing the anchor, each with its tracklist."""
-    searched = search_url(artist, title)
-    found: list[str] = []
-    for track in track_pages(get(searched), searched, matches):
-        found.extend(set_pages(get(track), track))
-    return tuple(one_set(get(url), url) for url in tracklists.unique(found))
+    text, url = track_page(artist, title, get)
+    return tuple(one_set(get(row.url), row) for row in set_rows(text, url))
 
 
-__all__ = ["SITE", "one_set", "parse", "read", "search_url", "set_pages", "track_pages"]
+__all__ = [
+    "SITE", "SetRow", "named", "one_set", "parse", "read", "set_rows", "track_page",
+    "track_url", "track_urls", "tracks",
+]
