@@ -3710,10 +3710,18 @@ positions either side, an entry listed as `ID`, `?` or unknown shown as
 unidentified and never matched. The neighbours are then merged by artist and
 title, ranked by how many sets played them near the anchor and then by the
 nearest position, and each is marked owned, missing or unsure through the
-same match `match run` uses. A source that cannot be reached, or whose page
-no longer has the shape Cratekit reads, is named in the report while the other
-source's sets still show; with no set found at all the verb refuses, saying
-whether both sources were read. Pages are kept for a week, so a second run
+same match `match run` uses. set79 is read with no search, login or cookie:
+the anchor's track page is asked for by its name, `Title - Artist` first as
+set79 writes most names and `Artist - Title` second, and its sets and their
+tracklists are read from there. set79 writes some names title first and some
+artist first, so the anchor is found either way round, a name with a version
+such as `(Extended Mix)` on one side is read by it, and any other set79 name
+is read title first and matched both ways against the library, turned round
+when only the other order is owned. A source that cannot be reached, or whose
+page no longer has the shape Cratekit reads, is named in the report while the
+other source's sets still show, and a track set79 has no page for is said as
+not listed there; with no set found at all the verb refuses, saying whether
+both sources were read. Pages are kept for a week, so a second run
 on the same anchor asks the sites nothing. `--key`, `--bpm`, `--count`,
 `--role` and `--vox-threshold` shape a ranking `--from-sets` does not make, so
 each is refused beside it.
