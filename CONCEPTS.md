@@ -833,7 +833,9 @@ until the first committed write under it records its date. A version whose
 probe failed, or whose database no longer matches after it was accepted, is
 **refused**: write intent opens refuse and probe it again each time, and a
 person may accept only a changed fingerprint, never a changed key, schema
-version, integrity check or canary.
+version, integrity check or canary. A rehearsal reads and records on its own
+copy of the record (U1099), so a version first probed there is probed once
+more by the live write, the first that records it.
 
 ### Layer
 A module's rank, enforced by `tests/test_layering.py`: foundation, domain,

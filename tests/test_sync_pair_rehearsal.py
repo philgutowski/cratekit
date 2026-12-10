@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.cli import gates, sync_pair_step
-from cratekit.core import config, rb_writer
+from cratekit.core import config, rb_versions, rb_writer
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import rehearsal, rehearsal_rule
 from cratekit.label import catalogue
@@ -34,6 +34,7 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_rehearsal_version_record import accept_off_pin, assert_refused_as_live
 from tests.test_sync_pair import ACCOUNT, VERB, LivePlaylist, paired, remote, sync, writing
 from tests.test_sync_pair import db as db  # noqa: PLC0414
 from tests.test_sync_pair import world as world  # noqa: PLC0414
@@ -538,3 +539,23 @@ def test_a_plan_writing_nothing_in_rekordbox_needs_no_rehearsal_of_an_unproven_v
     said = exited(rehearse_pair_run(first["run_id"]))["data"]["totals"]["rehearsal"]
     assert said["verdict"] == "skipped", said
     assert rehearsal_rule.last_proven(pair_cli.VERB.name) is None
+
+
+@pytest.mark.parametrize("accepted", [True, False], ids=["accepted", "not accepted"])
+def test_a_rehearsal_off_the_pin_answers_as_the_version_record_does(world, cfg, monkeypatch, accepted):
+    """U1099: off the pin, an accepted version rehearses the removal the live verb then applies."""
+    w = paired(world, ("1", "2", "3"), ("1", "2", "3"))
+    w.account.playlists[ACCOUNT] = ["t1", "t3"]
+    run_id = _gate()["run_id"]
+    live = accept_off_pin(monkeypatch, cfg, accepted=accepted)
+    code, rehearsed = rehearse_pair_run(run_id)
+    if not accepted:
+        assert_refused_as_live(code, rehearsed, cfg)
+        return
+    facts = exited((code, rehearsed))["data"]["totals"]["rehearsal"]
+    assert facts["verdict"] == "rehearsed" and facts["removed"] == 1
+    assert rb_versions.record_path().read_bytes() == live, "the rehearsal wrote the live record"
+    pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "session"])
+    exited(drive(["--run", run_id, *ARGS]), ExitCode.DECISION_REQUIRED)
+    _finish(run_id)
+    assert w.held() == ["1", "3"]

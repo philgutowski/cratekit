@@ -2,7 +2,8 @@
 
 Each :class:`Area` is per run and never shared, its moved files CLONED and never
 linked, so no live ledger or file is reached; the ISRC cache (U206) and provider
-gate (U278) stay live. :func:`assert_untouched` proves the live library unmoved.
+gate (U278) stay live, and the rekordbox version record is carried in as a copy
+(U1099). :func:`assert_untouched` proves the live library unmoved.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -26,6 +28,8 @@ from cratekit.core.cause import refuse
 
 _ORIGIN = ("core", "rehearsal")
 
+logger = logging.getLogger(__name__)
+
 #: Never copied: the database (its own file set), locks (held on an inode), the
 #: active run sentinel, and histories such as the snapshots and rehearsal areas.
 _NOT_COPIED = frozenset(
@@ -41,6 +45,14 @@ _NOT_COPIED = frozenset(
         "rehearsal_areas",
     }
 )
+
+#: The installation entries a rehearsal reads as the live installation holds
+#: them, copied into the area's own installation state (U1099). The version
+#: record (``rb_versions.STATE_KEY``) is the one a write intent open reads to
+#: accept the database (``rb_versions.admit``); no other is: the pin and its date
+#: are the config the area writes, the binding's key is the keychain, and the
+#: ISRC cache and provider gate stay live by their own pointers (U206, U278).
+INSTALLATION_CARRIED = ("rekordbox_versions",)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -157,11 +169,13 @@ def open_area(
             lambda _absent: redirected_cfg.to_toml_dict(),
             local / "config" / config.CONFIG_FILENAME,
         )
+        area = Area(run_id=run_id, volume=volume, local=local, database=database, cfg=redirected_cfg)
+        _carry_installation_state(area)
     except BaseException:
         for path in made:
             shutil.rmtree(path, ignore_errors=True)
         raise
-    return Area(run_id=run_id, volume=volume, local=local, database=database, cfg=redirected_cfg)
+    return area
 
 
 def _copy_library_state(cfg: config.Config, redirected: config.Config) -> None:
@@ -182,6 +196,31 @@ def _copy_library_state(cfg: config.Config, redirected: config.Config) -> None:
         elif found.is_file():
             config.mkdir_mounted(target.parent)
             shutil.copy2(found, target)
+
+
+def _carry_installation_state(area: Area) -> None:
+    """Copy each carried installation entry to where the area's own installation state holds it.
+
+    THE LIVE FILE IS ONLY READ, and what the rehearsal writes to its copy (a
+    probe's acceptance, a confirmation, a first baseline) goes with the area.
+    An entry live lacks is not made, so the area refuses as live does. One that
+    cannot be read is not carried either, and warns: under the pin live reads
+    the record only after a commit, and only warns then, so refusing the area
+    would block a rehearsal live lets through; off the pin both refuse, the
+    area for no record rather than an unreadable one (U1099).
+    """
+    found: dict[str, bytes] = {}
+    for key in INSTALLATION_CARRIED:
+        path = config.state_path(key)
+        try:
+            found[key] = path.read_bytes()
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            logger.warning("%s could not be read, so the rehearsal carries none: %s", path, exc)
+    with redirected(area):
+        for key, data in found.items():
+            config.atomic_write_bytes(data, config.state_path(key))
 
 
 @contextmanager
@@ -208,6 +247,16 @@ def redirected(area: Area) -> Iterator[config.Config]:
             else:
                 os.environ[key] = value
         config.reset_cache()
+
+
+def open_copy(area: Area) -> Any:
+    """A write intent handle on the area's database, opened under the area's installation state.
+
+    So the version check reads the area's copy of the record, and a probe's
+    acceptance or refusal is written there, NEVER TO THE LIVE RECORD (U1099).
+    """
+    with redirected(area):
+        return rb_writer.open_db(area.database, require_closed=True, cfg=area.cfg)
 
 
 def assert_copy_sound(database: Path, *, origin: tuple[str, ...], after: str) -> None:
