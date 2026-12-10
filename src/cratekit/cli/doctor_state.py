@@ -51,9 +51,9 @@ def _check_snapshot_store(inputs: _Inputs) -> Finding:
     INFO while it holds snapshots the rule would delete, since that is a store never
     pruned and ``crate restore prune`` is the act; INFO too where it could not read
     which snapshots an open run holds, since then every one is kept and an empty plan
-    says nothing. Open sessions holding snapshots past the rule are named, and so are
-    open sessions holding none of them (U1109). Never a failure: a kept snapshot costs
-    only disk.
+    says nothing. While snapshots are past the rule, the open sessions holding some of
+    them are named, or the open sessions are said to hold none of them (U1109). Never a
+    failure: a kept snapshot costs only disk.
     """
     key, title = SNAPSHOT_STORE_CHECK, "write snapshots"
     if inputs.cfg is None:

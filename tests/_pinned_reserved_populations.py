@@ -205,7 +205,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'resort-plan-stale',  # 2026-11-05, U219: a resort's adds moved after its gate.
     'restore-discards-committed-work',
     'restore-flag-needs-pull',
-    'restore-prune-session-open',  # 2026-12-10, U1101: a snapshot prune while a session is open.
+    'restore-prune-session-open',  # 2026-12-10, U1101; U1109: a snapshot prune over an unread session log.
     'restore-reconciliation-outstanding',
     'restore-record-unusable',
     'restore-staging-occupied',

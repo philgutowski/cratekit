@@ -4005,9 +4005,9 @@ is one). It refuses, before it asks, when a session record cannot be read
 when a restore has not been seen to finish (`restore-reconciliation-outstanding`).
 The prune after a write still prunes nothing while any session is open.
 Doctor's `restore.snapshots` line counts the store and its size, names
-`crate restore prune` while it holds snapshots the rule would delete, and
-names the open sessions holding snapshots past the rule, or says they hold
-none of them. A
+`crate restore prune` while it holds snapshots the rule would delete; while
+any are past the rule it names the open sessions holding some of them, or
+says the open sessions hold none of them. A
 pruned snapshot leaves the backup mirror at the next backup, which moves it
 into that day's dated archive, aged out with the rest of the archive.
 

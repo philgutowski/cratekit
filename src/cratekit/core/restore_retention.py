@@ -355,10 +355,8 @@ def prune(
         if read.unread:
             raise refuse(
                 "internal-error",
-                f"{len(read.unread)} session record(s) could not be read "
-                f"({', '.join(path.name for path in read.unread[:20])}), so which "
-                f"capture an open session needs as its undo is unknown and nothing "
-                f"is pruned",
+                f"{session.unread_clause(read.unread, cfg)}, so which capture an open "
+                f"session needs as its undo is unknown and nothing is pruned",
                 remedy=Remedy.REPORT_DEFECT,
                 detail={"unread": [str(path) for path in read.unread[:20]]},
             )

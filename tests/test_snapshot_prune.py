@@ -672,3 +672,86 @@ def test_doctor_says_open_sessions_holding_none_of_the_backlog(installed):
     assert found.status is Status.INFO, found
     assert "crate restore prune" in found.detail
     assert waiting.session_id in found.detail and "hold none" in found.detail, found.detail
+
+
+def test_a_record_made_unreadable_between_the_check_and_the_lock_refuses_by_name(
+    installed, monkeypatch
+):
+    """The holds are read again under the lock, where the deletion reads them (review round one)."""
+    from contextlib import contextmanager
+
+    from cratekit.cli import restore_prune
+
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    code, refused = _drive(["restore", "prune"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    _drive(["run", "decide", refused["run_id"], CONFIRM, "prune", "--actor", "a-person"])
+    real = restore_prune.session.session_lock
+
+    @contextmanager
+    def raced(cfg_, *arguments, **keywords):
+        with real(cfg_, *arguments, **keywords) as held:
+            log = session.log_dir(cfg_)
+            log.mkdir(parents=True, exist_ok=True)
+            (log / "written-while-waiting.json").write_text("{")
+            yield held
+
+    monkeypatch.setattr(restore_prune.session, "session_lock", raced)
+
+    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+
+    assert envelope["cause"]["reason"] == "restore-prune-session-open", envelope
+    assert made[5].is_dir()
+
+
+def test_a_log_that_cannot_be_listed_is_said_as_that(installed, monkeypatch):
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+
+    def refused_listing(_directory):
+        raise PermissionError("not this account's")
+
+    monkeypatch.setattr(session, "_listed", refused_listing)
+
+    code, envelope = _drive(["restore", "prune"])
+
+    assert envelope["cause"]["reason"] == "restore-prune-session-open", envelope
+    assert "cannot be listed" in envelope["cause"]["message"], envelope
+    assert "could not be read (" not in envelope["cause"]["message"]
+    assert made[5].is_dir()
+
+
+def test_a_session_taking_a_kept_capture_after_the_answer_makes_it_stale(installed):
+    """The screen said which captures open sessions hold, so a new hold is a new plan."""
+    made = _store(installed, [1, 2, 3, 4, 5, 300])
+    code, refused = _drive(["restore", "prune"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    _drive(["run", "decide", refused["run_id"], CONFIRM, "prune", "--actor", "a-person"])
+    _open_holding(installed, made[0])
+
+    code, envelope = _drive(["--run", refused["run_id"], "restore", "prune"])
+
+    assert code == int(ExitCode.DECISION_STALE), envelope
+    assert made[5].is_dir()
+
+
+def test_doctor_never_offers_the_prune_over_a_session_log_it_could_not_read(installed):
+    _store(installed, [1, 2, 3, 4, 5, 300])
+    log = session.log_dir(installed)
+    log.mkdir(parents=True, exist_ok=True)
+    (log / "written-by-a-later-build.json").write_text("{not json")
+
+    found = _doctor_line(installed)
+
+    assert found.status is Status.INFO, found
+    assert "could not be read" in found.detail, found.detail
+    assert "crate restore prune" not in found.detail, found.detail
+
+
+def test_doctor_reads_a_held_capture_inside_thirty_days_as_within_the_rule(installed):
+    made = _store(installed, [1, 2, 3, 4, 5, 25])
+    _open_holding(installed, made[5])
+
+    found = _doctor_line(installed)
+
+    assert found.status is Status.OK, found
+    assert "until they end" not in found.detail

@@ -123,24 +123,26 @@ def _read_holds(cfg: config.Config) -> restore_retention.OpenHolds:
     """
     read = restore_retention.open_session_holds(cfg)
     if read.unread:
-        raise _refuse_unread(read.unread)
+        raise _refuse_unread(read.unread, cfg)
     return read
 
 
-def _refuse_unread(unread: tuple[Any, ...]) -> CratekitError:
-    names = [path.name for path in unread]
+def _refuse_unread(unread: tuple[Any, ...], cfg: config.Config) -> CratekitError:
+    # A log that cannot be listed is said as that, never as a damaged record (R-1255).
+    said = session.unread_clause(unread, cfg)
+    if not session.log_unlisted(unread, cfg):
+        said = f"{said} ({', '.join(path.name for path in unread)})"
     return CratekitError(
         Cause(
             reason="restore-prune-session-open",
             message=(
-                f"{len(names)} session record(s) could not be read "
-                f"({', '.join(names)}), so which snapshot a session still open needs "
-                f"as its undo is unknown, and nothing was deleted"
+                f"{said}, so which snapshot a session still open needs as its undo "
+                f"is unknown, and nothing was deleted"
             ),
             remediation=Remediation(
                 steps=(
-                    "crate doctor names the unreadable session records under "
-                    "session.unresolved; once they read, run crate restore prune again",
+                    "crate doctor says what in the session log could not be read under "
+                    "session.unresolved; once it reads, run crate restore prune again",
                 )
             ),
             origin=("cli.restore_prune",),
