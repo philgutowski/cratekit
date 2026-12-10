@@ -4876,3 +4876,47 @@ timed on a real library.
 **Closes when:** the pass reads an equal rehearsal of the same digest and
 today's write code before it rehearses again, or Phillip says the copy is
 cheap enough. Ledger only.
+
+---
+
+## R-2597. An INBOX playlist landed before U175 whose account name itself ends in an ISO date reads as Cratekit's dated form, and playlist redate rewrites the account's own date
+
+**Found:** at the review of #1452, U1097, 2026-12-10.
+
+**The mechanism.** Before U175 an account playlist's INBOX name was the
+account's name exactly. `batch_name.old_inbox_form` reads `<name> YYYY-MM-DD`
+by rebuilding the form, which cannot tell a date Cratekit appended from one the
+account's own name ended in, so `Weekly 2026-10-27` landed before U175 would be
+planned as `Weekly oct 26`. The landing record's date and the playlist's row do
+not say which it was.
+
+**Measured cost.** Not driven: no landing before U175 with such an account name
+was produced. The rename is listed on the gate's screen, one line per playlist,
+before anything is written, so a person sees it.
+
+**Closes when:** the plan reads the landing record that named the playlist by
+id and holds a name whose record predates U175, or an attended run (A266)
+finds no such playlist on the library. Ledger only: the gate shows each rename.
+
+---
+
+## R-2598. A set renamed with a number whose rename playlist redate cut short is held by every rerun, its job left on the old name for a person
+
+**Found:** at the review of round two of #1452, U1097, 2026-12-10.
+
+**The mechanism.** A set whose new name another playlist already held is
+renamed `... may 26 2`. If the run stops part way (the account refuses that set,
+or the job store fails after the rekordbox commit), a rerun finds nothing
+carrying the old name and the new name held both bare and numbered, and nothing
+records which number this set took, so `redate._numbers` holds it `referenced`
+rather than guess. Its job keeps the old frozen name, and its account playlist
+its old title, until a person moves them.
+
+**Measured cost.** Driven in `tests/test_playlist_redate.py`: the rerun lists the
+job with the reason and writes nothing; no wrong rename is made. A later landing
+of that set finds its INBOX and INSPIRATION playlists by the old frozen name,
+which no playlist carries, and makes a new one.
+
+**Closes when:** the run records each set's numbered name before it writes (the
+session record or the job) and a rerun reads it. Ledger only: it needs a set
+numbered past another playlist and a failure in the same run, and the run says so.
