@@ -14,7 +14,7 @@ from cratekit.core import provider_gate
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
 from cratekit.sync import held_plan, pair_calls, pair_cli
-from tests._sync_builders import exited
+from tests._sync_builders import exited, pair_decide
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -74,9 +74,9 @@ def to_the_write(args: list[str], *, calls: int | None = None) -> tuple[str, dic
     lead = ["--calls", str(calls)] if calls else []
     first = exited(drive([*lead, *args]), ExitCode.DECISION_REQUIRED)
     run_id = first["run_id"]
-    assert drive(["run", "decide", run_id, _gate(first), *APPLY])[0] == int(ExitCode.OK)
+    assert pair_decide([run_id, _gate(first), *APPLY])[0] == int(ExitCode.OK)
     second = exited(drive(["--run", run_id, *args]), ExitCode.DECISION_REQUIRED)
-    assert drive(["run", "decide", run_id, _gate(second), *APPLY])[0] == int(ExitCode.OK)
+    assert pair_decide([run_id, _gate(second), *APPLY])[0] == int(ExitCode.OK)
     return run_id, first
 
 
@@ -245,9 +245,9 @@ def test_a_gate_whose_ceiling_is_below_the_expected_calls_says_so_with_the_calls
     assert higher > 10
     assert words[words.index("--run") + 1] == run_id
     # The value it names lets the write finish in one command.
-    assert drive(["run", "decide", run_id, _gate(first), *APPLY])[0] == int(ExitCode.OK)
+    assert pair_decide([run_id, _gate(first), *APPLY])[0] == int(ExitCode.OK)
     code, second = drive(["--run", run_id, *VERB])
-    assert drive(["run", "decide", run_id, _gate(second), *APPLY])[0] == int(ExitCode.OK)
+    assert pair_decide([run_id, _gate(second), *APPLY])[0] == int(ExitCode.OK)
     exited(write(run_id, VERB, higher))
     assert len(made_world[0].account.created) == 5
 
@@ -360,8 +360,8 @@ def test_a_gate_forecast_above_the_hour_names_the_hour_and_its_command_runs(smal
     assert int(words[words.index("--calls-per-hour") + 1]) >= higher
     assert "--calls-per-hour" in said.split("for example ", 1)[0]
 
-    assert drive(["run", "decide", run_id, _gate(first), *APPLY])[0] == int(ExitCode.OK)
+    assert pair_decide([run_id, _gate(first), *APPLY])[0] == int(ExitCode.OK)
     code, second = drive(["--run", run_id, *VERB])
-    assert drive(["run", "decide", run_id, _gate(second), *APPLY])[0] == int(ExitCode.OK)
+    assert pair_decide([run_id, _gate(second), *APPLY])[0] == int(ExitCode.OK)
     exited(drive(words[1:]))
     assert len(small_hour[0].account.created) == 5

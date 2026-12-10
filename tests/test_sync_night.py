@@ -1422,7 +1422,10 @@ def test_a_night_pass_at_the_landing_gate_names_the_pairs_waiting_beside_it(
         2, PAIR_RUN, "sync.pair.rekordbox")
     assert record["pair_state"] == "waiting"
     assert f"2 playlist pair(s) wait at sync.pair.rekordbox under run {PAIR_RUN}" in record["line"]
-    assert pairs.calls == [["sync", "pair"]]
+    # U1095. ITS REKORDBOX HALF REHEARSED UNDER ITS RUN, here skipped as adds only.
+    assert pairs.calls == [
+        ["sync", "pair"], ["--run", PAIR_RUN, "sync", "pair", "--rehearse", "--if-required"],
+    ]
     words = [" ".join(argv) for argv in tail.calls]
     assert not any("run decide" in w or "session ack" in w or "--actor" in w for w in words)
     assert envelope["data"]["summary"]["night"] == record

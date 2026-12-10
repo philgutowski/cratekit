@@ -16,12 +16,13 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
 from cratekit.sync import pair_cli, pair_discover, pair_merge, pair_reverse
 from tests._sync_builders import exited, failed
+from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
-from tests.test_sync_pair_discover import _codes, _items, _said, isrc, plan_only, sync
+from tests.test_sync_pair_discover import VERB, _codes, _items, _said, isrc, plan_only, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 
@@ -610,3 +611,25 @@ def test_a_row_held_as_two_releases_is_put_back_when_its_later_release_was(world
     assert world.account.playlists[account_id] == ["t4", "t5", "t5b"]
     (call,) = _items(envelope["data"], "merge", pair_merge.ADDITION_LATER)
     assert call["added_on"] == "account"
+
+
+def test_a_playlist_made_from_the_account_is_adds_only_and_written_on_a_marked_handle(
+    world, gig, monkeypatch
+):
+    """U1095. A playlist a reverse pair makes, with its rows, is an add, its handle marked so."""
+    on_account(world, "GIG READY Closer", "GIG READY", "t4", "t2", "t5")
+    marked: list[bool] = []
+    real = pair_reverse.create
+
+    def watched(cfg, db, *args, **kwargs):
+        marked.append(rb_writer.marked_adds_only(db) is not None)
+        return real(cfg, db, *args, **kwargs)
+
+    monkeypatch.setattr(pair_reverse, "create", watched)
+    code, first = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), first
+    shown = first["cause"]["detail"]["shown"]
+    assert shown["plan writes"] == {"adds": 4, "changes": 0}
+    assert shown["rehearsal_verdict"]["verdict"] == "skipped"
+    exited(sync())
+    assert marked == [True], "the reverse made playlist's handle was not marked adds only"

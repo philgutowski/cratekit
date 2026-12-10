@@ -237,12 +237,16 @@ playlist with its adds, removes, queues and holds), `left out` (a pair the
 account read stale, its paged read lagging a write, is named there and left
 for the next sync, never merged over) and `calls to continue`.
 
-- **`sync.pair.rekordbox` by the rehearsal rule.** Drive the same verb on a
-  disposable copy with library state redirected, as the attended-orchestrator
-  skill's workers build one, to its gate, read its digest, and answer `skip`
-  on both gates there. Then compare it with the live gate's digest: equal, or
-  differing only in a path, approve; a difference in what is written, or a
-  rehearsal that failed, stops this step, reported, answering nothing.
+- **`sync.pair.rekordbox` by the rehearsal rule (U1095).** Rehearse the
+  plan the gate showed, under its run:
+
+      crate --output json --run RUN sync pair --rehearse --if-required
+
+  `data.totals.rehearsal.verdict` reads `skipped` (adds only, nothing
+  copied) or `rehearsed` (the rekordbox half written on a copy and read
+  back); after `rehearsed`, run `crate --output json --run RUN sync pair`
+  once so the gate shows `equal`. Then approve. A rehearsal that failed
+  stops this step, reported, answering nothing.
 - **`sync.pair.account` as the session**, once its plan is read.
 - **The call ceiling is passed explicitly**, since a continued run keeps no
   root option: put `calls to continue`'s `--calls` (and its

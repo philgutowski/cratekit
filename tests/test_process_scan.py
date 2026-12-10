@@ -16,6 +16,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.modules.outbound import pairs
 from cratekit.sync import pair_cli
+from tests._sync_builders import pair_decide
 from tests.cli_drive import drive
 from tests.test_analysis_store import contained as contained  # noqa: PLC0414
 from tests.test_analysis_store import rclone_on_path as rclone_on_path  # noqa: PLC0414
@@ -416,7 +417,7 @@ def _answered(w) -> str:
         if code != int(ExitCode.DECISION_REQUIRED):
             break
         gate = asked["cause"]["detail"]["gate"]
-        decided, said = drive(["run", "decide", run_id, gate, "apply", "--actor", "a-person"])
+        decided, said = pair_decide([run_id, gate, "apply", "--actor", "a-person"])
         assert decided == int(ExitCode.OK), said
     return run_id
 
@@ -434,9 +435,9 @@ def test_a_gated_sync_pair_refused_by_the_scan_is_kept_and_continues_with_run(
     code, first = drive(w.args())
     assert code == int(ExitCode.DECISION_REQUIRED), first
     run_id = first["run_id"]
-    drive(["run", "decide", run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"])
+    pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"])
     drive(["--run", run_id, *w.args()])
-    drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, "apply", "--actor", "a-person"])
+    pair_decide([run_id, pair_cli.ACCOUNT_GATE, "apply", "--actor", "a-person"])
 
     # The shipped probes, over a pyrekordbox walk that meets the dying process.
     for name, probe in REAL_PROBES.items():

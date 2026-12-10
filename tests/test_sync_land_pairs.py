@@ -57,11 +57,29 @@ SHOWN = {
 }
 
 
-class Pairs:
-    """``sync pair`` standing in by its answer, every command line it was given kept."""
+def _rehearsal(verdict: str = "skipped") -> tuple[int, dict[str, Any]]:
+    """What ``sync pair --rehearse --if-required`` answers under the pair run (U1095)."""
+    said = {"verdict": verdict, "plan_digest": "d", "reason": "adds only, not rehearsed: 1 add(s)"}
+    return _ok({"digest": "d", "items": [], "totals": {"rehearsal": said}}, "ok")
 
-    def __init__(self, answer: tuple[int, dict[str, Any]]) -> None:
+
+class Pairs:
+    """``sync pair`` standing in by its answer, every command line it was given kept.
+
+    Its rehearsal under the pair run (U1095) answers ``rehearsal``, skipped
+    unless a test says otherwise.
+    """
+
+    def __init__(
+        self,
+        answer: tuple[int, dict[str, Any]],
+        rehearsal: tuple[int, dict[str, Any]] | None = None,
+        again: tuple[int, dict[str, Any]] | None = None,
+    ) -> None:
         self.answer = answer
+        self.rehearsal = rehearsal if rehearsal is not None else _rehearsal()
+        #: What the gate shown again after a rehearsal answers, the first answer unless set.
+        self.again = again
         self.calls: list[list[str]] = []
 
     def bind(self, monkeypatch, tail) -> None:
@@ -69,8 +87,12 @@ class Pairs:
 
         def routed(argv: list[str]) -> tuple[int, dict[str, Any]]:
             if list(argv[-2:]) == ["sync", "pair"]:
+                shown_again = any("--rehearse" in one for one in self.calls)
                 self.calls.append(list(argv))
-                return self.answer
+                return self.again if shown_again and self.again is not None else self.answer
+            if "--rehearse" in argv and list(argv[2:4]) == ["sync", "pair"]:
+                self.calls.append(list(argv))
+                return self.rehearsal
             return inner(argv)
 
         monkeypatch.setattr(type(tail), "__call__", lambda _self, argv: routed(argv))
@@ -121,7 +143,11 @@ def test_a_pass_at_its_landing_gate_plans_the_pairs_beside_it_and_answers_neithe
     assert found["on_hold"] == [{"pair": "Peak twin", "count": 2}]
     assert found["left_out"] == SHOWN["left out"]
     assert found["calls"] == {"calls": 600, "calls_per_hour": None}
-    assert pairs.calls == [["sync", "pair"]]
+    # U1095. ITS REKORDBOX HALF REHEARSED UNDER ITS RUN, here skipped as adds only.
+    assert pairs.calls == [
+        ["sync", "pair"], ["--run", PAIR_RUN, "sync", "pair", "--rehearse", "--if-required"],
+    ]
+    assert found["rehearsal"]["verdict"] == sync_pair_step.REHEARSAL_SKIPPED
     assert not _decided(tail), "the pass answered a gate"
     row = _pair_row(envelope)
     assert row["status"] == "info" and "Peak twin (2)" in row["detail"] and "acc-d" in row["detail"]
@@ -136,7 +162,9 @@ def test_a_pass_with_nothing_new_plans_the_pairs_and_ends_as_it_did(tmp_path, mo
     assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
     found = _summary(envelope)["pairs"]
     assert found["state"] == sync_pair_step.PAIRS_WAITING and found["waiting"] == 2
-    assert stand_in.calls == [["sync", "pair"]]
+    assert stand_in.calls == [
+        ["sync", "pair"], ["--run", PAIR_RUN, "sync", "pair", "--rehearse", "--if-required"],
+    ]
     assert not _decided(tail)
 
 
@@ -231,7 +259,10 @@ def test_a_pair_run_waiting_unanswered_is_planned_again_in_place(tmp_path, monke
     stand_in.bind(monkeypatch, tail)
     code, envelope = drive(["sync", "land", "--pairs"])
     assert code == int(ExitCode.OK), envelope
-    assert stand_in.calls == [["--run", waiting, "sync", "pair"]]
+    assert stand_in.calls == [
+        ["--run", waiting, "sync", "pair"],
+        ["--run", waiting, "sync", "pair", "--rehearse", "--if-required"],
+    ]
     assert _summary(envelope)["pairs"]["run"] == waiting
 
 
@@ -333,3 +364,25 @@ def test_the_left_open_line_says_a_fresh_pass_takes_a_queued_pair_download():
     assert "the next new pass takes it while it is still queued (crate sync land)" in queued
     assert "with any crate landing and leave the job open" in queued
     assert "the next new pass" not in said(jobs.JobState.RUNNING)
+
+
+def test_a_rehearsed_pair_gate_shown_again_that_no_longer_waits_is_a_warning(
+    tmp_path, monkeypatch, tail
+):
+    """U1095. Rehearsed, then shown again, the pairs could not be planned: said, never quiet."""
+    from cratekit.core.cause import Cause, Remediation
+    from cratekit.core.exit_codes import Remedy
+
+    _nothing_new(tmp_path, monkeypatch)
+    gone = Cause(
+        reason="decision-stale", message="the pair's playlist moved",
+        remediation=Remediation(remedy=Remedy.ANSWER_DECISION), origin=("test",),
+    )
+    stand_in = Pairs(_waiting(), rehearsal=_rehearsal("rehearsed"), again=_refused(gone))
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    found = _summary(envelope)["pairs"]
+    assert found["state"] == sync_pair_step.PAIRS_UNPLANNED, found
+    assert found["rehearsal"]["verdict"] == sync_pair_step.REHEARSAL_REHEARSED
+    assert stand_in.calls[-1] == ["--run", PAIR_RUN, "sync", "pair"]
+    assert _pair_row(envelope)["status"] == "warn"

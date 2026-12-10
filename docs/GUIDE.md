@@ -596,7 +596,9 @@ queued for download, the tracks held for your choice and the pairs left for
 the next sync, then each twin and Tidal playlist with its tracks by title and
 artist. Approve there is recorded as `app` bound to the digest shown, under
 the gate's own rules (the backup acknowledgment, rekordbox closed, the plan
-read again before anything is written), with the `--calls` the screen's
+read again before anything is written, and on the rekordbox side a
+rehearsal the rule requires, which the pass made before the gate waited,
+U1095), with the `--calls` the screen's
 `calls to continue` names put before `run decide`, so the continued sync does
 not stop at the default ceiling. When the continued run stops at its next
 gate, the window says the answer was recorded and opens on that gate, so the
@@ -769,11 +771,16 @@ events an app follows the pass by (see the root options above).
 adds a last step, `pair`, once the pass has reached its end (nothing to land,
 or the landing gate): it plans `sync pair` for every marked pair under its own
 run and stops at `sync.pair.rekordbox`, answering nothing, so the pairs wait
-beside the landing. `data.summary.pairs` says what came of it: `state`
+beside the landing. Before it leaves that gate waiting it runs `sync pair
+--rehearse --if-required` under the same run (U1095), and, when that
+rehearsed, shows the gate again, so its screen, which the app reads, says
+`equal` or `skipped`. `data.summary.pairs` says what came of it: `state`
 (`waiting`, `answered-in-part`, `same` or `not-planned`), `waiting` (the pairs
 with something to write), `run`, `gate`, `on_hold` (each twin holding tracks
-for your choice and its count) and `left_out` (each pair left for the next
-sync). It never changes how the pass ends, but one: a pass with nothing to
+for your choice and its count), `left_out` (each pair left for the next
+sync) and `rehearsal` (`verdict` `rehearsed`, `skipped`, or `failed` with its
+`reason`, in which case an Approve of the rekordbox gate is refused until it
+is rehearsed). It never changes how the pass ends, but one: a pass with nothing to
 land whose pairs need the backup acknowledgment stops there, minting none, as
 a landing does, so the menu bar app's Confirm continues it. Without `--pairs`
 the pass plans no pairs, and the `crate-sync` skill runs `sync pair` after the
@@ -2011,6 +2018,7 @@ crate sync twins
 crate sync pair
 crate sync release ACCOUNT_ID    # or --all
 crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
+crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half on a copy
 ```
 
 - A custom account playlist lands as an INBOX playlist, which rotates out.
@@ -2045,7 +2053,8 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   the same step. A night pass and the menu bar app's Sync plan it too
   (`crate sync land --pairs`) and stop at its gates answering neither; the
   app's approval window shows each twin and Tidal playlist with the tracks it
-  adds, takes off and queues, and finishes it on your Approve. A sync with
+  adds, takes off and queues, and finishes it on your Approve, once the
+  pass has rehearsed its rekordbox half where the rule requires it. A sync with
   nothing to write asks no gate: no marked pair, or every pair already the
   same list as its last sync recorded. A pair whose two sides changed alike
   since (a track added on both) still asks, since its record must take the
@@ -2070,6 +2079,24 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
   `crate organize`'s account mirror already copies, so the account never
   holds it twice. A WIP playlist a pair already keeps stays paired, and the
   mirror leaves it out.
+- `sync pair`'s rekordbox half is on the rehearsal rule (U1095). A track
+  added to a twin, and a playlist a sync makes in rekordbox, are adds; a
+  track taken off a twin, and each track already there the write moves to
+  another place (the merged order, a closing up of a gap, a removed row
+  parked at 0), are changes. The Tidal half is no database write and is not
+  counted. A plan that only adds, of a verb proven, reads `skipped` and
+  applies with no copy. One that changes is refused `rehearsal-required` on
+  `apply` of `sync.pair.rekordbox`, for every actor, the app's Approve
+  included, until `crate --run RUN sync pair --rehearse` (with the run's own
+  arguments) writes the rekordbox half alone on a copy, on the plan the gate
+  showed, recording no pair and writing nothing on Tidal (only a plan that
+  can no longer be read is made again, which reads the account); `--if-required`
+  rehearses only when the rule requires it. A run stopped part way and
+  continued asks no rehearsal of a pair whose rekordbox half already landed,
+  and its rehearsal writes only the pairs left. The gate shows `plan writes`,
+  `rehearsal requirement` and `rehearsal_verdict`, and each rekordbox write
+  of a plan that only adds is marked so, so a commit that would change a row
+  already there is refused `adds-only-violated` and rolled back.
 - It plans once; the rekordbox gate `sync.pair.rekordbox` then the account
   gate `sync.pair.account` (each `apply` or `skip`) reuse the plan. A playlist
   changed before the write refuses as stale. A write stopped by the call

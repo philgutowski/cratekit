@@ -23,7 +23,7 @@ from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import ledger, pairs
 from cratekit.sync import pair_cli
 from tests import outbound_fakes
-from tests._sync_builders import exited, silent_flac
+from tests._sync_builders import exited, pair_decide, silent_flac
 from tests.cli_drive import drive
 from tests.label_fakes import FakeCatalogue, catalogue_factory
 from tests.test_rb_writer_db import _build_disposable_database
@@ -199,7 +199,7 @@ def sync(args: list[str] = VERB, *, rekordbox: str = "apply", account: str = "ap
             return code, envelope
         run_id = envelope["run_id"]
         gate = envelope["cause"]["detail"]["gate"]
-        exited(drive(["run", "decide", run_id, gate, answers[gate], "--actor", "a-person"]))
+        exited(pair_decide([run_id, gate, answers[gate], "--actor", "a-person"]))
     raise AssertionError("the verb kept asking after both gates were answered")
 
 
@@ -405,7 +405,7 @@ def test_both_gates_are_asked_before_anything_is_written(world, cfg):
     first = exited(drive(w.args()), ExitCode.DECISION_REQUIRED)
     assert first["cause"]["detail"]["gate"] == pair_cli.REKORDBOX_GATE
     run_id = first["run_id"]
-    drive(["run", "decide", run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"])
+    pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"])
     second = exited(drive(["--run", run_id, *w.args()]), ExitCode.DECISION_REQUIRED)
     assert second["cause"]["detail"]["gate"] == pair_cli.ACCOUNT_GATE
     assert w.held() == ["2"] and w.on_account() == ["t1"]
@@ -469,9 +469,9 @@ def test_a_rekordbox_change_between_the_gates_and_the_write_refuses_as_stale(wor
     w = world(account=("1",), rekordbox=("1",))
     code, first = drive(w.args())
     run_id = first["run_id"]
-    drive(["run", "decide", run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"])
+    pair_decide([run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "a-person"])
     drive(["--run", run_id, *w.args()])
-    drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, "apply", "--actor", "a-person"])
+    pair_decide([run_id, pair_cli.ACCOUNT_GATE, "apply", "--actor", "a-person"])
     w.rekordbox_add("3")
     exited(drive(["--run", run_id, *w.args()]), ExitCode.DECISION_STALE)
     assert w.on_account() == ["t1"]
@@ -866,7 +866,7 @@ def _held_at_its_gate(w):
 def _finished(run_id: str, gate: str):
     """Answer each gate the run asks and resume it, until it answers."""
     for _ in range(3):
-        exited(drive(["run", "decide", run_id, gate, "apply", "--actor", "a-person"]))
+        exited(pair_decide([run_id, gate, "apply", "--actor", "a-person"]))
         code, envelope = drive(["--run", run_id, *VERB])
         if code != int(ExitCode.DECISION_REQUIRED):
             return code, envelope

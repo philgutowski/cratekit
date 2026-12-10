@@ -493,6 +493,11 @@ class PairPlan:
     #: U231. Whether a new account order goes unkept, its rekordbox playlist
     #: being outside GIG READY.
     order_unkept: bool = False
+    #: U1095. Each membership the rekordbox playlist held that the write moves,
+    #: ``(membership id, place now, place after)``, read with the plan
+    #: (:func:`cratekit.write.playlist_pair.held_moves`), so a later command
+    #: of the run counts the changes the first command counted.
+    held_moves: tuple[tuple[str, int, int], ...] = ()
 
     @property
     def account_writes(self) -> bool:
@@ -541,6 +546,12 @@ class PairPlan:
             **({"finishing": self.finishing} if self.finishing else {}),
             # U231, ONLY WHEN SO, so a pair that keeps its order digests as it did.
             **({"order_unkept": True} if self.order_unkept else {}),
+            # U1095, ONLY WHEN ANY, so a write that moves no held row digests as it did.
+            **(
+                {"held_moves": [list(one) for one in self.held_moves]}
+                if self.held_moves
+                else {}
+            ),
         }
 
 

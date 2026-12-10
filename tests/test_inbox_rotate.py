@@ -585,7 +585,8 @@ def test_only_the_rotation_asks_its_commit_to_admit_a_removed_playlist():
         "write/trees.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
         # U119, U130, U166, U201: the membership table alone, each behind its explicit gate.
         "write/genre_favorites.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
-        "write/playlist_pair.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
+        # U1095: admitted only when the change removes, so an adds only handle carries it.
+        "write/playlist_pair.py": ["(rb_writer.MEMBERSHIP_TABLE,) if change.removes else ()"],
         # U145. The month split retires emptied quarters, the rotation's pair.
         "favorites/split.py": ["REMOVALS"],
         "intake/analyzed.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],

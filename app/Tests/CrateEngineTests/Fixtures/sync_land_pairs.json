@@ -42,6 +42,15 @@
           "crate",
           "sync",
           "pair"
+        ],
+        [
+          "crate",
+          "--run",
+          "run-pairs",
+          "sync",
+          "pair",
+          "--rehearse",
+          "--if-required"
         ]
       ],
       "download_refused": [],
@@ -64,6 +73,10 @@
           }
         ],
         "reason": null,
+        "rehearsal": {
+          "reason": "adds only, not rehearsed: 1 add(s)",
+          "verdict": "skipped"
+        },
         "run": "run-pairs",
         "state": "waiting",
         "waiting": 2

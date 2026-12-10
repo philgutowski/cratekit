@@ -19,7 +19,7 @@ from cratekit.core.cause import Scope, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import held_plan, pair_cli
-from tests._sync_builders import exited, failed
+from tests._sync_builders import exited, failed, pair_decide
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -922,7 +922,7 @@ def test_a_finish_planned_again_in_the_writing_command_is_held_to_its_own_readin
             break
         run_id = envelope["run_id"]
         gate = envelope["cause"]["detail"]["gate"]
-        exited(drive(["run", "decide", run_id, gate, answers[gate], "--actor", "a-person"]))
+        exited(pair_decide([run_id, gate, answers[gate], "--actor", "a-person"]))
         if gate == pair_cli.ACCOUNT_GATE:
             held_plan.path(run_id).write_text("{not json")
     # Refused, read-differs: held to the replanned reading, which lacks the addition.
@@ -1109,7 +1109,7 @@ def _synced_keeping_gates(envelopes: list[dict] | None):
             envelopes.append(envelope)
         run_id = envelope["run_id"]
         gate = envelope["cause"]["detail"]["gate"]
-        exited(drive(["run", "decide", run_id, gate, "apply", "--actor", "a-person"]))
+        exited(pair_decide([run_id, gate, "apply", "--actor", "a-person"]))
     return code, envelope
 
 

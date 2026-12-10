@@ -22,7 +22,7 @@ from cratekit.modules.outbound import ledger, pairs
 from cratekit.sync import pair_cli, pair_model, twins, twins_cli
 from cratekit.write import playlist_pair
 from tests import outbound_fakes
-from tests._sync_builders import exited, failed
+from tests._sync_builders import exited, failed, pair_decide
 from tests.cli_drive import drive
 from tests.label_fakes import FakeCatalogue, catalogue_factory
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
@@ -232,7 +232,7 @@ def backfill(answer: str = "approve"):
     run_id = envelope["run_id"]
     gate = envelope["cause"]["detail"]["gate"]
     assert gate == twins_cli.APPROVE_GATE, envelope
-    exited(drive(["run", "decide", run_id, gate, answer, "--actor", "a-person"]))
+    exited(pair_decide([run_id, gate, answer, "--actor", "a-person"]))
     return drive(["--run", run_id, *VERB])
 
 
@@ -246,7 +246,7 @@ def sync_pair(*args: str):
             return code, envelope
         run_id = envelope["run_id"]
         gate = envelope["cause"]["detail"]["gate"]
-        exited(drive(["run", "decide", run_id, gate, "apply", "--actor", "a-person"]))
+        exited(pair_decide([run_id, gate, "apply", "--actor", "a-person"]))
     raise AssertionError("sync pair kept asking after both gates were answered")
 
 
@@ -496,7 +496,7 @@ def test_a_folder_made_after_the_approval_refuses_as_stale(world, cfg):
     code, envelope = drive(VERB)
     assert code == int(ExitCode.DECISION_REQUIRED)
     run_id = envelope["run_id"]
-    drive(["run", "decide", run_id, twins_cli.APPROVE_GATE, "approve", "--actor", "a-person"])
+    pair_decide([run_id, twins_cli.APPROVE_GATE, "approve", "--actor", "a-person"])
     world.make(twins.folder_name("2026"), folder=True)
     refused = failed(drive(["--run", run_id, *VERB]))
     assert refused["cause"]["reason"] == "decision-stale", refused
@@ -805,7 +805,7 @@ def test_the_pair_store_reads_a_pair_written_before_u149_as_no_twin(cfg):
 
 def _decide(envelope, answer: str = "approve"):
     run_id = envelope["run_id"]
-    exited(drive(["run", "decide", run_id, twins_cli.APPROVE_GATE, answer, "--actor", "session"]))
+    exited(pair_decide([run_id, twins_cli.APPROVE_GATE, answer, "--actor", "session"]))
     return drive(["--run", run_id, *VERB])
 
 

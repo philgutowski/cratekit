@@ -41,7 +41,7 @@ KEBAB_LITERALS = {
         'sync-pair-replanned',
     ],
     # 2026-11-22, U304: sync pair's verb split into its modules.
-    'sync/pair_cli.py': ['sync-pair-resumed', 'sync-pair-steps-unread'],
+    'sync/pair_cli.py': ['sync-pair-rehearsed', 'sync-pair-resumed', 'sync-pair-steps-unread'],  # U1095 joined
     # 2026-11-04, U202: the later change calls joined.
     'sync/pair_merge.py': ['addition-later', 'removal-later', 'time-unknown'],
     # 2026-11-22, U304: sync pair's verb split into its modules.

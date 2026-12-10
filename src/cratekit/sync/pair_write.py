@@ -215,14 +215,15 @@ def _made_here(held: Any, one: PairPlan) -> bool:
 
 
 def _made_in_rekordbox(
-    cfg: config.Config, one: PairPlan
+    cfg: config.Config, one: PairPlan, *, adds_only: bool = False
 ) -> tuple[PairPlan, playlist_pair.Written | None]:
     """Make an account playlist's rekordbox side at its home, and pair it (U202).
 
     The pairs lock is taken before the database opens, so an unwritable
     document refuses before anything is made. One another sync paired first
     makes nothing and answers None. It is read back after it is recorded, so
-    a read back that refuses leaves it paired.
+    a read back that refuses leaves it paired. The handle is MARKED ADDS ONLY
+    when the plan is (U1095), the guarded writer's backstop.
     """
     from dataclasses import replace
 
@@ -239,15 +240,16 @@ def _made_in_rekordbox(
     def create() -> str:
         db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
         try:
-            holder["written"] = pair_reverse.create(
-                cfg,
-                db,
-                home,
-                one.change.order,
-                source=f"{PAIR_SOURCE}:{one.target.account_id}",
-                analysis_roots=analysis_store.watch_roots(cfg),
-                on_commit=landed,
-            )
+            with rb_writer.adds_only(db, adds_only):
+                holder["written"] = pair_reverse.create(
+                    cfg,
+                    db,
+                    home,
+                    one.change.order,
+                    source=f"{PAIR_SOURCE}:{one.target.account_id}",
+                    analysis_roots=analysis_store.watch_roots(cfg),
+                    on_commit=landed,
+                )
         except BaseException as exc:
             # A FAILURE AFTER THE COMMIT still pairs what landed, so the playlist
             # is never left unpaired; it is raised once the pair is recorded.
@@ -443,6 +445,7 @@ def apply_pair(
     store,
     account_listed: Sequence[str] | None = None,
     steps: PairSteps | None = None,
+    adds_only: bool = False,
 ) -> Done:
     """Write one pair: mark it, rekordbox and the queue, then the account, then its snapshot.
 
@@ -455,6 +458,9 @@ def apply_pair(
     ``steps`` is this pair's record in its run (U210). Each step is recorded
     as it lands and a recorded step is not done again; the account writes
     are begun again whole, since each skips what the playlist already holds.
+
+    ``adds_only`` (U1095) marks each rekordbox handle adds only, as the plan
+    was classified, so a write that would change what was there is refused.
     """
     from cratekit.modules.outbound import pairs
 
@@ -475,7 +481,7 @@ def apply_pair(
             one = _with_rekordbox_id(one, str(landed["playlist_id"]))
             rekordbox_after = _members(cfg, one.target.rekordbox_id)
         else:
-            one, written = _made_in_rekordbox(cfg, one)
+            one, written = _made_in_rekordbox(cfg, one, adds_only=adds_only)
             if written is None:
                 return done
             steps.mark(STEP_REKORDBOX, _landed(one.target.rekordbox_id, written.read_back))
@@ -518,13 +524,14 @@ def apply_pair(
             db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
             try:
                 if one.rekordbox_writes:
-                    written = playlist_pair.apply(
-                        cfg,
-                        db,
-                        one.change,
-                        source=f"{PAIR_SOURCE}:{one.target.rekordbox_id}",
-                        analysis_roots=analysis_store.watch_roots(cfg),
-                    )
+                    with rb_writer.adds_only(db, adds_only):
+                        written = playlist_pair.apply(
+                            cfg,
+                            db,
+                            one.change,
+                            source=f"{PAIR_SOURCE}:{one.target.rekordbox_id}",
+                            analysis_roots=analysis_store.watch_roots(cfg),
+                        )
                     playlist_pair.assert_read_back(written, one.change)
                     done.rekordbox = written
                     rekordbox_after = written.read_back
@@ -570,6 +577,48 @@ def apply_pair(
     steps.let_go()
     return done
 
+
+
+def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> dict[str, Any]:
+    """The rekordbox half of ``pairs`` on the handle the caller holds, each read back (U1095).
+
+    What a rehearsal writes on its copy: each playlist a reverse pair makes
+    (:func:`cratekit.sync.pair_reverse.create`) and each pair's change
+    (:func:`cratekit.write.playlist_pair.apply`), on the one handle, marked as
+    the caller marked it. NO ACCOUNT CALL, NO PAIR RECORD, NO QUEUED JOB AND
+    NO STEP: those are the live write's alone. Answers what it wrote.
+    """
+    from dataclasses import replace
+
+    from cratekit.sync import pair_reverse
+
+    roots = analysis_store.watch_roots(cfg)
+    said = {"made_in_rekordbox": 0, "pairs_written": 0, "added": 0, "removed": 0, "renumbered": 0}
+    for one in pairs:
+        if one.target.rekordbox_new:
+            if one.home is None:
+                continue
+            written = pair_reverse.create(
+                cfg, db, one.home, one.change.order,
+                source=f"{PAIR_SOURCE}:{one.target.account_id}", analysis_roots=roots,
+            )
+            playlist_pair.assert_read_back(
+                written, replace(one.change, playlist_id=written.playlist_id)
+            )
+            said["made_in_rekordbox"] += 1
+        elif one.rekordbox_writes:
+            written = playlist_pair.apply(
+                cfg, db, one.change,
+                source=f"{PAIR_SOURCE}:{one.target.rekordbox_id}", analysis_roots=roots,
+            )
+            playlist_pair.assert_read_back(written, one.change)
+            said["pairs_written"] += 1
+        else:
+            continue
+        said["added"] += written.added
+        said["removed"] += written.removed
+        said["renumbered"] += written.renumbered
+    return said
 
 
 def _write_account(
