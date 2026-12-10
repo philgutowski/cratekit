@@ -24,7 +24,7 @@ from cratekit.cli import output, registry
 from cratekit.core import backup_facts, binaries, config, jobs, profiles, session
 from cratekit.core.cause import Cause, CratekitError, Remediation
 from cratekit.core.exit_codes import ExitCode, Remedy
-from cratekit.modules.tools import backup
+from cratekit.modules.tools import backup, backup_rotation, backup_watch
 
 #: A fixed instant far from any real clock, so an age is a computation, not a race.
 MOMENT = datetime(2026, 8, 29, 12, 0, 0, tzinfo=timezone.utc)
@@ -108,6 +108,18 @@ def no_rclone(monkeypatch, tmp_path):
     assert binaries.find("rclone") is None, (
         "rclone still resolves, so the refusal driven here is never reached"
     )
+
+
+@pytest.fixture
+def rotation_stands_still(monkeypatch) -> None:
+    """U1102's rotation of the dated database snapshots answering nothing (U1108).
+
+    It follows every database portion that published, through the portion's
+    runner, and lists the remote only where rclone resolves: on a Mac with
+    Homebrew's rclone a test saw the listing and on Linux it did not. A test
+    whose subject is not the rotation takes this, so it reads the same on both.
+    """
+    monkeypatch.setattr(backup_rotation, "rotate_after_backup", lambda cfg, **_: ([], None))
 
 
 def _entry() -> registry.Entry:
@@ -701,7 +713,7 @@ def _running(*names: str):
     return lambda: tuple(names)
 
 
-def test_a_named_portion_runs_only_its_own_half(cfg):
+def test_a_named_portion_runs_only_its_own_half(cfg, rclone, rotation_stands_still):
     """The narrowing, measured on both portions rather than asserted on one."""
     files = _answering(0)
     backup_cli.perform_backup(
@@ -720,6 +732,48 @@ def test_a_named_portion_runs_only_its_own_half(cfg):
     assert _labels(database) == [backup.SNAPSHOT_DATABASE, backup.SNAPSHOT_IDENTITY], (
         f"the database portion ran {_labels(database)}, not the snapshot and its marker"
     )
+
+
+def test_a_database_portion_on_a_fake_runner_never_lists_the_real_remote(cfg, rclone):
+    """U1108: the rotation's listing goes to the runner the portion was given, and no
+    rclone of this machine's runs, so a test with a fake runner reaches no remote."""
+    database = _answering(0)
+    backup_cli.perform_backup(
+        {}, portion=backup_facts.Portion.DATABASE, cfg=cfg, runner=database, now=MOMENT
+    )
+    assert backup_rotation.LIST_ROTATION in _labels(database), (
+        f"the rotation's listing never reached the injected runner: {_labels(database)}"
+    )
+    assert not rclone.exists(), f"an rclone ran beside the fake runner: {rclone.read_text()}"
+
+
+def test_the_watched_database_portion_reads_only_the_injected_lister(
+    cfg, monkeypatch, tmp_path
+):
+    """U1108: on the real runner the watch scans through the lister the backup was
+    given, while a command runs and between commands, never this machine's table."""
+    running = tmp_path / "a-command-is-running"
+    program = tmp_path / "slow-rclone"
+    program.write_text(f'#!/bin/sh\ntouch "{running}"\nsleep 0.3\nrm -f "{running}"\nexit 0\n')
+    program.chmod(0o755)
+    monkeypatch.setenv("CRATEKIT_BIN_RCLONE", str(program))
+    monkeypatch.setattr(backup_watch, "WATCH_EVERY", 0.05)
+    real: list[int] = []
+    monkeypatch.setattr(
+        "cratekit.core.processes.running_process_names", lambda: real.append(1) or ()
+    )
+    during: list[bool] = []
+
+    def lister() -> tuple[str, ...]:
+        during.append(running.exists())
+        return ()
+
+    report = backup_cli.perform_backup(
+        {}, portion=backup_facts.Portion.DATABASE, cfg=cfg, now=MOMENT, process_lister=lister
+    )
+    assert [entry["ran"] for entry in report["portions"]] == [True], report["portions"]
+    assert real == [], f"the database portion read this machine's process table {len(real)} time(s)"
+    assert any(during), "no scan was made while a command ran, so the watch was not reached"
 
 
 def test_no_portion_named_still_runs_the_whole_plan(cfg):
