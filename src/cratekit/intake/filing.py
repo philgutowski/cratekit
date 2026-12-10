@@ -37,6 +37,9 @@ NOTHING_TO_FILE = "nothing-to-file"
 #: The warning a landing carries when the filing did not follow it.
 FILED_DIFFERENTLY_WARNING = "landing-filed-differently"
 NOT_FILED_WARNING = "landing-not-filed"
+#: The warning a landing carries when its rows were filed and their genre
+#: Favorites were not (U1096): refused, the adds only mark among the causes.
+FAVORITES_NOT_FILED_WARNING = "landing-favorites-not-filed"
 
 #: The verb a person runs to file what a landing could not.
 ADOPT_APPLY = "crate adopt apply"
@@ -102,17 +105,20 @@ def read(
     declared: taxonomy.Taxonomy,
     predicted: Sequence[Prediction],
     *,
+    hearted: frozenset[str] = frozenset(),
     source_fills: bool,
 ) -> filing_rule.Reading:
     """What filing ``predicted`` after the commit writes, read on the plan's handle (U1096).
 
     Every place the filing files into and every genre Favorites its additive
-    half may add to, read for the gaps their commits close; ``source_fills``
-    when the landing's hearts fill the favourites' source before it.
+    half may add to, read for the gaps their commits close; ``hearted`` the
+    rows already held that the landing's hearts make favourites, and
+    ``source_fills`` when they fill the favourites' source before it.
     """
     pairs, buckets = filing_rule.pairs_of_places(declared, (one.place for one in predicted))
     return filing_rule.read(
-        cfg, db, declared, pairs=pairs, buckets=buckets, source_fills=source_fills
+        cfg, db, declared, pairs=pairs, buckets=buckets, hearted=hearted,
+        source_fills=source_fills,
     )
 
 
@@ -148,6 +154,9 @@ class Filed:
     favorites: Mapping[str, object] | None = None
     #: The refusal that stopped the filing, in a sentence, when one did.
     why: str = ""
+    #: Why the genre Favorites were not added whole after the rows were filed,
+    #: when a live run would not skip them the same way (U1096).
+    favorites_skipped: str = ""
 
 
 def file_landed(
@@ -218,7 +227,19 @@ def file_landed(
         filed=len(report.applied) + len(report.already_applied),
         memberships=membership.added,
         favorites=favorites,
+        favorites_skipped=_favorites_skipped(favorites),
     )
+
+
+def _favorites_skipped(favorites: Mapping[str, object]) -> str:
+    """Why the additive half did not add whole, or empty when it did or skipped as live would."""
+    if not favorites or apply_cli.favorites_read_back(favorites):
+        return ""
+    said = str(favorites.get("skipped") or "") or "; ".join(
+        str(one) for one in favorites.get("disagreements") or ()
+    )
+    cause = str(favorites.get("cause") or "")
+    return f"{said} ({cause})" if cause else said
 
 
 def _refuse_unplaced(membership: Any) -> None:
@@ -246,6 +267,17 @@ def warnings(filed: Filed) -> list[dict[str, str]]:
                     f"{len(filed.differing)} of them differently from what this "
                     f"landing's answer approved: {'; '.join(filed.differing)}; run "
                     f"{ADOPT_APPLY} to file them as they are planned now"
+                ),
+            }
+        ]
+    if filed.favorites_skipped:
+        return [
+            {
+                "code": FAVORITES_NOT_FILED_WARNING,
+                "message": (
+                    f"the rows landed and were filed, and their genre Favorites were not "
+                    f"added: {filed.favorites_skipped}; crate favorites refresh adds what "
+                    f"is owed"
                 ),
             }
         ]
@@ -298,5 +330,7 @@ def rehearsed_facts(filed: Filed | None) -> dict[str, Any]:
     }
     if filed.why or filed.differing:
         facts["filing why"] = filed.why or "; ".join(filed.differing)
+    if filed.favorites_skipped:
+        facts["filing favorites skipped"] = filed.favorites_skipped
     return facts
 

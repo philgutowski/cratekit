@@ -28,7 +28,7 @@ Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -69,17 +69,22 @@ class Reading:
 NOTHING = Reading()
 
 
+#: Each display pair a filing files into, with the content row of each membership
+#: it asks for there: a row id, or None for a row made by the same run.
+Pairs = Mapping[tuple[str, str], Sequence[str | None]]
+
+
 def pairs_of_places(
     declared: taxonomy.Taxonomy, places: Iterable[plan_engine.Predicted]
-) -> tuple[dict[tuple[str, str], int], frozenset[str]]:
-    """The display pairs a landing's predicted places file into, each with its count, and the buckets.
+) -> tuple[dict[tuple[str, str], list[str | None]], frozenset[str]]:
+    """The display pairs a landing's predicted places file into, one new row each, and the buckets.
 
     By :func:`cratekit.write.routing_pass.destination`, as
     :func:`cratekit.adopt.apply_cli.membership_locations` names them; a place
     filed nowhere files nothing, and a sub the taxonomy no longer declares is
     left out, as the writer's mapping leaves it.
     """
-    pairs: dict[tuple[str, str], int] = {}
+    pairs: dict[tuple[str, str], list[str | None]] = {}
     buckets: set[str] = set()
     for place in places:
         if place.disposition is not Disposition.ROUTE:
@@ -92,7 +97,7 @@ def pairs_of_places(
                 pair = destination(declared, place.bucket, sub)
             except KeyError:
                 continue
-            pairs[pair] = pairs.get(pair, 0) + 1
+            pairs.setdefault(pair, []).append(None)
     return pairs, frozenset(buckets)
 
 
@@ -101,16 +106,20 @@ def read(
     db: Any,
     declared: taxonomy.Taxonomy,
     *,
-    pairs: Mapping[tuple[str, str], int],
+    pairs: Pairs,
     buckets: Iterable[str],
+    hearted: Iterable[str] = (),
     source_fills: bool = False,
 ) -> Reading:
     """What filing into ``pairs`` writes, read on ``db``: the adds, the gaps, and what is unknown.
 
-    ``pairs`` maps each display pair to the memberships filed there;
-    ``buckets`` names the genre folders those are in. ``source_fills`` says
-    the run fills the favourites' source before the filing, as a landing's
-    hearts do, so a source empty now does not mean the additive half skips.
+    A membership is an add only when the writer will insert it: a row made by
+    the run, or one not live in every playlist the writer's find could answer
+    for its pair. Only a playlist an add goes into is closed up, so only its
+    gaps are read. ``buckets`` names the genre folders the filing files into;
+    ``hearted`` the rows the run makes favourites before the filing, and
+    ``source_fills`` says it does, so a source empty now does not mean the
+    additive half skips.
     """
     if not pairs:
         return NOTHING
@@ -122,35 +131,61 @@ def read(
         )
     except CratekitError:
         # BOTH WRITERS REFUSE THIS ROOT BEFORE THEY WRITE (the module docstring).
-        return Reading(adds=sum(pairs.values()))
-    playlists = _found(db, root_id, pairs)
-    into, made, others, unread = _genre_into(cfg, db, declared, registry, frozenset(buckets),
-                                              source_fills=source_fills)
+        return Reading(adds=sum(len(rows) for rows in pairs.values()))
+    adds, playlists = _inserted(db, root_id, pairs)
+    into, made, others, unread = _genre_into(
+        cfg, db, declared, registry, frozenset(buckets), frozenset(hearted),
+        source_fills=source_fills,
+    )
     return Reading(
-        adds=sum(pairs.values()) + made + others,
+        adds=adds + made + others,
         gaps=numbers.held_moves(db, (*playlists, *into)),
         unread=unread,
     )
 
 
-def _found(db: Any, root_id: str, pairs: Iterable[tuple[str, str]]) -> tuple[str, ...]:
-    """Every playlist the writer's find could answer for each pair, under the root, removed or not."""
+def _inserted(db: Any, root_id: str, pairs: Pairs) -> tuple[int, tuple[str, ...]]:
+    """How many memberships the writer inserts, and every playlist one could go into."""
     root = str(root_id)
-    found: list[str] = []
-    for folder_display, sub_display in sorted(set(pairs)):
-        folders = {
-            str(row.ID)
-            for row in db.get_playlist(Name=folder_display)
-            if rb_writer.is_folder(row) and str(getattr(row, "ParentID", "")) == root
-        }
-        if not folders:
-            continue
-        found.extend(
-            str(row.ID)
-            for row in db.get_playlist(Name=sub_display)
-            if not rb_writer.is_folder(row) and str(getattr(row, "ParentID", "")) in folders
-        )
-    return tuple(dict.fromkeys(found))
+    members: dict[str, frozenset[str]] = {}
+
+    def live(playlist: str) -> frozenset[str]:
+        if playlist not in members:
+            members[playlist] = frozenset(
+                str(song.ContentID)
+                for song in db.get_playlist_songs(PlaylistID=playlist)
+                if not rb_writer.membership_removed(song)
+            )
+        return members[playlist]
+
+    adds = 0
+    into: list[str] = []
+    for (folder_display, sub_display), rows in sorted(pairs.items()):
+        found = _found(db, root, folder_display, sub_display)
+        new = [
+            one for one in rows
+            if one is None or not found or not all(str(one) in live(pl) for pl in found)
+        ]
+        adds += len(new)
+        if new:
+            into.extend(found)
+    return adds, tuple(dict.fromkeys(into))
+
+
+def _found(db: Any, root: str, folder_display: str, sub_display: str) -> list[str]:
+    """Every playlist the writer's find could answer for one pair, under the root, removed or not."""
+    folders = {
+        str(row.ID)
+        for row in db.get_playlist(Name=folder_display)
+        if rb_writer.is_folder(row) and str(getattr(row, "ParentID", "")) == root
+    }
+    if not folders:
+        return []
+    return [
+        str(row.ID)
+        for row in db.get_playlist(Name=sub_display)
+        if not rb_writer.is_folder(row) and str(getattr(row, "ParentID", "")) in folders
+    ]
 
 
 def _genre_into(
@@ -159,10 +194,16 @@ def _genre_into(
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
     buckets: frozenset[str],
+    hearted: frozenset[str],
     *,
     source_fills: bool,
 ) -> tuple[tuple[str, ...], int, int, tuple[str, ...]]:
-    """The genre Favorites the additive half may add to, how many it makes, the others it adds, and what is unknown."""
+    """The genre Favorites the additive half may add to, how many it makes, the others it adds, and what is unknown.
+
+    A folder counts when the filing files into it, when it lacks a favourite
+    now, or when a row the run makes a favourite is already in it and not in
+    its Favorites (an owned heart, R-2585's shape one file over).
+    """
     if genre_favorites.favorites_class(declared) is None:
         return (), 0, 0, ()
     try:
@@ -179,8 +220,9 @@ def _genre_into(
     made = others = 0
     for folder in planned.folders:
         lacking = len(folder.adds)
-        others += lacking
-        if not (lacking or folder.bucket in buckets):
+        joining = len((hearted & frozenset(folder.members)) - frozenset(folder.present))
+        others += lacking + joining
+        if not (lacking or joining or folder.bucket in buckets):
             continue
         if folder.playlist_id:
             into.append(folder.playlist_id)

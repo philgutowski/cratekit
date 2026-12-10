@@ -1188,6 +1188,15 @@ def _rehearse_native(ctx, cfg: config.Config, planned: landing.Plan, **how: Any)
                 f"the same way, and {filing.ADOPT_APPLY} files them",
             )
         )
+    elif facts.get("filing favorites skipped"):
+        warnings.append(
+            land_native._note(
+                filing.REHEARSAL_NOT_FILED_WARNING,
+                f"the rows landed and were filed on the copy, and their genre Favorites were "
+                f"not added there: {facts['filing favorites skipped']}; the live landing "
+                f"files the same way, and crate favorites refresh adds what is owed",
+            )
+        )
     return ctx.envelope(data=data, warnings=warnings)
 
 

@@ -1611,14 +1611,16 @@ analyze adopt` after the visit. Neither is a warning.
   BY GENRE + ENERGY; the gate shows each row's bucket. If the plan after the
   commit differs, nothing is filed and the run names `crate adopt apply`.
   `--land-only` lands without filing. The filing is on the rehearsal rule with
-  the landing (U1096): each row already held in a playlist it files into, its
-  genre Favorites among them, that its commit moves as it closes that
-  playlist's gaps is a change in `plan writes`, and a genre Favorites it could
-  not plan before the landing's hearts fill their source is one too. A
-  rehearsal files the landed rows on its copy and says so under
-  `totals.rehearsal.filing`; a landing that only adds files on handles marked
-  adds only, and a filing that mark refuses is rolled back and the landing
-  stands with `landing-not-filed`.
+  the landing (U1096): each row already held in a playlist it adds to, its
+  genre Favorites among them (those a filed row or a row the pass hearts
+  joins), that its commit moves as it closes that playlist's gaps is a change
+  in `plan writes`, and a genre Favorites it could not plan before the
+  landing's hearts fill their source is one too. A rehearsal files the landed
+  rows on its copy and says so under `totals.rehearsal.filing`; a landing that
+  only adds files on handles marked adds only. A filing whose memberships that
+  mark refuses is rolled back and the landing stands with `landing-not-filed`;
+  genre Favorites it refuses are rolled back with the rows filed, said as
+  `landing-favorites-not-filed`.
 - `--manifest` (from `label approved`) files label tracks under `Record Labels
   / <Label> / <Label> <year>`. `--label NAME` files every file under one label;
   `--label-from-tags` files each by its own label tag. Either uses the file's
@@ -3226,8 +3228,9 @@ crate inbox rotate
 **Adopting an existing library.** `crate adopt scan` queues a census; `crate
 adopt apply` shows the plan at `adopt.apply.approve` and files tracks and
 writes their genre tags. It is on the rehearsal rule (U1096): the gate shows
-`plan writes`, `rehearsal requirement` and `rehearsal_verdict`, each row
-already held in a playlist it files into, its genre Favorites among them,
+`plan writes`, `rehearsal requirement` and `rehearsal_verdict`: each
+membership it inserts an add (one already held is neither), and each row
+already held in a playlist it inserts into, its genre Favorites among them,
 that a commit moves as it closes that playlist's gaps a change; an apply the
 rule requires a rehearsal for is refused `rehearsal-required` before a job is
 queued, and again by the job if a gap appears after. `crate adopt apply

@@ -325,8 +325,16 @@ def build(parser, entry) -> None:
 def reading(
     cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy
 ) -> filing_rule.Reading:
-    """What :func:`file_plan` writes of ``plan``, read on a handle of its own opened to read."""
-    wanted = planned_memberships(plan, declared)
+    """What :func:`file_plan` writes of ``plan``, read on a handle of its own opened to read.
+
+    Each membership by its row, as :func:`planned_memberships` hands the tree
+    writer its path, so one already held is no add and closes up nothing.
+    """
+    wanted = _rows_by_pair(plan.applicable(), declared, lambda entry: entry.sub)
+    for pair, rows in _rows_by_pair(
+        plan.vocal_additions(), declared, lambda entry: entry.vocal_sub
+    ).items():
+        wanted.setdefault(pair, []).extend(rows)
     if not wanted:
         return filing_rule.NOTHING
     buckets = {entry.bucket for entry in plan.applicable()}
@@ -335,12 +343,27 @@ def reading(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
     try:
-        return filing_rule.read(
-            cfg, db, declared, pairs={pair: len(rows) for pair, rows in wanted.items()},
-            buckets=buckets,
-        )
+        return filing_rule.read(cfg, db, declared, pairs=wanted, buckets=buckets)
     finally:
         rb_writer.close_db(db)
+
+
+def _rows_by_pair(
+    entries: Sequence[plan_engine.PlanEntry],
+    declared: taxonomy.Taxonomy,
+    sub_of: Callable[[plan_engine.PlanEntry], str],
+) -> dict[tuple[str, str], list[str | None]]:
+    """:func:`_locations`' grouping, by each entry's row rather than its path."""
+    grouped: dict[tuple[str, str], list[str | None]] = {}
+    for entry in entries:
+        if not entry.path:
+            continue
+        try:
+            pair = destination(declared, entry.bucket, sub_of(entry))
+        except KeyError:
+            continue
+        grouped.setdefault(pair, []).append(entry.content_id or None)
+    return grouped
 
 
 def rehearsal_digest(plan: plan_engine.AdoptionPlan, read: filing_rule.Reading) -> str:
@@ -405,7 +428,7 @@ def _rehearsed_write(
                 origin=("adopt", "apply_cli"),
                 detail={"failed": sorted(report.failed)},
             )
-        if not _read_back(favorites):
+        if not favorites_read_back(favorites):
             # A GENRE HALF THE COPY COULD NOT WRITE WHOLE IS NO REHEARSAL OF IT.
             raise refuse(
                 str(favorites.get("cause") or "session-committed-unverified"),
@@ -442,7 +465,7 @@ def _refuse_unplaced_rehearsed(membership: trees.MembershipReport) -> None:
 _SKIPS_AS_LIVE = frozenset({genre_favorites.CLASS_UNDECLARED, genre_favorites.SOURCE_MISSING})
 
 
-def _read_back(favorites: Mapping[str, object]) -> bool:
+def favorites_read_back(favorites: Mapping[str, object]) -> bool:
     """Whether the additive half ran whole and read back as planned, or skipped as live would."""
     if favorites.get("disagreements"):
         return False
@@ -778,7 +801,7 @@ def handle(job, item, cfg) -> jobs.Produced:
         refuse_unplaced=lambda placed: _refuse_unplaced(placed, job, cfg),
         adds_only=needed is not None and needed.classified.adds_only,
     )
-    if needed is not None and not report.failed and _read_back(favorites):
+    if needed is not None and not report.failed and favorites_read_back(favorites):
         # PROVEN ONLY BY A WRITE THAT READ BACK (U1094).
         rehearsal_verbs.prove(
             VERB, str((job.payload or {}).get(jobs.GATE_RUN_KEY) or job.job_id), found, needed

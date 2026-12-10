@@ -951,12 +951,26 @@ def native_planner(
             hearts = made.favorites
             fills = hearts is not None and not hearts.skipped and bool(hearts.items or hearts.owned)
             return native.with_filing(
-                made, predicted, filing.read(cfg, db, declared, predicted, source_fills=fills)
+                made, predicted,
+                filing.read(
+                    cfg, db, declared, predicted, hearted=_hearted(made) if fills else frozenset(),
+                    source_fills=fills,
+                ),
             )
 
         return plan
 
     return planner
+
+
+def _hearted(rows: native.NativePlan) -> frozenset[str]:
+    """The rows already held that the landing's hearts make favourites: owned, and landed again."""
+    hearts = rows.favorites
+    if hearts is None:
+        return frozenset()
+    held = {str(row.target): row.content_id for row in rows.rows if row.action == native.PRESENT}
+    again = {held[str(item.target)] for item in hearts.items if held.get(str(item.target))}
+    return frozenset({*(one.content_id for one in hearts.owned), *map(str, again)})
 
 
 def landed_warnings(
