@@ -24,7 +24,7 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 
-from cratekit.core import tags
+from cratekit.core import tag_write_log, tags
 
 log = logging.getLogger(__name__)
 
@@ -343,6 +343,7 @@ def write_front_cover(path: Path, jpeg: bytes, *, max_bytes: int = ART_MAX_BYTES
         raise ArtError(f"the picture is {len(jpeg)} bytes, over the {max_bytes} byte cap{fix}")
 
     try:
+        size_before = tag_write_log.file_size(path)
         handle = tags._open(path)
 
         if suffix in tags.FLAC_SUFFIXES:
@@ -379,7 +380,7 @@ def write_front_cover(path: Path, jpeg: bytes, *, max_bytes: int = ART_MAX_BYTES
                 APIC(encoding=3, mime=JPEG_MIME, type=FRONT_COVER, desc="Cover", data=jpeg)
             )
 
-        tags._save(path, handle)
+        tags._save_logged(path, handle, action=tag_write_log.ART, size_before=size_before)
         return True
     except Exception as exc:  # noqa: BLE001 - one bad file must not abort a batch
         log.debug("art write failed for %s: %s", path, exc)
@@ -458,6 +459,7 @@ def repair_in_place(path: Path) -> ArtRepair:
     if path.suffix.lower() not in tags.FLAC_SUFFIXES:
         return ArtRepair(REPAIR_UNCHECKED, f"{path.suffix or 'no suffix'} is not repaired")
     try:
+        size_before = tag_write_log.file_size(path)
         handle = tags._open(path)
         blocks = list(handle.pictures)
     except Exception as exc:  # noqa: BLE001 - mutagen raises many types
@@ -482,7 +484,7 @@ def repair_in_place(path: Path) -> ArtRepair:
         handle.clear_pictures()
         for block in blocks:
             handle.add_picture(block)
-        tags._save(path, handle)
+        tags._save_logged(path, handle, action=tag_write_log.ART, size_before=size_before)
     except Exception as exc:  # noqa: BLE001 - one bad file must not abort a batch
         return ArtRepair(REPAIR_ERROR, f"the repaired art could not be saved: {exc}")
     detail = f"{len(broken)} of {len(blocks)} pictures re-encoded"

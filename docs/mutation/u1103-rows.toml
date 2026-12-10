@@ -1,0 +1,267 @@
+name = "u1103"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_noop_compare"
+description = "_rewrite: save whenever the edit ran, dropping the before and after comparison"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''        changed = edit(handle) is not False and _tag_state(handle) != before'''
+new = '''        changed = edit(handle) is not False'''
+
+[[rows]]
+id = "M02_size_after"
+description = "_rewrite: log the size before as the size after a rewrite"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''        size_after=tag_write_log.file_size(path) if changed else size_before,
+        no_op=not changed,
+    )
+    return True
+
+
+def _set_field'''
+new = '''        size_after=size_before,
+        no_op=not changed,
+    )
+    return True
+
+
+def _set_field'''
+
+[[rows]]
+id = "M03_noop_flag"
+description = "_rewrite: log every write as a rewrite, never a no op"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''        fields=fields,
+        size_before=size_before,
+        size_after=tag_write_log.file_size(path) if changed else size_before,
+        no_op=not changed,'''
+new = '''        fields=fields,
+        size_before=size_before,
+        size_after=tag_write_log.file_size(path) if changed else size_before,
+        no_op=False,'''
+
+[[rows]]
+id = "M04_id3_text_ignored"
+description = "_stored: an ID3 text frame compares by its class alone, so a new value reads as equal and is never saved"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''        return (type(value).__name__, tuple(str(one) for one in text))'''
+new = '''        return (type(value).__name__, ())'''
+
+[[rows]]
+id = "M05_mp4_bytes_ignored"
+description = "_stored: an MP4 freeform atom compares without its bytes, so a new value reads as equal"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''            bytes(value),
+            getattr(value, "dataformat", None),'''
+new = '''            b"",
+            getattr(value, "dataformat", None),'''
+
+[[rows]]
+id = "M06_vorbis_values_ignored"
+description = "_tag_state: Vorbis keys compare without their values, so a new value reads as equal"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''        return {key.lower(): tuple(values) for key, values in as_dict().items()}'''
+new = '''        return {key.lower(): () for key, values in as_dict().items()}'''
+
+[[rows]]
+id = "M07_list_values_ignored"
+description = "_stored: a list of stored values compares as empty, so an MP4 text atom change reads as equal"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''        return tuple(_stored(one) for one in value)'''
+new = '''        return ()'''
+
+[[rows]]
+id = "M08_overlap_guard"
+description = "_write_and_clear: drop the refusal of a field both written and cleared"
+file = "src/cratekit/core/tags.py"
+surface = "maintainer"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''    if both:
+        raise ValueError'''
+new = '''    if False:
+        raise ValueError'''
+
+[[rows]]
+id = "M09_id3_absent_block"
+description = "_write_and_clear: drop the absent ID3 block return, so a clear on a file with no block fails"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''        if dialect is Dialect.ID3 and handle.tags is None:
+            # Nothing to remove, and adding a tag block in order to delete
+            # from it would write a change where the file already agrees.
+            return
+        target'''
+new = '''        target'''
+
+[[rows]]
+id = "M10_action_clear"
+description = "_write_and_clear: log a clear as a write"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''        action=tag_write_log.WRITE if todo else tag_write_log.CLEAR,'''
+new = '''        action=tag_write_log.WRITE,'''
+
+[[rows]]
+id = "M11_strip_any_block"
+description = "strip_tags: never strip, reading every file as already bare"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''        changed = handle.tags is not None'''
+new = '''        changed = False'''
+
+[[rows]]
+id = "M12_strip_logged"
+description = "strip_tags: log nothing for a strip"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_tags.py", "tests/test_restore_tags.py", "tests/test_second_genre_guards_mirror.py"]
+old = '''    tag_write_log.record(
+        path,
+        action=tag_write_log.STRIP,'''
+new = '''    (lambda *a, **k: None)(
+        path,
+        action=tag_write_log.STRIP,'''
+
+[[rows]]
+id = "M13_verb_spelling"
+description = "verb: keep the registry's dotted name rather than the verb as typed"
+file = "src/cratekit/core/tag_write_log.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py"]
+old = '''    token = _VERB.set(name.replace(".", " "))'''
+new = '''    token = _VERB.set(name)'''
+
+[[rows]]
+id = "M14_verb_reset"
+description = "verb: never reset the context variable, so a later write keeps an ended verb's name"
+file = "src/cratekit/core/tag_write_log.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py"]
+old = '''        _VERB.reset(token)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M15_art_logged"
+description = "_save_logged: save cover art without logging it"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_art.py"]
+old = '''    _save(path, handle)
+    tag_write_log.record(
+        path,
+        action=action,
+        fields=(),'''
+new = '''    _save(path, handle)
+    (lambda *a, **k: None)(
+        path,
+        action=action,
+        fields=(),'''
+
+[[rows]]
+id = "M16_age_out"
+description = "_append: never age out, appending past a stale first row"
+file = "src/cratekit/core/tag_write_log.py"
+surface = "maintainer"
+tests = ["tests/test_tag_write_log.py"]
+old = '''        if _first_is_stale(target, row.at - PRUNE_SLACK):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M17_expired_direction"
+description = "_expired: drop the recent rows and keep the old ones"
+file = "src/cratekit/core/tag_write_log.py"
+surface = "maintainer"
+tests = ["tests/test_tag_write_log.py"]
+old = '''    return row.at < now - timedelta(days=RETENTION_DAYS)'''
+new = '''    return row.at > now - timedelta(days=RETENTION_DAYS)'''
+
+[[rows]]
+id = "M18_since_filter"
+description = "read: count every row whatever the window"
+file = "src/cratekit/core/tag_write_log.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py"]
+old = '''            elif since is None or one.at >= since:'''
+new = '''            elif True:'''
+
+[[rows]]
+id = "M19_unreadable_count"
+description = "read: drop an unreadable line silently"
+file = "src/cratekit/core/tag_write_log.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py"]
+old = '''                unreadable += 1'''
+new = '''                pass'''
+
+[[rows]]
+id = "M20_noop_files"
+description = "summarize: list a file only no ops touched as rewritten"
+file = "src/cratekit/core/tag_write_log.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py"]
+old = '''        if not rewrites:
+            continue'''
+new = '''        if False:
+            continue'''
+
+[[rows]]
+id = "M21_latest_size"
+description = "summarize: take the earliest rewrite's size rather than the latest"
+file = "src/cratekit/core/tag_write_log.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py"]
+old = '''                size=max(rewrites, key=lambda one: one.at).size_after,'''
+new = '''                size=min(rewrites, key=lambda one: one.at).size_after,'''
+
+[[rows]]
+id = "M22_rank_direction"
+description = "summarize: rank the least rewritten file first"
+file = "src/cratekit/core/tag_write_log.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py"]
+old = '''    files.sort(key=lambda one: (-one.rewrites, one.path))'''
+new = '''    files.sort(key=lambda one: (one.rewrites, one.path))'''
+
+[[rows]]
+id = "M23_backup_window"
+description = "_since: ignore the last backup and count every row"
+file = "src/cratekit/cli/tag_writes.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py"]
+old = '''    return fact.completed_at, SINCE_BACKUP, None'''
+new = '''    return None, SINCE_BACKUP, None'''
+
+[[rows]]
+id = "M24_dispatch_stamp"
+description = "_dispatched: drop the verb stamp, so every write is unattributed"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py"]
+old = '''    ) as scope, tag_write_log.verb(entry.name):'''
+new = '''    ) as scope:'''
+
+[[rows]]
+id = "M25_marks_cleared"
+description = "_write_tags in mirror edits: clear the fields but not their hand marks"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_write_log.py", "tests/test_second_genre_guards_mirror.py", "tests/test_mirror_edits.py", "tests/test_organize_mirror_edits.py"]
+old = '''        path, written, clear=[*cleared, *marks]'''
+new = '''        path, written, clear=[*cleared]'''

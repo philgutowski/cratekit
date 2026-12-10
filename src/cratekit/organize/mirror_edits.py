@@ -895,9 +895,10 @@ def _write_tags(change: Change) -> bool:
     # A FIELD CLEARED TAKES ITS HAND MARK WITH IT (U1025), every marked field by
     # the one table, so a value a later pass fills in is never read as a person's.
     marks = [hand_marks.MARKS[name] for name in cleared if name in hand_marks.MARKS]
-    if written and not tags.write_tags(path, written):
-        return False
-    if (cleared or marks) and not tags.clear_tags(path, [*cleared, *marks]):
+    # One save for the values and the clears (U1103), so a backup sends the file once.
+    if (written or cleared or marks) and not tags.write_tags(
+        path, written, clear=[*cleared, *marks]
+    ):
         return False
     return (
         not any(hand_marks.is_hand_set(path, name) for name in cleared if name in hand_marks.MARKS)
