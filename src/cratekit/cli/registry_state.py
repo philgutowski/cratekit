@@ -254,6 +254,23 @@ STATE_VERBS: tuple[Entry, ...] = (
         # Landed with its sibling above: one module.
     ),
     Entry(
+        name="restore.prune",
+        summary="delete the write snapshots the retention rule no longer keeps, at a gate",
+        module="cratekit.cli.restore_prune", builder="build_prune", handler_key="restore.prune",
+        feature_rows=(12,), emits=frozenset({"plan"}), output_schema="plan/1",
+        writes=frozenset({"files"}), destructive=True,
+        doctor_checks=("library.mounted", "library.identity"),
+        gates=(
+            GateSpec(
+                name="restore.prune.confirm", options=("prune", "abort"),
+                prompt="Delete these write snapshots, keeping the newest five and the last thirty days?",
+                explicit=True, digest_source="plan",
+            ),
+        ),
+        # U1101: the snapshot store's backlog, which the automatic prune after a
+        # write leaves alone. ``files``: each snapshot is a folder on the volume.
+    ),
+    Entry(
         name="restore.bare-metal",
         summary="recover the mirror and the database onto a replacement drive",
         module="cratekit.session.restore_cli", builder="build_bare_metal",

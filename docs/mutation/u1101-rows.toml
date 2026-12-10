@@ -1,0 +1,248 @@
+name = "u1101"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_floor_ignored"
+description = "prune_after_write: the floor is dropped, so the automatic prune reaches captures made before the prune existed"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''            cfg, now=now, made_since=floor if floor is not None else AUTOMATIC_PRUNE_FLOOR'''
+new = '''            cfg, now=now, made_since=None'''
+
+[[rows]]
+id = "R2_floor_comparison"
+description = "prune: the made_since comparison never skips, so a floor protects nothing"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''        if floor is not None and entry.modified < floor:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "R3_only_filter"
+description = "prune: the only filter never skips, so the verb deletes what it did not show"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''        if allowed is not None and entry.root not in allowed:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "R4_after_write_raises"
+description = "prune_after_write: a refusal or failure is raised into the write it follows"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''            exc,
+        )
+        return ()'''
+new = '''            exc,
+        )
+        raise'''
+
+[[rows]]
+id = "R5_protection_unread_flag"
+description = "retention_plan: protection_unread never set, so doctor reads an unread store as within the rule"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''        protection_unread=spared is None,'''
+new = '''        protection_unread=False,'''
+
+[[rows]]
+id = "R6_latch_refusal"
+description = "prune: no refusal while a restore is unreconciled, so the capture it restores from can be pruned"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''    reconcile.assert_converged(cfg)
+    decided = retention_plan('''
+new = '''    decided = retention_plan('''
+
+[[rows]]
+id = "R7_open_session_refusal"
+description = "prune (existing): no refusal while a session is open, owning None"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''        if open_runs:
+            raise refuse(
+                "internal-error",
+                "pruning was asked for'''
+new = '''        if False:
+            raise refuse(
+                "internal-error",
+                "pruning was asked for'''
+
+[[rows]]
+id = "R8_age_bound"
+description = "retention_plan (existing): every candidate past the count is deleted whatever its age"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''            if entry.modified < cutoff:'''
+new = '''            if True:'''
+
+[[rows]]
+id = "R9_count_bound"
+description = "retention_plan (existing): the newest five no longer survive on count"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''        if entry.protected or position < max(rules.keep, 0):'''
+new = '''        if entry.protected:'''
+
+[[rows]]
+id = "R10_protected_spared"
+description = "retention_plan (existing): a protected capture is no longer spared"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''        if entry.protected or position < max(rules.keep, 0):'''
+new = '''        if position < max(rules.keep, 0):'''
+
+[[rows]]
+id = "R11_provider_failure"
+description = "retention_plan (existing): a raising provider protects nothing instead of everything"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''        spared = None
+'''
+new = '''        spared = set()
+'''
+
+[[rows]]
+id = "S1_write_intent_only"
+description = "assert_gates: a recovery session prunes too"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''            and intent is Intent.WRITE
+'''
+new = '''
+'''
+
+[[rows]]
+id = "S2_capture_taken_only"
+description = "assert_gates: a session that took no capture prunes too"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''            and record.snapshot_path
+'''
+new = '''
+'''
+
+[[rows]]
+id = "S3_prune_wired"
+description = "assert_gates: the automatic prune is never called"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''            restore_retention.prune_after_write(resolved, now=now)'''
+new = '''            del restore_retention'''
+
+[[rows]]
+id = "V1_abort"
+description = "restore prune: abort no longer returns before deleting"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''    if option == "abort" or not decided.deleting:'''
+new = '''    if not decided.deleting:'''
+
+[[rows]]
+id = "V2_open_session"
+description = "restore prune: no refusal while a session is open"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''        if open_runs:
+            raise _refuse_open'''
+new = '''        if False:
+            raise _refuse_open'''
+
+[[rows]]
+id = "V3_only_shown"
+description = "restore prune: deletes the plan recomputed under the lock, not the one shown"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''            cfg, only=frozenset(entry.root for entry in decided.deleting)'''
+new = '''            cfg, only=None'''
+
+[[rows]]
+id = "V4_digest_items"
+description = "restore prune: the digest no longer covers the captures, so a stale answer deletes"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''            {"kind": "restore.prune", "store": str(decided.root), "items": items}'''
+new = '''            {"kind": "restore.prune", "store": str(decided.root)}'''
+
+[[rows]]
+id = "D1_doctor_unread"
+description = "doctor restore.snapshots: an unread protection reads as a store within the rule"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_app_fixtures.py", "tests/test_doctor.py"]
+old = '''    if decided.protection_unread:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "D2_doctor_unpruned"
+description = "doctor restore.snapshots: an unpruned store reads ok"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_app_fixtures.py", "tests/test_doctor.py"]
+old = '''    if decided.deleting:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "B1_rehearsal_exclude"
+description = "backup: the rehearsal areas are mirrored again"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_backup_quick.py", "tests/test_app_backup_fixtures.py"]
+old = '''    patterns.append("/" + areas.as_posix() + "/**")'''
+new = '''    pass'''
+
+[[rows]]
+id = "B2_rehearsal_anchor"
+description = "backup: the rehearsal exclude loses its root anchor"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_backup_quick.py", "tests/test_app_backup_fixtures.py"]
+old = '''    patterns.append("/" + areas.as_posix() + "/**")'''
+new = '''    patterns.append(areas.as_posix() + "/**")'''
+
+[[rows]]
+id = "C1_gone_capture_path"
+description = "capture_root_of: a gone capture reads as the store above it"
+file = "src/cratekit/core/restore.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''    if (path.parent / snapshot.MANIFEST_NAME).is_file():
+        return path.parent
+    return path'''
+new = '''    return path.parent'''
+
+[[rows]]
+id = "C2_gone_named_gone"
+description = "read_manifest: a gone capture is reported as unreadable"
+file = "src/cratekit/core/snapshot.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''    if not root.exists():'''
+new = '''    if False:'''
+[[rows]]
+id = "V5_latch_before_gate"
+description = "restore prune: the unfinished restore check moves back after the question, so the gate offers the capture it needs"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_restore_cli.py"]
+old = '''    reconcile.assert_converged(cfg)
+    decided = restore.retention_plan(cfg)'''
+new = '''    decided = restore.retention_plan(cfg)'''
