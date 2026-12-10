@@ -124,7 +124,7 @@ description = "track_urls: never ask for the anchor's page without its version"
 file = "src/cratekit/setbuilder/set79.py"
 surface = "user"
 tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
-old = '''    titles = dict.fromkeys((title, pairings.split_version(title)[0]))'''
+old = '''    titles = dict.fromkeys((title, base if plain else title))'''
 new = '''    titles = dict.fromkeys((title,))'''
 
 [[rows]]
@@ -162,4 +162,3 @@ surface = "user"
 tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
 old = '''    titles = dict.fromkeys((title, base if plain else title))'''
 new = '''    titles = dict.fromkeys((title, base))'''
-
