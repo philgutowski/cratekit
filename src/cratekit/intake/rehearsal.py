@@ -11,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -26,6 +27,8 @@ from cratekit.core import config, rb_writer
 from cratekit.core.cause import refuse
 
 _ORIGIN = ("core", "rehearsal")
+
+logger = logging.getLogger(__name__)
 
 #: Never copied: the database (its own file set), locks (held on an inode), the
 #: active run sentinel, and histories such as the snapshots and rehearsal areas.
@@ -200,16 +203,21 @@ def _carry_installation_state(area: Area) -> None:
 
     THE LIVE FILE IS ONLY READ, and what the rehearsal writes to its copy (a
     probe's acceptance, a confirmation, a first baseline) goes with the area.
-    An entry live lacks is not made, so the area refuses as live does; one that
-    cannot be read RAISES rather than be carried as absent, which would refuse
-    for another reason than live gives (U1099).
+    An entry live lacks is not made, so the area refuses as live does. One that
+    cannot be read is not carried either, and warns: under the pin live reads
+    the record only after a commit, and only warns then, so refusing the area
+    would block a rehearsal live lets through; off the pin both refuse, the
+    area for no record rather than an unreadable one (U1099).
     """
     found: dict[str, bytes] = {}
     for key in INSTALLATION_CARRIED:
+        path = config.state_path(key)
         try:
-            found[key] = config.state_path(key).read_bytes()
+            found[key] = path.read_bytes()
         except FileNotFoundError:
             continue
+        except OSError as exc:
+            logger.warning("%s could not be read, so the rehearsal carries none: %s", path, exc)
     with redirected(area):
         for key, data in found.items():
             config.atomic_write_bytes(data, config.state_path(key))

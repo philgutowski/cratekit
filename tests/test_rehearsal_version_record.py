@@ -142,14 +142,33 @@ def test_the_record_is_still_left_behind_by_a_fork():
     assert rb_versions.STATE_KEY in rehearsal.INSTALLATION_CARRIED
 
 
-def test_a_record_that_cannot_be_read_refuses_the_area_and_leaves_none(native_library):
-    """Never read as absent: an area with no record would name a different refusal."""
+def test_a_record_that_cannot_be_read_is_not_carried_and_the_area_opens(native_library, caplog):
+    """Under the pin live only warns of it after a commit, so the area must not refuse."""
     cfg, _root = native_library
     rb_versions.record_path().mkdir(parents=True)
-    with pytest.raises(OSError):
-        rehearsal.open_area(cfg, "2026-12-10T01:00:00Z-dddd")
-    for root in (rehearsal.volume_root(cfg), rehearsal.local_root()):
-        assert not root.is_dir() or not any(root.iterdir()), "a half made area was left"
+    area = rehearsal.open_area(cfg, "2026-12-10T01:00:00Z-dddd")
+    try:
+        assert not _area_record(area).exists()
+    finally:
+        rehearsal.remove(area)
+    assert "carries none" in caplog.text
+    assert rb_versions.record_path().is_dir(), "the area touched the live record"
+
+
+def test_under_the_pin_a_record_that_cannot_be_read_still_lets_a_landing_rehearse(staged):
+    rb_versions.record_path().mkdir(parents=True)
+    code, rehearsed = drive(land._land("--rehearse"))
+    assert code == int(ExitCode.OK), rehearsed
+
+
+def test_off_the_pin_a_record_that_cannot_be_read_refuses_the_landing_rehearsal(
+    staged, monkeypatch
+):
+    rb_versions.record_path().mkdir(parents=True)
+    monkeypatch.setattr(rb_writer, "read_installed_app_version", lambda **_: UPDATED)
+    code, refused = drive(land._land("--rehearse"))
+    assert code == int(ExitCode.VERSION_PIN), refused
+    assert refused["cause"]["reason"] == live_refusal(staged) == "app-version-pin-drift"
 
 
 # An intake landing, rehearsed
