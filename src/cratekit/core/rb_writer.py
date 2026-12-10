@@ -78,7 +78,6 @@ from cratekit.core.rb_copies import disposable_copy as disposable_copy
 from cratekit.core.rb_copies import disposable_root as disposable_root
 from cratekit.core.rb_copies import file_set as file_set
 from cratekit.core.rb_copies import integrity_ok as integrity_ok
-from cratekit.core.rb_copies import prune_snapshots as prune_snapshots
 from cratekit.core.rb_copies import read_only_copy as read_only_copy
 from cratekit.core.rb_copies import recorded_db_drives as recorded_db_drives
 from cratekit.core.rb_copies import restore_from_snapshot as restore_from_snapshot

@@ -33,3 +33,51 @@ all. An amendment to an archived entry is made in its archive file.
 **Measured cost.** Driven at the review on the recorded live page with `data-total` raised to 120: eight sets, nothing said. The recorded page renders all eight of its eight sets, so whether a live page ever renders fewer than it holds, and how many, is unmeasured; the appearances address's answer was never recorded, so a reader for it cannot be built from the cloud.
 
 **Closes when:** an attended run records a track page whose `data-total` exceeds its rendered rows, and the appearances answer for it, and the reader follows it or names the shortfall in the report.
+
+---
+
+## R-2605. A session whose recorded snapshot store is itself gone names the store as its capture
+
+**Found:** at the review of #1462, U1101, 2026-12-10.
+
+**The mechanism.** `restore.capture_root_of` returns the recorded path's parent when that parent is not a directory, so a session recorded under a store that no longer exists at that path (a library whose root moved) is reported as "the capture <store> is gone", naming the store rather than the capture.
+
+**Measured cost.** Driven at review round two with a recorded `.../elsewhere/snapshots/stamp-x`: the message named `.../elsewhere/snapshots`. A misleading path in a refusal; nothing is lost. The producer, a volume remounted under another name, was not driven.
+
+**Closes when:** a gone capture is named by the recorded path whenever no directory along it holds a manifest. Ledger only.
+
+---
+
+## R-2606. A snapshot prune that fails part way reports nothing of what it had already deleted
+
+**Found:** at the review of #1462, U1101, 2026-12-10.
+
+**The mechanism.** `restore_retention.prune` deletes the plan's captures one `shutil.rmtree` at a time and raises on the first that fails. `crate restore prune` lets that raise reach the command line, so a run that deleted three captures and failed on the fourth ends `internal-error` with empty data, and `rmtree` can leave the failing capture half deleted. If the half deleted capture has lost its `.db`, retention no longer lists it, so doctor's `restore.snapshots` no longer counts it.
+
+**Measured cost.** Driven by review round one: an `EIO` on the second `rmtree` gave `internal-error`, `report-defect` and `data {}`, with the first capture already gone. The report says nothing false, only less than happened. The half deleted folder is read from the code, not driven.
+
+**Closes when:** `prune` returns what it removed alongside the failure (or renames each capture aside before deleting it), and the verb reports both. Ledger only: no row or file is lost that the prune was not asked to delete.
+
+---
+
+## R-2607. A restore waiting at its gate does not protect the capture it offered from a prune
+
+**Found:** at the review of #1462, U1101, 2026-12-10.
+
+**The mechanism.** `crate restore run SESSION_ID` asks its question before it opens a session, so while the answer is pending nothing in the session log or the reconciliation latches names the capture it offered. A clean write in that window prunes the store after it closes (`session.assert_gates`, then `restore_retention.prune_after_write`), and `crate restore prune` lists it, so a capture past the newest five and older than thirty days can go before the person answers.
+
+**Measured cost.** Driven at review round two: a session's capture aged sixty days with five newer, `crate restore run` left at its gate, then a clean write, printed the capture gone; the gated prune listed it too. The person approving is then told the capture is gone. It needs a write run while a restore waits, which already makes the restore's plan stale, and the capture is one the decided rule drops.
+
+**Closes when:** a restore's pending offer protects the capture it names (a pin the provider reads), or the restore re-reads its plan and says the capture was pruned since it was offered. Ledger only.
+
+---
+
+## R-2608. Rehearsal files already mirrored stay on the remote after the backup starts leaving them out
+
+**Found:** at the review of #1462, U1101, 2026-12-10.
+
+**The mechanism.** U1101 adds the library's rehearsal areas to the mirror's excludes. The mirror's sync passes no `--delete-excluded`, so by rclone's documented behaviour a file already on the remote under an excluded path is neither updated nor removed, and `restore bare-metal` would pull it back. Separately, the exclude set is part of the backup record, so the first backup after this lands is a full check (`manifest_mismatch` reads "kept for another exclude set").
+
+**Measured cost.** The full check was driven at the review. The rclone behaviour was not, since no rclone runs in the container. The cost is about 2.7 GB of scratch kept on the remote, and a first backup after landing that is slower than the card's timing comparison assumes.
+
+**Closes when:** a one off `rclone delete` of the rehearsal folder on the mirror at an attended sitting, or a mirror run with `--delete-excluded` scoped to it, and the attended timing is read from the second backup after landing. Ledger only.

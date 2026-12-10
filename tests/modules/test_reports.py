@@ -1113,9 +1113,13 @@ QUALIFIED_MUTATIONS = frozenset(
         "rb_copies.default_protected_snapshot_paths",
         "rb_copies.disposable_copy",
         "rb_copies.integrity_ok",
-        "rb_copies.prune_snapshots",
         "rb_copies.read_only_copy",
         "rb_copies.restore_from_snapshot",
+        # U1101: the session gate reaches retention after a clean write. ``prune``
+        # deletes captures; ``retention_plan`` calls the protection provider it is handed.
+        "restore_retention.prune",
+        "restore_retention.prune_after_write",
+        "restore_retention.retention_plan",
         "rb_copies.snapshot_db",
         "rb_probes._candidate_app_paths",
         # U978: the rekordbox version record, written at a write open and after a commit.
@@ -1156,7 +1160,6 @@ QUALIFIED_MUTATIONS = frozenset(
         "rb_writer.pinned_app_version",
         "rb_writer.pinned_db_version",
         "rb_writer.pinned_pyrekordbox",
-        "rb_writer.prune_snapshots",
         "rb_writer.read_installed_app_version",
         "rb_writer.restore_from_snapshot",
         "rb_writer.snapshot_db",

@@ -56,10 +56,11 @@ _PLACED: dict[str, str] = {
     # The restore takes the same exception: a WRITE concern under core/ that reads
     # the tree registry. Nothing beneath the write layer imports it.
     "cratekit.core.restore": "write",
-    # U300: the restore's three parts take its place, one line each.
+    # U300: the restore's parts take its place, one line each, but retention, which
+    # ranks infrastructure by its directory since the session gate prunes after a
+    # clean write (U1101).
     "cratekit.core.restore_perform": "write",
     "cratekit.core.restore_recovery": "write",
-    "cratekit.core.restore_retention": "write",
     "cratekit.core.routing": "domain",
     "cratekit.core.secrets": "foundation",
     "cratekit.core.state_files": "foundation",
@@ -577,7 +578,6 @@ _WRITE_RANKED_CORE_MODULES: dict[str, frozenset[str]] = {
     "cratekit.core.restore": frozenset(),
     "cratekit.core.restore_perform": frozenset(),
     "cratekit.core.restore_recovery": frozenset(),
-    "cratekit.core.restore_retention": frozenset(),
 }
 
 

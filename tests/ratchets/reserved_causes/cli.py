@@ -3,6 +3,7 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    'cli/restore_prune.py': ['internal-error', 'restore-prune-session-open'],  # 2026-12-10, U1101
     # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
     'cli/verbs/account.py': [
         'internal-error', 'provider-account-mismatch', 'provider-account-rebind-held',
@@ -356,6 +357,7 @@ NAMED_WITH_OWN = {
 
 LITERAL_HOLDERS = {
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
+    'cli/restore_prune.py': ['internal-error', 'restore-prune-session-open'],  # 2026-12-10, U1101
     # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
     'cli/verbs/account.py': [
         'internal-error', 'provider-account-mismatch', 'provider-account-rebind-held',

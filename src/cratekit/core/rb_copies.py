@@ -13,9 +13,8 @@ import shutil
 import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 from cratekit.core import config
 from cratekit.core.rb_call_time import writer as _writer
@@ -348,61 +347,6 @@ def default_protected_snapshot_paths(
 def snapshot_database_in(directory: Path) -> Path | None:
     """The database file inside a snapshot directory, by shape since its name is the user's, or None."""
     return next((found for found in sorted(directory.glob("*.db")) if found.is_file()), None)
-
-
-def prune_snapshots(
-    root: Path | str | None = None,
-    *,
-    keep: int = 5,
-    protected_provider: Callable[[], set[Path]] | None = default_protected_snapshot_paths,
-    cfg: config.Config | None = None,
-) -> list[Path]:
-    """Delete all but the newest ``keep`` snapshots, sparing any an open run holds.
-
-    ``protected_provider`` None means no protection, for retention tests only. A
-    PROVIDER THAT RAISES DELETES NOTHING. A protected path may be the directory or
-    the database file inside it.
-    """
-    destination_root = Path(root) if root is not None else _writer().snapshot_root(cfg)
-    if not destination_root.is_dir() or keep < 1:
-        return []
-
-    provider = protected_provider
-    if provider is default_protected_snapshot_paths:
-        # The CALLER's configuration, so the prune and the snapshot root agree.
-        provider = partial(default_protected_snapshot_paths, cfg)
-
-    try:
-        protected = provider() if provider else set()
-    except Exception as exc:  # noqa: BLE001 - a provider failure must not delete a recovery point
-        logger.warning(
-            "the protected-snapshot provider failed, so every snapshot is kept this run: %s",
-            exc,
-        )
-        return []
-
-    snapshots = sorted(
-        (
-            directory
-            for directory in destination_root.iterdir()
-            if directory.is_dir() and snapshot_database_in(directory) is not None
-        ),
-        key=lambda directory: directory.stat().st_mtime,
-        reverse=True,
-    )
-
-    pruned: list[Path] = []
-    for directory in snapshots[keep:]:
-        database = snapshot_database_in(directory)
-        if directory.resolve() in protected or (
-            database is not None and database.resolve() in protected
-        ):
-            logger.info("keeping snapshot %s: an open run still references it", directory.name)
-            continue
-        shutil.rmtree(directory)
-        pruned.append(directory)
-        logger.info("pruned snapshot %s, keeping the newest %d", directory.name, keep)
-    return pruned
 
 
 class IntegrityCheckCopyFailed(Exception):

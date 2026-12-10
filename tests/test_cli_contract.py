@@ -1099,6 +1099,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "report.tag-writes": [],  # U1103. An empty tag write log: NO_OP.
         "audit.titles": [], "audit.vocals": [],  # U1017. Each reads a copy of the fixture.
         "restore.list": [], "restore.run": [],  # U27. An empty session log restores nothing.
+        "restore.prune": [],  # U1101. An empty store: gated, a no op.
         # U96. It refuses here, the behaviour under test, and declares no gate.
         "restore.bare-metal": ["--target", str(library / "replacement"), "--accept-replacement"],
         # U975. It refuses here, a target that is not a mounted drive, and declares no gate.

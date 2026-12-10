@@ -612,7 +612,7 @@ STATE_FILES: tuple[StateFile, ...] = (
         "snapshots", "snapshots", SnapshotRole.SURVIVES_ROLLBACK,
         "KTD21's headline case: beside the library, any installation can restore any session. "
         "SURVIVES rollback, since capturing the store would nest every earlier snapshot in each "
-        "new one.",
+        "new one. Pruned to the newest five and the last thirty days (U1101).",
         medium=Medium.DIRECTORY,
         fork=ForkAnswer.LEFT_BEHIND,
         fork_why="Snapshots of this library's database, on this drive's history.",
@@ -1231,7 +1231,8 @@ STATE_FILES: tuple[StateFile, ...] = (
     _library(
         "rehearsal_areas", "rehearsals", SnapshotRole.NEVER_RESTORED,
         "The volume half of each rehearsal's scratch (U162), on the library volume so clones stay "
-        "clones, kept only on failure. NEVER_RESTORED: a scratch copy is nobody's state.",
+        "clones, kept only on failure. NEVER_RESTORED: a scratch copy is nobody's state, and the "
+        "backup mirror leaves it out (U1101).",
         medium=Medium.DIRECTORY,
         fork=ForkAnswer.LEFT_BEHIND,
         fork_why="Scratch of this library's rehearsals.",

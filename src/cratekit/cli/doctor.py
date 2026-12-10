@@ -93,6 +93,7 @@ from cratekit.cli.doctor_state import (
     ISRC_CACHE_CHECK,
     NIGHT_CHECK,
     OPEN_GATES_CHECK,
+    SNAPSHOT_STORE_CHECK,
     _check_commit_hook,
     _check_install_extras,
     _check_isrc_cache,
@@ -100,6 +101,7 @@ from cratekit.cli.doctor_state import (
     _check_open_gates,
     _check_provider_budget,
     _check_release,
+    _check_snapshot_store,
     _check_tree_registry,
     _check_unresolved_session,
     _open_state,  # noqa: F401
@@ -282,6 +284,8 @@ CHECKS: tuple[Check, ...] = (
     # After the backup checks, since it compares with the database age (U185).
     Check("deadca7.push", _check_deadca7_push),
     Check("session.unresolved", _check_unresolved_session),
+    # Beside it: the store of the snapshots those sessions took, never a failure (U1101).
+    Check(SNAPSHOT_STORE_CHECK, _check_snapshot_store),
     # Beside the session check, both being runs left waiting; never fails (U186).
     Check(OPEN_GATES_CHECK, _check_open_gates),
     # Another note on this installation's own state, never a failure (U206).
