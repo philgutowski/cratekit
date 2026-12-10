@@ -81,9 +81,11 @@ KEBAB_LITERALS = {
         'sync-pass-tails',
     ],
     # 2026-10-31, U165: the landing's filing after its commit joined.
+    # 2026-12-10, U1096: the warning a rehearsal's filing on the copy carries joined.
     'intake/filing.py': [
         'adopt-entries-failed',
         'filed-differently',
+        'intake-rehearsal-not-filed',
         'landing-filed-differently',
         'landing-not-filed',
         'not-filed',
