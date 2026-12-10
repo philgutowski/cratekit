@@ -1097,6 +1097,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U27. An absent export under the library (R1) refuses; tests/modules/test_reports.py.
         "audit.coverage": [absent_export], "audit.duplicates": [absent_export],
         "report.library": [absent_export], "report.intake-aging": [absent_export],
+        "report.tag-writes": [],  # U1103. An empty tag write log: NO_OP.
         "audit.titles": [], "audit.vocals": [],  # U1017. Each reads a copy of the fixture.
         "restore.list": [], "restore.run": [],  # U27. An empty session log restores nothing.
         "restore.prune": [],  # U1101. An empty store: gated, a no op.

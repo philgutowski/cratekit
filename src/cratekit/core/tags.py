@@ -44,6 +44,8 @@ from enum import Enum
 from pathlib import Path
 from typing import Iterable, Sequence
 
+from cratekit.core import tag_write_log
+
 log = logging.getLogger(__name__)
 
 
@@ -268,6 +270,20 @@ def _save(path: Path, handle) -> None:
         _restore_id3v1_trailer(path, trailer)
 
 
+def _save_logged(path: Path, handle, *, action: str, size_before: int | None) -> None:
+    """Save ``handle`` and log the rewrite: the seam for a save outside the field
+    table, cover art (:mod:`cratekit.core.art`), so it reaches the log too (U1103)."""
+    _save(path, handle)
+    tag_write_log.record(
+        path,
+        action=action,
+        fields=(),
+        size_before=size_before,
+        size_after=tag_write_log.file_size(path),
+        no_op=False,
+    )
+
+
 def _refuse_unknown(names: Iterable[str]) -> None:
     """Raise for a field name the table lacks, the beat grid rule's enforcement point."""
     unknown = set(names) - set(FIELDS)
@@ -279,20 +295,88 @@ def _refuse_unknown(names: Iterable[str]) -> None:
         )
 
 
-def _rewrite(path: Path, edit, failure: str) -> bool:
+class _Same:
+    """A value compared by identity: an ID3 frame no writer touches keeps its object."""
+
+    __slots__ = ("held",)
+
+    def __init__(self, held: object) -> None:
+        self.held = held
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Same) and other.held is self.held
+
+    __hash__ = None  # type: ignore[assignment]
+
+
+def _stored(value: object) -> object:
+    """One stored value in a form two readings of a handle compare by."""
+    if hasattr(value, "HashKey"):
+        # An ID3 frame. Its text is what a writer sets; a frame with none
+        # (a picture, a rating) is compared by identity, since no writer here
+        # replaces one, so an unsure comparison saves rather than skips.
+        text = getattr(value, "text", None)
+        if text is None:
+            return _Same(value)
+        return (type(value).__name__, tuple(str(one) for one in text))
+    if isinstance(value, (list, tuple)):
+        return tuple(_stored(one) for one in value)
+    if isinstance(value, (bytes, bytearray)):
+        # An MP4 freeform or cover atom: its bytes and the format it declares.
+        return (
+            bytes(value),
+            getattr(value, "dataformat", None),
+            getattr(value, "imageformat", None),
+        )
+    return (type(value).__name__, repr(value))
+
+
+def _tag_state(handle) -> dict[str, object]:
+    """Every tag value ``handle`` holds, keyed as its container keys them.
+
+    Read before and after an edit, so a write that asks for what is already
+    there saves nothing (U1103). An absent tag block reads as empty, since a
+    save would add an empty block and change nothing a reader sees.
+    """
+    stored = getattr(handle, "tags", None)
+    if stored is None:
+        return {}
+    as_dict = getattr(stored, "as_dict", None)
+    if as_dict is not None:
+        # Vorbis comments: one list of strings per key, the key's case not kept.
+        return {key.lower(): tuple(values) for key, values in as_dict().items()}
+    return {str(key): _stored(value) for key, value in stored.items()}
+
+
+def _rewrite(path: Path, edit, failure: str, *, action: str, fields: Sequence[str]) -> bool:
     """Open ``path`` by its container, apply ``edit`` and save, True on success.
 
-    ``edit(handle)`` answering False means the file already agrees, so nothing is
-    saved. Any failure is logged with ``failure`` and answers False.
+    THE ONE SAVE SEAM FOR A FIELD WRITE. The tag values are read before and
+    after ``edit``; equal, nothing is saved, so the file's bytes and time stay
+    as they were and a backup has nothing to send (U1103). ``edit(handle)``
+    answering False also saves nothing. Either way one row reaches the tag
+    write log, a no op or a rewrite with the sizes before and after; a failure
+    is logged with ``failure``, answers False and reaches the log not at all.
     """
     try:
+        size_before = tag_write_log.file_size(path)
         handle = _open(path)
-        if edit(handle) is not False:
+        before = _tag_state(handle)
+        changed = edit(handle) is not False and _tag_state(handle) != before
+        if changed:
             _save(path, handle)
-        return True
     except Exception as exc:  # noqa: BLE001 - one bad file must not abort a batch
         log.debug(failure, path, exc)
         return False
+    tag_write_log.record(
+        path,
+        action=action,
+        fields=fields,
+        size_before=size_before,
+        size_after=tag_write_log.file_size(path) if changed else size_before,
+        no_op=not changed,
+    )
+    return True
 
 
 def _set_field(handle, dialect: Dialect, spec: TagSpec, text: list[str], txxx_text) -> None:
@@ -328,25 +412,21 @@ def _set_field(handle, dialect: Dialect, spec: TagSpec, text: list[str], txxx_te
             handle.tags[frame_spec] = getattr(id3, frame_spec)(encoding=3, text=text)
 
 
-def write_tags(path: Path, fields: dict[str, object]) -> bool:
+def write_tags(
+    path: Path, fields: dict[str, object], *, clear: Sequence[str] = ()
+) -> bool:
     """Write logical fields into ``path`` using its container's own tag format.
 
     Values are coerced to text and a None value is skipped. Returns True on
     success and False on any failure, since one bad file must not abort a batch.
     Two things raise instead: an unknown FIELD (``write_tags(p, {"bpm": 124})``
     cannot succeed, R17) and an unknown CONTAINER, which could only be guessed.
+    A write of what the file already holds saves nothing (U1103). ``clear``
+    names fields to remove in the same save, so a caller that sets some fields
+    and removes others rewrites the file once and the next backup sends it
+    once; a field both written and cleared raises.
     """
-    todo = {k: str(v) for k, v in fields.items() if v is not None}
-    _refuse_unknown(todo)
-    if not todo:
-        return True
-    dialect = dialect_of(path.suffix.lower())
-
-    def edit(handle) -> None:
-        for name, value in todo.items():
-            _set_field(handle, dialect, FIELDS[name], [value], value)
-
-    return _rewrite(path, edit, "tag write failed for %s: %s")
+    return _write_and_clear(path, fields, clear)
 
 
 def write_genre(path: Path, genre: str) -> bool:
@@ -362,22 +442,42 @@ def clear_tags(path: Path, fields: Sequence[str]) -> bool:
     never had (U23). Returns True or False like its sibling, and an unknown
     FIELD still raises.
     """
-    _refuse_unknown(fields)
-    if not fields:
+    return _write_and_clear(path, {}, fields)
+
+
+def _write_and_clear(path: Path, fields: dict[str, object], cleared: Sequence[str]) -> bool:
+    """Write ``fields`` and remove ``cleared`` from ``path`` in ONE save (U1103).
+
+    The body of :func:`write_tags` and :func:`clear_tags`. A None value is
+    skipped. An unknown field, or one both written and cleared, raises.
+    """
+    todo = {k: str(v) for k, v in fields.items() if v is not None}
+    _refuse_unknown([*todo, *cleared])
+    both = set(todo) & set(cleared)
+    if both:
+        raise ValueError(f"fields both written and cleared: {sorted(both)}")
+    if not todo and not cleared:
         return True
     dialect = dialect_of(path.suffix.lower())
 
-    def edit(handle) -> bool:
+    def edit(handle) -> None:
+        for name, value in todo.items():
+            _set_field(handle, dialect, FIELDS[name], [value], value)
         if dialect is Dialect.ID3 and handle.tags is None:
             # Nothing to remove, and adding a tag block in order to delete
             # from it would write a change where the file already agrees.
-            return False
+            return
         target = handle.tags if dialect is Dialect.ID3 else handle
-        for name in fields:
+        for name in cleared:
             target.pop(FIELDS[name].key_for(dialect), None)
-        return True
 
-    return _rewrite(path, edit, "tag clear failed for %s: %s")
+    return _rewrite(
+        path,
+        edit,
+        "tag write failed for %s: %s" if todo else "tag clear failed for %s: %s",
+        action=tag_write_log.WRITE if todo else tag_write_log.CLEAR,
+        fields=(*todo, *cleared),
+    )
 
 
 def strip_tags(path: Path) -> bool:
@@ -390,14 +490,26 @@ def strip_tags(path: Path) -> bool:
     """
     dialect_of(path.suffix.lower())
     try:
+        size_before = tag_write_log.file_size(path)
         handle = _open(path)
-        if handle.tags is None:
-            return True
-        handle.delete()
-        return True
+        # Any block present is stripped, empty or not: mutagen drops or keeps
+        # unread a tempo frame it cannot parse, so what it read is no proof the
+        # block holds nothing (R17). Only a file with no block is a no op.
+        changed = handle.tags is not None
+        if changed:
+            handle.delete()
     except Exception as exc:  # noqa: BLE001 - one bad file must not abort a batch
         log.debug("tag strip failed for %s: %s", path, exc)
         return False
+    tag_write_log.record(
+        path,
+        action=tag_write_log.STRIP,
+        fields=(),
+        size_before=size_before,
+        size_after=tag_write_log.file_size(path) if changed else size_before,
+        no_op=not changed,
+    )
+    return True
 
 
 # Reading. An unreadable file reads as "no value", right for one damaged file
@@ -609,6 +721,8 @@ def write_tag_values(path: Path, field: str, values: Sequence[str]) -> bool:
         path,
         lambda handle: _set_field(handle, dialect, FIELDS[field], text, text),
         "exact tag write failed for %s: %s",
+        action=tag_write_log.WRITE,
+        fields=(field,),
     )
 
 

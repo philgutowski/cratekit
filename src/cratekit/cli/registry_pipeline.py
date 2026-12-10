@@ -361,6 +361,12 @@ PIPELINE_VERBS: tuple[Entry, ...] = (
         source_scripts=("dj-inbox-rotation",), module_id="reports",
         emits=frozenset({"diagnostic"}), output_schema="diagnostic/1", taxonomy_terms=("inbox",),
     ),
+    Entry(
+        name="report.tag-writes",
+        summary="report which verbs rewrote which audio files since the last backup",
+        module="cratekit.cli.tag_writes", builder="build", handler_key="report.tag-writes",
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+    ),
     # ── Analysis ────────────────────────────────────────────────────────────
     Entry(
         name="analyze.run", summary="analyse audio for tempo, drift and energy",

@@ -81,3 +81,89 @@ all. An amendment to an archived entry is made in its archive file.
 **Measured cost.** The full check was driven at the review. The rclone behaviour was not, since no rclone runs in the container. The cost is about 2.7 GB of scratch kept on the remote, and a first backup after landing that is slower than the card's timing comparison assumes.
 
 **Closes when:** a one off `rclone delete` of the rehearsal folder on the mirror at an attended sitting, or a mirror run with `--delete-excluded` scoped to it, and the attended timing is read from the second backup after landing. Ledger only.
+
+---
+
+## R-2609. An account set playlist the ledger never recorded, whose rekordbox twin took a number in the run that refused its retitle, is held by every rerun
+
+**Found:** at the review of #1466, U1105, 2026-12-10.
+
+**The mechanism.** `crate playlist redate --account` renames a set's rekordbox playlists to `<new> 2` when `<new>` is already held, and the account copy the ledger never recorded is recorded under its old name, then retitled to match. If the account refuses that retitle, the rerun reads the set through its ledger record and finds the new name held as both `<new>` and `<new> 2`. Under R-2598's rule, which never guesses, the copy is listed `referenced` and left for good. The failure message still says a rerun finishes it. This is the class of R-2598, reached from U1105's found playlists.
+
+**Measured cost.** Driven at round one with a fake account (probe B): the rerun ends `no_op` and lists the copy as held, "its new name is held under several numbers (1, 2)". It is named, not hidden. A person retitles it by hand.
+
+Beside it, round two measured one extra `playlist.redate.approve` gate when a set whose only holder is a job is rerun after a refused retitle, since the rerun's ledger item moves the job through the rekordbox half, as U1097's recorded path does.
+
+**Closes when:** the found playlist's record carries the number the plan chose, and the job it moves, so a rerun reads them rather than guessing. Ledger only: it closes at a person's hand and is listed, never silent.
+
+---
+
+## R-2610. A set playlist on the account ending in a zero padded month, a form Cratekit never wrote, is listed and left by playlist redate, so A266's account step cannot reach it
+
+**Found:** at the build of #1466, U1105, 2026-12-10.
+
+**The mechanism.** `batch_name.old_set_form` reads only the month form Cratekit wrote (`5-26`). The card names two account playlists that end `05-26` and `06-26`. U1105 lists any set folder playlist in that near form as `elsewhere`, "a form Cratekit never wrote", and leaves it. The question is on the card, and its recommended option was taken: the reader stays exact.
+
+**Measured cost.** Two account playlists keep the old form, by the card's own list. A person renames them by hand. Nothing is renamed that Cratekit cannot prove it wrote.
+
+**Closes when:** Phillip answers the card's question. If he picks the second option, the account half reads a zero padded month as Cratekit's form. Ledger only: listed, never silent, and a wording of scope.
+
+---
+
+## R-2611. A tag write equal to a value an MP3 holds only in its ID3v1 trailer is a no op, so the ID3v2 tag never gets the field
+
+**Found:** at the review of #1464, U1103, 2026-12-10.
+
+**The mechanism.** `core.tags._rewrite` compares the tag values mutagen reads before and after the edit and saves only when they differ (U1103). On an MP3 whose ID3v2 tag lacks a field that its ID3v1 trailer carries, mutagen merges the v1 value into what it reads, so a write of that same value compares equal and nothing is saved: the v2 tag stays without the field. Before U1103 the save wrote it into v2.
+
+**Measured cost.** Driven on fixtures: a v1 only MP3 given `title` "Hello" kept no ID3v2; an MP3 with v2 lacking TCON and a v1 genre "House" given genre "House" kept no TCON. Whether rekordbox reads a v1 genre or title was not measured, and no verb that writes a value equal to a v1 only one was driven.
+
+**Closes when:** the comparison reads the ID3v2 frames alone (mutagen's v1 merge left out), or a test shows rekordbox reads the v1 value. Ledger only.
+
+---
+
+## R-2612. crate tag folder and the fallback fetch still save one file more than once in one verb
+
+**Found:** at the review of #1464, U1103, 2026-12-10.
+
+**The mechanism.** U1103 made a set and a clear on one file one save (`write_tags(..., clear=...)`, used by mirror edits and the restore's tag put back), but `crate tag folder` still saves a FLAC up to three times (art repair, genre, cover art) and the fallback fetch twice (strip, then write), each logged as its own row.
+
+**Measured cost.** Driven by the review on fixtures. A backup sends the final file once whatever the number of saves before it, so the cost is local disk writes and extra rows in `crate report tag-writes`, which name the verb correctly; no backup bytes.
+
+**Closes when:** each verb gathers its edits on one open handle and saves once, or the sitting level queue proposed on #1464 lands. Ledger only.
+
+---
+
+## R-2613. The tag write log's age out drops a torn line, so the report's unreadable count goes back to zero
+
+**Found:** at the review of #1464, U1103, 2026-12-10.
+
+**The mechanism.** When the oldest row of `tag_writes.jsonl` is past retention, the next append rewrites the log from the rows that parse (`core.tag_write_log._append`), so a torn line is dropped with the expired rows and `crate report tag-writes` stops reporting it as unreadable.
+
+**Measured cost.** Driven by the review on a seeded log: one append took the unreadable count from 1 to 0. A crash mid append was not driven. The writes the torn line held were already uncounted, so the report understates the same writes before and after; it loses only the warning.
+
+**Closes when:** age out keeps unparsable lines newer than the cutoff by position, or counts what it dropped. Ledger only.
+
+---
+
+## R-2614. The no op comparison's MP4 data format and an equal write's ID3v2.3 version are held by no test
+
+**Found:** at the review of #1464, U1103, 2026-12-10.
+
+**The mechanism.** `core.tags._stored` compares an MP4 freeform atom by its bytes and its declared data format; dropping the format from the comparison kills no test, since no writer changes the format alone. And an equal write no longer saves, so an ID3v2.3 MP3 is no longer upgraded to v2.4 by a write that changes nothing.
+
+**Measured cost.** None found: the review read every tag write caller under `src` and found none that relies on a save to upgrade the version, and no writer sets a format the atom did not have.
+
+**Closes when:** a test pins the format half of the comparison, or the half is removed as unreachable. Ledger only.
+
+---
+
+## R-2615. One file reached through a symlinked folder or another Unicode form of its name is two files in crate report tag-writes
+
+**Found:** at the review of #1464, U1103, 2026-12-10.
+
+**The mechanism.** The tag write log keys a row on `os.path.abspath` of the path the writer was given, which joins a relative and an absolute spelling but neither resolves a symlinked folder nor folds NFC against NFD names, so `crate report tag-writes` counts such a file twice and its bytes twice, and a file rewritten by two verbs through two spellings is not flagged as rewritten by several verbs.
+
+**Measured cost.** Driven by the review on a seeded pair: 4 rows and 4000 bytes for 2 files. No verb was driven passing two spellings of one file, so reachability is unmeasured; the report overstates, never understates.
+
+**Closes when:** rows key on the resolved, NFC folded path, or the report folds them. Ledger only.

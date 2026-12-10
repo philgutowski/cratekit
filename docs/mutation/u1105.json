@@ -1,0 +1,781 @@
+{
+  "name": "u1105",
+  "pass_kind": "light",
+  "branch": "cloud/1466-redate-account-sets",
+  "head": "739a66cde",
+  "when": "2026-12-10 20:36 UTC",
+  "valid": true,
+  "invalid_reason": "",
+  "baseline_collected": 26417,
+  "baseline_exit": 1,
+  "pytest_runs": 27,
+  "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
+  "reused_rows": 0,
+  "known_failures": 176,
+  "known_source": ".cloud-battery/baseline.txt",
+  "temp_place": "disk",
+  "temp_on_disk": 0,
+  "baseline_source": "read",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-10 20:36 UTC for commit `739a66cde098`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "subset_baselines": 1,
+  "control": {
+    "id": "NULL_CONTROL",
+    "description": "Automatic control: append a comment line to src/cratekit/intake/redate.py. Semantically empty, so it must kill zero. Any death here means the measuring apparatus is broken, not the code.",
+    "file": "src/cratekit/intake/redate.py",
+    "kind": "null-control",
+    "surface": "maintainer",
+    "pairs_with": null,
+    "fingerprint": "66c626b88bf037db",
+    "subset": null,
+    "subset_reason": "full suite",
+    "status": "zero",
+    "deaths": 0,
+    "collected": 26417,
+    "baseline_collected": 26417,
+    "collect_drift": false,
+    "collect_errors": [],
+    "killed": [],
+    "promoted": false,
+    "subset_deaths": null,
+    "note": "measured on the full suite",
+    "runs": 1,
+    "head_verified": true,
+    "old": "",
+    "new": "\n# mutation driver null control, restored automatically\n"
+  },
+  "rows": [
+    {
+      "id": "A1_set_year_any_folder",
+      "description": "_set_year: read every root folder as a year's set folder",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "acf90a9e865648fa",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_set_playlist_outside_the_set_folders_or_in_a_form_cratekit_never_wrote_is_left"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return year if len(year) == 4 and year.isascii() and year.isdigit() else \"\"",
+      "new": "    return year if len(year) == 4 and year.isascii() and year.isdigit() else \"2026\""
+    },
+    {
+      "id": "A2_recorded_set_folder",
+      "description": "_account_listed: ignore the folders the ledger records for sets, reading only the Downloaded Sets name",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "6c9a4fbaffc7def1",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_set_folder_the_ledger_records_under_another_title_is_read_with_its_year"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        year = recorded.get(folder_id) or _set_year(folder)",
+      "new": "        year = _set_year(folder)"
+    },
+    {
+      "id": "A3_unread_folder_kept",
+      "description": "_account_listed: drop a folder that could not be listed instead of naming it",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7e3bea23ccd2f3fe",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_set_folder_that_cannot_be_listed_is_named_and_the_rest_planned"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "            unread.append(\n                AccountItem(",
+      "new": "            [].append(\n                AccountItem("
+    },
+    {
+      "id": "A4_near_form",
+      "description": "_near_set_form: never read a zero padded month, so the card's two are not listed",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "0217a644c1cff36b",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_set_playlist_outside_the_set_folders_or_in_a_form_cratekit_never_wrote_is_left"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    return batch_name.old_set_form(f\"{head} {last[1:]}\") is not None",
+      "new": "    return False"
+    },
+    {
+      "id": "A5_ledger_own_skipped",
+      "description": "_account_items: read the ledger's own set playlists as found ones too",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "aff435a25b9f0105",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_the_ledgers_own_set_playlist_in_a_set_folder_is_renamed_once_by_its_record"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if one.remote_id in recorded:\n            continue",
+      "new": "        if False:\n            continue"
+    },
+    {
+      "id": "A6_found_jobs_after_title",
+      "description": "apply_rest: move a found set's jobs before its account title, the round two defect",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d49f5323c374ac4e",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_found_set_whose_retitle_fails_after_its_twin_moved_is_finished_unnumbered[record]",
+        "tests/test_playlist_redate.py::test_a_found_set_whose_retitle_fails_after_its_twin_moved_is_finished_unnumbered[retitle]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    retitled = {one.key: one for one in planned.account_renames}",
+      "new": "    retitled = {one.key: one for one in planned.account_renames if one.recorded}"
+    },
+    {
+      "id": "A7_outside_set_folders",
+      "description": "_account_items: treat a playlist outside the set folders as one in them",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "24dcb6be7900145d",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_set_playlist_outside_the_set_folders_or_in_a_form_cratekit_never_wrote_is_left"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not one.sets:",
+      "new": "        if False:"
+    },
+    {
+      "id": "A8_second_copy_by_key",
+      "description": "_unprovable: drop the refusal of an old name the ledger records for another playlist",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "06d4dc3e470a4838",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_second_copy_of_a_recorded_set_is_left_and_the_recorded_one_renamed"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    other = seen.ledger_sets.get(key)\n    if other is not None:",
+      "new": "    other = seen.ledger_sets.get(key)\n    if False:"
+    },
+    {
+      "id": "A9_product_made_other_kind",
+      "description": "_unprovable: drop the refusal of a playlist the ledger records as another kind",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9572730ff72df9db",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_another_reader_holds_is_left[made]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if ledger.product_made(cfg, one.remote_id):",
+      "new": "    if False:"
+    },
+    {
+      "id": "A10_archive_mark",
+      "description": "_unprovable: drop the refusal of a playlist an archive pass still marks",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "40a9ee78c1b5a315",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_another_reader_holds_is_left[mark]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if set_rename.standing_mark(cfg, one.remote_id) is not None:\n        return (\n            \"it still carries an archive pass's mark, which crate sync unmark expects to \"\n            \"find under this title\"\n        )\n    return \"\"",
+      "new": "    return \"\""
+    },
+    {
+      "id": "A11_two_of_one_name",
+      "description": "_account_items: drop the hold on two account playlists of one name",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "24587f940cab7a4f",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_two_unrecorded_account_sets_of_one_name_are_both_left"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not why and keys[key] > 1:",
+      "new": "        if False:"
+    },
+    {
+      "id": "A12_unfinished_job",
+      "description": "_account_items: drop the hold on a set whose frozen job has not finished",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "3299fb34c4c32b3e",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_found_set_whose_only_job_cannot_follow_it_is_left[running]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if not why and unfinished and key not in twins:",
+      "new": "        if False:"
+    },
+    {
+      "id": "A13_twin_held",
+      "description": "_account_target: rename an account copy whose rekordbox twin is held or elsewhere",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "89d4ad7804e14240",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_whose_twin_is_held_is_left_with_it",
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_whose_twin_is_left_elsewhere_is_left_with_it[elsewhere]",
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_whose_twin_is_left_elsewhere_is_left_with_it[subfolder]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if twin.why:\n            return \"\", 0, f\"its set's playlists",
+      "new": "        if False:\n            return \"\", 0, f\"its set's playlists"
+    },
+    {
+      "id": "A14_several_numbers",
+      "description": "_account_target: take the lowest of several numbers instead of holding",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9744dd406c65b4d4",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_whose_twin_cannot_be_told_is_left"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if len(numbers) > 1:",
+      "new": "        if False:"
+    },
+    {
+      "id": "A15_stranded_job",
+      "description": "_account_target: rename past a job still frozen on the old name with its new name held numbered",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "9b919a2a9e498e89",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_found_set_whose_only_job_cannot_follow_it_is_left[numbered]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if any(number > 1 for number in numbers) and seen.frozen.get(_spelled(one.title)):",
+      "new": "        if False:"
+    },
+    {
+      "id": "A16_twin_number",
+      "description": "_account_target: take number 1 for a twin held only numbered",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "442204f12c3ac1d2",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_whose_twin_was_renamed_earlier_takes_its_name[5_03_26 Probe Friday Night Mix may 26 2]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        count = min(numbers) if numbers else 1",
+      "new": "        count = 1"
+    },
+    {
+      "id": "A17_collision_numbered",
+      "description": "_account_target: never number a name with no twin past a title the set folders hold",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "02f690baca5f7318",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_name_collision_on_the_account_takes_two_as_the_rekordbox_half_does"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        while not numbers and _spelled(batch_name.numbered(base, count)) in others:",
+      "new": "        while False:"
+    },
+    {
+      "id": "A18_ledger_new_name",
+      "description": "_account_target: drop the hold on a new name the ledger records for another playlist",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "ffd16a5845110ba3",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_an_unrecorded_copy_of_a_set_the_ledger_holds_under_its_new_name_is_left"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    recorded = seen.ledger_sets.get(to)\n    if recorded is not None:",
+      "new": "    recorded = seen.ledger_sets.get(to)\n    if False:"
+    },
+    {
+      "id": "A19_twin_title_taken",
+      "description": "_account_target: rename to a twin's name another playlist in the set folders holds",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "b4166c54867d548c",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_twins_name_another_playlist_in_the_set_folders_holds_is_left[Downloaded Sets 2025]",
+        "tests/test_playlist_redate.py::test_a_twins_name_another_playlist_in_the_set_folders_holds_is_left[Downloaded Sets 2026]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if to in others:",
+      "new": "    if False:"
+    },
+    {
+      "id": "A20_elsewhere_is_a_twin",
+      "description": "plan: read a set left elsewhere in rekordbox as no twin",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7dcfc8ed6e1eaefb",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 2,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_whose_twin_is_left_elsewhere_is_left_with_it[elsewhere]",
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_whose_twin_is_left_elsewhere_is_left_with_it[subfolder]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        if one.kind == batch_name.OLD_SET:\n            twins.setdefault(",
+      "new": "        if False:\n            twins.setdefault("
+    },
+    {
+      "id": "A21_twin_this_run",
+      "description": "_set_items: record no twin for a group decided this run",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "0a5412c762b40071",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_an_unrecorded_account_set_follows_its_twin_renamed_in_this_run[True]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "        twins[key] = _Twin(\"\" if why else to, why)",
+      "new": "        pass"
+    },
+    {
+      "id": "A22_stale_reread",
+      "description": "_found_retitled: retitle on the plan's reading without reading the folder again",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "d3cb266745d2ba90",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 3,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_found_set_left_stale_moves_no_job_only_it_carries",
+        "tests/test_playlist_redate.py::test_an_account_playlist_read_stale_is_left_for_the_next_run_and_named[moved]",
+        "tests/test_playlist_redate.py::test_an_account_playlist_read_stale_is_left_for_the_next_run_and_named[title]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if now != item.title or any(",
+      "new": "    if any("
+    },
+    {
+      "id": "A23_stale_ledger",
+      "description": "_found_retitled: retitle although the ledger now holds its old or new name for another",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "7866e74ff44cfe69",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_an_account_playlist_read_stale_is_left_for_the_next_run_and_named[ledger]"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    if now != item.title or any(one is not None and one.remote_id != item.remote_id for one in others):",
+      "new": "    if now != item.title:"
+    },
+    {
+      "id": "A24_record_before_retitle",
+      "description": "_found_retitled: retitle before recording, so a refused retitle leaves no record",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "a1224462abdb27a9",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_retitle_refused_after_the_record_is_finished_by_the_rerun"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "    ledger.record_found_set_playlist(cfg, item.key, item.remote_id, item.year)\n    remote.rename_playlist(item.remote_id, item.to)",
+      "new": "    remote.rename_playlist(item.remote_id, item.to)\n    ledger.record_found_set_playlist(cfg, item.key, item.remote_id, item.year)"
+    },
+    {
+      "id": "A25_account_refreeze",
+      "description": "apply_rest: never refreeze the jobs only a found account playlist carries",
+      "file": "src/cratekit/intake/redate.py",
+      "kind": "mutation",
+      "surface": "user",
+      "pairs_with": null,
+      "fingerprint": "f55895f9ebbf4334",
+      "subset": [
+        "tests/test_playlist_redate.py"
+      ],
+      "subset_reason": "explicit subset from the row",
+      "status": "killed",
+      "deaths": 1,
+      "collected": 100,
+      "baseline_collected": 100,
+      "collect_drift": false,
+      "collect_errors": [],
+      "killed": [
+        "tests/test_playlist_redate.py::test_a_job_only_an_unrecorded_account_set_carries_moves_with_it_and_a_rerun_asks_nothing"
+      ],
+      "promoted": false,
+      "subset_deaths": null,
+      "note": "",
+      "runs": 1,
+      "head_verified": true,
+      "old": "                if _found_retitled(cfg, remote, item, done):\n                    _refrozen_now(store, moved.get(item.key, ()), done)",
+      "new": "                _found_retitled(cfg, remote, item, done)"
+    }
+  ],
+  "dropped": []
+}

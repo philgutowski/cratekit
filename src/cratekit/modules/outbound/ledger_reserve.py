@@ -476,6 +476,30 @@ def rename_set_playlist(cfg: config.Config, old: str, new: str, remote_id: str) 
         return True
 
 
+def record_found_set_playlist(cfg: config.Config, name: str, remote_id: str, year: str) -> bool:
+    """Record a set playlist the ledger never held, under the title it carries now (U1105).
+
+    BEFORE ITS RETITLE, so a retitle refused part way leaves a record the next
+    run finishes; :func:`rename_set_playlist` then moves it with the title, and
+    the next set export or sync finds it by its new name. A NAME HELD FOR
+    ANOTHER PLAYLIST REFUSES; one held for this playlist answers ``False``.
+    Answers whether it recorded.
+    """
+    with _open(cfg) as document:
+        held = str((document["sets"].get(name) or {}).get("remote_id") or "")
+        if held and held != remote_id:
+            raise _refused(
+                cfg,
+                f"it already holds the set playlist {held} under {name!r}, so "
+                f"{remote_id} cannot be recorded under it",
+            )
+        if held:
+            return False
+        document["sets"][name] = {"remote_id": remote_id, "year": year, "added": [], "refused": []}
+        ledger._write(cfg, document)
+        return True
+
+
 def reserve_set_folder(
     cfg: config.Config, name: str, create: Callable[[], str], *, adopt: str = "", stale: str = ""
 ) -> tuple[str, bool]:

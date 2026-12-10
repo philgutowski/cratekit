@@ -673,6 +673,7 @@ from cratekit.modules.outbound.ledger_reserve import (  # noqa: E402, F401
     Reserved,
     _still_carries,
     recognise,
+    record_found_set_playlist,
     record_playlist,
     rename_set_playlist,
     reserve_kind_folder,
