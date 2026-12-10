@@ -273,39 +273,102 @@ class Written:
     read_back: tuple[Row, ...] = ()
 
 
+def numbered(live: Iterable[tuple[str, str, int]], order: Sequence[str]) -> list[str]:
+    """The membership ids of ``live`` in the order :func:`renumber` numbers them 1 to N. PURE.
+
+    ``live`` holds ``(membership id, content id, TrackNo)`` for each live
+    membership. The first membership of each track ``order`` names takes its
+    rank; every other keeps its place after them, in the order it stood by
+    ``TrackNo`` then id. :func:`renumber` writes it and :func:`held_moves`
+    predicts it, so the plan counts what the write moves (U1095).
+    """
+    rank = {content_id: index for index, content_id in enumerate(dict.fromkeys(order))}
+    first: set[str] = set()
+    named: list[tuple[int, str]] = []
+    rest: list[str] = []
+    for row_id, content_id, _number in sorted(live, key=lambda one: (int(one[2] or 0), str(one[0]))):
+        if content_id in rank and content_id not in first:
+            first.add(content_id)
+            named.append((rank[content_id], row_id))
+        else:
+            rest.append(row_id)
+    named.sort(key=lambda one: one[0])
+    return [row_id for _rank, row_id in named] + rest
+
+
 def renumber(db: Any, playlist_id: str, order: Sequence[str]) -> int:
     """Number the live memberships one through N in ``order``. Returns how many moved.
 
     A track ``order`` does not name keeps its place after the named ones, in
     the order it stood, and a second live membership of one track goes after
-    the first. Only a membership whose number changes is touched.
+    the first (:func:`numbered`). Only a membership whose number changes is touched.
     """
-    rank = {content_id: index for index, content_id in enumerate(dict.fromkeys(order))}
-    live = [
-        song
+    live = {
+        str(song.ID): song
         for song in db.get_playlist_songs(PlaylistID=str(playlist_id))
         if not rb_writer.membership_removed(song)
-    ]
-    live.sort(key=lambda song: (int(song.TrackNo or 0), str(song.ID)))
-    first: dict[str, Any] = {}
-    named: list[Any] = []
-    rest: list[Any] = []
-    for song in live:
-        key = str(song.ContentID)
-        if key in rank and key not in first:
-            first[key] = song
-            named.append(song)
-        else:
-            rest.append(song)
-    named.sort(key=lambda song: rank[str(song.ContentID)])
+    }
+    ordered = numbered(
+        ((key, str(song.ContentID), int(song.TrackNo or 0)) for key, song in live.items()), order
+    )
     now = datetime.now()
     moved = 0
-    for number, song in enumerate([*named, *rest], start=1):
+    for number, key in enumerate(ordered, start=1):
+        song = live[key]
         if int(song.TrackNo or 0) != number:
             song.TrackNo = number
             song.updated_at = now
             moved += 1
     return moved
+
+
+#: The placeholder id a predicted new membership sorts under, after every held one.
+_NEW_ROW = "\x00new"
+
+
+def held_moves(db: Any, change: Change) -> tuple[tuple[str, int, int], ...]:
+    """Each membership the playlist held that ``change``'s write would move, read now (U1095).
+
+    ``(membership id, place now, place after)``, sorted: a live row the merged
+    order or the numbering from one moves, and, when the write adds or removes
+    and so closes the playlist up at its commit (U958), a row already marked
+    removed whose number is parked at 0. A row the change itself removes is
+    its own change and is not named again. What the rehearsal rule counts as
+    changes, since a write marked adds only that moves any of them is refused.
+    """
+    songs = list(db.get_playlist_songs(PlaylistID=str(change.playlist_id)))
+    removing = {str(one) for one in change.removes}
+    held: list[tuple[str, str, int]] = []
+    marked: list[tuple[str, int]] = []
+    taken = False
+    for song in songs:
+        key, number = str(song.ContentID), int(song.TrackNo or 0)
+        if rb_writer.membership_removed(song):
+            marked.append((str(song.ID), number))
+        elif key in removing:
+            taken = True
+        else:
+            held.append((str(song.ID), key, number))
+    present = {key for _row, key, _number in held}
+    highest = max((int(song.TrackNo or 0) for song in songs), default=0)
+    new = [
+        (f"{_NEW_ROW}{index:09d}", key, highest + 1 + index)
+        for index, key in enumerate(dict.fromkeys(str(one) for one in change.adds))
+        if key not in present
+    ]
+    before = {row_id: number for row_id, _key, number in held}
+    moves = [
+        (row_id, before[row_id], place)
+        for place, row_id in enumerate(numbered([*held, *new], change.order), start=1)
+        if row_id in before and before[row_id] != place
+    ]
+    if new or taken:
+        moves.extend(
+            (row_id, number, rb_writer.MARKED_PLACE)
+            for row_id, number in marked
+            if number != rb_writer.MARKED_PLACE
+        )
+    return tuple(sorted(moves))
 
 
 def _record_pair_commit(
@@ -379,7 +442,11 @@ def apply(
             added = rb_writer.add_memberships(db, playlist, change.adds)
             db.session.flush()
             moved = renumber(db, change.playlist_id, change.order)
-            rb_writer.commit_guarded(db, removals=(rb_writer.MEMBERSHIP_TABLE,))
+            # THE REMOVAL ADMITTED ONLY WHEN THE CHANGE REMOVES (U1095), so a
+            # handle marked adds only carries a change that only adds.
+            rb_writer.commit_guarded(
+                db, removals=(rb_writer.MEMBERSHIP_TABLE,) if change.removes else ()
+            )
         except BaseException:
             trees.rollback_quietly(db)
             if witness.landed:
@@ -423,6 +490,6 @@ def by_content(rows: Iterable[Row]) -> Mapping[str, Row]:
 
 __all__ = [
     "PLAIN_PLAYLIST", "ROOT_PARENT", "WORKFLOW", "Change", "Playlist", "Row", "Stamp", "Written",
-    "apply", "assert_read_back", "by_content", "content", "members", "read_playlist", "renumber",
-    "rows_by_isrc", "stamps",
+    "apply", "assert_read_back", "by_content", "content", "held_moves", "members", "numbered",
+    "read_playlist", "renumber", "rows_by_isrc", "stamps",
 ]

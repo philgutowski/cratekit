@@ -17,7 +17,7 @@ from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
 from cratekit.sync import pair_cli
-from tests._sync_builders import exited
+from tests._sync_builders import exited, pair_decide
 from tests.cli_drive import drive
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -229,7 +229,7 @@ def _carried_through(envelope: dict) -> tuple[int, dict]:
     run_id = envelope["run_id"]
     for _ in range(2):
         gate = envelope["cause"]["detail"]["gate"]
-        exited(drive(["run", "decide", run_id, gate, "apply", "--actor", "a-person"]))
+        exited(pair_decide([run_id, gate, "apply", "--actor", "a-person"]))
         code, envelope = drive(["--run", run_id, "sync", "pair"])
         if code != int(ExitCode.DECISION_REQUIRED):
             break

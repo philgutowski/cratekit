@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from cratekit.modules.outbound import ledger, mirror
 from cratekit.sync import pair_discover
-from tests._sync_builders import exited
+from tests._sync_builders import exited, pair_decide
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
@@ -77,7 +77,7 @@ def test_a_wip_set_the_mirror_copies_after_the_plan_is_never_paired_at_the_answe
     _mirrored(monkeypatch, f"Phil {SET}")
     for _ in range(2):
         gate = envelope["cause"]["detail"]["gate"]
-        exited(drive(["run", "decide", run_id, gate, "apply", "--actor", "a-person"]))
+        exited(pair_decide([run_id, gate, "apply", "--actor", "a-person"]))
         code, envelope = drive(["--run", run_id, *VERB])
         if code != int(ExitCode.DECISION_REQUIRED):
             break

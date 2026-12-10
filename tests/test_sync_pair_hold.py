@@ -14,7 +14,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import cli as intake_cli
 from cratekit.sync import held_plan, pair_cli, pair_merge
 from cratekit.write import playlist_pair
-from tests._sync_builders import exited
+from tests._sync_builders import exited, pair_decide
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -78,9 +78,9 @@ def _to_the_write(w) -> str:
     """Answer both gates apply, one command each, and stop before the write. The run id."""
     first = exited(drive(w.args()), ExitCode.DECISION_REQUIRED)
     run_id = first["run_id"]
-    assert drive(["run", "decide", run_id, _gate(first), *APPLY])[0] == int(ExitCode.OK)
+    assert pair_decide([run_id, _gate(first), *APPLY])[0] == int(ExitCode.OK)
     second = exited(drive(["--run", run_id, *w.args()]), ExitCode.DECISION_REQUIRED)
-    assert drive(["run", "decide", run_id, _gate(second), *APPLY])[0] == int(ExitCode.OK)
+    assert pair_decide([run_id, _gate(second), *APPLY])[0] == int(ExitCode.OK)
     return run_id
 
 
@@ -105,10 +105,10 @@ def test_answers_continued_in_later_commands_ask_nothing_when_nothing_moved(worl
     run_id = first["run_id"]
     planned = (seen.lookups, seen.listings)
     assert planned == (1, 1)
-    code, second = drive(["run", "decide", run_id, _gate(first), *APPLY, "--continue"])
+    code, second = pair_decide([run_id, _gate(first), *APPLY, "--continue"])
     assert code == int(ExitCode.DECISION_REQUIRED), second
     assert (seen.lookups, seen.listings) == planned, "the second gate planned again"
-    exited(drive(["run", "decide", run_id, _gate(second), *APPLY, "--continue"]))
+    exited(pair_decide([run_id, _gate(second), *APPLY, "--continue"]))
     assert seen.lookups == 1, "the write asked about a track"
     assert seen.listings == 2, "the write listed more than the check"
     assert w.on_account() == ["t1", "t2"]
@@ -119,9 +119,9 @@ def test_the_held_plan_is_released_once_the_run_writes(world, cfg):
     code, first = drive(w.args())
     run_id = first["run_id"]
     assert held_plan.path(run_id).is_file()
-    drive(["run", "decide", run_id, _gate(first), *APPLY])
+    pair_decide([run_id, _gate(first), *APPLY])
     drive(["--run", run_id, *w.args()])
-    drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, *APPLY])
+    pair_decide([run_id, pair_cli.ACCOUNT_GATE, *APPLY])
     exited(drive(["--run", run_id, *w.args()]))
     assert not held_plan.path(run_id).exists()
 
@@ -130,9 +130,9 @@ def test_both_sides_skipped_releases_the_held_plan(world):
     w = world(account=("1",), rekordbox=("2",))
     code, first = drive(w.args())
     run_id = first["run_id"]
-    drive(["run", "decide", run_id, _gate(first), "skip", "--actor", "a-person"])
+    pair_decide([run_id, _gate(first), "skip", "--actor", "a-person"])
     drive(["--run", run_id, *w.args()])
-    drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, "skip", "--actor", "a-person"])
+    pair_decide([run_id, pair_cli.ACCOUNT_GATE, "skip", "--actor", "a-person"])
     exited(drive(["--run", run_id, *w.args()]))
     assert not held_plan.path(run_id).exists()
 
@@ -194,9 +194,9 @@ def test_a_moved_list_is_checked_whichever_side_was_skipped(world):
     w = world(account=("1",), rekordbox=("1", "2"))
     code, first = drive(w.args())
     run_id = first["run_id"]
-    drive(["run", "decide", run_id, _gate(first), "skip", "--actor", "a-person"])
+    pair_decide([run_id, _gate(first), "skip", "--actor", "a-person"])
     drive(["--run", run_id, *w.args()])
-    drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, *APPLY])
+    pair_decide([run_id, pair_cli.ACCOUNT_GATE, *APPLY])
     w.rekordbox_add("3")
     exited(drive(["--run", run_id, *w.args()]), ExitCode.DECISION_STALE)
     assert w.on_account() == ["t1"]
@@ -284,10 +284,11 @@ def test_an_unreadable_held_plan_is_planned_again_and_says_why(world, counted):
     code, first = drive(w.args())
     run_id = first["run_id"]
     held_plan.path(run_id).write_text("not json")
+    # NO REHEARSAL: the rekordbox half writes nothing, and one would plan again.
     drive(["run", "decide", run_id, _gate(first), *APPLY])
     second = exited(drive(["--run", run_id, *w.args()]), ExitCode.DECISION_REQUIRED)
     assert "could not be read" in second["cause"]["detail"]["shown"]["planned again"]
-    drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, *APPLY])
+    pair_decide([run_id, pair_cli.ACCOUNT_GATE, *APPLY])
     done = exited(drive(["--run", run_id, *w.args()]))
     assert pair_cli.REPLANNED not in {one["code"] for one in done["warnings"]}
     assert w.on_account() == ["t1", "t2"]
@@ -299,9 +300,9 @@ def test_a_held_plan_other_than_the_offer_is_planned_again(world, cfg):
     w = world(account=("1",), rekordbox=("1", "2"))
     code, first = drive(w.args())
     run_id = first["run_id"]
-    drive(["run", "decide", run_id, _gate(first), *APPLY])
+    pair_decide([run_id, _gate(first), *APPLY])
     drive(["--run", run_id, *w.args()])
-    drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, *APPLY])
+    pair_decide([run_id, pair_cli.ACCOUNT_GATE, *APPLY])
     other = pair_cli.Plan()
     asked = pair_cli._asked((pair_cli.Target(ACCOUNT, w.rekordbox_id, False),), False)
     assert pair_cli._hold(run_id, other, 0, asked) == ""
@@ -316,7 +317,7 @@ def test_a_held_plan_made_for_other_pairs_is_planned_again(world, cfg):
     w.rekordbox_add("3")
     first = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
     run_id = first["run_id"]
-    drive(["run", "decide", run_id, _gate(first), *APPLY])
+    pair_decide([run_id, _gate(first), *APPLY])
     # The same run asked again for one pair by name, not for every pair.
     second = exited(drive(["--run", run_id, *VERB, ACCOUNT]), ExitCode.DECISION_REQUIRED)
     said = second["cause"]["detail"]["shown"]["planned again"]
@@ -455,7 +456,7 @@ def test_a_held_plan_older_than_it_is_kept_is_planned_again(world):
     run_id = first["run_id"]
     long_ago = time.time() - held_plan.KEEP.total_seconds() - 60
     os.utime(held_plan.path(run_id), (long_ago, long_ago))
-    drive(["run", "decide", run_id, _gate(first), *APPLY])
+    pair_decide([run_id, _gate(first), *APPLY])
     second = exited(drive(["--run", run_id, *w.args()]), ExitCode.DECISION_REQUIRED)
     assert "older than 30 days" in second["cause"]["detail"]["shown"]["planned again"]
 

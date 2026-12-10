@@ -255,6 +255,11 @@ def plan(
                             account_id=target.account_id,
                         )
                     )
+        # U1095. WHAT EACH REKORDBOX WRITE MOVES OF WHAT THE PLAYLIST HELD,
+        # read with the plan on its own handle and held with it.
+        for one in planned:
+            if one.rekordbox_writes and not one.target.rekordbox_new:
+                one.held_moves = playlist_pair.held_moves(db, one.change)
         return Plan(
             tuple(planned),
             left_out,

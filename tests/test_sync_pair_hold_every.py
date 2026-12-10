@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from cratekit.core.exit_codes import ExitCode
 from cratekit.sync import pair_cli
-from tests._sync_builders import exited
+from tests._sync_builders import exited, pair_decide
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -28,9 +28,9 @@ APPLY = ["apply", "--actor", "a-person"]
 def _to_the_write() -> str:
     first = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
     run_id = first["run_id"]
-    drive(["run", "decide", run_id, first["cause"]["detail"]["gate"], *APPLY])
+    pair_decide([run_id, first["cause"]["detail"]["gate"], *APPLY])
     second = exited(drive(["--run", run_id, *VERB]), ExitCode.DECISION_REQUIRED)
-    drive(["run", "decide", run_id, second["cause"]["detail"]["gate"], *APPLY])
+    pair_decide([run_id, second["cause"]["detail"]["gate"], *APPLY])
     return run_id
 
 
@@ -91,8 +91,8 @@ def test_every_pair_plans_once_across_its_gates(world):
     asked = len(world.account.matches)
     assert asked == 2
     run_id = first["run_id"]
-    drive(["run", "decide", run_id, first["cause"]["detail"]["gate"], *APPLY, "--continue"])
-    exited(drive(["run", "decide", run_id, pair_cli.ACCOUNT_GATE, *APPLY, "--continue"]))
+    pair_decide([run_id, first["cause"]["detail"]["gate"], *APPLY, "--continue"])
+    exited(pair_decide([run_id, pair_cli.ACCOUNT_GATE, *APPLY, "--continue"]))
     assert len(world.account.matches) == asked
     assert world.account.playlists[world.titled("GIG READY Opener")] == ["t1", "t2"]
 

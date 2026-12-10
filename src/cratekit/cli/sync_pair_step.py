@@ -18,6 +18,13 @@ is a person's to give.
 A fresh pass also takes the downloads ``sync pair`` queued, an ``intake
 playlist`` job from :data:`cratekit.sync.pair_model.PAIR_SOURCE` under no run,
 as it takes the account mirror's (U227): :func:`pair_download` says which.
+
+ON THE REHEARSAL RULE (U1095): once the rekordbox gate waits, the step runs
+``sync pair --rehearse --if-required`` under the same run, on the plan its
+gate showed, and when that rehearsed, shows the gate again so its screen
+reads the verdict; the menu bar app's Approve then reads ``equal`` or
+``skipped``. ``summary["pairs"]["rehearsal"]`` says which, and a rehearsal
+the pass could not make is said there, so the app's Approve is refused.
 """
 
 from __future__ import annotations
@@ -63,6 +70,12 @@ INTAKE_HANDLER = "intake.playlist"
 PAIR_SOURCE = "playlist-pair"
 #: The backup acknowledgment's refusal, which the night never mints.
 _ACK = tail.ACK_STOP
+
+#: ``summary["pairs"]["rehearsal"]["verdict"]`` (U1095): the rekordbox half was
+#: rehearsed on a copy, no rehearsal was required, or one could not be made.
+REHEARSAL_REHEARSED = "rehearsed"
+REHEARSAL_SKIPPED = "skipped"
+REHEARSAL_FAILED = "failed"
 
 
 @dataclasses.dataclass(frozen=True)
@@ -143,7 +156,71 @@ def plan_pairs(chain: tail.Chain) -> dict[str, Any]:
     code, envelope = tail.dispatch(argv)
     record = read(code, envelope)
     status = "warn" if record["state"] == PAIRS_UNPLANNED and record["reason"] != _ACK else "info"
+    if record["state"] == PAIRS_WAITING and record["run"] and record["gate"] == GATES[0]:
+        record = rehearse(chain, record)
+        if record["rehearsal"]["verdict"] == REHEARSAL_FAILED:
+            status = "warn"
     return _said(chain, record, status, unreadable)
+
+
+def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
+    """Rehearse the waiting rekordbox half under its own run, and show its gate again (U1095).
+
+    ``--if-required``, so a plan that only adds is answered ``skipped`` and
+    copies nothing. One that rehearsed is shown again under the run, so the
+    gate's screen, which the app reads, carries the verdict it now answers
+    over. A rehearsal that failed is said, and the app's Approve is refused.
+    """
+    run = str(record["run"])
+    argv = ["--run", run, *PAIR_ARGV, tail.REHEARSE_FLAG, tail.IF_REQUIRED_FLAG]
+    command = "crate " + shlex.join(argv)
+    chain.say(PAIR, command, command=command)
+    chain.summary["commands"].append(["crate", *argv])
+    code, envelope = tail.dispatch(argv)
+    raw = envelope.get("cause")
+    data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
+    totals = data.get("totals") if isinstance(data.get("totals"), dict) else {}
+    said = totals.get("rehearsal") if isinstance(totals.get("rehearsal"), dict) else None
+    if isinstance(raw, dict) or code != int(ExitCode.OK) or said is None:
+        cause = raw if isinstance(raw, dict) else {}
+        reason = str(cause.get("reason") or "unreadable")
+        why = str(cause.get("message") or f"it exited {code} with no rehearsal the pass could read")
+        return {
+            **record,
+            "rehearsal": {"verdict": REHEARSAL_FAILED, "reason": reason, "message": why},
+            "message": (
+                f"{record['message']}; the rekordbox half needs a rehearsal the pass could not "
+                f"make ({reason}: {why}), so an Approve of {record['gate']} is refused until "
+                f"{command} rehearses it"
+            ),
+        }
+    if said.get("verdict") == REHEARSAL_SKIPPED:
+        return {
+            **record,
+            "rehearsal": {
+                "verdict": REHEARSAL_SKIPPED, "reason": str(said.get("reason") or "adds only"),
+            },
+        }
+    rehearsed = {
+        "verdict": REHEARSAL_REHEARSED, "rehearsal_run": run,
+        "plan_digest": said.get("plan_digest"),
+    }
+    # SHOWN AGAIN, so the gate's own screen reads the verdict the app answers over.
+    again = ["--run", run, *PAIR_ARGV]
+    shown = "crate " + shlex.join(again)
+    chain.say(PAIR, shown, command=shown)
+    chain.summary["commands"].append(["crate", *again])
+    after = read(*tail.dispatch(again))
+    if after["state"] != PAIRS_WAITING:
+        return {
+            **after, "rehearsal": rehearsed,
+            "message": f"the rekordbox half was rehearsed on a copy; then {after['message']}",
+        }
+    return {
+        **after,
+        "rehearsal": rehearsed,
+        "message": f"{after['message']}; the rekordbox half was rehearsed on a copy",
+    }
 
 
 def read(code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
@@ -246,6 +323,7 @@ def _record(state: str, waiting: int | None, **more: Any) -> dict[str, Any]:
         "left_out": [],
         "calls": None,
         "reason": None,
+        "rehearsal": None,
         "message": "",
     }
     record.update(more)
@@ -275,6 +353,7 @@ def _said(chain: tail.Chain, record: dict[str, Any], status: str, unreadable: li
 
 __all__ = [
     "ENDED_AT", "FLAG", "GATES", "PAIR", "PAIRS_ANSWERED", "PAIRS_SAME", "PAIRS_UNPLANNED", "PAIRS_WAITING",
-    "PAIR_ARGV", "PAIR_VERB", "SUMMARY_KEY", "TAKEN_KEY", "OpenRun", "needs_acknowledgment",
-    "open_pair_run", "pair_download", "plan_pairs", "read",
+    "PAIR_ARGV", "PAIR_VERB", "REHEARSAL_FAILED", "REHEARSAL_REHEARSED", "REHEARSAL_SKIPPED",
+    "SUMMARY_KEY", "TAKEN_KEY", "OpenRun", "needs_acknowledgment", "open_pair_run",
+    "pair_download", "plan_pairs", "read", "rehearse",
 ]

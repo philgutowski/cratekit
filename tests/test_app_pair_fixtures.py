@@ -19,6 +19,7 @@ from typing import Any
 
 from cratekit.core.exit_codes import ExitCode
 from cratekit.sync import pair_cli
+from tests._sync_builders import exited, rehearse_pair_run
 from tests.cli_drive import drive
 from tests.test_app_fixtures import FIXTURES, check, gate_fixed, sync_fixed, text_of
 from tests.test_app_fixtures import places as places  # noqa: PLC0414
@@ -99,6 +100,10 @@ def test_an_app_answer_on_the_first_pair_gate_continues_to_the_second(world, pla
     """The continued run stops at the account gate: the envelope the window opens it from."""
     w = _changed(world)
     run_id = _first_gate(w)["run_id"]
+    # U1095. THE PLAN PARKS A REMOVED ROW, A CHANGE, so it is rehearsed under
+    # its run before the app answers, as the pass rehearses it.
+    rehearsed = exited(rehearse_pair_run(run_id))
+    assert rehearsed["data"]["totals"]["rehearsal"]["verdict"] == "rehearsed", rehearsed
     digest = _shown(run_id)["data"]["summary"]["gate"]["digest"]
     code, decided = drive([
         "run", "decide", run_id, pair_cli.REKORDBOX_GATE, "apply", "--actor", "app",

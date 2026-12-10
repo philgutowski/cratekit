@@ -54,18 +54,31 @@ way through its account order is finished rather than its moves read as the
 person's reorder, an account off those moves' path leading only once settled
 readings show it moved (U234), and a first sync reads such a stop too (R-1376).
 
+ON THE REHEARSAL RULE (U1095): the rekordbox half's plan is classified into
+adds and changes (:func:`classify`), a membership added and a playlist a
+reverse pair makes adds, a removal and each held membership the write moves
+changes; the account half is no database write and stays outside the rule.
+The rekordbox gate shows ``plan writes``, ``rehearsal requirement`` and
+``rehearsal_verdict``, and an apply of it the rule requires a rehearsal for
+is refused ``rehearsal-required`` for every actor before the account gate is
+asked. ``--rehearse`` writes the rekordbox half alone on a copy, reading the
+run's held plan under ``--run``; a plan that only adds, of a verb proven,
+goes straight to its gate, read ``skipped``, its handles marked adds only.
+
 Layer: modules.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import shlex
 from collections.abc import Sequence
 from typing import Any
 
-from cratekit.cli.output import Envelope
+from cratekit.cli.output import Envelope, approving_actor
 from cratekit.core import config, jobs, session
 from cratekit.core.cause import CratekitError, Outcome
+from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.sync import cli as sync_cli
 from cratekit.sync import pair_calls, pair_screen
 from cratekit.sync.pair_check import (
@@ -166,6 +179,7 @@ from cratekit.sync.pair_write import (
     PairSteps,
     _settle,
     apply_pair,
+    rekordbox_half,
     steps_unwritten,
 )
 
@@ -192,6 +206,26 @@ def build(parser, entry) -> None:
             "pair needs none"
         ),
     )
+    parser.add_argument(
+        "--rehearse", action="store_true",
+        help=(
+            "rehearse the rekordbox half instead of asking to apply it: write it on a "
+            "copy of the database in a scratch area of this run's own, check the copy, "
+            "record the plan's digest and remove the area; under --run it reads the "
+            "plan the run's gate showed; nothing in the library or on the account is "
+            "written, no pair is recorded and nothing is queued"
+        ),
+    )
+    parser.add_argument(
+        "--if-required", action="store_true",
+        help=(
+            "rehearse only when the rehearsal rule requires it: the rekordbox half "
+            "removes or moves a track a playlist held, holds more items than "
+            "gates.rehearsal_threshold, or its write is unproven or changed since its "
+            "last equal rehearsal; otherwise nothing is copied and the answer says "
+            "skipped, adds only, and why; implies --rehearse"
+        ),
+    )
     parser.set_defaults(_handler=sync_pair)
 
 
@@ -205,6 +239,91 @@ STEPS_UNREAD = "sync-pair-steps-unread"
 
 #: The verb's own words, for a command line named when the run kept none.
 VERB_PATH = ("sync", "pair")
+
+#: U1095. The verb on the rehearsal rule, as its records and refusals name it;
+#: a refusal names the command that rehearses its own run (:func:`_verb`).
+VERB = rehearsal_verbs.Verb(name="sync pair", rehearse="crate sync pair --rehearse")
+REHEARSED = "sync-pair-rehearsed"
+
+
+def classify(planned: Plan) -> rehearsal_rule.Classified:
+    """The rekordbox half of ``planned`` split into adds and changes (U1095).
+
+    An add: each membership a pair's change adds, and a playlist a reverse
+    pair makes with each of its rows (appended to its folder, renumbering no
+    sibling). A change: each membership a change removes, and each held
+    membership the write moves, by the merged order or a closing up
+    (:attr:`PairPlan.held_moves`, read with the plan). The account half is no
+    database write and is not counted.
+    """
+    adds = 0
+    changed: list[str] = []
+    for one in planned.pairs:
+        named = one.rekordbox_name or one.name or one.target.key
+        if one.target.rekordbox_new:
+            if one.home is not None:
+                adds += 1 + len(dict.fromkeys(one.change.order))
+            continue
+        if not one.rekordbox_writes:
+            continue
+        adds += len(one.change.adds)
+        changed.extend(f"{named}: takes the track {track} off" for track in one.change.removes)
+        changed.extend(
+            f"{named}: moves the membership {row} from place {before} to {after}"
+            for row, before, after in one.held_moves
+        )
+    return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))
+
+
+def requirement(planned: Plan, cfg: config.Config) -> rehearsal_rule.Requirement:
+    """Whether ``planned``'s rekordbox half must be rehearsed; never when it writes nothing there."""
+    classified = classify(planned)
+    if not classified.items:
+        return rehearsal_rule.Requirement(
+            verb=VERB.name, classified=classified,
+            fingerprint=rehearsal_rule.fingerprint(VERB.sources), reasons=(),
+        )
+    return rehearsal_verbs.requirement(VERB, classified, cfg)
+
+
+def _verb(ctx) -> rehearsal_verbs.Verb:
+    """The verb as this run's refusal names it: the command that rehearses this run's plan."""
+    words = ["crate", "--run", ctx.run.run_id, *(ctx.run.argv or VERB_PATH), "--rehearse"]
+    return dataclasses.replace(VERB, rehearse=shlex.join(words))
+
+
+def _rehearse(ctx, cfg: config.Config, planned: Plan, data, warnings, needed) -> Envelope:
+    """``--rehearse``: the rekordbox half written on a copy and recorded, or skipped when not required."""
+    if getattr(ctx.args, "if_required", False) and not needed.required:
+        said = rehearsal_verbs.skipped(planned.digest, needed)
+        return ctx.envelope(
+            data={**data, "totals": {**data["totals"], "rehearsal": said}}, warnings=warnings
+        )
+
+    def write(area_cfg: config.Config, db: Any) -> dict[str, Any]:
+        return rekordbox_half(area_cfg, db, planned.pairs)
+
+    facts = rehearsal_verbs.rehearse(
+        cfg, ctx.run.run_id, _verb(ctx), digest=planned.digest,
+        plan=[str(item) for item in data["items"]], needed=needed, write=write,
+    )
+    return ctx.envelope(
+        data={**data, "totals": {**data["totals"], "rehearsal": facts}},
+        warnings=[
+            *warnings,
+            {
+                "code": REHEARSED,
+                "message": (
+                    f"the rekordbox half was rehearsed on a copy: {facts['pairs_written']} "
+                    f"pair(s) written and {facts['made_in_rekordbox']} playlist(s) made, "
+                    f"{facts['added']} added, {facts['removed']} taken off and "
+                    f"{facts['renumbered']} moved, read back and checked; nothing in the "
+                    f"library or on the account was written, so answer the gates of run "
+                    f"{ctx.run.run_id} to write it"
+                ),
+            },
+        ],
+    )
 
 
 
@@ -392,6 +511,8 @@ def sync_pair(ctx) -> Envelope:
     from cratekit.sync import held_plan
 
     cfg = sync_cli._load()
+    # --if-required ALONE IS A REHEARSAL ONLY WHEN THE RULE REQUIRES ONE (U1095).
+    rehearse = bool(getattr(ctx.args, "rehearse", False) or getattr(ctx.args, "if_required", False))
     # BEFORE THE PLAN AND THE GATE (R-733), as every verb writing the database.
     session.assert_backup_acknowledged(cfg)
     store_of_pairs = pairs.PairStore(cfg)
@@ -425,10 +546,22 @@ def sync_pair(ctx) -> Envelope:
             before = _spent()
             planned = plan(cfg, wanted, store=store, every=every)
             plan_calls = _spent() - before
+            if rehearse:
+                # A REHEARSAL RECORDS NO PAIR AND HOLDS NO PLAN (U1095).
+                return _rehearse(
+                    ctx, cfg, planned, payload(planned), [*notes, *_warnings(planned)],
+                    requirement(planned, cfg),
+                )
             # R-988. WHAT THE ACCOUNT SAID OF A ROW is recorded before the gate,
             # so a plan made again asks it nothing.
             store_of_pairs.remember(planned.misses, forget=planned.matched)
             not_held = _hold(run_id, planned, plan_calls, asked)
+        elif rehearse:
+            # THE PLAN THIS RUN'S GATE SHOWED, rehearsed as it was held (U1095).
+            return _rehearse(
+                ctx, cfg, planned, payload(planned), [*notes, *_warnings(planned)],
+                requirement(planned, cfg),
+            )
         # U210. THE WRITE'S STEPS, read back when an earlier command held this
         # plan, begun fresh when this command planned it, none when not held.
         steps: held_plan.Steps | None = None
@@ -558,9 +691,23 @@ def sync_pair(ctx) -> Envelope:
                 warnings=warnings,
             )
         gates = {spec.name: spec for spec in ctx.entry.gates}
+        # U1095. THE REKORDBOX HALF ON THE REHEARSAL RULE, read off the plan held.
+        verb = _verb(ctx)
+        needed = requirement(planned, cfg)
+        found = rehearsal_verbs.verdict(verb, planned.digest, needed)
         on_rekordbox = (
-            ctx.gate.require(gates[REKORDBOX_GATE], plan=data, context=shown) == APPLY
+            ctx.gate.require(
+                gates[REKORDBOX_GATE], plan=data,
+                context={**shown, **rehearsal_verbs.facts(needed, found)},
+            )
+            == APPLY
         )
+        if on_rekordbox:
+            # ANY ANSWER ONLY OVER ONE THE RULE REQUIRES, before the account is asked.
+            rehearsal_verbs.assert_may_apply(
+                verb, REKORDBOX_GATE, found, needed,
+                actor=approving_actor(ctx, gates[REKORDBOX_GATE]),
+            )
         on_account = ctx.gate.require(gates[ACCOUNT_GATE], plan=data, context=shown) == APPLY
         if not planned.pairs and not planned.unpaired:
             _release(run_id)
@@ -634,6 +781,7 @@ def sync_pair(ctx) -> Envelope:
                             store=store,
                             account_listed=listed.get(one.target.account_id),
                             steps=_steps_of(steps, one),
+                            adds_only=needed.classified.adds_only,
                         )
                     )
                 # U231. EVERY ORDER SENT IS READ ONCE, after the others' writes.
@@ -645,6 +793,9 @@ def sync_pair(ctx) -> Envelope:
             raise jobs.Parked(
                 _stopped(exc.cause, planned, steps, run_id=run_id, argv=ctx.run.argv, cfg=cfg)
             ) from None
+    # PROVEN ONLY BY A REKORDBOX WRITE THAT READ BACK (U1094, U1095).
+    if on_rekordbox and any(d.rekordbox is not None for d in done):
+        rehearsal_verbs.prove(verb, run_id, found, needed)
     pending = [one for one in done if one.pending]
     if pending:
         warnings.append(
@@ -787,5 +938,5 @@ __all__ = [
     "plan", "plan_pair", "sync_pair", "targets", "AMBIGUOUS", "AWAITING", "FINISHING",
     "FOLDER_ADOPT", "FOLDER_CREATE", "LEFT_OUT", "NOTHING", "NO_ISRC", "Named", "OWNED_STATE",
     "QUEUED_HERE", "STOPPED_UNREAD", "UNMATCHED", "UNPAIRED", "UNREAD", "WITHHELD", "WRITTEN",
-    "pair_jobs"
+    "pair_jobs", "REHEARSED", "VERB", "classify", "requirement",
 ]
