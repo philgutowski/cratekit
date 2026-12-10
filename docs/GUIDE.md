@@ -4033,7 +4033,8 @@ digits.
   VERB ...`.
 - A gate that shows a plan is answered only once its run has shown it. On a
   verb with two gates (organize, sync pair, intake land, export set, label
-  playlists), answering the second early is refused as `gate-not-reached`.
+  playlists, playlist redate with `--account`), answering the second early is
+  refused as `gate-not-reached`.
 - `--expect-digest DIGEST` binds the answer to the screen it was given over:
   it is recorded only while the run offers that digest for the gate, the one
   `run show` printed. If another process planned again in between, it is
@@ -4105,6 +4106,8 @@ digits.
 | `sync.pair.rekordbox` | apply (or skip) | `sync pair` |
 | `sync.pair.account` | apply (or skip) | `sync pair` |
 | `sync.twins.approve` | approve | `sync twins` |
+| `playlist.redate.approve` | approve | `playlist redate` |
+| `playlist.redate.account` | approve | `playlist redate --account` |
 | `sync.release.approve` | approve | `sync release` |
 | `label.sync.confirm` | apply | `label sync --go` |
 | `label.playlists.confirm` | apply | `label playlists` |
