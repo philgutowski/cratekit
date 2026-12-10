@@ -291,7 +291,7 @@ help that loads the writer loads no more (`tests/test_cli_lazy.py`).
 
 | Module | Its parts |
 |---|---|
-| `core.rb_writer` | `rb_tables` (the whitelist's tables, the column registry), `rb_call_time` (the one call time accessor the other parts share), `rb_probes` (the installed version, the processes, the sync setting), `rb_copies` (the snapshot, disposable and read-only copies, the integrity check, prune), `rb_nodes` (playlist, membership and tag primitives, the node move and removal), `rb_changes` (what a session would write, and its judge), `rb_removal` (Remove from Collection's reads and proof), `rb_positions` (the closing up of a playlist a removal touched, U958), `rb_versions` (the schema fingerprint, the probe of a rekordbox update on a copy, the record of the versions accepted, U978) |
+| `core.rb_writer` | `rb_tables` (the whitelist's tables, the column registry), `rb_call_time` (the one call time accessor the other parts share), `rb_probes` (the installed version, the processes, the sync setting), `rb_copies` (the snapshot, disposable and read-only copies, the integrity check, the snapshots an open run protects), `rb_nodes` (playlist, membership and tag primitives, the node move and removal), `rb_changes` (what a session would write, and its judge), `rb_removal` (Remove from Collection's reads and proof), `rb_positions` (the closing up of a playlist a removal touched, U958), `rb_versions` (the schema fingerprint, the probe of a rekordbox update on a copy, the record of the versions accepted, U978) |
 | `core.session` | `session_call_time` (the one call time accessor the other parts share), `session_holders` (the holder and the library lock), `session_ack` (the backup acknowledgment), `session_volumes` (the volume gates), `session_analysis` (the analysis-file fingerprint) |
 | `core.restore` | `restore_perform`, `restore_retention`, `restore_recovery`, `restore_tags` |
 
@@ -309,9 +309,11 @@ Four rules keep the split invisible:
   patches them on `restore`. Of the writer's parts, only `rb_tables`, which
   reads nothing back, and `rb_call_time` are imported by the others directly;
   the session's parts import none of each other but `session_call_time`;
-  `restore_retention` and `restore_recovery`
-  import `restore_perform` for its accessor and logger rather than holding
-  their own.
+  `restore_recovery` imports `restore_perform` for its accessor and logger
+  rather than holding its own. `restore_retention` is the exception: the
+  session gate prunes the snapshot store after a clean write (U1101), so it
+  ranks infrastructure, below the rest of the restore, and holds its own
+  `os`, `shutil` and a logger of the restore's name.
 - **What the beat grid suites and the source guards read stays in the module
   itself**: every writer refusal slug `test_rb_writer_guard.py` scans for, the
   one read of the soft-delete marker, `commit_guarded`, the write lock, and
