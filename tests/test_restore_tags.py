@@ -178,12 +178,12 @@ def test_a_file_that_cannot_be_written_is_named_and_the_run_is_not_ok(
 ):
     cfg, before, adopted = keyed
     golf = _file(cfg, "Golf")
-    real = tags.write_tags
+    real = tags.write_and_clear
 
-    def refuses_golf(path, fields):
-        return False if Path(path) == golf else real(path, fields)
+    def refuses_golf(path, fields, cleared):
+        return False if Path(path) == golf else real(path, fields, cleared)
 
-    monkeypatch.setattr(tags, "write_tags", refuses_golf)
+    monkeypatch.setattr(tags, "write_and_clear", refuses_golf)
 
     envelope = _restore(adopted, expect=ExitCode.PRECONDITION)
 
@@ -207,12 +207,12 @@ def test_a_file_that_cannot_be_written_is_named_and_the_run_is_not_ok(
 def test_a_file_that_does_not_read_back_is_named(keyed, monkeypatch):
     cfg, _before, adopted = keyed
     golf = _file(cfg, "Golf")
-    real = tags.write_tags
+    real = tags.write_and_clear
 
-    def says_it_wrote_golf(path, fields):
-        return True if Path(path) == golf else real(path, fields)
+    def says_it_wrote_golf(path, fields, cleared):
+        return True if Path(path) == golf else real(path, fields, cleared)
 
-    monkeypatch.setattr(tags, "write_tags", says_it_wrote_golf)
+    monkeypatch.setattr(tags, "write_and_clear", says_it_wrote_golf)
 
     envelope = _restore(adopted, expect=ExitCode.PRECONDITION)
 
@@ -373,6 +373,7 @@ def test_a_file_already_as_it_was_writes_nothing_and_reads_back(silence, tmp_pat
     writes: list = []
     monkeypatch.setattr(tags, "write_tags", lambda *a: writes.append(a) or True)
     monkeypatch.setattr(tags, "clear_tags", lambda *a: writes.append(a) or True)
+    monkeypatch.setattr(tags, "write_and_clear", lambda *a: writes.append(a) or True)
 
     done = restore_tags.put_back([_before(path, "01A - 124 - A", "01A")])
 
@@ -382,18 +383,18 @@ def test_a_file_already_as_it_was_writes_nothing_and_reads_back(silence, tmp_pat
 
 def test_only_the_tag_that_differs_is_written(silence, tmp_path, monkeypatch):
     path = _tagged_copy(silence, tmp_path, "09A - 98 - A", "01A")
-    real = tags.write_tags
-    asked: list[dict] = []
+    real = tags.write_and_clear
+    asked: list[tuple[dict, list]] = []
 
-    def noting(where, fields):
-        asked.append(dict(fields))
-        return real(where, fields)
+    def noting(where, fields, cleared):
+        asked.append((dict(fields), list(cleared)))
+        return real(where, fields, cleared)
 
-    monkeypatch.setattr(tags, "write_tags", noting)
+    monkeypatch.setattr(tags, "write_and_clear", noting)
 
     done = restore_tags.put_back([_before(path, "01A - 124 - A", "01A")])
 
-    assert asked == [{"title": "01A - 124 - A"}]
+    assert asked == [({"title": "01A - 124 - A"}, [])]
     assert done.read_back == (str(path),)
 
 
@@ -408,7 +409,7 @@ def test_an_unknown_container_is_one_failed_file(tmp_path):
 
 def test_a_clear_that_fails_is_a_failed_file(silence, tmp_path, monkeypatch):
     path = _tagged_copy(silence, tmp_path, "01A - 124 - A", "09A")
-    monkeypatch.setattr(tags, "clear_tags", lambda *a: False)
+    monkeypatch.setattr(tags, "write_and_clear", lambda *a: False)
 
     done = restore_tags.put_back([_before(path, "01A - 124 - A", "")])
 
@@ -527,7 +528,7 @@ def test_the_files_go_back_with_the_latch_still_held(keyed, monkeypatch):
 
 def test_a_key_tag_that_does_not_come_back_is_named(silence, tmp_path, monkeypatch):
     path = _tagged_copy(silence, tmp_path, "01A - 124 - A", "09A")
-    monkeypatch.setattr(tags, "clear_tags", lambda *a: True)
+    monkeypatch.setattr(tags, "write_and_clear", lambda *a: True)
 
     done = restore_tags.put_back([_before(path, "01A - 124 - A", "")])
 
@@ -573,6 +574,7 @@ def test_a_dry_run_writes_no_file(silence, tmp_path, monkeypatch):
     path = _tagged_copy(silence, tmp_path, "09A - 98 - A", "09A")
     monkeypatch.setattr(tags, "write_tags", lambda *a: pytest.fail("a dry run wrote"))
     monkeypatch.setattr(tags, "clear_tags", lambda *a: pytest.fail("a dry run cleared"))
+    monkeypatch.setattr(tags, "write_and_clear", lambda *a: pytest.fail("a dry run wrote"))
 
     done = restore_tags.put_back([_before(path, "01A - 124 - A", "")], dry_run=True)
 

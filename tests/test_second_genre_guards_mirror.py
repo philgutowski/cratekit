@@ -91,24 +91,24 @@ def two_genre_file(tmp_path):
 
 
 def test_a_second_genre_the_writer_drops_fails_the_read_back(two_genre_file, monkeypatch):
-    real = tags.write_tags
+    real = tags.write_and_clear
 
-    def dropping(path, fields):
-        return real(path, {name: value for name, value in fields.items() if name != "secondgenre"})
+    def dropping(path, fields, cleared):
+        kept = {name: value for name, value in fields.items() if name != "secondgenre"}
+        return real(path, kept, cleared)
 
-    monkeypatch.setattr(tags, "write_tags", dropping)
+    monkeypatch.setattr(tags, "write_and_clear", dropping)
     assert mirror_edits._write_tags(_two_genre(path=str(two_genre_file))) is False
     assert tags.read_tag(two_genre_file, "secondgenre") == TECH
 
 
 def test_a_second_genre_the_clearer_skips_fails_the_read_back(two_genre_file, monkeypatch):
-    real = tags.clear_tags
+    real = tags.write_and_clear
 
-    def skipping(path, names):
-        kept = [name for name in names if name != "secondgenre"]
-        return real(path, kept) if kept else True
+    def skipping(path, fields, names):
+        return real(path, fields, [name for name in names if name != "secondgenre"])
 
-    monkeypatch.setattr(tags, "clear_tags", skipping)
+    monkeypatch.setattr(tags, "write_and_clear", skipping)
     assert mirror_edits._write_tags(_two_genre(None, path=str(two_genre_file))) is False
     assert tags.read_tag(two_genre_file, "secondgenre") == TECH
 
