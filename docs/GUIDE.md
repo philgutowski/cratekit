@@ -544,6 +544,19 @@ too old, the library drive away or another pass holding the staging lock,
 words keyed on the cause's reason; a stop at the landing says to open the
 Landing approval. The exit status, the ids and the engine's own steps are
 under a Details disclosure in that section, closed until opened.
+Once that landing is answered the ending says how (U1106): Approve in the
+app's approval window reads `Last sync: landed 1 track` and "The landing was
+approved and applied: 1 track landed.", with the applied run's exit status
+under Details; Dismiss reads `Last sync: landing dismissed, nothing written`;
+an answer the engine refuses names the refusal under the waiting ending, and
+once the next status reading no longer lists the gate, since the answer was
+recorded before it was refused, reads `Last sync: landing refused, nothing
+landed`. A landing answered elsewhere, from a terminal or a session, is read
+at the next status reading: its gate no longer listed, the ending reads
+`Last sync: landing answered`. A reading taken while the app's own answer
+runs, or one that cannot read the run's record, leaves the ending as it was.
+The sentence about playlist pairs waiting is dropped the same way once no
+pair gate waits, keeping under Details what the pairs hold for your choice.
 Sync is greyed out, its item saying in words what it waits for, while the glance shows a
 running job, a waiting gate, rekordbox open or unknown, a backup five days
 old or more, or before status has been read. A waiting gate is named (U1081):

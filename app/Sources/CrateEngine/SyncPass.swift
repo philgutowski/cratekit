@@ -216,6 +216,9 @@ public enum SyncEnding: Equatable, Sendable {
     case refused(message: String, steps: [String], status: Int32, passRun: String?, reason: String = "")
     /// No envelope, or none that says the pass succeeded: never a success.
     case failed(String)
+    /// The landing the pass stopped at, answered since (U1106): applied or
+    /// dismissed in the app, or no longer waiting at a status reading.
+    case settled(SyncSettled)
 
     /// The summary key `sync_land.py` records where the pass stopped.
     public static let stoppedAtKey = "stopped_at"
@@ -251,6 +254,7 @@ public enum SyncEnding: Equatable, Sendable {
     public var pairs: SyncPairs? {
         switch self {
         case .atGate(_, _, _, _, let pairs), .nothingToLand(_, _, let pairs): return pairs
+        case .settled(let settled): return settled.pairs
         default: return nil
         }
     }
@@ -377,6 +381,8 @@ public enum SyncEnding: Equatable, Sendable {
                 + steps.map { MenuLine(.item, $0) }
         case .failed(let message):
             return [MenuLine(.problem, "Sync failed: \(message)")]
+        case .settled(let settled):
+            return settled.lines
         }
     }
 }

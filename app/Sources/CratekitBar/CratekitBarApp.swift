@@ -18,7 +18,7 @@ import SwiftUI
 struct CratekitBarApp: App {
     @StateObject private var model: StatusModel
     @StateObject private var sync: SyncModel
-    @StateObject private var gate = GateModel()
+    @StateObject private var gate: GateModel
     @StateObject private var swipe = SwipeModel()
     @StateObject private var stuck: SwipeStuckModel
     @StateObject private var detail = DetailModel()
@@ -30,6 +30,9 @@ struct CratekitBarApp: App {
         let stuck = SwipeStuckModel()
         let backup = BackupModel()
         _sync = StateObject(wrappedValue: sync)
+        // The approval window hands each answer to the sync, so its ending
+        // says how the landing it stopped at ended (U1106).
+        _gate = StateObject(wrappedValue: GateModel(sync: sync))
         _stuck = StateObject(wrappedValue: stuck)
         _backup = StateObject(wrappedValue: backup)
         _model = StateObject(wrappedValue: StatusModel(sync: sync, stuck: stuck, backup: backup))
@@ -136,8 +139,11 @@ final class StatusModel: ObservableObject {
 @MainActor
 final class SyncModel: ObservableObject {
     @Published private(set) var phase = SyncPhase.idle
+    /// The ending shown, as its landing is answered, and `Last sync` (U1082,
+    /// U1106).
+    @Published private(set) var shown = SyncShown()
     /// The last ending and when the app read it, for `Last sync` (U1082).
-    @Published private(set) var last: LastSync?
+    var last: LastSync? { shown.last }
     /// How many passes have ended, so the watch tells two endings alike apart.
     private var ended = 0
     private var controller: SyncController!
@@ -155,9 +161,9 @@ final class SyncModel: ObservableObject {
         switch next {
         case .ended(let ending):
             ended += 1
-            last = LastSync(ending, at: Date())
+            shown.ended(ending, at: Date())
         case .running:
-            last = nil
+            shown.started()
         case .idle:
             break
         }
@@ -169,8 +175,18 @@ final class SyncModel: ObservableObject {
         switch phase {
         case .idle: return []
         case .running(let progress): return SyncWords.lines(progress)
-        case .ended(let ending): return ending.windowLines
+        case .ended: return shown.windowLines
         }
+    }
+
+    /// The approval window sent an answer to `run` (U1106).
+    func began(run: String) {
+        shown.began(run: run)
+    }
+
+    /// The answer the approval window sent ended (U1106).
+    func settle(_ answer: GateAnswer) {
+        shown.answered(answer, at: Date())
     }
 
     /// The running pass's progress, nil when none runs.
@@ -182,6 +198,9 @@ final class SyncModel: ObservableObject {
     /// Post or clear what a good reading makes news (U1082); `opened` are
     /// the runs the app itself brought to a gate and opened.
     func read(_ glance: Glance, opened: Set<String>) {
+        // A GATE ANSWERED ELSEWHERE NO LONGER WAITS HERE (U1106): a landing
+        // or pair run the reading no longer lists is read as answered.
+        if case .ended = phase { shown.read(glance, at: Date()) }
         let seen = SyncSeen(
             running: phase.isRunning, ended: ended, ending: ending, leftovers: controller.leftovers)
         for step in watch.read(glance, sync: seen, opened: opened) {
@@ -196,7 +215,7 @@ final class SyncModel: ObservableObject {
     /// so the glance shows whatever now waits.
     /// The ending the last pass came to, nil while none has ended.
     var ending: SyncEnding? {
-        if case .ended(let ending) = phase { return ending }
+        if case .ended = phase { return shown.ending }
         return nil
     }
 
