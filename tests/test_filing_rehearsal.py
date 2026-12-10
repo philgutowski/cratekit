@@ -6,21 +6,21 @@ person or track (D1)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
-import pytest
-
-from cratekit.adopt import filing_rule
+from cratekit.adopt import collection, filing_rule
 from cratekit.core import config, rb_writer
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import filing, land_native, rehearsal
 from tests.cli_drive import drive
 from tests.test_cutover_cli import _resume
-from tests.test_intake_land_filing import DECLARED, _content_id, _file, _homes, cfg  # noqa: F401
+from tests.test_intake_land_filing import DECLARED, _content_id, _file, _homes
 from tests.test_intake_land_filing import _platform_seams as _platform_seams
 from tests.test_intake_land_filing import _release_process_locks as _release_process_locks
 from tests.test_intake_land_filing import acknowledged as acknowledged
+from tests.test_intake_land_filing import cfg as cfg
 from tests.test_intake_land_filing import library as library
 from tests.test_intake_land_filing import machine as machine
 from tests.test_intake_land_filing import native_library as native_library
@@ -88,9 +88,9 @@ def _marks(monkeypatch) -> list[bool]:
 
 
 def _areas(cfg: config.Config) -> list[Path]:
-    """Every rehearsal area left on the volume or the machine."""
+    """Every rehearsal area left on the volume or the machine, its records beside them not counted."""
     roots = (rehearsal.volume_root(cfg), rehearsal.local_root())
-    return [one for root in roots if root.is_dir() for one in root.iterdir()]
+    return [one for root in roots if root.is_dir() for one in root.iterdir() if one.is_dir()]
 
 
 # The landing
@@ -180,3 +180,107 @@ def test_a_filing_the_hearts_fill_the_source_for_is_read_as_unknown_and_required
         SimpleNamespace(rows=(), favorites=None, gaps=(), filing_unread=("the genre Favorites x",))
     )
     assert found.changes == 1 and found.changed == ("the genre Favorites x",)
+
+
+# crate adopt apply
+
+
+def _unfiled_two(cfg: config.Config, silence: Path, *, gap: bool) -> str:
+    """One filed (gapped when ``gap``), then Two landed with --land-only; answers One's tree playlist."""
+    playlist = _one_filed_then_gapped(cfg, silence, gap=gap)
+    _file(cfg, silence, "Two.flac", genre="Deep House", energylevel=7)
+    acted, _refused = _lands(verb=[*NEXT, "--land-only"])
+    assert "filing" not in acted["data"]["totals"]
+    # A PROCESS OF ITS OWN READS THE COLLECTION AFRESH, as every real run is.
+    collection.reset_cache()
+    return playlist
+
+
+def _adopt_asked() -> tuple[dict, str]:
+    """The gate's screen for ``adopt apply`` and an approval recorded on its run."""
+    code, refused = drive(ADOPT)
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    run_id = refused["run_id"]
+    decided, envelope = drive(["run", "decide", run_id, ADOPT_GATE, "approve", "--actor", "a-person"])
+    assert decided == int(ExitCode.OK), envelope
+    return refused["cause"]["detail"]["shown"], run_id
+
+
+def _queued_and_run(run_id: str) -> dict:
+    code, queued = drive(["--run", run_id, *ADOPT])
+    assert code == int(ExitCode.OK), queued
+    code, resumed = drive(_resume(queued["data"]["job_id"]))
+    assert code == int(ExitCode.OK), resumed
+    return resumed
+
+
+def test_adopt_apply_of_an_adds_only_plan_is_skipped_and_files_under_the_mark(
+    cfg, silence, monkeypatch
+):
+    playlist = _unfiled_two(cfg, silence, gap=False)
+    shown, run_id = _adopt_asked()
+    # Each membership filed is an add, One's already there among them (a wider net).
+    assert shown["plan writes"] == {"adds": 2, "changes": 0}
+    assert shown["rehearsal_verdict"]["verdict"] == "skipped"
+    code, skipped = drive([*ADOPT, "--if-required"])
+    assert code == int(ExitCode.OK), skipped
+    assert skipped["data"]["progress"]["rehearsal"]["verdict"] == "skipped"
+    assert _areas(cfg) == []
+    seen = _marks(monkeypatch)
+    _queued_and_run(run_id)
+    assert seen and all(seen), seen
+    assert [row[1:] for row in _members(cfg, playlist)][-1] == (_row(cfg, "Two.flac"), 2)
+
+
+def test_adopt_apply_into_a_gapped_playlist_is_refused_unrehearsed_then_rehearsed_and_applied(
+    cfg, silence
+):
+    playlist = _unfiled_two(cfg, silence, gap=True)
+    before = _members(cfg, playlist)
+    (held, _one, _place), = before
+    shown, run_id = _adopt_asked()
+    assert shown["plan writes"] == {"adds": 2, "changes": 1}
+    assert shown["rehearsal_verdict"]["verdict"] == "none"
+    code, refused = drive(["--run", run_id, *ADOPT])
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == REQUIRED
+    assert "crate adopt apply --rehearse" in refused["cause"]["message"]
+    assert _members(cfg, playlist) == before
+
+    code, rehearsed = drive([*ADOPT, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    facts = rehearsed["data"]["progress"]["rehearsal"]
+    assert facts["memberships"] == 1 and facts["integrity"] == "ok", facts
+    # NOTHING LIVE MOVED, and the area is gone.
+    assert _members(cfg, playlist) == before
+    assert _homes(cfg, _row(cfg, "Two.flac")) == set()
+    assert _areas(cfg) == []
+
+    _queued_and_run(run_id)
+    after = _members(cfg, playlist)
+    assert [row[2] for row in after] == [1, 2] and after[0][0] == held
+
+
+def test_a_gap_made_after_the_rehearsal_makes_it_no_rehearsal_of_this_plan(cfg, silence):
+    playlist = _unfiled_two(cfg, silence, gap=True)
+    _shown_first, run_id = _adopt_asked()
+    code, rehearsed = drive([*ADOPT, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    _execute(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 5 WHERE PlaylistID = ?", playlist)
+    code, refused = drive(["--run", run_id, *ADOPT])
+    assert code == int(ExitCode.REFUSED_BY_POLICY), refused
+    assert refused["cause"]["reason"] == REQUIRED
+
+
+def test_the_worker_holds_the_rule_on_a_job_this_verb_queued(cfg, silence, monkeypatch):
+    """A gap made after the job was queued is refused by the worker, before anything is written."""
+    playlist = _unfiled_two(cfg, silence, gap=False)
+    _shown_first, run_id = _adopt_asked()
+    code, queued = drive(["--run", run_id, *ADOPT])
+    assert code == int(ExitCode.OK), queued
+    _execute(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 3 WHERE PlaylistID = ?", playlist)
+    before = _members(cfg, playlist)
+    code, resumed = drive(_resume(queued["data"]["job_id"]))
+    assert code != int(ExitCode.OK), resumed
+    assert REQUIRED in json.dumps(resumed["cause"])
+    assert _members(cfg, playlist) == before
