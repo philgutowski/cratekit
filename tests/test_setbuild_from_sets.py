@@ -959,7 +959,9 @@ def test_a_decided_order_the_catalogue_cannot_match_is_never_turned_round(world)
         "Track 3: Paper Moon - Quill", "Track 3: Paper Moon (Dub) - Quill"
     )
     world.catalogue.searches[("Quill", "Paper Moon Dub")] = []
-    world.catalogue.searches[("Paper Moon", "Quill")] = [Hit("t-wrong", "Paper Moon", "Quill")]
+    world.catalogue.searches[("Paper Moon", "Quill Dub")] = [
+        Hit("t-wrong", "Paper Moon", "Quill", version="Dub")
+    ]
     code, done = two_acts()
     item = next(i for i in done["data"]["items"] if "Paper Moon" in i["track"])
     assert item["track"] == "Quill - Paper Moon" and item["remote_id"] == ""
