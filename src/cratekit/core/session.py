@@ -678,6 +678,19 @@ def assert_gates(
                         exc_info=True,
                     )
             raise
+        # THE SNAPSHOT STORE IS PRUNED ONLY HERE (U1101): after a write that took a
+        # capture closed clean, still under the lock, outside the block above so a
+        # prune can never abandon a closed record. Nothing reaches this line on a
+        # raise, a refusal or an abandon, and the prune itself never raises.
+        if (
+            record is not None
+            and intent is Intent.WRITE
+            and record.state is SessionState.CLOSED
+            and record.snapshot_path
+        ):
+            from cratekit.core import restore_retention
+
+            restore_retention.prune_after_write(resolved, now=now)
 
 
 # ---------------------------------------------------------------------------

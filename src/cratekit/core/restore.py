@@ -82,8 +82,11 @@ from cratekit.core.restore_recovery import _refuse_target as _refuse_target
 from cratekit.core.restore_recovery import bare_metal_session as bare_metal_session
 from cratekit.core.restore_recovery import recovered_database_fileset as recovered_database_fileset
 from cratekit.core.restore_recovery import recovery_lock_path as recovery_lock_path
+from cratekit.core.restore_retention import AUTOMATIC_PRUNE_FLOOR as AUTOMATIC_PRUNE_FLOOR
 from cratekit.core.restore_retention import KEEP_STAGED_ATTEMPTS as KEEP_STAGED_ATTEMPTS
+from cratekit.core.restore_retention import RetentionPlan as RetentionPlan
 from cratekit.core.restore_retention import RetentionPolicy as RetentionPolicy
+from cratekit.core.restore_retention import StoredCapture as StoredCapture
 from cratekit.core.restore_retention import prune as prune
 from cratekit.core.restore_retention import retention_plan as retention_plan
 
