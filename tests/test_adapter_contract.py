@@ -1621,6 +1621,55 @@ def test_a_refused_file_is_left_where_it_landed(tmp_path):
     assert aac.exists()
 
 
+def test_a_flac_the_tool_saved_under_another_suffix_than_it_reported_is_the_landing(tmp_path):
+    """U1114: the tool reports the ``.m4a`` it guessed for a track with no metadata tags and
+    saves the FLAC it extracted as ``.flac``; the FLAC is what landed, and it is lossless."""
+    flac = synth_container(tmp_path, ".flac")
+    reported = flac.with_suffix(".m4a")
+    assert not reported.exists()
+    assert vendored.landed_file(True, str(reported), "1234") == flac
+
+
+def test_a_lossy_file_under_another_suffix_than_reported_is_still_refused(tmp_path):
+    aac = synth_container(tmp_path, ".m4a")
+    with pytest.raises(vendored.LosslessRefused):
+        vendored.landed_file(True, str(aac.with_suffix(".flac")), "1234")
+    assert aac.exists()
+
+
+def test_a_reported_file_that_is_not_there_is_said_absent_not_unreadable(tmp_path):
+    with pytest.raises(RuntimeError) as caught:
+        vendored.landed_file(True, str(tmp_path / "1234.m4a"), "1234")
+    assert not isinstance(caught.value, vendored.LosslessRefused)
+    assert "no file is there" in str(caught.value)
+    assert "could not be read as audio" not in str(caught.value)
+
+
+def test_two_files_beside_a_missing_report_are_named_and_neither_taken(tmp_path):
+    flac = synth_container(tmp_path, ".flac")
+    other = flac.with_suffix(".mp4")
+    other.write_bytes(b"x")
+    with pytest.raises(RuntimeError) as caught:
+        vendored.landed_file(True, str(flac.with_suffix(".m4a")), "1234")
+    assert str(flac) in str(caught.value) and str(other) in str(caught.value)
+    assert "cannot be told" in str(caught.value)
+
+
+def test_the_reported_file_wins_when_it_is_there(tmp_path):
+    flac = synth_container(tmp_path, ".flac")
+    beside = flac.with_suffix(".m4a")
+    beside.write_bytes(b"x")
+    assert vendored.landed_file(True, str(flac), "1234") == flac
+
+
+def test_a_permitted_policy_still_returns_the_file_the_tool_wrote(tmp_path):
+    flac = synth_container(tmp_path, ".flac")
+    got = vendored.landed_file(
+        True, str(flac.with_suffix(".m4a")), "1234", policy=vendored.LosslessPolicy.ALLOW_LOSSY_MARKED
+    )
+    assert got == flac
+
+
 @pytest.mark.parametrize("name", ["empty.flac", "mystery.xyz"])
 def test_a_landing_that_cannot_be_read_is_refused_as_unreadable_not_as_lossy(tmp_path, name):
     """Unconfirmable is not confirmed lossy: it is usually a truncated download, so it raises a

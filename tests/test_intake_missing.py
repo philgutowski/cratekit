@@ -13,7 +13,7 @@ import pytest
 
 from cratekit import acquire, cli
 from cratekit.acquire import cli as acquire_cli
-from cratekit.acquire import match_cli
+from cratekit.acquire import listdoc, match_cli
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli import registry
 from cratekit.core import config, jobs
@@ -944,3 +944,87 @@ def test_a_playlist_whose_every_track_is_withheld_is_not_a_quiet_no_op(cfg, libr
     assert envelope["outcome"] == "no_op"
     assert envelope["data"]["progress"]["shortfall"] == {"declared": 3, "listed": 0, "withheld": 3}
     assert len(playlist_withheld(envelope)) == 1
+
+
+# U1114: a pass whose download failed in part is continued over its own list
+
+
+def _item_state(download_id: str, item_id: str, state: jobs.ItemState) -> None:
+    """Stand in for the download's own run: one item settled or failed as it would leave it."""
+    with jobs.open_store() as store, store.immediate() as conn:
+        conn.execute(
+            "UPDATE job_items SET state = ? WHERE job_id = ? AND item_id = ?",
+            (str(state), download_id, item_id),
+        )
+
+
+def _listed_then_downloading(
+        cfg, library, monkeypatch, state: jobs.ItemState = jobs.ItemState.SKIPPED,
+) -> tuple[str, Path, bytes, str]:
+    """A job listed, a download queued over that list whose item 204 ended in ``state`` and
+    205 failed, then 204 owned since, so the list read again names 205 alone."""
+    job_id = mixed_job(library, monkeypatch)
+    _code, first = missing(job_id)
+    listed = Path(first["data"]["summary"]["list"])
+    download_id = drove(["acquire", "download", str(listed)])["data"]["job_id"]
+    _item_state(download_id, "204", state)
+    _item_state(download_id, "205", jobs.ItemState.FAILED)
+    owned(library, "Lumen Drift - Salt Road.flac")
+    return job_id, listed, listed.read_bytes(), download_id
+
+
+def test_a_shorter_list_keeps_the_copy_its_download_skipped_the_rest_of(
+        cfg, library, monkeypatch):
+    """The download job is found by the copy's path and retried; it leaves a skipped item
+    alone, so the continued pass lists over its own earlier copy rather than refusing."""
+    job_id, listed, before, _download = _listed_then_downloading(cfg, library, monkeypatch)
+    envelope, summary = ok(job_id)
+    assert summary["list"] == str(listed)
+    assert summary["written"] == 1, "what is missing now, not the copy's count"
+    assert listed.read_bytes() == before, "the copy the download names is kept as it was"
+    assert set(json.loads(Path(summary["manifest"]).read_text())["rows"]) == {"204", "205"}
+
+
+@pytest.mark.parametrize(
+    "state", [jobs.ItemState.FAILED, jobs.ItemState.PENDING, jobs.ItemState.DONE])
+def test_a_track_fetched_or_fetched_again_keeps_the_refusal(cfg, library, monkeypatch, state):
+    """A retry runs every failed item again, listed or not, and a done item's file is staged
+    and lands with the pass: a track the library came to hold since would land twice, so the
+    copy is not kept over it."""
+    job_id, listed, before, _download = _listed_then_downloading(cfg, library, monkeypatch, state)
+    envelope = refused(job_id)
+    assert envelope["cause"]["reason"] == "intake-list-unusable"
+    assert listed.read_bytes() == before
+
+
+def test_a_shorter_list_is_still_refused_once_its_download_was_cancelled(
+        cfg, library, monkeypatch):
+    job_id, listed, before, download_id = _listed_then_downloading(cfg, library, monkeypatch)
+    with jobs.open_store() as store:
+        jobs.cancel(store, download_id)
+    envelope = refused(job_id)
+    assert envelope["cause"]["reason"] == "intake-list-unusable"
+    assert listed.read_bytes() == before
+
+
+def test_only_a_list_that_lost_tracks_keeps_the_copy(cfg, library, monkeypatch):
+    """A list that gained a track the copy never named, or changed one, would leave it
+    undownloaded under the kept copy, so neither is kept; nor one with nothing gone, rows
+    handed on, a row the reader refuses, or a manifest that no longer names the copy."""
+    _job, listed, _before, _download = _listed_then_downloading(cfg, library, monkeypatch)
+    out, name = listed.parent, listed.name.removesuffix(listdoc.LIST_SUFFIX)
+    row = listdoc.Row("205", "Kite Harbor", "Low Tide Signal")
+    assert missing_cli._earlier_copy_kept(out, name, [row], ()) is not None
+    gained = listdoc.Row("299", "Someone New", "Since")
+    assert missing_cli._earlier_copy_kept(out, name, [row, gained], ()) is None
+    renamed = listdoc.Row("205", "Kite Harbor", "Low Tide Signal", version="Dub")
+    assert missing_cli._earlier_copy_kept(out, name, [renamed], ()) is None
+    both = [listdoc.Row("204", "Lumen Drift", "Salt Road"), row]
+    assert missing_cli._earlier_copy_kept(out, name, both, ()) is None, "nothing is gone"
+    handed = (listdoc.HandedOn(row, "a reason"),)
+    assert missing_cli._earlier_copy_kept(out, name, [row], handed) is None
+    untitled = listdoc.Row("205", "Kite Harbor", "")
+    assert missing_cli._earlier_copy_kept(out, name, [untitled], ()) is None
+    manifest = out / f"{name}{listdoc.MANIFEST_SUFFIX}"
+    manifest.write_text(json.dumps({"manifest": 1, "list": listed.name, "rows": {"205": {}}}))
+    assert missing_cli._earlier_copy_kept(out, name, [row], ()) is None

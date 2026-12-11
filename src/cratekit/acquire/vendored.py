@@ -614,6 +614,44 @@ def codec_of(path: Path) -> tuple[str, bool | None]:
     return container, known
 
 
+#: The suffixes the tool saves a track under, so a file it wrote under another
+#: suffix than the one it reported is found (U1114).
+WRITTEN_SUFFIXES: tuple[str, ...] = (".flac", ".m4a", ".mp4")
+
+
+def written_file(reported: Path, key: str) -> Path:
+    """The file the tool wrote, when it reported another suffix than it saved under (U1114).
+
+    THE TOOL RETURNS ITS GUESS, NOT ITS FILE: ``Download.item`` names the file
+    from ``extension_guess``, which answers ``.m4a`` for a track whose catalogue
+    entry carries no metadata tags, then extracts the FLAC its stream holds and
+    saves it as ``.flac`` under a name it rebinds in another scope, and returns
+    the ``.m4a`` it guessed. Mended here rather than in the vendored tree, so no
+    patch has to be reapplied on its next update. A reported file that exists
+    is the file; one that does not, beside exactly one file of the same name
+    under a suffix the tool writes, is that file; beside none, the reported path
+    is returned for the probe to say so; beside more than one, which is the
+    file cannot be told, so the item fails as transient naming each.
+    """
+    if reported.exists():
+        return reported
+    siblings = [
+        reported.with_suffix(suffix)
+        for suffix in WRITTEN_SUFFIXES
+        if suffix != reported.suffix.lower() and reported.with_suffix(suffix).is_file()
+    ]
+    if len(siblings) == 1:
+        return siblings[0]
+    if siblings:
+        raise RuntimeError(
+            f"the tool reported {reported} for {key}, which is not there, and "
+            f"{len(siblings)} files of that name are: "
+            + ", ".join(str(one) for one in siblings)
+            + "; which one landed cannot be told"
+        )
+    return reported
+
+
 def landed_file(
     ok: bool, landed: object, key: str, *, policy: LosslessPolicy = LosslessPolicy.STRICT,
     probe: Callable[[Path], tuple[str, bool | None]] = codec_of,
@@ -635,7 +673,8 @@ def landed_file(
         raise NoFileLanded(message, cause=cause) from (
             cause if isinstance(cause, BaseException) else None
         )
-    path = Path(str(landed))
+    reported = Path(str(landed))
+    path = written_file(reported, key)
     if policy is not LosslessPolicy.STRICT:
         return path
 
@@ -643,6 +682,12 @@ def landed_file(
     if lossless is None:
         # A plain transient error, NOT a policy refusal: an unreadable file is
         # usually truncated, and relaxing the policy would accept it.
+        if not path.exists():
+            raise RuntimeError(
+                f"the tool reported {path} for {key} and no file is there, nor one of "
+                f"the same name with another audio suffix, so nothing landed to confirm "
+                f"as lossless"
+            )
         raise RuntimeError(
             f"the file that landed for {key} could not be read as audio ({name}), "
             f"so this run cannot confirm it is lossless; it is at {path}"

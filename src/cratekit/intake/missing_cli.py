@@ -299,6 +299,79 @@ def _changed_since(out: Path, name: str, rows) -> list[str]:
     return why
 
 
+def _earlier_copy_kept(out: Path, name: str, rows, handed_on) -> listdoc.Written | None:
+    """The list's own earlier copy, kept for a continued pass, or None to refuse (U1114).
+
+    A PASS WHOSE DOWNLOAD FAILED IN PART IS CONTINUED OVER ITS OWN LIST. Listed
+    again, a track the download refused for good or the library came to hold is
+    no longer missing, so the list is shorter than the copy its download job was
+    queued over, and that job, found by the copy's path, is retried. A retry
+    runs again every item that failed, listed or not, so the copy is kept only
+    when every track it names that left the list is an item the job settled
+    (done or skipped), never one it would fetch again: a failed track the
+    library holds since would otherwise land twice. Kept only when, beside
+    that, every row now listed is in the copy exactly as it stands there, at
+    least one left and none is new, nothing is handed on, the manifest beside
+    it names the copy's tracks, and the job, of this library, was not
+    cancelled. Anything else is still refused over the copy, as before.
+    """
+    if tuple(handed_on):
+        return None
+    list_path = out / f"{name}{listdoc.LIST_SUFFIX}"
+    manifest_path = out / f"{name}{listdoc.MANIFEST_SUFFIX}"
+    try:
+        earlier = json.loads(list_path.read_text(encoding="utf-8"))
+        before = {str(track["id"]).strip(): track for track in earlier["tracks"]}
+        described = set(json.loads(manifest_path.read_text(encoding="utf-8"))["rows"])
+        body, listed, unlisted = listdoc.document(rows)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, listdoc.ListDocRefused):
+        return None
+    if unlisted or described != set(before):
+        return None
+    if {key: value for key, value in earlier.items() if key != "tracks"} != {
+        key: value for key, value in body.items() if key != "tracks"
+    }:
+        return None
+    now = {str(track["id"]).strip(): track for track in body["tracks"]}
+    if not now or len(now) >= len(before):
+        return None
+    if any(before.get(ref) != track for ref, track in now.items()):
+        return None
+    settled = _settled_by_download_over(list_path)
+    if settled is None or not set(before).difference(now) <= settled:
+        return None
+    return listdoc.Written(list_path, manifest_path, listed, ())
+
+
+def _settled_by_download_over(list_path: Path) -> frozenset[str] | None:
+    """The items a download of this library queued over ``list_path`` skipped, or None.
+
+    The newest such job that was not cancelled is the one ``sync land`` finds
+    and retries; its skipped items are the ones that neither a retry fetches
+    nor the landing takes. None when there is no such job.
+    """
+    from cratekit.acquire import cli as acquire_cli  # noqa: PLC0415 - one module's key
+    from cratekit.intake import beside  # noqa: PLC0415 - the download key, as beside reads it
+
+    library_id = intake_cli._load().library.volume_id
+    wanted = str(list_path.expanduser().absolute())
+    with jobs.open_store() as store:
+        # ``list_jobs`` is newest first, as sync land reads it.
+        for job in jobs.list_jobs(store):
+            if (
+                job.handler_key == beside.DOWNLOAD_KEY
+                and job.library_id == library_id
+                and str((job.payload or {}).get(acquire_cli.LIST) or "") == wanted
+                and job.state is not jobs.JobState.CANCELLED
+            ):
+                return frozenset(
+                    str(item.item_id).strip()
+                    for item in jobs.items(store, job.job_id)
+                    if item.state is jobs.ItemState.SKIPPED
+                )
+    return None
+
+
 def _written_or_refuse(out: Path, name: str, rows, provenance, subject, handed_on=()):
     """The emitter's write, with both of its failures as this verb's refusal.
 
@@ -310,6 +383,9 @@ def _written_or_refuse(out: Path, name: str, rows, provenance, subject, handed_o
     try:
         return listdoc.write(out, name, rows, provenance, handed_on=handed_on)
     except listdoc.ListDocRefused as exc:
+        kept = _earlier_copy_kept(out, name, rows, handed_on)
+        if kept is not None:
+            return kept
         why = _changed_since(out, name, rows)
         raise _unusable(
             str(exc), *why, "move the file aside or name another folder with --out", **subject
