@@ -14,6 +14,7 @@ import pytest
 from cratekit.acquire import match
 from cratekit.cli import gates, registry
 from cratekit.core import review, tags
+from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.export import set_cli, set_frozen
 from cratekit.intake import candidates
@@ -1160,3 +1161,44 @@ def test_a_recorded_set_holding_a_track_is_still_skipped(account, monkeypatch, l
     code, done = _continue(refused, argv)
     assert code == int(ExitCode.OK), done
     assert held.created == [] and held.added == []
+
+
+@pytest.mark.parametrize("others", [("Set A", "Set B", "Set C"), ("Set A", "Set B")])
+def test_a_recorded_playlist_the_account_cannot_read_is_named_and_stops_no_set(
+    account, monkeypatch, others
+):
+    """A person deleted the empty playlist: named for a later sitting, the rest planned."""
+    _cfg, _fake, held = account
+    _broken_on_set_b(account, monkeypatch)
+    argv = _inspiration(monkeypatch, *others)
+    read = held.playlist_tracks
+
+    def deleted(playlist_id: str) -> tuple[str, ...]:
+        if playlist_id == "pl-2":
+            raise refuse("internal-error", "the provider has no playlist 'pl-2'", origin=("test",))
+        return read(playlist_id)
+
+    held.playlist_tracks = deleted
+    refused = _asked(argv)
+    shown = refused["cause"]["detail"]["shown"]
+    (said,) = shown["left for a later sitting"]
+    assert said.startswith("Set B: its recorded playlist pl-2 could not be read on the account")
+    missing = ["Set C"] if "Set C" in others else ["none"]
+    assert shown["inspiration without account playlist"] == missing
+    code, done = _continue(refused, argv)
+    assert code == int(ExitCode.OK), done
+    assert held.created == ["Set A", "Set B", *(["Set C"] if "Set C" in others else [])]
+    assert [one["code"] for one in done["warnings"]].count("export-set-backfill-unread") == 1
+
+
+def test_a_recorded_empty_set_with_nothing_matched_is_said_as_not_filled(account, monkeypatch):
+    _cfg, _fake, _held = account
+    argv, _refused, _broke = _broken_on_set_b(account, monkeypatch)
+    rows = tuple(match.Wanted(artist=a, title=t, origin=match.TEXT) for a, t in ROWS)
+    unmatched = (match.Wanted(artist=FIVE[0], title=FIVE[1], origin=match.TEXT),)
+    monkeypatch.setattr(
+        set_cli, "_wanted_from_job", lambda _cfg, job: unmatched if job == "Set B" else rows
+    )
+    shown = _asked(argv)["cause"]["detail"]["shown"]
+    assert shown["recorded empty, filled here"] == []
+    assert shown["recorded empty, nothing matched to fill"] == ["Set B"]

@@ -93,7 +93,8 @@ def build_set(parser, entry) -> None:
         metavar="TRACKLIST",
         help=(
             "the tracklist intake identify wrote, a typed one, or a list document; "
-            "omit it to backfill over INSPIRATION playlists that have no account playlist"
+            "omit it to backfill over INSPIRATION playlists that have no account playlist "
+            "or a recorded one still empty"
         ),
     )
     parser.add_argument(
@@ -557,39 +558,53 @@ def _gate_then_apply_each(ctx, cfg, payload, shown, warnings, planned, apply, sa
     return _settled(ctx, with_applied(payload, {said.listed_as: done}), warnings, bool(done))
 
 
-def _left_empty(cfg, names: Sequence[str]) -> list[str]:
-    """The recorded sets among ``names`` a broken apply left empty, to fill (R-2638).
+def _left_empty(cfg, names: Sequence[str]) -> tuple[list[str], list[dict[str, str]]]:
+    """The recorded sets among ``names`` still empty, to fill, and those unread (R-2638).
 
     ``apply_set`` records a set's playlist before its first add, so an apply
     that breaks there leaves it recorded with nothing asked for. Empty means
     NO TRACK ADDED OR REFUSED IN THE LEDGER AND NONE ON THE ACCOUNT: a set
     ``playlist redate --account`` recorded from the account (U1105) holds its
-    tracks there with none in the ledger, and is never filled again.
+    tracks there with none in the ledger, and is not filled while it holds one.
+    A PLAYLIST THE ACCOUNT CANNOT READ is left for a later sitting and named,
+    never stopping the other sets.
     """
     remote = _Deferred(cfg)
     empty: list[str] = []
+    unread: list[dict[str, str]] = []
     for name in names:
         recorded = ledger.set_playlist(cfg, name)
         if recorded is None or recorded.added or recorded.refused:
             continue
-        if not remote.playlist_tracks(recorded.remote_id):
+        try:
+            held = remote.playlist_tracks(recorded.remote_id)
+        except CratekitError as exc:
+            said = (
+                f"{name}: its recorded playlist {recorded.remote_id} could not be read on "
+                f"the account, so it is not filled here ({exc})"
+            )
+            unread.append(warning("export-set-backfill-unread", said))
+            continue
+        if not held:
             empty.append(name)
-    return empty
+    return empty, unread
 
 
 def _export_set_backfill(ctx, cfg) -> Envelope:
     """List INSPIRATION playlists with no account playlist, or an empty one, plan each, one gate."""
     listed = [name for name, _pid in _inspiration_playlists(cfg)]
     recorded = set(ledger.set_playlist_names(cfg))
-    empty = _left_empty(cfg, [name for name in listed if name in recorded])
+    empty, unread = _left_empty(cfg, [name for name in listed if name in recorded])
     held = recorded - set(empty)
     missing = [name for name in listed if name not in held]
+    warnings: list[dict[str, str]] = list(unread)
     if not missing:
         identity = {"kind": "export-set-backfill", "names": []}
         payload = plan_payload(identity, [], {"count": 0, "writes": False})
         shown = {
             "inspiration without account playlist": ["none"],
             "already on the account": sorted(held),
+            "left for a later sitting": [one["message"] for one in warnings],
             "removes": REMOVES_NOTHING,
             "nothing to write": (
                 "every INSPIRATION playlist already has an account playlist, or "
@@ -599,10 +614,9 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
         # Held too, so a stale refusal here names the sets a broken apply left behind.
         _hold(ctx, _frozen_at(ctx), [], identity, payload, shown)
         ctx.gate.require(ctx.entry.gates[0], plan=payload, context=shown)
-        return ctx.envelope(data=payload, outcome=Outcome.NO_OP)
+        return ctx.envelope(data=payload, outcome=Outcome.NO_OP, warnings=warnings)
     # Each set planned from its job's reports, so the gate shows the writes.
     planned: list[SetPlanned] = []
-    warnings: list[dict[str, str]] = []
     frozen = _frozen_at(ctx)
     for name in missing:
         job = _job_for_inspiration_name(cfg, name)
@@ -628,7 +642,12 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
         "inspiration without account playlist": [
             one.name for one in planned if one.name not in empty
         ],
-        "recorded empty, filled here": [one.name for one in planned if one.name in empty],
+        "recorded empty, filled here": [
+            one.name for one in planned if one.name in empty and one.writes
+        ],
+        "recorded empty, nothing matched to fill": [
+            one.name for one in planned if one.name in empty and not one.writes
+        ],
         "left for a later sitting": [one["message"] for one in warnings],
         "removes": REMOVES_NOTHING,
     }
