@@ -1,0 +1,205 @@
+name = "r2648"
+pass_kind = "light"
+
+[[rows]]
+id = "B1_base_never_folded"
+description = "plan_pair: read the service's edits and the merge against the recorded base after a stopped write too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if folded:
+            started = set(stopped_write.start)'''
+new = '''        if False:
+            started = set(stopped_write.start)'''
+
+[[rows]]
+id = "B2_fold_unnarrowed"
+description = "plan_pair: fold the stopped write's whole target, a track that never landed included"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''                for held_id in pair_merge.placed(stopped_write.target, stopped_write.start)
+                if held_id in started
+'''
+new = '''                for held_id in pair_merge.placed(stopped_write.target, stopped_write.start)
+'''
+
+[[rows]]
+id = "B3_kept_off_out_of_base"
+description = "plan_pair: leave the releases an earlier sync kept off out of the base, so a fold offers one back"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        base_ids = pair_merge.distinct((*base_ids, *held.kept_off))'''
+new = '''        base_ids = pair_merge.distinct(base_ids)'''
+
+[[rows]]
+id = "B4_edits_on_a_short_listing"
+description = "plan_pair: read the service's edits on a short listing too, so a withheld track asks the catalogue"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    if not first_sync and base_ids and short is None:'''
+new = '''    if not first_sync and base_ids:'''
+
+[[rows]]
+id = "B5_edits_on_held_account"
+description = "plan_pair: hand the service's edits the recorded base, not the one the merge reads (R-2648's first shape)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''            base_ids=base_ids,'''
+new = '''            base_ids=tuple(held.account or ()),'''
+
+[[rows]]
+id = "B6_merge_on_held_account"
+description = "plan_pair: build the merge's account base from the recorded base, not the chosen one"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        base_account = pair_merge.distinct(alias(one) for one in base_ids)'''
+new = '''        base_account = pair_merge.distinct(alias(one) for one in held.account or ())'''
+
+[[rows]]
+id = "S1_no_shared_relink"
+description = "_service_edits: never relink a further gone row of the recording, so it is asked and removed (R-2648's second shape)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if code and code in taken:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S2_taken_unrecorded"
+description = "_service_edits: never note the release a gone row took, so no further row relinks"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''            taken.setdefault(code, new)
+'''
+new = '''            pass
+'''
+
+[[rows]]
+id = "S3_shared_not_kept_off"
+description = "_service_edits: relink a further row without keeping its gone releases off, so the next sync reads them gone and asks"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''                    kept_off=True,
+'''
+new = '''                    kept_off=False,
+'''
+
+[[rows]]
+id = "S4_shared_key_not_kept"
+description = "plan_pair: leave a further relinked row's key in the account base, so the merge removes the row"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    kept_keys = {named.key for named in withdrawn} | {
+        kept.named.key for kept in relinked if kept.kept_off
+    }'''
+new = '''    kept_keys = {named.key for named in withdrawn}'''
+
+[[rows]]
+id = "S5_shared_names_its_old_release"
+description = "_service_edits: name a further row under its gone release, not the one it was folded into"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''                    replace(names[key], remote_id=taken[code], reason=""),'''
+new = '''                    replace(names[key], remote_id=was[0], reason=""),'''
+
+[[rows]]
+id = "M1_kept_off_ignores_relinked"
+description = "PairPlan.kept_off: hold only the withdrawn ids, so a fold's kept row is offered back"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''                    *(one for kept in self.relinked if kept.kept_off for one in kept.was),
+'''
+new = ''''''
+
+[[rows]]
+id = "M2_kept_off_every_relink"
+description = "PairPlan.kept_off: hold every relinked row's gone releases, a plain reissue's included"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''                    *(one for kept in self.relinked if kept.kept_off for one in kept.was),'''
+new = '''                    *(one for kept in self.relinked for one in kept.was),'''
+
+[[rows]]
+id = "M3_digest_unmarked"
+description = "identity: digest a kept row beside another's relink as a plain relink"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''*(["kept off"] if one.kept_off else [])'''
+new = '''*([] if one.kept_off else [])'''
+
+[[rows]]
+id = "G1_kept_row_said_relinked"
+description = "_relink_said: say a row kept beside another's relink as relinked to the new release"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    if kept.kept_off:
+        return'''
+new = '''    if False:
+        return'''
+
+[[rows]]
+id = "U1_no_relink"
+description = "_service_edits: never relink, so a reissue reads as a removal and an addition (U1112 P4, sampled)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if waiting:
+            new = waiting.pop(0)'''
+new = '''        if False:
+            new = waiting.pop(0)'''
+
+[[rows]]
+id = "U2_one_offer_removes"
+description = "_service_edits: remove the row when any gone release is still offered (U1112 P7, sampled)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if all(one not in carried for one in was) and all(
+            answer is True for answer in answers.values()
+        ):'''
+new = '''        if all(one not in carried for one in was) and any(
+            answer is True for answer in answers.values()
+        ):'''
+
+[[rows]]
+id = "U3_withdrawn_not_kept"
+description = "plan_pair: never take a withdrawn key out of the account base (U1112 P8, sampled)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if kept_keys:
+            # U1112.'''
+new = '''        if False:
+            # U1112.'''
+
+[[rows]]
+id = "U4_withdrawn_offered_back"
+description = "plan_pair: keep a withdrawn key out of the base but never out of the account's additions (U1112 P9, sampled)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''            unseen |= {key for key in base_account if key in kept_keys}
+'''
+new = ''''''
+
+[[rows]]
+id = "U5_carried_not_kept"
+description = "_service_edits: let a release kept off go once the catalogue offers it again (U1112 P22, sampled)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if all(one not in carried for one in was) and all('''
+new = '''        if all('''

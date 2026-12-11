@@ -800,6 +800,15 @@ the base removes both. Whether the live provider produces either is unmeasured.
 (the folded base included), and a release that replaced several gone releases
 of one recording relinks every row it stands for.
 
+**Closed 2026-12-11, R-2648 (issue #1494).** `plan_pair` chooses the account
+base once, before the service's edits, the stopped write's folded one with the
+releases kept off included, and `_service_edits` and the merge both read it, so
+a track a stopped write added that the service withdrew asks the catalogue and
+is kept. A joined release relinks every gone row of its recording, each further
+row kept with its gone releases kept off (`src/cratekit/sync/pair_plan.py`).
+Tests in `tests/test_sync_pair_stopped_order.py` and
+`tests/test_sync_pair_relink.py`.
+
 ---
 
 ## R-2649. One failed catalogue offer read stops a sync of every pair, where a person's removal needed no read before U1112
@@ -870,3 +879,35 @@ person approving from the window is not told why a track gone from Tidal was
 not removed, though nothing is written that the window does not show.
 
 **Closes when:** the window lists each kept row under its own line. Ledger only.
+
+---
+
+## R-2652. A paired twin keeps a row of one recording a person took off when the service put one release in place of two, and keeps it silently when that release is later taken off
+
+**Found:** at the review of #1494, R-2648, 2026-12-11, round one.
+
+**The mechanism.** `sync/pair_plan._service_edits` relinks every gone twin
+row of one recording to the one release the service put in their place
+(R-2648): the first takes the release's link, and each further row is kept,
+its gone releases recorded kept off, never asked about. A person who takes
+one twin off while the service swaps the other for a new release reads the
+same, byte for byte, so that row is kept for good, and with the rows in the
+other order the release is linked to the row the person took off. After a
+fold is kept, a person who takes the one release off the account removes the
+row it is linked to; the other stays under `KEPT_BEFORE`, which the gate
+names in no warning. Removing the linked row in rekordbox removes the release
+from the account while the other row stays.
+
+**Measured cost.** Driven by the review on the disposable database: rows 2
+and 7 of one ISRC, linked to t2 and t7; t2 swapped for t2r and t7 taken off
+by a person (still offered) kept row 7 with no offer asked, where the base
+removed it; after a kept fold, t2r taken off left rekordbox `[1, 3, 7]` and
+the gate named only row 2. Pinned by
+`test_a_folded_release_a_person_then_takes_off_takes_out_the_row_it_is_linked_to`.
+Rows are kept, never lost: the safe direction under Phillip's rule of sitting
+126. Whether the live provider folds two releases is unmeasured.
+
+**Closes when:** a row kept beside another's relink is read as the release
+it was folded into on a later sync, so the release taken off removes every
+row it stands for and a kept row is named on the gate. Ledger only: no row
+is lost and nothing false is said.

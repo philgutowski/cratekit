@@ -2187,8 +2187,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   later sync asks about it no more, and lets it go only when it is back on
   the playlist or you take the row out of rekordbox. The gate names each row
   kept, under `kept, relinked to a new release` and `kept, withdrawn by the
-  service`. Two shapes are not yet read so: a track a stopped write added,
-  and two twin rows of one recording that Tidal folds into one release.
+  service`. This holds after a write that stopped part way too (R-2648).
+  When Tidal folds two twin rows of one recording into one release, both
+  rows stay, each under `kept, relinked to a new release`; the release is
+  linked to the first, and the second is kept as a withdrawn track is, so
+  taking that release off Tidal later takes out the first row alone.
 - **A sync keeps the pairs (U1089).** Every pass runs `sync pair` after the
   rekordbox visit, so a track you add on Tidal to a playlist already
   downloaded reaches its twin with no second verb: added at once when the
