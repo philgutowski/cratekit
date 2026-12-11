@@ -111,7 +111,10 @@ def _record(
     # list it that way for good, and a base that never moved would read every
     # later removal as an addition.
     whole = rekordbox_after is not None and account_after is not None and not one.withheld
-    held_after = pair_merge.distinct(account_after or ())
+    # U1112. A TRACK THE SERVICE WITHDREW STAYS IN THE ACCOUNT BASE, so the
+    # next sync reads it gone and asks the catalogue again, rather than read
+    # the row rekordbox kept as one to put on the account.
+    held_after = pair_merge.distinct((*(account_after or ()), *one.kept_off))
     recorded = pairs.PairStore(cfg).record(
         one.target.account_id,
         account=list(held_after) if whole else None,

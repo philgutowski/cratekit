@@ -124,6 +124,11 @@ class FakeAccount:
         self.agreeing: list[str] = []
         #: The identities a match was asked for with ``any_agreeing`` (R-1032).
         self.any_agreeing: list[str] = []
+        #: U1112. Tracks the catalogue no longer offers, tracks whose offer it
+        #: answers with nothing, and every offer asked, in order.
+        self.withdrawn: set[str] = set()
+        self.offer_unknown: set[str] = set()
+        self.offers_asked: list[str] = []
         #: What this account says about a row it does not match, by identity.
         self.reasons: dict[str, str] = {}
         #: The identities whose match this account says broke a tie (U208).
@@ -189,6 +194,12 @@ class FakeAccount:
         if any_agreeing:
             self.any_agreeing.append(identity)
         return self.catalog.get(identity)
+
+    def track_offered(self, remote_id: str) -> bool | None:
+        self.offers_asked.append(remote_id)
+        if remote_id in self.offer_unknown:
+            return None
+        return remote_id not in self.withdrawn
 
     def unmatched_reason(self, identity: str) -> str:
         return self.reasons.get(identity, "")

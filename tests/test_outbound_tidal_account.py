@@ -306,6 +306,50 @@ def test_a_login_that_fails_names_whether_to_log_in_again_or_wait(
         account.resolve(installed)
 
 
+# ── U1112. whether the catalogue still offers a track ───────────────────────
+
+
+def test_a_track_the_provider_serves_playable_is_offered():
+    client = FakeClient(tracks={"101"})
+    assert adapter(client).track_offered("101") is True
+    assert client.track_asked == ["101"]
+
+
+def test_a_track_the_provider_does_not_have_is_withdrawn():
+    client = FakeClient()
+    assert adapter(client).track_offered("101") is False
+    assert client.track_asked == ["101"]
+
+
+def test_a_track_the_provider_will_not_play_is_withdrawn(monkeypatch):
+    client = FakeClient(tracks={"101"})
+    monkeypatch.setattr(client, "track", lambda track_id: withdrawn(Track(track_id)))
+    assert adapter(client).track_offered("101") is False
+
+
+def test_an_identifier_that_is_no_track_number_asks_nothing_and_says_nothing():
+    client = FakeClient(tracks={"101"})
+    assert adapter(client).track_offered("t101") is None
+    assert client.track_asked == []
+
+
+def test_an_answer_naming_another_track_says_nothing(monkeypatch):
+    client = FakeClient(tracks={"101"})
+    monkeypatch.setattr(client, "track", lambda track_id: Track("202"))
+    assert adapter(client).track_offered("101") is None
+
+
+def test_a_failed_offer_read_raises_rather_than_reading_as_withdrawn(monkeypatch):
+    client = FakeClient(tracks={"101"})
+
+    def broken(track_id):
+        raise HTTPFailure(401)
+
+    monkeypatch.setattr(client, "track", broken)
+    with pytest.raises(CratekitError):
+        adapter(client).track_offered("101")
+
+
 # ── 2. matching is exact or it is None ──────────────────────────────────────
 
 

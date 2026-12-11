@@ -119,6 +119,25 @@ ON_HOLD_ACTION = "on-hold"
 LANDING_UNREAD_ACTION = "landing-unread"
 
 
+#: U1112. Account tracks the service replaced with another release of the
+#: same recording, kept in rekordbox and relinked to the new release, and the
+#: gate's item for each.
+RELINKED = "sync-pair-relinked"
+RELINKED_ACTION = "relinked"
+
+
+#: U1112. Account tracks gone from the playlist that the catalogue no longer
+#: offers, or whose offer it could not tell, kept in rekordbox, and the
+#: gate's item for each.
+WITHDRAWN = "sync-pair-withdrawn"
+WITHDRAWN_ACTION = "withdrawn"
+
+
+#: U1112. Why a gone track was kept, as its item and warning say.
+NOT_OFFERED = "the catalogue no longer offers it, so the service withdrew it"
+OFFER_UNTOLD = "the catalogue could not tell whether it still offers it, so it is kept"
+
+
 #: The refusals about one pair's own playlists, which a sync of every pair
 #: names and passes over. An unusable account listing is one (R-1264).
 PER_PAIR_REASONS = frozenset(
@@ -417,6 +436,18 @@ class Named:
 
 
 
+@dataclass(frozen=True, slots=True)
+class Relinked:
+    """One rekordbox row kept for a release the service put in another's place (U1112).
+
+    ``named`` is the row, under the new release's ``remote_id``; ``was`` is
+    every release of it the last sync held that the account no longer lists.
+    """
+
+    named: Named
+    was: tuple[str, ...]
+
+
 @dataclass
 class PairPlan:
     """One pair's sync, decided: the merge, and what each side and the queue are asked."""
@@ -493,11 +524,22 @@ class PairPlan:
     #: U231. Whether a new account order goes unkept, its rekordbox playlist
     #: being outside GIG READY.
     order_unkept: bool = False
+    #: U1112. Rows kept for a release the service swapped in for the one held.
+    relinked: tuple[Relinked, ...] = ()
+    #: U1112. Rows kept for an account track gone from the playlist that the
+    #: catalogue no longer offers, or could not tell; each id stays in the
+    #: recorded base, so the next sync asks again rather than offer it back.
+    withdrawn: tuple[Named, ...] = ()
     #: U1095. Each membership the rekordbox playlist held that the write moves,
     #: ``(membership id, place now, place after)``, read with the plan
     #: (:func:`cratekit.write.playlist_pair.held_moves`), so a later command
     #: of the run counts the changes the first command counted.
     held_moves: tuple[tuple[str, int, int], ...] = ()
+
+    @property
+    def kept_off(self) -> tuple[str, ...]:
+        """The account ids the record keeps though the account no longer lists them (U1112)."""
+        return tuple(named.remote_id for named in self.withdrawn)
 
     @property
     def account_writes(self) -> bool:
@@ -546,6 +588,22 @@ class PairPlan:
             **({"finishing": self.finishing} if self.finishing else {}),
             # U231, ONLY WHEN SO, so a pair that keeps its order digests as it did.
             **({"order_unkept": True} if self.order_unkept else {}),
+            # U1112, ONLY WHEN ANY, so a pair the service changed nothing on
+            # digests as it did.
+            **(
+                {
+                    "relinked": [
+                        [one.named.remote_id, *one.was] for one in self.relinked
+                    ]
+                }
+                if self.relinked
+                else {}
+            ),
+            **(
+                {"withdrawn": sorted(named.remote_id for named in self.withdrawn)}
+                if self.withdrawn
+                else {}
+            ),
             # U1095, ONLY WHEN ANY, so a write that moves no held row digests as it did.
             **(
                 {"held_moves": [list(one) for one in self.held_moves]}
