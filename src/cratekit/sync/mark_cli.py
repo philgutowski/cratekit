@@ -59,7 +59,12 @@ one of this pass's playlists for it, so a refusal for good there settles it.
 job, once every track it asked for is settled: there is nothing to land, so
 the job read whole is the proof (:class:`cratekit.sync.marks.JobSettled`). It
 is taken under ``intake-<job>``, so ``organize --only file`` files it and
-``sync unmark --pass intake-<job>`` lets it go. A job of a pass is refused.
+``sync unmark --pass intake-<job>`` lets it go. A job of a pass is refused,
+unless every track it asked for was already owned (U1116): nothing of that
+playlist can land, so no landing would ever prove it, and the job read whole
+is its proof as it is for one taken by hand. :func:`owned_whole` names every
+such playlist of a pass, for the pass to report with its mark and its twin.
+A run id given as the job is refused naming the playlist jobs that run queued.
 
 Layer: modules. The builder's parameters are unannotated so this file does not
 import the CLI registry (KTD23).
@@ -159,7 +164,8 @@ def build_mark(parser, entry) -> None:
         metavar="JOB_ID",
         help=(
             "the playlist one crate intake playlist job took outside any sync pass, "
-            "marked once every track it asked for is in the library"
+            "marked once every track it asked for is in the library, or a sync "
+            "pass's playlist job whose every track was already owned"
         ),
     )
     parser.add_argument(
@@ -509,16 +515,9 @@ def held_back(store, cfg: config.Config, *, besides: str = "") -> HeldBack:
     the playlist, so a track no download can settle is never asked for again.
     A record that cannot be read refuses, never read as nothing taken.
     """
-    spec = next(one for one in sources.SPECS if one.source_id == playlists.SOURCE_ID)
     taken = playlists.taken_ids(cfg)
-    latest: dict[str, jobs.Job] = {}
-    # ``source_jobs`` is newest first, so the first job of a playlist is its latest.
-    for job in playlists.source_jobs(store, cfg, handler_key=str(spec.handler_key)):
-        identity = playlists.recorded_as(job)
-        if identity and identity not in latest:
-            latest[identity] = job
     by_pass: dict[str, list[tuple[str, jobs.Job]]] = {}
-    for identity, job in latest.items():
+    for identity, job in _latest(store, cfg).items():
         run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
         if (
             not run
@@ -549,6 +548,111 @@ def held_back(store, cfg: config.Config, *, besides: str = "") -> HeldBack:
             if rows:
                 owed.append(Owed(identity, job, name, rows))
     return HeldBack(tuple(owed), tuple(unread))
+
+
+def _latest(store, cfg: config.Config) -> dict[str, jobs.Job]:
+    """The latest job of each playlist the sync source queued for this library."""
+    spec = next(one for one in sources.SPECS if one.source_id == playlists.SOURCE_ID)
+    latest: dict[str, jobs.Job] = {}
+    # ``source_jobs`` is newest first, so the first job of a playlist is its latest.
+    for job in playlists.source_jobs(store, cfg, handler_key=str(spec.handler_key)):
+        identity = playlists.recorded_as(job)
+        if identity and identity not in latest:
+            latest[identity] = job
+    return latest
+
+
+#: The one report state saying the library already held the track (U1116).
+_OWNED_STATE = "owned"
+
+
+def owned_count(store, job: jobs.Job) -> int:
+    """How many tracks ``job`` asked for, when it succeeded and every report says
+    owned, else 0 (U1116). A report that cannot be read refuses, never read as owned.
+
+    ONE TRACK SHORT IS NOT WHOLE: a track missing, offered or suppressed leaves
+    the playlist on the landing's path, whose twin and mark it already has.
+    """
+    if job.state is not jobs.JobState.SUCCEEDED:
+        return 0
+    reports = missing_cli.job_reports(store, job)
+    if all(str(report.get("state") or "") == _OWNED_STATE for report in reports):
+        return len(reports)
+    return 0
+
+
+@dataclass(frozen=True)
+class Whole:
+    """One playlist a pass took whose every track the library already owned (U1116)."""
+
+    identity: str
+    job: jobs.Job
+    #: The pass that queued the job, as its list and landing are named.
+    pass_name: str
+    #: The playlist's name as the account listed it when the pass queued it.
+    name: str
+    tracks: int
+
+
+@dataclass(frozen=True)
+class OwnedWhole:
+    """Every playlist a pass took owned whole, and the jobs that could not be read."""
+
+    whole: tuple[Whole, ...] = ()
+    unread: tuple[tuple[jobs.Job, str], ...] = ()
+
+
+def owned_whole(store, cfg: config.Config, *, skip: Collection[str] = ()) -> OwnedWhole:
+    """Every playlist whose latest pass job found every track already owned (U1116).
+
+    Nothing of such a playlist downloads, so no landing writes its twin and no
+    landed pass marks it. ``skip`` names the playlists not to read, a paired
+    one since its twin is made. A job whose reports cannot be read is named in
+    ``unread``, never read as owned or as owing nothing.
+    """
+    passed = frozenset(skip)
+    whole: list[Whole] = []
+    unread: list[tuple[jobs.Job, str]] = []
+    for identity, job in sorted(_latest(store, cfg).items(), key=lambda one: one[1].created):
+        run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
+        if not run or identity in passed:
+            continue
+        try:
+            count = owned_count(store, job)
+        except CratekitError as exc:
+            unread.append((job, exc.cause.message))
+            continue
+        if count:
+            whole.append(Whole(identity, job, missing_cli.synced_name(run), _named(job), count))
+    return OwnedWhole(tuple(whole), tuple(unread))
+
+
+def _whole(store, job: jobs.Job) -> bool:
+    """Whether ``job`` found every track owned, an unreadable one read as not."""
+    try:
+        return owned_count(store, job) > 0
+    except CratekitError:
+        return False
+
+
+def _named(job: jobs.Job) -> str:
+    """The playlist a job took, by the name the account listed, else its identifier."""
+    return str((job.payload or {}).get(intake_cli.PLAYLIST_NAME) or playlists.recorded_as(job))
+
+
+def _run_jobs(store, cfg: config.Config, run_id: str, handler_key: str) -> list[jobs.Job]:
+    """The playlist jobs ``run_id`` queued on this library, oldest first (U1116)."""
+    return sorted(
+        (
+            job
+            for job in jobs.list_jobs(store)
+            if job.handler_key == handler_key
+            and job.library_id == cfg.library.volume_id
+            and str((job.payload or {}).get(missing_cli.RUN_ID) or "") == run_id
+            and playlists.recorded_as(job)
+        ),
+        key=lambda job: (job.created, job.job_id),
+    )
 
 
 def _landed_passes(cfg: config.Config, wanted: Collection[str]) -> frozenset[str]:
@@ -1047,19 +1151,46 @@ def _say_put_back(cfg: config.Config, name: str, payload: dict[str, Any]) -> Non
 JOB_PREFIX = "intake-"
 
 
-def _blocked_job(message: str, *steps: str, **detail: Any) -> CratekitError:
-    return _blocked(message + "; nothing was marked", *steps, **detail)
+def _blocked_job(
+    message: str, *steps: str, nothing: str = "nothing was marked", **detail: Any
+) -> CratekitError:
+    return _blocked(f"{message}; {nothing}", *steps, **detail)
 
 
-def _lone_job(store, cfg: config.Config, job_id: str, handler_key: str) -> jobs.Job:
-    """The playlist intake job ``--job`` names, taken outside any pass, or the refusal."""
+#: What ``sync twins --job`` says it left undone when the job it names is refused (U1116).
+NO_TWIN = "no twin was planned"
+
+
+def _verb(nothing: str) -> str:
+    """The verb a refusal of ``_lone_job`` names, by what its caller left undone."""
+    return "crate sync twins" if nothing == NO_TWIN else "crate sync mark"
+
+
+def _lone_job(
+    store, cfg: config.Config, job_id: str, handler_key: str, *, nothing: str = "nothing was marked"
+) -> jobs.Job:
+    """The playlist intake job ``--job`` names, taken outside any pass or owned
+    whole by one (U1116), or the refusal."""
     try:
         job = jobs.get(store, job_id)
     except CratekitError as exc:
+        queued = _run_jobs(store, cfg, job_id, handler_key)
+        if queued:
+            # A PASS'S RUN IS NOT A JOB (U1116): name the jobs it queued.
+            said = "; ".join(f"{one.job_id} ({_named(one)})" for one in queued)
+            raise _blocked_job(
+                f"{job_id} is the run of a sync pass, not an intake job; the playlist "
+                f"job(s) it queued are {said}",
+                f"name one of those jobs: {_verb(nothing)} --job JOB_ID",
+                job_id=job_id,
+                nothing=nothing,
+                queued=[one.job_id for one in queued],
+            ) from exc
         raise _blocked_job(
-            f"no job {job_id!r} is in the queue, so there is no playlist to mark by it",
+            f"no job {job_id!r} is in the queue, so it names no playlist",
             "name the job crate intake playlist printed, as crate job list shows it",
             job_id=job_id,
+            nothing=nothing,
         ) from exc
     if job.handler_key != handler_key or job.library_id != cfg.library.volume_id:
         raise _blocked_job(
@@ -1067,6 +1198,7 @@ def _lone_job(store, cfg: config.Config, job_id: str, handler_key: str) -> jobs.
             f"no account playlist this verb could mark",
             "name the job crate intake playlist printed on this library",
             job_id=job_id,
+            nothing=nothing,
         )
     if not playlists.recorded_as(job):
         # THE HEARTS FIRST, so their refusal says why whoever queued them.
@@ -1075,6 +1207,7 @@ def _lone_job(store, cfg: config.Config, job_id: str, handler_key: str) -> jobs.
             f"is nothing to record as taken",
             "name the job of an account playlist",
             job_id=job_id,
+            nothing=nothing,
         )
     run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
     queued_by = str((job.payload or {}).get("source_id") or "")
@@ -1087,11 +1220,22 @@ def _lone_job(store, cfg: config.Config, job_id: str, handler_key: str) -> jobs.
             f"it asked for part of its playlist only and is no proof the playlist is whole",
             "name the job crate intake playlist printed when it was run by hand",
             job_id=job_id,
+            nothing=nothing,
             source_id=queued_by,
         )
-    if run:
-        # A PASS'S JOB IS ITS PASS'S TO MARK, by the landing that proves it.
+    if run and not _whole(store, job):
+        # A PASS'S JOB IS ITS PASS'S TO MARK, by the landing that proves it,
+        # unless every track was already owned and nothing could land (U1116).
         pass_name = missing_cli.synced_name(run)
+        if nothing == NO_TWIN:
+            raise _blocked_job(
+                f"job {job_id} was queued by the sync pass {pass_name} and did not find "
+                f"every track already owned, so its twin comes with that pass's landing",
+                "land the pass, whose landing writes the twin beside its INBOX playlist",
+                job_id=job_id,
+                nothing=nothing,
+                pass_name=pass_name,
+            )
         raise _blocked_job(
             f"job {job_id} was queued by the sync pass {pass_name}, so it is marked "
             f"with that pass once it landed",
@@ -1099,13 +1243,15 @@ def _lone_job(store, cfg: config.Config, job_id: str, handler_key: str) -> jobs.
             f"or this pass alone with crate sync mark --xml, its {pass_name}"
             f"{land_cli.INTAKE_SUFFIX}, or --pass {pass_name} on a database native tree",
             job_id=job_id,
+            nothing=nothing,
             pass_name=pass_name,
         )
     return job
 
 
 def plan_job(cfg: config.Config, job_id: str, *, listing=None) -> PassPlan:
-    """Plan the mark of the one playlist an intake job took outside any pass (U1113).
+    """Plan the mark of the one playlist an intake job took outside any pass (U1113),
+    or a pass's job whose every track was already owned (U1116).
 
     The mark a pass earns, for one job: the account listed, the playlist's
     unfound tracks resolved against the library now, settled as a pass's are
@@ -1138,6 +1284,39 @@ def plan_job(cfg: config.Config, job_id: str, *, listing=None) -> PassPlan:
         catalogue_found=catalogue_found,
         gone=gone,
         job=proof,
+    )
+
+
+def blocked_twin(message: str, *steps: str, **detail: Any) -> CratekitError:
+    """The refusal ``sync twins --job`` ends on, saying no twin was planned (U1116)."""
+    return _blocked_job(message, *steps, nothing=NO_TWIN, **detail)
+
+
+def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
+    """The playlist job ``sync twins --job`` names, every track owned, or the refusal (U1116).
+
+    The job ``sync mark --job`` would take, by hand or of a pass, and only one
+    whose every track the library already owned: a playlist one track short
+    gets its twin when that track lands, beside its INBOX playlist.
+    """
+    spec = next(one for one in sources.SPECS if one.source_id == playlists.SOURCE_ID)
+    job = _lone_job(store, cfg, job_id, str(spec.handler_key), nothing=NO_TWIN)
+    count = owned_count(store, job)
+    if not count:
+        raise _blocked_job(
+            f"job {job.job_id} did not find every track it asked for already owned, so "
+            f"its playlist gets its twin when what it lacks lands",
+            f"list what it lacks with crate intake missing --job {job.job_id}, and land it",
+            job_id=job.job_id,
+            nothing=NO_TWIN,
+        )
+    run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
+    return Whole(
+        identity=playlists.recorded_as(job),
+        job=job,
+        pass_name=missing_cli.synced_name(run) if run else f"{JOB_PREFIX}{job.job_id}",
+        name=_named(job),
+        tracks=count,
     )
 
 
@@ -1337,6 +1516,7 @@ def sync_mark(ctx) -> Envelope:
 
 
 __all__ = [
-    "JOB_PREFIX", "HeldBack", "Owed", "PassPlan", "apply_pass", "build_mark", "held_back",
-    "listed", "native_passes", "plan_job", "plan_pass", "shown", "sync_mark"
+    "JOB_PREFIX", "NO_TWIN", "HeldBack", "blocked_twin", "Owed", "OwnedWhole", "PassPlan", "Whole", "apply_pass",
+    "build_mark", "held_back", "listed", "native_passes", "owned_count", "owned_whole",
+    "plan_job", "plan_pass", "shown", "sync_mark", "twin_job"
 ]

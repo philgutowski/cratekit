@@ -407,17 +407,23 @@ def plan_backfill(
     own: Mapping[str, str],
     excluded: Iterable[str],
     paired: Iterable[str],
+    named: Sequence[tuple[str, str, str]] | None = None,
 ) -> Backfill:
     """Decide a twin for every downloaded custom playlist that has none, writing nothing.
 
     An already paired playlist is counted, never planned, so a second run plans nothing.
+    ``named`` is the playlists to plan as ``(year, id, name)`` in place of
+    :func:`candidates`, for a playlist taken owned whole that no year folder
+    holds yet (U1116); ``remote`` is not read then.
     """
     from cratekit.intake import cli as intake_cli
     from cratekit.sync import pair_merge
     from cratekit.sync.playlists import taken_ids
 
     held = set(paired)
-    listed = candidates(remote, own, excluded, taken_ids(cfg))
+    listed = (
+        candidates(remote, own, excluded, taken_ids(cfg)) if named is None else list(named)
+    )
     wanted = [one for one in listed if one[1] not in held]
     if not wanted:
         return Backfill(paired=len(listed))

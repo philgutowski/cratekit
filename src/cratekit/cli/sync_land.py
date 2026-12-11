@@ -26,7 +26,10 @@ new pass (U227). A pass whose ``sync all`` queued nothing new still lists,
 downloads and lands, under that run, what taken playlists of earlier passes
 and the leftovers log still owe (U1113), so a quiet night takes them. Either the land run or the ``sync all`` run continues a pass
 (U183). The outbound hearts write is not this verb's: ``sync all`` runs with
-no export.
+no export. A playlist a pass took whose every track was already owned lands
+nothing, so the pass names it, of any pass, until its twin is paired, with
+``sync mark --job`` and ``sync twins --job``, which make its mark and its twin
+on their own gates (U1116).
 """
 
 from __future__ import annotations
@@ -108,6 +111,12 @@ PASS_ROLE = "pass_run"
 #: nothing new and lists what earlier playlists owe, and the summary key.
 OWED_ROLE = "owed_pass_run"
 OWED_KEY = "owed_pass"
+
+#: U1116. The pass's row naming each playlist taken owned whole, its summary
+#: key and its warning, said only when there is one.
+OWNED = "owned"
+OWNED_KEY = "owned_whole"
+OWNED_WARNING = "sync-land-owned-whole"
 
 #: How many of the library's recent passes a refused ``--pass-run`` names.
 RECENT_PASSES = 5
@@ -479,6 +488,72 @@ def _lift_failed_checks(report: _Pass, envelope: dict[str, Any]) -> None:
             + ", ".join(sorted(held))
             + " queued nothing, since no export is handed to the pass",
         )
+
+
+def _owned(report: _Pass, cfg: config.Config) -> None:
+    """Name each playlist a pass took owned whole and not yet twinned, and how (U1116).
+
+    Every track was already in the library, so nothing of it lands: no landing
+    writes its twin and no landed pass marks it. Each is named, of this pass or
+    an earlier one, until its twin is paired, with ``sync mark --job`` while it
+    is unmarked and ``sync twins --job``, each on its own gate under the
+    rehearsal rule. A pass with none says nothing new.
+    """
+    from cratekit.modules.outbound import pairs  # noqa: PLC0415 - one module's path
+    from cratekit.sync import mark_cli, playlists  # noqa: PLC0415 - one module's path
+
+    try:
+        paired = frozenset(pairs.PairStore(cfg).all())
+        taken = playlists.taken_ids(cfg)
+        with jobs.open_store() as store:
+            found = mark_cli.owned_whole(store, cfg, skip=paired)
+    except CratekitError as exc:
+        # UNREAD IS NOT NONE: said, so a playlist owed its twin is not silently dropped.
+        report.note(
+            OWNED, "warn",
+            f"the playlists taken with every track already owned could not be read, so "
+            f"none is named: {exc.cause.message}",
+        )
+        return
+    if found.unread:
+        report.note(
+            OWNED, "warn",
+            "the reports of " + "; ".join(f"job {job.job_id} ({why})" for job, why in found.unread)
+            + " could not be read, so whether their playlists were owned whole is unknown",
+        )
+    rows = [
+        {
+            "playlist": one.identity,
+            "name": one.name,
+            "job": one.job.job_id,
+            "pass": one.pass_name,
+            "tracks": one.tracks,
+            "marked": one.identity in taken,
+            "commands": [
+                *([] if one.identity in taken else [f"crate sync mark --job {one.job.job_id}"]),
+                f"crate sync twins --job {one.job.job_id}",
+            ],
+        }
+        for one in found.whole
+    ]
+    if not rows:
+        return
+    report.summary[OWNED_KEY] = rows
+    said = "; ".join(
+        f"{row['name']}: every track already owned ({row['tracks']}), twin owed: "
+        + ", then ".join(row["commands"])
+        for row in rows
+    )
+    report.note(OWNED, "info", said)
+    report.warnings.append(
+        {
+            "code": OWNED_WARNING,
+            "message": (
+                f"{len(rows)} playlist(s) had every track already owned, so nothing of them "
+                f"lands and each gets its mark and its twin on their own gates: {said}"
+            ),
+        }
+    )
 
 
 def _open_intake(cfg: config.Config) -> list[jobs.Job]:
@@ -1420,8 +1495,10 @@ def _sync_land(ctx: Context) -> Envelope:
             _remember(ctx, report, run_id)
         _left_behind(report, cfg, run_id)
         if run_id is None:
+            _owned(report, cfg)
             raise _Done(SYNC)
         without = _intake(report, run_id, cfg)
+        _owned(report, cfg)
         listed = _missing(report, run_id, without_cancelled=without)
         staging = cfg.paths.download_staging.expanduser().absolute()
         # The folder must hold only the pass's own, before the download and the tail (R-1499).
@@ -1501,6 +1578,8 @@ __all__ = [
     "TAG",
     "TAIL",
     "LEFTOVERS_WARNING",
+    "OWNED_KEY",
+    "OWNED_WARNING",
     "UNRECORDED_WARNING",
     "build",
     "preflight",
