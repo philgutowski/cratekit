@@ -515,7 +515,7 @@ def mark_swept(
     found: Catalogue,
     take: Callable[[str, str], None],
     *,
-    local_output: Path | marks.NativeLanding,
+    local_output: Path | marks.NativeLanding | marks.JobSettled,
     applied: list[str] | None = None,
     only: frozenset[str] | None = None,
 ) -> tuple[str, ...]:
