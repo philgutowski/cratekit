@@ -789,6 +789,10 @@ NIGHT_CHECK = "sync.night"
 #: answered within hours in a sitting.
 OPEN_GATE_NOTE_AGE = timedelta(days=1)
 
+#: The age past which a pass's pair run waiting with no gate open is named
+#: (U1107): no approval window lists it, so only this note says it is there.
+PAIR_RUN_NOTE_AGE = timedelta(days=7)
+
 
 def _age_words(age: timedelta) -> str:
     """A whole number of days, or of hours under two days, in words."""
@@ -799,12 +803,43 @@ def _age_words(age: timedelta) -> str:
     return f"{hours} hours"
 
 
+def _stuck_pair_runs(moment: datetime) -> str:
+    """A clause naming each pass's pair run waiting at a pair gate with no gate open for over a week (U1107).
+
+    Such a run is in no approval window, since ``crate status`` lists a run by
+    its open gate, and the open gates above name only those, so it is said
+    here with how it stands and the one command that clears it. Empty when
+    none is; an unreadable record is named by the caller.
+    """
+    from cratekit.cli import sync_pair_step  # noqa: PLC0415 - the pass's own, loaded late
+
+    runs, _unread = sync_pair_step.pair_runs()
+    stuck = [
+        one for one in runs
+        if not one.openable and one.since is not None and moment - one.since > PAIR_RUN_NOTE_AGE
+    ]
+    if not stuck:
+        return ""
+    listed = "; ".join(
+        f"{one.run_id} (at {one.gate}, {sync_pair_step.RUN_WORDS[one.kind]}, "
+        f"{_age_words(moment - one.since)}; {one.clears} clears it)"
+        for one in sorted(stuck, key=lambda one: (one.since, one.run_id))
+        if one.since is not None
+    )
+    runs_word = "pair run has" if len(stuck) == 1 else "pair runs have"
+    return (
+        f"; {len(stuck)} {runs_word} waited at a pair gate for more than a week with no "
+        f"gate open, so no approval window shows it: {listed}"
+    )
+
+
 def _check_open_gates(inputs: _Inputs) -> Finding:
     """Runs blocked at a gate for more than a day, with their verb, gate and age (U186).
 
     A note, since a stale answer is refused on the write handle. The age is
     read through :func:`gates.old_gate`, as ``crate status`` and ``crate run
-    retire`` read it, and an unreadable record is named, never skipped.
+    retire`` read it, and an unreadable record is named, never skipped. A
+    pass's pair run waiting a week with no gate open is named after them (U1107).
     """
     moment = inputs.probes.now
     try:
@@ -835,6 +870,7 @@ def _check_open_gates(inputs: _Inputs) -> Finding:
         )
     else:
         detail = "no run has sat at a gate for more than a day"
+    detail += _stuck_pair_runs(moment)
     if unreadable:
         records_word = "record" if len(unreadable) == 1 else "records"
         detail += (

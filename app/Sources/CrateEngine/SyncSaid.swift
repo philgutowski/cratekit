@@ -211,6 +211,7 @@ extension SyncEnding {
         switch self {
         case .nothingToLand(_, let warnings, let pairs):
             if pairs?.waitsForYou == true { return "nothing new, playlist pairs waiting" }
+            if pairs?.stuck != nil { return "nothing new, playlist pairs stuck" }
             return warnings.isEmpty ? "nothing new" : "nothing landed, \(MenuSummary.count(warnings.count, "warning"))"
         case .atGate, .atAcknowledgment, .waiting:
             return "waiting for your approval"
@@ -394,6 +395,10 @@ public struct SyncWatch: Equatable, Sendable {
             title = "Cratekit: sync finished, playlist pairs wait for your approval"
             body = [pairs?.sentence, warnings.isEmpty ? nil : "Nothing new landed; Details has the warnings."]
                 .compactMap { $0 }.joined(separator: " ")
+        case .nothingToLand(_, _, let pairs) where pairs?.stuck != nil:
+            // U1107. A pair run no approval window opens is said with its command, never as an approval.
+            title = "Cratekit: sync finished, playlist pairs are stuck"
+            body = said.sentence
         case .nothingToLand(_, let warnings, _):
             title = warnings.isEmpty ? "Cratekit: sync finished, nothing new" : "Cratekit: sync finished, nothing landed"
             body = warnings.isEmpty ? "There was nothing new in the account." : said.sentence

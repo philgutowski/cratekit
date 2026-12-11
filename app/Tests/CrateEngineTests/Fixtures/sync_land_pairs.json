@@ -61,6 +61,7 @@
           "calls": 600,
           "calls_per_hour": null
         },
+        "clears": null,
         "gate": "sync.pair.rekordbox",
         "left_out": [
           "acc-d: its account playlist's window read lags its unpaged read"
@@ -72,12 +73,14 @@
             "pair": "Peak twin"
           }
         ],
+        "openable": null,
         "reason": null,
         "rehearsal": {
           "reason": "adds only, not rehearsed: 1 add(s)",
           "verdict": "skipped"
         },
         "run": "run-pairs",
+        "settled_runs": [],
         "state": "waiting",
         "waiting": 2
       },
