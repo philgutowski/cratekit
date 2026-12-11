@@ -560,3 +560,52 @@ run whose gate passed and applied. Ledger only.
 **Measured cost.** A gate line that names a move of a record onto itself; nothing written differs. The apply's unread inputs were not driven.
 
 **Closes when:** a test reads the gate's context for that line, and the apply reads the mark and the Exports titles again. Ledger only.
+
+---
+
+## R-2638. A backfill apply that breaks after creating a set's playlist leaves it recorded and empty, and the backfill never fills it
+
+**Found:** at the review of #1486, R-2634, 2026-12-11, on main's code as well.
+
+**The mechanism.** `export set`'s backfill (`_export_set_backfill` in
+`src/cratekit/export/set_cli.py`) lists INSPIRATION playlists with no account
+playlist recorded in the ledger. `sets.apply_set` records the playlist when it
+is created, before any track is added, so an apply that fails on a set's first
+add leaves that set recorded with no tracks. The next backfill, continued or
+fresh, reads it as already on the account and plans nothing for it, while the
+failure's advice says "resume or run crate export set again for the rest".
+
+**Measured cost.** Driven on fakes at the review, identical with main's
+`set_cli.py`: a backfill of sets A and B with the account failing B's add made
+A, created B empty and recorded it; the continue and a fresh `export set` both
+said every INSPIRATION playlist already has an account playlist. B stays empty
+until a person runs `export set TRACKLIST --name B`. The product's advice is
+false (METHOD's board bar, b).
+
+**Closes when:** the backfill plans a recorded set whose ledger holds no added
+or refused track, or the failure names the set and the `export set TRACKLIST
+--name` that fills it. A test drives the broken apply and the next backfill.
+
+---
+
+## R-2639. A candidate accepted in review between export set's gate and its continue joins only on the next run
+
+**Found:** at the review of #1486, R-2634, 2026-12-11.
+
+**The mechanism.** R-2633's shape one module over. Since R-2634 a continued
+`export set` applies the rows its gate showed, frozen on the run, and reads no
+review answer again (`src/cratekit/export/set_frozen.py`, `plan_from_wanted`
+in `src/cratekit/export/set_cli.py`), so a candidate a person accepts in review
+after the plan and before the continue is not on the playlist that continue
+makes. A new `export set` run plans afresh and adds it.
+
+**Measured cost.** Driven on fakes at the review: row five shown unmatched with
+two exact hits, `tid-5b` accepted in review, then `run decide ... apply
+--continue` wrote four tracks; a fresh run then added `tid-5b`. One more run
+and gate, nothing wrong written, as the brief asks the continue to apply what
+was shown.
+
+**Closes when:** a continue reads the review store for the rows its gate showed
+unmatched and offers what was accepted as a changed write set, or the row's
+reason says the accepted answer is used by a new run rather than the next.
+Ledger only: nothing is lost and the next run finishes the workflow.
