@@ -1103,3 +1103,75 @@ INVALID batch is discarded whole.
 **Closes when:** the driver keeps the output of a null control that kills a
 test, so the next occurrence names the difference, or a run on the base shows
 the same kill and it is filed as the base's. Ledger only.
+
+---
+
+## R-2661. Plain intake missing over a kept copy says fewer tracks than the copy holds and offers a second download over it
+
+**Found:** at the review of #1507, U1114, 2026-12-11.
+
+**The mechanism.** When `intake missing` keeps a list's earlier copy (`_earlier_copy_kept` in `src/cratekit/intake/missing_cli.py`), its `written` count and its next step are the list read now, while the file is the copy. Run alone, not under `sync land`, it says "2 missing track(s) written to LIST; next: crate acquire download LIST" over a file of 3, and that command queues a second download job over all three.
+
+**Measured cost.** Driven by the reviewer to the queue, not to a fetch. `sync land`, the path a pass takes, finds the existing job by the copy's path and never runs that command. A person running the plain verb and then its next step would queue a second download of the copy.
+
+**Closes when:** the plain verb, keeping a copy, names the copy's own count and the existing download job's resume instead of a new download. Ledger only.
+
+---
+
+## R-2662. A continued pass's left behind warning counts a declined track the library holds since
+
+**Found:** at the review of #1507, U1114, 2026-12-11.
+
+**The mechanism.** A pass continued over a kept copy reads its download job's settled items for the left behind count (`sync land`'s download step), and a track the download declined that the library came to hold since is still counted as left behind.
+
+**Measured cost.** A wrong count in one warning; the reviewer stood ownership in with a test helper. Nothing is fetched or landed wrongly.
+
+**Closes when:** the count leaves out a declined track the library now holds. Ledger only.
+
+---
+
+## R-2663. U1114's kept copy guards are not each killed by a test, and no sync land test continues a pass over a kept copy
+
+**Found:** at the review of #1507, U1114, 2026-12-11.
+
+**The mechanism.** The reviewer's mutation of the first round's guards in `_earlier_copy_kept` and `_download_queued_over` (the manifest check, the document header comparison, the empty list check, the job's handler key, library and list path) and `written_file`'s own suffix exclusion left eight rows alive. The fix round added tests for the manifest naming the copy, a row the reader refuses, and the settled items rule, but no test drives `sync land --pass-run` itself over a kept copy; the live continuation at sitting 128 is that proof.
+
+**Measured cost.** Maintainer facing: a later change could loosen one of these guards with the suite green. Not driven past the reviewer's table.
+
+**Closes when:** a mutation table over the guards reads every row killed, with a sync land continuation test among them. Ledger only.
+
+---
+
+## R-2664. A kept copy's manifest rewritten by hand under the same ids is accepted
+
+**Found:** at the second review round of #1507, U1114, 2026-12-11.
+
+**The mechanism.** `_earlier_copy_kept` in `src/cratekit/intake/missing_cli.py` checks that the manifest beside the copy names the copy's track ids, not that each row's provenance is what the pass wrote. Rows rewritten with another `source_ref` and title under the same ids were accepted with a shorter list; a manifest that does not parse is refused.
+
+**Measured cost.** Not driven past the acceptance: no consumer of a hand rewritten manifest was run. Only a person editing Cratekit's own list files by hand produces it.
+
+**Closes when:** the kept copy's manifest rows are compared with the provenance the pass would write for the rows still listed. Ledger only.
+
+---
+
+## R-2665. Three guards of the held pair reads kill no test, and no test holds a stopped pair's misses
+
+**Found:** at the second review round of #1510, U1115, 2026-12-11.
+
+**The mechanism.** In `SyncedReads.keep` (`sync/removed_kept.py`) the carry over of another verb's fields asks the prior entry's `reader` to match and leaves out the module's own keys (`_OWN`); neither condition is reached by a test, since `READER` is one constant and no test reads a held read that did not name every track. `_unread_stop` in `sync/pair_cli.py` adds its "left out unread" clause only when pairs were left out, and no test reads the message of a stop in discovery with none left out. A pair stopped part way keeps the misses it was told (`pair_screen.plan`'s `whole()`), and no test reads a stopped pair's miss back in the next plan.
+
+**Measured cost.** None measured. The review's mutations M6, M7 and M9 left 407 tests passing; its driven run of a stopped pair's misses showed the next plan asking only the row not yet asked, as intended.
+
+**Closes when:** a test reads a carried entry under a bumped reader and under a read naming fewer tracks, a test reads a discovery stop's message, and a test reads a stopped pair's miss reused. Ledger only.
+
+---
+
+## R-2666. A sync removed or swipe unlist run opened before a pair run drops the pair's held field, and a carried field outlives its own week
+
+**Found:** at the second review round of #1510, U1115, 2026-12-11.
+
+**The mechanism.** `SyncedReads.keep` carries another verb's fields only from the entries its run loaded when it opened the store, and `flush` takes the later entry whole. A `sync removed` or `swipe unlist` run opened before a `sync pair` run, keeping the same playlist after it, writes the entry without the `pair` field. The carry over also stamps the carried field with the later read's `read_at`, so a pair read kept under an unchanged mark can be taken more than `MARKED_FOR` after the pair itself read it.
+
+**Measured cost.** Calls only: the pair reads that playlist again on its next run. Driven by the review at function level (two `SyncedReads` interleaved); no scheduler was found running the verbs side by side, so reachability at verb level is unmeasured. The carried field is the playlist the account still lists under the same count and stamp, so its age costs nothing while the mark is honest.
+
+**Closes when:** `flush` merges another verb's fields from the document it reads back, and a carried field keeps its own read time, or the ledger records the cost as accepted.

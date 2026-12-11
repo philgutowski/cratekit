@@ -1,0 +1,570 @@
+"""U1115: a paired playlist sync that does not fit in one hour keeps what it read.
+
+A pair's account playlist read whole is held in the store ``sync removed``
+keeps, and taken while the account lists it with the same count and stamp, so
+a quiet pair costs no read; a stop on the call ceiling or the hour plans and
+gates the pairs read whole and leaves the rest out, named, for the next run.
+Every catalogue read goes through a real provider gate, so ``--calls`` and the
+hour's budget stop the plan as they stop a live one. D1 applies.
+"""
+
+from __future__ import annotations
+
+import json
+import zlib
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from cratekit.core import config, provider_gate
+from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import cli as intake_cli
+from cratekit.label import catalogue
+from cratekit.label.catalogue import AccountPlaylist
+from cratekit.sync import (
+    pair_calls,
+    pair_cli,
+    pair_held,
+    pair_screen,
+    removed_kept,
+    unavailable,
+)
+from tests._sync_builders import exited
+from tests.cli_drive import drive
+from tests.label_fakes import catalogue_factory
+from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
+from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_rebuild import library as library  # noqa: PLC0414
+from tests.test_sync_pair import VERB, _codes, sync
+from tests.test_sync_pair_discover import LiveCatalogue, LivePlaylist, World
+from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
+
+BLOCKED = int(ExitCode.REFUSED_BY_POLICY)
+
+
+class Answer:
+    """What the transport answers, as the gate reads its status off it."""
+
+    status_code = 200
+
+
+class Gated:
+    """A real provider gate every catalogue read is sent through, counting what it let pass."""
+
+    def __init__(self) -> None:
+        self.gate = provider_gate.Gate(
+            provider_gate.GateSettings(min_interval_s=0.0), sleep=lambda seconds: None
+        )
+        self.calls = 0
+
+    def call(self, read):
+        found = []
+
+        def send():
+            self.calls += 1
+            found.append(read())
+            return Answer()
+
+        self.gate.call(send)
+        return found[0]
+
+    def hour(self, more: int) -> None:
+        """The hour's budget set so ``more`` reads pass from here, and no reserve kept."""
+        self.gate.settings = provider_gate.GateSettings(
+            min_interval_s=0.0, calls_per_hour=self.calls + more, reserve_share=0.0
+        )
+
+
+class GatedPlaylist(LivePlaylist):
+    def __init__(self, world, playlist_id: str) -> None:
+        super().__init__(world, playlist_id)
+        self.num_tracks = len(world.account.playlists.get(playlist_id, []))
+
+    def tracks(self, limit=None, offset=0):
+        return self.world.gated.call(lambda: LivePlaylist.tracks(self, limit, offset))
+
+
+class StampedCatalogue(LiveCatalogue):
+    """The account's listing with each playlist's count and a stamp that moves with its tracks."""
+
+    def account_playlists(self):
+        def listed():
+            self.account_listings += 1
+            return tuple(
+                AccountPlaylist(
+                    playlist_id=pid,
+                    name=name,
+                    tracks=len(self.world.account.playlists.get(pid, [])),
+                    updated=self.world.stamp(pid),
+                )
+                for pid, name in self.world.account.titles.items()
+            )
+
+        return self.world.gated.call(listed)
+
+    def playlist_for(self, reference: str):
+        def opened():
+            self.playlists_asked_for.append(reference)
+            if reference not in self.world.account.titles:
+                raise LookupError(f"no catalogue playlist for {reference!r}")
+            return GatedPlaylist(self.world, reference)
+
+        return self.world.gated.call(opened)
+
+
+class Stamped(World):
+    """The discovery suite's world, its listing stamped and every catalogue read gated."""
+
+    def __init__(self, cfg, monkeypatch) -> None:
+        super().__init__(cfg, monkeypatch)
+        self.gated = Gated()
+        self.catalogue = StampedCatalogue(self)
+        monkeypatch.setattr(catalogue, "resolve", catalogue_factory(self.catalogue))
+        self.base = datetime.now(UTC)
+        #: Playlists the account wrote a few minutes ago, whatever their tracks.
+        self.recent: set[str] = set()
+
+    def stamp(self, playlist_id: str) -> str:
+        """An hour or more ago, moving whenever the playlist's tracks do; minutes ago when recent."""
+        if playlist_id in self.recent:
+            return (unavailable.now() - timedelta(minutes=5)).isoformat()
+        members = ",".join(self.account.playlists.get(playlist_id, []))
+        minutes = 60 + zlib.crc32(members.encode()) % 600
+        return (self.base - timedelta(minutes=minutes)).isoformat()
+
+
+@pytest.fixture
+def stamped(cfg, gates_pass, db, monkeypatch) -> Stamped:
+    return Stamped(cfg, monkeypatch)
+
+
+@pytest.fixture
+def later(monkeypatch):
+    """Move this suite's clock on, so a sync made a moment ago reads as an hour old."""
+
+    def move(hours: float = 1.0) -> None:
+        moment = datetime.now(UTC) + timedelta(hours=hours)
+        monkeypatch.setattr(unavailable, "now", lambda: moment)
+
+    return move
+
+
+def _made(world: Stamped, count: int) -> dict[str, str]:
+    """``count`` GIG READY playlists made on the account and paired: rekordbox id to account id."""
+    folder = world.folder("GIG READY")
+    made = {
+        world.playlist(f"Set {index}", str(index), under=folder): f"GIG READY Set {index}"
+        for index in range(1, count + 1)
+    }
+    exited(sync())
+    return {rekordbox: world.titled(title) for rekordbox, title in made.items()}
+
+
+def _held_doc(cfg) -> dict:
+    path = config.state_path(removed_kept.STATE_KEY, cfg)
+    return json.loads(path.read_text())["reads"] if path.exists() else {}
+
+
+def _asked(world: Stamped, run) -> tuple[list[str], object]:
+    """The account playlists ``run`` opened, and what it answered."""
+    before = len(world.catalogue.playlists_asked_for)
+    answered = run()
+    return world.catalogue.playlists_asked_for[before:], answered
+
+
+def _shown(envelope) -> dict:
+    return envelope["cause"]["detail"]["shown"]
+
+
+# A pair read whole is held, and a quiet pair is not read again
+
+
+def test_every_pair_unchanged_ends_no_op_in_a_handful_of_calls_and_reads_no_playlist(
+    stamped, later, cfg
+):
+    made = _made(stamped, 3)
+    later()
+    asked, first = _asked(stamped, lambda: exited(sync()))
+    assert first["outcome"] == "no_op"
+    assert sorted(asked) == sorted(made.values())
+    held = _held_doc(cfg)
+    assert set(held) == set(made.values())
+    assert all(entry[pair_held.PAIR_KEY]["reader"] == pair_held.PAIR_READER for entry in held.values())
+    spent = stamped.gated.calls
+    asked, again = _asked(stamped, lambda: exited(sync()))
+    assert again["outcome"] == "no_op"
+    assert asked == []
+    # The account's listing alone.
+    assert stamped.gated.calls - spent == 1
+    assert pair_held.FROM_HELD in _codes(again)
+
+
+def test_a_pair_changed_since_its_held_read_is_read_again_and_its_new_track_reaches_rekordbox(
+    stamped, later, cfg
+):
+    made = _made(stamped, 3)
+    later()
+    exited(sync())
+    (rekordbox, account), *_rest = made.items()
+    stamped.account.playlists[account].append("t9")
+    # The command that plans opens the changed playlist alone.
+    asked, (code, _gate) = _asked(stamped, lambda: drive(VERB))
+    assert code == int(ExitCode.DECISION_REQUIRED)
+    assert asked == [account]
+    envelope = exited(sync())
+    assert envelope["data"]["totals"]["rekordbox_added"] == 1
+    assert stamped.held(rekordbox)[-1] == "9"
+
+
+def test_a_pair_written_in_the_last_half_hour_is_read_again(stamped, later):
+    made = _made(stamped, 2)
+    later()
+    exited(sync())
+    account = next(iter(made.values()))
+    stamped.recent.add(account)
+    asked, _envelope = _asked(stamped, lambda: exited(sync()))
+    assert asked == [account]
+
+
+def test_a_pair_synced_in_the_last_half_hour_is_read_again_whatever_is_held(stamped, later):
+    made = _made(stamped, 2)
+    later()
+    exited(sync())
+    # The making sync was a moment ago on the real clock: back to it.
+    later(0)
+    asked, _envelope = _asked(stamped, lambda: exited(sync()))
+    assert sorted(asked) == sorted(made.values())
+
+
+# A stop on the call ceiling or the hour
+
+
+def test_a_ceiling_stop_after_half_the_pairs_gates_them_and_the_next_run_reads_only_the_rest(
+    stamped, later, cfg
+):
+    made = _made(stamped, 4)
+    later()
+    for account in made.values():
+        stamped.account.playlists[account].append("t9")
+    # The listing, then three reads a pair: the third pair's open is refused.
+    read, (code, envelope) = _asked(stamped, lambda: drive(["--calls", "7", *VERB]))
+    assert code == int(ExitCode.DECISION_REQUIRED), envelope
+    assert len(read) == 2
+    shown = _shown(envelope)
+    left = sorted(set(made.values()) - set(read))
+    assert sorted(line.split(":")[0] for line in shown[pair_screen.LEFT_OUT_FACT]) == left
+    calls = shown[pair_screen.CALLS_FACT]
+    assert calls["left_out"] == 2
+    # Each two track playlist: its open, one page and the unpaged read.
+    assert calls["left_out_calls"] == 6
+    planned = {pair["pair"] for pair in shown[pair_screen.PAIRS_FACT]}
+    assert planned == set(read), shown[pair_screen.PAIRS_FACT]
+    assert shown[pair_screen.STOPPED_FACT].startswith("the plan stopped at the call ceiling")
+    # What the two pairs read whole is held; nothing of the pair stopped in.
+    assert set(_held_doc(cfg)) == set(read)
+    # Nothing answered: the next run reads only the two left out.
+    asked, (code, again) = _asked(stamped, lambda: drive(VERB))
+    assert code == int(ExitCode.DECISION_REQUIRED), again
+    assert sorted(asked) == left
+    assert pair_screen.LEFT_OUT_FACT not in _shown(again)
+    final = exited(sync())
+    assert final["data"]["totals"]["rekordbox_added"] == 4
+
+
+def test_a_stop_mid_pair_keeps_nothing_of_that_pair(stamped, later, cfg):
+    made = _made(stamped, 3)
+    later()
+    for account in made.values():
+        stamped.account.playlists[account].append("t9")
+    # The listing, one whole pair, then the second pair's open: its first page is refused.
+    asked, (code, envelope) = _asked(stamped, lambda: drive(["--calls", "5", *VERB]))
+    assert code == int(ExitCode.DECISION_REQUIRED), envelope
+    first, second = asked
+    assert set(_held_doc(cfg)) == {first}
+    left = [line.split(":")[0] for line in _shown(envelope)[pair_screen.LEFT_OUT_FACT]]
+    assert second in left
+
+
+def test_the_hours_budget_reached_before_any_pair_is_read_whole_stops_as_before(
+    stamped, later, cfg
+):
+    """Sitting 129's run: provider-budget, exit 42, nothing planned and nothing held."""
+    _made(stamped, 3)
+    later()
+    stamped.gated.hour(2)
+    code, envelope = drive(VERB)
+    assert code == BLOCKED, envelope
+    assert envelope["cause"]["reason"] == provider_gate.BUDGET
+    assert "left out unread" not in envelope["cause"]["message"]
+    assert "the plan stopped" not in envelope["cause"]["message"]
+    assert _held_doc(cfg) == {}
+
+
+def test_the_hours_budget_reached_after_two_pairs_plans_and_gates_them(stamped, later, cfg):
+    """Sitting 129's run shape, now reaching its gate with the pairs it read whole."""
+    made = _made(stamped, 4)
+    later()
+    for account in made.values():
+        stamped.account.playlists[account].append("t9")
+    stamped.gated.hour(7)
+    code, envelope = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), envelope
+    assert envelope["cause"]["detail"]["gate"] == pair_cli.REKORDBOX_GATE
+    assert len(_shown(envelope)[pair_screen.LEFT_OUT_FACT]) == 2
+    assert "the hour's call budget" in _shown(envelope)[pair_screen.STOPPED_FACT]
+    assert len(_held_doc(cfg)) == 2
+
+
+def test_a_stop_with_nothing_to_write_among_the_pairs_read_parks_again_not_no_op(
+    stamped, later, cfg
+):
+    made = _made(stamped, 4)
+    later()
+    code, envelope = drive(["--calls", "7", *VERB])
+    assert code == BLOCKED, envelope
+    assert envelope["cause"]["reason"] == provider_gate.CEILING
+    assert "left out unread" in envelope["cause"]["message"]
+    assert len(_held_doc(cfg)) == 2
+    asked, again = _asked(stamped, lambda: exited(sync()))
+    assert again["outcome"] == "no_op"
+    assert len(asked) == 2
+    assert set(asked) <= set(made.values())
+
+
+# The rules a held read is taken by
+
+
+def _readable(order=("t1", "t2")) -> intake_cli.Readable:
+    return intake_cli.Readable(
+        tracks={ref: {"ref": ref, "artist": "A", "title": ref, "isrc": None} for ref in order},
+        short=None,
+        unread={},
+        order=tuple(order),
+        dates={order[0]: "2026-12-01T00:00:00+00:00"},
+    )
+
+
+def test_a_held_read_round_trips_and_a_damaged_one_reads_as_none():
+    held = pair_held.stored(_readable())
+    assert pair_held.readable_of(json.loads(json.dumps(held))) == _readable()
+    for damaged in (
+        {**held, "reader": pair_held.PAIR_READER + 1},
+        {**held, "order": ["t1"]},
+        {**held, "order": ["t1", "t1", "t2"]},
+        {**held, "tracks": {"t1": held["tracks"]["t1"], "t2": {"ref": "t3"}}},
+        {**held, "dates": {"t9": "2026-12-01"}},
+        None,
+    ):
+        assert pair_held.readable_of(damaged) is None, damaged
+
+
+def test_a_read_not_whole_is_not_held():
+    whole = _readable()
+    assert pair_held.stored(whole) is not None
+    for partial in (
+        intake_cli.Readable(whole.tracks, object(), {}, whole.order),
+        intake_cli.Readable(whole.tracks, None, {"t3": object()}, (*whole.order, "t3")),
+        intake_cli.Readable(whole.tracks, None, {}, whole.order, window="unpaged"),
+    ):
+        assert pair_held.stored(partial) is None
+
+
+def _pair(**changed):
+    return SimpleNamespace(
+        **{"seen": None, "stop_seen": None, "synced": "", **changed}
+    )
+
+
+def test_a_pair_is_read_fresh_when_anything_asks_for_it():
+    target = SimpleNamespace(account_id="pl-1", new=False)
+    reader = SimpleNamespace(first_stop=lambda account_id: None)
+    now = datetime(2026, 12, 11, 20, tzinfo=UTC)
+    assert pair_held.fresh_needed(reader, target, _pair(), now) == ""
+    old = (now - timedelta(minutes=31)).isoformat()
+    assert pair_held.fresh_needed(reader, target, _pair(synced=old), now) == ""
+    for pair in (
+        _pair(synced=(now - timedelta(minutes=29)).isoformat()),
+        _pair(synced="not a moment"),
+        _pair(seen=("t1",)),
+        _pair(stop_seen=object()),
+        None,
+    ):
+        assert pair_held.fresh_needed(reader, target, pair, now), pair
+    stopped = SimpleNamespace(first_stop=lambda account_id: object())
+    assert pair_held.fresh_needed(stopped, target, _pair(), now)
+    assert pair_held.fresh_needed(reader, SimpleNamespace(account_id="", new=True), _pair(), now)
+
+
+def test_a_held_read_whose_stamp_is_not_settled_now_is_not_taken(cfg, monkeypatch):
+    """A held entry under a stamp minutes old, as a store from a skewed clock would hold."""
+    now = datetime.now(UTC)
+    stamp = (now - timedelta(minutes=5)).isoformat()
+    shown = AccountPlaylist(playlist_id="pl-1", name="One", tracks=2, updated=stamp)
+    path = config.state_path(removed_kept.STATE_KEY, cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entry = {
+        "read_at": now.isoformat(),
+        "reader": removed_kept.READER,
+        "mark": {"tracks": 2, "updated": stamp},
+        "refs": ["t1", "t2"],
+        "isrcs": [],
+        "recordings": [],
+        pair_held.PAIR_KEY: pair_held.stored(_readable()),
+    }
+    path.write_text(json.dumps({"version": removed_kept.VERSION, "reads": {"pl-1": entry}}))
+    reads = pair_held.PairReads(cfg)
+    assert reads.take("pl-1", shown) is None
+    settled = (now - timedelta(minutes=31)).isoformat()
+    entry["mark"]["updated"] = settled
+    path.write_text(json.dumps({"version": removed_kept.VERSION, "reads": {"pl-1": entry}}))
+    shown = AccountPlaylist(playlist_id="pl-1", name="One", tracks=2, updated=settled)
+    assert pair_held.PairReads(cfg).take("pl-1", shown) == _readable()
+    assert pair_held.PairReads(cfg).take("pl-1", shown, fresh="synced lately") is None
+
+
+def test_a_pair_read_is_held_for_sync_removed_too(stamped, later, cfg):
+    made = _made(stamped, 1)
+    later()
+    exited(sync())
+    account = next(iter(made.values()))
+    shown = next(
+        one for one in stamped.catalogue.account_playlists() if one.playlist_id == account
+    )
+    listing = removed_kept.SyncedReads(cfg).get(account, shown)
+    assert listing is not None
+    assert listing.refs == frozenset(stamped.account.playlists[account])
+
+
+def test_the_left_out_pairs_calls_are_their_judged_reads():
+    # Three for a playlist under a page, unknown read as empty; 250 tracks take
+    # the open, three pages and an unpaged read of three requests.
+    assert pair_calls.unread_pairs([2, None, 250]) == 3 + 3 + 7
+
+
+# Fix round one
+
+
+def _gate_folders(world: Stamped, monkeypatch) -> None:
+    """The account's root folder read through the same gate, as the live account's reads are."""
+    real = world.account.folders
+    monkeypatch.setattr(world.account, "folders", lambda: world.gated.call(real))
+
+
+def test_a_stop_while_looking_for_new_playlists_parks_and_never_ends_no_op(
+    stamped, later, monkeypatch
+):
+    _made(stamped, 3)
+    later()
+    exited(sync())
+    _gate_folders(stamped, monkeypatch)
+    # The listing passes; the root folders read that discovery makes is refused.
+    stamped.gated.hour(1)
+    code, envelope = drive(VERB)
+    assert code == BLOCKED, envelope
+    assert envelope["cause"]["reason"] == provider_gate.BUDGET
+    assert "new playlists to pair were not all looked for" in envelope["cause"]["message"]
+
+
+def test_a_stop_while_looking_for_new_playlists_gates_the_pairs_and_says_so(
+    stamped, later, monkeypatch
+):
+    made = _made(stamped, 3)
+    later()
+    exited(sync())
+    stamped.account.playlists[next(iter(made.values()))].append("t9")
+    _gate_folders(stamped, monkeypatch)
+    # The listing and the changed pair's three reads pass; discovery's is refused.
+    stamped.gated.hour(4)
+    code, envelope = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), envelope
+    assert "not all looked for" in _shown(envelope)[pair_screen.STOPPED_FACT]
+
+
+def test_a_refusal_part_way_keeps_the_reads_made_whole_before_it(stamped, later, cfg, monkeypatch):
+    made = _made(stamped, 3)
+    later()
+    real = StampedCatalogue.playlist_for
+    opened = []
+
+    def second_refused(self, reference):
+        opened.append(reference)
+        if len(opened) == 2:
+            raise RuntimeError("the provider fell over")
+        return real(self, reference)
+
+    monkeypatch.setattr(StampedCatalogue, "playlist_for", second_refused)
+    code, envelope = drive(VERB)
+    assert code != int(ExitCode.OK), envelope
+    assert set(_held_doc(cfg)) == {opened[0]}
+    assert opened[0] in made.values()
+
+
+def _entry(stamp: str, order=("t1", "t2"), tracks: int = 2) -> dict:
+    return {
+        "read_at": datetime.now(UTC).isoformat(),
+        "reader": removed_kept.READER,
+        "mark": {"tracks": tracks, "updated": stamp},
+        "refs": list(order),
+        "isrcs": [],
+        "recordings": [],
+        pair_held.PAIR_KEY: pair_held.stored(_readable(order)),
+    }
+
+
+def _write_doc(cfg, entry: dict) -> None:
+    path = config.state_path(removed_kept.STATE_KEY, cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"version": removed_kept.VERSION, "reads": {"pl-1": entry}}))
+
+
+def test_a_held_read_holding_another_count_than_its_mark_is_not_taken(cfg):
+    settled = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    _write_doc(cfg, _entry(settled, order=("t1",), tracks=2))
+    shown = AccountPlaylist(playlist_id="pl-1", name="One", tracks=2, updated=settled)
+    assert pair_held.PairReads(cfg).take("pl-1", shown) is None
+
+
+def test_a_read_made_minutes_after_its_stamp_is_not_held_however_long_its_plan_took(
+    cfg, monkeypatch
+):
+    stamp = datetime.now(UTC) - timedelta(hours=2)
+    shown = AccountPlaylist(playlist_id="pl-1", name="One", tracks=2, updated=stamp.isoformat())
+    reads = pair_held.PairReads(cfg)
+    monkeypatch.setattr(unavailable, "now", lambda: stamp + timedelta(minutes=5))
+    reads.stage("pl-1", shown, _readable())
+    monkeypatch.setattr(unavailable, "now", lambda: stamp + timedelta(minutes=40))
+    reads.keep("pl-1")
+    assert reads.kept == {}
+    # Read settled, it is held under the moment it was read.
+    reads.stage("pl-1", shown, _readable())
+    reads.keep("pl-1")
+    assert reads.kept == {"pl-1": None}
+
+
+def test_sync_removed_reading_the_same_mark_keeps_the_pairs_field(cfg):
+    settled = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    shown = AccountPlaylist(playlist_id="pl-1", name="One", tracks=2, updated=settled)
+    pair_reads = pair_held.PairReads(cfg)
+    pair_reads.stage("pl-1", shown, _readable())
+    pair_reads.keep("pl-1")
+    pair_reads.flush()
+    store = removed_kept.SyncedReads(cfg)
+    from cratekit.sync import removed
+
+    store.keep("pl-1", shown, removed.whole_listing("pl-1", "One", _readable()))
+    store.flush()
+    assert pair_held.PairReads(cfg).take("pl-1", shown) == _readable()
+    # Read under another mark, the pair's field goes with the old read.
+    moved = AccountPlaylist(
+        playlist_id="pl-1",
+        name="One",
+        tracks=3,
+        updated=(datetime.now(UTC) - timedelta(minutes=45)).isoformat(),
+    )
+    store = removed_kept.SyncedReads(cfg)
+    store.keep("pl-1", moved, removed.whole_listing("pl-1", "One", _readable(("t1", "t2", "t3"))))
+    store.flush()
+    assert pair_held.PAIR_KEY not in _held_doc(cfg)["pl-1"]

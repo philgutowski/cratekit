@@ -74,6 +74,19 @@ class _Reader:
         return account.resolve(self.cfg)
 
     @cached_property
+    def held_reads(self) -> Any:
+        """U1115. The account reads held whole, opened on a plan's first read of one."""
+        from cratekit.sync import pair_held
+
+        return pair_held.PairReads(self.cfg)
+
+    def account_read(self, target: Any, held: Any) -> Any:
+        """U1115. One pair's account playlist, from its held whole read while it stands, else read now."""
+        from cratekit.sync import pair_held
+
+        return pair_held.read(self, target, held)
+
+    @cached_property
     def root_folders(self) -> dict[str, str]:
         """The account's root folders, folder id to name, listed once per plan."""
         return dict(self.remote.folders())

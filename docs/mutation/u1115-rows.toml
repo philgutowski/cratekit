@@ -1,0 +1,242 @@
+name = "u1115"
+pass_kind = "full"
+
+[[rows]]
+id = "H1_stored_unread"
+description = "stored: a read with a row set aside is held"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        or readable.unread
+'''
+new = '''        or False
+'''
+
+[[rows]]
+id = "H2_stored_short"
+description = "stored: a short read is held"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        readable.short is not None
+'''
+new = '''        False
+'''
+
+[[rows]]
+id = "H3_stored_window"
+description = "stored: a read whose window disagreed with the unpaged read is held"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        or readable.window != provider_listing.WINDOW_AGREES
+'''
+new = '''        or False
+'''
+
+[[rows]]
+id = "H4_readable_of_members"
+description = "readable_of: a held field whose tracks are not its order is taken"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''    if not isinstance(tracks, Mapping) or set(tracks) != set(order):'''
+new = '''    if not isinstance(tracks, Mapping):'''
+
+[[rows]]
+id = "H5_take_fresh"
+description = "take: a pair asking for a fresh read is planned from its held read"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        if fresh:
+            return None'''
+new = '''        if False:
+            return None'''
+
+[[rows]]
+id = "H6_take_settled_now"
+description = "take: a stamp not settled now is trusted"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        if mark is None or not mark.settled(unavailable.now()):'''
+new = '''        if mark is None:'''
+
+[[rows]]
+id = "H7_take_count"
+description = "take: a held read holding another count than the listing is taken"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        if found is None or len(found.order) != mark.tracks:'''
+new = '''        if found is None:'''
+
+[[rows]]
+id = "H8_stage_moment"
+description = "stage: the read's moment is dropped, so it is judged settled when kept"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        self.staged[account_id] = (shown, readable, unavailable.now())'''
+new = '''        self.staged[account_id] = (shown, readable, None)'''
+
+[[rows]]
+id = "H9_fresh_order_reading"
+description = "fresh_needed: a pair with an order's reading kept on it is not read fresh"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''    if held.seen is not None or held.stop_seen is not None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "H10_fresh_stopped_write"
+description = "fresh_needed: a pair with a write stopped part way is not read fresh"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''    if reader.first_stop(target.account_id) is not None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "H11_fresh_synced_window"
+description = "fresh_needed: a pair synced 29 minutes ago reads as settled (one minute, not thirty)"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        if synced is None or moment - synced < removed_kept.SETTLED:'''
+new = '''        if synced is None or moment - synced < removed_kept.SETTLED / 30:'''
+
+[[rows]]
+id = "H12_fresh_synced_unread"
+description = "fresh_needed: a synced stamp that does not read is trusted"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        if synced is None or moment - synced < removed_kept.SETTLED:'''
+new = '''        if synced is not None and moment - synced < removed_kept.SETTLED:'''
+
+[[rows]]
+id = "K1_keep_at"
+description = "SyncedReads.keep: the read's own moment is ignored, judged at keep time"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''        moment = at or unavailable.now()'''
+new = '''        moment = unavailable.now()'''
+
+[[rows]]
+id = "K2_keep_beside_mark"
+description = "SyncedReads.keep: another verb's fields are kept under another mark"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''            and before.get("mark") == mark.stored()
+'''
+new = '''            and True
+'''
+
+[[rows]]
+id = "K3_keep_extra"
+description = "SyncedReads.keep: the pair's field is never written"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''        self.entries[account].update(extra or {})'''
+new = '''        self.entries[account].update({})'''
+
+[[rows]]
+id = "K4_held_unmarked"
+description = "SyncedReads.held: the pair's field is answered whatever the mark"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''        entry = self._marked(account, shown)
+        return entry.get(key) if entry is not None else None'''
+new = '''        entry = self.entries.get(account)
+        return entry.get(key) if entry is not None else None'''
+
+[[rows]]
+id = "S1_partial_needs_a_pair"
+description = "plan: a stop before any pair is read whole plans an empty partial plan"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''                if every and planned and _budget(exc):'''
+new = '''                if every and _budget(exc):'''
+
+[[rows]]
+id = "S2_partial_plan"
+description = "plan: a stop part way re-raises as the base did, planning none"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''                if every and planned and _budget(exc):'''
+new = '''                if False:'''
+
+[[rows]]
+id = "S3_rest_from_stop"
+description = "plan: the pair the stop hit is not left out"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''                    stop, rest = exc, list(wanted[index:])'''
+new = '''                    stop, rest = exc, list(wanted[index + 1 :])'''
+
+[[rows]]
+id = "S4_discovery_looked"
+description = "plan: a stop while looking for new playlists does not say so"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''            stop, looked = exc, False'''
+new = '''            stop = exc'''
+
+[[rows]]
+id = "S5_discovery_partial"
+description = "plan: a stop while looking for new playlists re-raises, gating nothing"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''            if not (planned and _budget(exc)):'''
+new = '''            if True:'''
+
+[[rows]]
+id = "S6_budget_hour"
+description = "budget_parks: the hour's budget is not a stop that plans what it read"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''        provider_gate.BUDGET: "the hour's call budget",
+'''
+new = ''''''
+
+[[rows]]
+id = "S7_finally_flush"
+description = "plan: a refusal part way flushes nothing, losing the reads made whole"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''            # A REFUSAL PART WAY KEEPS WHAT WAS READ WHOLE BEFORE IT.
+            reader.held_reads.flush()'''
+new = '''            # A REFUSAL PART WAY KEEPS WHAT WAS READ WHOLE BEFORE IT.
+            pass'''
+
+[[rows]]
+id = "C1_stop_parks"
+description = "sync_pair: a stopped plan with nothing to write ends no_op"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''            if planned.stop is not None:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "C2_left_out_calls"
+description = "sync_pair: calls to continue names no cost for the pairs left out"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_resume.py"]
+old = '''{"left_out": len(planned.not_read), "left_out_calls": planned.not_read_calls}'''
+new = '''{"left_out": len(planned.not_read), "left_out_calls": 0}'''

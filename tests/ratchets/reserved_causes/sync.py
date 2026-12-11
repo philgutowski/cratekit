@@ -44,8 +44,11 @@ KEBAB_LITERALS = {
     'sync/pair_cli.py': ['sync-pair-rehearsed', 'sync-pair-resumed', 'sync-pair-steps-unread'],  # U1095 joined
     # 2026-11-04, U202: the later change calls joined.
     'sync/pair_merge.py': ['addition-later', 'removal-later', 'time-unknown'],
+    # 2026-12-11, U1115: a pair read whole is held, and a plan stopped part way gates what it read.
+    'sync/pair_held.py': ['sync-pair-reads-held', 'sync-pair-reads-unkept', 'sync-pair-reads-unread'],
     # 2026-11-22, U304: sync pair's verb split into its modules.
     # 2026-12-11, U1112: a row kept for a release the service swapped or withdrew.
+    # 2026-12-11, U1115: a plan stopped part way.
     'sync/pair_model.py': [
         'intake-list-unusable',
         'label-playlist-unreadable',
@@ -69,6 +72,7 @@ KEBAB_LITERALS = {
         'sync-pair-on-hold',
         'sync-pair-order-pending',
         'sync-pair-out-of-scope',
+        'sync-pair-plan-stopped',
         'sync-pair-released',
         'sync-pair-relinked',
         'sync-pair-skipped',
