@@ -1149,9 +1149,13 @@ def test_export_set_rename_follows_the_live_inspiration_row_on_the_disposable_da
     assert ledger.set_playlist_names(cfg) == (POSTED_NAME,)
     with jobs.open_store() as store:
         assert set_playlist.frozen_name(jobs.get(store, job_id)) == POSTED_NAME
-    # The backfill over INSPIRATION now finds the renamed playlist recorded.
+    # The backfill over INSPIRATION now finds the renamed playlist recorded, never a twin;
+    # recorded with no track on either side, it is the one R-2638 fills.
     after = exited(drive(["export", "set"]), ExitCode.DECISION_REQUIRED)
-    assert after["cause"]["detail"]["shown"]["inspiration without account playlist"] == ["none"]
+    shown = after["cause"]["detail"]["shown"]
+    assert shown["inspiration without account playlist"] == []
+    filled = shown["recorded empty, filled here"] + shown["recorded empty, nothing matched to fill"]
+    assert filled == [POSTED_NAME]
     assert held.created == [NAME]
 
 
