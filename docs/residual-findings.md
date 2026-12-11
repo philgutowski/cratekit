@@ -971,3 +971,135 @@ entries larger than it needs to be.
 a playlist it was taken off by any of the three tests (id, ISRC, recording),
 or its row has left the collection. Ledger only: it never offers a track no
 person removed.
+
+---
+
+## R-2655. On a GitHub macOS runner the database portion of a backup also lists the snapshot rotation, where three tests expect only the snapshot and its marker
+
+**Found:** at attended sitting 127, reading the nightly macOS run of 2026-12-10 on 93094ec0, 2026-12-11.
+
+**The mechanism.** The nightly macOS run (`.github/workflows/macos-battery.yml`)
+on `93094ec0` read red on seven ids. One is the timing calibration, which
+fails on a runner by design, and three are R-2313's backup comparison ids.
+The other three are not in the ledger:
+`tests/test_backup_cli.py::test_a_named_portion_runs_only_its_own_half`,
+`tests/test_backup_quick.py::test_a_database_change_only_takes_a_snapshot_and_skips_the_files`
+and `tests/test_backup_quick.py::test_the_second_reading_of_the_database_waits_on_a_second_scan`.
+The first two say the database portion ran `snapshot-database`,
+`snapshot-identity` and `list-snapshot-rotation`, the step
+`src/cratekit/modules/tools/backup_rotation.py` names `LIST_ROTATION`,
+where the test expects the snapshot and its marker alone; the third asserts
+False. All three pass on Phillip's Mac: the standing battery of sitting 127
+at `7e82058d` read 26921 passed, 1 skipped.
+
+**Measured cost.** None on the Mac. On the runner they keep the nightly
+verdict red, so a red night says less than it could.
+
+**Closes when:** the three ids pass on the runner, or a reading shows why
+the rotation listing runs there and not here and the tests say which.
+
+---
+
+## R-2656. intake missing --run with a run no pass carries writes a list whenever earlier playlists owe something
+
+**Found:** at the review of the U1113 branch, round one, 2026-12-11.
+
+**The mechanism.** U1113 lets `intake missing --run RUN_ID` list a run that
+queued no intake job of its own when the leftovers log or a held playlist owes
+anything, so a quiet pass still takes them. Nothing checks that `RUN_ID` is a
+run `sync all` recorded, since the listing lives in the intake layer and the
+run records are the shell's, so a mistyped run writes `RUN_ID_synced.list.json`
+where the base refused it as `job-unknown`.
+
+**Measured cost.** Driven at review (`intake missing --run not-a-run-at-all`
+exits 0 and writes the list). Nothing is downloaded or landed without a
+further command naming that list, and `sync land` passes only the run it got
+from `sync all`.
+
+**Closes when:** a run with no intake job is listed only when the run record
+says `sync all` made it, read through a core seam the intake layer may import.
+Ledger only: a list nobody downloads costs nothing.
+
+---
+
+## R-2657. A held playlist whose intake reports cannot be read puts a failing held-back-unread row on every pass's listing
+
+**Found:** at the review of the U1113 branch, round one, 2026-12-11.
+
+**The mechanism.** `mark_cli.held_back` reads the reports of every taken,
+unmarked playlist of an earlier landed pass. A job whose reports cannot be
+read (an old job with no items, a report that no longer parses) is named on a
+failing `held-back-unread` row of the listing rather than read as owing
+nothing, and since nothing marks that playlist, the row repeats on every pass.
+
+**Measured cost.** Read, not driven against Phillip's store: whether any such
+job exists there is unmeasured. The row does not stop the pass; the cost is a
+repeated failing line in each pass's report.
+
+**Closes when:** a sitting that sees the row lets the playlist go (`crate sync
+unmark`, or `crate job cancel` on the job), or a unit gives such a job a way
+to be marked or set aside. Ledger only.
+
+---
+
+## R-2658. A quiet pass lists nothing earlier playlists owe while the staging folder holds any file a landing would take
+
+**Found:** at the review of the U1113 branch, round one, 2026-12-11.
+
+**The mechanism.** A pass whose `sync all` queued nothing new lists what
+earlier playlists owe only when the staging folder holds no landable file
+(`sync_land._staging_clear`), so a quiet night beside a pass waiting at its
+landing gate ends as it did before U1113 rather than refusing at its download.
+The check reads the folder, not whose files they are, so a stray file nobody
+lands keeps every quiet pass from listing. A file stray there is said on the pass's report as "so they alone start no pass".
+
+**Measured cost.** Driven in `tests/test_sync_held_back.py`: the pass ends
+NO_OP saying why. A non quiet pass is refused by `_alone` naming each file as
+before, so the stray file is found by the next pass that queues new music.
+
+**Closes when:** the quiet pass reads the folder through `beside.beside` and
+lists when everything there is its own. Ledger only.
+
+---
+
+## R-2659. sync land --pass-run accepts a quiet pass a land run recorded whatever library it was run on
+
+**Found:** at the review of the U1113 branch, round two, 2026-12-11.
+
+**The mechanism.** A pass whose `sync all` queued nothing new is known to
+`--pass-run` by its land run's record, under `owed_pass_run`
+(`sync_land._known_pass`). Run records are not kept per library, so the same
+run is accepted on another library, where a pass known by its intake jobs or
+its download is checked by library.
+
+**Measured cost.** Driven at review on the predicate alone: True for another
+library's quiet pass. Two libraries sharing one state folder were not driven,
+and the continued pass then lists that library's own owed tracks under the
+other's run name, so the reachability and the cost are unmeasured.
+
+**Closes when:** the land run records the library its quiet pass ran on, and
+`_known_pass` compares it. Ledger only.
+
+---
+
+## R-2660. The mutation driver's null control kills the behaviour capture equality test now and then on the cloud container
+
+**Found:** at the mutation table of the U1113 branch, 2026-12-11.
+
+**The mechanism.** `tests/test_behaviour_compare.py::test_two_captures_of_one_commit_are_equal`
+was killed by the null control of `scripts/mutate.py` twice on this branch, at
+`4e5436ce3` (batch `u1113`) and at `c0f67c575` (batch `u1113-b`), each batch
+INVALID, and was clean when each was run again on the same commit. The driver
+does not keep the failing run's output, so what differed is not known. The
+test passed every other way it was run: alone three times, in two full
+`cloud_battery.py compare` runs, and in one full run under the driver's own
+sandbox environment; and two captures of the branch, one taken under load,
+compared equal over all 223 scenarios.
+
+**Measured cost.** Maintainer facing: each INVALID batch costs a full suite
+run, about 25 minutes on the container. No verdict was changed, since an
+INVALID batch is discarded whole.
+
+**Closes when:** the driver keeps the output of a null control that kills a
+test, so the next occurrence names the difference, or a run on the base shows
+the same kill and it is filed as the base's. Ledger only.
