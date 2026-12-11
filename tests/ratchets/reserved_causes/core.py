@@ -301,6 +301,7 @@ KEBAB_LITERALS = {
         'sync-pair-unknown',
         'sync-release-not-a-twin',  # 2026-11-05, U221.
         'sync-release-unnamed',  # 2026-11-05, U221.
+        'sync-removed-withdrawn-record-unusable',  # 2026-12-11, R-2653.
         'sync-source-lookups-failed',
         'sync-unavailable-record-unusable',  # 2026-11-21, U320.
         'sync-watermark-unusable',

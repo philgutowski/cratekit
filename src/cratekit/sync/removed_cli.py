@@ -5,7 +5,8 @@ The rules are :mod:`cratekit.sync.removed`'s; this is the order a person meets t
 * the session log is read once, before anything is opened or asked;
 * the database is read on a disposable copy, never the live file;
 * the not found record is read before the account is asked, so an unreadable
-  one refuses first (U320);
+  one refuses first (U320), and so is the record of what earlier runs kept
+  as the service's edit (R-2653);
 * the account is asked only when something was downloaded, and the other
   synced playlists and hearts only once a removal is found; the record is
   then written once;
@@ -17,6 +18,10 @@ The rules are :mod:`cratekit.sync.removed`'s; this is the order a person meets t
   off, not a person (R-2650): the account is opened at the first question,
   each release asked once, and every row kept so is named in the warnings
   ``sync-removed-relinked`` and ``sync-removed-withdrawn`` and on the gate;
+* each release kept on the catalogue's own answer is recorded once the plan
+  is read, before the gate, whatever it is answered, and kept unasked on
+  every later run, named since then (R-2653); the record lets an entry go
+  once a playlist it was taken off lists it again;
 * a plan that offers nothing ends there, writing nothing;
 * otherwise the backup acknowledgment, then the gate ``sync.removed.confirm``
   over the digested plan (U288, R-1830);
@@ -42,7 +47,7 @@ from cratekit.cli.output import Envelope, digest_of
 from cratekit.core import active_taxonomy, analysis_store, jobs, rb_writer, session, tree_registry
 from cratekit.core.cause import Cause, Outcome
 from cratekit.sync import cli as sync_cli
-from cratekit.sync import removed, removed_kept, unavailable
+from cratekit.sync import removed, removed_kept, removed_withdrawn, unavailable
 
 #: Nothing is offered, since a synced playlist was not read whole.
 PARTIAL = "sync-removed-partial"
@@ -256,12 +261,21 @@ def _by_the_service(
                     f"{len(withdrawn)} removed track(s) kept, since the catalogue no longer "
                     f"offers them or could not say, so no person is known to have taken "
                     f"them off: "
-                    + "; ".join(f"{one.artist} - {one.title} ({one.why})" for one in withdrawn)
+                    + "; ".join(
+                        f"{one.artist} - {one.title} ({one.why}{_since(one)})" for one in withdrawn
+                    )
                     + (f". The catalogue could not be asked: {failed}" if failed else "")
                 ),
             }
         )
     return found
+
+
+def _since(one: removed.Answer) -> str:
+    """How a row kept since an earlier run is named (R-2653), or nothing."""
+    if not one.since:
+        return ""
+    return f", kept since a run on {unavailable.day(one.since)}, not asked again"
 
 
 def facts(
@@ -302,7 +316,8 @@ def facts(
 def _kept_by_the_service(plan: removed.RemovedPlan) -> dict[str, list[str]]:
     """Each row kept since the service took it off, named on the gate when any (R-2650)."""
     kept = [
-        f"{one.artist} - {one.title}, taken off {', '.join(one.removed_from)}: {one.why}"
+        f"{one.artist} - {one.title}, taken off {', '.join(one.removed_from)}: "
+        f"{one.why}{_since(one)}"
         for one in plan.answers
         if one.why in removed.BY_THE_SERVICE
     ]
@@ -551,9 +566,14 @@ def sync_removed(ctx) -> Envelope:
     registry = tree_registry.read(cfg)
     records, unreadable = session.scan_log(cfg)
     found = removed.downloaded(cfg, records)
+    # R-2653. BEFORE THE ACCOUNT IS ASKED, so an unreadable record refuses at
+    # no call and offers nothing; read once, so the apply's replan reads it too.
+    record = removed_withdrawn.WithdrawnRecord(cfg)
+    recorded = record.read()
     offers = _offers(cfg)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         reads, kept = _read_synced(cfg, found, every=False)
+        before = removed.held_withdrawn(recorded, reads)
         plan = removed.plan_removed(
             cfg,
             db,
@@ -562,7 +582,9 @@ def sync_removed(ctx) -> Envelope:
             reads=reads,
             offers=offers,
             unreadable=len(unreadable),
+            before=before,
         )
+    _record_withdrawn(record, recorded, before, plan)
     data = payload(plan)
     warnings = warnings_of(plan, offers) + _kept_warnings(kept, reads)
     if not plan.offered:
@@ -589,6 +611,7 @@ def sync_removed(ctx) -> Envelope:
         reads=reads,
         offers=offers,
         unreadable=len(unreadable),
+        before=before,
     )
     data["totals"] = {
         **data["totals"],
@@ -613,6 +636,29 @@ def sync_removed(ctx) -> Envelope:
             },
         ],
     )
+
+
+def _record_withdrawn(
+    record: removed_withdrawn.WithdrawnRecord,
+    recorded: dict[str, removed_withdrawn.Kept],
+    before: dict[str, removed_withdrawn.Kept],
+    plan: removed.RemovedPlan,
+) -> None:
+    """Record what this plan kept on the catalogue's answer, and let go what is listed again (R-2653).
+
+    WRITTEN BEFORE THE GATE, so a run aborted or left waiting still keeps
+    them; the drive that answers the gate reads them back under the same
+    reasons, so its digest is the one answered.
+    """
+    moment = unavailable.stamp(unavailable.now())
+    changes: dict[str, removed_withdrawn.Kept | None] = {
+        release: None for release in recorded if release not in before
+    }
+    changes.update(
+        {one.release: dataclasses.replace(one, first=moment) for one in plan.withdrawn}
+    )
+    if changes:
+        record.update(changes)
 
 
 def _offers(cfg) -> removed.Offers:

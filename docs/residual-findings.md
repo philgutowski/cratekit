@@ -936,3 +936,13 @@ protect a track any playlist under them holds, and the branch is stricter than
 **Closes when:** it earns an issue by the board bar's first cost, unmeasured as R-2650 was. `sync removed` records each track it kept as withdrawn or
 untold by the catalogue (not by a failed read), keeps it on every later run
 without asking, and lets the record go once a synced playlist lists it again.
+
+**Closed 2026-12-11, R-2653 (issue #1498).** `sync removed` keeps each release
+the catalogue itself answered withdrawn or untold in the locked record
+`sync_removed_withdrawn.json` (`src/cratekit/sync/removed_withdrawn.py`), read
+before the account is asked; `_by_the_service` keeps a recorded release under
+the reason it was recorded with, asking nothing, so the digest a gate was
+answered on holds on the resumed drive. A failed read or a release with no id
+records nothing. An entry is let go once a playlist it was taken off, read
+whole, lists its release again. An unreadable record refuses the run, so
+nothing is offered.

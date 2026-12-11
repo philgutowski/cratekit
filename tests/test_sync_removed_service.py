@@ -5,18 +5,24 @@ row's ISRC a playlist it was taken off lists again was relinked by the service,
 one whose release the catalogue no longer offers, or cannot say, was withdrawn,
 and either is kept and named; a track the catalogue still offers is offered as
 before. Driven end to end on ``tests/test_sync_removed.py``'s landed pass, with
-the fake catalogue and the fake account, no live service.
+the fake catalogue and the fake account, no live service. R-2653: a release kept
+so on the catalogue's own answer is recorded and kept on every later run unasked.
 """
 
 from __future__ import annotations
 
+import dataclasses
+import json
+
 import pytest
 
 from cratekit.acquire import match
-from cratekit.core.cause import refuse
+from cratekit.core import config
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import account as outbound_account
-from cratekit.sync import pair_read, removed, removed_cli
+from cratekit.sync import pair_read, removed, removed_cli, removed_withdrawn
+from tests._sync_builders import failed
 from tests.cli_drive import drive
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
 from tests.test_sync_removed import (
@@ -156,8 +162,9 @@ def test_a_withdrawn_track_is_kept_and_named_and_a_persons_removal_is_still_offe
     assert _query(cfg, "SELECT COUNT(*) FROM djmdContent WHERE ID = ?", taken) == [(0,)]
     assert _query(cfg, "SELECT COUNT(*) FROM djmdContent WHERE ID = ?", kept) == [(1,)]
     # Each release asked once by each drive's plan; the apply's replan reads
-    # the answers its plan was read with and asks nothing again.
-    assert sorted(account.remote.offers_asked) == ["tid-New1", "tid-New1", "tid-New2", "tid-New2"]
+    # the answers its plan was read with and asks nothing again, and the
+    # acting drive reads the withdrawal its first drive recorded (R-2653).
+    assert sorted(account.remote.offers_asked) == ["tid-New1", "tid-New2", "tid-New2"]
 
 
 def test_an_offer_the_catalogue_cannot_tell_is_kept_untold(five_landed, monkeypatch):
@@ -345,3 +352,310 @@ def test_a_relink_on_the_second_playlist_a_row_was_taken_off_keeps_it():
         ("Deep Cuts",),
     )
     assert asked == []
+
+
+# ---------------------------------------------------------------------------
+# R-2653. What was kept as the service's edit is kept on every later run.
+# ---------------------------------------------------------------------------
+
+
+def _withdrawn_record() -> dict[str, removed_withdrawn.Kept]:
+    return removed_withdrawn.WithdrawnRecord(config.load()).read()
+
+
+def test_a_track_kept_withdrawn_stays_kept_unasked_once_the_catalogue_offers_it_again(
+    five_landed, monkeypatch
+):
+    account = _both_off(monkeypatch)
+    account.remote.withdrawn.add("tid-New1")
+
+    first = _run()
+
+    assert _by_title(first)["New1"]["why"] == removed.WITHDRAWN
+    # The resumed drive reads the record its first drive wrote and asks nothing again.
+    assert sorted(account.remote.offers_asked) == ["tid-New1", "tid-New2", "tid-New2"]
+    entry = _withdrawn_record()["tid-New1"]
+    assert (entry.reason, entry.playlists) == (removed_withdrawn.NOT_OFFERED, ("pl-a",))
+    # The catalogue offers it again, the playlist still lacks it.
+    again = _both_off(monkeypatch)
+
+    out = _run()
+
+    answers = _by_title(out)
+    assert answers["New1"]["action"] == removed.KEPT
+    assert answers["New1"]["why"] == removed.WITHDRAWN
+    assert answers["New1"]["kept_by"] == ["tid-New1"]
+    assert answers["New2"]["action"] == removed.OFFERED
+    assert "tid-New1" not in again.remote.offers_asked
+    assert "kept since a run on" in _warning(out, removed_cli.WITHDRAWN)
+
+
+def test_a_track_kept_on_an_earlier_run_is_named_so_on_the_gate_and_the_apply_takes_the_rest(
+    five_landed, monkeypatch
+):
+    cfg = five_landed
+    account = _both_off(monkeypatch)
+    account.remote.offer_unknown.add("tid-New1")
+    _run()
+    assert _withdrawn_record()["tid-New1"].reason == removed_withdrawn.UNTOLD
+    _both_off(monkeypatch)
+
+    acted, refused = _apply()
+
+    (named,) = refused["cause"]["detail"]["shown"]["kept, the service's edit"]
+    assert "New1" in named and "kept since a run on" in named
+    assert _by_title(acted)["New1"]["why"] == removed.OFFER_UNTOLD
+    assert acted["data"]["totals"]["removed"] == 1
+    assert _query(cfg, "SELECT COUNT(*) FROM djmdContent WHERE ID = ?", _row(cfg, "New1")) == [(1,)]
+
+
+def test_a_failed_read_records_nothing_and_the_next_run_asks_again(five_landed, monkeypatch):
+    account = _both_off(monkeypatch)
+
+    def failing(remote_id: str) -> bool:
+        raise refuse("catalogue-unreachable", "the provider did not answer")
+
+    monkeypatch.setattr(account.remote, "track_offered", failing)
+
+    assert _by_title(_run())["New1"]["why"] == removed.OFFER_UNTOLD
+    assert _withdrawn_record() == {}
+    again = _both_off(monkeypatch)
+
+    answers = _by_title(_run())
+
+    assert answers["New1"]["action"] == removed.OFFERED
+    assert "tid-New1" in again.remote.offers_asked
+
+
+def test_a_recorded_track_listed_again_is_let_go_and_a_persons_later_removal_is_offered(
+    five_landed, monkeypatch
+):
+    account = _both_off(monkeypatch)
+    account.remote.withdrawn.add("tid-New1")
+    _run()
+    assert "tid-New1" in _withdrawn_record()
+    # New1 is back on Sunset Warmup.
+    sunset(monkeypatch, "Held1", "Held2", "Held3", "New1")
+
+    back = _by_title(_run())
+
+    assert "New1" not in back
+    assert _withdrawn_record() == {}
+    # A person takes it off again, and the catalogue offers it.
+    again = _both_off(monkeypatch)
+
+    answers = _by_title(_run())
+
+    assert answers["New1"]["action"] == removed.OFFERED
+    assert "tid-New1" in again.remote.offers_asked
+
+
+def test_a_recorded_track_another_playlist_lists_is_not_let_go():
+    kept = removed_withdrawn.Kept(
+        release="111", reason=removed_withdrawn.NOT_OFFERED, playlists=("pl-a",), first="x"
+    )
+    reads = {
+        "pl-a": removed.Listing(account="pl-a", name=SUNSET, state=removed.READ),
+        "pl-b": removed.Listing(
+            account="pl-b", name=DEEP, state=removed.READ, refs=frozenset({"111"})
+        ),
+        **{
+            account: removed.Listing(
+                account=account, name=account, state=state, refs=frozenset({"111"})
+            )
+            for account, state in (
+                ("pl-c", removed.SHORT),
+                ("pl-d", removed.GONE),
+                ("pl-e", removed.WITHHELD),
+                ("pl-f", removed.RETIRED),
+            )
+        },
+    }
+
+    assert removed.held_withdrawn({"111": kept}, reads) == {"111": kept}
+    # Only a read whole of the playlist itself lets go: never one short, one
+    # gone (its recorded contents always hold it), the hearts or one retired.
+    for account in ("pl-c", "pl-d", "pl-e", "pl-f"):
+        unread = {"111": dataclasses.replace(kept, playlists=(account,))}
+        assert removed.held_withdrawn(unread, reads) == unread, account
+    assert removed.held_withdrawn(
+        {"111": dataclasses.replace(kept, playlists=("pl-a", "pl-b"))}, reads
+    ) == {}
+
+
+def test_an_unreadable_withdrawn_record_offers_nothing_and_asks_nothing(five_landed, monkeypatch):
+    account = _both_off(monkeypatch)
+    path = removed_withdrawn.WithdrawnRecord(config.load()).path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("not json", encoding="utf-8")
+
+    out = failed(drive(VERB))
+
+    assert out["cause"]["reason"] == removed_withdrawn.UNUSABLE, out
+    assert account.fake.account_listings == 0
+    assert account.remote.offers_asked == []
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        [],
+        {"version": 2, "releases": []},
+        {"version": True, "releases": []},
+        {"version": 1, "library_id": "another", "releases": []},
+        {"version": 1, "releases": {}},
+        {"version": 1, "releases": ["111"]},
+        {"version": 1, "releases": [{"release": "", "reason": "withdrawn", "playlists": ["a"],
+                                     "first": "2026-12-11T00:00:00+00:00"}]},
+        {"version": 1, "releases": [{"release": "1", "reason": "gone", "playlists": ["a"],
+                                     "first": "2026-12-11T00:00:00+00:00"}]},
+        {"version": 1, "releases": [{"release": "1", "reason": "untold", "playlists": "a",
+                                     "first": "2026-12-11T00:00:00+00:00"}]},
+        {"version": 1, "releases": [{"release": "1", "reason": "untold", "playlists": [""],
+                                     "first": "2026-12-11T00:00:00+00:00"}]},
+        {"version": 1, "releases": [{"release": "1", "reason": "untold", "playlists": ["a"],
+                                     "first": "2026-12-11T00:00:00"}]},
+        {"version": 1, "releases": [{"release": "1", "reason": "untold", "playlists": ["a"],
+                                     "first": "yesterday"}]},
+        {"version": 1, "releases": [
+            {"release": "1", "reason": "untold", "playlists": ["a"],
+             "first": "2026-12-11T00:00:00+00:00"},
+            {"release": "1", "reason": "withdrawn", "playlists": ["a"],
+             "first": "2026-12-11T00:00:00+00:00"},
+        ]},
+    ],
+)
+def test_the_withdrawn_record_refuses_a_document_it_cannot_read(five_landed, document):
+    record = removed_withdrawn.WithdrawnRecord(config.load())
+    if isinstance(document, dict) and "library_id" not in document:
+        document = {**document, "library_id": record.cfg.library.volume_id}
+    record.path.parent.mkdir(parents=True, exist_ok=True)
+    record.path.write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(CratekitError) as refused:
+        record.read()
+
+    assert refused.value.cause.reason == removed_withdrawn.UNUSABLE
+
+
+def test_the_withdrawn_record_keeps_the_first_date_and_drops_what_is_let_go(five_landed):
+    record = removed_withdrawn.WithdrawnRecord(config.load())
+    first = removed_withdrawn.Kept(
+        release="1", reason=removed_withdrawn.NOT_OFFERED, playlists=("a",),
+        first="2026-12-01T00:00:00+00:00",
+    )
+    later = dataclasses.replace(first, first="2026-12-11T00:00:00+00:00")
+    other = dataclasses.replace(first, release="2", reason=removed_withdrawn.UNTOLD)
+
+    record.update({"1": first, "2": other})
+    record.update({"1": later})
+    assert record.read() == {"1": first, "2": other}
+    record.update({"2": None})
+    assert record.read() == {"1": first}
+
+
+def test_offers_tells_the_catalogues_answer_from_a_failed_read():
+    answers = iter([None, RuntimeError])
+
+    class Remote:
+        def track_offered(self, remote_id: str):
+            answer = next(answers)
+            if answer is RuntimeError:
+                raise refuse("catalogue-unreachable", "down")
+            return answer
+
+    offers = removed.Offers(Remote)
+
+    assert [offers("a"), offers("b"), offers("c")] == [None, None, None]
+    assert [offers.told(one) for one in ("a", "b", "c", "d")] == [True, False, False, False]
+
+
+def test_a_release_this_plan_heard_withdrawn_is_read_before_any_other_is_asked():
+    asked: list[str] = []
+
+    class Remote:
+        def track_offered(self, remote_id: str) -> bool:
+            asked.append(remote_id)
+            if remote_id == "C":
+                raise refuse("catalogue-unreachable", "down")
+            return False
+
+    offers = removed.Offers(Remote)
+    assert offers("A") is False
+
+    first = removed._by_the_service(
+        None, OFFERED, _reached("C", "A"), reads={}, names={}, codes={}, offers=offers  # type: ignore[arg-type]
+    )
+    recorded = removed_withdrawn.Kept(
+        release="A", reason=removed_withdrawn.NOT_OFFERED, playlists=("pl-a",), first="x"
+    )
+    resumed = removed._by_the_service(
+        None,  # type: ignore[arg-type]
+        OFFERED,
+        _reached("C", "A"),
+        reads={},
+        names={},
+        codes={},
+        offers=removed.Offers(lambda: pytest.fail("a recorded release asks nothing")),
+        before={"A": recorded},
+    )
+
+    # The drive that heard A and the drive that reads the record answer alike,
+    # so a digest a gate was answered on holds, and C is never asked.
+    assert (first.why, first.kept_by) == (resumed.why, resumed.kept_by) == (
+        removed.WITHDRAWN,
+        ("A",),
+    )
+    assert asked == ["A"]
+
+
+def test_the_record_names_every_playlist_a_row_was_taken_off():
+    offers, _asked = _asking({"111"})
+    held = _reached("111", accounts=("pl-a", "pl-b", "pl-a"))
+    answer = removed._by_the_service(
+        None, OFFERED, held, reads={}, names={}, codes={}, offers=offers  # type: ignore[arg-type]
+    )
+
+    kept = removed._kept_off(answer, held, offers)
+
+    assert kept == removed_withdrawn.Kept(
+        release="111", reason=removed_withdrawn.NOT_OFFERED, playlists=("pl-a", "pl-b"), first=""
+    )
+
+
+def test_the_withdrawn_record_refuses_to_write_unlocked(five_landed, monkeypatch):
+    record = removed_withdrawn.WithdrawnRecord(config.load())
+
+    def unlockable(path):
+        raise config.ConfigLockUnavailable(f"{path} is held")
+
+    monkeypatch.setattr(config, "exclusive_lock", unlockable)
+    kept = removed_withdrawn.Kept(
+        release="1", reason=removed_withdrawn.UNTOLD, playlists=("a",),
+        first="2026-12-11T00:00:00+00:00",
+    )
+
+    with pytest.raises(CratekitError) as refused:
+        record.update({"1": kept})
+
+    assert refused.value.cause.reason == removed_withdrawn.UNUSABLE
+    assert not record.path.exists()
+
+
+def test_a_release_this_plan_heard_untold_is_read_untold_before_any_other_is_asked():
+    asked: list[str] = []
+
+    class Remote:
+        def track_offered(self, remote_id: str) -> bool | None:
+            asked.append(remote_id)
+            return None
+
+    offers = removed.Offers(Remote)
+    assert offers("A") is None
+
+    answer = removed._by_the_service(
+        None, OFFERED, _reached("C", "A"), reads={}, names={}, codes={}, offers=offers  # type: ignore[arg-type]
+    )
+
+    assert (answer.why, answer.kept_by) == (removed.OFFER_UNTOLD, ("A",))
+    assert asked == ["A"]

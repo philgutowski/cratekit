@@ -170,19 +170,13 @@ class UnavailableRecord:
         return {} if raw is None else self._recognize(raw)
 
     def _recognize(self, raw: Any) -> dict[str, Sighting]:
-        if not isinstance(raw, Mapping):
-            raise self._unusable(f"the document is a {type(raw).__name__}, not a record")
-        version = raw.get("version")
-        if isinstance(version, bool) or version != RECORD_VERSION:
-            raise self._unusable(
-                f"it says version {version!r} and this build reads {RECORD_VERSION}"
-            )
-        if raw.get("library_id") != self.cfg.library.volume_id:
-            raise self._unusable(
-                f"it was written for library {raw.get('library_id')!r} and this library "
-                f"is {self.cfg.library.volume_id}"
-            )
-        entries = raw.get("playlists")
+        entries = record_file.entries(
+            raw,
+            version=RECORD_VERSION,
+            library_id=self.cfg.library.volume_id,
+            key="playlists",
+            unusable=self._unusable,
+        )
         if not isinstance(entries, list):
             raise self._unusable("it has no list of playlists")
         found: dict[str, Sighting] = {}

@@ -177,6 +177,8 @@ KEBAB_LITERALS = {
         # 2026-12-09, U1093: the backfill rehearsed on a copy.
         'sync-twins-rehearsed',
     ],
+    # 2026-12-11, R-2653: the record of what sync removed kept as the service's edit.
+    'sync/removed_withdrawn.py': ['sync-removed-withdrawn-record-unusable', 'utf-8'],
     # 2026-11-21, U320: the record of not found answers.
     'sync/unavailable.py': ['sync-unavailable-record-unusable', 'utf-8'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
@@ -204,6 +206,7 @@ NAMED_WITHOUT_OWN = {
     'sync/release_cli.py': ['sync-release-not-a-twin', 'sync-release-unnamed'],
     # 2026-11-21, U320: the reader's refusal of rows a playlist served.
     'sync/removed.py': ['intake-list-unusable', 'keep-folder-unresolved'],  # U1059 joined 2026-12-03.
+    'sync/removed_withdrawn.py': ['sync-removed-withdrawn-record-unusable'],  # 2026-12-11, R-2653.
 }
 
 NAMED_WITH_OWN = {
@@ -226,6 +229,7 @@ NAMED_WITH_OWN = {
     'sync/release_cli.py': ['sync-release-not-a-twin', 'sync-release-unnamed'],
     # 2026-11-21, U320: the reader's refusal of rows a playlist served.
     'sync/removed.py': ['intake-list-unusable', 'keep-folder-unresolved'],  # U1059 joined 2026-12-03.
+    'sync/removed_withdrawn.py': ['sync-removed-withdrawn-record-unusable'],  # 2026-12-11, R-2653.
 }
 
 NAMED_WITH_INTEGER = frozenset({
@@ -269,6 +273,8 @@ LITERAL_HOLDERS = {
     'sync/strip_cli.py': ['internal-error'],
     # 2026-11-01, U149: the twins' stale plan, unverified read back and confinement.
     'sync/twins.py': ['decision-stale', 'session-committed-unverified', 'whitelist-violation'],
+    # 2026-12-11, R-2653: the record of what sync removed kept as the service's edit.
+    'sync/removed_withdrawn.py': ['sync-removed-withdrawn-record-unusable'],
     # 2026-11-21, U320: the record of not found answers.
     'sync/unavailable.py': ['sync-unavailable-record-unusable'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.

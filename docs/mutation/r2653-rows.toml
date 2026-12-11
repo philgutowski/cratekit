@@ -1,0 +1,243 @@
+name = "r2653"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_never_recorded_read"
+description = "_by_the_service: never keep a recorded release, so a withdrawal the catalogue lifted is asked and offered"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        recorded = (before or {}).get(ref) if ref else None'''
+new = '''        recorded = None'''
+
+[[rows]]
+id = "M2_recorded_why_fixed"
+description = "_by_the_service: a recorded release always kept as withdrawn, so an untold one moves the digest"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''kept, why=RECORDED[recorded.reason], kept_by=(ref,), since=recorded.first'''
+new = '''kept, why=WITHDRAWN, kept_by=(ref,), since=recorded.first'''
+
+[[rows]]
+id = "M3_since_dropped"
+description = "_by_the_service: a recorded release not named since the run that kept it"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''kept, why=RECORDED[recorded.reason], kept_by=(ref,), since=recorded.first'''
+new = '''kept, why=RECORDED[recorded.reason], kept_by=(ref,)'''
+
+[[rows]]
+id = "M4_heard_not_read_first"
+description = "_by_the_service: a release this plan heard answered is not read before another is asked"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        if ref and offers.told(ref) and offers.answers[ref] is not True:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M5_heard_untold_as_withdrawn"
+description = "_by_the_service: a release this plan heard untold is read as withdrawn"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''kept, why=WITHDRAWN if offers.answers[ref] is False else OFFER_UNTOLD, kept_by=(ref,)'''
+new = '''kept, why=WITHDRAWN, kept_by=(ref,)'''
+
+[[rows]]
+id = "M6_failure_not_unread"
+description = "Offers: a failed read is not marked unread, so it is recorded as the catalogue's answer"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            self._unread.add(remote_id)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M7_told_ignores_failure"
+description = "Offers.told: a failed read reads as told"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        return remote_id in self.answers and remote_id not in self._unread'''
+new = '''        return remote_id in self.answers'''
+
+[[rows]]
+id = "M8_let_go_any_state"
+description = "held_withdrawn: a gone, withheld or short listing lets an entry go"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            and reads[account].state == READ
+            and release in reads[account].refs'''
+new = '''            and release in reads[account].refs'''
+
+[[rows]]
+id = "M9_let_go_never"
+description = "held_withdrawn: an entry is never let go, so a person's later removal is never offered"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            and release in reads[account].refs'''
+new = '''            and False'''
+
+[[rows]]
+id = "M10_let_go_any_playlist"
+description = "held_withdrawn: any read whole playlist listing the release lets it go, not only one it was taken off"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            for account in one.playlists
+        )
+    }'''
+new = '''            for account in reads
+        )
+    }'''
+
+[[rows]]
+id = "M11_kept_off_never"
+description = "plan_removed: nothing kept on the catalogue's answer is named for the record"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''                if kept is not None:
+                    withdrawn.setdefault(kept.release, kept)'''
+new = '''                if False:
+                    withdrawn.setdefault(kept.release, kept)'''
+
+[[rows]]
+id = "M12_kept_off_untold_skipped"
+description = "_kept_off: an untold answer is not recorded"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    if answer.why not in (WITHDRAWN, OFFER_UNTOLD) or answer.since or not answer.kept_by:'''
+new = '''    if answer.why != WITHDRAWN or answer.since or not answer.kept_by:'''
+
+[[rows]]
+id = "M13_kept_off_failed_read"
+description = "_kept_off: a release a failed read kept is recorded"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    if not offers.told(release):
+        return None'''
+new = '''    if False:
+        return None'''
+
+[[rows]]
+id = "M14_kept_off_reason_swapped"
+description = "_kept_off: every entry recorded untold"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            removed_withdrawn.NOT_OFFERED if answer.why == WITHDRAWN else removed_withdrawn.UNTOLD'''
+new = '''            removed_withdrawn.UNTOLD'''
+
+[[rows]]
+id = "M15_kept_off_first_playlist"
+description = "_kept_off: only the first playlist the row was taken off is recorded"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        playlists=tuple(dict.fromkeys(held.accounts)),'''
+new = '''        playlists=tuple(held.accounts[:1]),'''
+
+[[rows]]
+id = "M16_apply_without_record"
+description = "apply_removed: the replan reads no record, so the approved digest moves"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        unreadable=unreadable,
+        before=before,
+    )'''
+new = '''        unreadable=unreadable,
+    )'''
+
+[[rows]]
+id = "M17_cli_record_unread"
+description = "sync_removed: the record is read as empty, so every recorded release is asked again"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    recorded = record.read()'''
+new = '''    recorded = {}'''
+
+[[rows]]
+id = "M18_cli_never_written"
+description = "sync_removed: the record is never written"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    if changes:
+        record.update(changes)'''
+new = '''    if False:
+        record.update(changes)'''
+
+[[rows]]
+id = "M19_cli_never_let_go"
+description = "_record_withdrawn: nothing let go is dropped from the record"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        release: None for release in recorded if release not in before'''
+new = '''        release: None for release in recorded if False'''
+
+[[rows]]
+id = "M20_cli_since_unnamed"
+description = "_since: a row kept since an earlier run is not named so in the warning or on the gate"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    if not one.since:
+        return ""'''
+new = '''    if True:
+        return ""'''
+
+[[rows]]
+id = "M21_record_unlocked"
+description = "WithdrawnRecord.update: written without the lock"
+file = "src/cratekit/sync/removed_withdrawn.py"
+surface = "maintainer"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            with config.exclusive_lock(self.lock_path):'''
+new = '''            if True:'''
+
+[[rows]]
+id = "M22_record_first_moves"
+description = "WithdrawnRecord._apply: a later entry replaces the first, moving its date"
+file = "src/cratekit/sync/removed_withdrawn.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''if value is not None and key not in after}'''
+new = '''if value is not None}'''
+
+[[rows]]
+id = "M23_record_reason_unchecked"
+description = "WithdrawnRecord: an entry kept for an unknown reason is read"
+file = "src/cratekit/sync/removed_withdrawn.py"
+surface = "maintainer"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            if reason not in REASONS:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M24_record_naive_time"
+description = "WithdrawnRecord: a time with no zone is read"
+file = "src/cratekit/sync/removed_withdrawn.py"
+surface = "maintainer"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''                if datetime.fromisoformat(first).tzinfo is None:  # type: ignore[arg-type]'''
+new = '''                if datetime.fromisoformat(first) is None:  # type: ignore[arg-type]'''
+
+[[rows]]
+id = "M25_record_release_twice"
+description = "WithdrawnRecord: an entry naming a release a second time is read"
+file = "src/cratekit/sync/removed_withdrawn.py"
+surface = "maintainer"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            if release in found:'''
+new = '''            if False:'''
