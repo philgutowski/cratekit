@@ -716,7 +716,8 @@ def test_a_log_that_cannot_be_listed_is_said_as_that(installed, monkeypatch):
 
     assert envelope["cause"]["reason"] == "restore-prune-session-open", envelope
     assert "cannot be listed" in envelope["cause"]["message"], envelope
-    assert "could not be read (" not in envelope["cause"]["message"]
+    # The log's own directory is never listed as if it were a record in it.
+    assert f"({session.log_dir(installed).name})" not in envelope["cause"]["message"], envelope
     assert made[5].is_dir()
 
 
