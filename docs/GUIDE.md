@@ -2107,7 +2107,9 @@ A continued run (`run decide ... apply --continue`) applies the rows its gate
 showed: it searches nothing again, so a search that answers otherwise a minute
 later cannot make the gate stale. It stops only when what is written changed
 (a track put on the playlist by hand, a playlist another run made, a tracklist
-edited since), naming each playlist and track that moved since the answer.
+edited since, which is matched afresh), and its screen's `changed since it was
+shown` line names each playlist and track that moved since the answer; a run
+started by a build before this one has no frozen rows and names nothing.
 `export archive` with no name archives every recorded set whose download is
 proven.
 

@@ -507,6 +507,13 @@ sitting 125 with from-sets, so a workflow a DJ needs may not finish.
 as U1111 does (`RunState.frozen`), and a continue decides only the write set
 from them. Earns an issue: a workflow a DJ needs cannot finish (board bar c).
 
+**Closed 2026-12-11, R-2634 (issue #1486).** Both of `export set`'s gates, the
+tracklist run and the backfill, freeze each set's matched rows on the run with
+a fingerprint of the list they came from (`src/cratekit/export/set_frozen.py`);
+a continue over the same list searches nothing and decides only the write set,
+which stays the digest, and a write set that moved refuses stale naming each
+playlist and track that moved since the answer.
+
 ---
 
 ## R-2635. The plan setbuild --from-sets freezes on its run record has no size bound and is kept after the gate passes
