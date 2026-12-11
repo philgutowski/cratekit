@@ -234,10 +234,10 @@ old = '''                if datetime.fromisoformat(first).tzinfo is None:  # typ
 new = '''                if datetime.fromisoformat(first) is None:  # type: ignore[arg-type]'''
 
 [[rows]]
-id = "M25_record_other_library"
-description = "WithdrawnRecord: a record another library wrote is read"
+id = "M25_record_release_twice"
+description = "WithdrawnRecord: an entry naming a release a second time is read"
 file = "src/cratekit/sync/removed_withdrawn.py"
 surface = "maintainer"
 tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
-old = '''        if raw.get("library_id") != self.cfg.library.volume_id:'''
-new = '''        if False:'''
+old = '''            if release in found:'''
+new = '''            if False:'''
