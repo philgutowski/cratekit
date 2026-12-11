@@ -20,7 +20,7 @@ else.
 AND ONLY A READ WHOLE IS HELD, once its pair's plan finished: no shortfall, no
 row set aside, the window agreeing with the unpaged read (U226), and, as the
 store itself asks, as many tracks as the listing counts under a settled stamp.
-A pair whose plan stopped part way keeps nothing.
+A pair whose plan stopped part way keeps no read and no plan.
 
 Layer: modules.
 """

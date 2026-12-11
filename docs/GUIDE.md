@@ -2314,7 +2314,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
 - Each paired Tidal playlist read whole is kept (U1115), in the
   `sync_removed_reads.json` that `sync removed` keeps, and a later sync plans
   that pair from it, reading nothing, while Tidal lists the playlist with the
-  same track count and last updated time, for up to a week from the read. A
+  same track count and last updated time, for up to a week from the last
+  read of it under that count and time, by this verb or by `sync removed`. A
   playlist changed on Tidal, changed in the last half hour, synced in the last
   half hour, or with an order pending or stopped on it, is read again, and so
   is one `sync removed` or `swipe unlist` last read under another count or
@@ -2323,7 +2324,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   way plans and gates the pairs it read whole, names the rest under `left
   out`, says where it stopped under `plan stopped`, and adds `left_out` and
   `left_out_calls` (what reading them is expected to take) to `calls to
-  continue`; a pair stopped mid read keeps nothing. The next `crate sync pair`
+  continue`; a pair stopped mid read keeps no read and no plan. The next `crate sync pair`
   reads only those left out. A stop while looking for new playlists to pair
   gates the pairs planned the same way and says new playlists were not all
   looked for. If the pairs it planned have nothing to write, the run stops on
