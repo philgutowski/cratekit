@@ -1868,7 +1868,16 @@ not been measured.
   other asks the catalogue once for each release it was listed as, and one
   the catalogue no longer offers is kept as withdrawn, naming the release,
   as is one it cannot say about. A failed read, or an account that will not
-  open, keeps every such track and asks nothing more. The warnings
+  open, keeps every such track and asks nothing more. **A release kept as
+  withdrawn or untold is remembered** (R-2653), in the library's
+  `sync_removed_withdrawn.json`, and kept on every later run without asking
+  the catalogue again, named as kept since that run, so a withdrawal the
+  catalogue later lifts while the playlist still lacks the track is never
+  offered. Only the catalogue's own answer is remembered: a failed read, or a
+  release with no id, is asked again next time. Once a playlist it was taken
+  off, read whole, lists the release again, the entry is let go, and a later
+  removal of it is asked as any other. A record that cannot be read refuses
+  the run before the account is asked, so nothing is offered. The warnings
   `sync-removed-relinked` and `sync-removed-withdrawn` name each, and the
   gate's screen lists them under `kept, the service's edit`. A
   synced playlist is one a pass swept, queued or took, one still titled

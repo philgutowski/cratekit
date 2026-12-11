@@ -368,7 +368,8 @@ slot, say) is answered kept with that table named; report it. A track the
 service relinked under a new release or withdrew, or whose offer the
 catalogue could not tell, is kept and named in the warnings
 `sync-removed-relinked` and `sync-removed-withdrawn` (R-2650); report each
-by name and do not chase it. A `vox` or
+by name and do not chase it. One kept so on an earlier run is kept again
+unasked and named as kept since that run (R-2653); report it the same way. A `vox` or
 `dyn` track is offered like any other, its My Tag links leaving with it. A plan the copy offers differently, or
 any refusal on the copy, stops this step: report it and answer nothing. A run
 that stops at the call ceiling or the hour's line holds each synced playlist it
