@@ -800,6 +800,15 @@ the base removes both. Whether the live provider produces either is unmeasured.
 (the folded base included), and a release that replaced several gone releases
 of one recording relinks every row it stands for.
 
+**Closed 2026-12-11, R-2648 (issue #1494).** `plan_pair` chooses the account
+base once, before the service's edits, the stopped write's folded one with the
+releases kept off included, and `_service_edits` and the merge both read it, so
+a track a stopped write added that the service withdrew asks the catalogue and
+is kept. A joined release relinks every gone row of its recording, each further
+row kept with its gone releases kept off (`src/cratekit/sync/pair_plan.py`).
+Tests in `tests/test_sync_pair_stopped_order.py` and
+`tests/test_sync_pair_relink.py`.
+
 ---
 
 ## R-2649. One failed catalogue offer read stops a sync of every pair, where a person's removal needed no read before U1112
