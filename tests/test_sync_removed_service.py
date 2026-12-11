@@ -20,6 +20,7 @@ from cratekit.sync import pair_read, removed, removed_cli
 from tests.cli_drive import drive
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
 from tests.test_sync_removed import (
+    DEEP,
     SUNSET,
     VERB,
     Account,
@@ -40,6 +41,7 @@ from tests.test_sync_removed import (
 from tests.test_sync_removed import acknowledged as acknowledged  # noqa: PLC0414
 from tests.test_sync_removed import five_landed as five_landed  # noqa: PLC0414
 from tests.test_sync_removed import fresh_cache as fresh_cache  # noqa: PLC0414
+from tests.test_sync_removed import land as land  # noqa: PLC0414
 from tests.test_sync_removed import library as library  # noqa: PLC0414
 from tests.test_sync_removed import machine as machine  # noqa: PLC0414
 from tests.test_sync_removed import native_library as native_library  # noqa: PLC0414
@@ -218,6 +220,20 @@ def test_nothing_is_asked_while_a_synced_playlist_is_not_read_whole(five_landed,
     out = _run()
 
     assert out["data"]["totals"]["partial"] is True
+    assert account.remote.offers_asked == []
+
+
+def test_a_removal_kept_by_a_partial_read_asks_nothing(land, monkeypatch):
+    land(also={"pl-b": (DEEP, ("New3",))})
+    account = Account(monkeypatch)
+    account.remote.withdrawn.add("tid-New1")
+    # New1 is off Sunset Warmup, read whole; Deep Cuts is short, so nothing is offered.
+    account.lists("pl-a", SUNSET, [track("Held1"), track("Held2"), track("Held3"), track("New2")])
+    account.lists("pl-b", DEEP, [track("New3")], declared=4)
+
+    answers = _by_title(_run())
+
+    assert answers["New1"]["why"] == removed.PARTIAL_READ
     assert account.remote.offers_asked == []
 
 
