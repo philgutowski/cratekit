@@ -591,8 +591,9 @@ INSPIRATION set as missing when its ledger holds no added or refused track and
 its account playlist holds no track (`_left_empty` in
 `src/cratekit/export/set_cli.py`), so `sets.plan_set` fills the recorded
 playlist and makes none; its gate names it `recorded empty, filled here`. A
-set `playlist redate --account` recorded from the account keeps its tracks
-there and is skipped as before.
+set `playlist redate --account` recorded from the account is skipped while its
+playlist holds a track, and a recorded playlist the account cannot read is
+named for a later sitting without stopping the other sets.
 
 ---
 
