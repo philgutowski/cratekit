@@ -657,7 +657,8 @@ def shown(data: Mapping[str, Any]) -> dict[str, Any]:
 #: unseen is written, it only costs the searches again.
 FROZEN_VERSION = 1
 
-#: The screen's line naming what the write set changed since it was last shown.
+#: The screen's line naming what the write set changed since the answer, or
+#: with none yet, since it was last shown.
 CHANGED = "changed since it was shown"
 
 
@@ -666,55 +667,69 @@ class Frozen:
     """What a planning run froze at its gate, read back off the run record."""
 
     picks: tuple[Pick, ...]
-    release_note: str
     report: dict[str, Any]
     warnings: list[dict[str, str]]
-    #: The write set the gate last offered, :meth:`Plan.identity`.
-    writes: dict[str, Any]
+    #: Each write set the gate offered that is still worth naming against, by
+    #: its digest: the one last offered and the one a recorded answer is bound
+    #: to, so a stale screen names what moved since the answer however often
+    #: the run is continued without a new one.
+    writes: dict[str, dict[str, Any]]
 
 
-def freeze(plan: Plan, data: Mapping[str, Any], warnings: Sequence[Mapping[str, str]]) -> dict[str, Any]:
+#: The pick fields frozen, every one a string.
+_PICK_FIELDS = ("display", "playlist", "remote_id", "how", "version", "reason")
+
+#: The report totals :func:`shown` reads, so a report missing one is not thawed.
+_TOTALS_READ = ("anchor", "sources", "sets", "left_out")
+
+
+def freeze(plan: Plan, data: Mapping[str, Any], warnings: Sequence[Mapping[str, str]],
+           writes: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """The run's record of the plan its gate offers, as JSON: the searches' answers and the report."""
     return json.loads(json.dumps({
         "version": FROZEN_VERSION,
         "anchor": plan.anchor.key,
-        "picks": [
-            {"display": p.display, "playlist": p.playlist, "remote_id": p.remote_id,
-             "how": p.how, "version": p.version, "reason": p.reason}
-            for p in plan.picks
-        ],
-        "release_note": plan.release_note,
+        "picks": [{name: getattr(p, name) for name in _PICK_FIELDS} for p in plan.picks],
         "report": {key: value for key, value in data.items() if key != "digest"},
         "warnings": list(warnings),
-        "writes": plan.identity(),
+        "writes": dict(writes),
     }, default=str))
 
 
+def _strings(one: Any, names: Sequence[str]) -> bool:
+    return isinstance(one, dict) and all(isinstance(one.get(name), str) for name in names)
+
+
 def thawed(held: Any, anchor: Anchor) -> Frozen | None:
-    """The frozen plan for ``anchor``, or None for a record this build cannot read as one."""
-    try:
-        if held["version"] != FROZEN_VERSION or held["anchor"] != anchor.key:
-            return None
-        picks = tuple(
-            Pick(str(p["display"]), str(p["playlist"]), str(p["remote_id"]), str(p["how"]),
-                 str(p["version"]), str(p["reason"]))
-            for p in held["picks"]
-        )
-        report, warnings, writes = held["report"], held["warnings"], held["writes"]
-        note = held["release_note"]
-        if not (isinstance(report, dict) and isinstance(report.get("items"), list)
-                and isinstance(report.get("totals"), dict) and isinstance(warnings, list)
-                and isinstance(writes, dict) and isinstance(note, str)
-                and all(isinstance(i, dict) and "remote_id" in i for i in report["items"])):
-            return None
-    except (KeyError, TypeError):
+    """The frozen plan for ``anchor``, or None for a record this build cannot read as one.
+
+    Every field is checked for the shape :func:`freeze` writes, never coerced,
+    so a damaged record is planned afresh rather than read as a plan.
+    """
+    if not isinstance(held, dict) or held.get("version") != FROZEN_VERSION:
         return None
-    return Frozen(picks, note, report, [dict(one) for one in warnings], writes)
+    picks, report = held.get("picks"), held.get("report")
+    warnings, writes = held.get("warnings"), held.get("writes")
+    if not (
+        held.get("anchor") == anchor.key
+        and isinstance(picks, list) and all(_strings(p, _PICK_FIELDS) for p in picks)
+        and isinstance(report, dict) and isinstance(report.get("items"), list)
+        and all(isinstance(i, dict) and isinstance(i.get("remote_id"), str) for i in report["items"])
+        and isinstance(report.get("totals"), dict)
+        and all(name in report["totals"] for name in _TOTALS_READ)
+        and isinstance(warnings, list) and all(_strings(w, ("code", "message")) for w in warnings)
+        and isinstance(writes, dict) and all(isinstance(w, dict) for w in writes.values())
+    ):
+        return None
+    return Frozen(
+        tuple(Pick(**{name: p[name] for name in _PICK_FIELDS}) for p in picks),
+        report, [dict(w) for w in warnings], {str(d): w for d, w in writes.items()},
+    )
 
 
 def differences(before: Mapping[str, Any], after: Mapping[str, Any],
                 picks: Sequence[Pick]) -> list[str]:
-    """Each playlist and track the write set changed, ``before`` the offer shown, ``after`` now."""
+    """Each playlist and track the write set changed, ``before`` the one answered, ``after`` now."""
     names = {p.remote_id: p.display for p in picks if p.remote_id}
     said = []
     for key in ("anchor", "folder"):
@@ -781,16 +796,25 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
         read = _read_warnings(anchor, answers)
     else:
         account = account_module.resolve(cfg)
-        plan = plan_picks(cfg, anchor, account, frozen.picks, frozen.release_note)
+        plan = plan_picks(cfg, anchor, account, frozen.picks)
         data = restated(frozen.report, plan)
         read = frozen.warnings
     warnings = read + plan.warnings
     context = shown(data)
-    if frozen is not None and frozen.writes != plan.identity():
-        context[CHANGED] = differences(frozen.writes, plan.identity(), plan.picks)
+    now = plan.identity()
+    # NAMED AGAINST WHAT THE ANSWER BOUND, else what was last offered, so a
+    # second continue with no new answer still names what moved since it.
+    answered = ctx.run.decisions.get(spec.name)
+    bound = answered.digest if answered is not None else None
+    kept = frozen.writes if frozen is not None else {}
+    before = kept.get(bound or "") or kept.get(ctx.run.offers.get(spec.name, ""))
+    if before is not None and before != now:
+        context[CHANGED] = differences(before, now, plan.picks)
     # Frozen before the gate is asked, so the record the refusal saves holds it
     # beside the offer, and a stale offer's next answer binds this write set.
-    ctx.run.frozen[spec.name] = freeze(plan, data, read)
+    writes = {d: w for d, w in kept.items() if d == bound}
+    writes[data["digest"]] = now
+    ctx.run.frozen[spec.name] = freeze(plan, data, read, writes)
     option = ctx.gate.require(spec, plan=data, context=context)
     if option != "apply" or not plan.writes:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)

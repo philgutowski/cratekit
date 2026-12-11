@@ -1095,6 +1095,23 @@ def test_a_playlist_another_run_made_meanwhile_is_named_and_nothing_is_made_twic
     assert world.account.created == ["Night Garden", "Night Garden related"]
 
 
+def test_a_second_continue_with_no_new_answer_still_names_what_moved_since_the_answer(world):
+    refused = _asked(ARGV)
+    two_acts()  # another run makes both playlists before this one is continued
+    code, first = _continue(refused)
+    assert code == int(ExitCode.DECISION_STALE), first
+    code, second = drive(["--run", refused["run_id"], *ARGV])
+    assert code == int(ExitCode.DECISION_STALE), second
+    named = second["cause"]["detail"]["shown"][from_sets.CHANGED]
+    assert named == first["cause"]["detail"]["shown"][from_sets.CHANGED]
+    assert "Night Garden: action was 'create', now 'reuse'" in named
+    # The frozen record keeps only the answered write set and the one last offered.
+    record = _record(refused["run_id"])["frozen"][GATE]["writes"]
+    assert set(record) == {
+        first["cause"]["detail"]["expected"], first["cause"]["detail"]["actual"]
+    }
+
+
 def test_a_run_recorded_with_no_frozen_plan_plans_again_and_still_refuses_a_changed_one(world):
     refused = _asked(ARGV)
     path = gates.run_path(refused["run_id"])
@@ -1124,6 +1141,10 @@ def test_a_run_recorded_with_no_frozen_plan_plans_again_and_still_refuses_a_chan
     lambda held: held["picks"][0].pop("remote_id"),
     lambda held: held.update(picks=None),
     lambda held: held["report"]["items"][0].pop("remote_id"),
+    lambda held: held["report"]["totals"].pop("sets"),
+    lambda held: held.update(warnings=["a warning that is no mapping"]),
+    lambda held: held["picks"][1].update(remote_id=None),
+    lambda held: held.update(writes=["not", "a", "map"]),
 ])
 def test_a_frozen_plan_of_another_shape_is_planned_again_never_trusted(world, damage):
     refused = _asked(ARGV)
