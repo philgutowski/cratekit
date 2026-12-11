@@ -8,6 +8,14 @@ pair's hold (U221) until ``crate sync release``.
 A SECOND RUN PLANS NOTHING, since a paired playlist is never planned, so it
 opens no gate and ends NO_OP.
 
+``--job`` PLANS THE TWIN OF A PLAYLIST TAKEN OWNED WHOLE (U1116): one intake
+job, by hand or of a sync pass, whose every track the library already owned,
+so nothing lands for it and no landing writes its twin. Its twin goes into
+the year filing files the playlist into, its mark's in local time or else
+this year's, whether or not it is filed or marked yet, on the same gate and
+rehearsal rule; one already paired is counted, not planned.
+``crate sync land`` names each such playlist with this command.
+
 ON THE REHEARSAL RULE (U1093): every item the backfill writes is new, a year
 folder, a twin playlist and its memberships, so its plan only adds, and goes
 straight to its gate, read ``skipped``, unless it is larger than
@@ -25,6 +33,7 @@ Layer: modules.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence, Set
 from typing import Any
 
 from cratekit.cli.output import Envelope, approving_actor, declared_gate
@@ -69,6 +78,14 @@ def build(parser, entry) -> None:
             "nothing is copied and the answer says skipped, adds only, and why; implies --rehearse"
         ),
     )
+    parser.add_argument(
+        "--job", action="append", default=[], metavar="JOB_ID", dest="job",
+        help=(
+            "plan only the twin of the playlist this intake job took, by hand or in a "
+            "sync pass, when every track it asked for was already owned, into the "
+            "year filing reads (its mark's, else this year's), filed or not; repeatable"
+        ),
+    )
     parser.set_defaults(_handler=sync_twins)
 
 
@@ -87,28 +104,88 @@ def classify(plan: twins.Backfill) -> rehearsal_rule.Classified:
     return rehearsal_rule.Classified(adds=adds, changes=0)
 
 
-def planned(cfg: config.Config) -> twins.Backfill:
-    """Read the account, then plan over the library through a handle opened to read and closed."""
-    from cratekit.label import catalogue
-    from cratekit.modules.outbound import account, ledger, pairs
-    from cratekit.sync import playlists
+def _named(
+    cfg: config.Config, job_ids: Sequence[str], own: Mapping[str, str], excluded: Set[str]
+) -> list[tuple[str, str, str]]:
+    """The playlists ``--job`` names, as ``(year, id, name)``, or the refusal (U1116).
 
-    found = catalogue.resolve(cfg)
-    own = {one.playlist_id: str(one.name or "") for one in playlists._listed_or_refuse(found)}
-    excluded = (
+    Each job must have found every track already owned (:func:`mark_cli.twin_job`),
+    and its playlist must still be the account's and no label's, set's or mirror's.
+    THE YEAR IS THE ONE FILING READS (``filing.year_of_mark``): a marked
+    playlist's stamp in local time, else this year, when its mark will be
+    made, so the twin's folder and the account's year folder agree.
+    """
+    from cratekit.core import jobs
+    from cratekit.intake import batch_name
+    from cratekit.organize import filing
+    from cratekit.sync import mark_cli, mark_record
+
+    this_year = str(batch_name.today().year)
+    marked = mark_record.MarkRecord(cfg).taken()
+    found: dict[str, tuple[str, str, str]] = {}
+    with jobs.open_store() as store:
+        wanted = [mark_cli.twin_job(store, cfg, one) for one in dict.fromkeys(job_ids)]
+    for one in wanted:
+        if one.identity not in own:
+            raise mark_cli.blocked_twin(
+                f"the account no longer lists playlist {one.name} of job {one.job.job_id}, "
+                f"so there is nothing to make its twin of",
+                "name the job of a playlist the account still lists, as crate job list shows it",
+                job_id=one.job.job_id,
+                playlist=one.identity,
+            )
+        if one.identity in excluded:
+            raise mark_cli.blocked_twin(
+                f"playlist {own[one.identity]} of job {one.job.job_id} is kept by a label, "
+                f"a set or the account mirror, which file it themselves, so it gets no twin",
+                "name the job of a custom playlist",
+                job_id=one.job.job_id,
+                playlist=one.identity,
+            )
+        entry = marked.get(one.identity)
+        stamped = (
+            filing.year_of_mark(entry.at) if entry is not None and entry.held and entry.dated
+            else ""
+        )
+        year = stamped if twins.YEAR.fullmatch(stamped) else this_year
+        found.setdefault(one.identity, (year, one.identity, own[one.identity]))
+    return list(found.values())
+
+
+def kept(cfg: config.Config) -> frozenset[str]:
+    """The account playlists a label, a set or the mirror keeps, which get no twin."""
+    from cratekit.modules.outbound import ledger
+
+    return frozenset(
         ledger.label_playlist_ids(cfg)
         | ledger.label_dated_ids(cfg)
         | ledger.set_playlist_ids(cfg)
         | ledger.mirror_playlist_ids(cfg)
     )
+
+
+def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
+    """Read the account, then plan over the library through a handle opened to read and closed.
+
+    ``job_ids`` plans only those jobs' playlists (U1116), else every candidate.
+    """
+    from cratekit.label import catalogue
+    from cratekit.modules.outbound import account, pairs
+    from cratekit.sync import playlists
+
+    found = catalogue.resolve(cfg)
+    own = {one.playlist_id: str(one.name or "") for one in playlists._listed_or_refuse(found)}
+    excluded = kept(cfg)
     paired = frozenset(pairs.PairStore(cfg).all())
-    remote = account.resolve(cfg)
+    named = _named(cfg, job_ids, own, excluded) if job_ids else None
+    remote = None if job_ids else account.resolve(cfg)
     db = rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
     try:
         return twins.plan_backfill(
-            cfg, db, remote=remote, found=found, own=own, excluded=excluded, paired=paired
+            cfg, db, remote=remote, found=found, own=own, excluded=excluded, paired=paired,
+            named=named,
         )
     finally:
         rb_writer.close_db(db)
@@ -165,12 +242,18 @@ def _rehearse(ctx, cfg: config.Config, plan: twins.Backfill, data: dict[str, Any
                 "message": (
                     f"the backfill was rehearsed on a copy: {facts['made']} twin(s), "
                     f"{facts['added']} track(s), read back and checked; nothing in the "
-                    f"library was written and nothing was paired, so run crate sync twins "
-                    f"to make them"
+                    f"library was written and nothing was paired, so run "
+                    f"{_again(ctx)} to make them"
                 ),
             },
         ],
     )
+
+
+def _again(ctx) -> str:
+    """The command that makes what a rehearsal wrote on its copy, its jobs named (U1116)."""
+    jobs_named = [str(one) for one in getattr(ctx.args, "job", None) or ()]
+    return " ".join(["crate sync twins", *(f"--job {one}" for one in jobs_named)])
 
 
 def _notes(plan: twins.Backfill) -> list[dict[str, str]]:
@@ -223,7 +306,8 @@ def sync_twins(ctx) -> Envelope:
     rehearse = bool(getattr(ctx.args, "rehearse", False) or getattr(ctx.args, "if_required", False))
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
     session.assert_backup_acknowledged(cfg)
-    plan = planned(cfg)
+    job_ids = [str(one) for one in getattr(ctx.args, "job", None) or ()]
+    plan = planned(cfg, job_ids)
     data = twins.payload(plan)
     notes = _notes(plan)
     if not plan.writes:
@@ -236,8 +320,15 @@ def sync_twins(ctx) -> Envelope:
                 {
                     "code": NOTHING,
                     "message": (
-                        f"no downloaded custom playlist in a year folder lacks its twin "
-                        f"({plan.paired} already paired), so nothing was written"
+                        (
+                            f"the playlist of every job named has its twin already "
+                            f"({plan.paired} already paired), so nothing was written"
+                        )
+                        if job_ids
+                        else (
+                            f"no downloaded custom playlist in a year folder lacks its twin "
+                            f"({plan.paired} already paired), so nothing was written"
+                        )
                     ),
                 },
             ],
@@ -288,4 +379,6 @@ def sync_twins(ctx) -> Envelope:
     )
 
 
-__all__ = ["APPROVE_GATE", "VERB", "build", "classify", "planned", "sync_twins", "written"]
+__all__ = [
+    "APPROVE_GATE", "VERB", "build", "classify", "kept", "planned", "sync_twins", "written"
+]

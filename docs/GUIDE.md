@@ -1772,7 +1772,7 @@ analyze adopt` after the visit. Neither is a warning.
 crate sync mark --pass PASS                     # database native
 crate sync mark --xml /path/to/PASS_inboxed.xml # xml bridge
 crate sync mark --pass PASS --playlist ID       # only these playlists
-crate sync mark --job JOB_ID                    # a playlist an intake run took alone
+crate sync mark --job JOB_ID                    # a playlist an intake run took alone, or owned whole
 crate sync unmark --pass PASS
 crate sync leftovers                            # the tracks marked playlists left behind
 crate sync taken                                # record what is already taken
@@ -1837,9 +1837,22 @@ it, so the job is the proof. It is taken under `intake-JOB_ID`, so `organize
 --only file` files it into its year folder and `crate sync unmark --pass
 intake-JOB_ID` lets it go. A track the download of the job's own list
 (`crate intake missing --job`) refused for good settles as a pass's does. A
-job a sync pass queued is refused, naming its pass, and so is one `sync pair`
-or the account mirror queued, which asked for part of its playlist only; a
-playlist with a track still outstanding is refused by name.
+job a sync pass queued is refused, naming its pass, unless every track it
+asked for was already owned, and so is one `sync pair` or the account mirror
+queued, which asked for part of its playlist only; a playlist with a track
+still outstanding is refused by name. A pass's run id given in place of a job
+is refused naming the playlist jobs that run queued.
+
+**A playlist whose every track is already owned** lands nothing, so no
+landing writes its twin, and only a pass that landed something else marks it
+(U1116). `crate sync land` names each one, of this pass or an earlier one,
+in its `owned` row and `summary.owned_whole`, until it is both marked and
+twinned, with the commands that finish it: `crate sync mark --job JOB_ID`
+while it is unmarked, and `crate sync twins --job JOB_ID` while it has no
+twin. Each stops at its own gate. One the account no longer lists, or a
+label, a set or the mirror keeps, is not named.
+A playlist one track short is not one of them: the pass downloads and lands
+what it lacks, and the landing writes its twin.
 
 **Retiring the prefix.** `sync taken` records every playlist the account
 already carries with the `DOWNLOADED ` prefix, and every mark Cratekit made,
@@ -2200,6 +2213,7 @@ proven.
 
 ```bash
 crate sync twins
+crate sync twins --job JOB_ID    # a playlist taken with every track already owned
 crate sync pair
 crate sync release ACCOUNT_ID    # or --all
 crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
@@ -2209,7 +2223,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
 - A custom account playlist lands as an INBOX playlist, which rotates out.
   Its **twin** is the permanent copy in `Custom Playlists <year>`. A landing
   writes the twin itself; `sync twins` makes one for every downloaded (taken)
-  playlist already in a year folder on the account.
+  playlist already in a year folder on the account. `sync twins --job`
+  (repeatable) makes the twin of the playlist one intake job took, by hand or
+  in a pass, when every track it asked for was already owned, filed or not,
+  into the year filing reads (its mark's in local time, else this year); a job one track
+  short is refused, and a playlist already paired is counted, never planned.
 - `sync twins` is on the rehearsal rule (U1093): every item it writes is an
   add (a year folder, a twin, each of its tracks), so its gate reads
   `skipped` and it applies with no copy, unless the plan holds more items
