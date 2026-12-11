@@ -586,6 +586,15 @@ false (METHOD's board bar, b).
 or refused track, or the failure names the set and the `export set TRACKLIST
 --name` that fills it. A test drives the broken apply and the next backfill.
 
+**Closed 2026-12-11, R-2638 (issue #1489).** The backfill plans a recorded
+INSPIRATION set as missing when its ledger holds no added or refused track and
+its account playlist holds no track (`_left_empty` in
+`src/cratekit/export/set_cli.py`), so `sets.plan_set` fills the recorded
+playlist and makes none; its gate names it `recorded empty, filled here`. A
+set `playlist redate --account` recorded from the account is skipped while its
+playlist holds a track, and a recorded playlist the account cannot read is
+named for a later sitting without stopping the other sets.
+
 ---
 
 ## R-2639. A candidate accepted in review between export set's gate and its continue joins only on the next run
