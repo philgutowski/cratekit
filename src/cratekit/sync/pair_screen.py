@@ -42,6 +42,7 @@ from cratekit.sync.pair_model import (
     Named,
     PairPlan,
     Place,
+    Relinked,
     Target,
     _scope_account,
     generated_tops,
@@ -721,6 +722,18 @@ CALLS_FACT = "calls to continue"
 #: U1112. The screen's headings for each row kept where the account no longer
 #: lists its track: a release the service swapped in, and a track it withdrew.
 RELINKED_FACT = "kept, relinked to a new release"
+
+
+def _relink_said(kept: Relinked) -> str:
+    """One kept row's releases as the gate says them (U1112, R-2648).
+
+    A row kept beside another's relink is not linked to the new release, so
+    it is said as folded into it and kept, never as relinked.
+    """
+    was = ", ".join(kept.was)
+    if kept.kept_off:
+        return f"{was} folded into {kept.named.remote_id} with another row, kept"
+    return f"{was} to {kept.named.remote_id}"
 WITHDRAWN_FACT = "kept, withdrawn by the service"
 
 #: The item actions that write a side or queue a track, and the item sides
@@ -957,8 +970,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
         shown["not made in rekordbox"] = f"{len(planned.listed_back)} account playlist(s)"
     # U1112. WHY A REMOVAL WAS NOT PLANNED, each row under its own heading.
     relinked = [
-        f"{one.name!r}: {kept.named.artist} - {kept.named.title}, "
-        f"{', '.join(kept.was)} to {kept.named.remote_id}"
+        f"{one.name!r}: {kept.named.artist} - {kept.named.title}, {_relink_said(kept)}"
         for one in planned.pairs
         for kept in one.relinked
     ]
@@ -1072,10 +1084,10 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                 "message": (
                     f"{len(relinked)} account track(s) were put in place of another release "
                     f"of the same recording, which no person does, so each row stays in "
-                    f"rekordbox and is relinked to the new release: "
+                    f"rekordbox and is relinked to the new release, or kept where that "
+                    f"release took the place of another row too: "
                     + "; ".join(
-                        f"{kept.named.artist} - {kept.named.title} "
-                        f"({', '.join(kept.was)} to {kept.named.remote_id})"
+                        f"{kept.named.artist} - {kept.named.title} ({_relink_said(kept)})"
                         for kept in relinked
                     )
                 ),

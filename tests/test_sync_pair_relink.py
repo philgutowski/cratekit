@@ -343,7 +343,8 @@ def test_one_release_in_place_of_two_rows_of_one_recording_keeps_both(world, cfg
         ("7", "t2r", ["t7"]),
     ]
     said = _said(envelope, RELINKED)
-    assert "t2 to t2r" in said and "t7 to t2r" in said
+    assert "t2 to t2r" in said and "t7 folded into t2r with another row, kept" in said
+    assert "t7 to t2r" not in said, "a row with no link to the new release was said relinked"
     held = pairs.PairStore(cfg).get(made)
     assert held.links["t2r"] == "2"
     assert held.kept_off == ("t7",)
