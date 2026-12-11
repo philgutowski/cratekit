@@ -34,6 +34,13 @@ then recorded in the ledger under it. One Cratekit cannot show it made, or
 whose twin cannot be told, is listed with why and left; one read again under
 another title at the apply is left for the next run.
 
+THE ACCOUNT'S EXPORTS FOLDER (U1110). A set's old form name there is an
+export's copy of the set: renamed by identifier to its twin's new name when
+the export ledger records it from one of its set's playlists in the landing
+folders, or with no record when its twin in rekordbox carries the name, its
+export record moved to the library path's new name first, never recorded as
+the set and moving no job; with neither proof it is listed ``elsewhere``.
+
 The rekordbox half renames by playlist id in one guarded commit, confined from
 SQL to the names it planned. A rename changes a row that existed, so the
 rehearsal rule always requires a rehearsal of it (U1092).
@@ -123,6 +130,13 @@ class AccountItem:
     title: str = ""
     year: str = ""
     recorded: bool = True
+    #: U1110. In the account's Exports folder: an export's copy of the set,
+    #: renamed by identifier, never recorded as the set and moving no job.
+    exported: bool = False
+    #: U1110. The export ledger's key for it, its library playlist's path,
+    #: and the same path under the new name it moves to; empty for none.
+    export_key: str = ""
+    export_to: str = ""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -283,8 +297,8 @@ def _children(db: Any) -> dict[str, list[Any]]:
     return children
 
 
-def _path(rows: Mapping[str, Any], row: Any) -> str:
-    """Where a playlist outside the landing folders is, by its folders' names, root first."""
+def _folders(rows: Mapping[str, Any], row: Any) -> list[str]:
+    """The names of the folders a playlist is in, root first, the playlist root left out."""
     names: list[str] = []
     seen: set[str] = set()
     parent = str(getattr(row, "ParentID", "") or "")
@@ -292,7 +306,29 @@ def _path(rows: Mapping[str, Any], row: Any) -> str:
         seen.add(parent)
         names.append(str(getattr(rows[parent], "Name", "") or ""))
         parent = str(getattr(rows[parent], "ParentID", "") or "")
-    return " / ".join(reversed(names)) or "the playlist root"
+    return list(reversed(names))
+
+
+def _path(rows: Mapping[str, Any], row: Any) -> str:
+    """Where a playlist outside the landing folders is, by its folders' names, root first."""
+    return " / ".join(_folders(rows, row)) or "the playlist root"
+
+
+def _landing_paths(db: Any, root_id: str, inspiration_id: str) -> frozenset[str]:
+    """Every plain playlist under INBOX or directly in INSPIRATION, as an export's key spells it (U1110).
+
+    The folders' names and its own, ``/`` joined with the playlist root left
+    out, as ``export playlist`` records the library playlist it wrote.
+    """
+    children = _children(db)
+    rows = {str(row.ID): row for kids in children.values() for row in kids}
+    under_inbox = {str(row.ID) for row in native.inbox_nodes(db, root_id)}
+    return frozenset(
+        "/".join([*_folders(rows, row), str(getattr(row, "Name", "") or "")])
+        for key, row in rows.items()
+        if rb_writer.is_plain_playlist(row)
+        and (key in under_inbox or (inspiration_id and str(getattr(row, "ParentID", "") or "") == inspiration_id))
+    )
 
 
 def _inspiration_id(db: Any, declared: taxonomy.Taxonomy) -> str:
@@ -575,6 +611,8 @@ class _Listed:
     #: The year of the set folder it is in, empty outside one.
     year: str
     sets: bool
+    #: In the account's Exports folder (U1110), and not a set folder.
+    exports: bool = False
 
 
 def _set_folder_years(cfg: config.Config) -> dict[str, str]:
@@ -600,15 +638,19 @@ def _account_listed(cfg: config.Config, remote: Any) -> tuple[list[_Listed], lis
     """Every playlist in a root folder of the account, and each folder that could not be listed.
 
     READ ONLY. A SET FOLDER is ``Downloaded Sets <year>`` or one the ledger
-    records for a year's sets; the rest are read so a set filed elsewhere is
-    listed rather than passed over.
+    records for a year's sets; the EXPORTS FOLDER is the one ``export playlist``
+    files into, as :func:`kinds.decide` finds it (U1110); the rest are read so
+    a set filed elsewhere is listed rather than passed over.
     """
     from cratekit.core.cause import CratekitError
+    from cratekit.modules.outbound import kinds
 
     recorded = _set_folder_years(cfg)
+    folders = remote.folders()
+    exports = kinds.decide(cfg, kinds.EXPORTS, folders).folder_id
     listed: list[_Listed] = []
     unread: list[AccountItem] = []
-    for folder_id, folder in sorted(remote.folders().items(), key=lambda one: (one[1], one[0])):
+    for folder_id, folder in sorted(folders.items(), key=lambda one: (one[1], one[0])):
         year = recorded.get(folder_id) or _set_year(folder)
         try:
             playlists = remote.folder_playlists(folder_id)
@@ -623,7 +665,10 @@ def _account_listed(cfg: config.Config, remote: Any) -> tuple[list[_Listed], lis
             )
             continue
         for remote_id, title in sorted(playlists.items(), key=lambda one: (one[1], one[0])):
-            listed.append(_Listed(str(remote_id), str(title or ""), folder_id, folder, year, bool(year)))
+            listed.append(_Listed(
+                str(remote_id), str(title or ""), folder_id, folder, year, bool(year),
+                not year and folder_id == exports,
+            ))
     return listed, unread
 
 
@@ -650,6 +695,7 @@ def _left(one: _Listed, key: str, action: str, why: str) -> AccountItem:
     return AccountItem(
         one.remote_id, key, "", action, why,
         folder=one.folder, folder_id=one.folder_id, title=one.title, year=one.year, recorded=False,
+        exported=one.exports,
     )
 
 
@@ -681,13 +727,18 @@ def _account_target(
     held: Mapping[str, set[str]],
     seen: Readers,
     others: set[str],
+    *,
+    exports: bool = False,
 ) -> tuple[str, int, str]:
     """``(new title, its number, "")``, or ``("", 0, why)`` when it cannot be renamed to match.
 
     ``others`` are the titles the set folders hold for other playlists and
     this run's other account renames: a twin's name one of them holds is left,
     and a name with no twin is numbered past them. A name with no twin needs
-    nothing else, since any number a reader holds is a twin.
+    nothing else, since any number a reader holds is a twin. An export's copy
+    (``exports``, U1110) reads ``others`` in the Exports folder alone and is
+    never the set's ledger record, so a set copy recorded under its new name
+    does not hold it.
     """
     base = old.base
     if twin is not None:
@@ -713,7 +764,7 @@ def _account_target(
         if not numbers:
             return _spelled(batch_name.numbered(base, count)), count, ""
         to = _spelled(batch_name.numbered(base, count))
-    recorded = seen.ledger_sets.get(to)
+    recorded = None if exports else seen.ledger_sets.get(to)
     if recorded is not None:
         return "", 0, (
             f"the ledger records another account playlist, {recorded.remote_id}, under "
@@ -721,8 +772,9 @@ def _account_target(
         )
     if to in others:
         return "", 0, (
-            f"its new name {to!r} is already taken by another playlist in the set folders on "
-            f"the account or by another rename, so it is left for a person"
+            f"its new name {to!r} is already taken by another playlist in the "
+            f"{'Exports folder' if exports else 'set folders'} on the account or by another "
+            f"rename, so it is left for a person"
         )
     return to, count, ""
 
@@ -735,6 +787,8 @@ def _account_items(
     seen: Readers,
     renamed: Iterable[str],
     refrozen: Iterable[str],
+    left: frozenset[str] = frozenset(),
+    landing: frozenset[str] = frozenset(),
 ) -> tuple[list[AccountItem], list[Refreeze]]:
     """Each account set playlist the ledger does not record, decided, and the jobs it moves (U1105).
 
@@ -744,11 +798,16 @@ def _account_items(
     title the set folders hold. Every other is listed with why and left. A
     succeeded job frozen on its old name that nothing in rekordbox carries
     moves with it, unless the rekordbox half already moves it (``refrozen``).
+    One in the Exports folder is an export's copy, decided by
+    :func:`_export_item` (U1110); ``left`` are the set names a playlist in
+    rekordbox outside the landing folders still carries, ``landing`` the
+    library paths of the playlists in the landing folders.
     """
+    from cratekit.modules.outbound import ledger
     from cratekit.sync.playlists import is_swept_name, untaken_name
 
     recorded = {one.remote_id for one in seen.ledger_sets.values()}
-    keys: dict[str, int] = {}
+    keys: dict[tuple[bool, str], int] = {}
     reads: list[tuple[_Listed, batch_name.OldName]] = []
     items: list[AccountItem] = []
     for one in listed:
@@ -767,21 +826,33 @@ def _account_items(
                     "not Cratekit's to rename; rename it by hand"
                 )))
             continue
-        if not one.sets:
+        if not one.sets and not one.exports:
             items.append(_left(one, _spelled(one.title), ELSEWHERE, (
-                "outside the account's set folders, so Cratekit cannot show it made it"
+                "outside the account's set folders and its Exports folder, so Cratekit cannot "
+                "show it made it"
             )))
             continue
-        keys[_spelled(one.title)] = keys.get(_spelled(one.title), 0) + 1
+        scope = (one.exports, _spelled(one.title))
+        keys[scope] = keys.get(scope, 0) + 1
         reads.append((one, old))
     titles = {_spelled(one.title) for one in listed if one.sets}
+    shelf = {_spelled(one.title) for one in listed if one.exports}
+    exported = ledger.exported_keys(cfg)
     taken = set(renamed)
     moved = set(refrozen)
     refreezes: list[Refreeze] = []
     for one, old in reads:
         key = _spelled(one.title)
+        if one.exports:
+            # AN EXPORT'S COPY: its own scope, no record as the set, no job.
+            items.append(_export_item(
+                cfg, one, old, twins.get(key), held, seen,
+                exported.get(one.remote_id, ()), keys[(True, key)] > 1,
+                shelf - {key}, key in left, landing,
+            ))
+            continue
         why = _unprovable(cfg, one, key, seen)
-        if not why and keys[key] > 1:
+        if not why and keys[(False, key)] > 1:
             why = (
                 "two account playlists in the set folders carry this name, so which is the "
                 "set's cannot be told; rename one by hand"
@@ -815,6 +886,111 @@ def _account_items(
             recorded=False,
         ))
     return items, refreezes
+
+
+def _export_item(
+    cfg: config.Config,
+    one: _Listed,
+    old: batch_name.OldName,
+    twin: _Twin | None,
+    held: Mapping[str, set[str]],
+    seen: Readers,
+    records: Sequence[str],
+    twice: bool,
+    others: set[str],
+    stays: bool,
+    landing: frozenset[str],
+) -> AccountItem:
+    """A set's old form name in the account's Exports folder, decided (U1110).
+
+    AN EXPORT'S COPY, NOT THE SET'S OWN PLAYLIST. Cratekit shows it made it by
+    its set's twin in rekordbox, renamed this run or an earlier one, or by the
+    export ledger's record of its identifier (``records``, the library paths
+    it is recorded under); with neither it is listed ``elsewhere``. It takes
+    the twin's name, number and all, or the same rule's name numbered past
+    ``others``, the Exports folder's titles. It is renamed by identifier and
+    its export record, a library path ending in its title, moves to the same
+    path under the new name; a record already under the new name, as a rerun
+    or an export since the rekordbox rename leaves it, stays. It is never
+    recorded as the set and never moves a job.
+
+    WHICH PLAYLIST IT WAS EXPORTED FROM DECIDES, NOT ITS NAME. One the export
+    ledger records is its set's copy only when the record's library path,
+    under its old name or its new one, is a playlist in the landing folders
+    (``landing``), since a copy exported from a playlist a person keeps
+    elsewhere, or deleted since, is not its set's (round two). One with no
+    record is told by name alone, so it is held while a playlist in rekordbox
+    outside the landing folders still carries its old name (``stays``,
+    round one).
+    """
+    from cratekit.export import set_rename
+    from cratekit.modules.outbound import ledger
+
+    key = _spelled(one.title)
+    if twin is None and not records and not _numbers(_Group(key, old.base), held, seen):
+        return _left(one, key, ELSEWHERE, (
+            "in the account's Exports folder, but no set in rekordbox, job or ledger "
+            "carries its new name and the export ledger does not record it, so Cratekit "
+            "cannot show it made it"
+        ))
+    why = ""
+    if not records and ledger.product_made(cfg, one.remote_id):
+        why = "the ledger records it as another kind of playlist, so it is not a set's to rename"
+    elif set_rename.standing_mark(cfg, one.remote_id) is not None:
+        why = (
+            "it still carries an archive pass's mark, which crate sync unmark expects to "
+            "find under this title"
+        )
+    elif stays and not records:
+        why = (
+            "a playlist in rekordbox outside the folders Cratekit lands into still carries "
+            "this name, so which playlist it was exported from cannot be told"
+        )
+    elif twice:
+        why = (
+            "two playlists in the account's Exports folder carry this name, so which "
+            "follows the set cannot be told; rename one by hand"
+        )
+    elif len(records) > 1:
+        why = (
+            f"the export ledger records it under {len(records)} library playlists "
+            f"({', '.join(records)}), so which record moves with it cannot be told"
+        )
+    to = ""
+    if not why:
+        to, _count, why = _account_target(one, old, twin, held, seen, others, exports=True)
+    export_to = ""
+    if not why and records:
+        head, sep, last = records[0].rpartition("/")
+        # A RECORD ALREADY UNDER THE NEW NAME STAYS where it is.
+        export_to = records[0] if last == to else f"{head}{sep}{to}"
+        holder = ledger.playlist_remote_id(cfg, export_to)
+        if last not in (one.title, to):
+            why = (
+                f"the export ledger records it from the library playlist {records[0]!r}, "
+                f"whose name is neither its title nor its new name, so its record cannot "
+                f"move with it"
+            )
+        elif records[0] not in landing and export_to not in landing:
+            why = (
+                f"the export ledger records it from the library playlist {records[0]!r}, "
+                f"which is not one of its set's playlists in the folders Cratekit lands "
+                f"into, so it is not its set's copy to rename"
+            )
+        elif holder and holder != one.remote_id:
+            why = (
+                f"the export ledger already records {export_to!r} as another account "
+                f"playlist, {holder}, so its record cannot move there"
+            )
+    if why:
+        return _left(one, key, REFERENCED, why)
+    return dataclasses.replace(
+        _left(one, key, RENAME, (
+            "a set's copy an export filed in the account's Exports folder, renamed to "
+            "match its set's name in rekordbox"
+        )),
+        to=to, export_key=records[0] if records else "", export_to=export_to,
+    )
 
 
 def plan(
@@ -854,6 +1030,8 @@ def plan(
             cfg, listed, twins, held, seen,
             [one.to for one in accounted if one.action == RENAME],
             [one.key for one in refreezes],
+            frozenset(_spelled(one.name) for one in elsewhere if one.kind == batch_name.OLD_SET),
+            _landing_paths(db, root_id, _inspiration_id(db, declared)),
         )
         accounted = [*accounted, *found_items, *unread]
     # ONE NAME PER PLAYLIST UNDER INBOX, whichever form it came from: the
@@ -1082,13 +1260,15 @@ def apply_rest(cfg: config.Config, remote: Any, planned: Plan, done: AccountDone
     its turn, its jobs after it, even when it is left stale (U1105). For each one retitled: the title,
     the write a person sees, then the ledger record, then its jobs, so a rerun
     after a failure finds the playlist under the name its record still has.
+    An export's copy in the Exports folder moves its export record before its
+    title and no job (U1110, :func:`_export_retitled`).
     """
     from cratekit.modules.outbound import ledger
 
     # EVERY SET WHOSE ACCOUNT PLAYLIST IS RETITLED moves its jobs after the
     # title, a found one's too (U1105 round two): a job moved first, its title
     # then refused, would read to the rerun as another holder of the new name.
-    retitled = {one.key: one for one in planned.account_renames}
+    retitled = {one.key: one for one in planned.account_renames if not one.exported}
     by_set: dict[str, list[Refreeze]] = {}
     for one in planned.refreezes:
         by_set.setdefault(one.key, []).append(one)
@@ -1102,6 +1282,10 @@ def apply_rest(cfg: config.Config, remote: Any, planned: Plan, done: AccountDone
         for one in planned.account_refreezes:
             moved.setdefault(one.key, []).append(one)
         for item in planned.account_renames:
+            if item.exported:
+                # An export's copy moves no job: its set's moved with the others.
+                _export_retitled(cfg, remote, item, done)
+                continue
             if not item.recorded:
                 if _found_retitled(cfg, remote, item, done):
                     _refrozen_now(store, moved.get(item.key, ()), done)
@@ -1140,6 +1324,33 @@ def _found_retitled(cfg: config.Config, remote: Any, item: AccountItem, done: Ac
     if ledger.rename_set_playlist(cfg, item.key, item.to, item.remote_id):
         done.rekeyed.append(item.remote_id)
     return True
+
+
+def _export_retitled(cfg: config.Config, remote: Any, item: AccountItem, done: AccountDone) -> None:
+    """One export's copy in the Exports folder: read again, retitled, its export record moved (U1110).
+
+    READ AGAIN FIRST, as a found set is: a title or folder not the planned one,
+    an export record that is not the planned one, or a new path the export
+    ledger now records for another playlist leaves it for the next run, named.
+    Then THE RECORD FIRST, then the title by identifier: a retitle refused
+    after the record moved leaves a record under the new name, which the
+    next run reads as already moved and finishes with the title alone.
+    """
+    from cratekit.modules.outbound import ledger
+
+    now = remote.folder_playlists(item.folder_id).get(item.remote_id)
+    records = ledger.exported_keys(cfg).get(item.remote_id, ())
+    holder = ledger.playlist_remote_id(cfg, item.export_to) if item.export_to else None
+    planned = (item.export_key,) if item.export_key else ()
+    if now != item.title or records != planned or holder not in (None, item.remote_id):
+        done.stale.append(item)
+        return
+    if item.export_key != item.export_to and ledger.rename_exported_playlist(
+        cfg, item.export_key, item.export_to, item.remote_id
+    ):
+        done.rekeyed.append(item.remote_id)
+    remote.rename_playlist(item.remote_id, item.to)
+    done.renamed.append(item.remote_id)
 
 
 __all__ = [

@@ -1,0 +1,235 @@
+name = "u1110"
+pass_kind = "light"
+
+[[rows]]
+id = "B1_exports_folder"
+description = "_account_listed: find no Exports folder, so every copy there is read as outside the set folders"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    exports = kinds.decide(cfg, kinds.EXPORTS, folders).folder_id'''
+new = '''    exports = ""'''
+
+[[rows]]
+id = "B2_set_folder_first"
+description = "_account_listed: read an Exports titled folder the ledger records for sets as Exports too"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''                not year and folder_id == exports,'''
+new = '''                folder_id == exports,'''
+
+[[rows]]
+id = "B3_exports_read"
+description = "_account_items: list every Exports copy elsewhere, as before U1110"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if not one.sets and not one.exports:'''
+new = '''        if not one.sets:'''
+
+[[rows]]
+id = "B4_scope_split"
+description = "_account_items: count a set folder copy and an Exports copy of one name together, so both are held"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        scope = (one.exports, _spelled(one.title))'''
+new = '''        scope = (False, _spelled(one.title))'''
+
+[[rows]]
+id = "B5_shelf"
+description = "_account_items: read no Exports title as taken, so a copy takes a name another playlist there holds"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    shelf = {_spelled(one.title) for one in listed if one.exports}'''
+new = '''    shelf: set[str] = set()'''
+
+[[rows]]
+id = "B6_left_names"
+description = "plan: pass no set name rekordbox leaves elsewhere, so a copy exported from it is renamed (round one)"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''            frozenset(_spelled(one.name) for one in elsewhere if one.kind == batch_name.OLD_SET),'''
+new = '''            frozenset(),'''
+
+[[rows]]
+id = "B7_proof_record"
+description = "_export_item: read the export ledger's record as no proof, so a copy with no twin is left elsewhere"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if twin is None and not records and not _numbers(_Group(key, old.base), held, seen):'''
+new = '''    if twin is None and not _numbers(_Group(key, old.base), held, seen):'''
+
+[[rows]]
+id = "B8_proof_numbers"
+description = "_export_item: read a twin renamed earlier as no proof, so an unrecorded copy is left elsewhere"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if twin is None and not records and not _numbers(_Group(key, old.base), held, seen):'''
+new = '''    if twin is None and not records:'''
+
+[[rows]]
+id = "B9_proof_any"
+description = "_export_item: rename a copy nothing shows Cratekit made"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if twin is None and not records and not _numbers(_Group(key, old.base), held, seen):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "B10_other_kind"
+description = "_export_item: rename an unrecorded copy the ledger records as another kind"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if not records and ledger.product_made(cfg, one.remote_id):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "B11_mark"
+description = "_export_item: rename a copy still carrying an archive pass's mark"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    elif set_rename.standing_mark(cfg, one.remote_id) is not None:'''
+new = '''    elif False:'''
+
+[[rows]]
+id = "B12_stays"
+description = "_export_item: rename a copy whose name a playlist rekordbox leaves elsewhere still carries (round one)"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    elif stays:'''
+new = '''    elif False:'''
+
+[[rows]]
+id = "B13_twice"
+description = "_export_item: rename two Exports copies of one name"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    elif twice:'''
+new = '''    elif False:'''
+
+[[rows]]
+id = "B14_many_records"
+description = "_export_item: move the first of two export records and leave the other"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    elif len(records) > 1:'''
+new = '''    elif len(records) > 2:'''
+
+[[rows]]
+id = "B15_exports_target"
+description = "_export_item: read the set's ledger record under the new name as holding it, so the copy is held"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        to, _count, why = _account_target(one, old, twin, held, seen, others, exports=True)'''
+new = '''        to, _count, why = _account_target(one, old, twin, held, seen, others, exports=False)'''
+
+[[rows]]
+id = "B16_record_already_new"
+description = "_export_item: move a record already under the new name, so the copy is held (round one)"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        export_to = records[0] if last == to else f"{head}{sep}{to}"'''
+new = '''        export_to = f"{head}{sep}{to}"'''
+
+[[rows]]
+id = "B17_path_name"
+description = "_export_item: move a record whose path names neither its title nor its new name"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if last not in (one.title, to):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "B18_holder"
+description = "_export_item: plan a record move onto a path the ledger records for another playlist"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        elif holder and holder != one.remote_id:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "B19_retitled_jobs"
+description = "apply_rest: defer a set's jobs behind its Exports copy, which moves none, so they are never refrozen"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    retitled = {one.key: one for one in planned.account_renames if not one.exported}'''
+new = '''    retitled = {one.key: one for one in planned.account_renames}'''
+
+[[rows]]
+id = "B20_export_branch"
+description = "apply_rest: apply an Exports copy as a found set, recording it as the set"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''            if item.exported:
+                # An export's copy moves no job: its set's moved with the others.'''
+new = '''            if False:
+                # An export's copy moves no job: its set's moved with the others.'''
+
+[[rows]]
+id = "B21_stale_title"
+description = "_export_retitled: retitle a copy whose title or folder changed since the plan"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if now != item.title or records != planned or holder not in (None, item.remote_id):'''
+new = '''    if records != planned or holder not in (None, item.remote_id):'''
+
+[[rows]]
+id = "B22_stale_record"
+description = "_export_retitled: retitle a copy whose export records changed since the plan"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if now != item.title or records != planned or holder not in (None, item.remote_id):'''
+new = '''    if now != item.title or holder not in (None, item.remote_id):'''
+
+[[rows]]
+id = "B23_record_moved"
+description = "_export_retitled: retitle without moving the export record"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if item.export_key != item.export_to and ledger.rename_exported_playlist('''
+new = '''    if False and ledger.rename_exported_playlist('''
+
+[[rows]]
+id = "B24_writer_holder"
+description = "rename_exported_playlist: move a record onto a path held for another playlist"
+file = "src/cratekit/modules/outbound/ledger_reserve.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if holder:
+            raise _refused(
+                cfg,
+                f"it already records the exported playlist {holder} under {new!r}, so "'''
+new = '''        if False:
+            raise _refused(
+                cfg,
+                f"it already records the exported playlist {holder} under {new!r}, so "'''
+
+[[rows]]
+id = "B25_writer_identifier"
+description = "rename_exported_playlist: move a record that does not hold the renamed playlist"
+file = "src/cratekit/modules/outbound/ledger_reserve.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''        if was != remote_id:'''
+new = '''        if False:'''
