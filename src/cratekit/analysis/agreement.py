@@ -121,8 +121,6 @@ def key_relation(head: str | None, reference: str | None) -> str:
     (number, letter), (other_number, other_letter) = one, other
     if letter == other_letter and (number - other_number) % 12 in (1, 11):
         return KEY_ONE_STEP
-    if number == other_number:
-        return KEY_ONE_STEP
     return KEY_FAR
 
 
