@@ -25,6 +25,7 @@ from cratekit.acquire import match, match_cli
 from cratekit.cli.output import Envelope
 from cratekit.core.cause import CratekitError, Outcome, Scope, refuse
 from cratekit.core.exit_codes import Remedy
+from cratekit.export import set_frozen
 from cratekit.export.cli import UNMATCHED_WARNING
 from cratekit.export.set_archive import (  # noqa: F401 - the verbs' public names
     NOTHING_BUILT_SAID,
@@ -268,6 +269,8 @@ class SetPlanned:
     payload: dict[str, Any]
     planned: sets.SetPlan
     remote: Any
+    #: The rows the plan was decided from, frozen on the run at the gate (R-2634).
+    held: set_frozen.Held | None = None
 
     @property
     def shown(self) -> dict[str, Any]:
@@ -279,19 +282,44 @@ class SetPlanned:
 
 
 def plan_from_wanted(
-    cfg, name: str, wanted: Sequence[match.Wanted], *, year: str | None = None
+    cfg,
+    name: str,
+    wanted: Sequence[match.Wanted],
+    *,
+    year: str | None = None,
+    frozen: set_frozen.Frozen | None = None,
 ) -> SetPlanned:
     """Plan the account playlist for a set's rows under ``name``, its playlist name already.
 
     An all unmatched set still returns its plan, writing nothing, so the caller can say why.
+    ROWS FROZEN AT THE GATE ARE NOT MATCHED AGAIN (R-2634): with ``frozen`` holding
+    rows for this name and this very list, no provider is asked anything and only
+    the write set is decided again, against the ledger and the account.
     """
     name = set_name(name)
     if not name:
         raise _unnamed(str(name))
     remote = _Deferred(cfg)
-    rows = match_rows(cfg, wanted, remote)
-    planned = sets.plan_set(cfg, name, rows, remote, year=year or str(datetime.now().year))
-    return SetPlanned(name=name, payload=_set_payload(planned), planned=planned, remote=remote)
+    held = frozen.rows_for(name, wanted) if frozen is not None else None
+    if held is None:
+        rows = match_rows(cfg, wanted, remote)
+        made = year or str(datetime.now().year)
+        held = set_frozen.Held(rows, made, set_frozen.listed(wanted))
+    planned = sets.plan_set(cfg, name, held.rows, remote, year=held.year)
+    payload = _set_payload(planned)
+    return SetPlanned(name=name, payload=payload, planned=planned, remote=remote, held=held)
+
+
+def _frozen_at(ctx) -> set_frozen.Frozen | None:
+    """The rows this run froze at its gate, or None for a first run or an unreadable record."""
+    return set_frozen.thawed(ctx.run.frozen.get(ctx.entry.gates[0].name))
+
+
+def _hold(ctx, frozen, planned: Sequence[SetPlanned], identity, payload, shown) -> None:
+    """Freeze each planned set's rows on the run before its gate is asked (R-2634)."""
+    held = {one.name: one.held for one in planned if one.held is not None}
+    spec = ctx.entry.gates[0]
+    set_frozen.hold(ctx.run, spec.name, frozen, held, identity, payload["digest"], shown)
 
 
 def apply_planned(cfg, built: SetPlanned) -> tuple[dict[str, Any], list[dict[str, str]], bool]:
@@ -337,9 +365,12 @@ def export_set(ctx) -> Envelope:
     name = set_name(given)
     if not name:
         raise _unnamed(str(given))
-    built = plan_from_wanted(cfg, name, wanted)
+    frozen = _frozen_at(ctx)
+    built = plan_from_wanted(cfg, name, wanted, frozen=frozen)
+    shown = built.shown
+    _hold(ctx, frozen, [built], built.planned.identity(), built.payload, shown)
     # THE PLAN ITSELF, so the screen shows every item the digest covers (R-693).
-    option = ctx.gate.require(ctx.entry.gates[0], plan=built.payload, context=built.shown)
+    option = ctx.gate.require(ctx.entry.gates[0], plan=built.payload, context=shown)
     if option != "apply" or not built.writes:
         return _settled(ctx, built.payload, unmatched_warnings(built.planned), False)
     return _settled(ctx, *apply_planned(cfg, built))
@@ -531,9 +562,8 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
     held = set(ledger.set_playlist_names(cfg))
     missing = [name for name, _pid in _inspiration_playlists(cfg) if name not in held]
     if not missing:
-        payload = plan_payload(
-            {"kind": "export-set-backfill", "names": []}, [], {"count": 0, "writes": False}
-        )
+        identity = {"kind": "export-set-backfill", "names": []}
+        payload = plan_payload(identity, [], {"count": 0, "writes": False})
         shown = {
             "inspiration without account playlist": ["none"],
             "already on the account": sorted(held),
@@ -543,11 +573,14 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
                 "there is no INSPIRATION playlist yet"
             ),
         }
+        # Held too, so a stale refusal here names the sets a broken apply left behind.
+        _hold(ctx, _frozen_at(ctx), [], identity, payload, shown)
         ctx.gate.require(ctx.entry.gates[0], plan=payload, context=shown)
         return ctx.envelope(data=payload, outcome=Outcome.NO_OP)
     # Each set planned from its job's reports, so the gate shows the writes.
     planned: list[SetPlanned] = []
     warnings: list[dict[str, str]] = []
+    frozen = _frozen_at(ctx)
     for name in missing:
         job = _job_for_inspiration_name(cfg, name)
         wanted = _wanted_from_job(cfg, job) if job is not None else ()
@@ -561,13 +594,12 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
             said = f"{name}: the set job carries no tracks to match"
             warnings.append(warning("export-set-backfill-no-tracks", said))
         else:
-            planned.append(plan_from_wanted(cfg, name, wanted))
+            planned.append(plan_from_wanted(cfg, name, wanted, frozen=frozen))
     items = [item for one in planned for item in one.payload["items"]]
     writes = any(one.writes for one in planned)
+    identity = {"kind": "export-set-backfill", "sets": [one.planned.identity() for one in planned]}
     payload = plan_payload(
-        {"kind": "export-set-backfill", "sets": [one.planned.identity() for one in planned]},
-        items,
-        {"count": len(items), "sets": len(planned), "writes": writes},
+        identity, items, {"count": len(items), "sets": len(planned), "writes": writes}
     )
     shown = {
         "inspiration without account playlist": [one.name for one in planned],
@@ -578,6 +610,7 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
         shown["nothing to write"] = (
             "every listed set has nothing matched to add, or is already on the account"
         )
+    _hold(ctx, frozen, planned, identity, payload, shown)
     return _gate_then_apply_each(
         ctx, cfg, payload, shown, warnings, planned, apply_planned, _SET_BACKFILL
     )
