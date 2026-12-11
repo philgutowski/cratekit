@@ -2113,7 +2113,9 @@ crate export archive [NAME]                 # file a downloaded set's playlist i
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score; the rest are named on
 the gate. With no tracklist it backfills INSPIRATION playlists that have no
-account playlist; `--rename JOB` renames one to its INSPIRATION name.
+account playlist, and fills one whose recorded playlist a broken apply left
+empty, never making it twice; `--rename JOB` renames one to its INSPIRATION
+name.
 A continued run (`run decide ... apply --continue`) applies the rows its gate
 showed: it searches nothing again, so a search that answers otherwise a minute
 later cannot make the gate stale. It stops only when what is written changed
