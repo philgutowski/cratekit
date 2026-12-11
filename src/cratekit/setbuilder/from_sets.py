@@ -33,6 +33,7 @@ Layer: modules.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -400,8 +401,18 @@ def plan_account(
     cfg: config.Config, anchor: Anchor, neighbours: Sequence[pairings.Neighbour], account
 ) -> Plan:
     """Match the anchor and every neighbour, then decide both playlists and the folder."""
-    from cratekit.modules.outbound import kinds
+    picks, note, flipped = resolved(cfg, anchor, neighbours, account)
+    return plan_picks(cfg, anchor, account, picks, note, turned=flipped)
 
+
+def resolved(
+    cfg: config.Config, anchor: Anchor, neighbours: Sequence[pairings.Neighbour], account
+) -> tuple[list[Pick], str, dict[str, pairings.Neighbour]]:
+    """Every provider search the plan rests on: each pick, the release's note, what turned.
+
+    What the gate freezes on its run (U1111), so a continue writes these answers
+    rather than searching again for answers that may come back otherwise.
+    """
     close, related = pairings.split(neighbours)
     asks = [(anchor.artist, *pairings.split_version(anchor.title))]
     listed = [*close, *related]
@@ -424,7 +435,6 @@ def plan_account(
         for shown, place, row, version in zip(displays, places, rows, versions, strict=True)
     ]
     mates, note = release_mates(cfg, anchor, rows[0].remote_id)
-    close_ids = [p.remote_id for p in picks if p.playlist == pairings.CLOSE and p.remote_id]
     for position, one in enumerate(mates, start=1):
         try:
             listed = match.read_row(one, origin=match.TIDAL, position=position)
@@ -433,6 +443,22 @@ def plan_account(
             # Named by its identifier: the release lists it, whatever it is called.
             shown = f"release track {one.id}"
         picks.append(Pick(shown, pairings.RELATED, str(one.id), "release"))
+    return picks, note, flipped
+
+
+def plan_picks(
+    cfg: config.Config, anchor: Anchor, account, picks: Sequence[Pick], note: str = "",
+    *, turned: Mapping[str, pairings.Neighbour] | None = None,
+) -> Plan:
+    """Both playlists and the folder decided from the picks against the record and account.
+
+    No provider search: only the reads a write needs, the account's folders and
+    a reused playlist's tracks, so a frozen plan is decided again as cheaply.
+    """
+    from cratekit.modules.outbound import kinds
+
+    picks = list(picks)
+    close_ids = [p.remote_id for p in picks if p.playlist == pairings.CLOSE and p.remote_id]
     related_ids = [
         p.remote_id for p in picks
         if p.playlist == pairings.RELATED and p.remote_id
@@ -456,7 +482,7 @@ def plan_account(
         cfg, account, anchor, pairings.RELATED, anchor.name + RELATED_SUFFIX, related_ids,
         elsewhere=_recorded(cfg, anchor, pairings.CLOSE) | frozenset(close_plan.wanted),
     )
-    plan = Plan(anchor, picks, close_plan, related_plan, folder, note, turned=flipped)
+    plan = Plan(anchor, picks, close_plan, related_plan, folder, note, turned=dict(turned or {}))
     plan.warnings += _taken_warnings(cfg, plan)
     return plan
 
@@ -550,8 +576,7 @@ def payload(
     items = [
         {
             "track": n.display, "version": n.version, "sets": n.sets, "nearest": n.nearest,
-            "playlist": plan.placed(by_display[n.display].remote_id) or NOWHERE
-            if n.display in by_display else NOWHERE,
+            "playlist": NOWHERE,
             "library": states.get(n.key, MISSING),
             "sources": [
                 {"source": s, "identified_by": tracklists.IDENTIFIED_BY[s]} for s in n.sources
@@ -562,8 +587,7 @@ def payload(
         }
         for n in neighbours
     ]
-    return {
-        "digest": digest_of(plan.identity()),
+    return restated({
         "items": items,
         "totals": {
             "count": len(items),
@@ -571,17 +595,32 @@ def payload(
             "anchor": {"track": anchor.display, "owned": anchor.owned},
             "sources": [one.said() for one in answers],
             "sets": [_set_said(one) for one in found],
-            "playlists": {
-                "folder": pairing_record.FOLDER,
-                pairings.CLOSE: plan.close.said(), pairings.RELATED: plan.related.said(),
-            },
             "release": plan.release_note or "read",
             "left_out": [
                 {"track": p.display, "reason": p.reason} for p in plan.picks if not p.remote_id
             ],
         },
         "chunk": None,
+    }, plan)
+
+
+def restated(data: Mapping[str, Any], plan: Plan) -> dict[str, Any]:
+    """The payload with what the account decides said again from ``plan``: a fresh copy.
+
+    The digest, each item's playlist and both playlists' totals, the parts a
+    frozen report (U1111) has decided again on a continue. The digest is the
+    write set alone, :meth:`Plan.identity`: a left out row's search wording,
+    its hits and pages, never moves it.
+    """
+    data = json.loads(json.dumps(data, default=str))
+    data["digest"] = digest_of(plan.identity())
+    for item in data["items"]:
+        item["playlist"] = plan.placed(item["remote_id"]) or NOWHERE
+    data["totals"]["playlists"] = {
+        "folder": pairing_record.FOLDER,
+        pairings.CLOSE: plan.close.said(), pairings.RELATED: plan.related.said(),
     }
+    return data
 
 
 def shown(data: Mapping[str, Any]) -> dict[str, Any]:
@@ -611,22 +650,110 @@ def shown(data: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None = None) -> Envelope:
-    """The whole run: read, rank, mark, plan, ask, and write what was approved."""
-    answers = tracklists.read_sources(
-        anchor.artist, anchor.title, get or page_getter(cfg), readers(anchor)
-    )
-    found = found_or_refuse(anchor, answers)
-    neighbours, states = marked(cfg, pairings.ranked(found))
-    from cratekit.modules.outbound import account as account_module
+# ── the plan the gate froze ─────────────────────────────────────────────────
 
-    account = account_module.resolve(cfg)
-    plan = plan_account(cfg, anchor, neighbours, account)
-    for key, other in plan.turned.items():
-        states[other.key] = states.get(key, MISSING)
-    neighbours = tuple(plan.turned.get(n.key, n) for n in neighbours)
-    data = payload(anchor, answers, found, neighbours, states, plan)
-    warnings = [
+#: The shape of what the gate freezes on its run (U1111). A record of another
+#: shape is planned afresh: the answer still binds the digest, so nothing
+#: unseen is written, it only costs the searches again.
+FROZEN_VERSION = 1
+
+#: The screen's line naming what the write set changed since the answer, or
+#: with none yet, since it was last shown.
+CHANGED = "changed since it was shown"
+
+
+@dataclass(frozen=True, slots=True)
+class Frozen:
+    """What a planning run froze at its gate, read back off the run record."""
+
+    picks: tuple[Pick, ...]
+    report: dict[str, Any]
+    warnings: list[dict[str, str]]
+    #: Each write set the gate offered that is still worth naming against, by
+    #: its digest: the one last offered and the one a recorded answer is bound
+    #: to, so a stale screen names what moved since the answer however often
+    #: the run is continued without a new one.
+    writes: dict[str, dict[str, Any]]
+
+
+#: The pick fields frozen, every one a string.
+_PICK_FIELDS = ("display", "playlist", "remote_id", "how", "version", "reason")
+
+#: The report totals :func:`shown` reads, so a report missing one is not thawed.
+_TOTALS_READ = ("anchor", "sources", "sets", "left_out")
+
+
+def freeze(plan: Plan, data: Mapping[str, Any], warnings: Sequence[Mapping[str, str]],
+           writes: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """The run's record of the plan its gate offers, as JSON: the searches' answers and the report."""
+    return json.loads(json.dumps({
+        "version": FROZEN_VERSION,
+        "anchor": plan.anchor.key,
+        "picks": [{name: getattr(p, name) for name in _PICK_FIELDS} for p in plan.picks],
+        "report": {key: value for key, value in data.items() if key != "digest"},
+        "warnings": list(warnings),
+        "writes": dict(writes),
+    }, default=str))
+
+
+def _strings(one: Any, names: Sequence[str]) -> bool:
+    return isinstance(one, dict) and all(isinstance(one.get(name), str) for name in names)
+
+
+def thawed(held: Any, anchor: Anchor) -> Frozen | None:
+    """The frozen plan for ``anchor``, or None for a record this build cannot read as one.
+
+    Every field is checked for the shape :func:`freeze` writes, never coerced,
+    so a damaged record is planned afresh rather than read as a plan.
+    """
+    if not isinstance(held, dict) or held.get("version") != FROZEN_VERSION:
+        return None
+    picks, report = held.get("picks"), held.get("report")
+    warnings, writes = held.get("warnings"), held.get("writes")
+    if not (
+        held.get("anchor") == anchor.key
+        and isinstance(picks, list) and all(_strings(p, _PICK_FIELDS) for p in picks)
+        and isinstance(report, dict) and isinstance(report.get("items"), list)
+        and all(isinstance(i, dict) and isinstance(i.get("remote_id"), str) for i in report["items"])
+        and isinstance(report.get("totals"), dict)
+        and all(name in report["totals"] for name in _TOTALS_READ)
+        and isinstance(warnings, list) and all(_strings(w, ("code", "message")) for w in warnings)
+        and isinstance(writes, dict) and all(isinstance(w, dict) for w in writes.values())
+    ):
+        return None
+    return Frozen(
+        tuple(Pick(**{name: p[name] for name in _PICK_FIELDS}) for p in picks),
+        report, [dict(w) for w in warnings], {str(d): w for d, w in writes.items()},
+    )
+
+
+def differences(before: Mapping[str, Any], after: Mapping[str, Any],
+                picks: Sequence[Pick]) -> list[str]:
+    """Each playlist and track the write set changed, ``before`` the one answered, ``after`` now."""
+    names = {p.remote_id: p.display for p in picks if p.remote_id}
+    said = []
+    for key in ("anchor", "folder"):
+        if before.get(key) != after.get(key):
+            said.append(f"the {key}: was {before.get(key)!r}, now {after.get(key)!r}")
+    for which in (pairings.CLOSE, pairings.RELATED):
+        was, now = before.get(which) or {}, after.get(which) or {}
+        name = now.get("name") or was.get("name") or which
+        for key in ("name", "action", "remote_id"):
+            if was.get(key) != now.get(key):
+                said.append(f"{name}: {key} was {was.get(key)!r}, now {now.get(key)!r}")
+        old, new = list(was.get("add") or ()), list(now.get("add") or ())
+        said += [f"{name}: now adds {names.get(one, one)}" for one in new if one not in old]
+        said += [f"{name}: no longer adds {names.get(one, one)}" for one in old if one not in new]
+        if old != new and sorted(old) == sorted(new):
+            said.append(f"{name}: adds the same tracks in another order")
+    if not said and before != after:
+        said.append("the write set, in a field this build does not name")
+    return said
+
+
+def _read_warnings(anchor: Anchor, answers: Sequence[tracklists.SourceRead]) -> list[dict[str, str]]:
+    """A source unread, or listing no page for the anchor, said beside the sets it gave."""
+    return [
         {"code": "setbuild-source-unread",
          "message": f"{one.source} could not be read ({one.failure}: {one.why}), so its sets "
                     f"are missing from this report"}
@@ -636,8 +763,59 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
          "message": f"{one.source} lists no page for {anchor.display} ({one.why}), so it has "
                     f"no sets in this report"}
         for one in answers if one.failure == tracklists.NOT_LISTED
-    ] + plan.warnings
-    option = ctx.gate.require(ctx.entry.gates[0], plan=data, context=shown(data))
+    ]
+
+
+def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None = None) -> Envelope:
+    """The whole run: read, rank, mark, plan, ask, and write what was approved.
+
+    A CONTINUE APPLIES THE PLAN ITS GATE SHOWED (U1111): the planning run freezes
+    the searches' answers and the report on the run, beside the gate's offer,
+    and a continued run decides only the write set again from them, against the
+    record and the account, reading no set page and searching nothing. The
+    digest is that write set, so it refuses only when what is written changed,
+    and the screen names each playlist and track that did.
+    """
+    from cratekit.modules.outbound import account as account_module
+
+    spec = ctx.entry.gates[0]
+    held = ctx.run.frozen.get(spec.name)
+    frozen = thawed(held, anchor) if held is not None else None
+    if frozen is None:
+        answers = tracklists.read_sources(
+            anchor.artist, anchor.title, get or page_getter(cfg), readers(anchor)
+        )
+        found = found_or_refuse(anchor, answers)
+        neighbours, states = marked(cfg, pairings.ranked(found))
+        account = account_module.resolve(cfg)
+        plan = plan_account(cfg, anchor, neighbours, account)
+        for key, other in plan.turned.items():
+            states[other.key] = states.get(key, MISSING)
+        neighbours = tuple(plan.turned.get(n.key, n) for n in neighbours)
+        data = payload(anchor, answers, found, neighbours, states, plan)
+        read = _read_warnings(anchor, answers)
+    else:
+        account = account_module.resolve(cfg)
+        plan = plan_picks(cfg, anchor, account, frozen.picks)
+        data = restated(frozen.report, plan)
+        read = frozen.warnings
+    warnings = read + plan.warnings
+    context = shown(data)
+    now = plan.identity()
+    # NAMED AGAINST WHAT THE ANSWER BOUND, else what was last offered, so a
+    # second continue with no new answer still names what moved since it.
+    answered = ctx.run.decisions.get(spec.name)
+    bound = answered.digest if answered is not None else None
+    kept = frozen.writes if frozen is not None else {}
+    before = kept.get(bound or "") or kept.get(ctx.run.offers.get(spec.name, ""))
+    if before is not None and before != now:
+        context[CHANGED] = differences(before, now, plan.picks)
+    # Frozen before the gate is asked, so the record the refusal saves holds it
+    # beside the offer, and a stale offer's next answer binds this write set.
+    writes = {d: w for d, w in kept.items() if d == bound}
+    writes[data["digest"]] = now
+    ctx.run.frozen[spec.name] = freeze(plan, data, read, writes)
+    option = ctx.gate.require(spec, plan=data, context=context)
     if option != "apply" or not plan.writes:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     data["totals"]["applied"] = apply(cfg, account, plan)
@@ -645,8 +823,9 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
 
 
 __all__ = [
-    "CREATE", "EXTENDED", "MISSING", "NOWHERE", "OWNED", "RELATED_SUFFIX", "REUSE", "UNSURE", "Anchor",
-    "Pick", "Plan", "Playlist", "apply", "decide", "found_or_refuse", "from_sets", "matched",
-    "marked", "owned_states", "page_getter", "turned", "payload", "plan_account", "readers", "release_mates",
-    "shown", "unowned", "wanted_for",
+    "CHANGED", "CREATE", "EXTENDED", "FROZEN_VERSION", "MISSING", "NOWHERE", "OWNED", "RELATED_SUFFIX",
+    "REUSE", "UNSURE", "Anchor", "Frozen", "Pick", "Plan", "Playlist", "apply", "decide", "differences",
+    "found_or_refuse", "freeze", "from_sets", "matched", "marked", "owned_states", "page_getter",
+    "payload", "plan_account", "plan_picks", "readers", "release_mates", "resolved", "restated",
+    "shown", "thawed", "turned", "unowned", "wanted_for",
 ]

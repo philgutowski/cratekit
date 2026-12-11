@@ -1,0 +1,229 @@
+name = "u1111"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_continue_never_thaws"
+description = "from_sets: never read the frozen plan, so a continue reads every set page and searches again (the sitting's failure)"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    frozen = thawed(held, anchor) if held is not None else None'''
+new = '''    frozen = None'''
+
+[[rows]]
+id = "M2_freeze_not_written"
+description = "from_sets: never freeze the plan on the run, so the next continue plans afresh"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    ctx.run.frozen[spec.name] = freeze(plan, data, read, writes)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M9_read_warnings_dropped"
+description = "from_sets: a continue drops the sources' unread warnings the gate showed"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        read = frozen.warnings'''
+new = '''        read = []'''
+
+[[rows]]
+id = "M10_digest_covers_wording"
+description = "restated: put the left out rows' wording into the digest"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    data["digest"] = digest_of(plan.identity())'''
+new = '''    data["digest"] = digest_of([plan.identity(), data["totals"]["left_out"]])'''
+
+[[rows]]
+id = "M11_placement_not_restated"
+description = "restated: leave each item's playlist as the payload's placeholder"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        item["playlist"] = plan.placed(item["remote_id"]) or NOWHERE'''
+new = '''        item["playlist"] = item["playlist"]'''
+
+[[rows]]
+id = "M12_changed_never_named"
+description = "from_sets: never name what the write set changed on the stale screen"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    if before is not None and before != now:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M13_dropped_track_unnamed"
+description = "differences: leave out a track the write set no longer adds"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        said += [f"{name}: no longer adds {names.get(one, one)}" for one in old if one not in new]'''
+new = '''        said += []'''
+
+[[rows]]
+id = "M14_track_named_by_id"
+description = "differences: name a dropped track by its provider id, not its display"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        said += [f"{name}: no longer adds {names.get(one, one)}" for one in old if one not in new]'''
+new = '''        said += [f"{name}: no longer adds {one}" for one in old if one not in new]'''
+
+[[rows]]
+id = "M15_gained_track_unnamed"
+description = "differences: leave out a track the write set now adds"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        said += [f"{name}: now adds {names.get(one, one)}" for one in new if one not in old]'''
+new = '''        said += []'''
+
+[[rows]]
+id = "M16_action_unnamed"
+description = "differences: leave the playlist's action out of the fields named"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        for key in ("name", "action", "remote_id"):'''
+new = '''        for key in ("name", "remote_id"):'''
+
+[[rows]]
+id = "M17_folder_unnamed"
+description = "differences: leave the folder out of the fields named"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    for key in ("anchor", "folder"):'''
+new = '''    for key in ("anchor",):'''
+
+[[rows]]
+id = "M18_reorder_unnamed"
+description = "differences: say nothing when only the order of the adds changed"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        if old != new and sorted(old) == sorted(new):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M19_fallback_unnamed"
+description = "differences: an unnamed field's change says nothing"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    if not said and before != after:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M20_record_drops_frozen"
+description = "RunState.to_json: never write the frozen plan to the run record"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_run_show_gate.py", "tests/test_gate_siblings.py"]
+old = '''        if self.frozen:
+            record["frozen"] = dict(sorted(self.frozen.items()))'''
+new = '''        if False:
+            record["frozen"] = dict(sorted(self.frozen.items()))'''
+
+[[rows]]
+id = "S1_reuse_adds_only_new"
+description = "decide (existing guard, sample): a reused playlist adds a track it already holds"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        add=tuple(one for one in ids if one not in asked and one not in held),'''
+new = '''        add=tuple(one for one in ids if one not in asked),'''
+
+[[rows]]
+id = "S2_never_both"
+description = "plan_picks (existing guard, sample, moved by this unit): the close playlist ignores what related holds"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''                        elsewhere=on_related)'''
+new = '''                        elsewhere=frozenset())'''
+
+[[rows]]
+id = "S3_no_write_when_nothing_added"
+description = "from_sets (existing guard, sample): apply when the plan adds nothing"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    if option != "apply" or not plan.writes:'''
+new = '''    if option != "apply":'''
+
+[[rows]]
+id = "M3_answered_writes_dropped"
+description = "from_sets: keep only the write set last offered, so a second continue names nothing against the answer"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    writes = {d: w for d, w in kept.items() if d == bound}'''
+new = '''    writes = {}'''
+
+[[rows]]
+id = "M4_version_unchecked"
+description = "thawed: trust a frozen plan of another version"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    if not isinstance(held, dict) or held.get("version") != FROZEN_VERSION:'''
+new = '''    if not isinstance(held, dict):'''
+
+[[rows]]
+id = "M5_anchor_unchecked"
+description = "thawed: apply a frozen plan made for another anchor"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        held.get("anchor") == anchor.key'''
+new = '''        True'''
+
+[[rows]]
+id = "M6_items_shape_unchecked"
+description = "thawed: drop the check that each frozen item carries its remote id as a string"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        and all(isinstance(i, dict) and isinstance(i.get("remote_id"), str) for i in report["items"])'''
+new = '''        and True'''
+
+[[rows]]
+id = "M7_totals_unchecked"
+description = "thawed: drop the check that the report holds every total the screen reads"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        and all(name in report["totals"] for name in _TOTALS_READ)'''
+new = '''        and True'''
+
+[[rows]]
+id = "M8_picks_shape_unchecked"
+description = "thawed: take picks whose fields are not strings"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        and isinstance(picks, list) and all(_strings(p, _PICK_FIELDS) for p in picks)'''
+new = '''        and isinstance(picks, list)'''
+
+[[rows]]
+id = "M21_warnings_shape_unchecked"
+description = "thawed: take warnings that are not code and message mappings"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''        and isinstance(warnings, list) and all(_strings(w, ("code", "message")) for w in warnings)'''
+new = '''        and isinstance(warnings, list)'''
+
+[[rows]]
+id = "M22_named_against_last_offer"
+description = "from_sets: name what moved against the last offer, never the answered one"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''    before = kept.get(bound or "") or kept.get(ctx.run.offers.get(spec.name, ""))'''
+new = '''    before = kept.get(ctx.run.offers.get(spec.name, ""))'''
