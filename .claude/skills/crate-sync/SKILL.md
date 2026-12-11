@@ -235,7 +235,11 @@ Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
 `cause.detail.shown` carries `pairs to sync` (each twin and account
 playlist with its adds, removes, queues and holds), `left out` (a pair the
 account read stale, its paged read lagging a write, is named there and left
-for the next sync, never merged over) and `calls to continue`.
+for the next sync, never merged over) and `calls to continue`, and, when any,
+`kept, relinked to a new release` and `kept, withdrawn by the service`: twin
+rows kept though the Tidal playlist no longer lists their track, since Tidal
+swapped or withdrew it rather than a person taking it off (U1112). Name them
+in the report; they are not removals to chase.
 
 - **`sync.pair.rekordbox` by the rehearsal rule (U1095).** Rehearse the
   plan the gate showed, under its run:
