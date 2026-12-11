@@ -112,11 +112,12 @@ PASS_ROLE = "pass_run"
 OWED_ROLE = "owed_pass_run"
 OWED_KEY = "owed_pass"
 
-#: U1116. The pass's row naming each playlist taken owned whole, its summary
-#: key and its warning, said only when there is one.
+#: U1116. The pass's row naming each playlist taken owned whole and its
+#: summary key, said only when there is one. An info row, never a warning:
+#: nothing is wrong, the sitting's step finishes it, and a menu bar that
+#: reads a quiet night as nothing new keeps doing so.
 OWNED = "owned"
 OWNED_KEY = "owned_whole"
-OWNED_WARNING = "sync-land-owned-whole"
 
 #: How many of the library's recent passes a refused ``--pass-run`` names.
 RECENT_PASSES = 5
@@ -544,15 +545,10 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
         + ", then ".join(row["commands"])
         for row in rows
     )
-    report.note(OWNED, "info", said)
-    report.warnings.append(
-        {
-            "code": OWNED_WARNING,
-            "message": (
-                f"{len(rows)} playlist(s) had every track already owned, so nothing of them "
-                f"lands and each gets its mark and its twin on their own gates: {said}"
-            ),
-        }
+    report.note(
+        OWNED, "info",
+        f"{len(rows)} playlist(s) had every track already owned, so nothing of them lands "
+        f"and each gets its mark and its twin on their own gates: {said}",
     )
 
 
@@ -1579,7 +1575,6 @@ __all__ = [
     "TAIL",
     "LEFTOVERS_WARNING",
     "OWNED_KEY",
-    "OWNED_WARNING",
     "UNRECORDED_WARNING",
     "build",
     "preflight",

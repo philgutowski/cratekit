@@ -1845,8 +1845,8 @@ is refused naming the playlist jobs that run queued.
 
 **A playlist whose every track is already owned** lands nothing, so no
 landing writes its twin and no landed pass marks it (U1116). `crate sync
-land` names each one, of this pass or an earlier one, under the warning
-`sync-land-owned-whole` and `summary.owned_whole`, until its twin is paired,
+land` names each one, of this pass or an earlier one, in its `owned` row
+and `summary.owned_whole`, until its twin is paired,
 with the commands that finish it: `crate sync mark --job JOB_ID` while it is
 unmarked, then `crate sync twins --job JOB_ID`. Each stops at its own gate.
 A playlist one track short is not one of them: the pass downloads and lands

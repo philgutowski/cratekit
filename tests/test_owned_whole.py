@@ -44,8 +44,12 @@ def _owned_pass(cfg, monkeypatch, *, owned=("701", "702")) -> tuple[str, dict]:
     return code, envelope
 
 
-def _warned(envelope: dict, code: str) -> list[str]:
-    return [one["message"] for one in envelope.get("warnings") or () if one["code"] == code]
+def _owed_warned(envelope: dict) -> list[str]:
+    """Any warning naming a playlist owed its twin, which the pass says as info alone."""
+    return [
+        one["message"] for one in envelope.get("warnings") or ()
+        if "already owned" in one["message"]
+    ]
 
 
 def test_a_pass_whose_only_playlist_is_owned_whole_names_its_mark_and_twin(
@@ -70,8 +74,10 @@ def test_a_pass_whose_only_playlist_is_owned_whole_names_its_mark_and_twin(
             ],
         }
     ]
-    (said,) = _warned(envelope, "sync-land-owned-whole")
-    assert f"{INSTRUMENTAL}: every track already owned (2)" in said
+    said = _check(envelope, "owned")
+    assert said["status"] == "info"
+    assert f"{INSTRUMENTAL}: every track already owned (2)" in said["detail"]
+    assert _owed_warned(envelope) == [], "said as a warning"
     assert "nothing is downloaded or landed" in _check(envelope, "missing")["detail"]
     assert ("intake", "land") not in tail.verbs(), "a pass with nothing to land landed"
 
@@ -95,7 +101,7 @@ def test_a_pass_one_owned_track_short_is_left_to_the_landing_and_names_nothing(
     envelope = exited(_owned_pass(cfg, monkeypatch, owned=("701",)), ExitCode.PENDING_HUMAN)
     assert ("intake", "land") in tail.verbs()
     assert "owned_whole" not in _summary(envelope)
-    assert _warned(envelope, "sync-land-owned-whole") == []
+    assert _owed_warned(envelope) == []
     (job,) = _playlist_jobs()
     _bare(monkeypatch)
     refused = exited(_by_job(job.job_id), ExitCode.PRECONDITION)
@@ -106,7 +112,7 @@ def test_a_quiet_pass_with_no_owned_playlist_says_nothing_new(machine, monkeypat
     bind_playlists(monkeypatch)
     envelope = exited(drive(["sync", "land"]))
     assert "owned_whole" not in _summary(envelope)
-    assert _warned(envelope, "sync-land-owned-whole") == []
+    assert _owed_warned(envelope) == []
     assert all(c["key"] != "sync.land.owned" for c in envelope["data"]["checks"])
 
 
@@ -148,4 +154,4 @@ def test_a_pass_names_a_twinned_playlist_no_more(machine, monkeypatch, tail):
     bind_playlists(monkeypatch, (_playlist("pl-z", INSTRUMENTAL), _tracks("701", "702")))
     again = exited(drive(["sync", "land"]))
     assert "owned_whole" not in _summary(again)
-    assert _warned(again, "sync-land-owned-whole") == []
+    assert _owed_warned(again) == []
