@@ -1175,3 +1175,29 @@ the same kill and it is filed as the base's. Ledger only.
 **Measured cost.** Calls only: the pair reads that playlist again on its next run. Driven by the review at function level (two `SyncedReads` interleaved); no scheduler was found running the verbs side by side, so reachability at verb level is unmeasured. The carried field is the playlist the account still lists under the same count and stamp, so its age costs nothing while the mark is honest.
 
 **Closes when:** `flush` merges another verb's fields from the document it reads back, and a carried field keeps its own read time, or the ledger records the cost as accepted.
+
+---
+
+## R-2667. The pass names an owned whole playlist's mark and twin and does not plan them, so the app's Sync and a night never make them
+
+**Found:** at the review of #1511, U1116, 2026-12-11.
+
+**The mechanism.** U1116's brief asks that a pass whose intake job finds every track of a playlist already owned plan that playlist's twin and its mark in the same pass, and that its report say "every track already owned, twin made". The unit took the conservative reading: `crate sync land` names each such playlist in its `owned` row and `summary.owned_whole` with the two commands, `crate sync mark --job` and `crate sync twins --job`, and the crate-sync skill's step 5 runs them on their own gates at an attended sitting, whose closing report says "twin made". `crate sync night` and the menu bar app's Sync run `sync land` and never run either command, so a DJ who syncs only from the app sees the playlist named and never gets its twin or its mark. A playlist `crate intake playlist` took by hand with every track owned is named by no pass, since the pass reads only the jobs the sync source queued; `sync mark --job` and `sync twins --job` both take it when named.
+
+**Measured cost.** Driven in the review: a pass over a playlist owned whole names it and plans no gate; the app's fixture `sync_land_nothing.json` carries the row. Whether Phillip wants the night and the app to open a database gate for these is his call.
+
+**Approach.** Either the pass dispatches `sync mark --job` and `sync twins --job --rehearse --if-required` at its end and leaves their gates waiting, as the pair step (U1089) does for `sync pair`, with the app's approval window offering them; or the twin joins the next landing's commit when there is one. A hand job could be read beside the source's.
+
+**Closes when:** a pass with an owned whole playlist plans its mark and twin at gates the app can answer, or Phillip decides the attended sitting is where they are made.
+
+---
+
+## R-2668. An owned whole job whose reports cannot be read is warned on every pass until the playlist is queued again by hand
+
+**Found:** at round two of the review of #1511, U1116, 2026-12-11.
+
+**The mechanism.** `mark_cli.owned_whole` names a job whose reports cannot be read in `unread`, and `sync land`'s `owned` row warns it. The job succeeded, so `sync all` records the playlist as swept and never queues it again; the warning repeats on every pass until a person queues the playlist by hand with `crate intake playlist` and marks and twins that job, which the refusals of `sync mark --job` and `sync twins --job` now name.
+
+**Measured cost.** Driven by deleting one report file in a scratch copy; no producer of a damaged intake artifacts folder was found, so the reachability is unmeasured. Nothing is written or lost; the warning is true.
+
+**Closes when:** a damaged job can be let go or re-read by a verb, or a producer is shown never to exist. Ledger only.
