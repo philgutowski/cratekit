@@ -1,0 +1,246 @@
+name = "u1109"
+pass_kind = "full"
+
+[[rows]]
+id = "H1_closed_sessions_hold"
+description = "open_session_holds: read the closed sessions as the holders instead of the open ones, so an open session's capture is offered"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        if not record.terminal
+    )'''
+new = '''        if record.terminal
+    )'''
+
+[[rows]]
+id = "H2_capture_never_recorded"
+description = "open_session_holds: read every open session as holding no capture, so its capture is not held by name"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''            recorded=Path(record.snapshot_path) if record.snapshot_path else None,'''
+new = '''            recorded=None,'''
+
+[[rows]]
+id = "H3_placement_wait_unsaid"
+description = "open_session_holds: never read an import proven session as waiting for placement, so the screen drops the cutover wait"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''            awaiting_placement=session.owes_only_deferred_routing(record),'''
+new = '''            awaiting_placement=False,'''
+
+[[rows]]
+id = "H4_unread_dropped"
+description = "open_session_holds: drop the records it could not read, so an unread hold reads as none"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''    return OpenHolds(holds=holds, unread=tuple(unread))'''
+new = '''    return OpenHolds(holds=holds, unread=())'''
+
+[[rows]]
+id = "H5_holding_none_inverted"
+description = "OpenHolds.holding_none: list the sessions holding a capture as holding none"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        return tuple(hold for hold in self.holds if hold.recorded is None)'''
+new = '''        return tuple(hold for hold in self.holds if hold.recorded is not None)'''
+
+[[rows]]
+id = "H6_file_in_capture_frees_it"
+description = "_held_by: a recorded file inside the capture no longer holds it, only the directory itself"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        if named == here or named.parent == here:'''
+new = '''        if named == here:'''
+
+[[rows]]
+id = "H7_directory_frees_it"
+description = "_held_by: the recorded directory itself no longer holds it, only a file in it"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        if named == here or named.parent == here:'''
+new = '''        if named.parent == here:'''
+
+[[rows]]
+id = "H8_held_not_protected"
+description = "retention_plan: a capture an open session holds by name is not protected unless the writer's provider also names it"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''                or bool(held_by)
+'''
+new = ''''''
+
+[[rows]]
+id = "H9_held_back_age"
+description = "retention_plan: move held_back's age bound ten days newer, so a held capture inside thirty days reads as past the rule"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        if entry.held_by and not counted and cutoff is not None and entry.modified < cutoff:'''
+new = '''        if entry.held_by and not counted and cutoff is not None and entry.modified < cutoff + 864000:'''
+
+[[rows]]
+id = "H10_held_back_count"
+description = "retention_plan: count a held capture among the newest five as past the rule"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        if entry.held_by and not counted and cutoff is not None and entry.modified < cutoff:'''
+new = '''        if entry.held_by and cutoff is not None and entry.modified < cutoff:'''
+
+[[rows]]
+id = "P1_unread_backstop"
+description = "prune: drop the engine's refusal of an unread session log when holding open sessions"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        read = open_session_holds(cfg)
+        if read.unread:'''
+new = '''        read = open_session_holds(cfg)
+        if False:'''
+
+[[rows]]
+id = "P2_holds_not_passed"
+description = "prune: read the holds and then plan without them"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        holds = read.holds'''
+new = '''        holds = ()'''
+
+[[rows]]
+id = "P3_hold_flag_ignored"
+description = "prune: ignore hold_open_sessions, so the gated prune refuses every open session as before U1109"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''    if owning is None and hold_open_sessions:'''
+new = '''    if owning is None and False:'''
+
+[[rows]]
+id = "V1_unread_not_refused"
+description = "verb _read_holds: an unread session log no longer refuses, before the question or under the lock"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''    read = restore_retention.open_session_holds(cfg)
+    if read.unread:'''
+new = '''    read = restore_retention.open_session_holds(cfg)
+    if False:'''
+
+[[rows]]
+id = "V2_no_read_under_lock"
+description = "verb: drop the second read of the holds under the lock, so a record made unreadable since the question refuses as internal-error"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        _read_holds(cfg)
+        removed'''
+new = '''        removed'''
+
+[[rows]]
+id = "V3_hold_flag_off"
+description = "verb: delete without hold_open_sessions, so any open session refuses the prune"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''            hold_open_sessions=True,'''
+new = '''            hold_open_sessions=False,'''
+
+[[rows]]
+id = "V4_held_out_of_digest"
+description = "verb _offer: leave the held captures out of the digest, so a new hold on a kept capture is not stale"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''                "held": [[row["capture"], row["sessions"]] for row in held],
+'''
+new = ''''''
+
+[[rows]]
+id = "V5_held_rows_inverted"
+description = "verb _offer: list the captures no open session holds as held"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        if entry.held_by
+'''
+new = '''        if not entry.held_by
+'''
+
+[[rows]]
+id = "V6_holding_none_empty"
+description = "verb _offer: never list an open session holding none"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''    holding_none = [_waiting(hold) for hold in read.holding_none]'''
+new = '''    holding_none = []'''
+
+[[rows]]
+id = "V7_screen_without_holds"
+description = "verb: the gate's screen drops the held captures and the sessions holding none"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''            "totals": offered["totals"],
+            "held": offered["held"],
+            "holding_none": offered["holding_none"],
+        },'''
+new = '''            "totals": offered["totals"],
+        },'''
+
+[[rows]]
+id = "V8_unlisted_named_as_record"
+description = "verb _refuse_unread: an unlisted log is named as a damaged record again"
+file = "src/cratekit/cli/restore_prune.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''    if not session.log_unlisted(unread, cfg):'''
+new = '''    if True:'''
+
+[[rows]]
+id = "D1_doctor_unread_offers_prune"
+description = "doctor: an unread session log no longer stops the line offering the prune"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''    if decided.protection_unread or read.unread:'''
+new = '''    if decided.protection_unread:'''
+
+[[rows]]
+id = "D2_doctor_held_unnamed"
+description = "doctor: the backlog line drops the clause naming the open sessions"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''            f"deletes them at its gate{held}",'''
+new = '''            f"deletes them at its gate",'''
+
+[[rows]]
+id = "D3_doctor_held_only_ok"
+description = "doctor: a backlog held only by open sessions reads OK"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''    if decided.held_back:
+        return Finding('''
+new = '''    if False:
+        return Finding('''
+
+[[rows]]
+id = "E1_automatic_open_refusal"
+description = "prune, existing U1101 guard: the automatic prune no longer refuses while a session is open"
+file = "src/cratekit/core/restore_retention.py"
+surface = "user"
+tests = ["tests/test_snapshot_prune.py", "tests/test_restore.py", "tests/test_doctor.py"]
+old = '''        open_runs = [entry for entry in session.records(cfg) if not entry.terminal]
+        if open_runs:'''
+new = '''        open_runs = [entry for entry in session.records(cfg) if not entry.terminal]
+        if False:'''
