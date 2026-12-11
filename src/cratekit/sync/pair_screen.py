@@ -769,6 +769,8 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if kept.rekordbox is None or rows != tuple(tuple(row) for row in one.rekordbox_before):
         return False
     dated = {one_id: one.account_dates[one_id] for one_id in held if one_id in one.account_dates}
+    if set(kept.kept_off) != set(one.kept_off):
+        return False
     return dict(kept.account_added or {}) == dated
 
 
@@ -965,7 +967,7 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
     withdrawn = [
         f"{one.name!r}: {named.artist} - {named.title} ({named.remote_id}), {named.reason}"
         for one in planned.pairs
-        for named in one.withdrawn
+        for named in one.newly_withdrawn
     ]
     if withdrawn:
         shown[WITHDRAWN_FACT] = withdrawn
@@ -1079,7 +1081,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                 ),
             }
         )
-    withdrawn = [row for one in planned.pairs for row in one.withdrawn]
+    withdrawn = [row for one in planned.pairs for row in one.newly_withdrawn]
     if withdrawn:
         said.append(
             {
@@ -1087,7 +1089,7 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                 "message": (
                     f"{len(withdrawn)} account track(s) are gone from the playlist and "
                     f"were not taken off by a person, so each row stays in rekordbox and "
-                    f"the next sync asks again: {listed(withdrawn)}"
+                    f"the track is never put back on the account: {listed(withdrawn)}"
                 ),
             }
         )

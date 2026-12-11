@@ -27,6 +27,8 @@ PROTOCOL_METHODS = frozenset(
         "unmatched_reason",
         # U208. Whether the last match broke a tie between agreeing releases.
         "tie_broken",
+        # U1112. Whether the catalogue still offers a track gone from a pair.
+        "track_offered",
         "add_heart",
         "has_heart",
         # U1002. A disliked favourite's heart, reserved in the ledger first.

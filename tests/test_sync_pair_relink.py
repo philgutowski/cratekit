@@ -75,6 +75,7 @@ def test_a_relink_recorded_plans_nothing_on_the_next_sync(world):
     _reissued(world, made, "t2", "t2r", isrc("2"))
     exited(sync())
     again = exited(sync())
+    assert again["outcome"] == "no_op", again
     assert pair_cli.NOTHING in _codes(again)
     assert RELINKED not in _codes(again)
     assert world.held(opener) == ["1", "2", "3"]
@@ -117,6 +118,26 @@ def test_a_new_id_whose_isrc_names_two_rows_neither_in_the_twin_is_ambiguous_and
     assert world.account.offers_asked == []
 
 
+def test_a_reissue_listed_unread_is_still_relinked_and_its_row_kept(world, monkeypatch):
+    opener, made = _paired(world)
+    _reissued(world, made, "t2", "t2r", isrc("2"))
+    real = LivePlaylist.tracks
+
+    def untitled(self, limit=None, offset=0):
+        rows = real(self, limit, offset)
+        for one in rows:
+            if one.id == "t2r":
+                one.name = ""
+        return rows
+
+    monkeypatch.setattr(LivePlaylist, "tracks", untitled)
+    envelope = exited(sync())
+    assert world.held(opener) == ["1", "2", "3"]
+    assert world.account.offers_asked == []
+    (relinked,) = _items(envelope["data"], "rekordbox", "relinked")
+    assert relinked["remote_id"] == "t2r"
+
+
 # A track the service withdrew is kept
 
 
@@ -132,20 +153,64 @@ def test_a_withdrawn_track_is_kept_and_named(world, cfg):
     assert "no longer offers it" in _said(envelope, WITHDRAWN)
     assert world.account.offers_asked == ["t2"]
     assert envelope["data"]["totals"]["withdrawn"] == 1
-    assert pairs.PairStore(cfg).get(made).account == ("t1", "t3", "t2")
+    held = pairs.PairStore(cfg).get(made)
+    assert held.account == ("t1", "t3", "t2")
+    assert held.kept_off == ("t2",)
 
 
-def test_a_withdrawn_track_stays_kept_on_the_next_sync_and_asks_no_gate(world):
+def test_a_withdrawn_track_stays_kept_on_the_next_sync_asks_nothing_and_no_gate(world):
     opener, made = _paired(world)
     world.account.playlists[made].remove("t2")
     world.account.withdrawn.add("t2")
     exited(sync())
     again = exited(sync())
+    assert again["outcome"] == "no_op", again
     assert world.held(opener) == ["1", "2", "3"]
     assert world.account.playlists[made] == ["t1", "t3"]
-    assert world.account.offers_asked == ["t2", "t2"]
-    assert pair_cli.NOTHING in _codes(again)
-    assert WITHDRAWN in _codes(again)
+    assert world.account.offers_asked == ["t2"]
+    assert WITHDRAWN not in _codes(again)
+
+
+def test_a_withdrawn_track_offered_again_but_not_listed_is_still_kept(world, cfg):
+    """No person took it off since it was kept, so the catalogue's later answer moves nothing."""
+    opener, made = _paired(world)
+    world.account.playlists[made].remove("t2")
+    world.account.withdrawn.add("t2")
+    exited(sync())
+    world.account.withdrawn.discard("t2")
+    exited(sync())
+    assert world.held(opener) == ["1", "2", "3"]
+    assert world.account.offers_asked == ["t2"]
+    assert pairs.PairStore(cfg).get(made).kept_off == ("t2",)
+
+
+def test_a_withdrawn_track_back_on_the_playlist_is_no_longer_kept_off(world, cfg):
+    opener, made = _paired(world)
+    world.account.playlists[made].remove("t2")
+    world.account.withdrawn.add("t2")
+    exited(sync())
+    world.account.playlists[made].insert(1, "t2")
+    exited(sync())
+    assert world.held(opener) == ["1", "2", "3"]
+    held = pairs.PairStore(cfg).get(made)
+    assert held.kept_off == () and held.account == ("t1", "t2", "t3")
+    assert exited(sync())["outcome"] == "no_op"
+
+
+def test_a_row_whose_gone_releases_are_one_offered_and_one_withdrawn_is_kept(world):
+    """Only when the catalogue offers every gone release of a row did a person take it off."""
+    opener, made = _paired(world)
+    world.codes["t2b"] = isrc("2")
+    world.account.playlists[made].append("t2b")
+    exited(sync())
+    assert world.held(opener) == ["1", "2", "3"]
+    world.account.playlists[made] = ["t1", "t3"]
+    world.account.withdrawn.add("t2b")
+    envelope = exited(sync())
+    assert world.held(opener) == ["1", "2", "3"]
+    assert sorted(world.account.offers_asked) == ["t2", "t2b"]
+    (kept,) = _items(envelope["data"], "rekordbox", "withdrawn")
+    assert kept["remote_id"] == "t2b"
 
 
 def test_a_track_whose_offer_cannot_be_told_is_kept(world):
@@ -166,7 +231,8 @@ def test_a_withdrawn_track_the_person_then_removes_in_rekordbox_is_let_go(world,
     world.rekordbox_remove(opener, "2")
     exited(sync())
     assert world.held(opener) == ["1", "3"]
-    assert pairs.PairStore(cfg).get(made).account == ("t1", "t3")
+    held = pairs.PairStore(cfg).get(made)
+    assert held.account == ("t1", "t3") and held.kept_off == ()
     exited(sync())
     assert world.account.offers_asked == ["t2"]
 

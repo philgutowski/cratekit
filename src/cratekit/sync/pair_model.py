@@ -136,6 +136,7 @@ WITHDRAWN_ACTION = "withdrawn"
 #: U1112. Why a gone track was kept, as its item and warning say.
 NOT_OFFERED = "the catalogue no longer offers it, so the service withdrew it"
 OFFER_UNTOLD = "the catalogue could not tell whether it still offers it, so it is kept"
+KEPT_BEFORE = "kept since an earlier sync, which found it withdrawn, so it is not asked again"
 
 
 #: The refusals about one pair's own playlists, which a sync of every pair
@@ -527,8 +528,9 @@ class PairPlan:
     #: U1112. Rows kept for a release the service swapped in for the one held.
     relinked: tuple[Relinked, ...] = ()
     #: U1112. Rows kept for an account track gone from the playlist that the
-    #: catalogue no longer offers, or could not tell; each id stays in the
-    #: recorded base, so the next sync asks again rather than offer it back.
+    #: catalogue no longer offers, or could not tell, or that an earlier sync
+    #: kept so; each id stays in the recorded base and is recorded kept off,
+    #: so no later sync offers it back or asks about it again.
     withdrawn: tuple[Named, ...] = ()
     #: U1095. Each membership the rekordbox playlist held that the write moves,
     #: ``(membership id, place now, place after)``, read with the plan
@@ -540,6 +542,11 @@ class PairPlan:
     def kept_off(self) -> tuple[str, ...]:
         """The account ids the record keeps though the account no longer lists them (U1112)."""
         return tuple(named.remote_id for named in self.withdrawn)
+
+    @property
+    def newly_withdrawn(self) -> tuple[Named, ...]:
+        """The withdrawn rows this sync found, not those an earlier sync kept (U1112)."""
+        return tuple(named for named in self.withdrawn if named.reason != KEPT_BEFORE)
 
     @property
     def account_writes(self) -> bool:

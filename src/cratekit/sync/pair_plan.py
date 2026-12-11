@@ -16,6 +16,7 @@ from cratekit.intake import cli as intake_cli
 from cratekit.sync import pair_merge, pair_model, pair_read, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
+    KEPT_BEFORE,
     NO_ISRC,
     NO_MATCH,
     NOT_OFFERED,
@@ -227,7 +228,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             reader,
             base_ids=tuple(held.account),
             listed=account_now,
-            unread=tuple(unread),
+            unread=unread,
+            carried=frozenset(held.kept_off),
             tracks=tracks,
             holding=frozenset(rekordbox_keys),
             content_of=content_of,
@@ -693,7 +695,8 @@ def _service_edits(
     *,
     base_ids: Sequence[str],
     listed: Sequence[str],
-    unread: Sequence[str],
+    unread: Mapping[str, Any],
+    carried: frozenset[str],
     tracks: Mapping[str, Mapping[str, Any]],
     holding: frozenset[str],
     content_of: Mapping[str, str],
@@ -708,11 +711,14 @@ def _service_edits(
     playlist holds, is GONE; a listed key the last sync never held, and no row
     of this playlist is, has JOINED. A gone key whose row carries a joined
     track's ISRC is that track RELINKED: the same recording under a new
-    release, answered as ``{new remote id: the row's key}``. Each other gone
-    release asks the catalogue once whether it still offers it, and a row is
-    left to the merge to remove only when it offers every one: a release it
-    does not offer, or cannot tell, is WITHDRAWN and kept, since only a person
-    takes a track the catalogue offers off a playlist.
+    release, answered as ``{new remote id: the row's key}``; a track listed
+    unread joins by the ISRC it was listed with. Each other gone release asks
+    the catalogue once whether it still offers it, and a row is left to the
+    merge to remove only when it offers every one: a release it does not
+    offer, or cannot tell, is WITHDRAWN and kept, since only a person takes a
+    track the catalogue offers off a playlist. A release an earlier sync kept
+    so (``carried``) was off the account then, so no person has taken it off
+    since: it is kept again and never asked about.
     """
     listing = {alias(one) for one in (*listed, *unread)}
     gone: dict[str, list[str]] = {}
@@ -724,11 +730,15 @@ def _service_edits(
         return {}, (), ()
     before = {alias(one) for one in base_ids}
     joined: dict[str, list[str]] = {}
-    for one in listed:
+    for one in (*listed, *unread):
         key = alias(one)
         if key in before or key in holding:
             continue
-        code = match.isrc_token((tracks.get(one) or {}).get("isrc"))
+        code = match.isrc_token(
+            (tracks.get(one) or {}).get("isrc")
+            if one in tracks
+            else getattr(unread.get(one), "isrc", "")
+        )
         if code:
             joined.setdefault(code, []).append(one)
     relinks: dict[str, str] = {}
@@ -752,19 +762,25 @@ def _service_edits(
                 Relinked(replace(names[key], remote_id=new, reason=""), tuple(was))
             )
             continue
-        answers = {one: reader.remote.track_offered(one) for one in was}
-        if all(answer is True for answer in answers.values()):
+        answers = {
+            one: reader.remote.track_offered(one) for one in was if one not in carried
+        }
+        if all(one not in carried for one in was) and all(
+            answer is True for answer in answers.values()
+        ):
             continue
-        for one, answer in answers.items():
+        for one in was:
+            answer = answers.get(one)
             if answer is True:
                 continue
-            withdrawn.append(
-                replace(
-                    names[key],
-                    remote_id=one,
-                    reason=NOT_OFFERED if answer is False else OFFER_UNTOLD,
-                )
+            reason = (
+                KEPT_BEFORE
+                if one in carried
+                else NOT_OFFERED
+                if answer is False
+                else OFFER_UNTOLD
             )
+            withdrawn.append(replace(names[key], remote_id=one, reason=reason))
     return relinks, tuple(relinked), tuple(withdrawn)
 
 

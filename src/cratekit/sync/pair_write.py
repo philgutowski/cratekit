@@ -131,6 +131,7 @@ def _record(
         ),
         links=one.links,
         name=one.name,
+        kept_off=one.kept_off,
     )
     if whole:
         _let_go_passed(one.target.account_id, recorded.synced)
