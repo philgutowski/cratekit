@@ -136,6 +136,17 @@ class RemoteAccount(Protocol):
         been refused. The pairs count it for the gate.
         """
 
+    def track_offered(self, remote_id: str) -> bool | None:
+        """Whether the catalogue still offers this track, asked once (U1112).
+
+        False when the provider says it has no such track or will not play it,
+        True when it serves it playable, None when its answer names nothing.
+        A pair sync asks it of a track gone from a paired account playlist,
+        since the service withdrawing a track is not a person removing it. A
+        failure raises as any read does, so a plan that cannot ask removes
+        nothing.
+        """
+
     def add_heart(self, remote_id: str) -> None:
         """Heart one remote track. Idempotent if already hearted."""
 

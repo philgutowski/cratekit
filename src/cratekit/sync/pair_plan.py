@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 from datetime import timedelta
 from typing import Any
 
@@ -15,13 +16,17 @@ from cratekit.intake import cli as intake_cli
 from cratekit.sync import pair_merge, pair_model, pair_read, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
+    KEPT_BEFORE,
     NO_ISRC,
     NO_MATCH,
+    NOT_OFFERED,
+    OFFER_UNTOLD,
     ORDER_FOLDER,
     QUEUED_HERE,
     SETTLING,
     Named,
     PairPlan,
+    Relinked,
     Target,
     _lagging,
     _scope_account,
@@ -213,6 +218,34 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         """The key an account track is read as: its row's one key when linked."""
         return aliased.get(remote_id) or remote_key(remote_id)
 
+    # ── U1112. THE SERVICE'S EDITS ARE NOT A PERSON'S ──────────────────────
+    # Only a listing served whole, against a base: a withheld or unread track
+    # is never gone (R-1264), and a first sync removes nothing.
+    relinked: tuple[Relinked, ...] = ()
+    withdrawn: tuple[Named, ...] = ()
+    if held is not None and not held.first and held.account and short is None:
+        relinks, relinked, withdrawn = _service_edits(
+            reader,
+            base_ids=tuple(held.account),
+            listed=account_now,
+            unread=unread,
+            carried=frozenset(held.kept_off),
+            tracks=tracks,
+            holding=frozenset(rekordbox_keys),
+            content_of=content_of,
+            rows=rows,
+            names=names,
+            alias=alias,
+            asked_under=asked_under,
+        )
+        for remote_id, key in relinks.items():
+            # The new release is read as the row's key, so the merge sees the
+            # track held all along, and the link is recorded for the next sync.
+            aliased[remote_id] = key
+            made[remote_id] = content_of[key]
+            known[remote_id] = content_of[key]
+    kept_keys = {named.key for named in withdrawn}
+
     # ── the account now, as keys ────────────────────────────────────────────
     readable_keys = {alias(remote_id) for remote_id in account_now}
     # R-1264. Each key at its first release's place, an unread release
@@ -313,6 +346,10 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if unread_keys:
             unseen |= {key for key in base_account if key in unread_keys}
             base_account = tuple(key for key in base_account if key not in unread_keys)
+        if kept_keys:
+            # U1112. A WITHDRAWN TRACK IS NOT A REMOVED ONE, nor one to offer back.
+            unseen |= {key for key in base_account if key in kept_keys}
+            base_account = tuple(key for key in base_account if key not in kept_keys)
         # A RE-ADD IS A TRACK NONE OF WHOSE BASE MEMBERSHIPS SURVIVES, so a
         # track held twice that lost one copy was not taken out and put back.
         from cratekit.modules.outbound import pairs as _pairs
@@ -498,6 +535,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 content_id = answer[0]
                 made[remote_id] = content_id
                 known[remote_id] = content_id
+            elif len(answer) > 1 and len(staying := [one for one in answer if one in live_here]) == 1:
+                # U1112. ONE OF THEM IS A ROW THIS PLAYLIST HOLDS AND KEEPS, so the
+                # track is that row, never ambiguous and dropped.
+                content_id = staying[0]
+                made[remote_id] = content_id
+                known[remote_id] = content_id
             elif len(answer) > 1:
                 ambiguous.append(
                     _with_reason(names[key], f"{len(answer)} library rows carry its ISRC")
@@ -641,7 +684,104 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stop_unread_others=bool(moved_unread) and bool(set(unread) - moved_unread),
         stop_unread_unsent=unread_unsent,
         order_unkept=order_unkept,
+        relinked=relinked,
+        withdrawn=withdrawn,
     )
+
+
+
+def _service_edits(
+    reader: _Reader,
+    *,
+    base_ids: Sequence[str],
+    listed: Sequence[str],
+    unread: Mapping[str, Any],
+    carried: frozenset[str],
+    tracks: Mapping[str, Mapping[str, Any]],
+    holding: frozenset[str],
+    content_of: Mapping[str, str],
+    rows: Mapping[str, Any],
+    names: Mapping[str, Named],
+    alias: Callable[[str], str],
+    asked_under: Mapping[str, str],
+) -> tuple[dict[str, str], tuple[Relinked, ...], tuple[Named, ...]]:
+    """The account's changes since the last sync that the service made, not a person (U1112).
+
+    A key the last sync held that the account no longer lists, whose row this
+    playlist holds, is GONE; a listed key the last sync never held, and no row
+    of this playlist is, has JOINED. A gone key whose row carries a joined
+    track's ISRC is that track RELINKED: the same recording under a new
+    release, answered as ``{new remote id: the row's key}``; a track listed
+    unread joins by the ISRC it was listed with. Each other gone release asks
+    the catalogue once whether it still offers it, and a row is left to the
+    merge to remove only when it offers every one: a release it does not
+    offer, or cannot tell, is WITHDRAWN and kept, since only a person takes a
+    track the catalogue offers off a playlist. A release an earlier sync kept
+    so (``carried``) was off the account then, so no person has taken it off
+    since: it is kept again and never asked about.
+    """
+    listing = {alias(one) for one in (*listed, *unread)}
+    gone: dict[str, list[str]] = {}
+    for one in base_ids:
+        key = alias(one)
+        if key not in listing and key in holding and key in content_of:
+            gone.setdefault(key, []).append(one)
+    if not gone:
+        return {}, (), ()
+    before = {alias(one) for one in base_ids}
+    joined: dict[str, list[str]] = {}
+    for one in (*listed, *unread):
+        key = alias(one)
+        if key in before or key in holding:
+            continue
+        code = match.isrc_token(
+            (tracks.get(one) or {}).get("isrc")
+            if one in tracks
+            else getattr(unread.get(one), "isrc", "")
+        )
+        if code:
+            joined.setdefault(code, []).append(one)
+    relinks: dict[str, str] = {}
+    relinked: list[Relinked] = []
+    withdrawn: list[Named] = []
+    for key, was in gone.items():
+        content_id = content_of[key]
+        code = asked_under.get(content_id)
+        if code is None:
+            row = rows.get(content_id)
+            code = (
+                match.isrc_token(row.isrc) or pair_read.file_identity(reader.cfg, row.path)[0]
+                if row is not None
+                else ""
+            )
+        waiting = joined.get(code, []) if code else []
+        if waiting:
+            new = waiting.pop(0)
+            relinks[new] = key
+            relinked.append(
+                Relinked(replace(names[key], remote_id=new, reason=""), tuple(was))
+            )
+            continue
+        answers = {
+            one: reader.remote.track_offered(one) for one in was if one not in carried
+        }
+        if all(one not in carried for one in was) and all(
+            answer is True for answer in answers.values()
+        ):
+            continue
+        for one in was:
+            answer = answers.get(one)
+            if answer is True:
+                continue
+            reason = (
+                KEPT_BEFORE
+                if one in carried
+                else NOT_OFFERED
+                if answer is False
+                else OFFER_UNTOLD
+            )
+            withdrawn.append(replace(names[key], remote_id=one, reason=reason))
+    return relinks, tuple(relinked), tuple(withdrawn)
 
 
 

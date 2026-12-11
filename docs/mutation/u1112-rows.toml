@@ -1,0 +1,255 @@
+name = "u1112"
+pass_kind = "light"
+
+[[rows]]
+id = "P1_short_listing_asks"
+description = "plan_pair: read the service's edits on a short listing too, so a withheld track asks the catalogue"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    if held is not None and not held.first and held.account and short is None:'''
+new = '''    if held is not None and not held.first and held.account:'''
+
+[[rows]]
+id = "P2_unread_read_as_gone"
+description = "_service_edits: leave unread tracks out of the listing, so an unread track reads as gone"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    listing = {alias(one) for one in (*listed, *unread)}'''
+new = '''    listing = {alias(one) for one in listed}'''
+
+[[rows]]
+id = "P3_gone_without_a_row"
+description = "_service_edits: read a gone key as gone whether or not the twin holds its row"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if key not in listing and key in holding and key in content_of:'''
+new = '''        if key not in listing and key in content_of:'''
+
+[[rows]]
+id = "P4_no_relink"
+description = "_service_edits: never relink, so a reissue reads as a removal and an addition (the sitting's failure)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if waiting:
+            new = waiting.pop(0)'''
+new = '''        if False:
+            new = waiting.pop(0)'''
+
+[[rows]]
+id = "P5_relink_not_aliased"
+description = "plan_pair: name the relink but never read the new release as the row's key"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''            aliased[remote_id] = key'''
+new = '''            pass'''
+
+[[rows]]
+id = "P6_relink_link_unrecorded"
+description = "plan_pair: relink without recording the link, so the next sync reads it again"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''            made[remote_id] = content_of[key]'''
+new = '''            pass'''
+
+[[rows]]
+id = "P7_one_offer_removes"
+description = "_service_edits: remove the row when any gone release is still offered, not only when every one is"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if all(one not in carried for one in was) and all(
+            answer is True for answer in answers.values()
+        ):'''
+new = '''        if all(one not in carried for one in was) and any(
+            answer is True for answer in answers.values()
+        ):'''
+
+[[rows]]
+id = "P8_withdrawn_not_kept"
+description = "plan_pair: never take a withdrawn key out of the account base, so it is removed from the twin"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if kept_keys:
+            # U1112.'''
+new = '''        if False:
+            # U1112.'''
+
+[[rows]]
+id = "P9_withdrawn_offered_back"
+description = "plan_pair: keep a withdrawn key out of the base but never out of the account's additions"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''            unseen |= {key for key in base_account if key in kept_keys}
+'''
+new = ''''''
+
+[[rows]]
+id = "P10_withdrawn_dropped_from_record"
+description = "_record: record the account base without the withdrawn ids, so the next sync offers the row back"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    held_after = pair_merge.distinct((*(account_after or ()), *one.kept_off))'''
+new = '''    held_after = pair_merge.distinct(account_after or ())'''
+
+[[rows]]
+id = "P11_settled_ignores_withdrawn"
+description = "_settled: compare the record without the withdrawn ids, so every sync asks a gate"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    held = tuple(pair_merge.distinct((*one.account_now, *one.kept_off)))'''
+new = '''    held = tuple(pair_merge.distinct(one.account_now))'''
+
+[[rows]]
+id = "P13_row_isrc_unread"
+description = "_service_edits: read no ISRC off the gone row, so nothing relinks"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''            code = (
+                match.isrc_token(row.isrc) or pair_read.file_identity(reader.cfg, row.path)[0]
+                if row is not None
+                else ""
+            )'''
+new = '''            code = ""'''
+
+[[rows]]
+id = "P14_ambiguous_takes_no_held_row"
+description = "plan_pair: never take the held row of several, so a second release reads ambiguous"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''one in live_here]) == 1:'''
+new = '''one in live_here]) == 99:'''
+
+[[rows]]
+id = "P15_untold_read_as_withdrawn"
+description = "_service_edits: give an untold offer the withdrawn reason"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''                else NOT_OFFERED
+                if answer is False
+                else OFFER_UNTOLD'''
+new = '''                else NOT_OFFERED'''
+
+[[rows]]
+id = "P16_offered_release_kept_off"
+description = "_service_edits: list an offered release beside a withdrawn one as withdrawn too"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''            if answer is True:
+                continue
+            reason = ('''
+new = '''            reason = ('''
+
+[[rows]]
+id = "P17_relinked_item_dropped"
+description = "_items: never list a relinked row on the gate"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        items.append(row("rekordbox", RELINKED_ACTION, kept.named, was=list(kept.was)))'''
+new = '''        pass'''
+
+[[rows]]
+id = "P18_withdrawn_warning_dropped"
+description = "_warnings: never warn of a withdrawn row"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    if withdrawn:
+        said.append('''
+new = '''    if False:
+        said.append('''
+
+[[rows]]
+id = "P19_relinked_heading_dropped"
+description = "facts: never show the relinked heading on the gate screen"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    if relinked:
+        shown[RELINKED_FACT] = relinked'''
+new = '''    if False:
+        shown[RELINKED_FACT] = relinked'''
+
+[[rows]]
+id = "A1_not_found_offered"
+description = "track_offered: read the provider's not found as offered"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_outbound_tidal_account.py"]
+old = '''        if track is _ABSENT:
+            return False'''
+new = '''        if track is _ABSENT:
+            return True'''
+
+[[rows]]
+id = "A2_other_track_trusted"
+description = "track_offered: trust an answer naming another track"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_outbound_tidal_account.py"]
+old = '''        if track is None or _identifier(track) != identifier:'''
+new = '''        if track is None:'''
+
+[[rows]]
+id = "A3_unplayable_offered"
+description = "track_offered: read a track the provider will not play as offered"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_outbound_tidal_account.py"]
+old = '''        return _streamable(track)
+
+    def tie_broken'''
+new = '''        return True
+
+    def tie_broken'''
+
+[[rows]]
+id = "P21_carried_asked_again"
+description = "_service_edits: ask the catalogue again about a release an earlier sync kept as withdrawn"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''            one: reader.remote.track_offered(one) for one in was if one not in carried'''
+new = '''            one: reader.remote.track_offered(one) for one in was'''
+
+[[rows]]
+id = "P22_carried_not_kept"
+description = "_service_edits: let a release kept as withdrawn go once the catalogue offers it again (review round one's finding)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        if all(one not in carried for one in was) and all('''
+new = '''        if all('''
+
+[[rows]]
+id = "P23_kept_off_unrecorded"
+description = "_record: never record the withdrawn ids kept off, so the next sync asks again"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''        kept_off=one.kept_off,
+'''
+new = ''''''
+
+[[rows]]
+id = "P24_unread_never_joins"
+description = "_service_edits: join only the tracks listed readable, so an unread reissue is not relinked"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_relink.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_back.py", "tests/test_sync_pair.py"]
+old = '''    for one in (*listed, *unread):'''
+new = '''    for one in listed:'''

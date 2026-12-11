@@ -393,6 +393,27 @@ class Reads:
         """
         return self._reasons.get(str(identity), "")
 
+    def track_offered(self, remote_id: str) -> bool | None:
+        """Whether the catalogue still offers one track, by its bare identifier (U1112).
+
+        One lookup. The provider's not found is a withdrawal, as is a track it
+        serves and will not play (:func:`_streamable`); an identifier that is
+        not a provider track number, or an answer naming no track, says
+        nothing, and None keeps the row. Not remembered: a withdrawal can be
+        lifted, and the next sync asks again.
+        """
+        identifier = str(remote_id or "").strip()
+        if not _TRACK_ID.fullmatch(identifier):
+            return None
+        track = self._call(
+            f"look up the track {identifier}", lambda: self._lookups.track(identifier)
+        )
+        if track is _ABSENT:
+            return False
+        if track is None or _identifier(track) != identifier:
+            return None
+        return _streamable(track)
+
     def tie_broken(self, identity: str) -> bool:
         """Whether the last match of this row took one of a tie between agreeing releases (U208).
 

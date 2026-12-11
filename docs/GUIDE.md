@@ -2166,6 +2166,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   in, found by its file's ISRC, so a job driven by hand with `intake land
   --manifest` and no `--pass` is enough; leave the job open until then. When one side added and the other removed between syncs, the later change
   wins; with either time unknown the track stays and is named.
+- **A track Tidal swaps or withdraws stays in its twin (U1112).** A track
+  gone from the Tidal playlist since the last sync leaves its twin only when
+  Tidal still offers it, so a person took it off. When Tidal puts another
+  release of the same recording (the same ISRC) in its place, the row stays
+  and is relinked to the new release. When Tidal no longer offers the track,
+  or cannot say, the row stays and the track is never put back on Tidal; a
+  later sync asks about it no more, and lets it go only when it is back on
+  the playlist or you take the row out of rekordbox. The gate names each row
+  kept, under `kept, relinked to a new release` and `kept, withdrawn by the
+  service`. Two shapes are not yet read so: a track a stopped write added,
+  and two twin rows of one recording that Tidal folds into one release.
 - **A sync keeps the pairs (U1089).** Every pass runs `sync pair` after the
   rekordbox visit, so a track you add on Tidal to a playlist already
   downloaded reaches its twin with no second verb: added at once when the

@@ -28,6 +28,7 @@ from cratekit.sync.pair_model import (
     Named,
     PairPlan,
     Place,
+    Relinked,
     Target,
     generated_tops,
 )
@@ -60,6 +61,7 @@ def _held_classes() -> dict[str, type]:
         Target,
         Named,
         Place,
+        Relinked,
         Unpaired,
         pair_merge.Merged,
         pair_merge.Call,

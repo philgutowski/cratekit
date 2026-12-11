@@ -136,6 +136,11 @@ class Pair:
     #: way, so a person's later order is told from the provider's partial
     #: state. Cleared once the snapshot moves.
     stop_seen: StopReading | None = None
+    #: U1112. Account tracks the last whole sync kept in ``account`` though the
+    #: account no longer listed them, since the service withdrew them rather
+    #: than a person taking them off. Kept, never asked about again, until the
+    #: account lists them or their row leaves rekordbox.
+    kept_off: tuple[str, ...] = ()
 
     @property
     def first(self) -> bool:
@@ -167,6 +172,8 @@ class Pair:
             record["seen"] = {"order": list(self.seen), "at": self.seen_at}
         if self.stop_seen is not None:
             record["stop_seen"] = self.stop_seen.to_json()
+        if self.kept_off:
+            record["kept_off"] = list(self.kept_off)
         return record
 
 
@@ -373,6 +380,9 @@ class PairStore:
         stop_seen = value.get("stop_seen")
         if stop_seen is not None:
             stop_seen = self._stop_reading(account_id, stop_seen)
+        kept_off = value.get("kept_off") or []
+        if not _ids(kept_off):
+            raise refused("keeps tracks off the account that are not ids")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -390,6 +400,7 @@ class PairStore:
             seen=None if seen is None else tuple(seen["order"]),
             seen_at="" if seen is None else seen["at"],
             stop_seen=stop_seen,
+            kept_off=tuple(kept_off),
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -500,6 +511,7 @@ class PairStore:
         self, account_id: str, *, account: Sequence[str] | None = None,
         rekordbox: Sequence[Membership] | None = None, links: Mapping[str, str] | None = None,
         name: str | None = None, account_added: Mapping[str, str] | None = None,
+        kept_off: Sequence[str] = (),
     ) -> Pair:
         """Record what a side holds now that it was written. A side passed None is kept.
 
@@ -507,6 +519,8 @@ class PairStore:
         side, since a date is about the base it was read with (U202). ``links``
         is MERGED, never replacing: a later sync that did not ask about a track
         learned nothing that undoes its link. The time moves only with a side.
+        ``kept_off`` (U1112) replaces the tracks held kept off, and only beside
+        an account side, as the dates do.
         """
         with self._locked():
             pairs = self._load()
@@ -533,6 +547,11 @@ class PairStore:
                 seen=None if moved else held.seen,
                 seen_at="" if moved else held.seen_at,
                 stop_seen=None if moved else held.stop_seen,
+                kept_off=(
+                    tuple(str(one) for one in kept_off if one)
+                    if account is not None
+                    else held.kept_off
+                ),
             )
             pairs[str(account_id)] = pair
             self._write(pairs)

@@ -30,10 +30,14 @@ from cratekit.sync.pair_model import (
     ORDER_FOLDER,
     PER_PAIR_REASONS,
     QUEUED_HERE,
+    RELINKED,
+    RELINKED_ACTION,
     STOPPED_UNREAD,
     TIME_UNKNOWN,
     UNMATCHED,
     UNREAD,
+    WITHDRAWN,
+    WITHDRAWN_ACTION,
     WITHHELD,
     Named,
     PairPlan,
@@ -605,6 +609,11 @@ def _items(one: PairPlan) -> list[dict[str, Any]]:
         items.append(row("account", "unmatched", named))
     for named in one.ambiguous:
         items.append(row("rekordbox", "ambiguous", named))
+    # U1112. Each row kept where the account no longer lists its track, and why.
+    for kept in one.relinked:
+        items.append(row("rekordbox", RELINKED_ACTION, kept.named, was=list(kept.was)))
+    for named in one.withdrawn:
+        items.append(row("rekordbox", WITHDRAWN_ACTION, named))
     for named in one.unread:
         items.append(row("account", "unread", named))
     # U202. Every call between an addition and a removal, with its moments.
@@ -693,6 +702,9 @@ def payload(planned: Plan) -> dict[str, Any]:
             "tied": sum(len(one.tied) for one in planned.pairs),
             # R-1264. Account tracks listed with no title or no artist.
             "unread": count("account", "unread"),
+            # U1112. Rows kept for a release the service swapped or withdrew.
+            "relinked": count("rekordbox", RELINKED_ACTION),
+            "withdrawn": count("rekordbox", WITHDRAWN_ACTION),
         },
         "chunk": None,
     }
@@ -706,6 +718,10 @@ PAIRS_FACT = "pairs to sync"
 WAITING_FACT = "pairs waiting"
 LEFT_OUT_FACT = "left out"
 CALLS_FACT = "calls to continue"
+#: U1112. The screen's headings for each row kept where the account no longer
+#: lists its track: a release the service swapped in, and a track it withdrew.
+RELINKED_FACT = "kept, relinked to a new release"
+WITHDRAWN_FACT = "kept, withdrawn by the service"
 
 #: The item actions that write a side or queue a track, and the item sides
 #: that only list (a merge's call, a playlist left out of discovery, a pair
@@ -742,7 +758,8 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if one.withheld:
         # A short listing records the links alone.
         return True
-    held = tuple(pair_merge.distinct(one.account_now))
+    # U1112. With every withdrawn track kept, as ``pair_write._record`` keeps it.
+    held = tuple(pair_merge.distinct((*one.account_now, *one.kept_off)))
     # The record keeps the listed order, unread tracks among it (R-1264), which
     # the plan's own list leaves out and no merge reads, so they are set aside.
     unread = {named.remote_id for named in one.unread}
@@ -752,6 +769,8 @@ def _settled(one: PairPlan, kept: Any) -> bool:
     if kept.rekordbox is None or rows != tuple(tuple(row) for row in one.rekordbox_before):
         return False
     dated = {one_id: one.account_dates[one_id] for one_id in held if one_id in one.account_dates}
+    if set(kept.kept_off) != set(one.kept_off):
+        return False
     return dict(kept.account_added or {}) == dated
 
 
@@ -936,6 +955,22 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
         )
     if planned.listed_back:
         shown["not made in rekordbox"] = f"{len(planned.listed_back)} account playlist(s)"
+    # U1112. WHY A REMOVAL WAS NOT PLANNED, each row under its own heading.
+    relinked = [
+        f"{one.name!r}: {kept.named.artist} - {kept.named.title}, "
+        f"{', '.join(kept.was)} to {kept.named.remote_id}"
+        for one in planned.pairs
+        for kept in one.relinked
+    ]
+    if relinked:
+        shown[RELINKED_FACT] = relinked
+    withdrawn = [
+        f"{one.name!r}: {named.artist} - {named.title} ({named.remote_id}), {named.reason}"
+        for one in planned.pairs
+        for named in one.newly_withdrawn
+    ]
+    if withdrawn:
+        shown[WITHDRAWN_FACT] = withdrawn
     # U1089. What a pass and the app's approval window read, by name.
     shown[PAIRS_FACT] = per_pair(planned, unsettled)
     shown[WAITING_FACT] = waiting(planned, unsettled)
@@ -1026,6 +1061,35 @@ def _warnings(planned: Plan) -> list[dict[str, str]]:
                 "message": (
                     f"{len(ambiguous)} account track(s) are carried by more than one "
                     f"library row, so none was added to rekordbox: {listed(ambiguous)}"
+                ),
+            }
+        )
+    relinked = [kept for one in planned.pairs for kept in one.relinked]
+    if relinked:
+        said.append(
+            {
+                "code": RELINKED,
+                "message": (
+                    f"{len(relinked)} account track(s) were put in place of another release "
+                    f"of the same recording, which no person does, so each row stays in "
+                    f"rekordbox and is relinked to the new release: "
+                    + "; ".join(
+                        f"{kept.named.artist} - {kept.named.title} "
+                        f"({', '.join(kept.was)} to {kept.named.remote_id})"
+                        for kept in relinked
+                    )
+                ),
+            }
+        )
+    withdrawn = [row for one in planned.pairs for row in one.newly_withdrawn]
+    if withdrawn:
+        said.append(
+            {
+                "code": WITHDRAWN,
+                "message": (
+                    f"{len(withdrawn)} account track(s) are gone from the playlist and "
+                    f"were not taken off by a person, so each row stays in rekordbox and "
+                    f"the track is never put back on the account: {listed(withdrawn)}"
                 ),
             }
         )

@@ -45,6 +45,7 @@ KEBAB_LITERALS = {
     # 2026-11-04, U202: the later change calls joined.
     'sync/pair_merge.py': ['addition-later', 'removal-later', 'time-unknown'],
     # 2026-11-22, U304: sync pair's verb split into its modules.
+    # 2026-12-11, U1112: a row kept for a release the service swapped or withdrew.
     'sync/pair_model.py': [
         'intake-list-unusable',
         'label-playlist-unreadable',
@@ -69,6 +70,7 @@ KEBAB_LITERALS = {
         'sync-pair-order-pending',
         'sync-pair-out-of-scope',
         'sync-pair-released',
+        'sync-pair-relinked',
         'sync-pair-skipped',
         'sync-pair-steps-unwritten',
         'sync-pair-stopped-unread',
@@ -77,6 +79,7 @@ KEBAB_LITERALS = {
         'sync-pair-unknown',
         'sync-pair-unmatched',
         'sync-pair-unread',
+        'sync-pair-withdrawn',
         'sync-pair-withheld',
         'sync-pair-written',
         'unavailable-transient',
