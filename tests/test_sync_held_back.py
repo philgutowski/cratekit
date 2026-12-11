@@ -14,11 +14,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from cratekit.cli import jobs as cli_jobs
 from cratekit.core import config, jobs, review
+from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import missing_cli
-from cratekit.sync import leftovers, mark_cli, mark_record
+from cratekit.sync import leftovers, mark_cli, mark_record, marks
 from tests._sync_builders import exited
 from tests.acquire_fakes import Landing
 from tests.cli_drive import drive
@@ -548,3 +551,79 @@ def test_the_hearts_queued_by_hand_are_refused_as_no_playlist(slim, monkeypatch)
     _bare(monkeypatch)
     refused = exited(_by_job(queued), ExitCode.PRECONDITION)
     assert "the hearts are not one" in refused["cause"]["message"]
+
+
+# 6. The mutation table's zeros (U1113): the guards no driven test reached
+
+
+def test_a_pass_never_holds_back_its_own_playlists(slim, monkeypatch):
+    """Its own job's tracks are its own listing's, never a second time as held back."""
+    xml = _held(slim, monkeypatch, "101", "102")
+    exited(_answered(xml))
+    (job,) = _playlist_jobs()
+    with jobs.open_store() as store:
+        assert [one.identity for one in mark_cli.held_back(store, slim).owed] == ["pl-a"]
+        own = mark_cli.held_back(store, slim, besides=str(job.payload["run_id"]))
+    assert own.owed == ()
+
+
+def test_a_held_playlist_whose_only_job_failed_owes_nothing(slim, monkeypatch):
+    xml = _held(slim, monkeypatch, "101", "102")
+    exited(_answered(xml))
+    (job,) = _playlist_jobs()
+    with jobs.open_store() as store:
+        store.conn.execute("UPDATE jobs SET state = ? WHERE job_id = ?",
+                           (str(jobs.JobState.FAILED), job.job_id))
+        store.conn.commit()
+        assert mark_cli.held_back(store, slim).owed == ()
+
+
+def test_the_latest_job_of_a_playlist_speaks_for_it_not_an_older_one(slim, monkeypatch):
+    """A newer job of the same playlist that failed is the one read, so nothing is owed."""
+    xml = _held(slim, monkeypatch, "101", "102")
+    exited(_answered(xml))
+    (job,) = _playlist_jobs()
+    with jobs.open_store() as store:
+        store.conn.execute(
+            "INSERT INTO jobs SELECT ?, handler_key, payload, config_fingerprint, config_toml,"
+            " library_id, ?, stage, cause, attempts, pid, ?, updated FROM jobs WHERE job_id = ?",
+            (f"{job.job_id}-again", str(jobs.JobState.FAILED), "9999-12-31T00:00:00Z", job.job_id),
+        )
+        store.conn.commit()
+        assert mark_cli.held_back(store, slim).owed == ()
+
+
+def test_a_pass_landed_natively_with_no_intake_file_is_held_back(slim, monkeypatch):
+    _fake, name = _swept_pass(monkeypatch, (_playlist("pl-a", "Warmup"), _tracks("101", "102")))
+    _bare(monkeypatch)
+    _owned(slim, "101")
+    with jobs.open_store() as store:
+        assert mark_cli.held_back(store, slim).owed == (), "a pass not landed holds nothing"
+        monkeypatch.setattr(mark_cli, "native_passes", lambda _cfg: (name,))
+        (owed,) = mark_cli.held_back(store, slim).owed
+    assert (owed.identity, owed.pass_name) == ("pl-a", name)
+
+
+def test_a_job_mark_naming_a_playlist_too_is_refused(slim, monkeypatch):
+    job_id = _lone(slim, monkeypatch, "701", owned=("701",))
+    refused = exited(
+        drive(["sync", "mark", "--job", job_id, "--playlist", "pl-z"]), ExitCode.PRECONDITION
+    )
+    assert "--playlist narrows a pass" in refused["cause"]["message"]
+    assert mark_record.MarkRecord(slim).taken_ids() == frozenset()
+
+
+def test_the_engine_refuses_a_job_proof_naming_no_job_or_no_playlist():
+    for empty in (marks.JobSettled("", "pl-a"), marks.JobSettled("job-1", "")):
+        with pytest.raises(CratekitError) as unnamed:
+            marks.apply_deferred(
+                (), local_output=empty, recheck=lambda _: True, apply=lambda _: None
+            )
+        assert unnamed.value.cause.reason == "sync-marks-blocked"
+    applied = marks.apply_deferred(
+        (marks.PendingMark("pl-a", "rename"),),
+        local_output=marks.JobSettled("job-1", "pl-a"),
+        recheck=lambda _: True,
+        apply=lambda _: None,
+    )
+    assert applied == ("pl-a",)
