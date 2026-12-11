@@ -1223,7 +1223,9 @@ def _lone_job(
             raise _blocked_job(
                 f"the reports of job {job_id} could not be read ({exc.cause.message}), so "
                 f"whether every track it asked for was already owned is unknown",
-                "the next crate sync land queues the playlist again; name that pass's job",
+                "the job's reports under its artifacts folder are damaged or missing; "
+                "queue the playlist again by hand with crate intake playlist, and name "
+                "that job",
                 job_id=job_id,
                 nothing=nothing,
             ) from exc

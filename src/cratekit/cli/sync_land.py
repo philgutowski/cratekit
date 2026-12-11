@@ -499,8 +499,9 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
     is named, of this pass or an earlier one, with ``sync mark --job`` while it
     is unmarked and ``sync twins --job`` while it is unpaired, each on its own
     gate under the rehearsal rule, until both are done. One the account no
-    longer lists, or a label, a set or the mirror keeps, is not named, since
-    neither command could finish it. A pass with none says nothing new, and
+    longer lists is not named, since neither command could finish it, nor one
+    a label, a set or the mirror keeps, which that keeper files and which gets
+    no twin. A pass with none says nothing new, and
     the account is listed only when there is one.
     """
     from cratekit.label import catalogue  # noqa: PLC0415 - one module's path

@@ -63,7 +63,9 @@ old = '''        except CratekitError as exc:
             raise _blocked_job(
                 f"the reports of job {job_id} could not be read ({exc.cause.message}), so "
                 f"whether every track it asked for was already owned is unknown",
-                "the next crate sync land queues the playlist again; name that pass's job",
+                "the job's reports under its artifacts folder are damaged or missing; "
+                "queue the playlist again by hand with crate intake playlist, and name "
+                "that job",
                 job_id=job_id,
                 nothing=nothing,
             ) from exc'''
@@ -164,13 +166,15 @@ new = '''                store, cfg, skip=(paired & taken)'''
 
 [[rows]]
 id = "L3b_listed_filter_row"
-description = "_owned: name a playlist the account no longer lists, its name read safely and the filter dropped"
+description = "_owned: name a playlist the account no longer lists, its name read safely and the filter dropped, round one's BLOCKING"
 file = "src/cratekit/cli/sync_land.py"
 surface = "user"
-old = '''            "name": listed[one.identity],
-            "job": one.job.job_id,'''
-new = '''            "name": listed.get(one.identity, one.name),
-            "job": one.job.job_id,'''
+old = '''        for one in found.whole
+        if one.identity in listed
+    ]'''
+new = '''        for one in found.whole
+        if one.identity in listed or True
+    ]'''
 
 [[rows]]
 id = "L4_mark_command"

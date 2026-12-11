@@ -1,8 +1,8 @@
 """U1116: a playlist whose every track is already owned still gets its twin, its mark and its filing.
 
-Nothing of such a playlist downloads, so no landing writes its twin and no
-landed pass marks it. ``crate sync land`` names it, of any pass, until its twin
-is paired; ``crate sync mark --job`` marks it by its job, a pass's included;
+Nothing of such a playlist downloads, so no landing writes its twin, and only
+a pass that landed something else marks it. ``crate sync land`` names it, of
+any pass, until it is both marked and twinned; ``crate sync mark --job`` marks it by its job, a pass's included;
 ``crate sync twins --job`` makes its twin (tests/test_owned_whole_twins.py).
 A playlist one owned track short stays on the landing's path,
 and a twinned one is counted, never planned again.
@@ -185,9 +185,13 @@ def test_a_playlist_a_set_keeps_is_named_no_more(machine, monkeypatch, tail):
     from cratekit.modules.outbound import ledger
 
     cfg, _script = machine
+    first = exited(_owned_pass(cfg, monkeypatch))
+    assert _summary(first)["owned_whole"], "not named before a set kept it"
+    # Kept by a set AFTER its pass, so the pass's naming is what leaves it out.
     monkeypatch.setattr(ledger, "set_playlist_ids", lambda cfg: frozenset({"pl-z"}))
-    envelope = exited(_owned_pass(cfg, monkeypatch))
-    assert "owned_whole" not in _summary(envelope)
+    bind_playlists(monkeypatch, (_playlist("pl-z", INSTRUMENTAL), _tracks("701", "702")))
+    again = exited(drive(["sync", "land"]))
+    assert "owned_whole" not in _summary(again)
 
 
 def test_a_job_whose_reports_cannot_be_read_is_said_unread_never_named_or_dropped_silently(
