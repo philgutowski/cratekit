@@ -1812,8 +1812,8 @@ and none a download refused for good. The listing says how many under
 `held-back`. A pass whose `sync all` queued nothing new still lists, downloads
 and lands them under that run, so a quiet night takes them, and `crate sync
 land --pass-run` continues such a pass by its run. While the staging folder
-holds another pass's files waiting to land, a quiet pass lists none of them
-and ends as it did before, saying why; the pass after that landing does. Once they land,
+holds any file a landing would take, what is owed alone starts no pass, which
+ends as it did before saying why; a pass after that landing lists them. Once they land,
 `organize --only marks` finds the playlist whole and marks it. A track the
 joined download refuses for good settles it as the pass's own refusal does,
 read off that list's manifest, which names the playlist it was listed for.

@@ -707,8 +707,8 @@ def _staging_clear(report: _Pass, cfg: config.Config) -> bool:
         SYNC,
         "info",
         f"earlier playlists still owe tracks a download could bring, and the staging "
-        f"folder {staging} {why}, so this pass lists none of them; land what is staged "
-        f"first, and the next pass lists them",
+        f"folder {staging} {why}, so they alone start no pass; land what is staged "
+        f"first, and a pass after that landing lists them",
     )
     return False
 

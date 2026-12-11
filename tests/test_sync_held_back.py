@@ -372,6 +372,10 @@ def test_a_sync_land_with_nothing_new_lists_downloads_and_lands_what_a_held_play
     assert "earlier playlists still owe" in _check(envelope, "sync")["detail"]
     assert "no intake job of its own" in _check(envelope, "intake")["detail"]
     assert ("intake", "land") in tail.verbs()
+    from cratekit.cli import gates, sync_land
+
+    recorded = gates.load(envelope["run_id"]).related_runs
+    assert recorded.get(sync_land.OWED_ROLE) == pass_run, "the quiet pass is not recorded"
 
     # The pass it stopped in is continued by its run, known by its download.
     again = exited(drive(["sync", "land", "--pass-run", pass_run]), ExitCode.PENDING_HUMAN)
@@ -513,7 +517,7 @@ def test_a_quiet_pass_beside_a_staged_pass_ends_as_before_saying_why(
     assert envelope["outcome"] == "no_op"
     assert script.fetched == []
     details = [c["detail"] for c in envelope["data"]["checks"] if c["key"] == "sync.land.sync"]
-    assert any("land what is staged first" in one for one in details), details
+    assert any("so they alone start no pass" in one for one in details), details
 
 
 def test_a_quiet_pass_a_land_run_recorded_is_known_without_a_job_or_a_download(machine):
@@ -532,3 +536,15 @@ def test_a_quiet_pass_a_land_run_recorded_is_known_without_a_job_or_a_download(m
     with jobs.open_store() as store:
         assert sync_land._known_pass(store, quiet, cfg)
         assert not sync_land._known_pass(store, gone, cfg), "a pass recorded only as a pass"
+
+
+def test_the_hearts_queued_by_hand_are_refused_as_no_playlist(slim, monkeypatch):
+    """Round two: whoever queued the hearts, the refusal says they are no playlist."""
+    from tests.label_fakes import FakeCatalogue, catalogue_factory
+    from tests.test_sync_all import catalogue
+
+    monkeypatch.setattr(catalogue, "resolve", catalogue_factory(FakeCatalogue(hearts=_tracks("701"))))
+    queued = exited(drive(["intake", "playlist", "favorites"]))["data"]["job_id"]
+    _bare(monkeypatch)
+    refused = exited(_by_job(queued), ExitCode.PRECONDITION)
+    assert "the hearts are not one" in refused["cause"]["message"]

@@ -1068,6 +1068,14 @@ def _lone_job(store, cfg: config.Config, job_id: str, handler_key: str) -> jobs.
             "name the job crate intake playlist printed on this library",
             job_id=job_id,
         )
+    if not playlists.recorded_as(job):
+        # THE HEARTS FIRST, so their refusal says why whoever queued them.
+        raise _blocked_job(
+            f"job {job_id} took no account playlist (the hearts are not one), so there "
+            f"is nothing to record as taken",
+            "name the job of an account playlist",
+            job_id=job_id,
+        )
     run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
     queued_by = str((job.payload or {}).get("source_id") or "")
     if queued_by and not run:
@@ -1092,13 +1100,6 @@ def _lone_job(store, cfg: config.Config, job_id: str, handler_key: str) -> jobs.
             f"{land_cli.INTAKE_SUFFIX}, or --pass {pass_name} on a database native tree",
             job_id=job_id,
             pass_name=pass_name,
-        )
-    if not playlists.recorded_as(job):
-        raise _blocked_job(
-            f"job {job_id} took no account playlist (the hearts are not one), so there "
-            f"is nothing to record as taken",
-            "name the job of an account playlist",
-            job_id=job_id,
         )
     return job
 
