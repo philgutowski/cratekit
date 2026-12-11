@@ -461,3 +461,71 @@ next reading shows its gate gone. Ledger only: wording, no wrong state.
 **Measured cost.** None to a person: without the second read the deletion still refuses, under the engine's own check, with `internal-error` in place of `restore-prune-session-open`.
 
 **Closes when:** nothing; recorded so the mutation table's rows for these guards read as a race's, not a user path's. Ledger only.
+
+---
+
+## R-2633. A candidate accepted in review between the from-sets gate and its continue joins only on the next run
+
+**Found:** at the review of #1480, U1111, 2026-12-11.
+
+**The mechanism.** Since U1111 a continued `setbuild --from-sets` run writes
+the picks its gate showed and searches nothing, so a neighbour left out as
+ambiguous at the gate and then accepted with `review resolve` is not added on
+that continue. Before U1111 the continue matched again, found the accepted
+answer, refused stale, and a fresh answer added it.
+
+**Measured cost.** Driven on the fixture: Quill with two exact hits is left out
+at the gate, `t-quill-b` is accepted, and the continue applies without it; the
+next fresh run on the anchor adds it ("reuse, add 1"), as the left out reason
+says. At A263's size that next run rereads every set, over a thousand provider
+calls. Nothing is lost or misreported; the brief asks for exactly this
+behaviour.
+
+**Closes when:** a continue rereads the review store's accepted answers for
+the picks it left out (no provider call) and offers them as a changed write
+set, or the left out reason names the cost of the next run. Ledger only.
+
+---
+
+## R-2634. export set's continue matches every row again, so a search that answers otherwise makes its gate stale
+
+**Found:** at the review of #1480, U1111, 2026-12-11.
+
+**The mechanism.** The same shape U1111 fixed in `setbuild --from-sets`, one
+module over: `export set` calls `set_match.match_rows` on every invocation
+(`src/cratekit/export/set_cli.py`, the plan before its gate), so a continued
+run searches the provider again for every row, and a row whose search answers
+otherwise a minute later changes the write set and the digest.
+
+**Measured cost.** Driven on fakes: `export set` on a five row list, then the
+fifth row gains an exact hit, then `run decide ... apply --continue`: the run
+refused DECISION_STALE after five more searches, writing nothing. On a long set
+the provider's drift can keep the gate from ever applying, as A263 met at
+sitting 125 with from-sets, so a workflow a DJ needs may not finish.
+
+**Closes when:** `export set` freezes its matched rows on the run at the gate,
+as U1111 does (`RunState.frozen`), and a continue decides only the write set
+from them. Earns an issue: a workflow a DJ needs cannot finish (board bar c).
+
+---
+
+## R-2635. The plan setbuild --from-sets freezes on its run record has no size bound and is kept after the gate passes
+
+**Found:** at the review of #1480, U1111, 2026-12-11.
+
+**The mechanism.** `from_sets.freeze` writes the whole report (every ranked
+item, every set and its neighbours, every pick) into `RunState.frozen` beside
+the gate's offer, and the record keeps it after the gate passes so a continue
+after a broken apply reads the same plan. Nothing bounds it, unlike the kept
+screen, which `gates.cut_shown` holds to `SCREEN_LIMIT` (U961).
+
+**Measured cost.** On the fixture's sizes scaled to A263's run (269 items, an
+assumed 100 sets, 279 picks) the frozen part is about 150 KB compact and the
+record about 290 KB on disk; loading such a record took about 0.95 ms against
+0.03 ms without it (five repeats of a hundred). Every scan of the run records
+(status, run retire, the sibling warnings) pays that per from-sets run kept.
+No slowdown a person would notice was measured.
+
+**Closes when:** the frozen record keeps only what a continue reads (the
+picks, the write sets and the report's rows), or `run retire` drops it from a
+run whose gate passed and applied. Ledger only.
