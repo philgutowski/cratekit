@@ -627,14 +627,6 @@ def owned_whole(store, cfg: config.Config, *, skip: Collection[str] = ()) -> Own
     return OwnedWhole(tuple(whole), tuple(unread))
 
 
-def _whole(store, job: jobs.Job) -> bool:
-    """Whether ``job`` found every track owned, an unreadable one read as not."""
-    try:
-        return owned_count(store, job) > 0
-    except CratekitError:
-        return False
-
-
 def _named(job: jobs.Job) -> str:
     """The playlist a job took, by the name the account listed, else its identifier."""
     return str((job.payload or {}).get(intake_cli.PLAYLIST_NAME) or playlists.recorded_as(job))
@@ -1223,7 +1215,19 @@ def _lone_job(
             nothing=nothing,
             source_id=queued_by,
         )
-    if run and not _whole(store, job):
+    if run:
+        try:
+            whole = owned_count(store, job) > 0
+        except CratekitError as exc:
+            # UNREAD IS NOT "NOT WHOLE": said as unread, never as a landing owed.
+            raise _blocked_job(
+                f"the reports of job {job_id} could not be read ({exc.cause.message}), so "
+                f"whether every track it asked for was already owned is unknown",
+                "the next crate sync land queues the playlist again; name that pass's job",
+                job_id=job_id,
+                nothing=nothing,
+            ) from exc
+    if run and not whole:
         # A PASS'S JOB IS ITS PASS'S TO MARK, by the landing that proves it,
         # unless every track was already owned and nothing could land (U1116).
         pass_name = missing_cli.synced_name(run)

@@ -24,7 +24,7 @@
         "title": "intake"
       },
       {
-        "detail": "1 playlist(s) had every track already owned, so nothing of them lands and each gets its mark and its twin on their own gates: Warmup: every track already owned (1), twin owed: crate sync mark --job id-fixture-2, then crate sync twins --job id-fixture-2",
+        "detail": "1 playlist(s) had every track already owned, so nothing of them lands and each gets its mark and its twin on their own gates: Warmup: every track already owned (1), still owed: crate sync mark --job id-fixture-2, then crate sync twins --job id-fixture-2",
         "key": "sync.land.owned",
         "remedy": null,
         "status": "info",
@@ -73,6 +73,7 @@
           "job": "id-fixture-2",
           "marked": false,
           "name": "Warmup",
+          "paired": false,
           "pass": "id-fixture-3_synced",
           "playlist": "pl-a",
           "tracks": 1

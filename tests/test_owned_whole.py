@@ -68,6 +68,7 @@ def test_a_pass_whose_only_playlist_is_owned_whole_names_its_mark_and_twin(
             "pass": missing_cli.synced_name(job.payload["run_id"]),
             "tracks": 2,
             "marked": False,
+            "paired": False,
             "commands": [
                 f"crate sync mark --job {job.job_id}",
                 f"crate sync twins --job {job.job_id}",
@@ -147,11 +148,68 @@ def test_owned_whole_skips_a_paired_playlist_and_reads_none_short(slim, monkeypa
         assert mark_cli.owned_whole(store, slim, skip={"pl-z"}).whole == ()
 
 
-def test_a_pass_names_a_twinned_playlist_no_more(machine, monkeypatch, tail):
+def test_a_pass_names_a_marked_and_twinned_playlist_no_more(machine, monkeypatch, tail):
     cfg, _script = machine
     _owned_pass(cfg, monkeypatch)
+    (job,) = _playlist_jobs()
+    _bare(monkeypatch)
+    exited(_answered_job(job.job_id))
     pairs.PairStore(cfg).mark("pl-z", "99", name=INSTRUMENTAL, twin=True, on_hold={})
     bind_playlists(monkeypatch, (_playlist("pl-z", INSTRUMENTAL), _tracks("701", "702")))
     again = exited(drive(["sync", "land"]))
     assert "owned_whole" not in _summary(again)
     assert _owed_warned(again) == []
+
+
+def test_a_pass_keeps_naming_the_mark_of_a_playlist_twinned_before_it_was_marked(
+    machine, monkeypatch, tail
+):
+    cfg, _script = machine
+    _owned_pass(cfg, monkeypatch)
+    (job,) = _playlist_jobs()
+    pairs.PairStore(cfg).mark("pl-z", "99", name=INSTRUMENTAL, twin=True, on_hold={})
+    bind_playlists(monkeypatch, (_playlist("pl-z", INSTRUMENTAL), _tracks("701", "702")))
+    (row,) = _summary(exited(drive(["sync", "land"])))["owned_whole"]
+    assert (row["paired"], row["commands"]) == (True, [f"crate sync mark --job {job.job_id}"])
+
+
+def test_a_playlist_the_account_no_longer_lists_is_named_no_more(machine, monkeypatch, tail):
+    cfg, _script = machine
+    _owned_pass(cfg, monkeypatch)
+    bind_playlists(monkeypatch, (_playlist("pl-other", "Other"), _tracks("701")))
+    again = exited(drive(["sync", "land"]))
+    assert all(row["playlist"] != "pl-z" for row in _summary(again).get("owned_whole", ()))
+
+
+def test_a_playlist_a_set_keeps_is_named_no_more(machine, monkeypatch, tail):
+    from cratekit.modules.outbound import ledger
+
+    cfg, _script = machine
+    monkeypatch.setattr(ledger, "set_playlist_ids", lambda cfg: frozenset({"pl-z"}))
+    envelope = exited(_owned_pass(cfg, monkeypatch))
+    assert "owned_whole" not in _summary(envelope)
+
+
+def test_a_job_whose_reports_cannot_be_read_is_said_unread_never_named_or_dropped_silently(
+    machine, monkeypatch, tail
+):
+    from cratekit.core.cause import refuse
+
+    cfg, _script = machine
+    _owned_pass(cfg, monkeypatch)
+    (job,) = _playlist_jobs()
+
+    def unreadable(store, found):
+        raise refuse("intake-list-unusable", "the reports are damaged", origin=("test",))
+
+    monkeypatch.setattr(missing_cli, "job_reports", unreadable)
+    bind_playlists(monkeypatch, (_playlist("pl-z", INSTRUMENTAL), _tracks("701", "702")))
+    again = exited(drive(["sync", "land"]))
+    said = _check(again, "owned")
+    assert said["status"] == "warn" and job.job_id in said["detail"], said
+    assert "owned_whole" not in _summary(again)
+    # And the mark by its job says unread, not a landing owed.
+    _bare(monkeypatch)
+    refused = exited(_by_job(job.job_id), ExitCode.PRECONDITION)
+    assert "could not be read" in refused["cause"]["message"]
+    assert "once it landed" not in refused["cause"]["message"]

@@ -1844,11 +1844,13 @@ still outstanding is refused by name. A pass's run id given in place of a job
 is refused naming the playlist jobs that run queued.
 
 **A playlist whose every track is already owned** lands nothing, so no
-landing writes its twin and no landed pass marks it (U1116). `crate sync
-land` names each one, of this pass or an earlier one, in its `owned` row
-and `summary.owned_whole`, until its twin is paired,
-with the commands that finish it: `crate sync mark --job JOB_ID` while it is
-unmarked, then `crate sync twins --job JOB_ID`. Each stops at its own gate.
+landing writes its twin, and only a pass that landed something else marks it
+(U1116). `crate sync land` names each one, of this pass or an earlier one,
+in its `owned` row and `summary.owned_whole`, until it is both marked and
+twinned, with the commands that finish it: `crate sync mark --job JOB_ID`
+while it is unmarked, and `crate sync twins --job JOB_ID` while it has no
+twin. Each stops at its own gate. One the account no longer lists, or a
+label, a set or the mirror keeps, is not named.
 A playlist one track short is not one of them: the pass downloads and lands
 what it lacks, and the landing writes its twin.
 
@@ -2222,7 +2224,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist already in a year folder on the account. `sync twins --job`
   (repeatable) makes the twin of the playlist one intake job took, by hand or
   in a pass, when every track it asked for was already owned, filed or not,
-  into the year filing reads (its mark's, else this year); a job one track
+  into the year filing reads (its mark's in local time, else this year); a job one track
   short is refused, and a playlist already paired is counted, never planned.
 - `sync twins` is on the rehearsal rule (U1093): every item it writes is an
   add (a year folder, a twin, each of its tracks), so its gate reads

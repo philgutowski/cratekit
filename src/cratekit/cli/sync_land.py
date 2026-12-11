@@ -492,22 +492,29 @@ def _lift_failed_checks(report: _Pass, envelope: dict[str, Any]) -> None:
 
 
 def _owned(report: _Pass, cfg: config.Config) -> None:
-    """Name each playlist a pass took owned whole and not yet twinned, and how (U1116).
+    """Name each playlist a pass took owned whole and not yet both marked and twinned (U1116).
 
     Every track was already in the library, so nothing of it lands: no landing
-    writes its twin and no landed pass marks it. Each is named, of this pass or
-    an earlier one, until its twin is paired, with ``sync mark --job`` while it
-    is unmarked and ``sync twins --job``, each on its own gate under the
-    rehearsal rule. A pass with none says nothing new.
+    writes its twin, and only a pass that landed something else marks it. Each
+    is named, of this pass or an earlier one, with ``sync mark --job`` while it
+    is unmarked and ``sync twins --job`` while it is unpaired, each on its own
+    gate under the rehearsal rule, until both are done. One the account no
+    longer lists, or a label, a set or the mirror keeps, is not named, since
+    neither command could finish it. A pass with none says nothing new, and
+    the account is listed only when there is one.
     """
+    from cratekit.label import catalogue  # noqa: PLC0415 - one module's path
     from cratekit.modules.outbound import pairs  # noqa: PLC0415 - one module's path
-    from cratekit.sync import mark_cli, playlists  # noqa: PLC0415 - one module's path
+    from cratekit.sync import mark_cli, playlists, twins_cli  # noqa: PLC0415 - one module's path
 
     try:
         paired = frozenset(pairs.PairStore(cfg).all())
         taken = playlists.taken_ids(cfg)
         with jobs.open_store() as store:
-            found = mark_cli.owned_whole(store, cfg, skip=paired)
+            found = mark_cli.owned_whole(
+                store, cfg, skip=(paired & taken) | twins_cli.kept(cfg)
+            )
+        listed = playlists.account_names(catalogue.resolve(cfg)) if found.whole else {}
     except CratekitError as exc:
         # UNREAD IS NOT NONE: said, so a playlist owed its twin is not silently dropped.
         report.note(
@@ -525,23 +532,25 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
     rows = [
         {
             "playlist": one.identity,
-            "name": one.name,
+            "name": listed[one.identity],
             "job": one.job.job_id,
             "pass": one.pass_name,
             "tracks": one.tracks,
             "marked": one.identity in taken,
+            "paired": one.identity in paired,
             "commands": [
                 *([] if one.identity in taken else [f"crate sync mark --job {one.job.job_id}"]),
-                f"crate sync twins --job {one.job.job_id}",
+                *([] if one.identity in paired else [f"crate sync twins --job {one.job.job_id}"]),
             ],
         }
         for one in found.whole
+        if one.identity in listed
     ]
     if not rows:
         return
     report.summary[OWNED_KEY] = rows
     said = "; ".join(
-        f"{row['name']}: every track already owned ({row['tracks']}), twin owed: "
+        f"{row['name']}: every track already owned ({row['tracks']}), still owed: "
         + ", then ".join(row["commands"])
         for row in rows
     )

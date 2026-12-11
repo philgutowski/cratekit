@@ -328,8 +328,8 @@ JOB_ID` lists nothing. Then answer:
 **Every playlist taken with every track already owned** (U1116) lands
 nothing, so no landing made its twin. The pass names each under
 `data.summary.owned_whole`, with its `commands`: `crate sync mark --job
-JOB_ID` while it is unmarked, answered the same way, then `crate sync twins
---job JOB_ID`, whose gate `sync.twins.approve` is a database write under
+JOB_ID` while it is unmarked, answered the same way, and `crate sync twins
+--job JOB_ID` while it has no twin, whose gate `sync.twins.approve` is a database write under
 the rehearsal rule: mint the backup acknowledgment as for the landing, read
 its plan, and answer `approve --actor session`; when it is refused
 `rehearsal-required`, run `crate --run RUN_ID sync twins --job JOB_ID

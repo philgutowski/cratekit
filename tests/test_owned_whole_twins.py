@@ -42,16 +42,21 @@ def _warned(envelope: dict, code: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def _job(cfg, playlist_id: str, states: dict[str, str], monkeypatch, *, run: str = PASS_RUN):
-    """A succeeded pass job over ``playlist_id`` whose reports say ``states`` by track."""
+def _job(
+    cfg, playlist_id: str, states: dict[str, str], monkeypatch, *, run: str | None = PASS_RUN,
+    done: bool = True,
+):
+    """A pass job over ``playlist_id`` whose reports say ``states`` by track; by hand
+    with ``run=None``, and left queued with ``done=False``."""
     key = registry.entry("intake.playlist").handler_key
     with jobs.open_store() as store:
         job = intake_cli.queue_playlist(
             store, cfg, handler_key=key, reference=playlist_id,
             tracks={ref: {"ref": ref} for ref in states}, run_id=run,
-            source_id=playlists.SOURCE_ID, name=INSTRUMENTAL,
+            source_id=playlists.SOURCE_ID if run else None, name=INSTRUMENTAL,
         )
-        jobs.transition(store, job.job_id, jobs.JobState.SUCCEEDED)
+        if done:
+            jobs.transition(store, job.job_id, jobs.JobState.SUCCEEDED)
     real = missing_cli.job_reports
 
     def reports(store, found):
@@ -148,3 +153,72 @@ def test_a_playlist_marked_in_an_earlier_year_gets_its_twin_in_that_years_folder
     exited(_by_twin_job(job.job_id))
     assert world.held(world.twin(INSTRUMENTAL, "2025")) == ["3", "1", "2"]
     assert world.folder(_year()) == [] or _year() == "2025"
+
+
+def test_a_hand_job_one_track_short_plans_no_twin(world, cfg, monkeypatch):
+    _instrumental(world)
+    job = _job(cfg, "acc-inst", {"t3": "owned", "t1": "missing"}, monkeypatch, run=None)
+    refused = exited(_by_twin_job(job.job_id), ExitCode.PRECONDITION)
+    assert "did not find every track it asked for already owned" in refused["cause"]["message"]
+    assert world.folder(_year()) == []
+
+
+def test_a_hand_job_owned_whole_gets_its_twin(world, cfg, monkeypatch):
+    _instrumental(world)
+    job = _job(cfg, "acc-inst", {"t3": "owned", "t1": "owned"}, monkeypatch, run=None)
+    exited(_by_twin_job(job.job_id))
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1", "2"]
+
+
+def test_a_pass_job_not_yet_succeeded_plans_no_twin(world, cfg, monkeypatch):
+    _instrumental(world)
+    job = _job(cfg, "acc-inst", {"t3": "owned"}, monkeypatch, done=False)
+    refused = exited(_by_twin_job(job.job_id), ExitCode.PRECONDITION)
+    assert "its twin comes with that pass's landing" in refused["cause"]["message"]
+    assert world.folder(_year()) == []
+
+
+def test_a_playlist_the_account_no_longer_lists_plans_no_twin(world, cfg, monkeypatch):
+    job = _job(cfg, "acc-gone", {"t3": "owned"}, monkeypatch)
+    refused = exited(_by_twin_job(job.job_id), ExitCode.PRECONDITION)
+    assert "the account no longer lists playlist" in refused["cause"]["message"]
+
+
+def test_a_playlist_a_set_keeps_plans_no_twin(world, cfg, monkeypatch):
+    from cratekit.modules.outbound import ledger
+
+    _instrumental(world)
+    monkeypatch.setattr(ledger, "set_playlist_ids", lambda cfg: frozenset({"acc-inst"}))
+    job = _job(cfg, "acc-inst", {"t3": "owned"}, monkeypatch)
+    refused = exited(_by_twin_job(job.job_id), ExitCode.PRECONDITION)
+    assert "kept by a label, a set or the account mirror" in refused["cause"]["message"]
+    assert world.folder(_year()) == []
+
+
+def test_the_twins_year_is_the_marks_in_local_time_as_filing_reads_it(world, cfg, monkeypatch):
+    import time
+
+    _instrumental(world)
+    job = _job(cfg, "acc-inst", {"t3": "owned"}, monkeypatch)
+    mark_record.MarkRecord(cfg).take([
+        mark_record.Taken(
+            playlist_id="acc-inst", name=INSTRUMENTAL, by=f"intake-{job.job_id}",
+            how=mark_record.BY_PASS, at="2026-01-01T03:00:00Z",
+        )
+    ])
+    monkeypatch.setenv("TZ", "America/Los_Angeles")
+    time.tzset()
+    try:
+        exited(_by_twin_job(job.job_id))
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    assert world.held(world.twin(INSTRUMENTAL, "2025")) == ["3", "1", "2"]
+
+
+def test_a_rehearsal_by_job_names_the_job_in_the_command_that_makes_it(world, cfg, monkeypatch):
+    _instrumental(world)
+    job = _job(cfg, "acc-inst", {"t3": "owned"}, monkeypatch)
+    done = exited(drive(["sync", "twins", "--job", job.job_id, "--rehearse"]))
+    (said,) = _warned(done, twins_cli.REHEARSED)
+    assert f"crate sync twins --job {job.job_id} to make them" in said
