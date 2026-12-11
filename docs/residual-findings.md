@@ -715,3 +715,148 @@ comment says.
 **Closes when:** the nothing missing gate holds a write set `thawed` accepts
 (a `sets` list, empty), and a test drives that continue and reads the line.
 Ledger only: a screen that names less.
+
+---
+
+## R-2644. A second app pass stopped while the first held the landing cannot be continued after the first lands, and its fix names the same refused command
+
+**Found:** at attended sitting 126, 2026-12-10, A261 (#1411).
+
+**The mechanism.** A second Sync now at 02:53Z started pass 2026-12-11T02:31:01Z-c81ca382c4d6f69f while the first pass's landing was still open, and it stopped in 50 s. The app's windows showed no new reason; Details still showed the first pass's refusal. After the first pass landed the 55 tracks, `crate sync land --pass-run 2026-12-11T02:31:01Z-c81ca382c4d6f69f` failed `intake-list-unusable`: the second pass's synced manifest already exists, naming the 55 tracks that are no longer missing. The fix it prints ends "continue the pass with" that same command, which refuses again.
+
+**Measured cost.** One pass left open with no way forward but moving its manifest aside by hand; nothing was written. Whether the night pass trips on it is not read.
+
+**Closes when:** a pass whose missing tracks another pass landed meanwhile continues by dropping them, or ends `nothing-new`, and the app's stopped ending names its own run's cause rather than the earlier one. Ledger only until a night is seen to stall on such a pass.
+
+---
+
+## R-2645. The menu bar app offers Approve on a landing whose backup acknowledgment has expired, and the landing it approves is refused
+
+**Found:** at attended sitting 126, 2026-12-10, A261 (#1411).
+
+**The mechanism.** The app's Sync now ran a pass to its landing gate, and its Approve was pressed at 02:51Z. The landing was refused, nothing landed, because the backup acknowledgment the session had minted ran out at 02:48:53Z ("no backup acknowledgment within its validity window"). The app showed Approve on a gate the landing could not carry out, and it neither mints an acknowledgment as `app` nor says one is needed before offering Approve. The ending it then showed was U1106's wording, read live: "The landing was answered in the app but not carried out, so nothing landed; Details says why."
+
+**Measured cost.** One refused landing. The session minted a new acknowledgment and continued the pass from the shell, and the same 55 rows landed at 03:00Z.
+
+**Closes when:** the app reads the acknowledgment before it offers Approve, and either mints one as `app` when both backups are under five days old or says what is missing in place of Approve. Ledger only: the refusal is safe and its ending says why.
+
+---
+
+## R-2646. setbuild --unowned writes the close playlist without its anchor, which the card expects first
+
+**Found:** at attended sitting 126, 2026-12-10, A263 (#1432).
+
+**The mechanism.** `crate setbuild --from-sets --unowned "Chris Lake - Turn Off The Lights"` read 20 sets that played the anchor and planned 269 items. Answered apply as the session, it made the private playlists "Turn Off The Lights" (30 tracks) and "Turn Off The Lights related" (29) in the account's Pairings folder. A263's brief reads "the anchor first on close", and the close playlist does not hold the anchor at all. The anchor was not owned and set79 lists no track page for it, so the plan may never have placed it; which of the two left it out was not read.
+
+**Measured cost.** A person opening the close playlist to dig around a track does not find the track the playlist is named for. Nothing else in the run misread.
+
+**Closes when:** the close playlist carries the anchor first whenever the account can find it, or the report names it as not found, with a fixture test. Ledger only: the rest of the playlist is right.
+
+---
+
+## R-2647. A track a person took off a paired playlist is kept in its twin for good when the catalogue's one offer read answers not found or nothing
+
+**Found:** at the build and review of #1490, U1112, 2026-12-11.
+
+**The mechanism.** `RemoteAccount.track_offered` asks the catalogue once per
+gone release, and a not found on that attempt (the adapter's `_call` answers
+it at once, unretried) or an answer naming nothing keeps the row and records
+the release kept off. A later sync never asks again, so a person's removal met
+by a passing not found is never applied.
+
+**Measured cost.** Driven on the fake catalogue only: an untold answer keeps
+the row and the next sync asks nothing. The cost is a track left in a twin,
+the missed removal Phillip's rule of 2026-12-09 accepts over a lost one; the
+live provider's rate of a false not found is unmeasured.
+
+**Closes when:** a kept off release is asked again on a later sync only when
+its first answer was untold, or Phillip decides a missed removal is acceptable
+as it stands. Ledger only.
+
+---
+
+## R-2648. A track the service swaps or withdraws is still taken out of a paired twin when a stopped write added it, or when the service folds two twin rows of one recording into one release
+
+**Found:** at the review of #1490, U1112, 2026-12-11, round one.
+
+**The mechanism.** `sync/pair_plan._service_edits` reads what left the account
+against the pair's recorded base, `held.account`. After a write that stopped
+part way through its order and committed rekordbox, the merge reads a folded
+base built from the stopped write's start instead, so a track that write added
+is not in the base the service edits are read against, and a withdrawal of it
+reaches the merge as a removal with no catalogue call. Separately, when two
+twin rows of one recording (linked to two releases) are both replaced by one
+new release, the first row is relinked and the second release, still offered,
+reads as a person's removal.
+
+**Measured cost.** Driven by the review on the disposable database: the stopped
+order harness of `tests/test_sync_pair_stopped_order.py` stopped a write after
+two moves, the service withdrew the track that write added, and the next sync
+removed its row with no offer asked; rows 2 and 7 sharing an ISRC, linked to
+two releases, both replaced by one, removed row 7. Neither is a regression:
+the base removes both. Whether the live provider produces either is unmeasured.
+
+**Closes when:** the service edits are read against the base the merge reads
+(the folded base included), and a release that replaced several gone releases
+of one recording relinks every row it stands for.
+
+---
+
+## R-2649. One failed catalogue offer read stops a sync of every pair, where a person's removal needed no read before U1112
+
+**Found:** at the review of #1490, U1112, 2026-12-11, round one.
+
+**The mechanism.** `sync/pair_plan._service_edits` calls
+`RemoteAccount.track_offered` for each release gone from a pair, and a read
+that fails raises the provider's refusal, which `PER_PAIR_REASONS` does not
+take per pair, so the whole command stops.
+
+**Measured cost.** Driven by the review: `track_offered` raising
+`unavailable-transient` in a sync of two pairs exits 41 and neither pair
+syncs. It writes nothing, the conservative way, and match lookups already
+stop a sync the same way; the cost is a sync blocked until the provider
+answers.
+
+**Closes when:** a failed offer read holds only its own pair, named and left
+for the next sync. Ledger only.
+
+---
+
+## R-2650. crate sync removed reads a track the service withdrew from a downloaded playlist as one a person took off, and offers it for removal from the collection
+
+**Found:** at the review of #1490, U1112, 2026-12-11, round one (pattern five).
+
+**The mechanism.** `src/cratekit/sync/removed.py` treats any track gone from a
+downloaded account playlist as taken off and offers it to Remove from
+Collection under `sync.removed.confirm`, which the crate-sync skill answers as
+`session`. It asks the catalogue nothing, so a track the service withdrew or
+swapped for another release of the same recording reads exactly as a person's
+removal. U1112 settled this for `crate sync pair` only.
+
+**Measured cost.** Read and driven by the review: the input of
+`test_a_new_track_taken_off_is_offered_and_an_owned_one_is_kept_as_held_before`
+cannot be told from a withdrawal, and the verb offers the track. The keep
+folders still protect a GIG READY twin's rows. Whether a live withdrawal has
+reached it is unmeasured; the cost, a library file moved to the Trash that no
+person chose to remove, is the board bar's first.
+
+**Closes when:** `sync removed` reads a gone track as U1112's pair sync does:
+relinked by ISRC, kept when the catalogue no longer offers it, offered for
+removal only when the catalogue still does.
+
+---
+
+## R-2651. The menu bar app's approval window shows no row a pair sync kept as relinked or withdrawn
+
+**Found:** at the review of #1490, U1112, 2026-12-11, round one.
+
+**The mechanism.** `GateSummary.pairs` in
+`app/Sources/CrateEngine/GateSummary.swift` lists a pair's adds, removes and
+acquires only, so the `relinked` and `withdrawn` items and the screen's two
+headings U1112 added reach the window's Details alone, never its headline.
+
+**Measured cost.** Read, not driven: no Swift toolchain in the container. A
+person approving from the window is not told why a track gone from Tidal was
+not removed, though nothing is written that the window does not show.
+
+**Closes when:** the window lists each kept row under its own line. Ledger only.
