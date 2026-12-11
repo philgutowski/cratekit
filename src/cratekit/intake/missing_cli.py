@@ -303,13 +303,17 @@ def _earlier_copy_kept(out: Path, name: str, rows, handed_on) -> listdoc.Written
     """The list's own earlier copy, kept for a continued pass, or None to refuse (U1114).
 
     A PASS WHOSE DOWNLOAD FAILED IN PART IS CONTINUED OVER ITS OWN LIST. Listed
-    again, the tracks its download fetched or refused for good are no longer
-    missing, so the list is shorter than the copy its download job was queued
-    over, and the job, found by that copy's path, retries only what failed.
-    Kept only when every row now listed is in the earlier copy exactly as it
-    stands there, at least one is gone and none is new, nothing is handed on,
-    and a download job of this library that was not cancelled names that copy.
-    Anything else is still refused over it, as before.
+    again, a track the download refused for good or the library came to hold is
+    no longer missing, so the list is shorter than the copy its download job was
+    queued over, and that job, found by the copy's path, is retried. A retry
+    runs again every item that failed, listed or not, so the copy is kept only
+    when every track it names that left the list is an item the job settled
+    (done or skipped), never one it would fetch again: a failed track the
+    library holds since would otherwise land twice. Kept only when, beside
+    that, every row now listed is in the copy exactly as it stands there, at
+    least one left and none is new, nothing is handed on, the manifest beside
+    it names the copy's tracks, and the job, of this library, was not
+    cancelled. Anything else is still refused over the copy, as before.
     """
     if tuple(handed_on):
         return None
@@ -318,10 +322,11 @@ def _earlier_copy_kept(out: Path, name: str, rows, handed_on) -> listdoc.Written
     try:
         earlier = json.loads(list_path.read_text(encoding="utf-8"))
         before = {str(track["id"]).strip(): track for track in earlier["tracks"]}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        described = set(json.loads(manifest_path.read_text(encoding="utf-8"))["rows"])
+        body, listed, unlisted = listdoc.document(rows)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, listdoc.ListDocRefused):
         return None
-    body, listed, unlisted = listdoc.document(rows)
-    if unlisted or not manifest_path.is_file():
+    if unlisted or described != set(before):
         return None
     if {key: value for key, value in earlier.items() if key != "tracks"} != {
         key: value for key, value in body.items() if key != "tracks"
@@ -332,27 +337,39 @@ def _earlier_copy_kept(out: Path, name: str, rows, handed_on) -> listdoc.Written
         return None
     if any(before.get(ref) != track for ref, track in now.items()):
         return None
-    if not _download_queued_over(list_path):
+    settled = _settled_by_download_over(list_path)
+    if settled is None or not set(before).difference(now) <= settled:
         return None
     return listdoc.Written(list_path, manifest_path, listed, ())
 
 
-def _download_queued_over(list_path: Path) -> bool:
-    """Whether a download job of this library, not cancelled, was queued over ``list_path``."""
+def _settled_by_download_over(list_path: Path) -> frozenset[str] | None:
+    """The items a download of this library queued over ``list_path`` settled, or None.
+
+    The newest such job that was not cancelled is the one ``sync land`` finds
+    and retries; its done and skipped items are the ones a retry leaves alone.
+    None when there is no such job.
+    """
     from cratekit.acquire import cli as acquire_cli  # noqa: PLC0415 - one module's key
     from cratekit.intake import beside  # noqa: PLC0415 - the download key, as beside reads it
 
-    key = beside.DOWNLOAD_KEY
     library_id = intake_cli._load().library.volume_id
     wanted = str(list_path.expanduser().absolute())
     with jobs.open_store() as store:
-        return any(
-            job.handler_key == key
-            and job.library_id == library_id
-            and str((job.payload or {}).get(acquire_cli.LIST) or "") == wanted
-            and job.state is not jobs.JobState.CANCELLED
-            for job in jobs.list_jobs(store)
-        )
+        # ``list_jobs`` is newest first, as sync land reads it.
+        for job in jobs.list_jobs(store):
+            if (
+                job.handler_key == beside.DOWNLOAD_KEY
+                and job.library_id == library_id
+                and str((job.payload or {}).get(acquire_cli.LIST) or "") == wanted
+                and job.state is not jobs.JobState.CANCELLED
+            ):
+                return frozenset(
+                    str(item.item_id).strip()
+                    for item in jobs.items(store, job.job_id)
+                    if item.state in (jobs.ItemState.DONE, jobs.ItemState.SKIPPED)
+                )
+    return None
 
 
 def _written_or_refuse(out: Path, name: str, rows, provenance, subject, handed_on=()):

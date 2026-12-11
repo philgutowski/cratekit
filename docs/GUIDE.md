@@ -909,11 +909,14 @@ them under `pair_downloads_taken`.
   out, and continue.
 - `crate sync land --pass-run RUN_ID` continues an earlier pass, by either run
   id it printed. Jobs already ended are read, not driven again. A pass whose
-  download failed in part is continued over its own list: the tracks its
-  download fetched or refused for good since are no longer missing, so the list
-  read again is shorter, and the earlier copy its download was queued over is
-  kept, so the download retries only what failed (U1114). A list that gained a
-  track, or changed one, is still refused over the copy.
+  download failed in part is continued over its own list: a track its download
+  refused for good, or the library came to hold, is no longer missing, so the
+  list read again is shorter, and the earlier copy its download was queued over
+  is kept, so the download is retried over it (U1114). A retry runs every
+  failed item again, so the copy is kept only when each track that left the
+  list is one the download settled, never one it would fetch again; a list that
+  gained a track, changed one, or lost one the retry would fetch is still
+  refused over the copy.
 - A track the downloader saves under another suffix than it reports (a FLAC
   extracted from its stream, reported under the `.m4a` it guessed for a track
   whose catalogue entry carries no quality tags) lands as the file it saved,
