@@ -2309,6 +2309,20 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   `--calls-per-hour`) the writing command needs, read against the configured
   ceiling: put it before `run decide ... --continue`, since a continued run
   keeps no root option. The app's approval window passes it for you.
+- Each paired Tidal playlist read whole is kept (U1115), beside what `sync
+  removed` keeps, and a later sync plans that pair from it, reading nothing,
+  while Tidal lists the playlist with the same track count and last updated
+  time, for up to a week. A playlist changed on Tidal, changed in the last
+  half hour, synced in the last half hour, or with an order pending or stopped
+  on it, is read again.
+- With no argument, a plan the call ceiling or the hour's budget stops part
+  way plans and gates the pairs it read whole, names the rest under `left
+  out`, says where it stopped under `plan stopped`, and adds `left_out` and
+  `left_out_calls` (what reading them is expected to take) to `calls to
+  continue`; a pair stopped mid read keeps nothing. The next `crate sync pair`
+  reads only those left out. If the pairs it read have nothing to write, the
+  run stops on the ceiling or the hour as before, saying how many were left
+  out. A stop before any pair is read whole stops as before.
 - After a removal on Tidal it cannot read back, it names the playlist: look
   at it in the Tidal app before running anything again.
 - Tidal's order is kept in rekordbox's order only for pairs under GIG READY;

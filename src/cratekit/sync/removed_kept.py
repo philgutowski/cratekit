@@ -38,6 +38,12 @@ of :data:`HELD_FOR` were sized for reading time, not for the mark's trust.
 says a refused read or write of the store in its warnings, and ``swipe unlist``
 on its gate's screen too.
 
+``crate sync pair`` HOLDS ITS OWN FIELD OF THE SAME READ (U1115): a pair's
+account playlist read whole keeps, beside these fields, what a pair plan reads
+(:mod:`cratekit.sync.pair_held`), taken under :data:`MARKED_FOR` as ``swipe
+unlist`` takes its tracks. A run of this verb rewrites the entry without it, so
+the pair reads that playlist again.
+
 Written as it goes, every :data:`FLUSH_EVERY` changes and on the way out, the
 call ceiling's park and the hour's included, so a stopped run keeps what it
 read; each write merges what another run wrote meanwhile, the later read of a

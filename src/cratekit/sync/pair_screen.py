@@ -364,20 +364,19 @@ def plan(
 def budget_parks() -> dict[str, str]:
     """The parks a plan stops part way on and keeps what it read whole (U1115), each in words.
 
-    The call ceiling, the hour's budget and the night's; a cooldown or any
-    other refusal stops the plan as it did.
+    The call ceiling and the hour's budget, as the card asks; the night's
+    line, a cooldown or any other refusal stops the plan as it did.
     """
     from cratekit.core import provider_gate  # noqa: PLC0415 - as pair_cli's _ceiling does
 
     return {
         provider_gate.CEILING: "the call ceiling",
         provider_gate.BUDGET: "the hour's call budget",
-        provider_gate.NIGHT: "the night's call budget",
     }
 
 
 def _budget(exc: CratekitError) -> bool:
-    """Whether a refusal is a park on the calls a command, the hour or the night may make."""
+    """Whether a refusal is a park on the calls a command or the hour may make."""
     return isinstance(exc, jobs.Parked) and exc.cause.reason in budget_parks()
 
 
