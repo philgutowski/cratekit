@@ -3896,3 +3896,24 @@ The nightly macOS run's last verdict, on `93094ec0`, was red on 7 ids: the timin
 **Decided by the session under Phillip's instruction of 2026-11-21:** the second high precision run on 18 Month Free Trial on Normal rather than Dynamic, since a tech house track with a drifting Dynamic grid most likely holds one tempo; Use Me's 155 kept as rekordbox read it, under his rule from this sitting that a double time read which mixes is not wrong, and named for his ear; Ain't No Sunshine retitled 79 through the landing's own session, the narrowest adopt that reaches a row already cleared, over a library wide adopt.
 
 **Left in place, superseding the line above:** the `dyn` My Tag on 18 Month Free Trial, his to remove; Use Me's 155 for his ear; the four swipes from 2026-12-01; the stale "Cratekit approval" window; the 13 provider candidates; sitting 125's three throwaway rows.
+
+## Sitting 128, 2026-12-11, driven by the attended-orchestrator skill, on the development checkout at `c094c5c0`
+
+From 13:33Z on 2026-12-11, a new sitting after sitting 127's end state. The installed and night copies read 0.21.0, which does not carry U1113, so every `crate` line ran from the development checkout's own `crate` at `c094c5c0`. Readiness: on mains power, the library drive mounted, rekordbox and its agent gone, no job but the swipe service, both backups under a day old, the account's hour unspent, the phone on the tailnet, and all three interpreters reading the keychain items with no prompt. Desktop control for rekordbox and iPhone Mirroring was granted on Phillip's second answer, the first request having timed out unseen. Phillip has no second iPhone, so A253 was not run.
+
+macOS battery green at c094c5c01e264fd87ecb81505890ac6e93c0745f: 26950 passed, 1 skipped, ruff and scan clean
+
+The nightly macOS run's last verdict is still the one sitting 127 read, red on `93094ec0`, with no newer run.
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| The pass | `crate sync land`, pass run `2026-12-11T13:51:28Z-3fec36b2737d26fb`, from 13:51Z | the hearts read short by 14 the provider withholds; 1 intake job; 30 missing tracks listed; the download, job `2026-12-11T13:52:41Z-2a3e48ac58fe8fac`, finished 9, declined 10 and failed 11 `unavailable-transient`, so the pass stopped at `download` (exit 41); 158 calls, none rate limited | stopped |
+| Why the 11 failed | read in the staging folder and the vendored downloader | the 11 are one compilation (Elephant, Skyscraper; Romare, Motherless Child; Nomo, My Dear; and eight more). Each failed as "could not be read as audio" at a `.m4a` path that does not exist, while a good FLAC of the same name, 16 bit and 44.1 kHz, sits beside it. The tool guesses `.m4a` for a track whose catalogue entry carries no metadata tags, saves the FLAC it extracts under `.flac`, and returns the guess; the lossless probe then reads a missing file. Deterministic, so a retry fails the same way | read |
+| The pass continued | `crate sync land --pass-run 2026-12-11T13:51:28Z-3fec36b2737d26fb` at 13:59Z | refused at `missing` (exit 30, `intake-list-unusable`): the pass's manifest "already exists and holds something else", 8 of the declined compilation tracks no longer reading as missing | stopped |
+| Filed | U1114 (#1505), P1 | the landed path read from the file the tool wrote, and a pass whose download partly failed continued to its landing | filed |
+
+**Left open, with a Progress comment:** A266 (#1453), a pass landing into a renamed playlist, now waiting on U1114 (#1505), since this sitting's pass cannot reach its landing; A253 (#1356), two real iPhones, waiting on a second iPhone Phillip does not have.
+
+**Decided by the session under Phillip's instruction of 2026-11-21:** U1114 filed at P1 rather than P2, since every pass that meets such a track stops at its download with nothing landed; the 11 FLAC files and the 9 downloaded files left where the pass put them, over moving them by hand or moving the pass's manifest aside as the refusal offers, so U1114's continuation lands them through the pass's own steps; the sitting closed with no rekordbox visit, since nothing landed and INBOX / Analyze holds no row.
+
+**Left in place for the next sitting:** pass `2026-12-11T13:51:28Z-3fec36b2737d26fb` stopped at its download, its 9 downloaded files in the library volume's Downloads folder and the 11 FLAC files in its staging folder, to be continued with `crate sync land --pass-run` once U1114 lands; the `dyn` My Tag on 18 Month Free Trial, his to remove; Use Me's 155 for his ear; the four swipes from 2026-12-01; the stale "Cratekit approval" window; the 13 provider candidates; sitting 125's three throwaway rows.
