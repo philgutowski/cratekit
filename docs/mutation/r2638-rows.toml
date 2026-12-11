@@ -92,9 +92,9 @@ file = "src/cratekit/export/set_cli.py"
 surface = "user"
 tests = ["tests/test_export_set.py"]
 old = '''        except CratekitError as exc:
-            said = ('''
+            if isinstance(exc, Parked):'''
 new = '''        except ZeroDivisionError as exc:
-            said = ('''
+            if isinstance(exc, Parked):'''
 
 [[rows]]
 id = "M9_unread_not_said_when_nothing_missing"
