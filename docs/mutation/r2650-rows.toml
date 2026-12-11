@@ -1,0 +1,249 @@
+name = "r2650"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_never_asked"
+description = "plan_removed: offer every row the other answers offer, never asking whether the service took it off"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            if answer.answer == OFFERED:
+                if codes is None:'''
+new = '''            if False:
+                if codes is None:'''
+
+[[rows]]
+id = "R2_no_relink"
+description = "_by_the_service: never keep a row relinked, so a reissue under a new id asks the catalogue and is offered"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        if relisted:
+            return replace(kept, why=RELINKED, kept_by=relisted)'''
+new = '''        if False:
+            return replace(kept, why=RELINKED, kept_by=relisted)'''
+
+[[rows]]
+id = "R3_no_file_isrc"
+description = "_by_the_service: read the row's ISRC from the database only, never its file"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    code = codes.get(held.content_id) or pair_read.file_identity(cfg, held.file)[0]'''
+new = '''    code = codes.get(held.content_id)'''
+
+[[rows]]
+id = "R4_no_database_isrc"
+description = "_by_the_service: read the row's ISRC from its file only, never the database"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    code = codes.get(held.content_id) or pair_read.file_identity(cfg, held.file)[0]'''
+new = '''    code = pair_read.file_identity(cfg, held.file)[0]'''
+
+[[rows]]
+id = "R5_untold_offered"
+description = "_by_the_service: keep only a release the catalogue says it withdrew, offering one it could not tell"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        if answer is not True:'''
+new = '''        if answer is False:'''
+
+[[rows]]
+id = "R6_withdrawn_named_untold"
+description = "_by_the_service: name every kept release untold, never withdrawn"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''                why=WITHDRAWN if answer is False else OFFER_UNTOLD,'''
+new = '''                why=OFFER_UNTOLD,'''
+
+[[rows]]
+id = "R7_release_unnamed"
+description = "_by_the_service: keep a withdrawn row without naming the release"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''                kept_by=(ref,) if ref else (),'''
+new = '''                kept_by=(),'''
+
+[[rows]]
+id = "R8_no_id_offered"
+description = "_by_the_service: read a release listed with no id as offered"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        answer = offers(ref) if ref else None'''
+new = '''        answer = offers(ref) if ref else True'''
+
+[[rows]]
+id = "R9_offers_not_remembered"
+description = "Offers: ask again a release already answered"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        if remote_id in self.answers:
+            return self.answers[remote_id]'''
+new = '''        if False:
+            return self.answers[remote_id]'''
+
+[[rows]]
+id = "R10_asks_after_failure"
+description = "Offers: keep asking after a read failed"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        if not self.failed:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "R11_failure_raises"
+description = "Offers: let a refused account or a failed read stop the verb"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            except CratekitError as exc:
+                self.failed = exc.cause.message or exc.cause.reason'''
+new = '''            except ZeroDivisionError as exc:
+                self.failed = str(exc)'''
+
+[[rows]]
+id = "R12_any_answer_read"
+description = "Offers: read whatever the account answers as the answer, a non bool included"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        self.answers[remote_id] = answer if isinstance(answer, bool) else None'''
+new = '''        self.answers[remote_id] = answer'''
+
+[[rows]]
+id = "R13_asked_while_partial"
+description = "plan_removed: ask the catalogue of a row kept only by a partial read"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''            if answer.answer == OFFERED:
+                if codes is None:'''
+new = '''            if answer.answer == OFFERED or answer.why == PARTIAL_READ:
+                if codes is None:'''
+
+[[rows]]
+id = "R14_apply_asks_again"
+description = "sync_removed: hand the apply a fresh Offers, so its replan asks the catalogue again"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        reads=reads,
+        offers=offers,
+        unreadable=len(unreadable),
+    )
+    data["totals"] = {'''
+new = '''        reads=reads,
+        offers=_offers(cfg),
+        unreadable=len(unreadable),
+    )
+    data["totals"] = {'''
+
+[[rows]]
+id = "R15_relinked_unwarned"
+description = "_by_the_service warnings: never name a relinked row"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    if relinked:
+        found.append('''
+new = '''    if False:
+        found.append('''
+
+[[rows]]
+id = "R16_withdrawn_unwarned"
+description = "_by_the_service warnings: never name a withdrawn or untold row"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    if withdrawn:
+        failed = offers.failed'''
+new = '''    if False:
+        failed = offers.failed'''
+
+[[rows]]
+id = "R17_untold_unwarned"
+description = "_by_the_service warnings: name a withdrawn row, never an untold one"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        one for one in plan.answers if one.why in (removed.WITHDRAWN, removed.OFFER_UNTOLD)'''
+new = '''        one for one in plan.answers if one.why == removed.WITHDRAWN'''
+
+[[rows]]
+id = "R18_failure_unnamed"
+description = "_by_the_service warnings: never name why the catalogue could not be asked"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''        failed = offers.failed if offers is not None else ""'''
+new = '''        failed = ""'''
+
+[[rows]]
+id = "R19_gate_unnamed"
+description = "facts: never list the service's kept rows on the gate"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    return {"kept, the service's edit": kept} if kept else {}'''
+new = '''    return {}'''
+
+[[rows]]
+id = "R20_warnings_without_offers"
+description = "sync_removed: build the warnings without the plan's Offers"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    warnings = warnings_of(plan, offers) + _kept_warnings(kept, reads)'''
+new = '''    warnings = warnings_of(plan) + _kept_warnings(kept, reads)'''
+
+[[rows]]
+id = "S1_on_another_sample"
+description = "_answer (existing guard, sampled): never keep a row another synced playlist holds"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    if still:
+        return replace(shown, why=ON_ANOTHER, kept_by=still)'''
+new = '''    if False:
+        return replace(shown, why=ON_ANOTHER, kept_by=still)'''
+
+[[rows]]
+id = "S2_in_yours_sample"
+description = "_answer (existing guard, sampled): never keep a row a keep folder's playlist holds"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    if yours:
+        return replace(shown, why=IN_YOURS, kept_by=yours)'''
+new = '''    if False:
+        return replace(shown, why=IN_YOURS, kept_by=yours)'''
+
+[[rows]]
+id = "S3_stale_digest_sample"
+description = "apply_removed (existing guard, sampled): apply a plan whose replan moved"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    if again.digest != plan.digest:'''
+new = '''    if False:'''
+
+[[dropped]]
+id = "D1_relink_on_any_playlist"
+description = "_by_the_service: relink by a playlist the row was not taken off"
+reason = "keeps more, never offers more: no user facing cost to measure"
+
+[[rows]]
+id = "R21_isrc_unfolded"
+description = "_by_the_service: compare the row's ISRC to the listing's codes unfolded, so a hyphenated spelling relinks nothing"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''                and code in {match.isrc_token(one) for one in reads[account].isrcs}'''
+new = '''                and code in reads[account].isrcs'''
