@@ -640,3 +640,22 @@ def test_the_withdrawn_record_refuses_to_write_unlocked(five_landed, monkeypatch
 
     assert refused.value.cause.reason == removed_withdrawn.UNUSABLE
     assert not record.path.exists()
+
+
+def test_a_release_this_plan_heard_untold_is_read_untold_before_any_other_is_asked():
+    asked: list[str] = []
+
+    class Remote:
+        def track_offered(self, remote_id: str) -> bool | None:
+            asked.append(remote_id)
+            return None
+
+    offers = removed.Offers(Remote)
+    assert offers("A") is None
+
+    answer = removed._by_the_service(
+        None, OFFERED, _reached("C", "A"), reads={}, names={}, codes={}, offers=offers  # type: ignore[arg-type]
+    )
+
+    assert (answer.why, answer.kept_by) == (removed.OFFER_UNTOLD, ("A",))
+    assert asked == ["A"]
