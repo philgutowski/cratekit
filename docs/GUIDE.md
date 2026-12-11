@@ -1852,13 +1852,25 @@ not been measured.
 
 - **Offered**: the pass downloaded it, its file is where the pass's landing
   filed it, no other synced playlist on the account and none of your hearts
-  still holds it, and no playlist under a keep folder holds it in rekordbox
-  (below).
+  still holds it, no playlist under a keep folder holds it in rekordbox
+  (below), and the catalogue still offers it, so a person took it off
+  (R-2650, below).
 - **Kept**: a track the library held before the pass, one whose file the pass
   did not bring, one still on another synced playlist (by its id, its ISRC,
   or its artist and title), one in a playlist under a keep folder, and one a
   table rekordbox's removal was
-  never measured on names (a sampler slot, say; a My Tag no longer keeps it). Each is shown with what keeps it. A
+  never measured on names (a sampler slot, say; a My Tag no longer keeps it).
+  Each is shown with what keeps it. **The service's edits are kept**
+  (R-2650), asked last and only of a track every other rule would offer, as
+  `sync pair` reads them: a track whose row's ISRC (the database's, else its
+  file's) a playlist it was taken off lists again under a new release is
+  kept as relinked, naming that playlist, and the run asks nothing; any
+  other asks the catalogue once for each release it was listed as, and one
+  the catalogue no longer offers is kept as withdrawn, naming the release,
+  as is one it cannot say about. A failed read, or an account that will not
+  open, keeps every such track and asks nothing more. The warnings
+  `sync-removed-relinked` and `sync-removed-withdrawn` name each, and the
+  gate's screen lists them under `kept, the service's edit`. A
   synced playlist is one a pass swept, queued or took, one still titled
   with the old `DOWNLOADED ` prefix, a pair, or one a landing downloaded.
 - **Left**: a track no single row holds now: none does, two claim its file,

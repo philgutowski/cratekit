@@ -13,6 +13,10 @@ The rules are :mod:`cratekit.sync.removed`'s; this is the order a person meets t
   so a run the call ceiling or the hour's line stops is continued by running
   it again, which reads only what is left and any playlist the account's
   listing shows written since;
+* a row every other answer offers is asked last whether the service took it
+  off, not a person (R-2650): the account is opened at the first question,
+  each release asked once, and every row kept so is named in the warnings
+  ``sync-removed-relinked`` and ``sync-removed-withdrawn`` and on the gate;
 * a plan that offers nothing ends there, writing nothing;
 * otherwise the backup acknowledgment, then the gate ``sync.removed.confirm``
   over the digested plan (U288, R-1830);
@@ -75,6 +79,11 @@ RETIRED_NOW = "sync-removed-retired-now"
 #: account needs raised ceilings, or runs again until it finishes (R-1716).
 RETIRE_COMMAND = "crate --calls N --calls-per-hour M sync removed --retire"
 
+#: R-2650. Removed rows kept since a playlist lists their ISRC again under a
+#: new release, and those the catalogue no longer offers or could not say.
+RELINKED = "sync-removed-relinked"
+WITHDRAWN = "sync-removed-withdrawn"
+
 
 def build_removed(parser, entry) -> None:
     del entry
@@ -121,7 +130,9 @@ def payload(plan: removed.RemovedPlan) -> dict[str, Any]:
     }
 
 
-def warnings_of(plan: removed.RemovedPlan) -> list[dict[str, str]]:
+def warnings_of(
+    plan: removed.RemovedPlan, offers: removed.Offers | None = None
+) -> list[dict[str, str]]:
     found: list[dict[str, str]] = []
     if plan.partial:
         named = "; ".join(
@@ -210,6 +221,46 @@ def warnings_of(plan: removed.RemovedPlan) -> list[dict[str, str]]:
                 ),
             }
         )
+    return [*found, *_by_the_service(plan, offers)]
+
+
+def _by_the_service(
+    plan: removed.RemovedPlan, offers: removed.Offers | None
+) -> list[dict[str, str]]:
+    """The warnings naming each row kept since the service took it off (R-2650)."""
+    relinked = [one for one in plan.answers if one.why == removed.RELINKED]
+    withdrawn = [
+        one for one in plan.answers if one.why in (removed.WITHDRAWN, removed.OFFER_UNTOLD)
+    ]
+    found: list[dict[str, str]] = []
+    if relinked:
+        found.append(
+            {
+                "code": RELINKED,
+                "message": (
+                    f"{len(relinked)} removed track(s) kept, since a playlist they were "
+                    f"taken off lists the same recording again under a new release: "
+                    + "; ".join(
+                        f"{one.artist} - {one.title}, on {', '.join(one.kept_by)}"
+                        for one in relinked
+                    )
+                ),
+            }
+        )
+    if withdrawn:
+        failed = offers.failed if offers is not None else ""
+        found.append(
+            {
+                "code": WITHDRAWN,
+                "message": (
+                    f"{len(withdrawn)} removed track(s) kept, since the catalogue no longer "
+                    f"offers them or could not say, so no person is known to have taken "
+                    f"them off: "
+                    + "; ".join(f"{one.artist} - {one.title} ({one.why})" for one in withdrawn)
+                    + (f". The catalogue could not be asked: {failed}" if failed else "")
+                ),
+            }
+        )
     return found
 
 
@@ -232,6 +283,7 @@ def facts(
             f"{one.artist} - {one.title}, taken off {', '.join(one.removed_from)}: {one.file}"
             for one in plan.offered
         ],
+        **_kept_by_the_service(plan),
         "kept or left": len(plan.answers) - len(plan.offered),
         "memberships renumbered": plan.renumbered,
         "writes": (
@@ -245,6 +297,16 @@ def facts(
             "to the Trash"
         ),
     }
+
+
+def _kept_by_the_service(plan: removed.RemovedPlan) -> dict[str, list[str]]:
+    """Each row kept since the service took it off, named on the gate when any (R-2650)."""
+    kept = [
+        f"{one.artist} - {one.title}, taken off {', '.join(one.removed_from)}: {one.why}"
+        for one in plan.answers
+        if one.why in removed.BY_THE_SERVICE
+    ]
+    return {"kept, the service's edit": kept} if kept else {}
 
 
 def _gate(entry, name: str = CONFIRM_GATE) -> Any:
@@ -489,6 +551,7 @@ def sync_removed(ctx) -> Envelope:
     registry = tree_registry.read(cfg)
     records, unreadable = session.scan_log(cfg)
     found = removed.downloaded(cfg, records)
+    offers = _offers(cfg)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
         reads, kept = _read_synced(cfg, found, every=False)
         plan = removed.plan_removed(
@@ -497,10 +560,11 @@ def sync_removed(ctx) -> Envelope:
             records=records,
             found=found,
             reads=reads,
+            offers=offers,
             unreadable=len(unreadable),
         )
     data = payload(plan)
-    warnings = warnings_of(plan) + _kept_warnings(kept, reads)
+    warnings = warnings_of(plan, offers) + _kept_warnings(kept, reads)
     if not plan.offered:
         return ctx.envelope(
             data=data,
@@ -523,6 +587,7 @@ def sync_removed(ctx) -> Envelope:
         records=records,
         found=found,
         reads=reads,
+        offers=offers,
         unreadable=len(unreadable),
     )
     data["totals"] = {
@@ -550,6 +615,17 @@ def sync_removed(ctx) -> Envelope:
     )
 
 
+def _offers(cfg) -> removed.Offers:
+    """The catalogue's offers, the account opened only at the first question (R-2650, U1112)."""
+
+    def opened() -> Any:
+        from cratekit.modules.outbound import account as outbound_account
+
+        return outbound_account.resolve(cfg)
+
+    return removed.Offers(opened)
+
+
 def written(
     cfg,
     plan: removed.RemovedPlan,
@@ -567,6 +643,6 @@ def written(
 
 __all__ = [
     "APPLIED", "CONFIRM_GATE", "GONE", "HEARTS_WITHHELD", "PARTIAL", "RECORDS_UNREADABLE",
-    "RETIRED", "RETIRED_NOW", "RETIRE_COMMAND", "RETIRE_GATE", "UNAVAILABLE", "build_removed",
+    "RELINKED", "RETIRED", "RETIRED_NOW", "RETIRE_COMMAND", "RETIRE_GATE", "UNAVAILABLE", "WITHDRAWN", "build_removed",
     "facts", "payload", "retirable", "retire", "sync_removed", "written"
 ]

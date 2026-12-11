@@ -453,7 +453,9 @@ lists there (U287): no row of it by its id, ISRC, or artist and title folded as
 a recording. `crate sync removed` answers each one's row **offered** for
 removal from the collection or **kept** (held before the pass, not this pass's
 file, on another synced playlist, in a playlist of yours, named by a table
-rekordbox's removal was never measured on, which a live My Tag link is not), or **left** when no
+rekordbox's removal was never measured on, which a live My Tag link is not,
+or the service's edit, as U1112 reads a pair: relinked by its row's ISRC,
+withdrawn by the catalogue, or a catalogue that could not say, R-2650), or **left** when no
 single row holds it. Nothing is offered while a synced playlist is not read
 whole, save two shapes read whole for this question (U320): the hearts short
 only by what the provider withholds, a tenth of their count and 49 hearts at

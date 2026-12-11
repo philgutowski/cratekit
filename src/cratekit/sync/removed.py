@@ -46,6 +46,11 @@ EACH ROW GETS ONE ANSWER, the first that holds:
   parents do not reach the root, keeps;
 * ``kept, named by a table rekordbox's removal was never measured on``: the
   removal would refuse it (U288);
+* ``kept`` by the service (R-2650), asked last, as U1112 reads a pair: a
+  playlist it was taken off lists its row's ISRC again, the database's or
+  else its file's, so the service RELINKED it; or the catalogue no longer
+  offers a release it was listed as, or cannot say, or the read failed, each
+  release asked once, so only a person's removal is offered;
 * ``offered``.
 
 A row reached from two playlists or passes is one answer, offered when ANY
@@ -79,9 +84,9 @@ from cratekit.core import (
 from cratekit.core.cause import Cause, CratekitError, refuse
 from cratekit.intake import account_playlists, ingest, native, refill, set_playlist
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import playlists, unavailable
+from cratekit.sync import pair_model, pair_read, playlists, unavailable
 from cratekit.sync.watermarks import WatermarkStore
-from cratekit.write import trees
+from cratekit.write import playlist_pair, trees
 from cratekit.write.row_defaults import watched_roots
 
 if TYPE_CHECKING:
@@ -101,6 +106,14 @@ IN_YOURS = "in a playlist of yours"
 PARTIAL_READ = "not offered while a synced playlist could not be read whole"
 #: U288. The removal would refuse such a row (a sampler slot, say; a live My Tag link no longer, U1051).
 UNMEASURED = "named by a table rekordbox's removal was never measured on"
+
+#: R-2650. Kept since the service, not a person, took it off, as U1112 reads a
+#: pair: the row's own ISRC is listed again under a new release, or the
+#: catalogue no longer offers a release it was listed as, or cannot say.
+RELINKED = "a playlist it was taken off lists another release of it by its ISRC, so the service relinked it"
+WITHDRAWN = pair_model.NOT_OFFERED
+OFFER_UNTOLD = pair_model.OFFER_UNTOLD
+BY_THE_SERVICE = (RELINKED, WITHDRAWN, OFFER_UNTOLD)
 
 #: Why a removed track has no row to answer, beside the resolver's own reasons.
 NOT_CARRIED = "the pass never downloaded it"
@@ -914,6 +927,39 @@ class _Reached:
     carried: bool = False
 
 
+class Offers:
+    """Whether the catalogue still offers each gone track, asked once and remembered (R-2650).
+
+    ``open_account`` is called at the first question, so a plan that would
+    offer nothing asks nothing. The same instance answers the apply's replan,
+    so the approved plan is taken again on the answers it was read with, and
+    no question is asked twice. True only when the catalogue serves the track
+    playable (``RemoteAccount.track_offered``, U1112). A refused account or a
+    failed read answers None, to that question and every later one, asking
+    nothing more; ``failed`` says why.
+    """
+
+    def __init__(self, open_account: Callable[[], Any]) -> None:
+        self._open = open_account
+        self._remote: Any = None
+        self.answers: dict[str, bool | None] = {}
+        self.failed = ""
+
+    def __call__(self, remote_id: str) -> bool | None:
+        if remote_id in self.answers:
+            return self.answers[remote_id]
+        answer: Any = None
+        if not self.failed:
+            try:
+                if self._remote is None:
+                    self._remote = self._open()
+                answer = self._remote.track_offered(remote_id)
+            except CratekitError as exc:
+                self.failed = exc.cause.message or exc.cause.reason
+        self.answers[remote_id] = answer if isinstance(answer, bool) else None
+        return self.answers[remote_id]
+
+
 def plan_removed(
     cfg: config.Config,
     db: Any,
@@ -921,9 +967,15 @@ def plan_removed(
     records: Sequence[session.SessionRecord],
     found: Sequence[Downloaded],
     reads: Mapping[str, Listing],
+    offers: Offers,
     unreadable: int = 0,
 ) -> RemovedPlan:
-    """Answer every removed track against the library as it is now. Reads, writes nothing."""
+    """Answer every removed track against the library as it is now. Reads, writes nothing.
+
+    A row every other answer would offer is asked last whether the service,
+    not a person, took it off (:func:`_by_the_service`), so a plan that
+    offers nothing asks the catalogue nothing.
+    """
     listings = tuple(reads.values())
     partial = any(one.state in NOT_WHOLE for one in listings)
     removed = removals(found, reads)
@@ -967,18 +1019,29 @@ def plan_removed(
                     held.brought = True
         members = memberships(db, reached)
         unmeasured = rb_writer.CollectionRemoval.held(db, reached)
+        names = {one.account: one.name for one in found}
+        codes: dict[str, str] | None = None
         for held in reached.values():
-            answers.append(
-                _answer(
-                    held,
-                    reads=listings,
-                    held_by=members.get(held.content_id, ()),
-                    keep=keep,
-                    partial=partial,
-                    names={one.account: one.name for one in found},
-                    unmeasured=unmeasured.get(held.content_id, {}),
-                )
+            answer = _answer(
+                held,
+                reads=listings,
+                held_by=members.get(held.content_id, ()),
+                keep=keep,
+                partial=partial,
+                names=names,
+                unmeasured=unmeasured.get(held.content_id, {}),
             )
+            if answer.answer == OFFERED:
+                if codes is None:
+                    codes = {
+                        content_id: code
+                        for code, ids in playlist_pair.rows_by_isrc(db, match.isrc_token).items()
+                        for content_id in ids
+                    }
+                answer = _by_the_service(
+                    cfg, answer, held, reads=reads, names=names, codes=codes, offers=offers
+                )
+            answers.append(answer)
     offered = [one.content_id for one in answers if one.answer == OFFERED]
     plan = RemovedPlan(
         listings=listings,
@@ -1034,6 +1097,50 @@ def _answer(
     return replace(shown, answer=OFFERED)
 
 
+def _by_the_service(
+    cfg: config.Config,
+    offered: Answer,
+    held: _Reached,
+    *,
+    reads: Mapping[str, Listing],
+    names: Mapping[str, str],
+    codes: Mapping[str, str],
+    offers: Offers,
+) -> Answer:
+    """An offered row kept when the service took it off, not a person (R-2650).
+
+    U1112's reading of a pair, shared: only a person takes off a track the
+    catalogue still offers. RELINKED: a playlist it was taken off lists its
+    row's ISRC (the database's, else its file's, as a pair reads it), so the
+    service swapped the release. Otherwise each release it was listed as asks
+    the catalogue once, and the row stays offered only when every answer is
+    True: WITHDRAWN names the release no longer offered, OFFER_UNTOLD one with
+    no id, an answer naming nothing, or a read that failed.
+    """
+    kept = replace(offered, answer=KEPT)
+    code = codes.get(held.content_id) or pair_read.file_identity(cfg, held.file)[0]
+    if code:
+        relisted = tuple(
+            dict.fromkeys(
+                reads[account].name or names.get(account) or account
+                for account in held.accounts
+                if account in reads
+                and code in {match.isrc_token(one) for one in reads[account].isrcs}
+            )
+        )
+        if relisted:
+            return replace(kept, why=RELINKED, kept_by=relisted)
+    for ref in dict.fromkeys(one.ref or "" for one in held.wanted):
+        answer = offers(ref) if ref else None
+        if answer is not True:
+            return replace(
+                kept,
+                why=WITHDRAWN if answer is False else OFFER_UNTOLD,
+                kept_by=(ref,) if ref else (),
+            )
+    return offered
+
+
 # ---------------------------------------------------------------------------
 # The removal, behind the gate (U288)
 # ---------------------------------------------------------------------------
@@ -1078,13 +1185,15 @@ def apply_removed(
     records: Sequence[session.SessionRecord],
     found: Sequence[Downloaded],
     reads: Mapping[str, Listing],
+    offers: Offers,
     unreadable: int,
     analysis_roots: Iterable[Path | str],
 ) -> Removed:
     """Take every offered row out of the collection in one guarded commit, and read it back.
 
     THE PLAN IS TAKEN AGAIN ON THIS HANDLE FIRST, since the approved one was
-    read on a copy; a moved digest refuses with nothing written.
+    read on a copy; a moved digest refuses with nothing written. ``offers`` is
+    the plan's own, so the catalogue is not asked again (R-2650).
 
     WHAT IS WRITTEN IS REKORDBOX'S OWN REMOVE FROM COLLECTION (A178, A185): each
     offered row and its rows in the six tables beside it and its live My Tag links
@@ -1107,6 +1216,7 @@ def apply_removed(
         records=records,
         found=found,
         reads=reads,
+        offers=offers,
         unreadable=unreadable,
     )
     if again.digest != plan.digest:

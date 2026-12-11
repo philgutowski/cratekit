@@ -364,7 +364,11 @@ answered as the session:
     crate run decide RUN_ID sync.removed.confirm apply --actor session --continue
 
 A track a table rekordbox's removal was never measured on names (a sampler
-slot, say) is answered kept with that table named; report it. A `vox` or
+slot, say) is answered kept with that table named; report it. A track the
+service relinked under a new release or withdrew, or whose offer the
+catalogue could not tell, is kept and named in the warnings
+`sync-removed-relinked` and `sync-removed-withdrawn` (R-2650); report each
+by name and do not chase it. A `vox` or
 `dyn` track is offered like any other, its My Tag links leaving with it. A plan the copy offers differently, or
 any refusal on the copy, stops this step: report it and answer nothing. A run
 that stops at the call ceiling or the hour's line holds each synced playlist it

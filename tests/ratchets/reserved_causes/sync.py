@@ -133,8 +133,11 @@ KEBAB_LITERALS = {
         'sync-removed-playlist-retired',
         'sync-removed-playlist-unavailable',
         'sync-removed-records-unreadable',
+        # 2026-12-11, R-2650: the service's edits, kept and named.
+        'sync-removed-relinked',
         'sync-removed-retire',
         'sync-removed-retired-now',
+        'sync-removed-withdrawn',
     ],
     # 2026-11-23, R-1716: the kept reads' three warnings.
     'sync/removed_kept.py': [

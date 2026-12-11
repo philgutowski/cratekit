@@ -853,6 +853,16 @@ person chose to remove, is the board bar's first.
 relinked by ISRC, kept when the catalogue no longer offers it, offered for
 removal only when the catalogue still does.
 
+**Closed 2026-12-11, R-2650 (issue #1495).** A row every other answer of
+`plan_removed` would offer is asked last, in `_by_the_service`
+(`src/cratekit/sync/removed.py`): its ISRC, the database's else its file's,
+listed again on a playlist it was taken off keeps it as relinked, asking
+nothing; otherwise each release it was listed as asks
+`RemoteAccount.track_offered` once, through `removed.Offers`, which the
+apply's replan reads again, and it stays offered only when every answer is
+True. A withdrawn, untold or failed read keeps it, named in
+`sync-removed-relinked` or `sync-removed-withdrawn` and on the gate.
+
 ---
 
 ## R-2651. The menu bar app's approval window shows no row a pair sync kept as relinked or withdrawn

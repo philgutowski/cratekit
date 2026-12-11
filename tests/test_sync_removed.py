@@ -30,10 +30,12 @@ from cratekit.intake import cli as intake_cli
 from cratekit.intake import missing_cli, native, set_playlist
 from cratekit.label import catalogue
 from cratekit.label.catalogue import AccountPlaylist
+from cratekit.modules.outbound import account as outbound_account
 from cratekit.sync import playlists, removed, removed_cli, twins
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
 from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, catalogue_factory
+from tests.outbound_fakes import FakeAccount
 from tests.test_intake_land_account_playlists_native import RUN, _land, _landed, _owned, _stage
 from tests.test_intake_land_account_playlists_native import (
     pinned_day as pinned_day,  # noqa: PLC0414
@@ -128,6 +130,9 @@ class Account:
         # nothing unless a test hearts its own track.
         self.fake = FakeCatalogue(hearts=[track("Elsewhere", track_id="tid-heart")])
         monkeypatch.setattr(catalogue, "resolve", catalogue_factory(self.fake))
+        # R-2650. The catalogue still offers every track unless a test withdraws one.
+        self.remote = FakeAccount()
+        monkeypatch.setattr(outbound_account, "resolve", lambda cfg: self.remote)
 
     def lists(self, playlist_id: str, name: str, tracks: list[Listed], *,
               declared: int | None = -1, counted: int | None = -1) -> None:
