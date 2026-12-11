@@ -12,10 +12,10 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.acquire import match
-from cratekit.cli import registry
+from cratekit.cli import gates, registry
 from cratekit.core import review, tags
 from cratekit.core.exit_codes import ExitCode
-from cratekit.export import set_cli
+from cratekit.export import set_cli, set_frozen
 from cratekit.intake import candidates
 from cratekit.label import catalogue
 from cratekit.label.catalogue import AccountPlaylist
@@ -390,10 +390,9 @@ def test_a_row_the_library_holds_is_listed_by_its_files_isrc_with_no_search(
     held.catalog["set-row-1"] = "tid-by-file"
     row = _seventh(cfg, listed)
     assert (row["id"], row["how"], row["action"]) == ("tid-by-file", "library-isrc", "add")
-    # Twice, once at the gate's refusal and once on the run that carries it out.
-    asked = _isrc_asked(album=handed)
-    assert held.matches == [asked, asked]
-    assert held.agreeing == ["set-row-1", "set-row-1"], "a file's tag was trusted alone"
+    # Once, at the gate's refusal: the run that carries it out reads the frozen row (R-2634).
+    assert held.matches == [_isrc_asked(album=handed)]
+    assert held.agreeing == ["set-row-1"], "a file's tag was trusted alone"
     assert fake.searched_for == []
 
 
@@ -415,7 +414,7 @@ def test_a_held_file_whose_isrc_the_account_cannot_name_is_searched_and_said(acc
     assert row["action"] == "unmatched"
     assert row["why"].startswith(
         "the provider names no single track under its library file's ISRC QZABC2600007; ")
-    assert fake.searched_for == [SEVEN, SEVEN]
+    assert fake.searched_for == [SEVEN]
 
 
 def test_held_copies_carrying_different_isrcs_ask_the_account_nothing(account, silence):
@@ -458,7 +457,7 @@ def test_a_held_file_with_no_isrc_is_searched_and_says_so(account, silence):
     _held(silence, cfg)
     row = _seventh(cfg, "held.txt")
     assert row["why"].startswith("the library holds it and its file carries no ISRC; ")
-    assert held.matches == [] and fake.searched_for == [SEVEN, SEVEN]
+    assert held.matches == [] and fake.searched_for == [SEVEN]
 
 
 def test_an_absent_music_folder_is_said_and_never_read_as_holding_nothing(account):
@@ -472,7 +471,7 @@ def test_an_absent_music_folder_is_said_and_never_read_as_holding_nothing(accoun
 def test_a_full_first_page_with_one_exact_and_a_second_with_none_lists_it(account):
     row, fake = _paged(account, [Hit("tid-7", *SEVEN), *_filler(49), *_filler(10, start=49)])
     assert (row["id"], row["how"], row["action"]) == ("tid-7", "search", "add")
-    assert fake.pages_asked == [(*SEVEN, 0), (*SEVEN, catalogue.TRACK_SEARCH_PAGE)] * 2
+    assert fake.pages_asked == [(*SEVEN, 0), (*SEVEN, catalogue.TRACK_SEARCH_PAGE)]
 
 
 @pytest.mark.parametrize(
@@ -504,7 +503,7 @@ def test_the_page_bound_reached_leaves_it_out_and_says_so(account):
     row, fake = _paged(account, [Hit("tid-7", *SEVEN), *_filler(pages * page + 20 - 1)])
     assert row["action"] == "unmatched"
     assert "the page bound was reached with one exact match" in row["why"]
-    assert [offset for *_row, offset in fake.pages_asked] == [n * page for n in range(pages)] * 2
+    assert [offset for *_row, offset in fake.pages_asked] == [n * page for n in range(pages)]
 
 
 def test_the_walk_never_asks_past_the_providers_ceiling_of_300():
@@ -805,3 +804,204 @@ def test_no_removal_shape_appears_in_the_set_path(source):
     }
     words = ("remove", "delete", "unheart", "clear")
     assert not {name for name in called if any(word in name for word in words)}
+
+
+# ── R-2634: a continue applies the plan its gate showed ─────────────────────
+
+
+def _record(run_id: str) -> dict:
+    return json.loads(gates.run_path(run_id).read_text())
+
+
+def _continue(refused: dict, argv: list[str], option: str = "apply") -> tuple[int, dict]:
+    run_id = refused["run_id"]
+    code, decided = drive(["run", "decide", run_id, BUILD, option, "--actor", "a-person"])
+    assert code == int(ExitCode.OK), decided
+    return drive(["--run", run_id, *argv])
+
+
+def _set_argv(cfg, rows=ROWS) -> list[str]:
+    return ["export", "set", str(_tracklist(cfg, rows=rows))]
+
+
+def test_a_continue_applies_the_shown_plan_when_a_search_answers_otherwise(account):
+    cfg, fake, held = account
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    shown = refused["cause"]["detail"]["shown"]
+    searched = len(fake.searched_for)
+    assert searched == len(ROWS), "the planning run searched every row"
+    # A minute later the provider answers otherwise: the fifth row has an exact hit.
+    fake.searches[FIVE] = [Hit("tid-5", *FIVE)]
+    code, done = _continue(refused, argv)
+    assert code == int(ExitCode.OK), done
+    assert len(fake.searched_for) == searched, "the continue searches nothing"
+    (playlist,) = held.playlists
+    assert held.playlists[playlist] == ["tid-1", "tid-2", "tid-3", "tid-4"]
+    assert done["data"]["digest"] == shown["digest"]
+    assert [row["action"] for row in _tracks(done)] == ["add"] * 4 + ["unmatched"]
+
+
+def test_a_continue_spends_no_search_even_while_the_gate_waits(account):
+    cfg, fake, _held = account
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    searched = len(fake.searched_for)
+    fake.searches[FIVE] = [Hit("tid-5", *FIVE)]
+    code, again = drive(["--run", refused["run_id"], *argv])
+    assert code == int(ExitCode.DECISION_REQUIRED), again
+    assert len(fake.searched_for) == searched
+    shown = again["cause"]["detail"]["shown"]
+    assert shown["digest"] == refused["cause"]["detail"]["shown"]["digest"]
+    assert set_frozen.CHANGED not in shown
+
+
+def test_a_track_put_on_by_hand_before_the_continue_refuses_and_names_it(built):
+    cfg, fake, held = built
+    fake.searches[FIVE] = [Hit("tid-5", *FIVE)]
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    assert refused["cause"]["detail"]["shown"]["tracks"].startswith("1 to add")
+    (playlist,) = held.playlists
+    held.playlists[playlist].append("tid-5")  # a person puts it on by hand
+    chunks = list(held.chunks)
+    code, stale = _continue(refused, argv)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    changed = stale["cause"]["detail"]["shown"][set_frozen.CHANGED]
+    assert changed == [f"{NAME}: no longer adds Artist Five - Title Five"]
+    assert held.chunks == chunks, "nothing was written"
+
+
+def test_a_playlist_another_run_made_meanwhile_is_named_and_never_made_twice(account):
+    cfg, _fake, held = account
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    _built(_tracklist(cfg))  # another run makes the playlist before this one continues
+    (playlist,) = held.playlists
+    code, stale = _continue(refused, argv)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    changed = stale["cause"]["detail"]["shown"][set_frozen.CHANGED]
+    assert f"{NAME}: action was 'create', now 'reuse'" in changed
+    assert f"{NAME}: remote_id was '', now {playlist!r}" in changed
+    assert f"{NAME}: no longer adds Artist One - Title One" in changed
+    # Continued again with no new answer, it names what moved since the answer.
+    code, second = drive(["--run", refused["run_id"], *argv])
+    assert code == int(ExitCode.DECISION_STALE), second
+    assert second["cause"]["detail"]["shown"][set_frozen.CHANGED] == changed
+    record = _record(refused["run_id"])["frozen"][BUILD]["writes"]
+    assert set(record) == {stale["cause"]["detail"]["expected"], stale["cause"]["detail"]["actual"]}
+    # Answered again over the moved plan, it adds nothing and makes nothing.
+    code, done = _continue(second, argv)
+    assert code == int(ExitCode.OK), done
+    assert done["outcome"] == "no_op" and held.created == [NAME]
+
+
+def test_a_run_recorded_with_no_frozen_rows_plans_again_and_still_binds_the_digest(account):
+    cfg, fake, held = account
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    path = gates.run_path(refused["run_id"])
+    record = _record(refused["run_id"])
+    assert set(record["frozen"]) == {BUILD}
+    del record["frozen"]  # as a build before R-2634 recorded it
+    path.write_text(json.dumps(record))
+    fake.searches[FIVE] = [Hit("tid-5", *FIVE)]
+    code, stale = _continue(refused, argv)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    assert held.created == [], "nothing unseen is written"
+    # The moved plan is frozen now, so its answer applies what it showed.
+    searched = len(fake.searched_for)
+    code, done = _continue(stale, argv)
+    assert code == int(ExitCode.OK), done
+    (playlist,) = held.playlists
+    assert held.playlists[playlist] == ["tid-1", "tid-2", "tid-3", "tid-4", "tid-5"]
+    assert len(fake.searched_for) == searched
+
+
+def test_a_tracklist_edited_before_the_continue_is_matched_afresh_and_named(account):
+    cfg, fake, held = account
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    six = ("Artist Six", "Title Six")
+    fake.searches[six] = [Hit("tid-6", *six)]
+    _tracklist(cfg, rows=(*ROWS, six))  # the same file, a row longer
+    code, stale = _continue(refused, argv)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    changed = stale["cause"]["detail"]["shown"][set_frozen.CHANGED]
+    assert changed == [f"{NAME}: now adds Artist Six - Title Six"]
+    assert held.created == []
+
+
+@pytest.mark.parametrize("damage", [
+    lambda held: held.update(version=set_frozen.FROZEN_VERSION + 1),
+    lambda held: held.pop("sets"),
+    lambda held: held.update(writes=["not", "a", "map"]),
+    lambda held: held["writes"].update(other="not a map"),
+    lambda held: held["sets"][NAME].pop("listed"),
+    lambda held: held["sets"][NAME].update(year=2026),
+    lambda held: held["sets"][NAME].update(rows=None),
+    lambda held: held["sets"][NAME]["rows"][0].pop("remote_id"),
+    lambda held: held["sets"][NAME]["rows"][0].update(position="1"),
+    lambda held: held["sets"][NAME]["rows"][0].update(position=True),
+    lambda held: held["sets"][NAME]["rows"].append("a row that is no mapping"),
+    lambda held: held["sets"].update(other=["not", "a", "set"]),
+])
+def test_frozen_rows_of_another_shape_are_planned_again_never_trusted(account, damage):
+    cfg, fake, held = account
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    path = gates.run_path(refused["run_id"])
+    record = _record(refused["run_id"])
+    damage(record["frozen"][BUILD])
+    path.write_text(json.dumps(record))
+    searched = len(fake.searched_for)
+    code, done = _continue(refused, argv)
+    assert code == int(ExitCode.OK), done
+    assert len(fake.searched_for) > searched, "planned afresh"
+    (playlist,) = held.playlists
+    assert held.playlists[playlist] == ["tid-1", "tid-2", "tid-3", "tid-4"]
+
+
+def test_a_backfill_continue_applies_each_sets_shown_rows_with_no_search(account, monkeypatch):
+    cfg, fake, held = account
+    names = ("Set A", "Set B")
+    listed = [(name, f"id-{n}") for n, name in enumerate(names)]
+    monkeypatch.setattr(set_cli, "_inspiration_playlists", lambda _cfg: listed)
+    monkeypatch.setattr(set_cli, "_job_for_inspiration_name", lambda _cfg, name: name)
+    wanted = tuple(match.Wanted(artist=a, title=t, origin=match.TEXT) for a, t in ROWS)
+    monkeypatch.setattr(set_cli, "_wanted_from_job", lambda _cfg, _job: wanted)
+    argv = ["export", "set"]
+    refused = _asked(argv)
+    shown = refused["cause"]["detail"]["shown"]
+    searched = len(fake.searched_for)
+    assert searched == 2 * len(ROWS)
+    fake.searches[FIVE] = [Hit("tid-5", *FIVE)]
+    code, done = _continue(refused, argv)
+    assert code == int(ExitCode.OK), done
+    assert len(fake.searched_for) == searched, "the continue searches nothing"
+    assert done["data"]["digest"] == shown["digest"]
+    assert held.created == list(names)
+    assert all(tracks == ["tid-1", "tid-2", "tid-3", "tid-4"] for tracks in held.playlists.values())
+
+
+def test_frozen_rows_round_trip_and_name_each_moved_set_and_track():
+    rows = (sets.SetRow(1, "A", "One", "t-1", "search"), sets.SetRow(2, "B", "Two", reason="none"))
+    held = {"N": set_frozen.Held(rows, "2026", "f1")}
+    raw = json.loads(json.dumps(set_frozen.freeze(held, {"d1": {"name": "N"}})))
+    again = set_frozen.thawed(raw)
+    assert again is not None and again.sets == held and again.writes == {"d1": {"name": "N"}}
+    one = {"kind": "export-set", "name": "N", "action": "create", "remote_id": "", "add": ["t-1", "t-2"]}
+    assert set_frozen.differences(one, one, rows) == []
+    turned = {**one, "add": ["t-2", "t-1"]}
+    assert set_frozen.differences(one, turned, rows) == ["N: adds the same tracks in another order"]
+    assert set_frozen.differences(one, {**one, "add": ["t-2", "t-3"]}, rows) == [
+        "N: now adds t-3", "N: no longer adds A - One",
+    ]
+    other = {**one, "name": "M"}
+    backfill = {"kind": "export-set-backfill", "sets": [one]}
+    assert set_frozen.differences(backfill, {**backfill, "sets": [other]}, rows) == [
+        "N: no longer planned", "M: now planned",
+    ]
+    assert set_frozen.differences(one, {**one, "year": "2027"}, rows) == [
+        "the write set, in a field this build does not name"
+    ]
