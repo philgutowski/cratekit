@@ -377,3 +377,155 @@ be; neither says a gate waits that does not, and Details names the run.
 **Closes when:** the Older approvals' Dismiss hands its result to the sync
 model as the approval window does, and a refusal is remembered only when the
 next reading shows its gate gone. Ledger only: wording, no wrong state.
+
+---
+
+## R-2626. The night pass's next line offers the approval window for a pair run answered in part even when it has no gate open
+
+**Found:** at the review of #1474, U1107, 2026-12-10.
+
+**The mechanism.** `sync_night.py`'s nothing new `next` line says to answer the pair run or Approve it in the menu bar app's approval window for any `pair_run`, never reading `summary["pairs"]["openable"]`, which U1107 added. For a run answered in part with no gate open, which no approval window lists, it repeats the sentence U1107 removed from the app.
+
+**Measured cost.** Not reached: the review drove four candidates through the real `sync pair` verb (the plan moved after the rekordbox answer alone, both gates answered, the account gate still open, the list moved with the hold kept) and none produces a run answered in part with no gate open; U1107's own test builds that record by hand. The app and `summary["pairs"]["message"]` say it right.
+
+**Closes when:** the night line reads `openable` and, for a run with none open, names `clears` instead of the approval window. Ledger only: no producer was found.
+
+---
+
+## R-2627. A pair run is read as settled when every pair gate it reached is answered, not both of its gates
+
+**Found:** at the review of #1474, U1107, 2026-12-10.
+
+**The mechanism.** `sync_pair_step.kind_of` calls a run settled when every pair gate it reached (offered, screened, answered or held open) holds an answer and one binds a moved offer. The brief says every gate. The review drove the real verb to the case: the rekordbox gate answered, then the plan moved before the account gate was reached. Such a run is now planned past under a new run instead of left, and its parametrized test name, `every_gate_answered`, overclaims for that case.
+
+**Measured cost.** None found: the run's only answer binds a plan its next resume refuses as stale, so leaving it would block the pair step as sitting 125's run did; the pass names it with the command that clears it and writes nothing to it.
+
+**Closes when:** the brief's wording or the test's name says the gates a run reached. Ledger only, a wording finding.
+
+---
+
+## R-2628. A repair rows test needs its temp file's inode above two million, so it fails wherever the filesystem numbers lower
+
+**Found:** at the final battery of #1475, U1108, 2026-12-11.
+
+**The mechanism.** `tests/test_repair_rows.py::test_an_id_above_the_bound_that_is_the_files_inode_is_not_random` writes a file under the test's temporary folder and gives its row that file's own inode as the file id, expecting it past the plan's bound of 2,000,000. Whether it is past the bound is the filesystem's numbering, not the test's: once this cloud container's temporary folders numbered new files near 713,000, the plan counted the row within the bound (`within_bound` 3, `matched` 0) and the test failed. It passed at the same code earlier in the same session.
+
+**Measured cost.** Driven: the test fails alone three times at U1108's head and at the base commit `23c6252db` in a fresh worktree, and a new file in `/tmp`, the home folder, `/var/tmp` and the scratch folder each got an inode between 640,000 and 713,000. Maintainer facing: a cloud battery reads it as newly failing on a branch that did not touch it. APFS numbers files far higher, so the Mac is not expected to see it.
+
+**Closes when:** the test builds an inode past the bound it is about, or a bound below the inode it was given, rather than relying on the filesystem. Ledger only.
+
+---
+
+## R-2629. Six backup CLI tests still read the machine's rclone rather than the file's stand in
+
+**Found:** at the review of #1475, U1108, 2026-12-10.
+
+**The mechanism.** Six tests in `tests/test_backup_cli.py` plan a backup with no rclone fixture, so they pass where rclone resolves (the Mac, by Homebrew) and fail with "rclone was not found" where it does not (the cloud container, where each is one of the base's machine bound failures): `test_no_portion_named_still_runs_the_whole_plan`, `test_a_failing_rehearsal_is_not_reported_as_a_passing_one`, `test_a_half_failed_rehearsal_says_it_too_on_the_other_refusal`, `test_a_record_that_cannot_be_written_does_not_replace_the_transfer_failure`, `test_a_retry_that_fails_another_way_does_not_show_the_last_attempt_s_commands` and `test_a_record_that_cannot_be_staged_does_not_fail_a_completed_backup`. U1108 gave the narrowing test the file's stand in `rclone` and left these alone, out of its scope. Whichever of them runs a database portion that publishes would, given the stand in, also list U1102's rotation through its runner, so each needs reading before it takes it.
+
+**Measured cost.** Driven by U1108's review round one, the file at base and at the branch head with no rclone on PATH: all six fail on both, and pass with rclone on PATH. Maintainer facing: the Linux baseline carries six failures it need not, so a regression in them is read only on the Mac. Nothing a user runs changes.
+
+**Closes when:** each of the six takes the stand in `rclone` (and `rotation_stands_still` where its subject is not the rotation) and passes on Linux. Ledger only.
+
+---
+
+## R-2630. An open session whose write took no capture holds none, so the earlier capture that could undo it may be pruned
+
+**Found:** at the review of #1476, U1109, 2026-12-10.
+
+**The mechanism.** `restore_retention.open_session_holds` reads an open session with no `snapshot_path` as holding nothing, the card's second requirement. `restore.plan` refuses such a session as recorded with no capture, so its own undo reads nothing; the only way to put the database back before it would be restoring an earlier, finished session's capture with `--discarding`, and that capture is now offered by `crate restore prune` once the retention rule offers it.
+
+**Measured cost.** Not driven. The eight sessions of sitting 125 are imports from September and October whose import is proven and whose placement waits for the cutover; the captures before them are already past thirty days, and the newest five are always kept.
+
+**Closes when:** Phillip says an import proven session waiting for placement should hold the capture before it, if he ever does. Ledger only.
+
+---
+
+## R-2631. The prune after a write still prunes nothing while any session is open, so the store grows until crate restore prune is run
+
+**Found:** at the build of #1476, U1109, 2026-12-10.
+
+**The mechanism.** U1109 lets `crate restore prune` keep only what each open session holds. The prune a guarded write runs once it closes clean, `restore_retention.prune_after_write`, still calls `prune` with no session named and no `hold_open_sessions`, so a session open anywhere in the log refuses it, as U1101 built it. With the eight XML bridge sessions of sitting 125 open until the U29 cutover, no write prunes the store after itself.
+
+**Measured cost.** Not driven on the live store. On the fixtures the automatic prune refuses while an import proven session is open (`test_the_automatic_prune_still_refuses_while_a_session_is_open`). At sitting 125 the store grew about 280 MB per live write; each run of the gated verb clears what has built up. Kept as built because widening a prune nobody answers was not the card's, and the conservative reading keeps a capture when in doubt.
+
+**Closes when:** the automatic prune reads the holds as the verb does, if Phillip wants writes to prune behind open sessions without a gate, or the eight sessions end at the cutover. Ledger only: nothing is lost and the verb finishes the job.
+
+---
+
+## R-2632. The prune verb's second read of the holds under the lock is reached only by a race the tests drive through a patched lock
+
+**Found:** at the review of #1476, U1109, 2026-12-10.
+
+**The mechanism.** `cli/restore_prune.py` reads the open sessions' holds before its question and again under the session lock, and `restore_retention.prune` reads them a third time for the deletion. Review round one measured the verb's second read killing no test, since a rerun with `--run` passes the first read again before it reaches the lock; a test now drives it by writing an unreadable record inside a patched lock, and the held captures in the plan's digest are driven by a hold taken on a kept capture after the answer.
+
+**Measured cost.** None to a person: without the second read the deletion still refuses, under the engine's own check, with `internal-error` in place of `restore-prune-session-open`.
+
+**Closes when:** nothing; recorded so the mutation table's rows for these guards read as a race's, not a user path's. Ledger only.
+
+---
+
+## R-2633. A candidate accepted in review between the from-sets gate and its continue joins only on the next run
+
+**Found:** at the review of #1480, U1111, 2026-12-11.
+
+**The mechanism.** Since U1111 a continued `setbuild --from-sets` run writes
+the picks its gate showed and searches nothing, so a neighbour left out as
+ambiguous at the gate and then accepted with `review resolve` is not added on
+that continue. Before U1111 the continue matched again, found the accepted
+answer, refused stale, and a fresh answer added it.
+
+**Measured cost.** Driven on the fixture: Quill with two exact hits is left out
+at the gate, `t-quill-b` is accepted, and the continue applies without it; the
+next fresh run on the anchor adds it ("reuse, add 1"), as the left out reason
+says. At A263's size that next run rereads every set, over a thousand provider
+calls. Nothing is lost or misreported; the brief asks for exactly this
+behaviour.
+
+**Closes when:** a continue rereads the review store's accepted answers for
+the picks it left out (no provider call) and offers them as a changed write
+set, or the left out reason names the cost of the next run. Ledger only.
+
+---
+
+## R-2634. export set's continue matches every row again, so a search that answers otherwise makes its gate stale
+
+**Found:** at the review of #1480, U1111, 2026-12-11.
+
+**The mechanism.** The same shape U1111 fixed in `setbuild --from-sets`, one
+module over: `export set` calls `set_match.match_rows` on every invocation
+(`src/cratekit/export/set_cli.py`, the plan before its gate), so a continued
+run searches the provider again for every row, and a row whose search answers
+otherwise a minute later changes the write set and the digest.
+
+**Measured cost.** Driven on fakes: `export set` on a five row list, then the
+fifth row gains an exact hit, then `run decide ... apply --continue`: the run
+refused DECISION_STALE after five more searches, writing nothing. On a long set
+the provider's drift can keep the gate from ever applying, as A263 met at
+sitting 125 with from-sets, so a workflow a DJ needs may not finish.
+
+**Closes when:** `export set` freezes its matched rows on the run at the gate,
+as U1111 does (`RunState.frozen`), and a continue decides only the write set
+from them. Earns an issue: a workflow a DJ needs cannot finish (board bar c).
+
+---
+
+## R-2635. The plan setbuild --from-sets freezes on its run record has no size bound and is kept after the gate passes
+
+**Found:** at the review of #1480, U1111, 2026-12-11.
+
+**The mechanism.** `from_sets.freeze` writes the whole report (every ranked
+item, every set and its neighbours, every pick) into `RunState.frozen` beside
+the gate's offer, and the record keeps it after the gate passes so a continue
+after a broken apply reads the same plan. Nothing bounds it, unlike the kept
+screen, which `gates.cut_shown` holds to `SCREEN_LIMIT` (U961).
+
+**Measured cost.** On the fixture's sizes scaled to A263's run (269 items, an
+assumed 100 sets, 279 picks) the frozen part is about 150 KB compact and the
+record about 290 KB on disk; loading such a record took about 0.95 ms against
+0.03 ms without it (five repeats of a hundred). Every scan of the run records
+(status, run retire, the sibling warnings) pays that per from-sets run kept.
+No slowdown a person would notice was measured.
+
+**Closes when:** the frozen record keeps only what a continue reads (the
+picks, the write sets and the report's rows), or `run retire` drops it from a
+run whose gate passed and applied. Ledger only.

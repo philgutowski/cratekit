@@ -9,11 +9,13 @@ way), driven on the real queue.
 
 from __future__ import annotations
 
+import os
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
 
-from cratekit.cli import gates, registry, sync_land, sync_pair_step
+from cratekit.cli import doctor, gates, registry, sync_land, sync_pair_step
 from cratekit.core import config, jobs
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import cli as intake_cli
@@ -278,6 +280,147 @@ def test_a_pair_run_answered_in_part_is_left_and_named(tmp_path, monkeypatch, ta
     assert found["state"] == sync_pair_step.PAIRS_ANSWERED
     assert (found["run"], found["gate"]) == (answered, pair_cli.REKORDBOX_GATE)
     assert answered in _pair_row(envelope)["detail"]
+    # ITS GATE IS OPEN, so the app's approval window lists it (U1107).
+    assert found["openable"] is True
+    assert "approval window" in found["message"]
+
+
+# U1107: a pair run whose answers bind a moved offer, as sitting 125 found one
+
+
+def _answered_run(
+    *, moved: bool, account_open: bool = False, rekordbox_only: bool = False, age: timedelta | None = None
+) -> str:
+    """A ``sync pair`` run with its rekordbox gate answered and no gate open, as sitting 125 found run 0964.
+
+    ``moved`` moves the rekordbox gate's offer after the answer; ``account_open``
+    leaves the account gate open and unanswered instead of answered;
+    ``rekordbox_only`` gives the account gate nothing at all, a run that never reached it.
+    ``age`` makes it last touched that long ago.
+    """
+    entry = registry.entry("sync.pair")
+    state = gates.new_run(entry)
+    spec = {one.name: one for one in entry.gates}
+    state.argv = ("sync", "pair")
+    state.offers[pair_cli.REKORDBOX_GATE] = "digest-old"
+    gates.record(state, spec[pair_cli.REKORDBOX_GATE], "apply", actor="a-person")
+    if not rekordbox_only:
+        state.offers[pair_cli.ACCOUNT_GATE] = "digest-a"
+        if account_open:
+            state.open_gate = pair_cli.ACCOUNT_GATE
+        else:
+            gates.record(state, spec[pair_cli.ACCOUNT_GATE], "apply", actor="a-person")
+    if moved:
+        state.offers[pair_cli.REKORDBOX_GATE] = "digest-moved"
+    if age is not None:
+        state.created = (datetime.now(timezone.utc) - age).isoformat()
+    gates.save(state)
+    if age is not None:
+        stamp = (datetime.now(timezone.utc) - age).timestamp()
+        os.utime(gates.run_path(state.run_id), (stamp, stamp))
+    return state.run_id
+
+
+#: ``sync pair`` planned under a new run, then rehearsed under it.
+PLANNED_AFRESH = [
+    ["sync", "pair"],
+    ["--run", PAIR_RUN, "sync", "pair", "--rehearse", "--if-required"],
+]
+
+
+@pytest.mark.parametrize("rekordbox_only", [False, True])
+def test_a_run_with_every_gate_answered_and_one_offer_moved_is_finished_and_the_pairs_planned_afresh(
+    tmp_path, monkeypatch, tail, rekordbox_only
+):
+    _nothing_new(tmp_path, monkeypatch)
+    old = _answered_run(moved=True, rekordbox_only=rekordbox_only)
+    assert gates.waiting(gates.load(old)) is not None, "the fixture is not the run sitting 125 found"
+    stand_in = Pairs(_waiting())
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK), envelope
+    assert stand_in.calls == PLANNED_AFRESH, "the pairs were not planned under a new run"
+    found = _summary(envelope)["pairs"]
+    assert found["state"] == sync_pair_step.PAIRS_WAITING
+    assert found["run"] == PAIR_RUN
+    clears = f"crate run decide {old} {pair_cli.REKORDBOX_GATE} skip"
+    assert found["settled_runs"] == [{"run": old, "gate": pair_cli.REKORDBOX_GATE, "clears": clears}]
+    assert clears in found["message"] and clears in _pair_row(envelope)["detail"]
+    # READ ONLY: the old run's answers stand as they were.
+    assert set(gates.load(old).decisions) == (
+        {pair_cli.REKORDBOX_GATE} if rekordbox_only else {pair_cli.REKORDBOX_GATE, pair_cli.ACCOUNT_GATE}
+    )
+
+
+def test_a_settled_run_newer_than_an_unanswered_one_leaves_the_unanswered_planned_in_place(
+    tmp_path, monkeypatch, tail
+):
+    _nothing_new(tmp_path, monkeypatch)
+    waiting = _pair_run(answered=False)
+    old = _answered_run(moved=True)
+    earlier = gates.run_path(waiting).stat().st_mtime - 3600
+    os.utime(gates.run_path(waiting), (earlier, earlier))
+    stand_in = Pairs(_waiting(waiting))
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK), envelope
+    assert stand_in.calls[0] == ["--run", waiting, "sync", "pair"]
+    found = _summary(envelope)["pairs"]
+    assert found["run"] == waiting
+    assert [one["run"] for one in found["settled_runs"]] == [old]
+
+
+def test_both_gates_answered_over_the_offers_they_bind_is_not_settled(tmp_path, monkeypatch, tail):
+    """Answers that still bind their offers wait for nothing, so no pair run is found at all."""
+    _nothing_new(tmp_path, monkeypatch)
+    _answered_run(moved=False)
+    stand_in = Pairs(_waiting())
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK), envelope
+    assert stand_in.calls[0] == ["sync", "pair"]
+    assert _summary(envelope)["pairs"]["settled_runs"] == []
+
+
+def test_a_moved_answer_beside_a_gate_still_open_is_answered_in_part_and_offered(
+    tmp_path, monkeypatch, tail
+):
+    _nothing_new(tmp_path, monkeypatch)
+    old = _answered_run(moved=True, account_open=True)
+    stand_in = Pairs(_waiting())
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK), envelope
+    assert stand_in.calls == [], "a run answered in part was planned again"
+    found = _summary(envelope)["pairs"]
+    assert (found["state"], found["run"]) == (sync_pair_step.PAIRS_ANSWERED, old)
+    assert found["openable"] is True
+    assert found["settled_runs"] == []
+
+
+def test_a_run_answered_in_part_with_no_gate_open_names_the_command_that_clears_it(
+    tmp_path, monkeypatch, tail
+):
+    _nothing_new(tmp_path, monkeypatch)
+    entry = registry.entry("sync.pair")
+    state = gates.new_run(entry)
+    spec = {one.name: one for one in entry.gates}
+    state.argv = ("sync", "pair")
+    state.offers[pair_cli.ACCOUNT_GATE] = "digest-a"
+    gates.record(state, spec[pair_cli.ACCOUNT_GATE], "apply", actor="a-person")
+    state.offers[pair_cli.REKORDBOX_GATE] = "digest-a"
+    gates.save(state)
+    stand_in = Pairs(_waiting())
+    stand_in.bind(monkeypatch, tail)
+    code, envelope = drive(["sync", "land", "--pairs"])
+    assert code == int(ExitCode.OK), envelope
+    assert stand_in.calls == []
+    found = _summary(envelope)["pairs"]
+    assert found["state"] == sync_pair_step.PAIRS_ANSWERED
+    assert found["openable"] is False
+    clears = f"crate run decide {state.run_id} {pair_cli.REKORDBOX_GATE} skip"
+    assert found["clears"] == clears
+    assert clears in found["message"] and "no approval window" in found["message"]
 
 
 def test_an_unreadable_run_record_is_named_not_read_as_no_pair_run(tmp_path, monkeypatch, tail):
@@ -386,3 +529,32 @@ def test_a_rehearsed_pair_gate_shown_again_that_no_longer_waits_is_a_warning(
     assert found["rehearsal"]["verdict"] == sync_pair_step.REHEARSAL_REHEARSED
     assert stand_in.calls[-1] == ["--run", PAIR_RUN, "sync", "pair"]
     assert _pair_row(envelope)["status"] == "warn"
+
+
+# crate doctor names a pair run waiting a week with no gate open (U1107)
+
+
+def _open_gates_note() -> doctor.Finding:
+    inputs = doctor._Inputs(None, None, doctor.Probes(now=datetime.now(timezone.utc)))
+    return doctor.answer(next(c for c in doctor.CHECKS if c.key == doctor.OPEN_GATES_CHECK), inputs)
+
+
+def test_doctor_names_a_pair_run_waiting_eight_days_with_no_gate_open_and_how_to_clear_it():
+    old = _answered_run(moved=True, age=timedelta(days=8))
+    recent = _answered_run(moved=True, age=timedelta(days=6))
+    finding = _open_gates_note()
+    assert finding.status is doctor.Status.INFO, "the note never fails"
+    assert f"{old} (at {pair_cli.REKORDBOX_GATE}, answered over a plan that has since moved, 8 days;" in (
+        finding.detail
+    )
+    assert f"crate run decide {old} {pair_cli.REKORDBOX_GATE} skip clears it" in finding.detail
+    assert "1 pair run has waited at a pair gate for more than a week" in finding.detail
+    assert recent not in finding.detail
+
+
+def test_doctor_leaves_a_pair_run_with_its_gate_open_to_the_open_gates_list():
+    """One with a gate open is in the approval window and the list above, so it is not named twice."""
+    old = _answered_run(moved=True, account_open=True, age=timedelta(days=8))
+    finding = _open_gates_note()
+    assert finding.detail.count(old) == 1, finding.detail
+    assert "pair gate for more than a week" not in finding.detail

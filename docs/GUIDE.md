@@ -662,7 +662,9 @@ run` posts none.
 The app also notifies, once each, what is new between two readings (U1082):
 a pass it started ends (`Cratekit: sync finished, nothing new`, `Cratekit:
 the sync is waiting for your approval`, `Cratekit: sync finished, playlist
-pairs wait for your approval` naming how many pairs wait, `Cratekit: the sync
+pairs wait for your approval` naming how many pairs wait, `Cratekit: sync
+finished, playlist pairs are stuck` naming a pair run answered in part with
+no gate open and the command that clears it (U1107), `Cratekit: the sync
 stopped` with the plain cause; a landing's notice names the pairs waiting
 beside it, and the pairs' approval the pass brought is not notified twice), an approval that was not in the last reading appears, such as
 a landing the night pass left (`Cratekit: Landing approval is waiting`), and
@@ -814,7 +816,17 @@ with something to write), `run`, `gate`, `on_hold` (each twin holding tracks
 for your choice and its count), `left_out` (each pair left for the next
 sync) and `rehearsal` (`verdict` `rehearsed`, `skipped`, or `failed` with its
 `reason`, in which case an Approve of the rekordbox gate is refused until it
-is rehearsed). It never changes how the pass ends, but one: a pass with nothing to
+is rehearsed). An earlier pair run answered in part is left as it is, and
+`openable` says whether it has a gate open, so the menu bar app's approval
+window offers it; one with none open is said in the app as stuck, with
+`clears`, the one command that clears it (`crate run decide RUN GATE skip`).
+A pair run whose every gate it reached holds an answer, one of them binding a
+plan that has since moved, is finished (U1107): its next resume would refuse
+that answer as stale, so the pairs are planned afresh under a new run and the
+old run is named in `settled_runs` with the command that clears it; the pass
+never rewrites it. `crate doctor`'s note on runs at a gate also names a
+pass's pair run that has waited at a pair gate for more than a week with no
+gate open. It never changes how the pass ends, but one: a pass with nothing to
 land whose pairs need the backup acknowledgment stops there, minting none, as
 a landing does, so the menu bar app's Confirm continues it. Without `--pairs`
 the pass plans no pairs, and the `crate-sync` skill runs `sync pair` after the
@@ -1126,7 +1138,10 @@ unattended run needs, each a refusal before any provider call:
   playlist) is planned afresh under the same run, its old plan
   let go, so the next firing never stacks a second and its screen is the
   lists as they stand; planned with nothing to write, it waits no more. One
-  answered in part is left as it is and named. The landing's gate is
+  answered in part is left as it is and named. One whose every gate it
+  reached holds an answer, one of them over a plan that has since moved, is finished, so
+  the pairs are planned afresh under a new run and the old one is named
+  (U1107). The landing's gate is
   unchanged, and a sync with nothing to write asks no pair gate. Without the
   backup acknowledgment, which the night never mints, the pairs are not
   planned, and the line says so.
@@ -3801,6 +3816,14 @@ tracks on the anchor's own release. A track is in one of the two, never both,
 owned and missing alike. Each neighbour takes the version its tracklist names;
 with none named, the Extended Mix when the catalogue has one, else the
 original; one the catalogue does not match is named on the gate and left out.
+Answered and continued (`crate run decide <run> setbuild.from_sets.confirm
+apply --continue`), the run writes the plan its gate showed: the tracks the
+catalogue matched when it planned are kept on the run, so the continue reads
+no set page and searches nothing, and a catalogue that answers a search
+otherwise a minute later changes nothing. The gate's digest covers only what
+is written, the two playlists, their folder and the tracks each adds, so it
+stops only when that changed on the account meanwhile (a playlist another run
+made, a track you added by hand), naming each playlist and track that did.
 The next `crate sync all` queues both like any playlist you made by hand, and
 sync's own match keeps an owned track from downloading twice. A second run on
 the same anchor reuses both playlists and adds only what is new, never putting
@@ -4017,11 +4040,18 @@ still open, a restore not seen to finish, a store it cannot read) keeps every
 snapshot and never fails the write. Snapshots made before then are deleted only by `crate restore prune`,
 which lists every snapshot the rule would delete with its size and asks
 `restore.prune.confirm`; `prune` deletes exactly what it listed, `abort`
-deletes nothing, and it refuses while a write session is open or a restore
-has not been seen to finish (`restore-reconciliation-outstanding`, before it
-asks). Doctor's
-`restore.snapshots` line counts the store and its size, and names
-`crate restore prune` while it holds snapshots the rule would delete. A
+deletes nothing. A write session still open keeps only the snapshot its own
+record names, the one `restore run` would undo it from, and the screen lists
+it with the session before it asks, beside each open session whose write took
+no snapshot and so holds none (an XML bridge import waiting for the cutover
+is one). It refuses, before it asks, when a session record cannot be read
+(`restore-prune-session-open`), since what that session holds is unknown, or
+when a restore has not been seen to finish (`restore-reconciliation-outstanding`).
+The prune after a write still prunes nothing while any session is open.
+Doctor's `restore.snapshots` line counts the store and its size, names
+`crate restore prune` while it holds snapshots the rule would delete; while
+any are past the rule it names the open sessions holding some of them, or
+says the open sessions hold none of them. A
 pruned snapshot leaves the backup mirror at the next backup, which moves it
 into that day's dated archive, aged out with the rest of the archive.
 

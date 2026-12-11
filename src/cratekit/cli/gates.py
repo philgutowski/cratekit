@@ -540,6 +540,11 @@ class RunState:
     #: offer it binds and dropped when the gate is answered or passes, so
     #: ``run show`` can show a waiting gate without running the verb again.
     screens: dict[str, Screen] = field(default_factory=dict)
+    #: gate name -> what the verb froze when it planned the offer (U1111), as
+    #: JSON, so a continued run applies the plan its gate showed from the
+    #: answers it was planned on rather than asking its providers again. Kept
+    #: once the gate passes, so a continue after a broken apply reads the same.
+    frozen: dict[str, Any] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
         record = {
@@ -561,6 +566,8 @@ class RunState:
             record["related_runs"] = dict(sorted(self.related_runs.items()))
         if self.screens:
             record["screens"] = {name: one.to_json() for name, one in sorted(self.screens.items())}
+        if self.frozen:
+            record["frozen"] = dict(sorted(self.frozen.items()))
         return record
 
     @classmethod
@@ -605,6 +612,11 @@ class RunState:
                 else {}
             ),
             screens=_screens_from(data.get("screens")),
+            frozen=(
+                {str(name): one for name, one in data["frozen"].items()}
+                if isinstance(data.get("frozen"), dict)
+                else {}
+            ),
         )
 
 
@@ -1111,7 +1123,21 @@ def _waits(state: RunState, gate: str, screen: Screen | None) -> bool:
         return screen is not None or offer is not None
     if screen is not None and answer.option not in screen.options:
         return True
-    return answer.digest is not None and offer is not None and answer.digest != offer
+    return answer_moved(state, gate)
+
+
+def answer_moved(state: RunState, gate: str) -> bool:
+    """Whether ``gate``'s answer binds another offer than the one the run makes it now (U1107).
+
+    The moved offer rule :func:`waiting` reads, which the next resume refuses
+    as stale; False for a gate with no answer, or an answer or offer with no digest.
+    """
+    answer = state.decisions.get(gate)
+    offer = state.offers.get(gate)
+    return (
+        answer is not None and answer.digest is not None and offer is not None
+        and answer.digest != offer
+    )
 
 
 def blocked_by(state: RunState, verb: str) -> Cause | None:

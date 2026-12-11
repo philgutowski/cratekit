@@ -13,7 +13,18 @@ place: its held plan is let go first, so ``--run`` plans the lists as they
 stand rather than reading the old plan back, and a pass never stacks a
 second waiting run. Planned again with nothing to write, it ends and waits no
 more. One answered in part is left as it is and named, since its other answer
-is a person's to give.
+is a person's to give; ``summary["pairs"]["openable"]`` says whether it has a
+gate open, which the menu bar app's approval window lists, and ``clears`` the
+one command that clears it when it has none (U1107).
+
+A pair run whose every pair gate it reached holds an answer, one of them
+binding an offer that has since moved, is SETTLED (U1107): its answers were
+given, the plan they bind is gone, and its next resume refuses them as stale.
+It is read as finished, never as answered in part, so the pairs are planned
+afresh under a new run and the old one is named in
+``summary["pairs"]["settled_runs"]`` with the command that clears it. The
+pass rewrites nothing on it. Before U1107 such a run, left with no gate open,
+blocked every pass's pair step while no approval window offered it.
 
 A fresh pass also takes the downloads ``sync pair`` queued, an ``intake
 playlist`` job from :data:`cratekit.sync.pair_model.PAIR_SOURCE` under no run,
@@ -32,6 +43,7 @@ from __future__ import annotations
 import dataclasses
 import shlex
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
 
 from cratekit.cli import gates, tail
@@ -78,6 +90,23 @@ REHEARSAL_SKIPPED = "skipped"
 REHEARSAL_FAILED = "failed"
 
 
+#: How a waiting pair run stands (U1107): nothing answered; answered in part,
+#: an answer still to give; or settled, every pair gate it reached answered and
+#: one answer binding an offer that has since moved.
+RUN_UNANSWERED = "unanswered"
+RUN_IN_PART = "partial"
+RUN_SETTLED = "settled"
+#: Each in words, as a line names it.
+RUN_WORDS = {
+    RUN_UNANSWERED: "nothing answered",
+    RUN_IN_PART: "answered in part",
+    RUN_SETTLED: "answered over a plan that has since moved",
+}
+#: The option the command that clears a stuck run answers with, which
+#: ``sync pair`` offers on both of its gates and which writes nothing.
+SKIP = "skip"
+
+
 @dataclasses.dataclass(frozen=True)
 class OpenRun:
     """A pair run waiting at one of the pair gates."""
@@ -85,10 +114,42 @@ class OpenRun:
     run_id: str
     gate: str
     answered: bool
+    #: :data:`RUN_UNANSWERED`, :data:`RUN_IN_PART` or :data:`RUN_SETTLED` (U1107).
+    kind: str = RUN_UNANSWERED
+    #: Whether the run has a gate open, which ``crate status`` lists and so the
+    #: menu bar app's approval window offers; a run with none shows in no window.
+    openable: bool = True
+    #: When it was last touched, :func:`gates.idle_since`.
+    since: datetime | None = None
+
+    @property
+    def clears(self) -> str:
+        """The one command that clears the run where it waits, answering it ``skip``."""
+        return "crate " + shlex.join(["run", "decide", self.run_id, self.gate, SKIP])
 
 
-def open_pair_run() -> tuple[OpenRun | None, list[str]]:
-    """The newest pair run waiting at a pair gate, and every run record that could not be read.
+def kind_of(state: gates.RunState) -> str:
+    """How a pair run waiting at a pair gate stands (U1107), by the gate's own moved offer rule.
+
+    The pair gates it reached are those it offered, kept a screen for, holds
+    an answer on, or holds open. Settled when every one holds an answer and
+    one of them binds a moved offer (:func:`gates.answer_moved`); answered in
+    part when it holds any other answer, as before U1107; else unanswered.
+    """
+    reached = {name for name in (*state.offers, *state.screens, *state.decisions) if name in GATES}
+    if state.open_gate in GATES:
+        reached.add(state.open_gate)
+    if not state.decisions:
+        return RUN_UNANSWERED
+    if reached and all(name in state.decisions for name in reached) and any(
+        gates.answer_moved(state, name) for name in reached
+    ):
+        return RUN_SETTLED
+    return RUN_IN_PART
+
+
+def pair_runs() -> tuple[list[OpenRun], list[str]]:
+    """Every pair run waiting at a pair gate, newest first, and every run record that could not be read.
 
     A run folder that cannot be listed is named as unread too, under its own
     name, since none found there is no evidence that none waits.
@@ -97,20 +158,27 @@ def open_pair_run() -> tuple[OpenRun | None, list[str]]:
     try:
         paths = sorted(gates.run_dir().glob("*.json"))
     except OSError as exc:
-        return None, [f"the run folder ({type(exc).__name__})"]
-    found: list[tuple[Any, str, str, bool]] = []
+        return [], [f"the run folder ({type(exc).__name__})"]
+    found: list[OpenRun] = []
     for path, state in ((path, _state_of(path, unreadable)) for path in paths):
         # A run of every pair alone: a person's own pairing of one playlist is theirs.
         ours = state is not None and state.verb == PAIR_VERB and tuple(state.argv or ()) == PAIR_ARGV
         waits = gates.waiting(state) if ours else None
         if waits is not None and waits.gate in GATES:
             found.append(
-                (gates.idle_since(state, path), state.run_id, waits.gate, bool(state.decisions))
+                OpenRun(
+                    state.run_id, waits.gate, bool(state.decisions), kind=kind_of(state),
+                    openable=state.open_gate is not None, since=gates.idle_since(state, path),
+                )
             )
-    if not found:
-        return None, unreadable
-    _when, run_id, gate, answered = max(found)
-    return OpenRun(run_id, gate, answered), unreadable
+    found.sort(key=lambda one: (one.since, one.run_id), reverse=True)
+    return found, unreadable
+
+
+def open_pair_run() -> tuple[OpenRun | None, list[str]]:
+    """The newest pair run waiting at a pair gate and not settled, and every run record that could not be read."""
+    found, unreadable = pair_runs()
+    return next((one for one in found if one.kind != RUN_SETTLED), None), unreadable
 
 
 def _state_of(path: Any, unreadable: list[str]) -> Any:
@@ -129,20 +197,30 @@ def pair_download(job: jobs.Job) -> bool:
 
 def plan_pairs(chain: tail.Chain) -> dict[str, Any]:
     """Plan every marked pair under its own run, answering nothing; record and answer what came of it."""
-    found, unreadable = open_pair_run()
-    if found is not None and found.answered:
+    runs, unreadable = pair_runs()
+    # SETTLED RUNS ARE FINISHED (U1107): never the run left, never the run planned in place.
+    settled = [one for one in runs if one.kind == RUN_SETTLED]
+    found = next((one for one in runs if one.kind != RUN_SETTLED), None)
+    if found is not None and found.kind == RUN_IN_PART:
+        where = (
+            "Approve or Skip it in the menu bar app's approval window"
+            if found.openable
+            else f"no gate of it is open, so no approval window shows it, and {found.clears} clears it"
+        )
         record = _record(
             PAIRS_ANSWERED,
             None,
             run=found.run_id,
             gate=found.gate,
+            openable=found.openable,
+            clears=found.clears,
             message=(
                 f"pair run {found.run_id} waits at {found.gate}, answered in part, so it is "
-                f"left as it is and no pair is planned again; answer its other gate, "
-                f"or retire the run, and the next pass plans the pairs afresh"
+                f"left as it is and no pair is planned again; {where}, and the next pass "
+                f"plans the pairs afresh"
             ),
         )
-        return _said(chain, record, "info", unreadable)
+        return _said(chain, _settled(record, settled), "info", unreadable)
     if found is not None:
         from cratekit.sync import held_plan  # noqa: PLC0415 - the pair verb's own, loaded late
 
@@ -163,7 +241,23 @@ def plan_pairs(chain: tail.Chain) -> dict[str, Any]:
             record["state"] == PAIRS_UNPLANNED and record["reason"] != _ACK
         ):
             status = "warn"
-    return _said(chain, record, status, unreadable)
+    return _said(chain, _settled(record, settled), status, unreadable)
+
+
+def _settled(record: dict[str, Any], settled: list[OpenRun]) -> dict[str, Any]:
+    """``record`` naming each settled pair run the pass read as finished (U1107), and how to clear it."""
+    if not settled:
+        return record
+    named = "; ".join(
+        f"pair run {one.run_id} at {one.gate} was {RUN_WORDS[RUN_SETTLED]}, so it is read as "
+        f"finished and the pairs are planned afresh; {one.clears} clears it"
+        for one in settled
+    )
+    return {
+        **record,
+        "settled_runs": [{"run": one.run_id, "gate": one.gate, "clears": one.clears} for one in settled],
+        "message": f"{record['message']}; {named}" if record["message"] else named,
+    }
 
 
 def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
@@ -329,6 +423,9 @@ def _record(state: str, waiting: int | None, **more: Any) -> dict[str, Any]:
         "calls": None,
         "reason": None,
         "rehearsal": None,
+        "openable": None,
+        "clears": None,
+        "settled_runs": [],
         "message": "",
     }
     record.update(more)
@@ -359,6 +456,7 @@ def _said(chain: tail.Chain, record: dict[str, Any], status: str, unreadable: li
 __all__ = [
     "ENDED_AT", "FLAG", "GATES", "PAIR", "PAIRS_ANSWERED", "PAIRS_SAME", "PAIRS_UNPLANNED", "PAIRS_WAITING",
     "PAIR_ARGV", "PAIR_VERB", "REHEARSAL_FAILED", "REHEARSAL_REHEARSED", "REHEARSAL_SKIPPED",
-    "SUMMARY_KEY", "TAKEN_KEY", "OpenRun", "needs_acknowledgment", "open_pair_run",
-    "pair_download", "plan_pairs", "read", "rehearse",
+    "RUN_IN_PART", "RUN_SETTLED", "RUN_UNANSWERED", "RUN_WORDS", "SKIP",
+    "SUMMARY_KEY", "TAKEN_KEY", "OpenRun", "kind_of", "needs_acknowledgment", "open_pair_run",
+    "pair_download", "pair_runs", "plan_pairs", "read", "rehearse",
 ]
