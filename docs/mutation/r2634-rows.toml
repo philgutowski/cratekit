@@ -1,0 +1,234 @@
+name = "r2634"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_continue_never_thaws"
+description = "set_cli: never read the frozen rows, so a continue matches every row again (the card's failure)"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    return set_frozen.thawed(ctx.run.frozen.get(ctx.entry.gates[0].name))'''
+new = '''    return None'''
+
+[[rows]]
+id = "M2_freeze_not_written"
+description = "set_frozen.hold: never freeze the rows on the run, so the next continue plans afresh"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    run.frozen[gate] = freeze(held, writes, named)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M3_list_fingerprint_ignored"
+description = "Frozen.rows_for: use the frozen rows whatever list the continue was given, so an edited tracklist applies the old rows"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        return held if held is not None and held.listed == listed(wanted) else None'''
+new = '''        return held'''
+
+[[rows]]
+id = "M5_fingerprint_artists_only"
+description = "listed: fingerprint only the artists, so a list whose titles changed reads as the same list"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    return digest_of([asdict(one) for one in wanted])'''
+new = '''    return digest_of([one.artist for one in wanted])'''
+
+[[rows]]
+id = "M6_year_not_thawed"
+description = "plan_from_wanted: a continue plans under today's year, not the one frozen at the gate"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    planned = sets.plan_set(cfg, name, held.rows, remote, year=held.year)'''
+new = '''    planned = sets.plan_set(cfg, name, held.rows, remote, year=year or str(datetime.now().year))'''
+
+[[rows]]
+id = "M7_changed_never_named"
+description = "set_frozen.hold: never put the changed since it was shown line on the screen"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if before is not None and before != identity:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M8_answer_binding_ignored"
+description = "set_frozen.hold: name against the last offer only, so a second continue with no new answer names nothing"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    before = kept.get(bound or "") or kept.get(run.offers.get(gate, ""))'''
+new = '''    before = kept.get(run.offers.get(gate, ""))'''
+
+[[rows]]
+id = "M9_answered_write_set_dropped"
+description = "set_frozen.hold: keep only the write set offered now, dropping the one the answer binds"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    writes = {d: w for d, w in kept.items() if d == bound}'''
+new = '''    writes = {}'''
+
+[[rows]]
+id = "M10_offer_keyed_wrong"
+description = "set_frozen.hold: record the offered write set under a key no offer carries"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    writes[digest] = dict(identity)'''
+new = '''    writes["offered"] = dict(identity)'''
+
+[[rows]]
+id = "M11_version_unchecked"
+description = "thawed: read a record of another version as frozen rows"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if raw["version"] != FROZEN_VERSION:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M12_position_bool_accepted"
+description = "_row: accept any int subclass, so a position of true is thawed"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if not isinstance(raw, dict) or type(raw.get("position")) is not int:'''
+new = '''    if not isinstance(raw, dict) or not isinstance(raw.get("position"), int):'''
+
+[[rows]]
+id = "M13_row_text_unchecked"
+description = "_row: build a row without checking its text fields are strings"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if not all(isinstance(raw.get(key), str) for key in _ROW_TEXT):
+        return None
+    return sets.SetRow'''
+new = '''    return sets.SetRow'''
+
+[[rows]]
+id = "M14_year_unchecked"
+description = "_held: accept a set whose listed or year is not a string"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if not (isinstance(raw.get("listed"), str) and isinstance(raw.get("year"), str)):'''
+new = '''    if not isinstance(raw.get("listed"), str):'''
+
+[[rows]]
+id = "M15_damaged_set_dropped_silently"
+description = "thawed: drop a damaged set and keep the rest, rather than planning the whole record afresh"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if any(one is None for one in thawed_sets.values()):
+        return None
+    return Frozen('''
+new = '''    return Frozen('''
+
+[[rows]]
+id = "M16_damaged_row_dropped_silently"
+description = "_held: drop a damaged row and keep the rest, so a continue applies a set short of a row"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if any(row is None for row in rows):
+        return None
+    return Held('''
+new = '''    return Held('''
+
+[[rows]]
+id = "M17_tracks_named_by_id"
+description = "differences: name a moved track by its provider id, not its artist and title"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''            lambda one: names.get(one, one),'''
+new = '''            lambda one: one,'''
+
+[[rows]]
+id = "M18_remote_id_not_compared"
+description = "differences: compare the action only, never the playlist's remote id"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''            for key in ("action", "remote_id")'''
+new = '''            for key in ("action",)'''
+
+[[rows]]
+id = "M19_single_set_unread"
+description = "_sets_of: read a tracklist run's write set as holding no set, so nothing is named by playlist"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        listed_sets = [identity] if "add" in identity else []'''
+new = '''        listed_sets = []'''
+
+[[rows]]
+id = "M20_backfill_not_frozen"
+description = "_export_set_backfill: never freeze the backfill's rows before its gate"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    _hold(ctx, frozen, planned, identity, payload, shown)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M21_backfill_never_thaws"
+description = "_export_set_backfill: plan each set afresh, never from its frozen rows"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''            planned.append(plan_from_wanted(cfg, name, wanted, frozen=frozen))'''
+new = '''            planned.append(plan_from_wanted(cfg, name, wanted))'''
+
+[[rows]]
+id = "M22_continue_skips_the_account_read"
+description = "existing guard, plan_set: read nothing on the playlist, so a track put on by hand is added again on a continue"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    held = set(account.playlist_tracks(recorded.remote_id))'''
+new = '''    held = set()'''
+
+[[rows]]
+id = "M23_digest_drops_adds"
+description = "existing guard, SetPlan.identity: the digest leaves the adds out, so a moved write set never refuses"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''            "add": list(self.add),
+        }'''
+new = '''        }'''
+
+[[rows]]
+id = "M24_names_not_carried"
+description = "set_frozen.hold: forget the names the record kept, so a second continue after a list edit names a provider id"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        **(frozen.named if frozen is not None else {}),'''
+new = ''''''
+
+[[rows]]
+id = "M25_write_sets_unchecked"
+description = "thawed: read write sets of any shape, so a damaged one raises on every continue"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if not all(_write_set(one) for one in writes.values()):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M26_empty_backfill_not_held"
+description = "_export_set_backfill: the no missing path freezes nothing, so its stale refusal names no set"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        _hold(ctx, _frozen_at(ctx), [], identity, payload, shown)'''
+new = '''        pass'''
