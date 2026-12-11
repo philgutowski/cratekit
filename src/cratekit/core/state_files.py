@@ -992,6 +992,22 @@ STATE_FILES: tuple[StateFile, ...] = (
         fork_why="What the first person's account answered about its playlists.",
     ),
     _library(
+        "sync_removed_withdrawn_record", "sync_removed_withdrawn.json", SnapshotRole.NEVER_RESTORED,
+        "R-2653: releases ``sync removed`` kept since the catalogue answered it no longer "
+        "offers them, or could not say, so a later run keeps them without asking again. "
+        "NEVER_RESTORED: it records the provider's answers.",
+        fork=ForkAnswer.STARTS_EMPTY,
+        fork_why="What the first person's catalogue answered about their removed tracks.",
+    ),
+    _library(
+        "sync_removed_withdrawn_record_lock", "sync_removed_withdrawn.lock",
+        SnapshotRole.NEVER_RESTORED,
+        "Serializes the withdrawn record so two runs never drop each other's entries. "
+        "NEVER_RESTORED for the inode reason every lock here shares.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A lock names a process on this machine; the fork starts unlocked.",
+    ),
+    _library(
         "sync_unavailable_record_lock", "sync_unavailable.lock", SnapshotRole.NEVER_RESTORED,
         "Serializes the unavailable record so two runs never drop each other's sightings. "
         "NEVER_RESTORED for the inode reason every lock here shares.",
