@@ -206,13 +206,14 @@ def test_the_twins_year_is_the_marks_in_local_time_as_filing_reads_it(world, cfg
             how=mark_record.BY_PASS, at="2026-01-01T03:00:00Z",
         )
     ])
-    monkeypatch.setenv("TZ", "America/Los_Angeles")
-    time.tzset()
-    try:
-        exited(_by_twin_job(job.job_id))
-    finally:
-        monkeypatch.undo()
+    with monkeypatch.context() as west:
+        west.setenv("TZ", "America/Los_Angeles")
         time.tzset()
+        try:
+            exited(_by_twin_job(job.job_id))
+        finally:
+            west.delenv("TZ", raising=False)
+    time.tzset()
     assert world.held(world.twin(INSTRUMENTAL, "2025")) == ["3", "1", "2"]
 
 
