@@ -75,7 +75,8 @@ def test_a_reissue_under_a_new_id_carrying_the_rows_isrc_is_kept_relinked_and_as
             track("Held2"),
             track("Held3"),
             track("New2"),
-            track("Another Name", track_id="tid-reissue", code=code),
+            # Listed hyphenated, which the one fold reads as the same code.
+            track("Another Name", track_id="tid-reissue", code=f"{code[:2]}-{code[2:5]}-{code[5:]}"),
         ],
     )
 
@@ -116,7 +117,7 @@ def test_a_reissue_is_relinked_by_the_files_isrc_when_the_row_carries_none(
     assert account.remote.offers_asked == []
 
 
-def test_an_isrc_listed_only_on_another_playlist_relinks_nothing(five_landed, monkeypatch):
+def test_a_rows_isrc_no_playlist_lists_relinks_nothing(five_landed, monkeypatch):
     cfg = five_landed
     _sql(cfg, "UPDATE djmdContent SET ISRC = ? WHERE ID = ?", isrc_of("New1"), _row(cfg, "New1"))
     account = _both_off(monkeypatch)
