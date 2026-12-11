@@ -258,7 +258,8 @@ def test_a_ceiling_stop_after_half_the_pairs_gates_them_and_the_next_run_reads_o
     assert sorted(line.split(":")[0] for line in shown[pair_screen.LEFT_OUT_FACT]) == left
     calls = shown[pair_screen.CALLS_FACT]
     assert calls["left_out"] == 2
-    assert calls["left_out_calls"] == 2 * pair_calls.judged_calls(2)
+    # Each two track playlist: its open, one page and the unpaged read.
+    assert calls["left_out_calls"] == 6
     planned = {pair["pair"] for pair in shown[pair_screen.PAIRS_FACT]}
     assert planned == set(read), shown[pair_screen.PAIRS_FACT]
     assert shown[pair_screen.STOPPED_FACT].startswith("the plan stopped at the call ceiling")
@@ -297,6 +298,8 @@ def test_the_hours_budget_reached_before_any_pair_is_read_whole_stops_as_before(
     code, envelope = drive(VERB)
     assert code == BLOCKED, envelope
     assert envelope["cause"]["reason"] == provider_gate.BUDGET
+    assert "left out unread" not in envelope["cause"]["message"]
+    assert "the plan stopped" not in envelope["cause"]["message"]
     assert _held_doc(cfg) == {}
 
 
@@ -436,6 +439,132 @@ def test_a_pair_read_is_held_for_sync_removed_too(stamped, later, cfg):
 
 
 def test_the_left_out_pairs_calls_are_their_judged_reads():
-    assert pair_calls.unread_pairs([2, None, 250]) == (
-        pair_calls.judged_calls(2) + pair_calls.judged_calls(0) + pair_calls.judged_calls(250)
+    # Three for a playlist under a page, unknown read as empty; 250 tracks take
+    # the open, three pages and an unpaged read of three requests.
+    assert pair_calls.unread_pairs([2, None, 250]) == 3 + 3 + 7
+
+
+# Fix round one
+
+
+def _gate_folders(world: Stamped, monkeypatch) -> None:
+    """The account's root folder read through the same gate, as the live account's reads are."""
+    real = world.account.folders
+    monkeypatch.setattr(world.account, "folders", lambda: world.gated.call(real))
+
+
+def test_a_stop_while_looking_for_new_playlists_parks_and_never_ends_no_op(
+    stamped, later, monkeypatch
+):
+    _made(stamped, 3)
+    later()
+    exited(sync())
+    _gate_folders(stamped, monkeypatch)
+    # The listing passes; the root folders read that discovery makes is refused.
+    stamped.gated.hour(1)
+    code, envelope = drive(VERB)
+    assert code == BLOCKED, envelope
+    assert envelope["cause"]["reason"] == provider_gate.BUDGET
+    assert "new playlists to pair were not all looked for" in envelope["cause"]["message"]
+
+
+def test_a_stop_while_looking_for_new_playlists_gates_the_pairs_and_says_so(
+    stamped, later, monkeypatch
+):
+    made = _made(stamped, 3)
+    later()
+    exited(sync())
+    stamped.account.playlists[next(iter(made.values()))].append("t9")
+    _gate_folders(stamped, monkeypatch)
+    # The listing and the changed pair's three reads pass; discovery's is refused.
+    stamped.gated.hour(4)
+    code, envelope = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), envelope
+    assert "not all looked for" in _shown(envelope)[pair_screen.STOPPED_FACT]
+
+
+def test_a_refusal_part_way_keeps_the_reads_made_whole_before_it(stamped, later, cfg, monkeypatch):
+    made = _made(stamped, 3)
+    later()
+    real = StampedCatalogue.playlist_for
+    opened = []
+
+    def second_refused(self, reference):
+        opened.append(reference)
+        if len(opened) == 2:
+            raise RuntimeError("the provider fell over")
+        return real(self, reference)
+
+    monkeypatch.setattr(StampedCatalogue, "playlist_for", second_refused)
+    code, envelope = drive(VERB)
+    assert code != int(ExitCode.OK), envelope
+    assert set(_held_doc(cfg)) == {opened[0]}
+    assert opened[0] in made.values()
+
+
+def _entry(stamp: str, order=("t1", "t2"), tracks: int = 2) -> dict:
+    return {
+        "read_at": datetime.now(UTC).isoformat(),
+        "reader": removed_kept.READER,
+        "mark": {"tracks": tracks, "updated": stamp},
+        "refs": list(order),
+        "isrcs": [],
+        "recordings": [],
+        pair_held.PAIR_KEY: pair_held.stored(_readable(order)),
+    }
+
+
+def _write_doc(cfg, entry: dict) -> None:
+    path = config.state_path(removed_kept.STATE_KEY, cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"version": removed_kept.VERSION, "reads": {"pl-1": entry}}))
+
+
+def test_a_held_read_holding_another_count_than_its_mark_is_not_taken(cfg):
+    settled = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    _write_doc(cfg, _entry(settled, order=("t1",), tracks=2))
+    shown = AccountPlaylist(playlist_id="pl-1", name="One", tracks=2, updated=settled)
+    assert pair_held.PairReads(cfg).take("pl-1", shown) is None
+
+
+def test_a_read_made_minutes_after_its_stamp_is_not_held_however_long_its_plan_took(
+    cfg, monkeypatch
+):
+    stamp = datetime.now(UTC) - timedelta(hours=2)
+    shown = AccountPlaylist(playlist_id="pl-1", name="One", tracks=2, updated=stamp.isoformat())
+    reads = pair_held.PairReads(cfg)
+    monkeypatch.setattr(unavailable, "now", lambda: stamp + timedelta(minutes=5))
+    reads.stage("pl-1", shown, _readable())
+    monkeypatch.setattr(unavailable, "now", lambda: stamp + timedelta(minutes=40))
+    reads.keep("pl-1")
+    assert reads.kept == {}
+    # Read settled, it is held under the moment it was read.
+    reads.stage("pl-1", shown, _readable())
+    reads.keep("pl-1")
+    assert reads.kept == {"pl-1": None}
+
+
+def test_sync_removed_reading_the_same_mark_keeps_the_pairs_field(cfg):
+    settled = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    shown = AccountPlaylist(playlist_id="pl-1", name="One", tracks=2, updated=settled)
+    pair_reads = pair_held.PairReads(cfg)
+    pair_reads.stage("pl-1", shown, _readable())
+    pair_reads.keep("pl-1")
+    pair_reads.flush()
+    store = removed_kept.SyncedReads(cfg)
+    from cratekit.sync import removed
+
+    store.keep("pl-1", shown, removed.whole_listing("pl-1", "One", _readable()))
+    store.flush()
+    assert pair_held.PairReads(cfg).take("pl-1", shown) == _readable()
+    # Read under another mark, the pair's field goes with the old read.
+    moved = AccountPlaylist(
+        playlist_id="pl-1",
+        name="One",
+        tracks=3,
+        updated=(datetime.now(UTC) - timedelta(minutes=45)).isoformat(),
     )
+    store = removed_kept.SyncedReads(cfg)
+    store.keep("pl-1", moved, removed.whole_listing("pl-1", "One", _readable(("t1", "t2", "t3"))))
+    store.flush()
+    assert pair_held.PAIR_KEY not in _held_doc(cfg)["pl-1"]

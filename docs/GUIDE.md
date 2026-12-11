@@ -2009,7 +2009,9 @@ not been measured.
   higher ceiling, reads only what is left, and the stop says how many are
   held. A held read is used for six hours after it was made, and only while
   the account still lists the playlist with that count and stamp, so a
-  playlist you or Cratekit wrote since is read again. A read is held only
+  playlist you or Cratekit wrote since is read again. `crate sync pair` keeps
+  its own reads in the same file (U1115), and a read either makes keeps the
+  other's while the count and stamp are unchanged. A read is held only
   when it holds as many tracks as the account counts and the stamp is at
   least half an hour old, since the service serves a playlist's old tracks for
   minutes after a change; a playlist changed lately is read on every run until
@@ -2309,20 +2311,24 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   `--calls-per-hour`) the writing command needs, read against the configured
   ceiling: put it before `run decide ... --continue`, since a continued run
   keeps no root option. The app's approval window passes it for you.
-- Each paired Tidal playlist read whole is kept (U1115), beside what `sync
-  removed` keeps, and a later sync plans that pair from it, reading nothing,
-  while Tidal lists the playlist with the same track count and last updated
-  time, for up to a week. A playlist changed on Tidal, changed in the last
-  half hour, synced in the last half hour, or with an order pending or stopped
-  on it, is read again.
+- Each paired Tidal playlist read whole is kept (U1115), in the
+  `sync_removed_reads.json` that `sync removed` keeps, and a later sync plans
+  that pair from it, reading nothing, while Tidal lists the playlist with the
+  same track count and last updated time, for up to a week from the read. A
+  playlist changed on Tidal, changed in the last half hour, synced in the last
+  half hour, or with an order pending or stopped on it, is read again, and so
+  is one `sync removed` or `swipe unlist` last read under another count or
+  time.
 - With no argument, a plan the call ceiling or the hour's budget stops part
   way plans and gates the pairs it read whole, names the rest under `left
   out`, says where it stopped under `plan stopped`, and adds `left_out` and
   `left_out_calls` (what reading them is expected to take) to `calls to
   continue`; a pair stopped mid read keeps nothing. The next `crate sync pair`
-  reads only those left out. If the pairs it read have nothing to write, the
-  run stops on the ceiling or the hour as before, saying how many were left
-  out. A stop before any pair is read whole stops as before.
+  reads only those left out. A stop while looking for new playlists to pair
+  gates the pairs planned the same way and says new playlists were not all
+  looked for. If the pairs it planned have nothing to write, the run stops on
+  the ceiling or the hour as before, saying what was left. A stop before any
+  pair is read whole stops as before.
 - After a removal on Tidal it cannot read back, it names the playlist: look
   at it in the Tidal app before running anything again.
 - Tidal's order is kept in rekordbox's order only for pairs under GIG READY;

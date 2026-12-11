@@ -246,9 +246,10 @@ the gate over the pairs it read whole: `plan stopped` says where, `left out`
 names each pair not read, and `calls to continue` carries `left_out` and
 `left_out_calls`. Answer the gates as below, and report the pairs left out:
 the next pass's `crate sync pair` reads only them, the rest coming from the
-reads held whole. When the pairs read have nothing to write the run stops
-blocked on the ceiling or the hour, its message naming how many were left
-out; take it as any provider stop, after the hour.
+reads held whole; `plan stopped` also says when new playlists to pair were
+not all looked for. When the pairs planned have nothing to write the run
+stops blocked on the ceiling or the hour, its message naming what was left;
+take it as any provider stop, after the hour.
 
 - **`sync.pair.rekordbox` by the rehearsal rule (U1095).** Rehearse the
   plan the gate showed, under its run:

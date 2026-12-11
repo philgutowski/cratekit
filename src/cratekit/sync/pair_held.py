@@ -54,7 +54,6 @@ def stored(readable: intake_cli.Readable) -> dict[str, Any] | None:
         readable.short is not None
         or readable.unread
         or readable.window != provider_listing.WINDOW_AGREES
-        or set(readable.order) != set(readable.tracks)
     ):
         return None
     return {
@@ -106,7 +105,7 @@ class PairReads:
     def __init__(self, cfg: config.Config) -> None:
         self.store = removed_kept.SyncedReads(cfg)
         #: Each pair's read made now, waiting for its plan to finish.
-        self.staged: dict[str, tuple[Any, intake_cli.Readable]] = {}
+        self.staged: dict[str, tuple[Any, intake_cli.Readable, datetime]] = {}
         #: The pairs planned from a held read, and the ones read and held now.
         self.taken: dict[str, None] = {}
         self.kept: dict[str, None] = {}
@@ -129,12 +128,17 @@ class PairReads:
         return found
 
     def stage(self, account_id: str, shown: Any, readable: intake_cli.Readable) -> None:
-        """Keep a read made now aside until its pair's plan finishes."""
-        self.staged[account_id] = (shown, readable)
+        """Keep a read made now aside, with when it was made, until its pair's plan finishes."""
+        self.staged[account_id] = (shown, readable, unavailable.now())
 
     def keep(self, account_id: str) -> None:
-        """Hold the read staged for a pair whose plan finished, when it is whole."""
-        shown, readable = self.staged.pop(account_id, (None, None))
+        """Hold the read staged for a pair whose plan finished, when it is whole.
+
+        JUDGED AT THE MOMENT IT WAS READ, never when the plan finished, so a
+        read made minutes after a write is never held however long its pair's
+        plan took.
+        """
+        shown, readable, read_at = self.staged.pop(account_id, (None, None, None))
         if readable is None:
             return
         pair = stored(readable)
@@ -147,13 +151,10 @@ class PairReads:
             shown,
             removed.whole_listing(account_id, name, readable),
             extra={PAIR_KEY: pair},
+            at=read_at,
         )
         if account_id in self.store.kept:
             self.kept[account_id] = None
-
-    def drop(self, account_id: str) -> None:
-        """Forget the read staged for a pair whose plan did not finish."""
-        self.staged.pop(account_id, None)
 
     def flush(self) -> None:
         self.store.flush()

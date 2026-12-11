@@ -41,8 +41,9 @@ on its gate's screen too.
 ``crate sync pair`` HOLDS ITS OWN FIELD OF THE SAME READ (U1115): a pair's
 account playlist read whole keeps, beside these fields, what a pair plan reads
 (:mod:`cratekit.sync.pair_held`), taken under :data:`MARKED_FOR` as ``swipe
-unlist`` takes its tracks. A run of this verb rewrites the entry without it, so
-the pair reads that playlist again.
+unlist`` takes its tracks. A read either verb makes under the mark an entry
+was held under keeps the other's fields; under another mark they go with the
+old read, and the pair reads that playlist again.
 
 Written as it goes, every :data:`FLUSH_EVERY` changes and on the way out, the
 call ceiling's park and the hour's included, so a stopped run keeps what it
@@ -120,6 +121,10 @@ class Mark:
         """Whether the stamp is :data:`SETTLED` older than ``moment``, so a read now is current."""
         stamped = _instant(self.updated)
         return stamped is not None and moment - stamped >= SETTLED
+
+
+#: The fields this module writes of a held read; any other is another verb's (U1115).
+_OWN = frozenset({"read_at", "reader", "mark", "refs", "isrcs", "recordings", "tracks"})
 
 
 def mark_of(shown: catalogue.AccountPlaylist | None) -> Mark | None:
@@ -306,13 +311,18 @@ class SyncedReads:
         listing: removed.Listing,
         *,
         extra: Mapping[str, Any] | None = None,
+        at: datetime | None = None,
     ) -> None:
         """Hold a read made now, read whole and agreeing with a settled mark; else drop an older one.
 
-        ``extra`` is another verb's own fields of the same read (U1115), held beside these.
+        ``extra`` is another verb's own fields of the same read (U1115), held
+        beside these; ``at`` is when the read was made, now unless given. A
+        read under the mark an entry was held under KEEPS THAT ENTRY'S OTHER
+        FIELDS, since the account says the playlist is the one they were read
+        from.
         """
         mark = mark_of(shown)
-        moment = unavailable.now()
+        moment = at or unavailable.now()
         if (
             listing.state != removed.READ
             or mark is None
@@ -325,7 +335,16 @@ class SyncedReads:
                 self.dropped[account] = moment
                 self._counted()
             return
+        before = self.entries.get(account)
+        kept_beside = (
+            {key: one for key, one in before.items() if key not in _OWN}
+            if before is not None
+            and before.get("mark") == mark.stored()
+            and before.get("reader") == READER
+            else {}
+        )
         self.entries[account] = {
+            **kept_beside,
             "read_at": moment.isoformat(),
             "reader": READER,
             "mark": mark.stored(),

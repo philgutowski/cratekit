@@ -182,17 +182,10 @@ def plan(
         def whole(target: Target, held_pair: Any, **kwargs: Any) -> PairPlan:
             """One pair planned, its read held only once its plan finished (U1115).
 
-            A STOP PART WAY THROUGH A PAIR KEEPS NOTHING OF IT: its read is
-            dropped and what it asked of the account is forgotten.
+            A PAIR STOPPED PART WAY KEEPS NO READ AND NO PLAN; each miss it was
+            told stands, since every one is a whole answer about its row.
             """
-            before = (dict(reader.fresh), set(reader.matched), dict(reader.asked))
-            try:
-                one = plan_pair(reader, target, held_pair, **kwargs)
-            except CratekitError as exc:
-                reader.held_reads.drop(target.account_id)
-                if _budget(exc):
-                    reader.fresh, reader.matched, reader.asked = before
-                raise
+            one = plan_pair(reader, target, held_pair, **kwargs)
             reader.held_reads.keep(target.account_id)
             return one
 
@@ -304,8 +297,9 @@ def plan(
             if not (planned and _budget(exc)):
                 raise
             # U1115. NEW PLAYLISTS PART WAY: those planned whole stand, the
-            # rest are looked for again by the next run.
-            stop = exc
+            # rest are looked for again by the next run, and the run never
+            # ends a clean no_op over them.
+            stop, looked = exc, False
         # U1095. WHAT EACH REKORDBOX WRITE MOVES OF WHAT THE PLAYLIST HELD,
         # read with the plan on its own handle and held with it.
         for one in planned:
@@ -321,7 +315,7 @@ def plan(
                     if rest
                     else ""
                 )
-                + ("" if looked else ", and new playlists to pair were not looked for")
+                + ("" if looked else ", and new playlists to pair were not all looked for")
                 + "; the next crate sync pair reads only what is left, taking each pair "
                 "read whole here from its held read"
             )

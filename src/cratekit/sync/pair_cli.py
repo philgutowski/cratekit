@@ -553,9 +553,13 @@ def _unread_stop(planned: Plan) -> Any:
         cause,
         message=(
             f"{cause.message}; {planned.stopped}, and none of the "
-            f"{len(planned.pairs)} pair(s) read has anything to write, so "
-            f"{len(planned.not_read)} marked pair(s) were left out unread, expected to "
-            f"take about {planned.not_read_calls} calls to read"
+            f"{len(planned.pairs)} pair(s) planned has anything to write"
+            + (
+                f", so {len(planned.not_read)} marked pair(s) were left out unread, "
+                f"expected to take about {planned.not_read_calls} calls to read"
+                if planned.not_read
+                else ""
+            )
         ),
         detail={
             **dict(cause.detail or {}),
@@ -739,7 +743,7 @@ def sync_pair(ctx) -> Envelope:
                 ctx.run.screens.pop(gate, None)
             if ctx.run.open_gate in GATES:
                 ctx.run.open_gate = None
-            if planned.stop is not None and planned.not_read:
+            if planned.stop is not None:
                 # U1115. NOTHING TO WRITE AMONG THE PAIRS READ SAYS NOTHING OF
                 # THE REST, so the run stops on its park, never a clean no_op.
                 raise jobs.Parked(_unread_stop(planned))
