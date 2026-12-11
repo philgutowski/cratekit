@@ -340,9 +340,9 @@ def _earlier_copy_kept(out: Path, name: str, rows, handed_on) -> listdoc.Written
 def _download_queued_over(list_path: Path) -> bool:
     """Whether a download job of this library, not cancelled, was queued over ``list_path``."""
     from cratekit.acquire import cli as acquire_cli  # noqa: PLC0415 - one module's key
-    from cratekit.cli import registry  # noqa: PLC0415 - the registry imports this module
+    from cratekit.intake import beside  # noqa: PLC0415 - the download key, as beside reads it
 
-    key = registry.entry("acquire.download").handler_key
+    key = beside.DOWNLOAD_KEY
     library_id = intake_cli._load().library.volume_id
     wanted = str(list_path.expanduser().absolute())
     with jobs.open_store() as store:
