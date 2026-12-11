@@ -200,6 +200,8 @@ def _where(one: redate.AccountItem) -> str:
         return ""
     if not one.exported:
         return f" (in {one.folder}, not recorded)"
+    if one.export_key == one.export_to and one.export_key:
+        return f" (an export's copy in {one.folder}, its record already {one.export_key})"
     if one.export_key:
         return f" (an export's copy in {one.folder}, its record {one.export_key} -> {one.export_to})"
     return f" (an export's copy in {one.folder}, not recorded)"

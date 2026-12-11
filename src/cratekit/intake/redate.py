@@ -764,6 +764,7 @@ def _account_items(
     seen: Readers,
     renamed: Iterable[str],
     refrozen: Iterable[str],
+    left: frozenset[str] = frozenset(),
 ) -> tuple[list[AccountItem], list[Refreeze]]:
     """Each account set playlist the ledger does not record, decided, and the jobs it moves (U1105).
 
@@ -774,7 +775,8 @@ def _account_items(
     succeeded job frozen on its old name that nothing in rekordbox carries
     moves with it, unless the rekordbox half already moves it (``refrozen``).
     One in the Exports folder is an export's copy, decided by
-    :func:`_export_item` (U1110).
+    :func:`_export_item` (U1110); ``left`` are the set names a playlist in
+    rekordbox outside the landing folders still carries.
     """
     from cratekit.modules.outbound import ledger
     from cratekit.sync.playlists import is_swept_name, untaken_name
@@ -801,7 +803,8 @@ def _account_items(
             continue
         if not one.sets and not one.exports:
             items.append(_left(one, _spelled(one.title), ELSEWHERE, (
-                "outside the account's set folders, so Cratekit cannot show it made it"
+                "outside the account's set folders and its Exports folder, so Cratekit cannot "
+                "show it made it"
             )))
             continue
         scope = (one.exports, _spelled(one.title))
@@ -811,21 +814,17 @@ def _account_items(
     shelf = {_spelled(one.title) for one in listed if one.exports}
     exported = ledger.exported_keys(cfg)
     taken = set(renamed)
-    copies: set[str] = set()
     moved = set(refrozen)
     refreezes: list[Refreeze] = []
     for one, old in reads:
         key = _spelled(one.title)
         if one.exports:
             # AN EXPORT'S COPY: its own scope, no record as the set, no job.
-            item = _export_item(
+            items.append(_export_item(
                 cfg, one, old, twins.get(key), held, seen,
                 exported.get(one.remote_id, ()), keys[(True, key)] > 1,
-                {*copies, *(shelf - {key})},
-            )
-            if item.action == RENAME:
-                copies.add(item.to)
-            items.append(item)
+                shelf - {key}, key in left,
+            ))
             continue
         why = _unprovable(cfg, one, key, seen)
         if not why and keys[(False, key)] > 1:
@@ -874,6 +873,7 @@ def _export_item(
     records: Sequence[str],
     twice: bool,
     others: set[str],
+    stays: bool,
 ) -> AccountItem:
     """A set's old form name in the account's Exports folder, decided (U1110).
 
@@ -882,10 +882,13 @@ def _export_item(
     export ledger's record of its identifier (``records``, the library paths
     it is recorded under); with neither it is listed ``elsewhere``. It takes
     the twin's name, number and all, or the same rule's name numbered past
-    ``others``, the Exports folder's titles and this run's other copies. It
-    is renamed by identifier and its export record, a library path ending in
-    its title, moves to the same path under the new name; it is never
-    recorded as the set and never moves a job.
+    ``others``, the Exports folder's titles. It is renamed by identifier and
+    its export record, a library path ending in its title, moves to the same
+    path under the new name; a record already under the new name, as a rerun
+    or an export since the rekordbox rename leaves it, stays. It is never
+    recorded as the set and never moves a job. One whose old name a playlist
+    in rekordbox outside the landing folders still carries (``stays``) is
+    held, since which playlist it was exported from cannot be told (round one).
     """
     from cratekit.export import set_rename
     from cratekit.modules.outbound import ledger
@@ -905,6 +908,11 @@ def _export_item(
             "it still carries an archive pass's mark, which crate sync unmark expects to "
             "find under this title"
         )
+    elif stays:
+        why = (
+            "a playlist in rekordbox outside the folders Cratekit lands into still carries "
+            "this name, so which playlist it was exported from cannot be told"
+        )
     elif twice:
         why = (
             "two playlists in the account's Exports folder carry this name, so which "
@@ -921,12 +929,14 @@ def _export_item(
     export_to = ""
     if not why and records:
         head, sep, last = records[0].rpartition("/")
-        export_to = f"{head}{sep}{to}"
+        # A RECORD ALREADY UNDER THE NEW NAME STAYS where it is.
+        export_to = records[0] if last == to else f"{head}{sep}{to}"
         holder = ledger.playlist_remote_id(cfg, export_to)
-        if last != one.title:
+        if last not in (one.title, to):
             why = (
                 f"the export ledger records it from the library playlist {records[0]!r}, "
-                f"whose name is not its title, so its record cannot move with it"
+                f"whose name is neither its title nor its new name, so its record cannot "
+                f"move with it"
             )
         elif holder and holder != one.remote_id:
             why = (
@@ -981,6 +991,7 @@ def plan(
             cfg, listed, twins, held, seen,
             [one.to for one in accounted if one.action == RENAME],
             [one.key for one in refreezes],
+            frozenset(_spelled(one.name) for one in elsewhere if one.kind == batch_name.OLD_SET),
         )
         accounted = [*accounted, *found_items, *unread]
     # ONE NAME PER PLAYLIST UNDER INBOX, whichever form it came from: the
@@ -1279,8 +1290,9 @@ def _export_retitled(cfg: config.Config, remote: Any, item: AccountItem, done: A
     READ AGAIN FIRST, as a found set is: a title or folder not the planned one,
     an export record that is not the planned one, or a new path the export
     ledger now records for another playlist leaves it for the next run, named.
-    Then the title by identifier, the write a person sees, then the record,
-    so a failure between the two leaves a record the next export recognises.
+    Then THE RECORD FIRST, then the title by identifier: a retitle refused
+    after the record moved leaves a record under the new name, which the
+    next run reads as already moved and finishes with the title alone.
     """
     from cratekit.modules.outbound import ledger
 
@@ -1291,12 +1303,12 @@ def _export_retitled(cfg: config.Config, remote: Any, item: AccountItem, done: A
     if now != item.title or records != planned or holder not in (None, item.remote_id):
         done.stale.append(item)
         return
-    remote.rename_playlist(item.remote_id, item.to)
-    done.renamed.append(item.remote_id)
-    if item.export_key and ledger.rename_exported_playlist(
+    if item.export_key != item.export_to and ledger.rename_exported_playlist(
         cfg, item.export_key, item.export_to, item.remote_id
     ):
         done.rekeyed.append(item.remote_id)
+    remote.rename_playlist(item.remote_id, item.to)
+    done.renamed.append(item.remote_id)
 
 
 __all__ = [

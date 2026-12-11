@@ -479,7 +479,7 @@ def rename_set_playlist(cfg: config.Config, old: str, new: str, remote_id: str) 
 def rename_exported_playlist(cfg: config.Config, old: str, new: str, remote_id: str) -> bool:
     """Move an exported playlist's record from the library path ``old`` to ``new`` (U1110).
 
-    Once its title on the account follows its set's rename, so the next
+    Just before its title on the account follows its set's rename, so the next
     ``export playlist`` of the renamed library playlist finds it by its own
     key rather than by an offer. THE IDENTIFIER MUST AGREE: ``old`` must record
     it, and ``new`` nothing or it. Answers whether it moved.

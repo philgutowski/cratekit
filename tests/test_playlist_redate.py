@@ -1347,7 +1347,7 @@ def test_two_exported_copies_of_one_name_are_both_left(library, remote):
     assert remote.renamed == []
 
 
-@pytest.mark.parametrize("held", ["path", "twice", "taken", "kind", "shelf", "twin"])
+@pytest.mark.parametrize("held", ["path", "twice", "taken", "kind", "shelf", "twin", "mark"])
 def test_an_exported_copy_whose_record_or_name_cannot_follow_it_is_held(
     library, remote, held
 ):
@@ -1368,6 +1368,10 @@ def test_an_exported_copy_whose_record_or_name_cannot_follow_it_is_held(
         ledger.reserve_label_dated(cfg, "label-1", "2026", lambda: remote_id)
     elif held == "shelf":
         _exported(cfg, remote, NEW_SET, key=None)
+    elif held == "mark":
+        mark_record.MarkRecord(cfg).record_marked(
+            "set-pass", {remote_id: (OLD_SET, f"DOWNLOADED {OLD_SET}")}
+        )
     code, envelope = drive([*VERB, "--account"])
     assert envelope["outcome"] == "no_op", envelope
     shown = _account_items(envelope)
@@ -1417,3 +1421,81 @@ def test_the_ledger_moves_an_exported_playlists_record_only_with_its_identifier(
     assert ledger.playlist_remote_id(cfg, "A/new") == "pl-1"
     assert ledger.playlist_remote_id(cfg, "A/old") is None
     assert ledger.exported_keys(cfg) == {"pl-1": ("A/new",), "pl-2": ("A/held",)}
+
+
+def test_an_exported_copy_whose_name_a_playlist_outside_the_landing_folders_keeps_is_held(
+    library, remote
+):
+    """Round one: exported from a Crates playlist rekordbox leaves, it was renamed and rekeyed."""
+    cfg, ids = library
+    kept, _inbox, _job = _set_library(cfg, ids)
+    _node(cfg, OLD_SET, under=ids.elsewhere)
+    remote_id = _exported(cfg, remote, key=f"Crates/{OLD_SET}")
+    _rehearsed("--account")
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert _names(cfg)[kept] == NEW_SET
+    shown = _account_items(done)
+    assert shown[remote_id]["action"] == redate.REFERENCED
+    assert "outside the folders" in shown[remote_id]["why"]
+    assert remote.renamed == [] and remote.titles[remote_id] == OLD_SET
+    assert ledger.playlist_remote_id(cfg, f"Crates/{OLD_SET}") == remote_id
+
+
+def test_an_exported_copy_whose_record_is_already_under_its_new_name_is_retitled_alone(
+    library, remote
+):
+    """Round one: an export since the rekordbox rename left its copy held for ever."""
+    cfg, ids = library
+    _node(cfg, NEW_SET, under=ids.inspiration)
+    remote_id = _exported(cfg, remote, key=f"INSPIRATION/{NEW_SET}")
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed == [(remote_id, NEW_SET)]
+    assert ledger.exported_keys(cfg) == {remote_id: (f"INSPIRATION/{NEW_SET}",)}
+    assert drive([*VERB, "--account"])[1]["outcome"] == "no_op"
+
+
+def test_an_exported_copy_whose_retitle_is_refused_after_its_record_moved_is_finished(
+    library, remote
+):
+    """Round one: the record moved after the title, so a refused move was never finished."""
+    cfg, ids = library
+    _node(cfg, NEW_SET, under=ids.inspiration)
+    remote_id = _exported(cfg, remote)
+    remote.fail_on, remote.provider_error = {remote_id}, True
+    code, failed = _redate("--account", answers=("approve",))
+    assert failed["cause"]["reason"] == "unavailable-transient", failed
+    assert ledger.playlist_remote_id(cfg, f"INSPIRATION/{NEW_SET}") == remote_id
+    remote.fail_on = set()
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed[-1] == (remote_id, NEW_SET)
+    assert ledger.exported_keys(cfg) == {remote_id: (f"INSPIRATION/{NEW_SET}",)}
+    assert drive([*VERB, "--account"])[1]["outcome"] == "no_op"
+
+
+def test_an_exported_copy_of_a_set_the_ledger_holds_under_its_new_name_is_renamed(
+    library, remote
+):
+    cfg, ids = library
+    _node(cfg, NEW_SET, under=ids.inspiration)
+    kept = _recorded(cfg, remote, NEW_SET)
+    copy = _exported(cfg, remote)
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed == [(copy, NEW_SET)]
+    assert ledger.set_playlist(cfg, NEW_SET).remote_id == kept
+
+
+def test_an_exports_titled_folder_the_ledger_records_for_sets_is_read_as_a_set_folder(
+    library, remote
+):
+    cfg, _ids = library
+    remote_id = _on_account(remote, LONE_OLD, folder=EXPORTS)
+    folder_id = remote.placed[remote_id]
+    ledger.reserve_set_folder(cfg, "Downloaded Sets 2025", lambda: folder_id)
+    code, done = _redate("--account", answers=("approve",))
+    assert code == int(ExitCode.OK), done
+    assert remote.renamed == [(remote_id, LONE_NEW)]
+    assert ledger.set_playlist(cfg, LONE_NEW).year == "2025"
