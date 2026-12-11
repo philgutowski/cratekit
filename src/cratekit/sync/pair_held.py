@@ -1,0 +1,223 @@
+"""Each paired account playlist read whole, held so a stopped plan's next run reads only the rest (U1115).
+
+``crate sync pair`` with no argument reads every marked pair's account
+playlist before it plans, and on a large account that spent the hour's calls
+before any plan was made, so the pair step never finished. A read made whole
+is now held in the store ``sync removed`` and ``swipe unlist`` keep
+(:mod:`cratekit.sync.removed_kept`), under a ``pair`` field beside theirs, so a
+plan stopped part way keeps what it read and a quiet pair is planned from the
+store at no call.
+
+A HELD READ IS TAKEN ONLY WHILE THE ACCOUNT SAYS IT STANDS: the account's
+listing shows the count and the last updated stamp it showed when the read was
+held, the read is under the store's week (``MARKED_FOR``), the stamp is
+settled now, and nothing about the pair asks for a fresh read: a sync of it in
+the last half hour, a pending order's reading or a stopped order's reading
+kept on it (U231, U234), or a write stopped part way through its order (U225).
+Anything else reads the playlist again, since a read costs calls and nothing
+else.
+
+AND ONLY A READ WHOLE IS HELD, once its pair's plan finished: no shortfall, no
+row set aside, the window agreeing with the unpaged read (U226), and, as the
+store itself asks, as many tracks as the listing counts under a settled stamp.
+A pair whose plan stopped part way keeps nothing.
+
+Layer: modules.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from datetime import datetime
+from typing import Any
+
+from cratekit.acquire import listing as provider_listing
+from cratekit.core import config
+from cratekit.intake import cli as intake_cli
+from cratekit.sync import removed, removed_kept, unavailable
+
+#: The field of a held read this verb owns, beside the fields ``sync removed`` reads.
+PAIR_KEY = "pair"
+
+#: Raised whenever what the field holds changes, so an older build's read is read again.
+PAIR_READER = 1
+
+#: The warnings a plan carries: pairs planned from held reads, and the store refused.
+FROM_HELD = "sync-pair-reads-held"
+UNREAD = "sync-pair-reads-unread"
+UNKEPT = "sync-pair-reads-unkept"
+
+
+def stored(readable: intake_cli.Readable) -> dict[str, Any] | None:
+    """The read as the store holds it, or ``None`` when it is not whole enough to plan from later."""
+    if (
+        readable.short is not None
+        or readable.unread
+        or readable.window != provider_listing.WINDOW_AGREES
+        or set(readable.order) != set(readable.tracks)
+    ):
+        return None
+    return {
+        "reader": PAIR_READER,
+        "order": list(readable.order),
+        "tracks": {str(ref): dict(track) for ref, track in readable.tracks.items()},
+        "dates": dict(readable.dates),
+    }
+
+
+def _strings(raw: Any) -> bool:
+    return isinstance(raw, list) and all(isinstance(one, str) for one in raw)
+
+
+def readable_of(raw: Any) -> intake_cli.Readable | None:
+    """The held field back as the listing a plan reads, or ``None`` when it does not hold together."""
+    if not isinstance(raw, Mapping) or raw.get("reader") != PAIR_READER:
+        return None
+    order, tracks, dates = raw.get("order"), raw.get("tracks"), raw.get("dates")
+    if not _strings(order) or len(set(order)) != len(order):
+        return None
+    if not isinstance(tracks, Mapping) or set(tracks) != set(order):
+        return None
+    if not all(
+        isinstance(track, Mapping)
+        and all(isinstance(key, str) for key in track)
+        and track.get("ref") == ref
+        for ref, track in tracks.items()
+    ):
+        return None
+    if not isinstance(dates, Mapping) or not all(
+        isinstance(ref, str) and ref in tracks and isinstance(when, str)
+        for ref, when in dates.items()
+    ):
+        return None
+    return intake_cli.Readable(
+        # IN THE ORDER THE ACCOUNT LISTS THEM, as the reader froze them.
+        tracks={ref: dict(tracks[ref]) for ref in order},
+        short=None,
+        unread={},
+        order=tuple(order),
+        dates=dict(dates),
+    )
+
+
+class PairReads:
+    """The held reads one plan takes and keeps, opened once per plan."""
+
+    def __init__(self, cfg: config.Config) -> None:
+        self.store = removed_kept.SyncedReads(cfg)
+        #: Each pair's read made now, waiting for its plan to finish.
+        self.staged: dict[str, tuple[Any, intake_cli.Readable]] = {}
+        #: The pairs planned from a held read, and the ones read and held now.
+        self.taken: dict[str, None] = {}
+        self.kept: dict[str, None] = {}
+
+    def take(self, account_id: str, shown: Any, *, fresh: str = "") -> intake_cli.Readable | None:
+        """The held read of ``account_id`` while the account says it stands, else ``None``.
+
+        ``fresh`` is why the pair asks for a fresh read, empty when it does not.
+        """
+        if fresh:
+            return None
+        mark = removed_kept.mark_of(shown)
+        if mark is None or not mark.settled(unavailable.now()):
+            # WRITTEN IN THE LAST HALF HOUR, whatever the hold says (U231).
+            return None
+        found = readable_of(self.store.held(account_id, shown, PAIR_KEY))
+        if found is None or len(found.order) != mark.tracks:
+            return None
+        self.taken[account_id] = None
+        return found
+
+    def stage(self, account_id: str, shown: Any, readable: intake_cli.Readable) -> None:
+        """Keep a read made now aside until its pair's plan finishes."""
+        self.staged[account_id] = (shown, readable)
+
+    def keep(self, account_id: str) -> None:
+        """Hold the read staged for a pair whose plan finished, when it is whole."""
+        shown, readable = self.staged.pop(account_id, (None, None))
+        if readable is None:
+            return
+        pair = stored(readable)
+        if pair is None:
+            # NOT WHOLE ENOUGH TO PLAN FROM, so the store is left as it was.
+            return
+        name = str(getattr(shown, "name", "") or "")
+        self.store.keep(
+            account_id,
+            shown,
+            removed.whole_listing(account_id, name, readable),
+            extra={PAIR_KEY: pair},
+        )
+        if account_id in self.store.kept:
+            self.kept[account_id] = None
+
+    def drop(self, account_id: str) -> None:
+        """Forget the read staged for a pair whose plan did not finish."""
+        self.staged.pop(account_id, None)
+
+    def flush(self) -> None:
+        self.store.flush()
+
+    def said(self, asked: int) -> tuple[tuple[str, str], ...]:
+        """What the plan says of the store, each its code and message: the pairs taken from it, and a read or write refused."""
+        found: list[tuple[str, str]] = []
+        if self.taken:
+            found.append((
+                FROM_HELD,
+                f"{len(self.taken)} of the {asked} paired account playlist(s) "
+                f"were planned from a read held whole in the last "
+                f"{removed_kept.MARKED_FOR.days} days, since the account lists each with "
+                f"the count and the last updated stamp it listed then; a playlist written "
+                f"since is read again",
+            ))
+        if self.store.unread:
+            found.append((
+                UNREAD,
+                f"the reads held at {self.store.path.name} could not be used "
+                f"({self.store.unread}), so every paired playlist was read again; "
+                f"deleting it is safe",
+            ))
+        if self.store.unkept:
+            found.append((
+                UNKEPT,
+                f"the reads this plan made could not be held at "
+                f"{self.store.path.name} ({self.store.unkept}), so the next plan reads "
+                f"them again",
+            ))
+        return tuple(found)
+
+
+def fresh_needed(reader: Any, target: Any, held: Any, now: datetime | None = None) -> str:
+    """Why this pair's account playlist is read now whatever is held, or ``""``."""
+    from cratekit.sync import pair_read
+
+    if held is None or target.new:
+        return "it is not paired yet"
+    if held.seen is not None or held.stop_seen is not None:
+        return "an order's reading is kept on it"
+    if reader.first_stop(target.account_id) is not None:
+        return "a write stopped part way through its order"
+    if held.synced:
+        synced = pair_read.moment(held.synced)
+        moment = now or unavailable.now()
+        if synced is None or moment - synced < removed_kept.SETTLED:
+            return "it was synced in the last half hour"
+    return ""
+
+
+def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
+    """The pair's account playlist: its held whole read while the account says it stands, else read now."""
+    reads = reader.held_reads
+    shown = reader.listed.get(target.account_id)
+    taken = reads.take(target.account_id, shown, fresh=fresh_needed(reader, target, held))
+    if taken is not None:
+        return taken
+    found = intake_cli.list_playlist_readable(reader.found, target.account_id, current=True)
+    reads.stage(target.account_id, shown, found)
+    return found
+
+
+__all__ = [
+    "FROM_HELD", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
+    "read", "readable_of", "stored",
+]

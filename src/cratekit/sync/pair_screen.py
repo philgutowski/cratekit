@@ -8,9 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from cratekit.cli.output import digest_of
-from cratekit.core import config, rb_writer, session
+from cratekit.core import config, jobs, rb_writer, session
 from cratekit.core.cause import CratekitError
-from cratekit.sync import pair_merge, playlists
+from cratekit.sync import pair_calls, pair_merge, playlists
 from cratekit.sync.pair_model import (
     AMBIGUOUS,
     AWAITING,
@@ -29,6 +29,7 @@ from cratekit.sync.pair_model import (
     ON_HOLD_ACTION,
     ORDER_FOLDER,
     PER_PAIR_REASONS,
+    PLAN_STOPPED,
     QUEUED_HERE,
     RELINKED,
     RELINKED_ACTION,
@@ -96,6 +97,17 @@ class Plan:
     stopped_unread: tuple[str, ...] = ()
     #: R-1383. Unreadable session log entries, or the log itself when unlistable.
     landings_unread: tuple[str, ...] = ()
+    #: U1115. The marked pairs a stop on the call ceiling or the hour left
+    #: unread, each also in ``left_out``, and the calls reading them is
+    #: expected to take; what the stop said; the held reads' warnings.
+    not_read: tuple[str, ...] = ()
+    not_read_calls: int = 0
+    stopped: str = ""
+    reads_said: tuple[tuple[str, str], ...] = ()
+
+    #: U1115. The park that stopped this command's plan, NEVER A FIELD, so a
+    #: held plan neither carries nor reads it back.
+    stop = None
 
     @property
     def digest(self) -> str:
@@ -149,6 +161,7 @@ def plan(
     db = rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
+    reader: _Reader | None = None
     try:
         reader = _Reader(
             cfg=cfg,
@@ -165,7 +178,27 @@ def plan(
         planned: list[PairPlan] = []
         left_out: dict[str, str] = {}
         unpaired: list[Unpaired] = []
-        for target in wanted:
+
+        def whole(target: Target, held_pair: Any, **kwargs: Any) -> PairPlan:
+            """One pair planned, its read held only once its plan finished (U1115).
+
+            A STOP PART WAY THROUGH A PAIR KEEPS NOTHING OF IT: its read is
+            dropped and what it asked of the account is forgotten.
+            """
+            before = (dict(reader.fresh), set(reader.matched), dict(reader.asked))
+            try:
+                one = plan_pair(reader, target, held_pair, **kwargs)
+            except CratekitError as exc:
+                reader.held_reads.drop(target.account_id)
+                if _budget(exc):
+                    reader.fresh, reader.matched, reader.asked = before
+                raise
+            reader.held_reads.keep(target.account_id)
+            return one
+
+        stop: CratekitError | None = None
+        rest: list[Target] = []
+        for index, target in enumerate(wanted):
             # U149. A twin or made pair whose account playlist is gone is
             # unpaired, never refused; its rekordbox playlist is left.
             pair = held.get(target.account_id)
@@ -224,8 +257,13 @@ def plan(
                     )
                     continue
             try:
-                planned.append(plan_pair(reader, target, held.get(target.account_id)))
+                planned.append(whole(target, held.get(target.account_id)))
             except CratekitError as exc:
+                if every and planned and _budget(exc):
+                    # U1115. THE CEILING OR THE HOUR PART WAY: the pairs read
+                    # whole are planned and gated, and the rest left out.
+                    stop, rest = exc, list(wanted[index:])
+                    break
                 # ONE PAIR WHOSE PLAYLIST IS GONE DOES NOT HOLD EVERY OTHER, only
                 # in a sync of every pair; a named pair refuses as itself.
                 if not every or exc.cause.reason not in PER_PAIR_REASONS:
@@ -233,39 +271,69 @@ def plan(
                 left_out[target.account_id] = exc.cause.message
         listed_out: list[Any] = []
         listed_back: list[Any] = []
-        if every:
-            news, listed_out = _discovered(cfg, reader, db, document)
-            for target, place in news:
-                one = plan_pair(reader, target, None)
-                one.place = place
-                planned.append(one)
-            backs, listed_back = _discovered_back(cfg, reader, db, document)
-            for target, home in backs:
-                try:
-                    planned.append(plan_pair(reader, target, None, home=home))
-                except CratekitError as exc:
-                    # U202. One account playlist the provider cannot list is
-                    # named, never made, and holds no other pair.
-                    if exc.cause.reason not in BROUGHT_REASONS:
-                        raise
-                    from cratekit.sync import pair_discover
+        looked = every and stop is None
+        try:
+            if looked:
+                news, listed_out = _discovered(cfg, reader, db, document)
+                for target, place in news:
+                    one = whole(target, None)
+                    one.place = place
+                    planned.append(one)
+                backs, listed_back = _discovered_back(cfg, reader, db, document)
+                for target, home in backs:
+                    try:
+                        planned.append(whole(target, None, home=home))
+                    except CratekitError as exc:
+                        # U202. One account playlist the provider cannot list is
+                        # named, never made, and holds no other pair.
+                        if exc.cause.reason not in BROUGHT_REASONS:
+                            raise
+                        from cratekit.sync import pair_discover
 
-                    listed_back.append(
-                        pair_discover.Listed(
-                            "",
-                            target.title,
-                            (target.folder, target.title),
-                            pair_discover.TAKEN,
-                            exc.cause.message,
-                            account_id=target.account_id,
+                        listed_back.append(
+                            pair_discover.Listed(
+                                "",
+                                target.title,
+                                (target.folder, target.title),
+                                pair_discover.TAKEN,
+                                exc.cause.message,
+                                account_id=target.account_id,
+                            )
                         )
-                    )
+        except CratekitError as exc:
+            if not (planned and _budget(exc)):
+                raise
+            # U1115. NEW PLAYLISTS PART WAY: those planned whole stand, the
+            # rest are looked for again by the next run.
+            stop = exc
         # U1095. WHAT EACH REKORDBOX WRITE MOVES OF WHAT THE PLAYLIST HELD,
         # read with the plan on its own handle and held with it.
         for one in planned:
             if one.rekordbox_writes and not one.target.rekordbox_new:
                 one.held_moves = playlist_pair.held_moves(db, one.change)
-        return Plan(
+        stopped = ""
+        if stop is not None:
+            stopped = (
+                f"the plan stopped at {_budget_words(stop)} after planning "
+                f"{len(planned)} pair(s) from reads made whole"
+                + (
+                    f", leaving {len(rest)} marked pair(s) unread"
+                    if rest
+                    else ""
+                )
+                + ("" if looked else ", and new playlists to pair were not looked for")
+                + "; the next crate sync pair reads only what is left, taking each pair "
+                "read whole here from its held read"
+            )
+            why = f"not read, since {stopped}"
+            for target in rest:
+                left_out[target.account_id] = why
+        # U1115. WHAT WAS READ WHOLE IS KEPT, a stop's included.
+        reads_said: tuple[tuple[str, str], ...] = ()
+        if "held_reads" in reader.__dict__:
+            reader.held_reads.flush()
+            reads_said = reader.held_reads.said(len(wanted))
+        found = Plan(
             tuple(planned),
             left_out,
             tuple(unpaired),
@@ -277,9 +345,44 @@ def plan(
             landings_unread=(
                 _landings_said(cfg, reader.landings[1]) if "landings" in reader.__dict__ else ()
             ),
+            not_read=tuple(target.account_id for target in rest),
+            not_read_calls=pair_calls.unread_pairs(
+                getattr(listed.get(target.account_id), "tracks", None) for target in rest
+            ),
+            stopped=stopped,
+            reads_said=reads_said,
         )
+        found.stop = stop
+        return found
     finally:
+        if reader is not None and "held_reads" in reader.__dict__:
+            # A REFUSAL PART WAY KEEPS WHAT WAS READ WHOLE BEFORE IT.
+            reader.held_reads.flush()
         rb_writer.close_db(db)
+
+
+def budget_parks() -> dict[str, str]:
+    """The parks a plan stops part way on and keeps what it read whole (U1115), each in words.
+
+    The call ceiling, the hour's budget and the night's; a cooldown or any
+    other refusal stops the plan as it did.
+    """
+    from cratekit.core import provider_gate  # noqa: PLC0415 - as pair_cli's _ceiling does
+
+    return {
+        provider_gate.CEILING: "the call ceiling",
+        provider_gate.BUDGET: "the hour's call budget",
+        provider_gate.NIGHT: "the night's call budget",
+    }
+
+
+def _budget(exc: CratekitError) -> bool:
+    """Whether a refusal is a park on the calls a command, the hour or the night may make."""
+    return isinstance(exc, jobs.Parked) and exc.cause.reason in budget_parks()
+
+
+def _budget_words(exc: CratekitError) -> str:
+    return budget_parks().get(exc.cause.reason, exc.cause.reason)
 
 
 
@@ -719,6 +822,8 @@ PAIRS_FACT = "pairs to sync"
 WAITING_FACT = "pairs waiting"
 LEFT_OUT_FACT = "left out"
 CALLS_FACT = "calls to continue"
+#: U1115. Where a plan the call ceiling or the hour stopped part way stopped.
+STOPPED_FACT = "plan stopped"
 #: U1112. The screen's headings for each row kept where the account no longer
 #: lists its track: a release the service swapped in, and a track it withdrew.
 RELINKED_FACT = "kept, relinked to a new release"
@@ -990,6 +1095,8 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
         shown[LEFT_OUT_FACT] = [
             f"{account_id}: {why}" for account_id, why in planned.left_out.items()
         ]
+    if planned.stopped:
+        shown[STOPPED_FACT] = planned.stopped
     return shown
 
 
@@ -997,6 +1104,10 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
 def _warnings(planned: Plan) -> list[dict[str, str]]:
     """What the plan could not do, said by name, one warning per kind."""
     said: list[dict[str, str]] = []
+    if planned.stopped:
+        said.append({"code": PLAN_STOPPED, "message": planned.stopped})
+    # U1115. Each pair planned from a held read, and the store refused.
+    said.extend({"code": code, "message": message} for code, message in planned.reads_said)
     if planned.left_out:
         said.append(
             {

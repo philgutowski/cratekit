@@ -544,6 +544,29 @@ def _unordered(
 
 
 
+def _unread_stop(planned: Plan) -> Any:
+    """The park a plan stopped part way ends in when the pairs it read have nothing to write (U1115)."""
+    import dataclasses
+
+    cause = planned.stop.cause
+    return dataclasses.replace(
+        cause,
+        message=(
+            f"{cause.message}; {planned.stopped}, and none of the "
+            f"{len(planned.pairs)} pair(s) read has anything to write, so "
+            f"{len(planned.not_read)} marked pair(s) were left out unread, expected to "
+            f"take about {planned.not_read_calls} calls to read"
+        ),
+        detail={
+            **dict(cause.detail or {}),
+            "left_out": list(planned.not_read),
+            "left_out_calls": planned.not_read_calls,
+            "planned": len(planned.pairs),
+        },
+    )
+
+
+
 def sync_pair(ctx) -> Envelope:
     """Plan every asked pair once, ask both gates, check the lists, then write each side approved.
 
@@ -664,6 +687,16 @@ def sync_pair(ctx) -> Envelope:
             "calls": needed,
             "calls_per_hour": _gate.hour_to_name(needed, settings),
         }
+        if planned.not_read:
+            # U1115. WHAT THE PAIRS LEFT UNREAD ARE EXPECTED TO COST the next run.
+            shown[CALLS_FACT].update(
+                {"left_out": len(planned.not_read), "left_out_calls": planned.not_read_calls}
+            )
+            shown["provider calls"] += (
+                f"; the {len(planned.not_read)} pair(s) left out unread are expected to "
+                f"take about {planned.not_read_calls} calls to read in the next crate "
+                f"sync pair, and a lookup for each rekordbox track of theirs not yet linked"
+            )
         if writing > line:
             higher = pair_calls.named(writing, line)
             # THE HOUR TOO (U278), when the ceiling named is above it.
@@ -706,6 +739,10 @@ def sync_pair(ctx) -> Envelope:
                 ctx.run.screens.pop(gate, None)
             if ctx.run.open_gate in GATES:
                 ctx.run.open_gate = None
+            if planned.stop is not None and planned.not_read:
+                # U1115. NOTHING TO WRITE AMONG THE PAIRS READ SAYS NOTHING OF
+                # THE REST, so the run stops on its park, never a clean no_op.
+                raise jobs.Parked(_unread_stop(planned))
             if not planned.pairs and not planned.unpaired and not (
                 planned.listed or planned.listed_back
             ):

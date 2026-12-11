@@ -257,6 +257,28 @@ class SyncedReads:
         HELD WHILE THE LISTING SHOWS THE MARK THEY WERE READ UNDER, and under
         :data:`MARKED_FOR`; a read made before the tracks were held answers nothing.
         """
+        entry = self._marked(account, shown)
+        held = _tracks(entry.get("tracks")) if entry is not None else None
+        if held is None:
+            return None
+        self.used[account] = None
+        return held
+
+    def held(
+        self, account: str, shown: catalogue.AccountPlaylist | None, key: str
+    ) -> Any:
+        """One verb's own field of the held read of ``account`` (U1115), else ``None``.
+
+        Under the same rule as :meth:`tracks`: the listing shows the mark the
+        read was made under, and the read is under :data:`MARKED_FOR`.
+        """
+        entry = self._marked(account, shown)
+        return entry.get(key) if entry is not None else None
+
+    def _marked(
+        self, account: str, shown: catalogue.AccountPlaylist | None
+    ) -> dict[str, Any] | None:
+        """The entry of ``account`` while the listing shows its mark, under :data:`MARKED_FOR`."""
         mark = mark_of(shown)
         entry = self.entries.get(account)
         if mark is None or entry is None:
@@ -269,16 +291,20 @@ class SyncedReads:
             or entry.get("mark") != mark.stored()
         ):
             return None
-        held = _tracks(entry.get("tracks"))
-        if held is None:
-            return None
-        self.used[account] = None
-        return held
+        return entry
 
     def keep(
-        self, account: str, shown: catalogue.AccountPlaylist | None, listing: removed.Listing
+        self,
+        account: str,
+        shown: catalogue.AccountPlaylist | None,
+        listing: removed.Listing,
+        *,
+        extra: Mapping[str, Any] | None = None,
     ) -> None:
-        """Hold a read made now, read whole and agreeing with a settled mark; else drop an older one."""
+        """Hold a read made now, read whole and agreeing with a settled mark; else drop an older one.
+
+        ``extra`` is another verb's own fields of the same read (U1115), held beside these.
+        """
         mark = mark_of(shown)
         moment = unavailable.now()
         if (
@@ -307,6 +333,7 @@ class SyncedReads:
                 ref: [one.artist, one.listed, one.isrc or ""]
                 for ref, one in sorted(listing.tracks.items())
             }
+        self.entries[account].update(extra or {})
         self.dropped.pop(account, None)
         self.kept[account] = None
         self._counted()

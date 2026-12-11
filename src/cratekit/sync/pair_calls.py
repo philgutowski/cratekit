@@ -228,6 +228,16 @@ def check(pairs: Iterable[Any], *, create: str) -> int:
     return calls + READ_FOLDER * len(folders) + (READ_FOLDER if root else 0)
 
 
+def unread_pairs(counts: Iterable[int | None]) -> int:
+    """The calls reading the pairs a stopped plan left out is expected to take (U1115).
+
+    Each playlist opened and judged at the count the account lists it with, an
+    unknown count as one page. A lookup for a rekordbox row not yet linked is
+    not counted, since which rows those are is known only once read.
+    """
+    return sum(judged_calls(count if isinstance(count, int) else 0) for count in counts)
+
+
 def named(expected: int, line: int) -> int:
     """The ``--calls`` value to name for an expected spend: its margin, rounded, never below ``line``."""
     wanted = math.ceil(max(0, expected) * MARGIN / ROUND_TO) * ROUND_TO
@@ -238,5 +248,5 @@ __all__ = [
     "ADD_CHUNK", "MAKE_FOLDER", "MAKE_PLAYLIST", "MARGIN", "PLAYLIST_PAGE", "READ_FOLDER",
     "REMOVE_CHUNK", "REPARSE", "ROUND_TO", "UNPAGED_READ", "account_write", "check",
     "folders_made", "judged_calls", "listing_calls", "named", "pages", "pair_write",
-    "unpaged_calls"
+    "unpaged_calls", "unread_pairs"
 ]
