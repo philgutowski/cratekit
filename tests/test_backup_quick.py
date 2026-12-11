@@ -24,6 +24,7 @@ from cratekit.cli import doctor
 from cratekit.core import backup_facts, binaries, config, processes
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.tools import backup, backup_record
+from tests.test_backup_cli import rotation_stands_still as rotation_stands_still  # noqa: PLC0414
 from tests.test_backup_comparison import _drive, _held
 from tests.test_backup_comparison import _nothing_is_running as _nothing_is_running  # noqa: PLC0414
 from tests.test_backup_comparison import cfg as cfg  # noqa: PLC0414
@@ -267,7 +268,7 @@ def test_no_skip_while_anything_changed(cfg, music):
 
 
 def test_a_database_change_only_takes_a_snapshot_and_skips_the_files(
-    cfg, music, tmp_path
+    cfg, music, tmp_path, rotation_stands_still
 ):
     _write(config.state_path("rekordbox_db", cfg), b"database, generation two")
 
@@ -295,28 +296,39 @@ def test_a_snapshot_whose_marker_failed_is_taken_again_next_time(cfg, real_rclon
 
 
 def test_the_second_reading_of_the_database_waits_on_a_second_scan(cfg, real_rclone):
-    """Round one's R4: rekordbox started while the snapshot copied."""
+    """Round one's R4: rekordbox started after the copy, before the record's reading.
+
+    Since U1102 the watch stops a portion when rekordbox opens while it copies, so
+    here it opens as the record is settled, after the copy's last watch (U1108),
+    and the spy counts the readings of the database made with it running.
+    """
     _seed(cfg)
     started = {"yes": False}
+    real_settle = backup._settle_record  # noqa: SLF001
 
-    class Starting(Counting):
-        def __call__(self, command):
-            if command.label == backup.SNAPSHOT_DATABASE:
-                started["yes"] = True
-            return super().__call__(command)
+    def settling(*args, **kwargs):
+        started["yes"] = True
+        return real_settle(*args, **kwargs)
 
     hashed: list[Path] = []
     real_hash = backup_record._hash  # noqa: SLF001
+
+    def spied(path: Path) -> str:
+        if started["yes"]:
+            hashed.append(path)
+        return real_hash(path)
+
     plan = backup.plan_backup(
         cfg, now=MOMENT, only=DATABASE, settings_dirs=(),
         process_lister=lambda: ("rekordboxAgent",) if started["yes"] else (),
     )
     import unittest.mock
 
-    with unittest.mock.patch.object(
-        backup_record, "_hash", lambda path: hashed.append(path) or real_hash(path)
+    with (
+        unittest.mock.patch.object(backup_record, "_hash", spied),
+        unittest.mock.patch.object(backup, "_settle_record", settling),
     ):
-        outcome = backup.run_backup(cfg, plan, runner=Starting(), now=MOMENT)
+        outcome = backup.run_backup(cfg, plan, runner=Counting(), now=MOMENT)
     database = _portion(outcome, DATABASE)
     assert database.ran
     assert hashed == [], "the database was read again with rekordbox running"
