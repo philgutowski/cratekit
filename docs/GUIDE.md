@@ -1873,8 +1873,9 @@ not been measured.
   `sync_removed_withdrawn.json`, and kept on every later run without asking
   the catalogue again, named as kept since that run, so a withdrawal the
   catalogue later lifts while the playlist still lacks the track is never
-  offered. Only the catalogue's own answer is remembered: a failed read, or a
-  release with no id, is asked again next time. Once a playlist it was taken
+  offered. Only the catalogue's own answer is remembered: a release a failed
+  read kept is asked again next time, and one listed with no id is never
+  asked and stays kept. Once a playlist it was taken
   off, read whole, lists the release again, the entry is let go, and a later
   removal of it is asked as any other. A record that cannot be read refuses
   the run before the account is asked, so nothing is offered. The warnings

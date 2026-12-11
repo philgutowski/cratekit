@@ -12,7 +12,7 @@ release with no id, each of which keeps the track on this run alone and is
 asked again on the next.
 
 AN ENTRY IS LET GO once a playlist it was taken off, read whole, lists its
-release again (:func:`cratekit.sync.removed.let_go`); a later removal of it is
+release again (:func:`cratekit.sync.removed.held_withdrawn`); a later removal of it is
 then asked as any other.
 
 ONE LOCKED DOCUMENT, ``sync_removed_withdrawn.json``, library scoped and never

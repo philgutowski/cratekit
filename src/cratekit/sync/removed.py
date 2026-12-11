@@ -1221,6 +1221,14 @@ def _by_the_service(
             return replace(
                 kept, why=RECORDED[recorded.reason], kept_by=(ref,), since=recorded.first
             )
+    # A RELEASE THIS PLAN ALREADY HEARD THE CATALOGUE ANSWER is read before any
+    # is asked, as the record reads it on the next drive, so an outage partway
+    # through a run, or another row's answer, moves no digest a gate holds.
+    for ref in refs:
+        if ref and offers.told(ref) and offers.answers[ref] is not True:
+            return replace(
+                kept, why=WITHDRAWN if offers.answers[ref] is False else OFFER_UNTOLD, kept_by=(ref,)
+            )
     for ref in refs:
         answer = offers(ref) if ref else None
         if answer is not True:
