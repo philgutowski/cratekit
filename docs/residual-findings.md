@@ -356,3 +356,48 @@ and red on the Mac and stopped a release cut. A DJ installing fresh gets 2.1.
 
 **Closes when:** a decision on pinning SQLAlchemy to one minor version, or a
 CI job on the other, so both are measured. Ledger only.
+
+---
+
+## R-2625. A landing dismissed from the menu's Older approvals, or refused before its answer was recorded and then answered elsewhere, is said imprecisely by the sync's ending
+
+**Found:** at the review of #1473, U1106, 2026-12-10.
+
+**The mechanism.** The sync's ending learns of the app's own answers only
+through the approval window's `GateSession` (U1106). A Dismiss of an old
+landing from the menu's Older approvals goes through `GateDismissal` instead,
+so the next status reading says the landing was answered elsewhere, not
+dismissed. And an answer the engine refuses before it records the decision
+(the gate still listed) is remembered as refused, so if the same landing is
+then answered from a terminal, the ending says it was refused in the app.
+
+**Measured cost.** Not driven. Both are a sentence less precise than it could
+be; neither says a gate waits that does not, and Details names the run.
+
+**Closes when:** the Older approvals' Dismiss hands its result to the sync
+model as the approval window does, and a refusal is remembered only when the
+next reading shows its gate gone. Ledger only: wording, no wrong state.
+
+---
+
+## R-2626. The night pass's next line offers the approval window for a pair run answered in part even when it has no gate open
+
+**Found:** at the review of #1474, U1107, 2026-12-10.
+
+**The mechanism.** `sync_night.py`'s nothing new `next` line says to answer the pair run or Approve it in the menu bar app's approval window for any `pair_run`, never reading `summary["pairs"]["openable"]`, which U1107 added. For a run answered in part with no gate open, which no approval window lists, it repeats the sentence U1107 removed from the app.
+
+**Measured cost.** Not reached: the review drove four candidates through the real `sync pair` verb (the plan moved after the rekordbox answer alone, both gates answered, the account gate still open, the list moved with the hold kept) and none produces a run answered in part with no gate open; U1107's own test builds that record by hand. The app and `summary["pairs"]["message"]` say it right.
+
+**Closes when:** the night line reads `openable` and, for a run with none open, names `clears` instead of the approval window. Ledger only: no producer was found.
+
+---
+
+## R-2627. A pair run is read as settled when every pair gate it reached is answered, not both of its gates
+
+**Found:** at the review of #1474, U1107, 2026-12-10.
+
+**The mechanism.** `sync_pair_step.kind_of` calls a run settled when every pair gate it reached (offered, screened, answered or held open) holds an answer and one binds a moved offer. The brief says every gate. The review drove the real verb to the case: the rekordbox gate answered, then the plan moved before the account gate was reached. Such a run is now planned past under a new run instead of left, and its parametrized test name, `every_gate_answered`, overclaims for that case.
+
+**Measured cost.** None found: the run's only answer binds a plan its next resume refuses as stale, so leaving it would block the pair step as sitting 125's run did; the pass names it with the command that clears it and writes nothing to it.
+
+**Closes when:** the brief's wording or the test's name says the gates a run reached. Ledger only, a wording finding.

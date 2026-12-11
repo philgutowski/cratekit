@@ -113,14 +113,25 @@ public struct SyncPairs: Equatable, Sendable {
     /// Each twin holding tracks for your choice, as `name: count`.
     public let held: [String]
     public let message: String
+    /// Whether the approval window can open `run` (U1107): it has a gate open,
+    /// which `crate status` lists. A run answered in part with none open is
+    /// stuck, and `stuck` says so with `clears`, never an approval to open.
+    public let openable: Bool
+    /// The one command that clears a run answered in part, when named.
+    public let clears: String?
 
-    public init(state: String, waiting: Int?, run: String?, gate: String?, held: [String] = [], message: String = "") {
+    public init(
+        state: String, waiting: Int?, run: String?, gate: String?, held: [String] = [], message: String = "",
+        openable: Bool = true, clears: String? = nil
+    ) {
         self.state = state
         self.waiting = waiting
         self.run = run
         self.gate = gate
         self.held = held
         self.message = message
+        self.openable = openable
+        self.clears = clears
     }
 
     /// The pair step a pass's summary carries, nil when it carries none.
@@ -133,17 +144,32 @@ public struct SyncPairs: Equatable, Sendable {
         return SyncPairs(
             state: state, waiting: pairs["waiting"]?.numberValue.map { Int($0) },
             run: pairs["run"]?.stringValue, gate: pairs["gate"]?.stringValue,
-            held: held, message: pairs["message"]?.stringValue ?? "")
+            held: held, message: pairs["message"]?.stringValue ?? "",
+            // A pass before U1107 named no `openable`: a waiting gate is open.
+            openable: pairs["openable"]?.boolValue ?? (state == Self.waitingState),
+            clears: pairs["clears"]?.stringValue)
     }
 
-    /// Whether a person's answer is waiting: a pair gate, or a run answered in part.
+    /// Whether an approval a person can open waits: a pair gate, or a run
+    /// answered in part with a gate open (U1107).
     public var waitsForYou: Bool {
-        (state == Self.waitingState || state == Self.answeredState) && run != nil
+        guard run != nil else { return false }
+        return state == Self.waitingState || (state == Self.answeredState && openable)
     }
 
-    /// The pairs waiting in a plain sentence, nil when none waits.
+    /// A run answered in part that no approval window can open, said with the
+    /// command that clears it (U1107); nil otherwise.
+    public var stuck: String? {
+        guard state == Self.answeredState, !openable, let run else { return nil }
+        let at = gate.map { " at \($0)" } ?? ""
+        let fix = clears.map { " Run \($0) to clear it, and the next sync plans them." } ?? ""
+        let said = "pair run \(run) waits\(at), answered in part, with no approval to open, so no pair is planned."
+        return "Playlist pairs are stuck: \(said)\(fix)"
+    }
+
+    /// The pairs waiting in a plain sentence, or a stuck run's, nil when neither.
     public var sentence: String? {
-        guard waitsForYou else { return nil }
+        guard waitsForYou else { return stuck }
         guard let count = waiting else { return "Playlist pairs wait for your approval." }
         return count == 1
             ? "1 playlist pair waits for your approval."
@@ -190,6 +216,9 @@ public enum SyncEnding: Equatable, Sendable {
     case refused(message: String, steps: [String], status: Int32, passRun: String?, reason: String = "")
     /// No envelope, or none that says the pass succeeded: never a success.
     case failed(String)
+    /// The landing the pass stopped at, answered since (U1106): applied or
+    /// dismissed in the app, or no longer waiting at a status reading.
+    case settled(SyncSettled)
 
     /// The summary key `sync_land.py` records where the pass stopped.
     public static let stoppedAtKey = "stopped_at"
@@ -225,6 +254,7 @@ public enum SyncEnding: Equatable, Sendable {
     public var pairs: SyncPairs? {
         switch self {
         case .atGate(_, _, _, _, let pairs), .nothingToLand(_, _, let pairs): return pairs
+        case .settled(let settled): return settled.pairs
         default: return nil
         }
     }
@@ -351,6 +381,8 @@ public enum SyncEnding: Equatable, Sendable {
                 + steps.map { MenuLine(.item, $0) }
         case .failed(let message):
             return [MenuLine(.problem, "Sync failed: \(message)")]
+        case .settled(let settled):
+            return settled.lines
         }
     }
 }

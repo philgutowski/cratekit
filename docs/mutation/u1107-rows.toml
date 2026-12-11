@@ -1,0 +1,81 @@
+name = "u1107"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_settled_runs_planned_past"
+description = "plan_pairs: take the newest waiting pair run whether settled or not, so a run answered over a moved plan blocks the pair step again (sitting 125)"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_gate_siblings.py", "tests/test_sync_pair_waiting.py", "tests/test_app_pair_fixtures.py", "tests/test_gate_stale_screen.py"]
+old = '''    found = next((one for one in runs if one.kind != RUN_SETTLED), None)'''
+new = '''    found = next(iter(runs), None)'''
+
+[[rows]]
+id = "M2_settled_needs_a_moved_offer"
+description = "kind_of: call a run settled when every gate it reached is answered, moved offer or not"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_gate_siblings.py", "tests/test_sync_pair_waiting.py", "tests/test_app_pair_fixtures.py", "tests/test_gate_stale_screen.py"]
+old = '''    if reached and all(name in state.decisions for name in reached) and any(
+        gates.answer_moved(state, name) for name in reached
+    ):'''
+new = '''    if reached and all(name in state.decisions for name in reached):'''
+
+[[rows]]
+id = "M3_no_answer_is_unanswered"
+description = "kind_of: drop the no answer case, so an unanswered run reads as answered in part and is left instead of planned in place"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_gate_siblings.py", "tests/test_sync_pair_waiting.py", "tests/test_app_pair_fixtures.py", "tests/test_gate_stale_screen.py"]
+old = '''    if not state.decisions:
+        return RUN_UNANSWERED'''
+new = '''    if False:
+        return RUN_UNANSWERED'''
+
+[[rows]]
+id = "M4_moved_compares_the_digest"
+description = "gates.answer_moved: drop the digest comparison, so any answered gate with an offer reads as moved"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_gate_siblings.py", "tests/test_sync_pair_waiting.py", "tests/test_app_pair_fixtures.py", "tests/test_gate_stale_screen.py"]
+old = '''        answer is not None and answer.digest is not None and offer is not None
+        and answer.digest != offer'''
+new = '''        answer is not None and answer.digest is not None and offer is not None'''
+
+[[rows]]
+id = "M5_openable_reads_the_open_gate"
+description = "pair_runs: call every run openable, so a stuck run answered in part is offered as an approval no window can open"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_gate_siblings.py", "tests/test_sync_pair_waiting.py", "tests/test_app_pair_fixtures.py", "tests/test_gate_stale_screen.py"]
+old = '''openable=state.open_gate is not None, since='''
+new = '''openable=True, since='''
+
+[[rows]]
+id = "M6_settled_runs_named"
+description = "_settled: name no settled run, so summary pairs says nothing of the old run or how to clear it"
+file = "src/cratekit/cli/sync_pair_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_gate_siblings.py", "tests/test_sync_pair_waiting.py", "tests/test_app_pair_fixtures.py", "tests/test_gate_stale_screen.py"]
+old = '''    if not settled:
+        return record'''
+new = '''    if True:
+        return record'''
+
+[[rows]]
+id = "M7_doctor_skips_open_runs"
+description = "doctor: name a pair run with its gate open too, twice over with the open gates list"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_gate_siblings.py", "tests/test_sync_pair_waiting.py", "tests/test_app_pair_fixtures.py", "tests/test_gate_stale_screen.py"]
+old = '''        if not one.openable and one.since is not None and moment - one.since > PAIR_RUN_NOTE_AGE'''
+new = '''        if one.since is not None and moment - one.since > PAIR_RUN_NOTE_AGE'''
+
+[[rows]]
+id = "M8_doctor_week"
+description = "doctor: name a stuck pair run after five days rather than a week"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_sync_land_pairs.py", "tests/test_gate_siblings.py", "tests/test_sync_pair_waiting.py", "tests/test_app_pair_fixtures.py", "tests/test_gate_stale_screen.py"]
+old = '''PAIR_RUN_NOTE_AGE = timedelta(days=7)'''
+new = '''PAIR_RUN_NOTE_AGE = timedelta(days=5)'''

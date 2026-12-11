@@ -187,6 +187,10 @@ extension SyncEnding {
             return SyncSaid(sentence: "The sync stopped: \(said).", step: nil)
         case .failed:
             return SyncSaid(sentence: "The sync could not finish.", step: "Details says why.")
+        case .settled(let settled):
+            // THE PAIRS STILL WAITING ARE SAID AFTER IT, and dropped once none waits (U1106).
+            let more = settled.pairs?.sentence.map { " " + $0 } ?? ""
+            return SyncSaid(sentence: settled.sentence + more, step: settled.pairs?.step)
         }
     }
 
@@ -207,6 +211,7 @@ extension SyncEnding {
         switch self {
         case .nothingToLand(_, let warnings, let pairs):
             if pairs?.waitsForYou == true { return "nothing new, playlist pairs waiting" }
+            if pairs?.stuck != nil { return "nothing new, playlist pairs stuck" }
             return warnings.isEmpty ? "nothing new" : "nothing landed, \(MenuSummary.count(warnings.count, "warning"))"
         case .atGate, .atAcknowledgment, .waiting:
             return "waiting for your approval"
@@ -216,6 +221,8 @@ extension SyncEnding {
             return SyncWords.refusals[reason].map { "stopped, \($0.short)" } ?? "stopped"
         case .failed:
             return "failed"
+        case .settled(let settled):
+            return settled.lastWords
         }
     }
 }
@@ -388,6 +395,10 @@ public struct SyncWatch: Equatable, Sendable {
             title = "Cratekit: sync finished, playlist pairs wait for your approval"
             body = [pairs?.sentence, warnings.isEmpty ? nil : "Nothing new landed; Details has the warnings."]
                 .compactMap { $0 }.joined(separator: " ")
+        case .nothingToLand(_, _, let pairs) where pairs?.stuck != nil:
+            // U1107. A pair run no approval window opens is said with its command, never as an approval.
+            title = "Cratekit: sync finished, playlist pairs are stuck"
+            body = said.sentence
         case .nothingToLand(_, let warnings, _):
             title = warnings.isEmpty ? "Cratekit: sync finished, nothing new" : "Cratekit: sync finished, nothing landed"
             body = warnings.isEmpty ? "There was nothing new in the account." : said.sentence
@@ -400,6 +411,10 @@ public struct SyncWatch: Equatable, Sendable {
         case .refused, .failed, .openPasses:
             title = "Cratekit: the sync stopped"
             body = [said.sentence, said.step].compactMap { $0 }.joined(separator: " ")
+        case .settled:
+            // Never a pass's own ending; read once its landing is answered (U1106).
+            title = "Cratekit: sync finished"
+            body = said.sentence
         }
         if let left = leftSaid(leftovers) { body += " " + left }
         return SyncNotice(identifier: SyncNotice.passIdentifier, title: title, body: body)
