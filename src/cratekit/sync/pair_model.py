@@ -67,6 +67,9 @@ NOTHING = "sync-pair-nothing"
 
 LEFT_OUT = "sync-pair-left-out"
 
+#: U1115. A plan the call ceiling or the hour stopped part way, gated over the pairs it read whole.
+PLAN_STOPPED = "sync-pair-plan-stopped"
+
 
 #: U226. The refusal of a pair whose account window read disagrees with its
 #: partial unpaged read, so neither is the playlist as it stands.

@@ -38,6 +38,13 @@ of :data:`HELD_FOR` were sized for reading time, not for the mark's trust.
 says a refused read or write of the store in its warnings, and ``swipe unlist``
 on its gate's screen too.
 
+``crate sync pair`` HOLDS ITS OWN FIELD OF THE SAME READ (U1115): a pair's
+account playlist read whole keeps, beside these fields, what a pair plan reads
+(:mod:`cratekit.sync.pair_held`), taken under :data:`MARKED_FOR` as ``swipe
+unlist`` takes its tracks. A read either verb makes under the mark an entry
+was held under keeps the other's fields; under another mark they go with the
+old read, and the pair reads that playlist again.
+
 Written as it goes, every :data:`FLUSH_EVERY` changes and on the way out, the
 call ceiling's park and the hour's included, so a stopped run keeps what it
 read; each write merges what another run wrote meanwhile, the later read of a
@@ -114,6 +121,10 @@ class Mark:
         """Whether the stamp is :data:`SETTLED` older than ``moment``, so a read now is current."""
         stamped = _instant(self.updated)
         return stamped is not None and moment - stamped >= SETTLED
+
+
+#: The fields this module writes of a held read; any other is another verb's (U1115).
+_OWN = frozenset({"read_at", "reader", "mark", "refs", "isrcs", "recordings", "tracks"})
 
 
 def mark_of(shown: catalogue.AccountPlaylist | None) -> Mark | None:
@@ -257,6 +268,28 @@ class SyncedReads:
         HELD WHILE THE LISTING SHOWS THE MARK THEY WERE READ UNDER, and under
         :data:`MARKED_FOR`; a read made before the tracks were held answers nothing.
         """
+        entry = self._marked(account, shown)
+        held = _tracks(entry.get("tracks")) if entry is not None else None
+        if held is None:
+            return None
+        self.used[account] = None
+        return held
+
+    def held(
+        self, account: str, shown: catalogue.AccountPlaylist | None, key: str
+    ) -> Any:
+        """One verb's own field of the held read of ``account`` (U1115), else ``None``.
+
+        Under the same rule as :meth:`tracks`: the listing shows the mark the
+        read was made under, and the read is under :data:`MARKED_FOR`.
+        """
+        entry = self._marked(account, shown)
+        return entry.get(key) if entry is not None else None
+
+    def _marked(
+        self, account: str, shown: catalogue.AccountPlaylist | None
+    ) -> dict[str, Any] | None:
+        """The entry of ``account`` while the listing shows its mark, under :data:`MARKED_FOR`."""
         mark = mark_of(shown)
         entry = self.entries.get(account)
         if mark is None or entry is None:
@@ -269,18 +302,27 @@ class SyncedReads:
             or entry.get("mark") != mark.stored()
         ):
             return None
-        held = _tracks(entry.get("tracks"))
-        if held is None:
-            return None
-        self.used[account] = None
-        return held
+        return entry
 
     def keep(
-        self, account: str, shown: catalogue.AccountPlaylist | None, listing: removed.Listing
+        self,
+        account: str,
+        shown: catalogue.AccountPlaylist | None,
+        listing: removed.Listing,
+        *,
+        extra: Mapping[str, Any] | None = None,
+        at: datetime | None = None,
     ) -> None:
-        """Hold a read made now, read whole and agreeing with a settled mark; else drop an older one."""
+        """Hold a read made now, read whole and agreeing with a settled mark; else drop an older one.
+
+        ``extra`` is another verb's own fields of the same read (U1115), held
+        beside these; ``at`` is when the read was made, now unless given. A
+        read under the mark an entry was held under KEEPS THAT ENTRY'S OTHER
+        FIELDS, since the account says the playlist is the one they were read
+        from.
+        """
         mark = mark_of(shown)
-        moment = unavailable.now()
+        moment = at or unavailable.now()
         if (
             listing.state != removed.READ
             or mark is None
@@ -293,7 +335,16 @@ class SyncedReads:
                 self.dropped[account] = moment
                 self._counted()
             return
+        before = self.entries.get(account)
+        kept_beside = (
+            {key: one for key, one in before.items() if key not in _OWN}
+            if before is not None
+            and before.get("mark") == mark.stored()
+            and before.get("reader") == READER
+            else {}
+        )
         self.entries[account] = {
+            **kept_beside,
             "read_at": moment.isoformat(),
             "reader": READER,
             "mark": mark.stored(),
@@ -307,6 +358,7 @@ class SyncedReads:
                 ref: [one.artist, one.listed, one.isrc or ""]
                 for ref, one in sorted(listing.tracks.items())
             }
+        self.entries[account].update(extra or {})
         self.dropped.pop(account, None)
         self.kept[account] = None
         self._counted()

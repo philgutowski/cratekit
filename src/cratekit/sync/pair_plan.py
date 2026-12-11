@@ -12,7 +12,6 @@ from cratekit.acquire import match
 from cratekit.cli.output import timestamp
 from cratekit.core import config
 from cratekit.core.cause import refuse
-from cratekit.intake import cli as intake_cli
 from cratekit.sync import pair_merge, pair_model, pair_read, pair_stopped
 from cratekit.sync.pair_model import (
     _ORIGIN,
@@ -81,9 +80,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         # it never refuses the whole listing.
         # U226. The windowed read may serve an order minutes old, so the pair is
         # held when neither it nor the unpaged read can be trusted.
-        listing = intake_cli.list_playlist_readable(
-            reader.found, target.account_id, current=True
-        )
+        # U1115. A read held whole while the account lists it unchanged costs no call.
+        listing = reader.account_read(target, held)
         if listing.window == provider_listing.WINDOW_LAGS:
             raise _lagging(target.account_id, name)
         tracks, short, dates, unread, listed_order = (
