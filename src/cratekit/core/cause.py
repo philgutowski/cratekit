@@ -973,7 +973,8 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "restore-target-invalid": ExitCode.PRECONDITION,
         # A pull flag typed without asking for the pull; the verb's own.
         "restore-flag-needs-pull": ExitCode.PRECONDITION,
-        # U1101. A snapshot prune while a write session is still open.
+        # U1101. A snapshot prune whose session log could not be read, so what an
+        # open session holds is unknown (U1109; before it, any open session).
         "restore-prune-session-open": ExitCode.PRECONDITION,
         # The transfer's return code, read since U27's second fix round.
         "restore-transfer-failed": ExitCode.PRECONDITION,
