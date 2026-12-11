@@ -218,15 +218,52 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         """The key an account track is read as: its row's one key when linked."""
         return aliased.get(remote_id) or remote_key(remote_id)
 
+    # U225. A write on this pair that stopped part way through its order never
+    # recorded its links, so a row it linked still reads as that account track.
+    stopped_write = reader.stopped_write(target.account_id, held)
+    # R-1376. A first sync reads the stop on its account playlist too, else the
+    # stopped write's scramble would lead and go into rekordbox. Its order is
+    # finished below; nothing is folded into a base.
+    first_sync = held is None or held.first
+    if stopped_write is None and first_sync:
+        stopped_write = reader.first_stop(target.account_id)
+    if stopped_write is not None and stopped_write.pending:
+        # U231. An order sent with no read back is pending, so this raises to
+        # hold the pair while no reading can be trusted (a first sync too, R-1376).
+        _pending(reader, target, held, name, stopped_write, tuple(listed_order or account_now))
+    # U225. When the stopped write committed rekordbox too, the bases are what
+    # it left; otherwise neither moves (both or neither). A first sync has no
+    # base, so nothing is folded (R-1376), and
+    # the gate never names a fold that was not made.
+    folded = stopped_write is not None and stopped_write.written and not first_sync
+    # R-2648. THE ACCOUNT'S BASE, CHOSEN ONCE, so the service's edits are read
+    # against the base the merge reads: a folded one has the stopped write's
+    # order narrowed to what landed, so a track that never landed is not read
+    # as taken off since. A release an earlier sync kept off stays in it, as
+    # the record keeps it (U1112), since the stopped write's start never
+    # listed it.
+    base_ids: tuple[str, ...] = ()
+    if not first_sync:
+        if folded:
+            started = set(stopped_write.start)
+            base_ids = tuple(
+                held_id
+                for held_id in pair_merge.placed(stopped_write.target, stopped_write.start)
+                if held_id in started
+            )
+        else:
+            base_ids = tuple(held.account or ())
+        base_ids = pair_merge.distinct((*base_ids, *held.kept_off))
+
     # ── U1112. THE SERVICE'S EDITS ARE NOT A PERSON'S ──────────────────────
     # Only a listing served whole, against a base: a withheld or unread track
     # is never gone (R-1264), and a first sync removes nothing.
     relinked: tuple[Relinked, ...] = ()
     withdrawn: tuple[Named, ...] = ()
-    if held is not None and not held.first and held.account and short is None:
+    if not first_sync and base_ids and short is None:
         relinks, relinked, withdrawn = _service_edits(
             reader,
-            base_ids=tuple(held.account),
+            base_ids=base_ids,
             listed=account_now,
             unread=unread,
             carried=frozenset(held.kept_off),
@@ -244,7 +281,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             aliased[remote_id] = key
             made[remote_id] = content_of[key]
             known[remote_id] = content_of[key]
-    kept_keys = {named.key for named in withdrawn}
+    # R-2648. A row relinked to a release another row of its recording took is
+    # kept as a withdrawn one is, its gone releases held in the base.
+    kept_keys = {named.key for named in withdrawn} | {
+        kept.named.key for kept in relinked if kept.kept_off
+    }
 
     # ── the account now, as keys ────────────────────────────────────────────
     readable_keys = {alias(remote_id) for remote_id in account_now}
@@ -291,19 +332,6 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
     account_readded: set[str] = set()
     rekordbox_added: dict[str, Any] = {}
     rekordbox_removed: dict[str, Any] = {}
-    # U225. A write on this pair that stopped part way through its order never
-    # recorded its links, so a row it linked still reads as that account track.
-    stopped_write = reader.stopped_write(target.account_id, held)
-    # R-1376. A first sync reads the stop on its account playlist too, else the
-    # stopped write's scramble would lead and go into rekordbox. Its order is
-    # finished below; nothing is folded into a base.
-    first_sync = held is None or held.first
-    if stopped_write is None and first_sync:
-        stopped_write = reader.first_stop(target.account_id)
-    if stopped_write is not None and stopped_write.pending:
-        # U231. An order sent with no read back is pending, so this raises to
-        # hold the pair while no reading can be trusted (a first sync too, R-1376).
-        _pending(reader, target, held, name, stopped_write, tuple(listed_order or account_now))
     stopped_links = (
         {row: remote for remote, row in stopped_write.links.items()}
         if stopped_write is not None
@@ -316,27 +344,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             return alias(stopped_links[content_id])
         return remote_key(remote_id) if remote_id else row_key(content_id)
 
-    # U225. When the stopped write committed rekordbox too, the bases are what
-    # it left; otherwise neither moves (both or neither). A first sync has no
-    # base, so nothing is folded (R-1376), and
-    # the gate never names a fold that was not made.
-    folded = stopped_write is not None and stopped_write.written and not first_sync
     if not first_sync:
-        started = set(stopped_write.start) if folded else set()
-        base_account = pair_merge.distinct(
-            alias(one)
-            for one in (
-                # Its order narrowed to what landed, so a track that never
-                # landed is not read as taken off since.
-                [
-                    held_id
-                    for held_id in pair_merge.placed(stopped_write.target, stopped_write.start)
-                    if held_id in started
-                ]
-                if folded
-                else held.account or ()
-            )
-        )
+        base_account = pair_merge.distinct(alias(one) for one in base_ids)
         if short is not None:
             # A WITHHELD TRACK IS NOT A REMOVED ONE. Which tracks were left out
             # is not known, so none is read as gone nor offered as an addition.
@@ -712,7 +721,10 @@ def _service_edits(
     of this playlist is, has JOINED. A gone key whose row carries a joined
     track's ISRC is that track RELINKED: the same recording under a new
     release, answered as ``{new remote id: the row's key}``; a track listed
-    unread joins by the ISRC it was listed with. Each other gone release asks
+    unread joins by the ISRC it was listed with. A joined track stands for
+    every gone row of its recording (R-2648): the first is relinked to it, and
+    each further one, which no release is left for, is relinked to it too and
+    kept, its gone releases held kept off. Each other gone release asks
     the catalogue once whether it still offers it, and a row is left to the
     merge to remove only when it offers every one: a release it does not
     offer, or cannot tell, is WITHDRAWN and kept, since only a person takes a
@@ -742,6 +754,8 @@ def _service_edits(
         if code:
             joined.setdefault(code, []).append(one)
     relinks: dict[str, str] = {}
+    #: R-2648. Each ISRC's first joined release, once a gone row took it.
+    taken: dict[str, str] = {}
     relinked: list[Relinked] = []
     withdrawn: list[Named] = []
     for key, was in gone.items():
@@ -758,8 +772,21 @@ def _service_edits(
         if waiting:
             new = waiting.pop(0)
             relinks[new] = key
+            taken.setdefault(code, new)
             relinked.append(
                 Relinked(replace(names[key], remote_id=new, reason=""), tuple(was))
+            )
+            continue
+        if code and code in taken:
+            # R-2648. THE SERVICE FOLDED TWO ROWS OF ONE RECORDING INTO ONE
+            # RELEASE, which another row took: this row is that release too,
+            # kept, and its gone releases held kept off, never asked about.
+            relinked.append(
+                Relinked(
+                    replace(names[key], remote_id=taken[code], reason=""),
+                    tuple(was),
+                    kept_off=True,
+                )
             )
             continue
         answers = {
