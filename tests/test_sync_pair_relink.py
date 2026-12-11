@@ -309,3 +309,94 @@ def test_the_gate_lists_each_kept_row_under_its_own_heading(world):
     assert "GIG READY Opener" in relinked and "t2 to t2r" in relinked
     (withdrawn,) = shown[pair_screen.WITHDRAWN_FACT]
     assert "Title t3 (t3)" in withdrawn and "no longer offers" in withdrawn
+
+
+# R-2648. One release in place of two rows of one recording relinks both
+
+
+def _twin_rows(world, cfg) -> tuple[str, str]:
+    """Rows 1, 2, 3 and 7 paired, rows 2 and 7 one recording linked to t2 and t7."""
+    opener = world.in_gig_ready("Opener", "1", "2", "3", "7")
+    assert sync()[0] == int(ExitCode.OK)
+    made = world.titled("GIG READY Opener")
+    assert sync()[0] == int(ExitCode.OK)
+    assert world.account.playlists[made] == ["t1", "t2", "t3", "t7"]
+    _same_isrc(world, isrc("2"), "7")
+    world.codes["t7"] = isrc("2")
+    held = pairs.PairStore(cfg).get(made)
+    assert held.links["t2"] == "2" and held.links["t7"] == "7"
+    return opener, made
+
+
+def test_one_release_in_place_of_two_rows_of_one_recording_keeps_both(world, cfg):
+    opener, made = _twin_rows(world, cfg)
+    world.codes["t2r"] = isrc("2")
+    world.account.playlists[made] = ["t1", "t2r", "t3"]
+    envelope = exited(sync())
+    assert world.held(opener) == ["1", "2", "3", "7"], "a row the service folded was taken out"
+    assert world.account.playlists[made] == ["t1", "t2r", "t3"], "a folded release was offered back"
+    assert not _items(envelope["data"], "rekordbox", "remove")
+    assert world.account.offers_asked == []
+    relinked = _items(envelope["data"], "rekordbox", "relinked")
+    assert sorted((one["content_id"], one["remote_id"], one["was"]) for one in relinked) == [
+        ("2", "t2r", ["t2"]),
+        ("7", "t2r", ["t7"]),
+    ]
+    said = _said(envelope, RELINKED)
+    assert "t2 to t2r" in said and "t7 folded into t2r with another row, kept" in said
+    assert "t7 to t2r" not in said, "a row with no link to the new release was said relinked"
+    held = pairs.PairStore(cfg).get(made)
+    assert held.links["t2r"] == "2"
+    assert held.kept_off == ("t7",)
+    again = exited(sync())
+    assert again["outcome"] == "no_op", again
+    assert world.held(opener) == ["1", "2", "3", "7"]
+
+
+def test_a_person_who_took_one_of_two_rows_of_one_recording_off_removes_that_row(world, cfg):
+    opener, made = _twin_rows(world, cfg)
+    world.account.playlists[made].remove("t7")
+    envelope = exited(sync())
+    assert world.held(opener) == ["1", "2", "3"]
+    assert world.account.offers_asked == ["t7"]
+    assert not _items(envelope["data"], "rekordbox", "relinked")
+
+
+def test_a_row_kept_beside_anothers_relink_is_in_the_digest_and_kept_off():
+    """R-2648. Keeping the row binds the gate, and its gone release is recorded kept off."""
+    from cratekit.sync import pair_merge
+    from cratekit.sync.pair_model import Named, PairPlan, Relinked, Target
+    from cratekit.write import playlist_pair
+
+    named = Named(key="r:t7", artist="A", title="B", remote_id="t2r", content_id="7")
+
+    def plan(*relinked):
+        return PairPlan(
+            target=Target(account_id="a", rekordbox_id="1", marked=True),
+            name="x",
+            rekordbox_name="x",
+            first=False,
+            merged=pair_merge.merge(None, pair_merge.Side(()), pair_merge.Side(())),
+            account_now=(),
+            rekordbox_before=(),
+            change=playlist_pair.Change(playlist_id="1", before=(), adds=(), removes=(), order=()),
+            relinked=relinked,
+        )
+
+    aliased = plan(Relinked(named, ("t7",)))
+    kept = plan(Relinked(named, ("t7",), kept_off=True))
+    assert aliased.kept_off == () and kept.kept_off == ("t7",)
+    assert aliased.identity() != kept.identity()
+    assert aliased.identity()["relinked"] == [["t2r", "t7"]]
+
+
+def test_a_folded_release_a_person_then_takes_off_takes_out_the_row_it_is_linked_to(world, cfg):
+    """R-2648. The row kept beside it stays kept off, as GUIDE.md says: one release, one row."""
+    opener, made = _twin_rows(world, cfg)
+    world.codes["t2r"] = isrc("2")
+    world.account.playlists[made] = ["t1", "t2r", "t3"]
+    exited(sync())
+    world.account.playlists[made].remove("t2r")
+    exited(sync())
+    assert world.account.offers_asked == ["t2r"]
+    assert world.held(opener) == ["1", "3", "7"]

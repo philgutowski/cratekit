@@ -23,7 +23,7 @@ from tests.test_rebuild import _release_process_locks as _release_process_locks 
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
 from tests.test_rebuild import gates_pass as gates_pass  # noqa: PLC0414
 from tests.test_rebuild import library as library  # noqa: PLC0414
-from tests.test_sync_pair_discover import VERB, _codes, _said, plan_only, sync
+from tests.test_sync_pair_discover import VERB, _codes, _items, _said, isrc, plan_only, sync
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_order import _reordered
@@ -928,3 +928,58 @@ def test_a_stop_this_version_recorded_with_no_move_sent_leaves_a_reorder_the_per
     assert "none of its moves was sent" in line and "none of its moves leaves" not in line, line
     exited(sync())
     _both(world, closer, account_id, ("2", "4", "1", "3"))
+
+
+# R-2648. A track the stopped write added is in the base the service's edits
+# are read against, so the service withdrawing it is no person's removal.
+
+
+def test_a_track_the_stopped_write_added_that_the_service_withdrew_is_kept(world, stopped):
+    intro, account_id, _run = stopped
+    world.account.playlists[account_id].remove("t6")
+    world.account.withdrawn.add("t6")
+    envelope = exited(sync())
+    assert "6" in world.held(intro), "a track the service withdrew was taken out of the twin"
+    assert "t6" not in world.account.playlists[account_id], "a withdrawn track was offered back"
+    assert world.account.offers_asked == ["t6"]
+    (kept,) = _items(envelope["data"], "rekordbox", "withdrawn")
+    assert kept["remote_id"] == "t6" and kept["content_id"] == "6"
+    assert not _items(envelope["data"], "rekordbox", "remove")
+
+
+def test_a_track_the_stopped_write_added_that_a_person_took_off_is_removed(world, stopped):
+    intro, account_id, _run = stopped
+    world.account.playlists[account_id].remove("t6")
+    exited(sync())
+    assert world.account.offers_asked == ["t6"]
+    _both(world, intro, account_id, ("4", "5", "1", "2", "7", "3"))
+
+
+def test_a_track_kept_off_before_a_stopped_write_stays_kept_and_is_never_offered_back(
+    world, monkeypatch
+):
+    intro, account_id = _led(world)
+    exited(sync())
+    world.account.playlists[account_id].remove("t2")
+    world.account.withdrawn.add("t2")
+    exited(sync())
+    assert "2" in world.held(intro)
+    world.rekordbox_add(intro, "8")
+    _reordered(world, intro, "8", *LED)
+    stops = _stopping(world, monkeypatch, account_id, 2)
+    failed(sync())
+    assert stops == [2], "the order never ran"
+    exited(sync())
+    assert "2" in world.held(intro), "a track kept off before the stop was taken out"
+    assert "t2" not in world.account.playlists[account_id], "a kept off track was offered back"
+
+
+def test_a_track_the_stopped_write_added_that_the_service_reissued_is_kept(world, stopped):
+    intro, account_id, _run = stopped
+    world.codes["t6r"] = isrc("6")
+    listed = world.account.playlists[account_id]
+    listed[listed.index("t6")] = "t6r"
+    envelope = exited(sync())
+    assert "6" in world.held(intro), "a track the service reissued was taken out of the twin"
+    assert not _items(envelope["data"], "rekordbox", "remove")
+    assert world.account.offers_asked == []

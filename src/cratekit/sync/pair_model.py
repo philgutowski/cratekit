@@ -136,7 +136,10 @@ WITHDRAWN_ACTION = "withdrawn"
 #: U1112. Why a gone track was kept, as its item and warning say.
 NOT_OFFERED = "the catalogue no longer offers it, so the service withdrew it"
 OFFER_UNTOLD = "the catalogue could not tell whether it still offers it, so it is kept"
-KEPT_BEFORE = "kept since an earlier sync, which found it withdrawn, so it is not asked again"
+KEPT_BEFORE = (
+    "kept since an earlier sync, which found the service withdrew it or put another "
+    "release in its place, so it is not asked again"
+)
 
 
 #: The refusals about one pair's own playlists, which a sync of every pair
@@ -443,10 +446,14 @@ class Relinked:
 
     ``named`` is the row, under the new release's ``remote_id``; ``was`` is
     every release of it the last sync held that the account no longer lists.
+    ``kept_off`` (R-2648) says the new release relinks another row of the same
+    recording, since one release stands for one row: this row is kept as a
+    withdrawn one is, ``was`` held in the recorded base and kept off.
     """
 
     named: Named
     was: tuple[str, ...]
+    kept_off: bool = False
 
 
 @dataclass
@@ -540,8 +547,19 @@ class PairPlan:
 
     @property
     def kept_off(self) -> tuple[str, ...]:
-        """The account ids the record keeps though the account no longer lists them (U1112)."""
-        return tuple(named.remote_id for named in self.withdrawn)
+        """The account ids the record keeps though the account no longer lists them (U1112).
+
+        A row relinked to a release another row took keeps its gone releases
+        so too (R-2648).
+        """
+        return tuple(
+            dict.fromkeys(
+                (
+                    *(named.remote_id for named in self.withdrawn),
+                    *(one for kept in self.relinked if kept.kept_off for one in kept.was),
+                )
+            )
+        )
 
     @property
     def newly_withdrawn(self) -> tuple[Named, ...]:
@@ -600,7 +618,10 @@ class PairPlan:
             **(
                 {
                     "relinked": [
-                        [one.named.remote_id, *one.was] for one in self.relinked
+                        # R-2648. A row kept beside another's relink is marked,
+                        # so a plan that keeps it digests apart from one that does not.
+                        [one.named.remote_id, *one.was, *(["kept off"] if one.kept_off else [])]
+                        for one in self.relinked
                     ]
                 }
                 if self.relinked
