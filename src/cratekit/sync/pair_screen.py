@@ -325,7 +325,10 @@ def plan(
                 + "; the next crate sync pair reads only what is left, taking each pair "
                 "read whole here from its held read"
             )
-            why = f"not read, since {stopped}"
+            why = (
+                f"not read, since the plan stopped at {_budget_words(stop)}; the next "
+                f"crate sync pair reads it"
+            )
             for target in rest:
                 left_out[target.account_id] = why
         # U1115. WHAT WAS READ WHOLE IS KEPT, a stop's included.
