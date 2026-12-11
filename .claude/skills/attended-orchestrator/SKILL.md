@@ -529,9 +529,12 @@ mirror step) is taken to its gate, its digest read, and answered
 pair` needs no copy run: the crate-sync skill's pair step rehearses its
 rekordbox half under the run its gate waits in, and its account half is no
 database write. These
-verbs spend more than one command's default ceiling: put `--calls 3000
---calls-per-hour 4000` before the verb on the report, the copy and the live
-run alike (sitting 111's mirror report hit 500, the live apply took 965).
+verbs spend more than the shipped default ceiling of 500 (sitting 111's
+mirror report hit it, the live apply took 965). Phillip's config raises
+`[provider] calls_per_command` and `calls_per_hour` to 4,500 (decided
+2026-12-11), so on his Mac they run with no flag. A `--calls` or
+`--calls-per-hour` given before the verb replaces the configured value
+rather than adding to it, so pass one only above 4,500.
 
 **U29 (#29), the cutover, prepared and never performed in bulk.** METHOD's
 do not touch section keeps U29 attended. Order a worker to read
