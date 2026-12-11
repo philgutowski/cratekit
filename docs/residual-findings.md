@@ -618,3 +618,100 @@ was shown.
 unmatched and offers what was accepted as a changed write set, or the row's
 reason says the accepted answer is used by a new run rather than the next.
 Ledger only: nothing is lost and the next run finishes the workflow.
+
+---
+
+## R-2640. A recorded set playlist deleted on the account is named on every backfill with advice that cannot clear it
+
+**Found:** at the review of #1489, R-2638, 2026-12-11.
+
+**The mechanism.** Since R-2638 `export set`'s backfill reads the account
+playlist of a recorded INSPIRATION set whose ledger holds no added or refused
+track (`_left_empty` in `src/cratekit/export/set_cli.py`). When a person
+deleted that playlist on the account, the read fails and the set is named
+under `left for a later sitting` (`export-set-backfill-unread`), carrying the
+adapter's own advice, "resume the job to retry this item". The ledger still
+records the deleted playlist, so every later backfill names it again, and no
+verb forgets a set playlist's record.
+
+**Measured cost.** Driven at round two of the review with the real adapter's
+404 translation: two backfills in a row named the set, exit 0, nothing written
+and the other sets planned. A repeated line on the gate, nothing lost; the set
+is filled only once a person runs `export set TRACKLIST --name` after clearing
+the record by hand.
+
+**Closes when:** a 404 on a recorded set playlist is told from an outage, and
+the backfill then plans the set afresh (a new playlist, the stale record
+replaced) or names the step that clears it. Ledger only: a repeated warning.
+
+---
+
+## R-2641. A set playlist redate recorded from the account and a person then emptied is filled again by the backfill
+
+**Found:** at the review of #1489, R-2638, 2026-12-11.
+
+**The mechanism.** Since R-2638 `export set`'s backfill fills a recorded
+INSPIRATION set whose ledger holds no added or refused track and whose account
+playlist holds none (`_left_empty` in `src/cratekit/export/set_cli.py`).
+`playlist redate --account` (U1105) records a set playlist found on the account
+with an empty ledger (`record_found_set_playlist`), so if a person then takes
+every track off it, the ledger cannot tell it from an apply broken on its first
+add, and the next backfill offers to put its set job's tracks back.
+
+**Measured cost.** Driven at the review with `record_found_set_playlist` called
+directly and the playlist emptied on the fake account: the gate showed
+`recorded empty, filled here` for the set and an apply put four tracks back.
+Not driven through `playlist redate --account` end to end. The gate names the
+set before anything is written, so a person sees it and can abort; nothing is
+lost.
+
+**Closes when:** a set recorded from the account is told apart in the ledger
+(say, recorded with the tracks it held), so the backfill fills only a playlist
+`apply_set` made. Ledger only: the write is shown at its gate first.
+
+---
+
+## R-2642. The set backfill reads the account before its gate for every set recorded from the account, on every run
+
+**Found:** at the review of #1489, R-2638, 2026-12-11.
+
+**The mechanism.** To tell a set left empty by a broken apply from one
+`playlist redate --account` recorded (U1105), `_left_empty` in
+`src/cratekit/export/set_cli.py` reads the account playlist of each recorded
+INSPIRATION set whose ledger holds no added or refused track. A set recorded
+from the account never gains a ledger track, so every backfill resolves the
+account and reads its playlist before the gate, even when nothing is missing;
+before R-2638 such a backfill spent no login. With no provider session stored,
+each such set is named as unread for a later sitting rather than the gate
+showing nothing to write with no account touched.
+
+**Measured cost.** Driven at the review on fakes: two sets recorded from the
+account, nothing missing, one account resolve and two playlist reads before
+the gate where main made none. A read costs one provider call per such set.
+
+**Closes when:** the ledger tells a set recorded from the account apart (the
+residual on refilling one is the same fix), so only a set `apply_set` recorded
+is read. Ledger only: a few reads, nothing written or lost.
+
+---
+
+## R-2643. The set backfill's nothing missing gate freezes a write set its thaw rejects, so its stale refusal names nothing
+
+**Found:** at the review of #1489, R-2638, 2026-12-11, on main's code as well.
+
+**The mechanism.** `_export_set_backfill` in `src/cratekit/export/set_cli.py`
+holds the nothing missing gate's identity, `{"kind": "export-set-backfill",
+"names": []}`, on the run so "a stale refusal here names the sets a broken
+apply left behind". `set_frozen._write_set` accepts only a write set of the
+shape the planned branch writes, so `thawed` returns None for the whole record
+and the next continue has nothing to name against.
+
+**Measured cost.** Driven at round two of the review: a backfill whose only
+recorded empty set could not be read at the gate (nothing missing), then read
+at the continue, refused DECISION_STALE as it should, with no `changed since
+it was shown` line. Nothing written wrongly; the screen names less than its
+comment says.
+
+**Closes when:** the nothing missing gate holds a write set `thawed` accepts
+(a `sets` list, empty), and a test drives that continue and reads the line.
+Ledger only: a screen that names less.
