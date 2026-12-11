@@ -1,0 +1,125 @@
+name = "r2638"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_added_not_read"
+description = "_left_empty: read a set with tracks added in the ledger as empty, so the backfill puts back a track a person took off"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        if recorded is None or recorded.added or recorded.refused:'''
+new = '''        if recorded is None or recorded.refused:'''
+
+[[rows]]
+id = "M2_refused_not_read"
+description = "_left_empty: read a set whose every track the provider refused as empty, so the refused tracks are asked for again"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        if recorded is None or recorded.added or recorded.refused:'''
+new = '''        if recorded is None or recorded.added:'''
+
+[[rows]]
+id = "M3_account_not_read"
+description = "_left_empty: ignore what the account playlist holds, so a set playlist redate recorded from the account (U1105) is filled again"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        if not held:
+            empty.append(name)'''
+new = '''        empty.append(name)'''
+
+[[rows]]
+id = "M4_nothing_left_empty"
+description = "_left_empty: find no empty recorded set (the card's failure), so the backfill never fills it"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    return empty, unread'''
+new = '''    return [], unread'''
+
+[[rows]]
+id = "M5_empty_still_held"
+description = "_export_set_backfill: keep an empty recorded set among the held, so it is found and still skipped"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    held = recorded - set(empty)'''
+new = '''    held = recorded'''
+
+[[rows]]
+id = "M6_unrecorded_only_listed"
+description = "_left_empty: asked of every listed name, recorded or not, so an unrecorded set is read on the account"
+file = "src/cratekit/export/set_cli.py"
+surface = "maintainer"
+tests = ["tests/test_export_set.py"]
+old = '''    empty, unread = _left_empty(cfg, [name for name in listed if name in recorded])'''
+new = '''    empty, unread = _left_empty(cfg, listed)'''
+
+[[rows]]
+id = "M7_screen_not_split"
+description = "_export_set_backfill: name a refilled set as one with no account playlist on the gate"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''            one.name for one in planned if one.name not in empty'''
+new = '''            one.name for one in planned'''
+
+[[rows]]
+id = "S1_plan_set_never_reuses"
+description = "sample, sets.plan_set: plan every set as created, so a recorded playlist is made twice"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    if recorded is None:
+        return SetPlan(name, year, CREATE, tuple(rows), add=wanted)'''
+new = '''    if True:
+        return SetPlan(name, year, CREATE, tuple(rows), add=wanted)'''
+
+[[rows]]
+id = "S2_account_tracks_ignored"
+description = "sample, sets.plan_set: the playlist read off the account on reuse is ignored, so a track on it is added again"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_set_inspiration_playlist.py"]
+old = '''        add=tuple(one for one in wanted if one not in asked and one not in held),'''
+new = '''        add=tuple(one for one in wanted if one not in asked),'''
+
+[[rows]]
+id = "S3_continue_never_thaws"
+description = "sample, R-2634: never read the frozen rows, so the fill's continue searches every row again"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    return set_frozen.thawed(ctx.run.frozen.get(ctx.entry.gates[0].name))'''
+new = '''    return None'''
+
+[[rows]]
+id = "M8_unread_stops_the_backfill"
+description = "_left_empty: a recorded playlist the account cannot read raises, so one deleted playlist stops every set of the backfill (review round one's BLOCKING finding)"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        except CratekitError as exc:
+            said = ('''
+new = '''        except ZeroDivisionError as exc:
+            said = ('''
+
+[[rows]]
+id = "M9_unread_not_said_when_nothing_missing"
+description = "_export_set_backfill: the gate with nothing missing leaves out the sets it could not read"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''            "already on the account": sorted(held),
+            "left for a later sitting": [one["message"] for one in warnings],'''
+new = '''            "already on the account": sorted(held),'''
+
+[[rows]]
+id = "M10_nothing_matched_said_as_filled"
+description = "_export_set_backfill: a recorded empty set with nothing matched is named as filled here"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''            one.name for one in planned if one.name in empty and one.writes'''
+new = '''            one.name for one in planned if one.name in empty'''
