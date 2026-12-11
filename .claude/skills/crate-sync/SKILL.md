@@ -296,7 +296,7 @@ title, version words, length) against the library's version, and that file's
 own tags. Choose the library's version, `crate review resolve ITEM_ID
 --verdict accepted --option OPTION_ID --actor session`, unless the wanted one is plainly a
 different mix the playlist asked for (another remixer, an extended against a
-radio edit, a dub); then `--verdict rejected --actor session`, and the next pass that queues new music downloads it, even after its playlist is marked.
+radio edit, a dub); then `--verdict rejected --actor session`, and the next pass downloads it, even one with nothing new, even after its playlist is marked.
 Write each answer and its reason into the closing report. Ask Phillip nothing
 about them. A question left open does not hold its playlist: the mark settles
 it as asked and names it in the leftovers log, as it does a track the download
@@ -317,7 +317,11 @@ and why not:
     crate --output json organize --only marks
 
 Read every step under `data.summary.areas.account.steps`. A playlist held back
-with a track still outstanding is left; the report names it. Then answer:
+with a track still outstanding is left; the report names it, and every later
+pass, a quiet night included, lists and lands what it owes (U1113), so the
+next marks take it. A playlist an intake run took outside any pass is marked
+by its job, `crate sync mark --job JOB_ID`, once `crate intake missing --job
+JOB_ID` lists nothing. Then answer:
 
     crate run decide RUN_ID organize.account.apply apply --actor session --continue
 
