@@ -36,9 +36,10 @@ another title at the apply is left for the next run.
 
 THE ACCOUNT'S EXPORTS FOLDER (U1110). A set's old form name there is an
 export's copy of the set: renamed by identifier to its twin's new name when
-its twin in rekordbox or the export ledger's record of it shows Cratekit made
-it, its export record moved to the library path's new name, never recorded
-as the set and moving no job; with neither it is listed ``elsewhere``.
+the export ledger records it from one of its set's playlists in the landing
+folders, or with no record when its twin in rekordbox carries the name, its
+export record moved to the library path's new name first, never recorded as
+the set and moving no job; with neither proof it is listed ``elsewhere``.
 
 The rekordbox half renames by playlist id in one guarded commit, confined from
 SQL to the names it planned. A rename changes a row that existed, so the

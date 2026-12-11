@@ -1605,9 +1605,12 @@ title first and the record moves with the title, so a retitle the account
 refuses is finished by the next run like any recorded set. A set's old name
 in the account's Exports folder, where `export playlist` files what it makes,
 is an export's copy of the set: it is renamed by identifier to its set's new
-name when its set in rekordbox (renamed in this run or an earlier one) or the
-export ledger's record of it shows Cratekit made it, and that record moves to
-the library playlist's new name with it. It is never recorded as the set and
+name when the export ledger records it from one of its set's playlists under
+INBOX or in INSPIRATION, by its old name or its new one, or, with no record,
+when its set in rekordbox (renamed in this run or an earlier one) carries the
+name and no playlist outside those folders still carries the old one. Its
+record moves to the library playlist's new name first, so a rerun finishes a
+retitle the account refused. It is never recorded as the set and
 moves no job, so a set with a copy in a set folder and one in Exports renames
 both to the one name; one there that nothing shows Cratekit made is listed
 `elsewhere` and left. One outside the set folders and Exports, one ending in a form Cratekit never wrote

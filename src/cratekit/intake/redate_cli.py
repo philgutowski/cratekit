@@ -67,8 +67,9 @@ def build(parser, entry) -> None:
             "a set whose account playlist is recorded under its old name is renamed only so. "
             "The account's set folders are read too, and a set playlist there the ledger "
             "never recorded is renamed to match its set in rekordbox and recorded; a set's "
-            "copy in the account's Exports folder is renamed to match it when its set in "
-            "rekordbox or the export ledger shows Cratekit made it, and its export record moves"
+            "copy in the account's Exports folder is renamed to match it when the export "
+            "ledger records it from one of its set's playlists, or with no record when its set "
+            "in rekordbox carries the name, and its export record moves with it"
         ),
     )
     parser.add_argument(
