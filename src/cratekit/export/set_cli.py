@@ -567,8 +567,11 @@ def _left_empty(cfg, names: Sequence[str]) -> tuple[list[str], list[dict[str, st
     ``playlist redate --account`` recorded from the account (U1105) holds its
     tracks there with none in the ledger, and is not filled while it holds one.
     A PLAYLIST THE ACCOUNT CANNOT READ is left for a later sitting and named,
-    never stopping the other sets.
+    never stopping the other sets; the provider gate's park (its call ceiling,
+    its cooldown) still stops the run, with its own advice.
     """
+    from cratekit.core.jobs import Parked  # noqa: PLC0415 - the engine imports this package
+
     remote = _Deferred(cfg)
     empty: list[str] = []
     unread: list[dict[str, str]] = []
@@ -579,6 +582,8 @@ def _left_empty(cfg, names: Sequence[str]) -> tuple[list[str], list[dict[str, st
         try:
             held = remote.playlist_tracks(recorded.remote_id)
         except CratekitError as exc:
+            if isinstance(exc, Parked):
+                raise
             said = (
                 f"{name}: its recorded playlist {recorded.remote_id} could not be read on "
                 f"the account, so it is not filled here ({exc})"

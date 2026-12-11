@@ -1202,3 +1202,20 @@ def test_a_recorded_empty_set_with_nothing_matched_is_said_as_not_filled(account
     shown = _asked(argv)["cause"]["detail"]["shown"]
     assert shown["recorded empty, filled here"] == []
     assert shown["recorded empty, nothing matched to fill"] == ["Set B"]
+
+
+def test_the_provider_gates_park_on_the_read_still_stops_the_backfill(account, monkeypatch):
+    """Its call ceiling or cooldown is the run's to stop on, never a set left for later."""
+    from cratekit.core.jobs import Parked
+
+    _cfg, _fake, held = account
+    argv, _refused, _broke = _broken_on_set_b(account, monkeypatch)
+    ceiling = refuse("unavailable-transient", "the provider gate parked the run", origin=("test",))
+
+    def parked(_playlist_id: str) -> tuple[str, ...]:
+        raise Parked(ceiling.cause)
+
+    held.playlist_tracks = parked
+    code, stopped = drive(argv)
+    assert code != int(ExitCode.DECISION_REQUIRED), stopped
+    assert "the provider gate parked the run" in json.dumps(stopped)

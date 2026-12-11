@@ -48,15 +48,6 @@ old = '''    held = recorded - set(empty)'''
 new = '''    held = recorded'''
 
 [[rows]]
-id = "M6_unrecorded_only_listed"
-description = "_left_empty: asked of every listed name, recorded or not, so an unrecorded set is read on the account"
-file = "src/cratekit/export/set_cli.py"
-surface = "maintainer"
-tests = ["tests/test_export_set.py"]
-old = '''    empty, unread = _left_empty(cfg, [name for name in listed if name in recorded])'''
-new = '''    empty, unread = _left_empty(cfg, listed)'''
-
-[[rows]]
 id = "M7_screen_not_split"
 description = "_export_set_backfill: name a refilled set as one with no account playlist on the gate"
 file = "src/cratekit/export/set_cli.py"
@@ -123,3 +114,14 @@ surface = "user"
 tests = ["tests/test_export_set.py"]
 old = '''            one.name for one in planned if one.name in empty and one.writes'''
 new = '''            one.name for one in planned if one.name in empty'''
+
+[[rows]]
+id = "M11_park_named_for_later"
+description = "_left_empty: the provider gate's park on the read is named as an unread set, so the run passes its call ceiling and drops the park's advice (review round two)"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''            if isinstance(exc, Parked):
+                raise'''
+new = '''            if False:
+                raise'''
