@@ -562,9 +562,8 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
     held = set(ledger.set_playlist_names(cfg))
     missing = [name for name, _pid in _inspiration_playlists(cfg) if name not in held]
     if not missing:
-        payload = plan_payload(
-            {"kind": "export-set-backfill", "names": []}, [], {"count": 0, "writes": False}
-        )
+        identity = {"kind": "export-set-backfill", "names": []}
+        payload = plan_payload(identity, [], {"count": 0, "writes": False})
         shown = {
             "inspiration without account playlist": ["none"],
             "already on the account": sorted(held),
@@ -574,6 +573,8 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
                 "there is no INSPIRATION playlist yet"
             ),
         }
+        # Held too, so a stale refusal here names the sets a broken apply left behind.
+        _hold(ctx, _frozen_at(ctx), [], identity, payload, shown)
         ctx.gate.require(ctx.entry.gates[0], plan=payload, context=shown)
         return ctx.envelope(data=payload, outcome=Outcome.NO_OP)
     # Each set planned from its job's reports, so the gate shows the writes.

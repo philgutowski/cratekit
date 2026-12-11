@@ -51,6 +51,10 @@ class Frozen:
     #: Each write set the gate offered that is still worth naming against, by
     #: its digest: the one last offered and the one a recorded answer binds.
     writes: dict[str, dict[str, Any]]
+    #: Each provider track those write sets add, by its row's artist and title,
+    #: so a track named against an answered write set keeps its name once the
+    #: rows it came from are matched afresh.
+    named: dict[str, str]
 
     def rows_for(self, name: str, wanted: Sequence[match.Wanted]) -> Held | None:
         """The rows frozen for ``name``, only when matched from this very list."""
@@ -68,9 +72,12 @@ def listed(wanted: Sequence[match.Wanted]) -> str:
 
 
 def freeze(
-    held: Mapping[str, Held], writes: Mapping[str, Mapping[str, Any]]
+    held: Mapping[str, Held],
+    writes: Mapping[str, Mapping[str, Any]],
+    named: Mapping[str, str],
 ) -> dict[str, Any]:
     """The run's record of the rows the gate's plan was decided from, as JSON."""
+    adds = {one for write in writes.values() for set_ in _sets_of(write) for one in set_["add"]}
     return {
         "version": FROZEN_VERSION,
         "sets": {
@@ -85,6 +92,7 @@ def freeze(
             for name, one in held.items()
         },
         "writes": {digest: dict(one) for digest, one in writes.items()},
+        "named": {ref: name for ref, name in sorted(named.items()) if ref in adds},
     }
 
 
@@ -107,18 +115,36 @@ def _held(raw: Any) -> Held | None:
     return Held(tuple(row for row in rows if row is not None), raw["year"], raw["listed"])
 
 
+def _write_set(raw: Any) -> bool:
+    """Whether ``raw`` is one write set as an identity writes it: a set's, or a backfill's."""
+    if not isinstance(raw, dict):
+        return False
+    listed_sets = raw.get("sets") if "sets" in raw else [raw]
+    return isinstance(listed_sets, list) and all(
+        isinstance(one, dict)
+        and all(isinstance(one.get(key), str) for key in ("name", "action", "remote_id"))
+        and isinstance(one.get("add"), list)
+        and all(isinstance(ref, str) for ref in one["add"])
+        for one in listed_sets
+    )
+
+
 def thawed(raw: Any) -> Frozen | None:
     """The frozen rows a record holds, or None for one this build cannot read as such.
 
     Every field is checked for the shape :func:`freeze` writes, never coerced,
     so a damaged record is planned afresh rather than read as a plan.
     """
-    if not isinstance(raw, dict) or raw.get("version") != FROZEN_VERSION:
+    if not isinstance(raw, dict) or type(raw.get("version")) is not int:
         return None
-    held, writes = raw.get("sets"), raw.get("writes")
+    if raw["version"] != FROZEN_VERSION:
+        return None
+    held, writes, named = raw.get("sets"), raw.get("writes"), raw.get("named")
     if not isinstance(held, dict) or not isinstance(writes, dict):
         return None
-    if not all(isinstance(one, dict) for one in writes.values()):
+    if not all(_write_set(one) for one in writes.values()):
+        return None
+    if not isinstance(named, dict) or not all(isinstance(one, str) for one in named.values()):
         return None
     thawed_sets = {str(name): _held(one) for name, one in held.items()}
     if any(one is None for one in thawed_sets.values()):
@@ -126,17 +152,25 @@ def thawed(raw: Any) -> Frozen | None:
     return Frozen(
         {name: one for name, one in thawed_sets.items() if one is not None},
         {str(digest): dict(one) for digest, one in writes.items()},
+        {str(ref): one for ref, one in named.items()},
     )
 
 
+def _sets_of(identity: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The set write sets an identity holds: a backfill's each, one set's, or none."""
+    if "sets" in identity:
+        listed_sets = identity["sets"]
+    else:
+        listed_sets = [identity] if "add" in identity else []
+    return [one for one in listed_sets if isinstance(one, Mapping)]
+
+
 def _by_name(identity: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
-    """The set write sets an identity holds by name: one set's, or a backfill's each."""
-    listed_sets = identity.get("sets") if "sets" in identity else [identity]
-    if not isinstance(listed_sets, list):
-        return {}
-    return {
-        str(one.get("name")): one for one in listed_sets if isinstance(one, Mapping)
-    }
+    return {str(one.get("name")): one for one in _sets_of(identity)}
+
+
+def _names(rows: Iterable[sets.SetRow]) -> dict[str, str]:
+    return {row.remote_id: f"{row.artist} - {row.title}" for row in rows if row.remote_id}
 
 
 def _tracks_moved(name: str, was: Sequence[str], now: Sequence[str], called) -> list[str]:
@@ -148,10 +182,12 @@ def _tracks_moved(name: str, was: Sequence[str], now: Sequence[str], called) -> 
 
 
 def differences(
-    before: Mapping[str, Any], after: Mapping[str, Any], rows: Iterable[sets.SetRow]
+    before: Mapping[str, Any], after: Mapping[str, Any], names: Mapping[str, str]
 ) -> list[str]:
-    """Each playlist and track the write set changed, ``before`` the one answered."""
-    names = {row.remote_id: f"{row.artist} - {row.title}" for row in rows if row.remote_id}
+    """Each playlist and track the write set changed, ``before`` the one answered.
+
+    ``names`` names each provider track by its row's artist and title.
+    """
     was, now = _by_name(before), _by_name(after)
     said: list[str] = []
     for name in dict.fromkeys([*was, *now]):
@@ -188,9 +224,13 @@ def hold(
     bound = answered.digest if answered is not None else None
     kept = frozen.writes if frozen is not None else {}
     before = kept.get(bound or "") or kept.get(run.offers.get(gate, ""))
+    earlier = list(frozen.sets.values()) if frozen is not None else []
+    named = {
+        **(frozen.named if frozen is not None else {}),
+        **_names(row for one in [*earlier, *held.values()] for row in one.rows),
+    }
     if before is not None and before != identity:
-        named = [*held.values(), *(frozen.sets.values() if frozen is not None else ())]
-        context[CHANGED] = differences(before, identity, [r for one in named for r in one.rows])
+        context[CHANGED] = differences(before, identity, named)
     writes = {d: w for d, w in kept.items() if d == bound}
     writes[digest] = dict(identity)
-    run.frozen[gate] = freeze(held, writes)
+    run.frozen[gate] = freeze(held, writes, named)

@@ -934,7 +934,12 @@ def test_a_tracklist_edited_before_the_continue_is_matched_afresh_and_named(acco
 
 @pytest.mark.parametrize("damage", [
     lambda held: held.update(version=set_frozen.FROZEN_VERSION + 1),
+    lambda held: held.update(version=True),
     lambda held: held.pop("sets"),
+    lambda held: held.pop("named"),
+    lambda held: held.update(named={"tid-1": 1}),
+    lambda held: next(iter(held["writes"].values())).update(add=5),
+    lambda held: next(iter(held["writes"].values())).pop("remote_id"),
     lambda held: held.update(writes=["not", "a", "map"]),
     lambda held: held["writes"].update(other="not a map"),
     lambda held: held["sets"][NAME].pop("listed"),
@@ -987,22 +992,25 @@ def test_a_backfill_continue_applies_each_sets_shown_rows_with_no_search(account
 def test_frozen_rows_round_trip_and_name_each_moved_set_and_track():
     rows = (sets.SetRow(1, "A", "One", "t-1", "search"), sets.SetRow(2, "B", "Two", reason="none"))
     held = {"N": set_frozen.Held(rows, "2026", "f1")}
-    raw = json.loads(json.dumps(set_frozen.freeze(held, {"d1": {"name": "N"}})))
+    write = {"kind": "export-set", "name": "N", "action": "create", "remote_id": "", "add": ["t-1"]}
+    raw = json.loads(json.dumps(set_frozen.freeze(held, {"d1": write}, {"t-1": "A - One", "t-9": "Z - Gone"})))
     again = set_frozen.thawed(raw)
-    assert again is not None and again.sets == held and again.writes == {"d1": {"name": "N"}}
+    assert again is not None and again.sets == held and again.writes == {"d1": write}
+    assert again.named == {"t-1": "A - One"}, "a name no write set adds is not kept"
+    names = {"t-1": "A - One"}
     one = {"kind": "export-set", "name": "N", "action": "create", "remote_id": "", "add": ["t-1", "t-2"]}
-    assert set_frozen.differences(one, one, rows) == []
+    assert set_frozen.differences(one, one, names) == []
     turned = {**one, "add": ["t-2", "t-1"]}
-    assert set_frozen.differences(one, turned, rows) == ["N: adds the same tracks in another order"]
-    assert set_frozen.differences(one, {**one, "add": ["t-2", "t-3"]}, rows) == [
+    assert set_frozen.differences(one, turned, names) == ["N: adds the same tracks in another order"]
+    assert set_frozen.differences(one, {**one, "add": ["t-2", "t-3"]}, names) == [
         "N: now adds t-3", "N: no longer adds A - One",
     ]
     other = {**one, "name": "M"}
     backfill = {"kind": "export-set-backfill", "sets": [one]}
-    assert set_frozen.differences(backfill, {**backfill, "sets": [other]}, rows) == [
+    assert set_frozen.differences(backfill, {**backfill, "sets": [other]}, names) == [
         "N: no longer planned", "M: now planned",
     ]
-    assert set_frozen.differences(one, {**one, "year": "2027"}, rows) == [
+    assert set_frozen.differences(one, {**one, "year": "2027"}, names) == [
         "the write set, in a field this build does not name"
     ]
 
@@ -1019,3 +1027,52 @@ def test_a_continue_files_the_set_under_the_year_its_gate_planned(account):
     assert code == int(ExitCode.OK), done
     recorded = ledger.set_playlist(cfg, NAME)
     assert recorded is not None and recorded.year == "2019"
+
+
+def test_a_title_edited_before_the_continue_is_matched_afresh_never_applied_as_shown(account):
+    cfg, fake, held = account
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    uno = ("Artist One", "Title Uno")  # the same artist, another title
+    fake.searches[uno] = [Hit("tid-uno", *uno)]
+    _tracklist(cfg, rows=(uno, *ROWS[1:]))
+    searched = len(fake.searched_for)
+    code, stale = _continue(refused, argv)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    assert len(fake.searched_for) == searched + len(ROWS), "matched afresh"
+    changed = stale["cause"]["detail"]["shown"][set_frozen.CHANGED]
+    assert changed == [
+        f"{NAME}: now adds Artist One - Title Uno", f"{NAME}: no longer adds Artist One - Title One",
+    ]
+    assert held.created == []
+
+
+def test_a_second_continue_after_a_list_edit_still_names_the_track_by_its_row(account):
+    cfg, _fake, _held = account
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    _tracklist(cfg, rows=(*ROWS[:2], *ROWS[3:]))  # the third row taken out
+    code, first = _continue(refused, argv)
+    assert code == int(ExitCode.DECISION_STALE), first
+    code, second = drive(["--run", refused["run_id"], *argv])
+    assert code == int(ExitCode.DECISION_STALE), second
+    said = [f"{NAME}: no longer adds Artist Three - Title Three"]
+    assert first["cause"]["detail"]["shown"][set_frozen.CHANGED] == said
+    assert second["cause"]["detail"]["shown"][set_frozen.CHANGED] == said
+
+
+def test_a_backfill_left_with_nothing_missing_names_the_sets_it_no_longer_plans(
+    account, monkeypatch
+):
+    cfg, _fake, _held = account
+    listed = [("Set A", "id-0")]
+    monkeypatch.setattr(set_cli, "_inspiration_playlists", lambda _cfg: listed)
+    monkeypatch.setattr(set_cli, "_job_for_inspiration_name", lambda _cfg, name: name)
+    wanted = tuple(match.Wanted(artist=a, title=t, origin=match.TEXT) for a, t in ROWS)
+    monkeypatch.setattr(set_cli, "_wanted_from_job", lambda _cfg, _job: wanted)
+    argv = ["export", "set"]
+    refused = _asked(argv)
+    _built(_tracklist(cfg), "apply", "--name", "Set A")  # another run makes it meanwhile
+    code, stale = _continue(refused, argv)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    assert stale["cause"]["detail"]["shown"][set_frozen.CHANGED] == ["Set A: no longer planned"]
