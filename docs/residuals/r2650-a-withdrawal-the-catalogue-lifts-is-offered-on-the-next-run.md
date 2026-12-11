@@ -1,7 +1,7 @@
 ---
 title: crate sync removed offers a track whose withdrawal the catalogue lifted while the playlist still lacks it, since it keeps no record of what it kept as withdrawn
 found: at the review of #1495, R-2650, 2026-12-11, round one.
-issue: no
+issue: yes
 ---
 
 **The mechanism.** `_by_the_service` in `src/cratekit/sync/removed.py` asks
@@ -19,6 +19,6 @@ without putting it back on the playlist is unmeasured. The keep folders still
 protect a track any playlist under them holds, and the branch is stricter than
 `main`, which offered it on the first run.
 
-**Closes when:** `sync removed` records each track it kept as withdrawn or
+**Closes when:** it earns an issue by the board bar's first cost, unmeasured as R-2650 was. `sync removed` records each track it kept as withdrawn or
 untold by the catalogue (not by a failed read), keeps it on every later run
 without asking, and lets the record go once a synced playlist lists it again.
