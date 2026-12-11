@@ -387,3 +387,15 @@ def test_a_row_kept_beside_anothers_relink_is_in_the_digest_and_kept_off():
     assert aliased.kept_off == () and kept.kept_off == ("t7",)
     assert aliased.identity() != kept.identity()
     assert aliased.identity()["relinked"] == [["t2r", "t7"]]
+
+
+def test_a_folded_release_a_person_then_takes_off_takes_out_the_row_it_is_linked_to(world, cfg):
+    """R-2648. The row kept beside it stays kept off, as GUIDE.md says: one release, one row."""
+    opener, made = _twin_rows(world, cfg)
+    world.codes["t2r"] = isrc("2")
+    world.account.playlists[made] = ["t1", "t2r", "t3"]
+    exited(sync())
+    world.account.playlists[made].remove("t2r")
+    exited(sync())
+    assert world.account.offers_asked == ["t2r"]
+    assert world.held(opener) == ["1", "3", "7"]
