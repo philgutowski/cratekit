@@ -557,10 +557,33 @@ def _gate_then_apply_each(ctx, cfg, payload, shown, warnings, planned, apply, sa
     return _settled(ctx, with_applied(payload, {said.listed_as: done}), warnings, bool(done))
 
 
+def _left_empty(cfg, names: Sequence[str]) -> list[str]:
+    """The recorded sets among ``names`` a broken apply left empty, to fill (R-2638).
+
+    ``apply_set`` records a set's playlist before its first add, so an apply
+    that breaks there leaves it recorded with nothing asked for. Empty means
+    NO TRACK ADDED OR REFUSED IN THE LEDGER AND NONE ON THE ACCOUNT: a set
+    ``playlist redate --account`` recorded from the account (U1105) holds its
+    tracks there with none in the ledger, and is never filled again.
+    """
+    remote = _Deferred(cfg)
+    empty: list[str] = []
+    for name in names:
+        recorded = ledger.set_playlist(cfg, name)
+        if recorded is None or recorded.added or recorded.refused:
+            continue
+        if not remote.playlist_tracks(recorded.remote_id):
+            empty.append(name)
+    return empty
+
+
 def _export_set_backfill(ctx, cfg) -> Envelope:
-    """List INSPIRATION playlists with no account playlist, plan each, one gate."""
-    held = set(ledger.set_playlist_names(cfg))
-    missing = [name for name, _pid in _inspiration_playlists(cfg) if name not in held]
+    """List INSPIRATION playlists with no account playlist, or an empty one, plan each, one gate."""
+    listed = [name for name, _pid in _inspiration_playlists(cfg)]
+    recorded = set(ledger.set_playlist_names(cfg))
+    empty = _left_empty(cfg, [name for name in listed if name in recorded])
+    held = recorded - set(empty)
+    missing = [name for name in listed if name not in held]
     if not missing:
         identity = {"kind": "export-set-backfill", "names": []}
         payload = plan_payload(identity, [], {"count": 0, "writes": False})
@@ -602,7 +625,10 @@ def _export_set_backfill(ctx, cfg) -> Envelope:
         identity, items, {"count": len(items), "sets": len(planned), "writes": writes}
     )
     shown = {
-        "inspiration without account playlist": [one.name for one in planned],
+        "inspiration without account playlist": [
+            one.name for one in planned if one.name not in empty
+        ],
+        "recorded empty, filled here": [one.name for one in planned if one.name in empty],
         "left for a later sitting": [one["message"] for one in warnings],
         "removes": REMOVES_NOTHING,
     }

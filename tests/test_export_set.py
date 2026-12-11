@@ -1076,3 +1076,87 @@ def test_a_backfill_left_with_nothing_missing_names_the_sets_it_no_longer_plans(
     code, stale = _continue(refused, argv)
     assert code == int(ExitCode.DECISION_STALE), stale
     assert stale["cause"]["detail"]["shown"][set_frozen.CHANGED] == ["Set A: no longer planned"]
+
+
+# ── R-2638: a backfill broken after creating a set's playlist fills it next ─
+
+
+FOUR = ["tid-1", "tid-2", "tid-3", "tid-4"]
+
+
+def _inspiration(monkeypatch, *names: str) -> list[str]:
+    """INSPIRATION playlists named ``names``, each with a set job of ``ROWS``."""
+    listed = [(name, f"id-{n}") for n, name in enumerate(names)]
+    monkeypatch.setattr(set_cli, "_inspiration_playlists", lambda _cfg: listed)
+    monkeypatch.setattr(set_cli, "_job_for_inspiration_name", lambda _cfg, name: name)
+    wanted = tuple(match.Wanted(artist=a, title=t, origin=match.TEXT) for a, t in ROWS)
+    monkeypatch.setattr(set_cli, "_wanted_from_job", lambda _cfg, _job: wanted)
+    return ["export", "set"]
+
+
+def _broken_on_set_b(account, monkeypatch) -> tuple[list[str], dict, dict]:
+    """A backfill of A and B whose apply breaks on B's first add, B created and recorded."""
+    cfg, _fake, held = account
+    argv = _inspiration(monkeypatch, "Set A", "Set B")
+    refused = _asked(argv)
+    held.fail_on = frozenset({"pl-2"})
+    code, broke = _continue(refused, argv)
+    assert code != int(ExitCode.OK), broke
+    held.fail_on = frozenset()
+    assert held.created == ["Set A", "Set B"]
+    assert held.playlists == {"pl-1": FOUR, "pl-2": []}
+    recorded = ledger.set_playlist(cfg, "Set B")
+    assert recorded is not None and recorded.remote_id == "pl-2" and not recorded.added
+    return argv, refused, broke
+
+
+def test_a_backfill_broken_on_a_sets_first_add_fills_it_on_the_continue(account, monkeypatch):
+    _cfg, fake, held = account
+    argv, refused, broke = _broken_on_set_b(account, monkeypatch)
+    assert "run crate export set again for the rest" in json.dumps(broke)
+    searched = len(fake.searched_for)
+    code, stale = _continue(refused, argv)
+    assert code == int(ExitCode.DECISION_STALE), stale
+    shown = stale["cause"]["detail"]["shown"]
+    assert shown["inspiration without account playlist"] == []
+    assert shown["recorded empty, filled here"] == ["Set B"]
+    assert shown[set_frozen.CHANGED] == [
+        "Set A: no longer planned",
+        "Set B: action was 'create', now 'reuse'",
+        "Set B: remote_id was '', now 'pl-2'",
+    ]
+    code, done = _continue(refused, argv)
+    assert code == int(ExitCode.OK), done
+    assert len(fake.searched_for) == searched, "the frozen rows, searched for nothing"
+    assert held.created == ["Set A", "Set B"], "no playlist made twice"
+    assert held.playlists == {"pl-1": FOUR, "pl-2": FOUR}
+
+
+def test_a_fresh_backfill_after_the_break_fills_the_recorded_playlist(account, monkeypatch):
+    _cfg, _fake, held = account
+    argv, _refused, _broke = _broken_on_set_b(account, monkeypatch)
+    code, done = _continue(_asked(argv), argv)
+    assert code == int(ExitCode.OK), done
+    assert held.created == ["Set A", "Set B"]
+    assert held.playlists == {"pl-1": FOUR, "pl-2": FOUR}
+    code, again = _continue(_asked(argv), argv)
+    assert code == int(ExitCode.OK), again
+    assert held.playlists == {"pl-1": FOUR, "pl-2": FOUR}, "a filled set is skipped after"
+
+
+@pytest.mark.parametrize("left", ["added", "refused", "on the account"])
+def test_a_recorded_set_holding_a_track_is_still_skipped(account, monkeypatch, left):
+    """Added or refused in the ledger, or on the account with the ledger empty (U1105)."""
+    cfg, _fake, held = account
+    argv = _inspiration(monkeypatch, "Set A")
+    held.playlists["pl-9"] = ["tid-9"] if left == "on the account" else []
+    ledger.record_found_set_playlist(cfg, "Set A", "pl-9", "2026")
+    if left != "on the account":
+        ledger.record_set_tracks(cfg, "Set A", **{left: ["tid-1"]})
+    refused = _asked(argv)
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["inspiration without account playlist"] == ["none"]
+    assert shown["already on the account"] == ["Set A"]
+    code, done = _continue(refused, argv)
+    assert code == int(ExitCode.OK), done
+    assert held.created == [] and held.added == []
