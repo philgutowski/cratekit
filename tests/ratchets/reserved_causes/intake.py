@@ -205,7 +205,10 @@ KEBAB_LITERALS = {
         'path-permission-denied',
         'utf-8',
     ],
+    # 2026-12-11, U1113: the listing's held back check keys joined.
     'intake/missing_cli.py': [
+        'held-back',
+        'held-back-unread',
         'intake-list-unusable',
         'job-unknown',
         'library-volume-unmounted',

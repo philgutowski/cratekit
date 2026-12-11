@@ -22,7 +22,9 @@ and never mints an acknowledgment, starts a backup, opens rekordbox or writes
 a beat grid. Its summary counts the tracks it leaves behind, refused for good
 or still a question, beside the leftovers log the mark names them in (U1088).
 Downloads ``crate organize`` queued under no run are joined to a
-new pass (U227). Either the land run or the ``sync all`` run continues a pass
+new pass (U227). A pass whose ``sync all`` queued nothing new still lists,
+downloads and lands, under that run, what taken playlists of earlier passes
+and the leftovers log still owe (U1113), so a quiet night takes them. Either the land run or the ``sync all`` run continues a pass
 (U183). The outbound hearts write is not this verb's: ``sync all`` runs with
 no export.
 """
@@ -102,6 +104,10 @@ LAND_VERB_NAME = "sync.land"
 #: The role a land run's record names its pass under (U183),
 #: :attr:`cratekit.cli.gates.RunState.related_runs`.
 PASS_ROLE = "pass_run"
+#: U1113. The role a land run records a quiet pass under, one that queued
+#: nothing new and lists what earlier playlists owe, and the summary key.
+OWED_ROLE = "owed_pass_run"
+OWED_KEY = "owed_pass"
 
 #: How many of the library's recent passes a refused ``--pass-run`` names.
 RECENT_PASSES = 5
@@ -281,13 +287,13 @@ def _resolve(report: _Pass, cfg: config.Config, given: str) -> str:
     ``intake missing --run`` applies; anything else refuses before any step.
     """
     with jobs.open_store() as store:
-        if _pass_jobs(store, given, cfg):
+        if _known_pass(store, given, cfg):
             return given
     land = _land_record(given)
     recorded = land.related_runs.get(PASS_ROLE) if land is not None else None
     if recorded:
         with jobs.open_store() as store:
-            if _pass_jobs(store, recorded, cfg):
+            if _known_pass(store, recorded, cfg):
                 report.check(
                     PREFLIGHT,
                     "info",
@@ -316,8 +322,9 @@ def _recent_passes(cfg: config.Config) -> list[str]:
     return found[:RECENT_PASSES]
 
 
-def _land_runs_of(passes: Sequence[str]) -> dict[str, str]:
-    """The newest land run recorded for each of ``passes``, where one is."""
+def _land_runs_of(passes: Sequence[str], role: str = "") -> dict[str, str]:
+    """The newest land run recorded for each of ``passes``, where one is, under
+    ``role``, the pass's own role by default."""
     try:
         paths = sorted(gates.run_dir().glob("*.json"))
     except OSError:
@@ -325,7 +332,7 @@ def _land_runs_of(passes: Sequence[str]) -> dict[str, str]:
     found: dict[str, str] = {}
     for path in paths:
         land = _land_record(path.stem)
-        recorded = land.related_runs.get(PASS_ROLE) if land is not None else None
+        recorded = land.related_runs.get(role or PASS_ROLE) if land is not None else None
         if land is not None and recorded in passes:
             found[str(recorded)] = land.run_id
     return found
@@ -372,6 +379,10 @@ def _unknown_pass(
 def _remember(ctx: Context, report: _Pass, pass_run: str) -> None:
     """Record the pass on this run's record now, so a pass that stops later can be continued."""
     ctx.run.related_runs[PASS_ROLE] = pass_run
+    if report.summary.get(OWED_KEY) == pass_run:
+        # U1113. A QUIET PASS HAS NO INTAKE JOB TO BE KNOWN BY, so its run is
+        # recorded under a role of its own, which --pass-run accepts.
+        ctx.run.related_runs[OWED_ROLE] = pass_run
     gates.save(ctx.run)
     report.say(
         SYNC,
@@ -643,6 +654,18 @@ def _sync(report: _Pass, cfg: config.Config) -> str | None:
             return held
         if earlier:
             raise _Choose(sorted(earlier))
+        if run_id and _owed(run_id) and _staging_clear(report, cfg):
+            # U1113. A QUIET PASS STILL TAKES WHAT EARLIER PLAYLISTS OWE, listed,
+            # downloaded and landed under the sync all run, as a pass's own are.
+            report.summary["pass_run"] = run_id
+            report.summary[OWED_KEY] = run_id
+            report.check(
+                SYNC,
+                "info",
+                f"sync all queued nothing new under run {run_id}, and earlier playlists "
+                f"still owe tracks a download could bring, so the pass lists them under it",
+            )
+            return run_id
         report.check(SYNC, "info", f"sync all queued nothing new under run {run_id}")
         return None
     report.check(
@@ -651,6 +674,61 @@ def _sync(report: _Pass, cfg: config.Config) -> str | None:
         f"sync all queued {summary.get('queued', 0)} job(s) under run {run_id}",
     )
     return run_id
+
+
+def _owed(run_id: str) -> bool:
+    """Whether the listing of ``run_id`` would join anything earlier playlists owe (U1113)."""
+    from cratekit.intake import missing_cli  # noqa: PLC0415 - the listing's own reading
+
+    return missing_cli.due(run_id)
+
+
+def _staging_clear(report: _Pass, cfg: config.Config) -> bool:
+    """Whether a quiet pass may list what earlier playlists owe: the staging folder
+    holds nothing a landing would take (U1113).
+
+    A PASS WAITING AT ITS LANDING GATE KEEPS THE FOLDER, and a quiet pass beside
+    it would only refuse at its download, so it ends as it did before, saying
+    why; the pass after that landing lists them. An unreadable folder is said
+    the same way, never read as clear.
+    """
+    from cratekit.intake import landing  # noqa: PLC0415 - one module's reading
+
+    staging = cfg.paths.download_staging.expanduser().absolute()
+    try:
+        held = landing.listing(staging) if staging.exists() else ()
+    except OSError as exc:
+        held, why = (), f"could not be read ({exc.strerror or exc})"
+    else:
+        why = f"holds {len(held)} file(s) a landing would take" if held else ""
+    if not why:
+        return True
+    report.check(
+        SYNC,
+        "info",
+        f"earlier playlists still owe tracks a download could bring, and the staging "
+        f"folder {staging} {why}, so they alone start no pass; land what is staged "
+        f"first, and a pass after that landing lists them",
+    )
+    return False
+
+
+def _known_pass(store: jobs.JobStore, run_id: str, cfg: config.Config) -> bool:
+    """Whether ``run_id`` is a pass of this library: an intake job carries it, or,
+    for a pass that queued nothing new and listed what earlier playlists owe
+    (U1113), a download of this library carries its list or a land run
+    recorded it as such a pass."""
+    from cratekit.intake import beside  # noqa: PLC0415 - one module's reading
+
+    if _pass_jobs(store, run_id, cfg):
+        return True
+    name = beside.pass_name(run_id)
+    if any(
+        beside.pass_of(job) == name and job.library_id == cfg.library.volume_id
+        for job in jobs.list_jobs(store)
+    ):
+        return True
+    return run_id in _land_runs_of([run_id], OWED_ROLE)
 
 
 def _mirror_download(job: jobs.Job) -> bool:
@@ -726,6 +804,15 @@ def _intake(report: _Pass, run_id: str, cfg: config.Config) -> bool:
     """
     with jobs.open_store() as store:
         found = _pass_jobs(store, run_id, cfg)
+    if not found:
+        # U1113. A QUIET PASS HAS NO JOB OF ITS OWN, only what earlier playlists owe.
+        report.check(
+            INTAKE,
+            "info",
+            f"run {run_id} queued no intake job of its own; it lists the tracks taken "
+            f"playlists of earlier passes still owe",
+        )
+        return False
     cancelled = [job.job_id for job in found if job.state is jobs.JobState.CANCELLED]
     live = [job for job in found if job.state is not jobs.JobState.CANCELLED]
     if cancelled:

@@ -1328,6 +1328,12 @@ crate intake missing --list PATH      # a text list, searched on the provider
   asked again, still lacks it, counted as `leftovers` and `leftovers_listed`. A
   question answered keep or still open is never listed, and a leftovers log
   that cannot be read refuses the listing.
+- With `--run`, every track a taken playlist of an earlier landed pass did not
+  find, unmarked since because the library lacks it, is listed the same way
+  (U1113), counted as `held_back` and `held_back_listed`; a job whose reports
+  cannot be read is named on a failing `held-back-unread` row. A run that
+  queued no intake job of its own is listed when anything is owed, and
+  refused as before when nothing is.
 
 For bootlegs, white labels and promos the provider lacks:
 
@@ -1755,6 +1761,7 @@ analyze adopt` after the visit. Neither is a warning.
 crate sync mark --pass PASS                     # database native
 crate sync mark --xml /path/to/PASS_inboxed.xml # xml bridge
 crate sync mark --pass PASS --playlist ID       # only these playlists
+crate sync mark --job JOB_ID                    # a playlist an intake run took alone
 crate sync unmark --pass PASS
 crate sync leftovers                            # the tracks marked playlists left behind
 crate sync taken                                # record what is already taken
@@ -1781,10 +1788,10 @@ track, the reason in a word and a sentence, and a question's review item.
 `crate sync leftovers` lists it by playlist with counts (`--output json` for
 the record); it opens no database and asks no gate. A question answered keep
 since is not listed, and one answered for the other version is listed saying
-so, and is downloaded by the next pass that queues new music (a pass with nothing
-new stops before its listing): its `intake missing --run` listing joins
-every such entry to the pass's own missing tracks, asked of the library again,
-so the pass's download and landing bring it in (R-2577). An entry
+so, and is downloaded by the next pass, even one with nothing new: its
+`intake missing --run` listing joins every such entry to the pass's own
+missing tracks, asked of the library again, so the pass's download and
+landing bring it in (R-2577). An entry
 leaves when a later mark that takes a playlist finds its track in the library
 (a question answered keep included, or the other version landed), or when
 `sync unmark` lets its playlist go. A log that cannot be read
@@ -1795,6 +1802,33 @@ the title is still exactly what the mark wrote. Unmarking does not make the
 next `sync all` offer the playlist again, and a playlist `sync taken` found
 prefixed is no pass's, so no unmark lets it go. `crate organize --only marks` marks
 every landed pass.
+
+**A playlist held back is owed by the next pass** (U1113). A playlist a
+landed pass took and could not mark, since a track it did not find is still
+not in the library, waits at the account root unmarked, and every later
+pass's listing joins what it owes beside the leftovers: each track its job
+did not find, asked of the library again, an offered one only once answered,
+and none a download refused for good. The listing says how many under
+`held-back`. A pass whose `sync all` queued nothing new still lists, downloads
+and lands them under that run, so a quiet night takes them, and `crate sync
+land --pass-run` continues such a pass by its run. While the staging folder
+holds any file a landing would take, what is owed alone starts no pass, which
+ends as it did before saying why; a pass after that landing lists them. Once they land,
+`organize --only marks` finds the playlist whole and marks it. A track the
+joined download refuses for good settles it as the pass's own refusal does,
+read off that list's manifest, which names the playlist it was listed for.
+A pass not yet landed keeps its own tracks; nothing is listed twice.
+
+**A playlist an intake run took outside any pass** (`crate intake playlist`
+by hand) is marked by its job: `crate sync mark --job JOB_ID`, behind the
+same gate, once every track the job asked for is settled. Nothing lands for
+it, so the job is the proof. It is taken under `intake-JOB_ID`, so `organize
+--only file` files it into its year folder and `crate sync unmark --pass
+intake-JOB_ID` lets it go. A track the download of the job's own list
+(`crate intake missing --job`) refused for good settles as a pass's does. A
+job a sync pass queued is refused, naming its pass, and so is one `sync pair`
+or the account mirror queued, which asked for part of its playlist only; a
+playlist with a track still outstanding is refused by name.
 
 **Retiring the prefix.** `sync taken` records every playlist the account
 already carries with the `DOWNLOADED ` prefix, and every mark Cratekit made,

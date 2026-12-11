@@ -1,0 +1,68 @@
+name = "u1113-b"
+pass_kind = "full"
+
+# The six rows u1113 measured zero, measured again after the tests that drive them.
+
+[[rows]]
+id = "H01_besides"
+description = "held_back: join the run's own playlists too, so its own rows are counted twice"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''            or run == besides
+'''
+new = '''            or False
+'''
+
+[[rows]]
+id = "H03_succeeded"
+description = "held_back: a playlist whose latest job did not succeed is held back"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''            or job.state is not jobs.JobState.SUCCEEDED
+        ):
+            continue
+        by_pass'''
+new = '''            or False
+        ):
+            continue
+        by_pass'''
+
+[[rows]]
+id = "H06_latest"
+description = "held_back: the oldest job of a playlist speaks instead of its latest"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''        if identity and identity not in latest:'''
+new = '''        if identity:'''
+
+[[rows]]
+id = "H07_native"
+description = "_landed_passes: a pass landed natively, with no intake file, is never held back"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''    if set(wanted) - landed:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "H17_playlist_with_job"
+description = "sync_mark: --playlist beside --job is ignored, not refused"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''    if job_id is not None:
+        if named:'''
+new = '''    if job_id is not None:
+        if False:'''
+
+[[rows]]
+id = "H18_proof"
+description = "require_proof: a job proof naming no job or no playlist proves the mark"
+file = "src/cratekit/sync/marks.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''        if not local_output.job_id or not local_output.playlist_id:'''
+new = '''        if False:'''

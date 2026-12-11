@@ -1,0 +1,253 @@
+name = "u1113"
+pass_kind = "full"
+
+[[rows]]
+id = "H01_besides"
+description = "held_back: join the run's own playlists too, so its own rows are counted twice"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''            or run == besides
+'''
+new = '''            or False
+'''
+
+[[rows]]
+id = "H02_taken"
+description = "held_back: a taken playlist is held back, so a marked playlist's tracks are downloaded"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''            or identity in taken
+'''
+new = '''            or False
+'''
+
+[[rows]]
+id = "H03_succeeded"
+description = "held_back: a playlist whose latest job did not succeed is held back"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''            or job.state is not jobs.JobState.SUCCEEDED
+        ):
+            continue
+        by_pass'''
+new = '''            or False
+        ):
+            continue
+        by_pass'''
+
+[[rows]]
+id = "H04_landed"
+description = "held_back: an unlanded pass's playlists are held back, so a pass in flight loses its tracks to another"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''    for name in sorted(by_pass.keys() & landed):'''
+new = '''    for name in sorted(by_pass.keys()):'''
+
+[[rows]]
+id = "H05_refused"
+description = "held_back: a track a download refused for good is asked for again"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''                and str(intake_cli.thawed(report["track"]).ref or "") not in refused
+'''
+new = '''                and True
+'''
+
+[[rows]]
+id = "H06_latest"
+description = "held_back: the oldest job of a playlist speaks instead of its latest"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''        if identity and identity not in latest:'''
+new = '''        if identity:'''
+
+[[rows]]
+id = "H07_native"
+description = "_landed_passes: a pass landed natively, with no intake file, is never held back"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''    if set(wanted) - landed:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "H08_no_identities"
+description = "_joined_for: every row of another list speaks, whatever playlist it was listed for"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''        if identities.intersection(row.provenance.source_refs or (row.provenance.source_ref,))'''
+new = '''        if True'''
+
+[[rows]]
+id = "H09_first_ref"
+description = "_joined_for: a row listed for one playlist alone, whose manifest writes no source_refs, speaks for none"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''row.provenance.source_refs or (row.provenance.source_ref,)'''
+new = '''row.provenance.source_refs or ()'''
+
+[[rows]]
+id = "H10_other_lists"
+description = "_refusals: every download speaks for every track, whatever list it was"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''        joined = None if found[1] == name else _joined_for(*found, identities)'''
+new = '''        joined = None'''
+
+[[rows]]
+id = "H11_joined_items"
+description = "_refusals: another list's download speaks for tracks it was not listed for"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''(joined is not None and item.item_id not in joined)'''
+new = '''(joined is not None and not joined)'''
+
+[[rows]]
+id = "H12_pair_job"
+description = "_lone_job: a job a verb queued (sync pair, the mirror) is marked as a lone run"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''    if queued_by and not run:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "H13_library"
+description = "_lone_job: a job of another library, or of another verb, is marked"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''    if job.handler_key != handler_key or job.library_id != cfg.library.volume_id:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "H14_pass_job"
+description = "_lone_job: a job a sync pass queued is marked by job"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''    if run:
+        # A PASS'S JOB'''
+new = '''    if False:
+        # A PASS'S JOB'''
+
+[[rows]]
+id = "H15_unfinished"
+description = "plan_job: a playlist with a track outstanding is planned as a skip, not refused by name"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''    _refuse_unfinished((identity,), decided, name, what=f"intake job {job.job_id}")'''
+new = '''    _refuse_unfinished((), decided, name, what=f"intake job {job.job_id}")'''
+
+[[rows]]
+id = "H16_apply_recheck"
+description = "apply_pass: a job no longer succeeded since the plan is marked all the same"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''        if job.state is not jobs.JobState.SUCCEEDED:
+            raise _blocked(
+                f"intake job'''
+new = '''        if False:
+            raise _blocked(
+                f"intake job'''
+
+[[rows]]
+id = "H17_playlist_with_job"
+description = "sync_mark: --playlist beside --job is ignored, not refused"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''    if job_id is not None:
+        if named:'''
+new = '''    if job_id is not None:
+        if False:'''
+
+[[rows]]
+id = "H18_proof"
+description = "require_proof: a job proof naming no job or no playlist proves the mark"
+file = "src/cratekit/sync/marks.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_mark.py", "tests/test_sync_leftovers.py", "tests/test_sync_unmark.py"]
+old = '''        if not local_output.job_id or not local_output.playlist_id:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "H19_open_question"
+description = "_held_back: a held row still an open question is asked again, which offers it again"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_intake_missing.py", "tests/test_sync_leftovers.py"]
+old = '''        for origin, report in pairs
+        if report["state"] == "missing" or next(answered)'''
+new = '''        for origin, report in pairs
+        if True'''
+
+[[rows]]
+id = "H20_counted"
+description = "_listed: a held back row's count is added to the leftovers' count"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_intake_missing.py", "tests/test_sync_leftovers.py"]
+old = '''            if n >= first_held:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "H21_quiet_listing"
+description = "_run_jobs_or_refuse: a run with no job of its own is refused though something is owed"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_intake_missing.py", "tests/test_sync_leftovers.py"]
+old = '''    if not found and owed():'''
+new = '''    if False:'''
+
+[[rows]]
+id = "H22_join"
+description = "_missing_for_run: the held back rows are never joined"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_intake_missing.py", "tests/test_sync_leftovers.py"]
+old = '''        held=held,
+'''
+new = '''        held=None,
+'''
+
+[[rows]]
+id = "H23_quiet_pass"
+description = "_sync: a pass that queued nothing new stops before its listing, as before"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_land.py", "tests/test_sync_land_staged.py", "tests/test_sync_night.py"]
+old = '''        if run_id and _owed(run_id) and _staging_clear(report, cfg):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "H24_staging"
+description = "_staging_clear: a quiet pass goes on beside a staged pass and refuses at its download"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_land.py", "tests/test_sync_land_staged.py", "tests/test_sync_night.py"]
+old = '''    if not why:
+        return True'''
+new = '''    if True:
+        return True'''
+
+[[rows]]
+id = "H25_owed_role"
+description = "_known_pass: a quiet pass recorded on its land run is refused by --pass-run"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_held_back.py", "tests/test_sync_land.py", "tests/test_sync_land_staged.py", "tests/test_sync_night.py"]
+old = '''    return run_id in _land_runs_of([run_id], OWED_ROLE)'''
+new = '''    return False'''

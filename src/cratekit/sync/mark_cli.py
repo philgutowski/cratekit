@@ -48,19 +48,32 @@ naming ``--xml``.
 EVERY MARK IS A TAKEN ENTRY UNDER THE PASS (U242), stamped with the time
 ``organize --only file`` reads a year from; ``sync unmark`` lets it go.
 
+A PLAYLIST HELD BACK IS OWED BY THE NEXT PASS (U1113). :func:`held_back` names
+every playlist an earlier pass took and could not mark, with the tracks its
+job did not find, for ``intake missing --run`` to list beside the pass's own;
+once they land, this pass's next mark finds the playlist whole. A download
+of a later pass speaks for a track here only when its list's manifest names
+one of this pass's playlists for it, so a refusal for good there settles it.
+
+``--job`` MARKS A PLAYLIST AN INTAKE RUN TOOK OUTSIDE ANY PASS (U1113), by the
+job, once every track it asked for is settled: there is nothing to land, so
+the job read whole is the proof (:class:`cratekit.sync.marks.JobSettled`). It
+is taken under ``intake-<job>``, so ``organize --only file`` files it and
+``sync unmark --pass intake-<job>`` lets it go. A job of a pass is refused.
+
 Layer: modules. The builder's parameters are unannotated so this file does not
 import the CLI registry (KTD23).
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from cratekit.acquire import cli as acquire_cli
-from cratekit.acquire import match, match_cli
+from cratekit.acquire import listdoc, match, match_cli
 from cratekit.cli.output import Envelope, digest_of, timestamp
 from cratekit.core import config, jobs, locations, review
 from cratekit.core.cause import CratekitError, Outcome, Scope, refuse
@@ -138,6 +151,15 @@ def build_mark(parser, entry) -> None:
         help=(
             "the sync pass to mark, by the name it was landed with, on a database "
             "native intake tree, which writes no intake file"
+        ),
+    )
+    proof.add_argument(
+        "--job",
+        dest="job",
+        metavar="JOB_ID",
+        help=(
+            "the playlist one crate intake playlist job took outside any sync pass, "
+            "marked once every track it asked for is in the library"
         ),
     )
     parser.add_argument(
@@ -347,7 +369,9 @@ def _decided(store, sweep: playlists.Sweep, found: list[jobs.Job]) -> list[_Play
     listed = sweep.names()
     latest: dict[str, jobs.Job] = {}
     for job in found:
-        identity = playlists.playlist_of(job)
+        # AS THE CURSOR RECORDS IT (U1113), so a job queued by hand under a
+        # link names the playlist the account lists; a pass's own is verbatim.
+        identity = playlists.recorded_as(job)
         if identity:
             latest[identity] = job
     decided: list[_Playlist] = []
@@ -380,26 +404,166 @@ def _decided(store, sweep: playlists.Sweep, found: list[jobs.Job]) -> list[_Play
     return decided
 
 
-def _refusals(store, cfg: config.Config, name: str) -> dict[str, Any]:
+def _download_list(job: jobs.Job) -> tuple[Path, str] | None:
+    """A download job's list and the name it was written under, or None.
+
+    A pass's is ``<run>_synced`` (:func:`cratekit.intake.beside.pass_of`), and
+    one job's ``intake-<job>``, as ``intake missing`` names them (U1113).
+    """
+    if job.handler_key != beside.DOWNLOAD_KEY:
+        return None
+    listed = Path(str((job.payload or {}).get(acquire_cli.LIST) or ""))
+    name = listed.name.removesuffix(listdoc.LIST_SUFFIX)
+    return None if name == listed.name or not name else (listed, name)
+
+
+def _joined_for(listed: Path, name: str, identities: frozenset[str]) -> frozenset[str]:
+    """The tracks a download's list joined for one of ``identities`` (U1113).
+
+    READ OFF THE LIST'S MANIFEST, whose provenance names every playlist a row
+    was listed for, so a later pass's download of a track a held playlist owed
+    speaks for that playlist. A manifest that cannot be read names none, and
+    the track still holds, as it did before the join.
+    """
+    if not identities:
+        return frozenset()
+    try:
+        rows = listdoc.read_manifest(listed.with_name(f"{name}{listdoc.MANIFEST_SUFFIX}"))
+    except listdoc.ListDocRefused:
+        return frozenset()
+    # EVERY PLAYLIST THAT ASKED, the first alone when it was the only one.
+    return frozenset(
+        row.ref
+        for row in rows
+        if identities.intersection(row.provenance.source_refs or (row.provenance.source_ref,))
+    )
+
+
+def _refusals(
+    store, cfg: config.Config, name: str, identities: frozenset[str] = frozenset()
+) -> dict[str, Any]:
     """Each track the pass's own downloads refused for good, by its id: its cause.
 
     THE NEWEST DOWNLOAD SPEAKS FOR A TRACK (``list_jobs`` is newest first), so
     a later one that took it, or failed it in a way waiting mends, outranks an
     older refusal. A cancelled download said nothing about its tracks.
+
+    ANOTHER LIST'S DOWNLOAD SPEAKS ONLY FOR WHAT IT WAS LISTED FOR (U1113): a
+    track its list joined for one of ``identities``, the playlists being
+    settled, since a held playlist's track is downloaded by a later pass.
+    ``name`` is the pass's list name, or ``intake-<job>`` for one job's.
     """
     said: dict[str, Any] = {}
     for job in jobs.list_jobs(store):
+        found = _download_list(job)
         if (
-            beside.pass_of(job) != name
+            found is None
             or job.library_id != cfg.library.volume_id
             or job.state is jobs.JobState.CANCELLED
         ):
             continue
+        joined = None if found[1] == name else _joined_for(*found, identities)
+        if joined is not None and not joined:
+            continue
         for item in jobs.items(store, job.job_id):
-            if item.item_id in said:
+            if item.item_id in said or (joined is not None and item.item_id not in joined):
                 continue
             said[item.item_id] = item.cause if acquire_cli.settled_for_good(item) else None
     return {track: cause for track, cause in said.items() if cause is not None}
+
+
+@dataclass(frozen=True)
+class Owed:
+    """One taken playlist an earlier pass could not mark, and what it still owes (U1113)."""
+
+    identity: str
+    job: jobs.Job
+    #: The pass that took it, as its list and landing are named.
+    pass_name: str
+    #: The job's reports of the tracks it did not find, missing or offered,
+    #: less every track a download refused for good.
+    reports: tuple[dict[str, Any], ...]
+
+
+@dataclass(frozen=True)
+class HeldBack:
+    """What every taken, unmarked playlist of an earlier pass still owes (U1113)."""
+
+    owed: tuple[Owed, ...] = ()
+    #: The jobs whose reports could not be read, and why, so none reads as owing nothing.
+    unread: tuple[tuple[jobs.Job, str], ...] = ()
+
+
+def held_back(store, cfg: config.Config, *, besides: str = "") -> HeldBack:
+    """Every playlist an earlier sync pass took and no mark holds as taken, with the
+    tracks its job did not find that no download refused for good (U1113).
+
+    THE MARK'S OWN READING, cheap half: the latest job of each playlist this
+    source queued for this library, succeeded, of a pass other than
+    ``besides`` that LANDED, by its intake file or its native landing, so a
+    pass still on its way to its own landing keeps its tracks, and not in the
+    record's taken ledger. The library is NOT
+    walked here: a caller asks each track again before listing it, as the
+    mark does before it settles one. A refusal is read as the mark reads it,
+    the pass's own downloads and any other pass's that listed the track for
+    the playlist, so a track no download can settle is never asked for again.
+    A record that cannot be read refuses, never read as nothing taken.
+    """
+    spec = next(one for one in sources.SPECS if one.source_id == playlists.SOURCE_ID)
+    taken = playlists.taken_ids(cfg)
+    latest: dict[str, jobs.Job] = {}
+    # ``source_jobs`` is newest first, so the first job of a playlist is its latest.
+    for job in playlists.source_jobs(store, cfg, handler_key=str(spec.handler_key)):
+        identity = playlists.recorded_as(job)
+        if identity and identity not in latest:
+            latest[identity] = job
+    by_pass: dict[str, list[tuple[str, jobs.Job]]] = {}
+    for identity, job in latest.items():
+        run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
+        if (
+            not run
+            or run == besides
+            or identity in taken
+            or job.state is not jobs.JobState.SUCCEEDED
+        ):
+            continue
+        by_pass.setdefault(missing_cli.synced_name(run), []).append((identity, job))
+    landed = _landed_passes(cfg, by_pass)
+    owed: list[Owed] = []
+    unread: list[tuple[jobs.Job, str]] = []
+    for name in sorted(by_pass.keys() & landed):
+        held = sorted(by_pass[name], key=lambda one: (one[1].created, one[1].job_id))
+        refused = _refusals(store, cfg, name, frozenset(identity for identity, _job in held))
+        for identity, job in held:
+            try:
+                reports = missing_cli.job_reports(store, job)
+            except CratekitError as exc:
+                unread.append((job, exc.cause.message))
+                continue
+            rows = tuple(
+                report
+                for report in reports
+                if report["state"] in _NOT_FOUND
+                and str(intake_cli.thawed(report["track"]).ref or "") not in refused
+            )
+            if rows:
+                owed.append(Owed(identity, job, name, rows))
+    return HeldBack(tuple(owed), tuple(unread))
+
+
+def _landed_passes(cfg: config.Config, wanted: Collection[str]) -> frozenset[str]:
+    """Which of ``wanted`` landed: an intake file, or a native landing (U1113).
+
+    The passes ``organize --only marks`` plans, by its own reading. The native
+    landings are read only when a pass has no intake file, and a root that
+    cannot be reached refuses there, never read as nothing landed.
+    """
+    from cratekit.organize import account  # noqa: PLC0415 - organize's one rule for a pass's file
+
+    landed = set(account.intake_by_pass(cfg)) & set(wanted)
+    if set(wanted) - landed:
+        landed.update(native_passes(cfg))
+    return frozenset(landed)
 
 
 def _sentence(text: str) -> str:
@@ -566,15 +730,23 @@ def _item(entry: _Playlist) -> dict[str, Any]:
 def _payload(
     decided: list[_Playlist],
     *,
-    proof: Path | marks.NativeLanding,
+    proof: Path | marks.NativeLanding | marks.JobSettled,
     seen,
     named: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     items = [_item(entry) for entry in decided]
     planned = sorted((item["id"], item["name"]) for item in items if item["action"] == MARK)
-    if isinstance(proof, marks.NativeLanding):
-        # NO FILE TO FINGERPRINT, so the pass, tree and marks are the identity.
+    if isinstance(proof, marks.JobSettled):
+        # NOTHING LANDED, so the job, its playlist and the marks are the identity.
         identity: dict[str, Any] = {
+            "kind": "sync-mark",
+            "job": proof.job_id,
+            "playlist": proof.playlist_id,
+            "marks": planned,
+        }
+    elif isinstance(proof, marks.NativeLanding):
+        # NO FILE TO FINGERPRINT, so the pass, tree and marks are the identity.
+        identity = {
             "kind": "sync-mark",
             "pass": proof.pass_name,
             "tree": proof.tree_id,
@@ -621,15 +793,19 @@ def _payload(
 def _shown(
     payload: dict[str, Any],
     *,
-    proof: Path | marks.NativeLanding,
+    proof: Path | marks.NativeLanding | marks.JobSettled,
     named: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """What the gate screen puts in front of the person, one line per fact."""
-    said = (
-        {"pass": f"{proof.pass_name}, landed on the database native {proof.tree_id!r} tree"}
-        if isinstance(proof, marks.NativeLanding)
-        else {"intake file": str(proof)}
-    )
+    if isinstance(proof, marks.JobSettled):
+        said = {
+            "intake job": f"{proof.job_id}, which took playlist {proof.playlist_id} outside "
+            f"any sync pass, every track it asked for settled with nothing to land"
+        }
+    elif isinstance(proof, marks.NativeLanding):
+        said = {"pass": f"{proof.pass_name}, landed on the database native {proof.tree_id!r} tree"}
+    else:
+        said = {"intake file": str(proof)}
     shown: dict[str, Any] = {
         **said,
         "recorded as taken": [
@@ -735,9 +911,13 @@ class PassPlan:
     named: tuple[str, ...] = ()
     #: The track ids whose leftovers entries the library now settles (U1088).
     gone: frozenset[str] = frozenset()
+    #: The job proof of a playlist one intake job took outside any pass (U1113).
+    job: marks.JobSettled | None = None
 
     @property
-    def proof(self) -> Path | marks.NativeLanding:
+    def proof(self) -> Path | marks.NativeLanding | marks.JobSettled:
+        if self.job is not None:
+            return self.job
         return self.native if self.native is not None else self.xml
 
     @property
@@ -810,21 +990,39 @@ def plan_pass(
     # THE LEFTOVERS LOG BEFORE THE ACCOUNT IS LISTED (U1088): one that cannot
     # be read refuses, since the mark could not name what it leaves behind.
     logged = tuple(leftovers.LeftoversLog(cfg).read().values())
-    if listing is None:
-        catalogue_found, sweep = listed(cfg)
-    else:
-        catalogue_found, sweep = listing()
+    catalogue_found, sweep = listed(cfg) if listing is None else listing()
     with jobs.open_store() as store:
         decided = _decided(store, sweep, found)
-        refusals = _refusals(store, cfg, name)
+        refusals = _refusals(
+            store, cfg, name, frozenset(entry.identity for entry in decided)
+        )
     if named:
         # BEFORE THE LIBRARY IS WALKED, so naming one playlist settles that one.
         decided = [entry for entry in decided if entry.identity in named]
     gone = _settle(decided, located, cfg, name=name, refusals=refusals, logged=logged)
     _refuse_unfinished(named, decided, name)
 
-    # THE RECORD BEFORE THE GATE (R-838), so an unusable one refuses now. A
-    # playlist since put back or let go is planned again, and the screen says so.
+    payload = _payload(decided, proof=proof, seen=seen, named=named)
+    _say_put_back(cfg, name, payload)
+    return PassPlan(
+        xml=xml,
+        name=name,
+        payload=payload,
+        decided=decided,
+        sweep=sweep,
+        catalogue_found=catalogue_found,
+        native=native,
+        named=named,
+        gone=gone,
+    )
+
+
+def _say_put_back(cfg: config.Config, name: str, payload: dict[str, Any]) -> None:
+    """Say on each planned item a playlist ``name`` took and since put back or let go.
+
+    THE RECORD BEFORE THE GATE (R-838), so an unusable one refuses now. A
+    playlist since put back or let go is planned again, and the screen says so.
+    """
     record = mark_record.MarkRecord(cfg)
     put_back = {
         entry.playlist_id: entry.unmarked
@@ -838,20 +1036,108 @@ def plan_pass(
             if entry.by == name and entry.released
         }
     )
-    payload = _payload(decided, proof=proof, seen=seen, named=named)
     for item in payload["items"]:
         if item["action"] == MARK and item["id"] in put_back:
             item["put_back"] = put_back[item["id"]]
+
+
+#: What a playlist one intake job took outside any pass is recorded as taken
+#: by, ``intake-<job>``, the name ``intake missing --job`` lists it under, so
+#: ``sync unmark --pass`` lets it go by that name (U1113).
+JOB_PREFIX = "intake-"
+
+
+def _blocked_job(message: str, *steps: str, **detail: Any) -> CratekitError:
+    return _blocked(message + "; nothing was marked", *steps, **detail)
+
+
+def _lone_job(store, cfg: config.Config, job_id: str, handler_key: str) -> jobs.Job:
+    """The playlist intake job ``--job`` names, taken outside any pass, or the refusal."""
+    try:
+        job = jobs.get(store, job_id)
+    except CratekitError as exc:
+        raise _blocked_job(
+            f"no job {job_id!r} is in the queue, so there is no playlist to mark by it",
+            "name the job crate intake playlist printed, as crate job list shows it",
+            job_id=job_id,
+        ) from exc
+    if job.handler_key != handler_key or job.library_id != cfg.library.volume_id:
+        raise _blocked_job(
+            f"job {job_id} is not a playlist intake job of this library, so it took "
+            f"no account playlist this verb could mark",
+            "name the job crate intake playlist printed on this library",
+            job_id=job_id,
+        )
+    if not playlists.recorded_as(job):
+        # THE HEARTS FIRST, so their refusal says why whoever queued them.
+        raise _blocked_job(
+            f"job {job_id} took no account playlist (the hearts are not one), so there "
+            f"is nothing to record as taken",
+            "name the job of an account playlist",
+            job_id=job_id,
+        )
+    run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
+    queued_by = str((job.payload or {}).get("source_id") or "")
+    if queued_by and not run:
+        # QUEUED BY A VERB, NOT BY HAND: ``sync pair`` and the account mirror
+        # queue a playlist's lacking tracks alone, so the job is not the
+        # playlist whole and its playlist is that verb's to keep.
+        raise _blocked_job(
+            f"job {job_id} was queued by {queued_by}, not by crate intake playlist, so "
+            f"it asked for part of its playlist only and is no proof the playlist is whole",
+            "name the job crate intake playlist printed when it was run by hand",
+            job_id=job_id,
+            source_id=queued_by,
+        )
+    if run:
+        # A PASS'S JOB IS ITS PASS'S TO MARK, by the landing that proves it.
+        pass_name = missing_cli.synced_name(run)
+        raise _blocked_job(
+            f"job {job_id} was queued by the sync pass {pass_name}, so it is marked "
+            f"with that pass once it landed",
+            "mark every landed pass with: crate organize --only marks",
+            f"or this pass alone with crate sync mark --xml, its {pass_name}"
+            f"{land_cli.INTAKE_SUFFIX}, or --pass {pass_name} on a database native tree",
+            job_id=job_id,
+            pass_name=pass_name,
+        )
+    return job
+
+
+def plan_job(cfg: config.Config, job_id: str, *, listing=None) -> PassPlan:
+    """Plan the mark of the one playlist an intake job took outside any pass (U1113).
+
+    The mark a pass earns, for one job: the account listed, the playlist's
+    unfound tracks resolved against the library now, settled as a pass's are
+    (a refusal for good by the download of the job's own list,
+    ``intake-<job>``, or of a list that named the playlist for the track, or
+    a question still open, settles without the track), and every track still
+    owed refused by name. NOTHING LANDS, so the proof is the job read whole.
+    """
+    spec = next(one for one in sources.SPECS if one.source_id == playlists.SOURCE_ID)
+    with jobs.open_store() as store:
+        job = _lone_job(store, cfg, job_id, str(spec.handler_key))
+    identity = playlists.recorded_as(job)
+    name = f"{JOB_PREFIX}{job.job_id}"
+    proof = marks.JobSettled(job_id=job.job_id, playlist_id=identity)
+    logged = tuple(leftovers.LeftoversLog(cfg).read().values())
+    catalogue_found, sweep = listed(cfg) if listing is None else listing()
+    with jobs.open_store() as store:
+        decided = _decided(store, sweep, [job])
+        refusals = _refusals(store, cfg, name, frozenset({identity}))
+    gone = _settle(decided, frozenset(), cfg, name=name, refusals=refusals, logged=logged)
+    _refuse_unfinished((identity,), decided, name, what=f"intake job {job.job_id}")
+    payload = _payload(decided, proof=proof, seen=None)
+    _say_put_back(cfg, name, payload)
     return PassPlan(
-        xml=xml,
+        xml=None,
         name=name,
         payload=payload,
         decided=decided,
         sweep=sweep,
         catalogue_found=catalogue_found,
-        native=native,
-        named=named,
         gone=gone,
+        job=proof,
     )
 
 
@@ -873,14 +1159,16 @@ def _refuse_strangers(named: tuple[str, ...], found: list[jobs.Job], name: str) 
         )
 
 
-def _refuse_unfinished(named: tuple[str, ...], decided: list[_Playlist], name: str) -> None:
+def _refuse_unfinished(
+    named: tuple[str, ...], decided: list[_Playlist], name: str, *, what: str = ""
+) -> None:
     """Refuse a named playlist the pass did not complete, naming it and why."""
     if not named:
         return
     unfinished = [entry for entry in decided if entry.reason in UNFINISHED]
     if unfinished:
         raise _blocked(
-            f"pass {name} did not complete "
+            f"{what or f'pass {name}'} did not complete "
             + "; ".join(f"{entry.name or entry.identity} ({entry.why})" for entry in unfinished)
             + ", so it is not marked; nothing was marked",
             "finish the playlist first, the remedy its reason names, then mark it again",
@@ -922,6 +1210,17 @@ def apply_pass(cfg: config.Config, planned: PassPlan) -> tuple[dict[str, Any], l
                 f"plan was shown, so the answer does not cover them and nothing was marked",
                 "run crate sync mark again and answer the new plan",
                 pass_name=planned.name,
+            )
+    if planned.job is not None:
+        # THE JOB AGAIN, before the first mark, in case it was retried since.
+        with jobs.open_store() as store:
+            job = jobs.get(store, planned.job.job_id)
+        if job.state is not jobs.JobState.SUCCEEDED:
+            raise _blocked(
+                f"intake job {job.job_id} is {job.state} since the plan was shown, so the "
+                f"answer does not cover it and nothing was marked",
+                f"run crate sync mark --job {job.job_id} again once it has succeeded",
+                job_id=job.job_id,
             )
     record = mark_record.MarkRecord(cfg)
     # THE RECORD IS LOCKABLE BEFORE THE FIRST MARK, so one that cannot be
@@ -1002,12 +1301,19 @@ def apply_pass(cfg: config.Config, planned: PassPlan) -> tuple[dict[str, Any], l
 def sync_mark(ctx) -> Envelope:
     cfg = sync_cli._load()
     xml = Path(ctx.args.xml) if ctx.args.xml is not None else None
-    planned = plan_pass(
-        cfg,
-        xml,
-        pass_name=ctx.args.pass_name,
-        playlists_named=list(getattr(ctx.args, "playlist", None) or ()),
-    )
+    named = list(getattr(ctx.args, "playlist", None) or ())
+    job_id = getattr(ctx.args, "job", None)
+    if job_id is not None:
+        if named:
+            # A JOB TOOK ONE PLAYLIST, so narrowing it means nothing and is refused.
+            raise _blocked(
+                "--playlist narrows a pass, and a job took one playlist; nothing was marked",
+                "drop --playlist",
+                job_id=str(job_id),
+            )
+        planned = plan_job(cfg, str(job_id))
+    else:
+        planned = plan_pass(cfg, xml, pass_name=ctx.args.pass_name, playlists_named=named)
     option = ctx.gate.require(
         ctx.entry.gates[0], digest=planned.payload["digest"], context=shown(planned)
     )
@@ -1031,6 +1337,6 @@ def sync_mark(ctx) -> Envelope:
 
 
 __all__ = [
-    "PassPlan", "apply_pass", "build_mark", "listed", "native_passes", "plan_pass", "shown",
-    "sync_mark"
+    "JOB_PREFIX", "HeldBack", "Owed", "PassPlan", "apply_pass", "build_mark", "held_back",
+    "listed", "native_passes", "plan_job", "plan_pass", "shown", "sync_mark"
 ]

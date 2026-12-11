@@ -3,6 +3,8 @@
 A playlist is marked (a taken entry in Cratekit's own record, U242) only after
 the importable file is on disk and a recheck shows the remote side unchanged.
 Marking first lets a crash leave a playlist taken with nothing to import.
+A playlist one intake job took outside any pass has nothing to import, every
+track already held, so its proof is the job read whole (U1113).
 """
 
 from __future__ import annotations
@@ -86,8 +88,34 @@ class NativeLanding:
     landings: tuple[str, ...] = ()
 
 
-def require_proof(local_output: Path | NativeLanding) -> os.stat_result | None:
-    """The importable file's stat, the native proof as given, or the refusal."""
+@dataclass(frozen=True, slots=True)
+class JobSettled:
+    """The proof a playlist one intake job took outside any pass is whole (U1113).
+
+    Nothing lands for it, since every track it asked for is already settled, so
+    the caller read the job succeeded on this library and resolved every
+    unfound track against the library before planning the mark.
+    ``sync mark --job`` is the one maker.
+    """
+
+    job_id: str
+    playlist_id: str
+
+
+def require_proof(local_output: Path | NativeLanding | JobSettled) -> os.stat_result | None:
+    """The importable file's stat, the native or job proof as given, or the refusal."""
+    if isinstance(local_output, JobSettled):
+        if not local_output.job_id or not local_output.playlist_id:
+            raise refuse(
+                "sync-marks-blocked",
+                "a remote mark was requested by an intake job naming no job or no "
+                "playlist, so nothing proves the playlist is whole",
+                steps=("name the job with crate sync mark --job",),
+                scope=Scope.SOURCE,
+                origin=("sync.marks",),
+                detail={"job_id": local_output.job_id, "playlist": local_output.playlist_id},
+            )
+        return None
     if isinstance(local_output, NativeLanding):
         if not local_output.tree_id or not local_output.pass_name or not local_output.landings:
             raise refuse(
@@ -116,7 +144,7 @@ def require_proof(local_output: Path | NativeLanding) -> os.stat_result | None:
 def apply_deferred(
     pending: Sequence[PendingMark],
     *,
-    local_output: Path | NativeLanding,
+    local_output: Path | NativeLanding | JobSettled,
     recheck: Callable[[PendingMark], bool],
     apply: Callable[[PendingMark], None],
 ) -> tuple[str, ...]:

@@ -38,6 +38,16 @@ never swept again and no other pass would list it. Its provenance is the
 playlist it was left behind by. A question answered keep or still open is not
 joined, and a log that cannot be read refuses the listing, never read as empty.
 
+A RUN ALSO LISTS WHAT A HELD PLAYLIST STILL OWES (U1113): every track a taken
+playlist of an earlier pass did not find, unmarked since because the library
+still lacks it, read as :func:`cratekit.sync.mark_cli.held_back` reads it, is
+joined after the log's, asked again and listed like them, so its download
+and landing bring the track in and that pass's next mark finds the playlist
+whole. An offered row is joined only once answered, a track a download
+refused for good never, and a track several name is listed once. A run that
+queued no intake job of its own is listed when anything is owed, and refused
+as before when nothing is.
+
 ``--list PATH`` resolves a text list against the library first, names a row
 still missing by ISRC or by the one exact candidate a search holds, and offers
 the rest for review through :mod:`cratekit.intake.candidates`; nothing is ever
@@ -456,13 +466,15 @@ def _named_by_isrc(
 
 
 def _run_jobs_or_refuse(
-    store, run_id: str, *, skip_failed: bool
+    store, run_id: str, *, skip_failed: bool, owed: Callable[[], bool] = lambda: False
 ) -> tuple[list[jobs.Job], list[jobs.Job]]:
     """The run's finished intake jobs for THIS library, oldest first, and the skipped.
 
     THE LIBRARY AS WELL AS THE RUN, since the queue is installation scoped.
     Oldest first, the identifier breaking a tie, so a second run writes the
-    same bytes and is recognised rather than refused.
+    same bytes and is recognised rather than refused. A run that queued no
+    job of its own is listed only when ``owed`` says earlier playlists owe
+    something (U1113), so a quiet pass still takes them.
     """
     if not run_id.strip():
         # A BLANK RUN IS NOT A RUN: a job queued with an empty run would match.
@@ -476,6 +488,8 @@ def _run_jobs_or_refuse(
             and job.library_id == library_id),
         key=lambda job: (job.created, job.job_id),
     )
+    if not found and owed():
+        return [], []
     if not found:
         raise refuse(
             "job-unknown",
@@ -713,6 +727,11 @@ class _Tally:
     #: library, asked again, still lacks.
     leftovers: int = 0
     leftovers_listed: int = 0
+    #: The rows taken, unmarked playlists of earlier passes still owe, joined to
+    #: a run (U1113), how many the library still lacks, and the jobs unread.
+    held_back: int = 0
+    held_back_listed: int = 0
+    held_unread: tuple[tuple[jobs.Job, str], ...] = ()
     handed: list[tuple[listdoc.Row, match.Wanted, _Unnamed]] = field(default_factory=list)
     unwritable: list[tuple[listdoc.Row, _Unnamed]] = field(default_factory=list)
     staged: _Staged | None = None
@@ -723,7 +742,8 @@ class _Tally:
 def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, name: str,
             subject: dict[str, Any], checks: list[dict[str, Any]], after: str = "",
             left_out: tuple[jobs.Job, ...] = (),
-            joined: tuple[tuple[_From, Mapping[str, Any]], ...] = ()) -> Envelope:
+            joined: tuple[tuple[_From, Mapping[str, Any]], ...] = (),
+            held: _Held | None = None) -> Envelope:
     """Write one list from every missing report of ``found``, in order, and report it.
 
     ``subject`` names what was listed, a job or a run, on every refusal and at
@@ -731,7 +751,8 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
     after the shared ones. ``left_out`` are the jobs a run skipped. ``joined``
     are a run's tracks a marked playlist left behind, each answered for the
     other version since (R-2577): asked again after the jobs' own rows, and
-    counted apart from them.
+    counted apart from them. ``held`` are the rows taken, unmarked playlists of
+    earlier passes still owe (U1113), asked again after those, counted apart.
     """
     counts = {word: 0 for word in _WORDS}
     # IN REPORT ORDER, missing and offered together, so a list's bytes do not
@@ -754,9 +775,15 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
     # its job's provenance first, as two playlists sharing one are.
     first_joined = len(asking)
     asking.extend(joined)
+    # THE HELD BACK ROWS LAST, so a track the log and a held playlist both name
+    # is listed once, the log's provenance first and the playlist's beside it.
+    first_held = len(asking)
+    held_rows = held.rows if held is not None else ()
+    asking.extend(held_rows)
     missing = [intake_cli.thawed(report["track"]) for _job, report in asking]
     origins = [job for job, _report in asking]
-    tally = _Tally(counts, leftovers=len(joined))
+    tally = _Tally(counts, leftovers=len(joined), held_back=len(held_rows),
+                   held_unread=held.unread if held is not None else ())
     since, now_answered = tally.since, tally.now_answered
     if missing:
         # THE FOLDER BEFORE THE LIBRARY WALK AND THE PROVIDER, so a bad --out
@@ -765,7 +792,9 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
         now = _asked_again(missing, origins, subject)
         kept: list[int] = []
         for n, (one, (_job, report)) in enumerate(zip(now, asking, strict=True)):
-            if n >= first_joined:
+            if n >= first_held:
+                tally.held_back_listed += int(one.state is match.MatchState.MISSING)
+            elif n >= first_joined:
                 # ITS OWN COUNT, so the job counts still add up to the jobs' reports.
                 tally.leftovers_listed += int(one.state is match.MatchState.MISSING)
             elif report["state"] == "offered":
@@ -900,6 +929,19 @@ def _listed_report(ctx, tally: _Tally, missing, subject, checks, after, left_out
             f"answered for the other version since (crate sync leftovers), asked again "
             f"now: {tally.leftovers_listed} still missing and joined to this pass, the "
             f"rest in the library or deleted on purpose since")] if tally.leftovers else []),
+        *([_check("held-back", "info",
+            f"{tally.held_back} track(s) the jobs of taken playlists of earlier passes did not find, "
+            f"each playlist held unmarked for them, asked again now: "
+            f"{tally.held_back_listed} still missing and joined to this pass, the rest "
+            f"in the library, deleted on purpose or a question since; once they land "
+            f"the next mark of each pass finds its playlist whole")]
+          if tally.held_back else []),
+        *([_check("held-back-unread", "fail",
+            f"{len(tally.held_unread)} taken playlist(s) of earlier passes whose intake "
+            f"reports could not be read are NOT asked, so what they owe is not in this "
+            f"list: " + "; ".join(f"{job.job_id} ({_source_ref(job)}): {why}"
+                                  for job, why in tally.held_unread))]
+          if tally.held_unread else []),
         _check(
             "unlisted",
             "fail" if unlisted else "ok",
@@ -921,6 +963,9 @@ def _listed_report(ctx, tally: _Tally, missing, subject, checks, after, left_out
         "by_isrc": tally.by_isrc,
         "leftovers": tally.leftovers,
         "leftovers_listed": tally.leftovers_listed,
+        "held_back": tally.held_back,
+        "held_back_listed": tally.held_back_listed,
+        "held_back_unread": [job.job_id for job, _why in tally.held_unread],
         "staged": len(staged_rows),
         "staging": _text(staged.folder if staged is not None else None),
         "staged_tracks": [
@@ -1211,16 +1256,27 @@ def in_pass(job: jobs.Job, pass_name: str) -> bool:
 
 
 def _missing_for_run(ctx, run_id: str) -> Envelope:
+    if not run_id.strip():
+        # A BLANK RUN IS NOT A RUN, refused before any log is read.
+        raise _unusable("--run was given no run identifier",
+                        "name the run a crate sync all pass printed", run_id=run_id)
+    # WHAT EARLIER PLAYLISTS OWE BEFORE THE RUN'S OWN JOBS, so a run that queued
+    # none is still listed when anything is owed (U1113).
+    joined = _left_behind(run_id)
+    held = _held_back(run_id)
     with jobs.open_store() as store:
         kept, skipped = _run_jobs_or_refuse(
-            store, run_id, skip_failed=bool(ctx.args.skip_failed)
+            store, run_id, skip_failed=bool(ctx.args.skip_failed),
+            owed=lambda: bool(joined or held.rows),
         )
         found = [(job, _reports_or_refuse(store, job)) for job in kept]
-    joined = _left_behind(run_id)
     name = synced_name(run_id)
     checks = [
         _check("jobs", "info", f"{len(kept)} finished intake job(s) of run {run_id} listed as "
-               "one: " + ", ".join(job.job_id for job in kept)),
+               "one: " + ", ".join(job.job_id for job in kept)
+               if kept else
+               f"run {run_id} queued no intake job of its own, so it lists only what "
+               f"earlier playlists still owe"),
         _check("skipped", "fail" if skipped else "ok",
                f"{len(skipped)} job(s) failed or were cancelled and their tracks are NOT in the "
                "list: " + ", ".join(f"{job.job_id} ({_source_ref(job)})" for job in skipped)
@@ -1242,6 +1298,7 @@ def _missing_for_run(ctx, run_id: str) -> Envelope:
         ),
         left_out=tuple(skipped),
         joined=joined,
+        held=held,
     )
 
 
@@ -1274,6 +1331,50 @@ def _left_behind(run_id: str) -> tuple[tuple[_From, Mapping[str, Any]], ...]:
     )
 
 
+@dataclass(frozen=True)
+class _Held:
+    """The rows taken, unmarked playlists of earlier passes owe, and the jobs unread (U1113)."""
+
+    rows: tuple[tuple[_From, Mapping[str, Any]], ...] = ()
+    unread: tuple[tuple[jobs.Job, str], ...] = ()
+
+
+def _held_back(run_id: str) -> _Held:
+    """What every taken playlist an earlier pass could not mark still owes, as rows
+    to join to a run (U1113), the mark's own reading of them.
+
+    A MISSING ROW IS JOINED AS IT IS, and asked again with the rest. AN OFFERED
+    ROW ONLY ONCE A PERSON ANSWERED IT, as the run's own are (R-503): asking an
+    open question again would offer it again, and the mark settles it as asked.
+    """
+    from cratekit.sync import mark_cli  # noqa: PLC0415 - the sync layer's reading
+
+    with jobs.open_store() as store:
+        found = mark_cli.held_back(store, intake_cli._load(), besides=run_id)
+    pairs = [(_From(PLAYLIST_KEY, one.identity), report)
+             for one in found.owed for report in one.reports]
+    offered = [report for _from, report in pairs if report["state"] == "offered"]
+    answered = iter(_answered(offered))
+    rows = tuple(
+        # BY THE TRACK, as the leftovers' rows are, so a row carries the frozen track alone.
+        (origin, {"track": report["track"]})
+        for origin, report in pairs
+        if report["state"] == "missing" or next(answered)
+    )
+    return _Held(rows, found.unread)
+
+
+def due(run_id: str) -> bool:
+    """Whether a pass that queued nothing new still owes earlier playlists a listing (U1113).
+
+    THE LISTING'S OWN TWO READINGS, the leftovers log's answered questions and
+    the held back playlists' rows, before the library is asked, so a quiet
+    pass lists only when something might be missing; the listing asks the
+    library again. A log or record that cannot be read refuses, as the listing would.
+    """
+    return bool(_left_behind(run_id) or _held_back(run_id).rows)
+
+
 def intake_missing(ctx) -> Envelope:
     """List the missing tracks of one finished intake job or one sync pass, or say why not."""
     if ctx.args.sync_run is not None:
@@ -1301,7 +1402,7 @@ def intake_missing(ctx) -> Envelope:
 
 __all__ = [
     "LISTS_DIR", "LIST_SOURCE", "MALFORMED", "NO_ISRC", "RUN_ID", "SEVERAL", "SYNCED_SUFFIX",
-    "UNKNOWN", "UNREADABLE", "build_missing", "found_name", "intake_missing", "job_reports",
+    "UNKNOWN", "UNREADABLE", "build_missing", "due", "found_name", "intake_missing", "job_reports",
     "provider_ref", "synced_name",
 ]
 
