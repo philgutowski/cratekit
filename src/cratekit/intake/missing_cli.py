@@ -299,6 +299,62 @@ def _changed_since(out: Path, name: str, rows) -> list[str]:
     return why
 
 
+def _earlier_copy_kept(out: Path, name: str, rows, handed_on) -> listdoc.Written | None:
+    """The list's own earlier copy, kept for a continued pass, or None to refuse (U1114).
+
+    A PASS WHOSE DOWNLOAD FAILED IN PART IS CONTINUED OVER ITS OWN LIST. Listed
+    again, the tracks its download fetched or refused for good are no longer
+    missing, so the list is shorter than the copy its download job was queued
+    over, and the job, found by that copy's path, retries only what failed.
+    Kept only when every row now listed is in the earlier copy exactly as it
+    stands there, at least one is gone and none is new, nothing is handed on,
+    and a download job of this library that was not cancelled names that copy.
+    Anything else is still refused over it, as before.
+    """
+    if tuple(handed_on):
+        return None
+    list_path = out / f"{name}{listdoc.LIST_SUFFIX}"
+    manifest_path = out / f"{name}{listdoc.MANIFEST_SUFFIX}"
+    try:
+        earlier = json.loads(list_path.read_text(encoding="utf-8"))
+        before = {str(track["id"]).strip(): track for track in earlier["tracks"]}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    body, listed, unlisted = listdoc.document(rows)
+    if unlisted or not manifest_path.is_file():
+        return None
+    if {key: value for key, value in earlier.items() if key != "tracks"} != {
+        key: value for key, value in body.items() if key != "tracks"
+    }:
+        return None
+    now = {str(track["id"]).strip(): track for track in body["tracks"]}
+    if not now or len(now) >= len(before):
+        return None
+    if any(before.get(ref) != track for ref, track in now.items()):
+        return None
+    if not _download_queued_over(list_path):
+        return None
+    return listdoc.Written(list_path, manifest_path, listed, ())
+
+
+def _download_queued_over(list_path: Path) -> bool:
+    """Whether a download job of this library, not cancelled, was queued over ``list_path``."""
+    from cratekit.acquire import cli as acquire_cli  # noqa: PLC0415 - one module's key
+    from cratekit.cli import registry  # noqa: PLC0415 - the registry imports this module
+
+    key = registry.entry("acquire.download").handler_key
+    library_id = intake_cli._load().library.volume_id
+    wanted = str(list_path.expanduser().absolute())
+    with jobs.open_store() as store:
+        return any(
+            job.handler_key == key
+            and job.library_id == library_id
+            and str((job.payload or {}).get(acquire_cli.LIST) or "") == wanted
+            and job.state is not jobs.JobState.CANCELLED
+            for job in jobs.list_jobs(store)
+        )
+
+
 def _written_or_refuse(out: Path, name: str, rows, provenance, subject, handed_on=()):
     """The emitter's write, with both of its failures as this verb's refusal.
 
@@ -310,6 +366,9 @@ def _written_or_refuse(out: Path, name: str, rows, provenance, subject, handed_o
     try:
         return listdoc.write(out, name, rows, provenance, handed_on=handed_on)
     except listdoc.ListDocRefused as exc:
+        kept = _earlier_copy_kept(out, name, rows, handed_on)
+        if kept is not None:
+            return kept
         why = _changed_since(out, name, rows)
         raise _unusable(
             str(exc), *why, "move the file aside or name another folder with --out", **subject

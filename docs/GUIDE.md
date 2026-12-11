@@ -908,7 +908,16 @@ them under `pair_downloads_taken`.
 - Two staged files with one ISRC stop `name apply`; keep one, move the other
   out, and continue.
 - `crate sync land --pass-run RUN_ID` continues an earlier pass, by either run
-  id it printed. Jobs already ended are read, not driven again.
+  id it printed. Jobs already ended are read, not driven again. A pass whose
+  download failed in part is continued over its own list: the tracks its
+  download fetched or refused for good since are no longer missing, so the list
+  read again is shorter, and the earlier copy its download was queued over is
+  kept, so the download retries only what failed (U1114). A list that gained a
+  track, or changed one, is still refused over the copy.
+- A track the downloader saves under another suffix than it reports (a FLAC
+  extracted from its stream, reported under the `.m4a` it guessed for a track
+  whose catalogue entry carries no quality tags) lands as the file it saved,
+  checked lossless like any other (U1114).
 - One pass stages at a time: `sync land`, `label sync --go` and the night pass
   below each hold one staging lock for the whole of a run, and a second
   refuses `staging-held`, naming the holder's verb, process, run and start.
