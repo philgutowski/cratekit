@@ -1005,3 +1005,17 @@ def test_frozen_rows_round_trip_and_name_each_moved_set_and_track():
     assert set_frozen.differences(one, {**one, "year": "2027"}, rows) == [
         "the write set, in a field this build does not name"
     ]
+
+
+def test_a_continue_files_the_set_under_the_year_its_gate_planned(account):
+    cfg, _fake, _held = account
+    argv = _set_argv(cfg)
+    refused = _asked(argv)
+    path = gates.run_path(refused["run_id"])
+    record = _record(refused["run_id"])
+    record["frozen"][BUILD]["sets"][NAME]["year"] = "2019"  # planned on the last night of 2019
+    path.write_text(json.dumps(record))
+    code, done = _continue(refused, argv)
+    assert code == int(ExitCode.OK), done
+    recorded = ledger.set_playlist(cfg, NAME)
+    assert recorded is not None and recorded.year == "2019"
