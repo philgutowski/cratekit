@@ -234,6 +234,15 @@ tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "te
 old = '''    if again.digest != plan.digest:'''
 new = '''    if False:'''
 
+[[rows]]
+id = "R22_first_release_only"
+description = "_by_the_service: ask only the first release a row was listed as, so a second one withdrawn is offered"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
+old = '''    for ref in dict.fromkeys(one.ref or "" for one in held.wanted):'''
+new = '''    for ref in list(dict.fromkeys(one.ref or "" for one in held.wanted))[:1]:'''
+
 [[dropped]]
 id = "D1_relink_on_any_playlist"
 description = "_by_the_service: relink by a playlist the row was not taken off"
@@ -247,3 +256,13 @@ surface = "user"
 tests = ["tests/test_sync_removed_service.py", "tests/test_sync_removed.py", "tests/test_sync_removed_gone.py", "tests/test_sync_removed_kept.py"]
 old = '''                and code in {match.isrc_token(one) for one in reads[account].isrcs}'''
 new = '''                and code in reads[account].isrcs'''
+
+[[dropped]]
+id = "D2_relink_first_playlist_only"
+description = "_by_the_service: check the relink on the first playlist a row was taken off only"
+reason = "at the cap; killed by test_a_relink_on_the_second_playlist_a_row_was_taken_off_keeps_it, driven by hand at review round one's fix"
+
+[[dropped]]
+id = "D3_account_opened_each_question"
+description = "Offers: open the account at every question"
+reason = "at the cap; maintainer facing, since resolve reuses the account it opened; killed by the open count in test_offers_remembers_each_answer_and_reads_only_a_bool_as_an_answer"

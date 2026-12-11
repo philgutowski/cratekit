@@ -242,10 +242,17 @@ def test_offers_remembers_each_answer_and_reads_only_a_bool_as_an_answer():
             asked.append(remote_id)
             return {"a": True, "b": False}.get(remote_id, "yes")
 
-    offers = removed.Offers(Remote)
+    opened: list[Remote] = []
+
+    def opening() -> Remote:
+        opened.append(Remote())
+        return opened[-1]
+
+    offers = removed.Offers(opening)
 
     assert [offers("a"), offers("b"), offers("c"), offers("a")] == [True, False, None, True]
     assert asked == ["a", "b", "c"]
+    assert len(opened) == 1
     assert offers.failed == ""
 
 
@@ -262,3 +269,63 @@ def test_offers_after_a_failure_answers_none_without_asking():
     assert [offers("a"), offers("b")] == [None, None]
     assert asked == ["a"]
     assert offers.failed == "down"
+
+
+def _reached(*refs: str, accounts: tuple[str, ...] = ("pl-a",)) -> removed._Reached:
+    held = removed._Reached(content_id="1", file="", artist="Probe", title="New1")
+    held.accounts.extend(accounts)
+    held.wanted.extend(match.Wanted(artist="Probe", title="New1", ref=ref) for ref in refs)
+    return held
+
+
+def _asking(withdrawn: set[str]) -> tuple[removed.Offers, list[str]]:
+    asked: list[str] = []
+
+    class Remote:
+        def track_offered(self, remote_id: str) -> bool:
+            asked.append(remote_id)
+            return remote_id not in withdrawn
+
+    return removed.Offers(Remote), asked
+
+
+OFFERED = removed.Answer(answer=removed.OFFERED, why="", artist="Probe", title="New1")
+
+
+def test_a_row_reached_under_two_releases_is_kept_when_the_second_is_withdrawn():
+    offers, asked = _asking({"222"})
+
+    answer = removed._by_the_service(
+        None, OFFERED, _reached("111", "222"), reads={}, names={}, codes={}, offers=offers  # type: ignore[arg-type]
+    )
+
+    assert (answer.answer, answer.why, answer.kept_by) == (removed.KEPT, removed.WITHDRAWN, ("222",))
+    assert asked == ["111", "222"]
+
+
+def test_a_relink_on_the_second_playlist_a_row_was_taken_off_keeps_it():
+    code = isrc_of("New1")
+    reads = {
+        "pl-a": removed.Listing(account="pl-a", name=SUNSET, state=removed.READ),
+        "pl-b": removed.Listing(
+            account="pl-b", name="Deep Cuts", state=removed.READ, isrcs=frozenset({code})
+        ),
+    }
+    offers, asked = _asking(set())
+
+    answer = removed._by_the_service(
+        None,  # type: ignore[arg-type]
+        OFFERED,
+        _reached("111", accounts=("pl-a", "pl-b")),
+        reads=reads,
+        names={},
+        codes={"1": code},
+        offers=offers,
+    )
+
+    assert (answer.answer, answer.why, answer.kept_by) == (
+        removed.KEPT,
+        removed.RELINKED,
+        ("Deep Cuts",),
+    )
+    assert asked == []
