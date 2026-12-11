@@ -536,3 +536,27 @@ No slowdown a person would notice was measured.
 **Closes when:** the frozen record keeps only what a continue reads (the
 picks, the write sets and the report's rows), or `run retire` drops it from a
 run whose gate passed and applied. Ledger only.
+
+---
+
+## R-2636. An unrecorded set copy in the account's Exports folder is told by its name alone, and its namesake check reads plain playlists only
+
+**Found:** at the review of #1479, U1110, 2026-12-11.
+
+**The mechanism.** `crate playlist redate --account` renames a set's old form name in the Exports folder that the export ledger does not record when its set in rekordbox carries the new name (`_export_item` in `intake/redate.py`). Nothing says which library playlist it was exported from, so it is held only while a playlist outside the landing folders still carries the old name (`stays`). That read is `_found`, which keeps plain playlists alone, so a smart playlist outside the landing folders carrying the old name does not hold it. A recorded copy is decided by its record's library path instead (round two) and is not affected.
+
+**Measured cost.** Not driven: whether an export of a smart playlist leaves an unrecorded copy in Exports is unmeasured; 0 candidates were driven. At worst a copy exported from a person's own namesake playlist, before the ledger recorded exports, takes the set's new name.
+
+**Closes when:** the namesake check reads every playlist kind outside the landing folders, or an unrecorded copy is held whenever any namesake stands. Ledger only.
+
+---
+
+## R-2637. The account gate's line for an export's copy whose record is already under its new name kills no test, and the apply does not read its twin again
+
+**Found:** at the review of #1479, U1110, 2026-12-11.
+
+**The mechanism.** `_where` in `intake/redate_cli.py` shows "its record already <path>" for an export's copy whose record needs no move; replacing its condition with `False` leaves the suite green and the line reads "<path> -> <path>". `_export_retitled` reads the title, folder, the export records and the new path's holder again before the retitle, but, as U1105's found sets, not the twin, the archive mark or the Exports folder's titles.
+
+**Measured cost.** A gate line that names a move of a record onto itself; nothing written differs. The apply's unread inputs were not driven.
+
+**Closes when:** a test reads the gate's context for that line, and the apply reads the mark and the Exports titles again. Ledger only.

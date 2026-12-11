@@ -9,8 +9,9 @@ TWO GATES, ASKED BEFORE ANYTHING IS WRITTEN. ``playlist.redate.approve`` over
 the rekordbox renames and the jobs refrozen with them, and, with ``--account``,
 ``playlist.redate.account`` over the account playlists retitled and their
 ledger records moved, and the account's set playlists the ledger never
-recorded retitled to match rekordbox and recorded (U1105), the account read
-before the plan. An abort at either writes nothing, since a set's
+recorded retitled to match rekordbox and recorded (U1105), and the set copies
+an export filed in the account's Exports folder retitled with their export
+records (U1110), the account read before the plan. An abort at either writes nothing, since a set's
 playlists, its job and its account playlist find one another by one name.
 
 ON THE REHEARSAL RULE (U1092), ALWAYS REHEARSED: a rename changes a row that
@@ -65,7 +66,10 @@ def build(parser, entry) -> None:
             "by identifier, and move their ledger records, behind a gate of their own; "
             "a set whose account playlist is recorded under its old name is renamed only so. "
             "The account's set folders are read too, and a set playlist there the ledger "
-            "never recorded is renamed to match its set in rekordbox and recorded"
+            "never recorded is renamed to match its set in rekordbox and recorded; a set's "
+            "copy in the account's Exports folder is renamed to match it when the export "
+            "ledger records it from one of its set's playlists, or with no record when its set "
+            "in rekordbox carries the name, and its export record moves with it"
         ),
     )
     parser.add_argument(
@@ -137,7 +141,7 @@ def _account_item(one: redate.AccountItem) -> dict[str, Any]:
     return {
         "id": one.remote_id, "kind": "account", "where": one.folder or "account",
         "name": one.key, "to": one.to, "action": one.action, "why": one.why,
-        "recorded": one.recorded,
+        "recorded": one.recorded, "exported": one.exported,
     }
 
 
@@ -191,11 +195,23 @@ def _shown(planned: redate.Plan) -> dict[str, Any]:
     }
 
 
+def _where(one: redate.AccountItem) -> str:
+    """Where an account rename the ledger did not hold as a set is, for its gate line."""
+    if one.recorded:
+        return ""
+    if not one.exported:
+        return f" (in {one.folder}, not recorded)"
+    if one.export_key == one.export_to and one.export_key:
+        return f" (an export's copy in {one.folder}, its record already {one.export_key})"
+    if one.export_key:
+        return f" (an export's copy in {one.folder}, its record {one.export_key} -> {one.export_to})"
+    return f" (an export's copy in {one.folder}, not recorded)"
+
+
 def _account_shown(planned: redate.Plan) -> dict[str, Any]:
     return {
         "account playlists": [
-            f"{one.remote_id}: {one.key} -> {one.to}"
-            + ("" if one.recorded else f" (in {one.folder}, not recorded)")
+            f"{one.remote_id}: {one.key} -> {one.to}" + _where(one)
             for one in planned.account_renames
         ],
         "jobs refrozen with them": [
@@ -203,7 +219,9 @@ def _account_shown(planned: redate.Plan) -> dict[str, Any]:
         ] or "none",
         "ledger records": (
             "each moves to its playlist's new title, after the title; one the ledger never "
-            "recorded is read again first, recorded under its old title, then moved with it"
+            "recorded is read again first, recorded under its old title, then moved with it; "
+            "an export's copy in the Exports folder is read again, never recorded as the set, "
+            "and its export record moves to its library playlist's new name"
         ),
         "removes": "nothing: no track or playlist is taken away",
     }
