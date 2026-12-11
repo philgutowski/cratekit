@@ -213,7 +213,7 @@ def test_a_question_still_open_is_not_listed_or_asked_again(slim, monkeypatch):
     assert "103" in _ids(summary) and "102" not in _ids(summary)
     # ``101`` and ``103``, pass A's job found neither; ``102``'s question is open.
     assert summary["held_back"] == 2, "an open question was joined"
-    assert _open_items() >= before
+    assert _open_items() == before, "the listing offered a question again"
 
 
 def test_a_track_refused_for_good_by_the_joined_download_never_holds_the_mark(slim, monkeypatch):
@@ -377,3 +377,158 @@ def test_a_sync_land_with_nothing_new_lists_downloads_and_lands_what_a_held_play
     again = exited(drive(["sync", "land", "--pass-run", pass_run]), ExitCode.PENDING_HUMAN)
     assert _summary(again)["pass_run"] == pass_run
     assert [one.key for one in script.fetched] == ["102"], "the continued pass downloaded twice"
+
+
+# 7. Round one's findings, driven
+
+
+def test_a_job_sync_pair_queued_is_refused_not_marked(slim, monkeypatch):
+    """A pair's job asks for its playlist's lacking tracks alone, so it proves nothing whole."""
+    from cratekit.cli import registry
+    from cratekit.intake import cli as intake_cli
+
+    _owned(slim, "701")
+    bind_playlists(monkeypatch, (_playlist("pl-p", "My Paired WIP"), _tracks("701", "702")))
+    _bare(monkeypatch)
+    with jobs.open_store() as store:
+        job = intake_cli.queue_playlist(
+            store, slim, handler_key=registry.entry("intake.playlist").handler_key,
+            reference="pl-p", tracks=intake_cli.frozen_rows(tuple(
+                intake_cli.thawed({"ref": "701", "artist": "The Fjords", "title": "Fjord",
+                                   "origin": "tidal"}) for _ in (1,)
+            )), source_id="playlist-pair",
+        )
+    exited(drive(cli_jobs.argv_for(job)))
+    refused = exited(_by_job(job.job_id), ExitCode.PRECONDITION)
+    assert "playlist-pair" in refused["cause"]["message"]
+    assert mark_record.MarkRecord(slim).taken_ids() == frozenset()
+
+
+def _job_download(cfg: config.Config, job_id: str, **settled) -> None:
+    """The download of ``intake missing --job``'s own list, each item settled."""
+    from cratekit.acquire import cli as acquire_cli
+    from cratekit.intake import beside
+    from tests.test_sync_leftovers import _cause
+
+    exited(drive(["intake", "missing", "--job", job_id]))
+    listed = Path(cfg.paths.download_staging) / missing_cli.LISTS_DIR / f"intake-{job_id}.list.json"
+    assert listed.is_file()
+    with jobs.open_store() as store:
+        job = jobs.enqueue(store, handler_key=beside.DOWNLOAD_KEY,
+                           payload={acquire_cli.LIST: str(listed)}, cfg=cfg,
+                           item_ids=tuple(settled))
+        for item_id, how in settled.items():
+            if how is None:
+                jobs.complete_item(store, job.job_id, item_id)
+            else:
+                jobs.decline_item(store, job.job_id, item_id, _cause(*how))
+
+
+def test_a_lone_job_s_own_download_refusal_for_good_settles_its_track(slim, monkeypatch):
+    job_id = _lone(slim, monkeypatch, "701", "702", owned=("701",))
+    _job_download(slim, job_id, **{"702": LOSSY})
+    done = exited(_answered_job(job_id))
+    item = _by_id(done)["pl-z"]
+    assert (item["action"], item[mark_cli.REFUSED]) == ("marked", 1), item.get("why")
+
+
+def test_a_lone_job_of_another_library_is_refused(slim, monkeypatch):
+    job_id = _lone(slim, monkeypatch, "701", owned=("701",))
+    with jobs.open_store() as store:
+        store.conn.execute("UPDATE jobs SET library_id = ? WHERE job_id = ?",
+                           ("another-volume", job_id))
+        store.conn.commit()
+    refused = exited(_by_job(job_id), ExitCode.PRECONDITION)
+    assert "not a playlist intake job of this library" in refused["cause"]["message"]
+
+
+def test_a_lone_job_retried_after_the_answer_is_not_marked(slim, monkeypatch):
+    job_id = _lone(slim, monkeypatch, "701", owned=("701",))
+    refused = exited(_by_job(job_id), ExitCode.DECISION_REQUIRED)
+    run_id = refused["run_id"]
+    exited(drive(["run", "decide", run_id, CONFIRM, "apply", "--actor", "a-person"]))
+    real = mark_cli.plan_job
+
+    def replanned(cfg, given, **kwargs):
+        planned = real(cfg, given, **kwargs)
+        with jobs.open_store() as store:
+            store.conn.execute("UPDATE jobs SET state = ? WHERE job_id = ?",
+                               (str(jobs.JobState.FAILED), given))
+            store.conn.commit()
+        return planned
+
+    monkeypatch.setattr(mark_cli, "plan_job", replanned)
+    stopped = exited(drive(["--run", run_id, "sync", "mark", "--job", job_id]),
+                     ExitCode.PRECONDITION)
+    assert "since the plan was shown" in stopped["cause"]["message"]
+    assert mark_record.MarkRecord(slim).taken_ids() == frozenset()
+
+
+def test_a_held_playlist_whose_latest_job_failed_is_not_listed(slim, monkeypatch):
+    xml = _held(slim, monkeypatch, "101", "102")
+    exited(_answered(xml))
+    (job,) = _playlist_jobs()
+    with jobs.open_store() as store:
+        store.conn.execute("UPDATE jobs SET state = ? WHERE job_id = ?",
+                           (str(jobs.JobState.FAILED), job.job_id))
+        store.conn.commit()
+    run_id, _name = _peak(monkeypatch)
+    summary = _listing(run_id)["summary"]
+    # The pass queues pl-a again, its job not having succeeded, so 102 is its own.
+    assert summary["held_back"] == 0
+
+
+def test_another_list_s_refusal_of_a_track_named_for_another_playlist_settles_nothing(
+    slim, monkeypatch
+):
+    """The manifest names the playlist a row was listed for; another playlist's is not this one's."""
+    xml = _held(slim, monkeypatch, "101", "102")
+    exited(_answered(xml))
+    run_id, name = _peak(monkeypatch)
+    summary = _listing(run_id)["summary"]
+    manifest = Path(summary["manifest"])
+    body = json.loads(manifest.read_text())
+    body["rows"]["102"]["source_ref"] = "pl-elsewhere"
+    body["rows"]["102"].pop("source_refs", None)
+    manifest.write_text(json.dumps(body))
+    _downloaded(slim, name, **{"102": LOSSY, "201": None})
+    done = exited(_answered(xml))
+    assert _by_id(done)["pl-a"]["reason"] == mark_cli.ROWS_OUTSTANDING
+
+
+def test_a_quiet_pass_beside_a_staged_pass_ends_as_before_saying_why(
+    machine, monkeypatch, tail
+):
+    cfg, script = machine
+    bind_playlists(monkeypatch, (_playlist("pl-a", "Warmup"), _tracks("101", "102")))
+    first = exited(drive(["sync", "all"]))["run_id"]
+    for job in _playlist_jobs():
+        exited(drive(cli_jobs.argv_for(job)))
+    _landed(cfg, missing_cli.synced_name(first), "101")
+    staging = cfg.paths.download_staging.expanduser().absolute()
+    staging.mkdir(parents=True, exist_ok=True)
+    (staging / "Waiting - Track.flac").write_bytes(b"fLaC")
+
+    envelope = exited(drive(["sync", "land"]))
+    assert envelope["outcome"] == "no_op"
+    assert script.fetched == []
+    details = [c["detail"] for c in envelope["data"]["checks"] if c["key"] == "sync.land.sync"]
+    assert any("land what is staged first" in one for one in details), details
+
+
+def test_a_quiet_pass_a_land_run_recorded_is_known_without_a_job_or_a_download(machine):
+    """A quiet pass that stopped before its download is still continued by its run."""
+    from cratekit.cli import gates, registry, sync_land
+
+    cfg, _script = machine
+    quiet, gone = "2026-12-11T00:00:00Z-quiet", "2026-12-11T00:00:00Z-gone"
+    land_run = gates.new_run(registry.entry("sync.land"))
+    land_run.related_runs[sync_land.PASS_ROLE] = quiet
+    land_run.related_runs[sync_land.OWED_ROLE] = quiet
+    gates.save(land_run)
+    other = gates.new_run(registry.entry("sync.land"))
+    other.related_runs[sync_land.PASS_ROLE] = gone
+    gates.save(other)
+    with jobs.open_store() as store:
+        assert sync_land._known_pass(store, quiet, cfg)
+        assert not sync_land._known_pass(store, gone, cfg), "a pass recorded only as a pass"

@@ -404,7 +404,20 @@ def _decided(store, sweep: playlists.Sweep, found: list[jobs.Job]) -> list[_Play
     return decided
 
 
-def _joined_for(job: jobs.Job, identities: frozenset[str]) -> frozenset[str]:
+def _download_list(job: jobs.Job) -> tuple[Path, str] | None:
+    """A download job's list and the name it was written under, or None.
+
+    A pass's is ``<run>_synced`` (:func:`cratekit.intake.beside.pass_of`), and
+    one job's ``intake-<job>``, as ``intake missing`` names them (U1113).
+    """
+    if job.handler_key != beside.DOWNLOAD_KEY:
+        return None
+    listed = Path(str((job.payload or {}).get(acquire_cli.LIST) or ""))
+    name = listed.name.removesuffix(listdoc.LIST_SUFFIX)
+    return None if name == listed.name or not name else (listed, name)
+
+
+def _joined_for(listed: Path, name: str, identities: frozenset[str]) -> frozenset[str]:
     """The tracks a download's list joined for one of ``identities`` (U1113).
 
     READ OFF THE LIST'S MANIFEST, whose provenance names every playlist a row
@@ -413,10 +426,6 @@ def _joined_for(job: jobs.Job, identities: frozenset[str]) -> frozenset[str]:
     the track still holds, as it did before the join.
     """
     if not identities:
-        return frozenset()
-    listed = Path(str((job.payload or {}).get(acquire_cli.LIST) or ""))
-    name = listed.name.removesuffix(listdoc.LIST_SUFFIX)
-    if name == listed.name:
         return frozenset()
     try:
         rows = listdoc.read_manifest(listed.with_name(f"{name}{listdoc.MANIFEST_SUFFIX}"))
@@ -439,20 +448,21 @@ def _refusals(
     a later one that took it, or failed it in a way waiting mends, outranks an
     older refusal. A cancelled download said nothing about its tracks.
 
-    ANOTHER PASS'S DOWNLOAD SPEAKS ONLY FOR WHAT IT WAS LISTED FOR (U1113): a
+    ANOTHER LIST'S DOWNLOAD SPEAKS ONLY FOR WHAT IT WAS LISTED FOR (U1113): a
     track its list joined for one of ``identities``, the playlists being
     settled, since a held playlist's track is downloaded by a later pass.
+    ``name`` is the pass's list name, or ``intake-<job>`` for one job's.
     """
     said: dict[str, Any] = {}
     for job in jobs.list_jobs(store):
-        of = beside.pass_of(job)
+        found = _download_list(job)
         if (
-            of is None
+            found is None
             or job.library_id != cfg.library.volume_id
             or job.state is jobs.JobState.CANCELLED
         ):
             continue
-        joined = None if of == name else _joined_for(job, identities)
+        joined = None if found[1] == name else _joined_for(*found, identities)
         if joined is not None and not joined:
             continue
         for item in jobs.items(store, job.job_id):
@@ -1059,6 +1069,18 @@ def _lone_job(store, cfg: config.Config, job_id: str, handler_key: str) -> jobs.
             job_id=job_id,
         )
     run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
+    queued_by = str((job.payload or {}).get("source_id") or "")
+    if queued_by and not run:
+        # QUEUED BY A VERB, NOT BY HAND: ``sync pair`` and the account mirror
+        # queue a playlist's lacking tracks alone, so the job is not the
+        # playlist whole and its playlist is that verb's to keep.
+        raise _blocked_job(
+            f"job {job_id} was queued by {queued_by}, not by crate intake playlist, so "
+            f"it asked for part of its playlist only and is no proof the playlist is whole",
+            "name the job crate intake playlist printed when it was run by hand",
+            job_id=job_id,
+            source_id=queued_by,
+        )
     if run:
         # A PASS'S JOB IS ITS PASS'S TO MARK, by the landing that proves it.
         pass_name = missing_cli.synced_name(run)
@@ -1086,9 +1108,10 @@ def plan_job(cfg: config.Config, job_id: str, *, listing=None) -> PassPlan:
 
     The mark a pass earns, for one job: the account listed, the playlist's
     unfound tracks resolved against the library now, settled as a pass's are
-    (a refusal for good by a download that listed it, or a question still
-    open, settles without the track), and every track still owed refused by
-    name. NOTHING LANDS, so the proof is the job read whole.
+    (a refusal for good by the download of the job's own list,
+    ``intake-<job>``, or of a list that named the playlist for the track, or
+    a question still open, settles without the track), and every track still
+    owed refused by name. NOTHING LANDS, so the proof is the job read whole.
     """
     spec = next(one for one in sources.SPECS if one.source_id == playlists.SOURCE_ID)
     with jobs.open_store() as store:

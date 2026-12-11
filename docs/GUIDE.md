@@ -1811,7 +1811,9 @@ did not find, asked of the library again, an offered one only once answered,
 and none a download refused for good. The listing says how many under
 `held-back`. A pass whose `sync all` queued nothing new still lists, downloads
 and lands them under that run, so a quiet night takes them, and `crate sync
-land --pass-run` continues such a pass by its run. Once they land,
+land --pass-run` continues such a pass by its run. While the staging folder
+holds another pass's files waiting to land, a quiet pass lists none of them
+and ends as it did before, saying why; the pass after that landing does. Once they land,
 `organize --only marks` finds the playlist whole and marks it. A track the
 joined download refuses for good settles it as the pass's own refusal does,
 read off that list's manifest, which names the playlist it was listed for.
@@ -1822,8 +1824,11 @@ by hand) is marked by its job: `crate sync mark --job JOB_ID`, behind the
 same gate, once every track the job asked for is settled. Nothing lands for
 it, so the job is the proof. It is taken under `intake-JOB_ID`, so `organize
 --only file` files it into its year folder and `crate sync unmark --pass
-intake-JOB_ID` lets it go. A job a sync pass queued is refused, naming its
-pass, and a playlist with a track still outstanding is refused by name.
+intake-JOB_ID` lets it go. A track the download of the job's own list
+(`crate intake missing --job`) refused for good settles as a pass's does. A
+job a sync pass queued is refused, naming its pass, and so is one `sync pair`
+or the account mirror queued, which asked for part of its playlist only; a
+playlist with a track still outstanding is refused by name.
 
 **Retiring the prefix.** `sync taken` records every playlist the account
 already carries with the `DOWNLOADED ` prefix, and every mark Cratekit made,
