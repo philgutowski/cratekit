@@ -344,11 +344,11 @@ def _earlier_copy_kept(out: Path, name: str, rows, handed_on) -> listdoc.Written
 
 
 def _settled_by_download_over(list_path: Path) -> frozenset[str] | None:
-    """The items a download of this library queued over ``list_path`` settled, or None.
+    """The items a download of this library queued over ``list_path`` skipped, or None.
 
     The newest such job that was not cancelled is the one ``sync land`` finds
-    and retries; its done and skipped items are the ones a retry leaves alone.
-    None when there is no such job.
+    and retries; its skipped items are the ones that neither a retry fetches
+    nor the landing takes. None when there is no such job.
     """
     from cratekit.acquire import cli as acquire_cli  # noqa: PLC0415 - one module's key
     from cratekit.intake import beside  # noqa: PLC0415 - the download key, as beside reads it
@@ -367,7 +367,7 @@ def _settled_by_download_over(list_path: Path) -> frozenset[str] | None:
                 return frozenset(
                     str(item.item_id).strip()
                     for item in jobs.items(store, job.job_id)
-                    if item.state in (jobs.ItemState.DONE, jobs.ItemState.SKIPPED)
+                    if item.state is jobs.ItemState.SKIPPED
                 )
     return None
 

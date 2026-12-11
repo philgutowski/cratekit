@@ -973,12 +973,11 @@ def _listed_then_downloading(
     return job_id, listed, listed.read_bytes(), download_id
 
 
-@pytest.mark.parametrize("state", [jobs.ItemState.SKIPPED, jobs.ItemState.DONE])
-def test_a_shorter_list_keeps_the_copy_its_download_settled_the_rest_of(
-        cfg, library, monkeypatch, state):
-    """The download job is found by the copy's path and retried; it leaves a settled item
+def test_a_shorter_list_keeps_the_copy_its_download_skipped_the_rest_of(
+        cfg, library, monkeypatch):
+    """The download job is found by the copy's path and retried; it leaves a skipped item
     alone, so the continued pass lists over its own earlier copy rather than refusing."""
-    job_id, listed, before, _download = _listed_then_downloading(cfg, library, monkeypatch, state)
+    job_id, listed, before, _download = _listed_then_downloading(cfg, library, monkeypatch)
     envelope, summary = ok(job_id)
     assert summary["list"] == str(listed)
     assert summary["written"] == 1, "what is missing now, not the copy's count"
@@ -986,10 +985,12 @@ def test_a_shorter_list_keeps_the_copy_its_download_settled_the_rest_of(
     assert set(json.loads(Path(summary["manifest"]).read_text())["rows"]) == {"204", "205"}
 
 
-@pytest.mark.parametrize("state", [jobs.ItemState.FAILED, jobs.ItemState.PENDING])
-def test_a_track_the_retry_would_fetch_again_keeps_the_refusal(cfg, library, monkeypatch, state):
-    """A retry runs every failed item again, listed or not: a failed track the library came
-    to hold since would be fetched and landed twice, so the copy is not kept over it."""
+@pytest.mark.parametrize(
+    "state", [jobs.ItemState.FAILED, jobs.ItemState.PENDING, jobs.ItemState.DONE])
+def test_a_track_fetched_or_fetched_again_keeps_the_refusal(cfg, library, monkeypatch, state):
+    """A retry runs every failed item again, listed or not, and a done item's file is staged
+    and lands with the pass: a track the library came to hold since would land twice, so the
+    copy is not kept over it."""
     job_id, listed, before, _download = _listed_then_downloading(cfg, library, monkeypatch, state)
     envelope = refused(job_id)
     assert envelope["cause"]["reason"] == "intake-list-unusable"
