@@ -1441,3 +1441,130 @@ the same kill and it is filed as the base's. Ledger only.
 **Measured cost.** Driven on the fixtures (`tests/test_sync_pair_catalog.py`): an unfollowed label folder under a renamed tree is planned as `create`, on the gate where it can be skipped. Whether Phillip's `LABELS` is found whole is read at the next attended pass.
 
 **Closes when:** the next pass lists every LABELS playlist under `not paired` with `pair_skip_folders` at its default, or a verb records a named root by hand.
+
+---
+
+## R-2689. A set landing that pushes a playlist already in INBOX down now rehearses, and its rehearsal refuses with no remedy named
+
+**Found:** at the review of #1521, U1119, 2026-12-12.
+
+**The mechanism.** Since U1119 a landing leaves INBOX newest first in its own
+commit, so every playlist already in INBOX that its new playlist pushes down
+is a change to the rehearsal rule (`native_plan.inbox_moves`, classified by
+`land_native.classify`), and the landing is rehearsed. A set landing whose set
+holds a track an earlier landing brought in (a set's second part, the usual
+way a mix lands) rehearses into R-1870: the copy's ownership view reads only
+the area's clones, the live plan calls the track owned, and the rehearsal
+refuses `decision-stale`; the live apply is then refused `rehearsal-required`.
+Round two of the review found the refusal wider than R-1870: beside its
+member lines the copy's plan differs in `batch_playlist`, `playlist`,
+`set_playlist.playlist`, `set_playlist.name`, `posted_fallback` and
+`inbox_leftovers`, read from session records the rehearsal area does not
+hold, so a forced rehearsal of a set's second part refused before U1119 too.
+`tests/test_u135_set_inbox_join.py` drove it: the second part could not land
+until the reorder was stood out of that test.
+
+**Measured cost.** Driven in the suite, not on the live library. The set does
+not land until INBOX is already in order (`crate inbox rotate` first, whose
+rehearsal passed in that state, so the set's part pushes nothing down), or
+until `intake set` refreezes its reports for R-1870's half; no refusal names
+either step. Before U1119 such a landing only added and was not rehearsed.
+
+**Closes when:** a set landing's rehearsal plans against the live session
+records and files (R-1870 and the record lines), or the refusal names a
+remedy. Phillip answered on #1521 on 2026-12-12 to keep the renumbering a
+change, so the rehearsal stays and R-1870 is the fix. It meets the board bar (c): a set a DJ
+needs lands only after a step nothing names.
+
+---
+
+## R-2690. The binding's move out of INBOX still lowers the Seq of a removed row above it, though the order leaves removed rows alone
+
+**Found:** at the review of #1521, U1119, 2026-12-12.
+
+**The mechanism.** `inbox rotate` moves a batch into Old through the
+binding's `move_playlist`, whose close up of the old parent lowers every row
+above the moved one by one, a removed row included. U1119's renumbering never
+touches a removed row, but the close up before it already has; the
+confinement check allows it, since INBOX is a parent a node left.
+
+**Measured cost.** Driven by the review on a fixture: a removed row at `Seq` 4
+reads 3 after one batch moves out. rekordbox does not show a removed row, so
+nobody sees it. The behaviour predates U1119.
+
+**Closes when:** the move sets the parent and position itself, or the brief's
+"removed rows keep their Seq" is read as the renumbering's alone.
+
+---
+
+## R-2691. A rotation a pass left waiting and approved after local midnight is refused decision-stale
+
+**Found:** at the review of #1521, U1119, 2026-12-12.
+
+**The mechanism.** The pass dispatches `inbox rotate --if-writes` with no
+`--as-of`, so the run ages batches against the day it runs; an answer resumed
+the next day plans against another day, every age one more, and the digest
+moves.
+
+**Measured cost.** Driven by the review with the date patched a day on: exit
+11, `decision-stale`, nothing written. The next pass plans it again in place.
+
+**Closes when:** the pass names the day in the run's command line and plans it
+again in place under that day, or the refusal is accepted as the cost.
+
+---
+
+## R-2692. A waiting rotation run again by hand without `--if-writes` keeps an empty gate waiting
+
+**Found:** at the review of #1521, U1119, 2026-12-12.
+
+**The mechanism.** `inbox rotate` withdraws a gate it left waiting only under
+`--if-writes` (`rotate_cli.inbox_rotate`); without the flag an empty plan
+still asks, as the verb always has, so `crate --run RUN inbox rotate` over a
+run whose rotation was applied another way exits `decision-required` and
+leaves the run waiting with nothing to write. `sync mark` withdraws on any
+rerun.
+
+**Measured cost.** Driven by the review's round two on a fixture. The pass,
+`--continue` and the crate-sync skill all carry `--if-writes`, so only an
+undocumented hand command reaches it, and answering it writes nothing.
+
+**Closes when:** the verb withdraws on any rerun under a run that showed its
+gate, or the empty question is kept as the verb's rule.
+
+---
+
+## R-2693. A gap or a removed row in INBOX makes the landing's plan name a playlist the write never moves
+
+**Found:** at the review of #1521, U1119, 2026-12-12.
+
+**The mechanism.** `native_plan.inbox_moves` reads every count of new
+playlists from none to all the plan could make, and names a row any of them
+moves; with a gap or a removed row the count the write makes can leave that
+row's `Seq` where it was. The wider net is deliberate, since a narrower one
+would let a marked handle refuse its own renumbering.
+
+**Measured cost.** Driven by the review's round two on three INBOX shapes:
+one rehearsal the landing did not need, or for a set's part the refusal of
+the set residual above. The producer of the gap, a person removing an INBOX
+playlist in rekordbox, was not driven.
+
+**Closes when:** the plan knows how many playlists the write makes, or the
+cost is accepted.
+
+---
+
+## R-2694. The Bandcamp verb's printed landing command names no rehearsal, and nearly every native landing now needs one
+
+**Found:** at the review of #1521, U1119, 2026-12-12.
+
+**The mechanism.** `acquire/bandcamp_cli.py`'s `land_command` prints `crate
+intake land FOLDER --label-from-tags`. Since U1119 a landing into an INBOX
+holding other playlists is a change, so that command is refused
+`rehearsal-required` until it is run with `--rehearse` first.
+
+**Measured cost.** Not driven through the Bandcamp warning. The refusal names
+its remedy (`--rehearse`), so the cost is one more command, R-2586's class.
+
+**Closes when:** the printed command names the rehearsal, or Bandcamp lands
+through `sync bandcamp`'s tail, which rehearses.
