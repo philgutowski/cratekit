@@ -222,6 +222,7 @@ def plan(
         present=held | {row.content_id for row in recorded},
         uuids=seen.uuids,
         playlist_held=_playlists_held(db),
+        recorded={row.content_id for row in recorded},
     )
     absent = landings.absent
     seen = dataclasses.replace(seen, removed=seen.removed + recorded)

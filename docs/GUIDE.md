@@ -3876,10 +3876,13 @@ every track is gone, and whose playlist you deleted, reads as rolled back: its
 files are kept, and the gate counts such landings as `landings read as rolled
 back` while one holds a removal no review has offered or taken as history. A
 landing that made no playlist of its own (every track went to All Favorites
-and a month, or a label year, already there, U1121, or a
-set landed into its playlist from before) has nothing left to show it stood
-once every track is gone: its files are kept too, counted apart as `landings
-with no playlist of their own, files kept`, and you trash them yourself.
+and a month, or a label year, already there, U1121; it joined a batch
+playlist already there; or a set landed into its playlist from before) has
+nothing left to show it stood once every track is gone, and nothing tells a
+removal of its tracks from a restore that took them: its files are kept too,
+and the gate counts such landings apart as `landings with no playlist of
+their own, files kept`, without naming the files. A file you removed that
+way stays on the volume until you trash it by hand.
 Landings made before landings recorded each track's identity are offered on
 their playlists alone. `crate
 sync removed` lists the downloaded tracks you took off their playlist on the

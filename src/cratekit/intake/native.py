@@ -978,7 +978,9 @@ def apply_rows(
             cfg,
             landed=_landed_rows(
                 db, plan, added_ids,
-                _proof_playlists(playlist_id, written, placed, labels_written),
+                _proof_playlists(
+                    playlist_id, written, placed, labels_written, before=playlists_before
+                ),
                 before=playlists_before,
             ),
             playlist_id=playlist_id, written=written, placed=placed, set_written=set_written,
@@ -1540,17 +1542,22 @@ def _homed_rows(plan: NativePlan, by_target: Mapping[str, str]) -> tuple[str, ..
 
 def _proof_playlists(
     playlist_id: str, written: Sequence[WrittenPlaylist], placed: placement.Placed | None,
-    labels: label_filing.Written | None,
+    labels: label_filing.Written | None, *, before: frozenset[str],
 ) -> tuple[str, ...]:
-    """The playlists whose making proves the landing stood (R-1037): its INBOX playlists,
-    or, when it wrote none, the hearts' and labels' it joined (U1121).
+    """The playlists whose making proves the landing stood (R-1037): the INBOX playlists
+    it MADE, or, when it made none, the hearts' and labels' it joined (U1121).
 
-    The record keeps only those the landing made, and ``sync removed`` asks that
-    EVERY ONE is still held, so a home playlist joins the proof only when there
-    is no INBOX playlist to prove it: a month deleted by hand never undoes the
-    proof a batch gives.
+    The record keeps only those the landing made, those not in ``before``, and
+    ``sync removed`` asks that EVERY ONE is still held, so a home playlist joins
+    the proof only when no INBOX playlist was made to prove it: a month deleted
+    by hand never undoes the proof a batch gives, and a batch already there,
+    joined, proves nothing and leaves the month it made to prove it.
     """
-    inbox = tuple(one for one in (playlist_id, *(each.playlist_id for each in written)) if one)
+    inbox = tuple(
+        one
+        for one in (playlist_id, *(each.playlist_id for each in written))
+        if one and str(one) not in before
+    )
     return inbox or _home_playlists(placed, labels)
 
 

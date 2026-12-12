@@ -257,3 +257,34 @@ def test_a_homes_only_landing_whose_row_is_removed_keeps_its_file_and_says_why(
 
     assert shown[deletion_cli.UNPROVEN_LINE] == 1, shown
     assert str(content_id) not in dl._candidates(cfg)
+
+
+def test_a_landing_that_joins_a_batch_already_there_keeps_the_month_it_made_as_its_proof(
+        native_library, silence, monkeypatch):
+    """The review's round two: a batch joined proves nothing, so the month this landing
+    made is its proof, and its removed rows are offered while that month is held."""
+    from cratekit.core import session as session_mod
+    from tests import test_delete_landed_removed as dl
+
+    cfg, root_id = native_library
+    _home(cfg)
+    _stage(cfg, silence, "Earlier")
+    _acted([*_land(), "--name", "Kept Name"])
+    _hearted(cfg, silence, {"Hearted": NOV})
+    _stage(cfg, silence, "Plain")
+    _acted([*_land(), "--name", "Kept Name"])
+    assert list(_inbox(cfg, root_id)) == ["Kept Name"], "joined, not made again"
+    records = [one for one in session_mod.records(cfg) if one.workflow == native.WORKFLOW]
+    last = max(records, key=lambda one: one.detail[native.LANDED_ROWS_KEY]["sequence"])
+    ((month_id,),) = _query(cfg, "SELECT ID FROM djmdPlaylist WHERE Name = '2026-11'")
+    assert last.detail[native.LANDED_ROWS_KEY]["playlists"] == [str(month_id)]
+    dl._deletion_on(cfg, monkeypatch)
+    dl._baseline(cfg)
+    removed = []
+    for title in ("Hearted", "Plain"):
+        ((content_id,),) = _query(cfg, "SELECT ID FROM djmdContent WHERE Title = ?", title)
+        dl._remove_outright(cfg, str(content_id))
+        removed.append(str(content_id))
+    shown = dl._shown(dl._gated())
+    assert shown["offered"] == 2, shown
+    assert set(removed) <= set(dl._candidates(cfg))

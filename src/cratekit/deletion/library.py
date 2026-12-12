@@ -416,10 +416,11 @@ class LandedRead:
     absent: Mapping[str, LandedAbsence]
     rolled_back: tuple[frozenset[str], ...] = ()
     #: The same for each landing that made no playlist of its own (U1121): a
-    #: landing whose every row went to a home already there, or a set landing
-    #: that joined its playlist. With every row gone nothing shows it stood,
-    #: so its files are kept as a rolled back landing's are, and counted apart,
-    #: since it may as well have been removed by hand.
+    #: landing whose every row went to a home already there, one that joined a
+    #: batch playlist already there, or a set landing that joined its playlist.
+    #: With every row gone nothing shows it stood, so its files are kept as a
+    #: rolled back landing's are, and counted apart, since it may as well have
+    #: been removed by hand as taken by a restore.
     unproven: tuple[frozenset[str], ...] = ()
 
     def unasked(self, numbered: Iterable[str], *, unproven: bool = False) -> int:
@@ -489,8 +490,12 @@ def landed_absences(
     present: Iterable[str],
     uuids: Mapping[str, str],
     playlist_held: Callable[[str], bool],
+    recorded: Iterable[str] = (),
 ) -> LandedRead:
     """Every row a native landing made in THIS database that it holds no longer, by content id.
+
+    ``recorded`` is every content id a recorded removal took (and ``present``
+    names): gone, not held again, when a landing is read as unproven (U1121).
 
     ``present`` is every content id held, live or marked, plus every one a
     recorded removal answers for, so one row is one removal; ``uuids`` is every
@@ -505,6 +510,7 @@ def landed_absences(
     nothing.
     """
     held = {str(one) for one in present}
+    taken = {str(one) for one in recorded}
     found: dict[str, LandedAbsence] = {}
     rolled_back: list[frozenset[str]] = []
     unproven: list[frozenset[str]] = []
@@ -526,9 +532,15 @@ def landed_absences(
         ):
             made = landed.get("playlists")
             # NO PLAYLIST OF ITS OWN AND EVERY ROW GONE (U1121) is counted apart:
-            # it cannot be told from a rollback, and nothing says it was one. An
-            # id held again under another identity is a rollback's sign, and stays one.
-            alone = isinstance(made, (list, tuple)) and not made and len(absent) == len(rows)
+            # it cannot be told from a rollback, and nothing says it was one. A row
+            # a recorded removal took is gone too. An id held again under another
+            # identity is a rollback's sign, and stays one.
+            gone = sum(1 for content_id, _columns, _uuid in rows if content_id in taken)
+            alone = (
+                isinstance(made, (list, tuple))
+                and not made
+                and len(absent) + gone == len(rows)
+            )
             kept = unproven if alone else rolled_back
             kept.append(frozenset(content_id for content_id, _columns in absent))
             continue
