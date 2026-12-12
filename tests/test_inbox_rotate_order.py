@@ -326,3 +326,58 @@ def test_organizes_rotate_step_counts_and_says_the_rows_it_repositions(scrambled
     ]
     assert step["counts"]["repositioned"] == 5
     assert "reposition 5 row(s)" in step["detail"]
+
+
+def test_the_digest_binds_the_order_so_an_approval_never_covers_another(scrambled):
+    from dataclasses import replace
+
+    from cratekit.cli.output import digest_of
+
+    plan = _plan(scrambled[0])
+    assert plan.orders and plan.digest == digest_of(rotate.identity(plan))
+    unordered = replace(plan, orders=())
+    assert digest_of(rotate.identity(unordered)) != plan.digest
+    turned = replace(
+        plan, orders=tuple(replace(order, order=tuple(reversed(order.order))) for order in plan.orders)
+    )
+    assert digest_of(rotate.identity(turned)) != plan.digest
+
+
+def test_a_commit_left_out_of_order_reads_back_as_a_disagreement(scrambled, monkeypatch):
+    cfg, root_id, _old_id, _ids = scrambled
+    plan = _plan(cfg)
+    before = _live(cfg, root_id)
+    # A WRITER THAT WRITES NOTHING passes the confinement check, so only the
+    # read back can see the folder was left out of the plan's order.
+    monkeypatch.setattr(rb_writer, "reorder_children", lambda db, parent, ordered: [])
+    rotated = _apply_plan(cfg, plan)
+    assert _live(cfg, root_id) == before
+    assert any("intake folder" in said for said in rotated.disagreements), rotated.disagreements
+    with pytest.raises(CratekitError) as raised:
+        rotate.assert_read_back(rotated)
+    assert raised.value.cause.reason == "internal-error"
+
+
+def test_the_writer_refuses_a_change_beside_the_positions_made_while_it_renumbers(
+    scrambled, monkeypatch,
+):
+    from cratekit.core import rb_nodes
+
+    cfg, root_id, old_id, ids = scrambled
+    nodes = _nodes(cfg)
+    real = rb_nodes.node_tables
+
+    def renames_after_reading(db):
+        read = real(db)
+        db.get_playlist(ID=ids["b9"]).Name = "renamed on the way"
+        return read
+
+    order = [ids["analyze"], ids["b2"], ids["b5"], ids["b9"], old_id]
+    with _handle(cfg, require_closed=True) as handle:
+        rows = [handle.get_playlist(ID=key) for key in order]
+        monkeypatch.setattr(rb_nodes, "node_tables", renames_after_reading)
+        with pytest.raises(rb_writer.RekordboxUnavailable) as raised:
+            rb_writer.reorder_children(handle, handle.get_playlist(ID=root_id), rows)
+        monkeypatch.undo()
+    assert raised.value.cause.reason == "whitelist-violation" and "Name" in raised.value.cause.message
+    assert _nodes(cfg) == nodes
