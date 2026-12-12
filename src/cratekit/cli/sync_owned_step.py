@@ -34,6 +34,16 @@ its gate showed, and when that rehearsed, shows the gate again so its screen
 reads the verdict, as the pair step does for ``sync pair`` (U1095). The mark
 writes no database and is on no rehearsal rule.
 
+INBOX IS ROTATED THE SAME WAY (U1119): a pass that ends with no landing
+waiting at its gate, so after a landing has landed and never beside one, ends
+with ``inbox rotate --if-writes`` dispatched under its own run with no answer,
+planned again in place while a run of it waits unanswered, rehearsed under
+that run with ``--rehearse`` and shown again, its gate ``inbox.rotate.approve``
+left waiting. A plan that writes nothing ends with no gate (``same``), and one
+left waiting from an earlier pass is withdrawn so. Whoever answers the pass's
+gates answers it; nothing here makes it answerable by the app on rekordbox
+quit. ``summary["rotate"]`` says what came of it, under the note ``rotate``.
+
 Without ``--pairs`` nothing is dispatched, so an attended pass still names
 the commands, which the crate-sync skill runs on their gates.
 """
@@ -56,10 +66,21 @@ SUMMARY_KEY = "owned_gates"
 #: What each entry's ``verb`` says, and the verb as a run's record names it.
 MARK = "mark"
 TWIN = "twins"
-VERBS = {MARK: "sync.mark", TWIN: "sync.twins"}
+#: U1119. INBOX's rotation, for no job: its own note and summary key.
+ROTATE = "rotate"
+VERBS = {MARK: "sync.mark", TWIN: "sync.twins", ROTATE: "inbox.rotate"}
 #: Each verb's one gate and the option that answers it writing nothing.
-GATES = {MARK: "sync.mark.confirm", TWIN: "sync.twins.approve"}
+GATES = {MARK: "sync.mark.confirm", TWIN: "sync.twins.approve", ROTATE: "inbox.rotate.approve"}
 ABORT = "abort"
+#: The rotation's command line, as a run's record keeps it: no empty gate is left.
+ROTATE_ARGV = ("inbox", "rotate", "--if-writes")
+ROTATE_NOTE = "rotate"
+ROTATE_KEY = "rotate"
+#: Each verb rehearsed under its waiting run, the words that rehearse it, and
+#: what its messages call what it writes: the twin when the rule requires,
+#: the rotation always, since every write of it is a change.
+REHEARSED_WITH = {TWIN: ("--rehearse", "--if-required"), ROTATE: ("--rehearse",)}
+CALLED = {TWIN: "the twin", ROTATE: "the rotation"}
 
 #: ``summary["owned_gates"][n]["state"]``: its gate waits under ``run``; there
 #: was nothing to plan, the playlist already marked or twinned; the run left
@@ -92,7 +113,9 @@ class Waiting:
 
 
 def argv_of(verb: str, job_id: str) -> tuple[str, ...]:
-    """The command line of ``verb`` for one job, as a run's record keeps it."""
+    """The command line of ``verb`` for one job, as a run's record keeps it; the rotation's has none."""
+    if verb == ROTATE:
+        return ROTATE_ARGV
     return ("sync", verb, "--job", job_id)
 
 
@@ -147,7 +170,8 @@ def left_waiting(owed: Collection[tuple[str, str]]) -> tuple[list[tuple[str, str
     playlist this pass did not plan (R-2669). A run holding an answer is
     never among them. A record that cannot be read is named as unread.
     """
-    forms = {(VERBS[verb], argv_of(verb, "")[:-1]): verb for verb in VERBS}
+    # THE OWNED VERBS ALONE: the rotation is planned by :func:`plan_rotate`, for no job.
+    forms = {(VERBS[verb], argv_of(verb, "")[:-1]): verb for verb in (MARK, TWIN)}
     states, unread = _records()
     found: list[tuple[str, str]] = []
     for state in states:
@@ -220,11 +244,33 @@ def _plan(
                 f"more at {reuse.gate}, its offer withdrawn"
             ),
         }
-    if record["state"] == WAITING and verb == TWIN:
+    if record["state"] == WAITING and verb in REHEARSED_WITH:
         record = rehearse(chain, record)
     if stale:
         record = _stale(record, stale, fresh=reuse is None)
     return record, unread
+
+
+def plan_rotate(chain: tail.Chain) -> dict[str, Any]:
+    """INBOX's rotation planned to its gate, in place when a run of it waits unanswered (U1119).
+
+    Kept on the pass under ``summary["rotate"]`` and said as one row: info
+    while all is well, a warn row when it could not be planned, its rehearsal
+    failed, or a run record could not be read. Never the pass's failure.
+    """
+    record, unread = _plan(chain, ROTATE, "")
+    failed = record["state"] == UNPLANNED or (record.get("rehearsal") or {}).get("verdict") == FAILED
+    said = record["message"]
+    if unread:
+        # ABSENCE IS NOT READ AS ABSENCE: a waiting run among them was not looked for.
+        said += (
+            f"; {len(unread)} run record(s) could not be read, so a rotation among them "
+            f"waiting at its gate was not looked for: {', '.join(unread)}"
+        )
+        record = {**record, "unread_runs": list(unread)}
+    chain.summary[ROTATE_KEY] = record
+    chain.note(ROTATE_NOTE, "warn" if failed or unread else "info", said)
+    return record
 
 
 def _command(verb: str, job_id: str) -> str:
@@ -274,18 +320,21 @@ def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict
 
 
 def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
-    """Rehearse the waiting twin under its own run when the rule requires, and show its gate again (U1093).
+    """Rehearse the waiting twin or rotation under its own run, and show its gate again (U1093, U1119).
 
-    ``--if-required``, so a plan that only adds is answered ``skipped`` and
-    copies nothing. One that rehearsed is shown again under the run, so the
-    gate's screen, which the app reads, carries the verdict it now answers
-    over. A rehearsal that failed is said, and the app's Approve is refused.
+    The twin with ``--if-required``, so a plan that only adds is answered
+    ``skipped`` and copies nothing; the rotation always. One that rehearsed is
+    shown again under the run, so the gate's screen, which the app reads,
+    carries the verdict it now answers over. A rehearsal that failed is said,
+    and the app's Approve is refused.
     """
     run = str(record["run"])
     job_id = str(record["job"])
-    base = argv_of(TWIN, job_id)
+    verb = str(record["verb"])
+    base = argv_of(verb, job_id)
+    called = CALLED[verb]
     said, reason, why = sync_pair_step.rehearsal_of(
-        *_dispatch(chain, ["--run", run, *base, tail.REHEARSE_FLAG, tail.IF_REQUIRED_FLAG])
+        *_dispatch(chain, ["--run", run, *base, *REHEARSED_WITH[verb]])
     )
     if said is None:
         # A FAILED REHEARSAL MAY KEEP ITS AREA UNDER THE RUN, refusing every
@@ -295,9 +344,9 @@ def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
             **record,
             "rehearsal": {"verdict": FAILED, "reason": reason, "message": why},
             "message": (
-                f"{record['message']}; the twin needs a rehearsal the pass could not make "
+                f"{record['message']}; {called} needs a rehearsal the pass could not make "
                 f"({reason}: {why}), so an Approve of {record['gate']} is refused; "
-                f"{clears} lets the run go, and the next pass plans the twin afresh"
+                f"{clears} lets the run go, and the next pass plans {called} afresh"
             ),
         }
     if said.get("verdict") == SKIPPED:
@@ -307,13 +356,13 @@ def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
         }
     rehearsed = {"verdict": REHEARSED, "rehearsal_run": run, "plan_digest": said.get("plan_digest")}
     # SHOWN AGAIN, so the gate's own screen reads the verdict the app answers over.
-    after = read(TWIN, job_id, *_dispatch(chain, ["--run", run, *base]))
+    after = read(verb, job_id, *_dispatch(chain, ["--run", run, *base]))
     if after["state"] != WAITING:
         return {
             **after, "rehearsal": rehearsed,
-            "message": f"the twin was rehearsed on a copy; then {after['message']}",
+            "message": f"{called} was rehearsed on a copy; then {after['message']}",
         }
-    return {**after, "rehearsal": rehearsed, "message": f"{after['message']}; the twin was rehearsed on a copy"}
+    return {**after, "rehearsal": rehearsed, "message": f"{after['message']}; {called} was rehearsed on a copy"}
 
 
 def _stale(record: dict[str, Any], stale: list[Waiting], *, fresh: bool) -> dict[str, Any]:
@@ -371,8 +420,9 @@ def _said(chain: tail.Chain, planned: list[dict[str, Any]], unread: list[str]) -
 
 
 __all__ = [
-    "ABORT", "FAILED", "GATES", "MARK", "NOTE", "REHEARSED", "SAME", "SKIPPED", "SUMMARY_KEY",
+    "ABORT", "FAILED", "GATES", "MARK", "NOTE", "REHEARSED", "ROTATE", "ROTATE_ARGV", "ROTATE_KEY",
+    "ROTATE_NOTE", "SAME", "SKIPPED", "SUMMARY_KEY",
     "TWIN", "UNPLANNED", "VERBS", "WAITING", "WITHDRAWN", "Waiting", "argv_of", "left_waiting",
-    "plan_owned", "read",
+    "plan_owned", "plan_rotate", "read",
     "rehearse", "waiting_runs",
 ]

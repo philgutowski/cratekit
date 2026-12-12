@@ -247,11 +247,17 @@ def reorder_children(db: Any, parent: Any, ordered: Sequence[Any]) -> list[str]:
     rows sharing a position or sitting past a gap come out 1 to N, which the
     binding's stepwise in-parent move mishandles. As the binding's own
     ``move_playlist`` writes a position: ``Seq`` tracked, one USN step, and
-    ``updated_at`` with the registry disabled. A row already at its place is not
-    written. REFUSED, NOT SKIPPED: a parent that is not a live folder, an order
-    that is not exactly the folder's live children, each once. DOES NOT COMMIT:
-    the caller declares each id returned moved into its own parent for
-    :func:`assert_node_changes_confined`.
+    ``updated_at`` with the registry disabled. A row already at its place is
+    not written, and an order already in place reads nothing more.
+    REFUSED, NOT SKIPPED: a parent that is not a live folder, an order that is
+    not exactly the folder's live children, each once. PROVEN BEFORE IT
+    RETURNS: the tables are read from SQL before and after the renumbering, and
+    anything but a position, its time and its update counts on the rows written,
+    each declared a move into its own folder, refuses and rolls back
+    (:func:`assert_node_changes_confined`). ON A HANDLE MARKED ADDS ONLY the
+    rows so proven are admitted as positions alone, so a landing that only adds
+    still lands its new playlist on top (:meth:`AddsOnly.admit_positions`).
+    DOES NOT COMMIT; a caller confining a wider change declares the ids again.
     """
     from datetime import datetime
 
@@ -278,16 +284,22 @@ def reorder_children(db: Any, parent: Any, ordered: Sequence[Any]) -> list[str]:
             f"{sorted(stray)}, left out {sorted(live - set(asked))}",
             parent,
         )
+    moving = [(place, row) for place, row in enumerate(ordered, start=1) if row.Seq != place]
+    if not moving:
+        return []
+    db.session.flush()
+    before = node_tables(db)
     now = datetime.now()
-    written: list[str] = []
-    for place, row in enumerate(ordered, start=1):
-        if row.Seq == place:
-            continue
+    for place, row in moving:
         # ONE USN STEP FOR THE POSITION, and the time written untracked, as the binding moves one.
         row.Seq = place
         with db.registry.disabled():
             row.updated_at = now
-        written.append(str(row.ID))
+    written = [str(row.ID) for _place, row in moving]
+    assert_node_changes_confined(db, before, moved={key: parent_id for key in written}, removed=())
+    mark = _writer().marked_adds_only(db)
+    if mark is not None:
+        mark.admit_positions(row for _place, row in moving)
     return written
 
 

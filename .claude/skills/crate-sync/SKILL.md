@@ -362,6 +362,15 @@ withdraws it (an entry `withdrawn`), and so does running its command again
 under it, `crate --run RUN_ID sync mark --job JOB_ID` or `sync twins --job
 JOB_ID`, which plans nothing and answers nothing (R-2669).
 
+**Rotate INBOX** (U1119) once the landing has landed: a `--pairs` pass that
+ends with no landing waiting leaves `crate inbox rotate --if-writes` waiting
+at `inbox.rotate.approve`, rehearsed, named under `data.summary.rotate`;
+answer that run as above after reading its screen. After an attended pass,
+run it yourself: `crate --output json inbox rotate --rehearse`, then `crate
+--output json inbox rotate`, read its plan (moves into Old past 30 days,
+removals from Old past 90, and the rows repositioned so INBOX reads newest
+first), and answer `approve --actor session`.
+
 **Then file what is marked**, a second run, since filing reads the marks as
 they stood when it was planned:
 

@@ -856,7 +856,21 @@ more (R-2669): each run of exactly `sync mark --job JOB_ID` or `sync twins
 --job JOB_ID` still waiting with no answer that the pass did not plan is run
 again in place, and the verb, planning nothing now, withdraws its offer, so
 the entry reads `withdrawn` under that run and the approval window lists it
-no longer; one that still plans something shows its gate afresh. Either verb
+no longer; one that still plans something shows its gate afresh.
+
+With `--pairs`, a pass that ends with no landing waiting at its gate (its
+landing has landed, or there was nothing to land) also leaves `crate inbox
+rotate --if-writes` waiting at `inbox.rotate.approve` under a run of its own,
+rehearsed under that run with `--rehearse` and shown again (U1119), so a batch
+moves to Old at 30 days and leaves it at 90 with nobody typing the verb.
+`data.summary.rotate` says what came of it, as an owned entry does, and the
+`sync.land.rotate` row is info while it waits and a warning when it could
+not be planned or its rehearsal failed. A rotation with nothing to write asks
+nothing; one left waiting is planned again in place, and withdrawn when it
+plans nothing. A pass whose landing waits at its gate or failed dispatches
+none, so a landing answered later never moves INBOX under its plan. Answer it
+in the approval window, or as the `crate-sync` skill says; it is never
+answered on rekordbox quit. Either verb
 run again under a run that showed its gate does the same by hand, and a run
 already answered is never rewritten. Their progress lines are said under
 the `pair` step. Without `--pairs` the pass only names the commands.
@@ -1738,7 +1752,10 @@ analyze adopt` after the visit. Neither is a warning.
   membership) and changes (Pink put on a row that existed, a month playlist
   made among the months already there, and each row already held in a
   playlist the landing adds to that the commit moves as it closes that
-  playlist's gaps, read from the database with the plan), and
+  playlist's gaps, read from the database with the plan; a landing also
+  leaves INBOX newest first, `Analyze` first and `Old` last (U1119), which
+  renumbers only the positions of INBOX's playlists, proven so from the
+  database before the commit, and is no change), and
   `rehearsal requirement`, why a
   rehearsal is required or `adds only, not rehearsed`. One is required when
   the plan holds a change, holds more items than `gates.rehearsal_threshold`
@@ -3530,7 +3547,16 @@ crate inbox rotate
   and again whenever the doctor line counts one.
 - `inbox rotate` moves a batch older than `reports.intake_stale_days` (30)
   into `INBOX / Old` and removes one in Old older than
-  `reports.intake_expired_days` (90). Never a track. `inbox refill --pass
+  `reports.intake_expired_days` (90). Never a track. In the same commit it
+  leaves INBOX reading `Analyze` first, then every other playlist newest
+  first by when it was created (a tie to the higher ID), then `Old` last, and
+  Old newest first, so a batch moved into Old lands at its top (U1119); a
+  folder of your own under INBOX keeps its place and is listed so. A run with
+  nothing to move or remove but a folder out of order plans the reorder
+  alone; the screen's `order` line counts the rows repositioned in each
+  folder. Every write is a change on the rehearsal rule: run `crate inbox
+  rotate --rehearse` first, or an apply is refused `rehearsal-required`.
+  `--if-writes` ends a plan that writes nothing with no question. `inbox refill --pass
   PASS` refills a pass's mirrored INBOX playlists from the account.
 
 **Adopting an existing library.** `crate adopt scan` queues a census; `crate

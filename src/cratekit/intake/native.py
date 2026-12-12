@@ -454,11 +454,6 @@ class NativePlan:
     #: The display of the folder a stale batch moves into, pinned last in INBOX's
     #: order (U1119); None when no ``[intake_old]`` is declared, so no folder is.
     old_display: str | None = None
-    #: Each live INBOX row already there that putting INBOX newest first may
-    #: move, ``(playlist id, place now)``, read with the plan (U1119). Classified
-    #: changes, never digested: a rotation answered first changes it, and the
-    #: landing it was approved for is still the same landing.
-    inbox_moves: tuple[tuple[str, int], ...] = ()
 
     def to_add(self) -> tuple[RowPlan, ...]:
         return tuple(row for row in self.rows if row.action == ADD)
@@ -1374,32 +1369,22 @@ def batch_playlist_named(db: Any, plan: NativePlan, parent_id: str) -> Any | Non
     return None
 
 
-def inbox_children(db: Any, root_id: str, old_display: str | None) -> list[Any]:
-    """Every live child of INBOX, each as the order reads it, ``(row, child)``."""
-    rows = [row for row in list(db.get_playlist(ParentID=str(root_id))) if not rb_writer.node_removed(row)]
-    return [(row, inbox_order.child(row, first=ANALYZE, last=old_display)) for row in rows]
-
-
 def put_inbox_in_order(db: Any, plan: NativePlan, anchor: Any) -> tuple[str, ...]:
     """Renumber INBOX's live children newest first, Analyze first and Old last (U1119).
 
-    Answers the rows it wrote a position on. CONFINED: the tables are read
-    from SQL before and after the renumbering alone, and anything but a
-    position, its time and its update counts on those rows refuses and rolls
-    back. An INBOX already in order is not read twice.
+    Answers the rows it wrote a position on. The writer proves the change is
+    positions alone from SQL before it returns, and on a handle marked adds
+    only admits it so: a playlist made on top of INBOX moves no row's content,
+    membership or name, so a landing that only adds stays one (U1092).
     """
-    found = inbox_children(db, str(anchor.ID), plan.old_display)
-    order = inbox_order.target([one for _row, one in found])
-    if not inbox_order.repositioned([one for _row, one in found], order):
-        return ()
-    by_id = {str(row.ID): row for row, _one in found}
-    db.session.flush()
-    before = rb_writer.node_tables(db)
-    written = rb_writer.reorder_children(db, anchor, [by_id[key] for key in order])
-    rb_writer.assert_node_changes_confined(
-        db, before, moved={key: str(anchor.ID) for key in written}, removed=()
+    rows = [
+        row for row in list(db.get_playlist(ParentID=str(anchor.ID))) if not rb_writer.node_removed(row)
+    ]
+    order = inbox_order.target(
+        [inbox_order.child(row, first=ANALYZE, last=plan.old_display) for row in rows]
     )
-    return tuple(written)
+    by_id = {str(row.ID): row for row in rows}
+    return tuple(rb_writer.reorder_children(db, anchor, [by_id[key] for key in order]))
 
 
 def _analyze_row(db: Any, plan: NativePlan, anchor: Any) -> Any:
