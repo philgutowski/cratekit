@@ -306,9 +306,12 @@ def test_a_playlist_under_a_folder_whose_name_holds_the_separator_is_found(machi
 def test_a_genre_naming_the_folder_the_row_is_filed_in_leaves_none():
     declared = taxonomy.default_taxonomy()
     filed = _held_in("house_funky_disco")
-    assert gs._leaves(declared, "Disco", "Funky House", "10", filed) == ""
-    assert gs._leaves(declared, DEEP, "Funky House", "10", filed) == "house_funky_disco"
-    assert gs._leaves(declared, DEEP, "", "10", filed) == ""
+    left = genre_moves.bucket_left
+    assert left(declared, "Disco", "Funky House", "10", filed) == ""
+    assert left(declared, DEEP, "Funky House", "10", filed) == "house_funky_disco"
+    # A BLANK OLD WORD LEAVES THE FALLBACK FOLDER ONLY WHERE THE TREE HOLDS IT
+    # THERE (U1117), and this tree holds the row in another.
+    assert left(declared, DEEP, "", "10", filed) == ""
 
 
 @pytest.mark.parametrize("path", ["INBOX / Picks /", "INBOX /  / Picks", "/ INBOX / Picks"])
@@ -410,8 +413,11 @@ def test_a_row_leaves_the_folder_its_old_genre_filed_it_in_only_where_the_tree_h
     # hold in its old folder leave none; the leaving folder is digested.
     assert [item.leaves for item in filed.items] == ["melodic_house", "", "", ""]
     # A TREE THAT COULD NOT BE READ records the old folder, which the move asks
-    # only where the tree it reads then holds the row (review round two).
-    assert [item.leaves for item in unread.items] == ["melodic_house", "", "", ""]
+    # only where the tree it reads then holds the row (review round two); for the
+    # blank row that is the fallback folder its blank genre filed it in (U1117).
+    assert [item.leaves for item in unread.items] == [
+        "melodic_house", "electronica_other", "", ""
+    ]
     assert [item.leaves for item in nowhere.items] == ["", "", "", ""]
     assert filed.digest != nowhere.digest
     assert gs.moved_out_of(filed.items) == {

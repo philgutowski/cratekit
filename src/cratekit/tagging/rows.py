@@ -39,8 +39,9 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from cratekit.adopt import collection
+from cratekit.adopt import collection, genre_moves
 from cratekit.adopt import scan as adopt_scan
+from cratekit.adopt.plan import Placements
 from cratekit.cli.output import digest_of
 from cratekit.core import (
     config,
@@ -138,10 +139,16 @@ class Item:
     action: str
     reason: str = ""
     genre_id: str = ""
+    #: The genre folder a written row leaves, which ``adopt move`` takes it out
+    #: of (U1117, :func:`cratekit.adopt.genre_moves.bucket_left`), or empty.
+    leaves: str = ""
+    #: The bucket its new word names, which a recorded move no longer leaves.
+    into: str = ""
 
     def digested(self) -> dict[str, str]:
-        """What the digest covers: what is written, and why a row is not."""
-        return {
+        """What the digest covers: what is written, why a row is not, and the
+        folder a written row leaves, where it leaves one."""
+        digested = {
             "content_id": self.content_id,
             "row": self.row,
             "file": self.file,
@@ -149,6 +156,7 @@ class Item:
             "reason": self.reason,
             "genre_id": self.genre_id,
         }
+        return {**digested, "leaves": self.leaves} if self.leaves else digested
 
     def to_json(self) -> dict[str, str]:
         """The item as the gate shows it, with the file it was read from."""
@@ -300,13 +308,16 @@ def plan_rows(
     *,
     leave: Iterable[str] = (),
     probe: Callable[[Path], adopt_scan.Readability] = adopt_scan.probe_readability,
+    held: Placements | None = None,
 ) -> RowsPlan:
     """Walk the collection once and sort every live row into one outcome.
 
     THE WALK IS ADOPTION'S CENSUS, :func:`scanned`, which reads no bytes to probe.
     ``leave`` names rows held out, one naming no differing row carried. Items are
     sorted by content identifier, and only values are returned, so the handle may
-    be a read one closed before the gate.
+    be a read one closed before the gate. ``held`` is the tree as adoption reads
+    it, which says the genre folder each written row leaves (U1117); with none
+    given, no row is asked, and with one unread every row records its old folder.
     """
     held_out = frozenset(str(content_id) for content_id in leave)
     counts = dict.fromkeys(OUTCOMES, 0)
@@ -377,7 +388,12 @@ def plan_rows(
             seen[content_id] = row_word
             continue
         counts[WRITE] += 1
-        items.append(Item(content_id, path, row_word, file_word, WRITE, genre_id=genre_id))
+        items.append(
+            Item(
+                content_id, path, row_word, file_word, WRITE, genre_id=genre_id,
+                **_moved(declared, file_word, row_word, content_id, held),
+            )
+        )
     items.sort(key=lambda item: item.content_id)
     listed = {item.content_id for item in items}
     return RowsPlan(
@@ -388,6 +404,31 @@ def plan_rows(
         unjudged=len(unjudged & set(linked)),
         seen=MappingProxyType(seen),
     )
+
+
+def _moved(
+    declared: taxonomy.Taxonomy,
+    genre: str,
+    row_word: str,
+    content_id: str,
+    held: Placements | None,
+) -> dict[str, str]:
+    """The folder a row written ``genre`` over ``row_word`` leaves and the one it
+    files into, as :mod:`cratekit.adopt.genre_moves` asks; none with no tree asked."""
+    if held is None:
+        return {}
+    return {
+        "leaves": genre_moves.bucket_left(declared, genre, row_word, content_id, held),
+        "into": genre_moves.named_bucket(declared, genre),
+    }
+
+
+def moved_out_of(writes: Iterable[Item]) -> dict[str, frozenset[str]]:
+    """The genre folder each written row leaves, none where it leaves none: what
+    :func:`cratekit.adopt.genre_moves.record` is given. EVERY ROW IS NAMED, so a
+    row given back the genre of a folder it still waits to leave spends that
+    entry (U339)."""
+    return {item.content_id: frozenset({item.leaves} - {""}) for item in writes}
 
 
 def narrowed(plan: RowsPlan, keep: Iterable[str]) -> RowsPlan:
@@ -602,6 +643,11 @@ def apply_rows(
         try:
             report = retag.apply_library(retag.LibraryPlan(plan=plan.changes), mapped)
             written = len(report.written)
+            # AFTER THE CAPTURE AND BEFORE THE COMMIT, so a restore takes them
+            # back with the rows (U1117, U339's order).
+            genre_moves.record(
+                cfg, moved_out_of(writes), into={item.content_id: item.into for item in writes}
+            )
             rb_writer.commit_guarded(db)
         except BaseException:
             trees.rollback_quietly(db)
