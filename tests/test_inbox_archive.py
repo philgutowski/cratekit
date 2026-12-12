@@ -350,3 +350,24 @@ def test_a_landing_today_pins_archive_last_whatever_the_copy_calls_it(native_lib
     (inbox, archive) = plan.orders[:2]
     assert inbox.order[-1] == plan.archive_id and archive.folder == rotate.ARCHIVE_FOLDER
     assert [batch.playlist_id for batch in plan.kept] == [fresh]
+
+
+def test_a_batch_is_filed_by_the_year_it_was_created_not_the_year_a_record_landed_it(
+        native_library):
+    """The brief names ``created_at``: a record dated the year before files nothing there."""
+    cfg, root_id = native_library
+    batch = _batch(cfg, "2026-01-01 New year", root_id, (TODAY - date(2026, 1, 1)).days, "t1")
+    _record_landing(cfg, batch, "2026-01-01 New year", date(2025, 12, 31))
+    (moved,) = _plan(cfg).moves
+    assert (moved.landed.year, moved.year) == (2025, 2026)
+
+
+def test_an_empty_old_alone_is_renamed_archive_a_write_of_its_own(native_library):
+    cfg, root_id = native_library
+    old = _node(cfg, inbox_order.LEGACY_OLD, under=root_id, folder=True)
+    plan = _plan(cfg)
+    assert plan.writes and plan.renamed_from == old and plan.repositioned == 0
+    assert rotate_cli.classify(plan).changes == 1
+    _rotated(VERB)
+    assert _live(cfg, root_id) == [(ARCHIVE, old)]
+    assert not _plan(cfg).writes

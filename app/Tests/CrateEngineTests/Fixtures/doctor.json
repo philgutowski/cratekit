@@ -10,7 +10,7 @@
         "title": "supported Python"
       },
       {
-        "detail": "loaded from /fixture/config/config.toml",
+        "detail": "loaded from /fixture/config/config.toml. reports.intake_expired_days is no longer read by the rotation, which keeps every archived batch in INBOX / Archive for good (U1120); the intake aging report alone still bands by it, and the key may stay",
         "key": "config.present",
         "remedy": null,
         "status": "ok",
