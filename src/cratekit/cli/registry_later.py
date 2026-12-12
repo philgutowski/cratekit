@@ -1227,7 +1227,7 @@ LATER_VERBS: tuple[Entry, ...] = (
             "offer each row Cratekit gave a genre that the fallback genre folder still "
             "holds as an adopt move entry, once, on the rehearsal rule"
         ),
-        module="cratekit.tagging.genre_backfill_cli", builder="build",
+        module="cratekit.cli.verbs.adopt_backfill", builder="build",
         handler_key="adopt.backfill",
         emits=frozenset({"plan"}), output_schema="plan/1",
         #: The genre moves state entry alone, inside a session with its capture;

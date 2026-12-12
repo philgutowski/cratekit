@@ -20,7 +20,7 @@ genre by hand. Every one of these must hold:
   ``hand``, and a row with no baseline cannot be judged, so neither is offered;
 - its file carries that one word, since rekordbox writes the row alone;
 - a Cratekit write of its genre is on record: a genre write the tag write log
-  (:func:`cratekit.cli.tag_writes.logged_field_writes`, U1103) attributes to a verb, the file's
+  (:func:`cratekit.cli.tag_writes.logged_field_writes`, read by the verb, U1103) attributes to a verb, the file's
   genre hand mark (``tag set``, ``tag suggest --set``, the phone;
   :mod:`cratekit.write.hand_marks`), or an accepted ``tag retag`` answer for the
   file naming it;
@@ -55,7 +55,6 @@ from typing import Any
 from cratekit.adopt import genre_moves
 from cratekit.adopt import scan as adopt_scan
 from cratekit.adopt.plan import Placements
-from cratekit.cli import tag_writes
 from cratekit.cli.output import digest_of
 from cratekit.core import config, review, routing, session, taxonomy
 from cratekit.core.cause import refuse
@@ -176,9 +175,10 @@ class Records:
     answers: Mapping[str, review.Item] = MappingProxyType({})
 
 
-def read_records(cfg: config.Config) -> Records:
-    """The tag write log, the ``tag rows`` session records and the retag answers."""
-    logged = tag_writes.logged_field_writes("genre")
+def read_records(cfg: config.Config, logged: Mapping[str, frozenset[str]]) -> Records:
+    """The tag write log's genre writes, ``logged`` (each file a verb's genre write
+    changed and the verbs, read by the caller), the ``tag rows`` session records
+    and the retag answers."""
     copied_paths = {path for path, verbs in logged.items() if COPY_VERB in verbs}
     written = {path for path, verbs in logged.items() if verbs - {COPY_VERB}}
     parsed, unread = session.scan_log(cfg)
@@ -237,9 +237,14 @@ def plan_backfill(
     declared: taxonomy.Taxonomy,
     held: Placements,
     *,
+    logged: Mapping[str, frozenset[str]],
     probe: Callable[[Path], adopt_scan.Readability] = adopt_scan.probe_readability,
 ) -> Backfill:
     """Read every row the fallback folder holds and give each one outcome.
+
+    ``logged`` is the tag write log's genre writes, read by the verb
+    (:func:`cratekit.cli.tag_writes.logged_field_writes`); it is required, since
+    a log not asked would hide a ``tag rows`` copy it names.
 
     ``held`` is the tree as adoption reads it. A TREE THAT COULD NOT BE READ
     OFFERS NOTHING AND SAYS SO: a row is offered only where the tree is read to
@@ -258,7 +263,7 @@ def plan_backfill(
         return Backfill(bucket, (), MappingProxyType(counts))
     baseline = row_baseline.read(cfg, db)
     moved = genre_moves.read(cfg)
-    records = read_records(cfg)
+    records = read_records(cfg, logged)
     items: list[Item] = []
     for track in rows.scanned(cfg, mapped, declared, probe):
         genre = track.genre.strip()

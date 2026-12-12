@@ -209,15 +209,6 @@ KEBAB_LITERALS = {
         'retag-answer',
         'tag-write-log',
     ],
-    'tagging/genre_backfill_cli.py': [
-        'adopt-backfill-left',
-        'adopt-backfill-nothing',
-        'adopt-backfill-recorded',
-        'adopt-backfill-records-unread',
-        'adopt-backfill-rehearsed',
-        'adopt-backfill-tree-unread',
-        'internal-error',
-    ],
     # 2026-11-23, R-1967 (#1008): the warning that the apply makes the genre row.
     'tagging/genre_set_cli.py': [
         'set-file-next',
@@ -339,7 +330,6 @@ LITERAL_HOLDERS = {
     ],
     # 2026-12-12, U1117: adopt backfill's refusals.
     'tagging/genre_backfill.py': ['decision-stale'],
-    'tagging/genre_backfill_cli.py': ['internal-error'],
     # 2026-10-31, U178: the engine refuses a file that would not take its genre.
     'tagging/tag.py': ['tag-folder-unwritten'],
 }
@@ -347,5 +337,4 @@ LITERAL_HOLDERS = {
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'tagging/cli.py',  # 2026-11-11, U240: how many failed files a refusal names.
     'tagging/discogs.py',  # 2026-11-22, U306: moved from searchers with the Discogs asker.
-    'tagging/genre_backfill_cli.py',  # 2026-12-12, U1117: how many entries did not read back.
 })

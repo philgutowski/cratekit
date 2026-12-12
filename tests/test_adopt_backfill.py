@@ -16,10 +16,11 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.adopt import collection, genre_moves
+from cratekit.cli.verbs import adopt_backfill as genre_backfill_cli
 from cratekit.core import active_taxonomy, rb_writer, review, session, tag_write_log, tags
 from cratekit.core.exit_codes import ExitCode
 from cratekit.tagging import genre_backfill as backfill
-from cratekit.tagging import genre_backfill_cli, retag, rows, rows_cli
+from cratekit.tagging import retag, rows, rows_cli
 from cratekit.write import row_baseline
 from tests.cli_drive import drive
 from tests.test_tag_rows import acts

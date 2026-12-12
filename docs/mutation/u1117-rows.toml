@@ -220,7 +220,7 @@ new = '''    return found is not None and bool(retag.accepted_genre(found))'''
 [[rows]]
 id = "M24_cli_rehearsal"
 description = "adopt_backfill: an apply is not refused without an equal rehearsal"
-file = "src/cratekit/tagging/genre_backfill_cli.py"
+file = "src/cratekit/cli/verbs/adopt_backfill.py"
 surface = "user"
 tests = ["tests/test_adopt_backfill.py"]
 old = '''    rehearsal_verbs.assert_may_apply(
@@ -231,7 +231,7 @@ new = '''    pass'''
 [[rows]]
 id = "M25_cli_stale"
 description = "written: a plan that moved since the approval is written anyway"
-file = "src/cratekit/tagging/genre_backfill_cli.py"
+file = "src/cratekit/cli/verbs/adopt_backfill.py"
 surface = "user"
 tests = ["tests/test_adopt_backfill.py"]
 old = '''        backfill.assert_plan_unchanged(approved, again)'''

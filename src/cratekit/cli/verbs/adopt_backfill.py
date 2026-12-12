@@ -17,7 +17,8 @@ anything is read (R-733), the plan on a read handle closed after, the gate
 (asked on an empty plan too), then the plan taken again on the write handle,
 refusing ``decision-stale`` if it moved, and the write.
 
-Layer: modules.
+Layer: cli. It reads the tag write log, as ``report tag-writes`` does, and hands
+what it says to the engine, which reaches no cli module.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from __future__ import annotations
 from typing import Any
 
 from cratekit.adopt import placements
+from cratekit.cli import tag_writes
 from cratekit.cli.output import Envelope, approving_actor, declared_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session
 from cratekit.core.cause import Outcome, refuse
@@ -33,7 +35,7 @@ from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.tagging import genre_backfill as backfill
 from cratekit.tagging import plan_verbs
 
-_ORIGIN = ("tagging", "genre_backfill_cli")
+_ORIGIN = ("cli", "adopt_backfill")
 
 #: The gate, explicit: the entries are removals ``adopt move`` will make.
 APPROVE_GATE = "adopt.backfill.approve"
@@ -77,12 +79,17 @@ def classify(plan: backfill.Backfill) -> rehearsal_rule.Classified:
     )
 
 
+def _logged() -> dict[str, frozenset[str]]:
+    """Each file a verb's genre write changed, and the verbs, from the tag write log."""
+    return tag_writes.logged_field_writes("genre")
+
+
 def read_plan(cfg: config.Config, declared) -> backfill.Backfill:
     """The plan over the library as it stands, the tree read first through its
     own read handle, then the rows through one opened to read."""
     held = placements.read_placements(cfg, declared)
     with plan_verbs.reading(cfg, _BLOCKED) as db:
-        return backfill.plan_backfill(cfg, db, declared, held)
+        return backfill.plan_backfill(cfg, db, declared, held, logged=_logged())
 
 
 def written(cfg: config.Config, declared, approved: backfill.Backfill) -> str:
@@ -91,7 +98,7 @@ def written(cfg: config.Config, declared, approved: backfill.Backfill) -> str:
     held = placements.read_placements(cfg, declared)
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
-        again = backfill.plan_backfill(cfg, db, declared, held)
+        again = backfill.plan_backfill(cfg, db, declared, held, logged=_logged())
         backfill.assert_plan_unchanged(approved, again)
         session_id = backfill.write(
             cfg, db, approved, analysis_roots=analysis_store.watch_roots(cfg)
