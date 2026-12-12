@@ -1201,3 +1201,75 @@ the same kill and it is filed as the base's. Ledger only.
 **Measured cost.** Driven by deleting one report file in a scratch copy; no producer of a damaged intake artifacts folder was found, so the reachability is unmeasured. Nothing is written or lost; the warning is true.
 
 **Closes when:** a damaged job can be let go or re-read by a verb, or a producer is shown never to exist. Ledger only.
+
+---
+
+## R-2669. A mark or twin gate the pass left waiting stays offered once the playlist is finished another way
+
+**Found:** at the review of #1514, R-2667, 2026-12-12.
+
+**The mechanism.** `crate sync land --pairs` dispatches `sync mark --job` and `sync twins --job` for an owned whole playlist and leaves each run at its gate (`cli/sync_owned_step.py`). A row already marked or paired is never dispatched again, so a run left waiting is never planned again in place. When the playlist is marked by a later landing's `sync mark --pass`, or its twin made by hand with `crate sync twins --job` in a new run (GUIDE and the crate-sync skill name that command), the old run keeps its offer and its open gate: `twins_cli.sync_twins` and `mark_cli.sync_mark` do not withdraw an offer when a run that showed its gate plans to nothing, as `sync pair` does (`pair_cli.py`, U1089).
+
+**Measured cost.** Driven in the review through `plan_owned`: the twin made by hand in a new run, the pass's run still listed by `crate status` with `sync.twins.approve` open, and a re-dispatch in place answering `same` while the gate stays open. The menu bar app's approval window keeps offering a twin that exists; its Approve writes nothing.
+
+**Closes when:** both verbs withdraw the offer, screen and open gate of a run that plans to nothing, and the step re-dispatches in place a waiting unanswered run of a row now done.
+
+---
+
+## R-2670. A waiting twin is rehearsed again on every pass, and a failed rehearsal sticks to its run
+
+**Found:** at the review of #1514, R-2667, 2026-12-12.
+
+**The mechanism.** The owned step plans a waiting unanswered twin run again in place and runs `sync twins --job --rehearse --if-required` under it every pass (`cli/sync_owned_step.py`, `rehearse`). `--if-required` asks whether the rule requires a rehearsal, not whether an equal one is kept, so a twin the rule requires to rehearse is copied again each night and each Sync. A rehearsal whose write fails keeps its area under the run, so every later rehearsal of that run refuses `output-exists`; the step's message names answering the run `abort`, after which the next pass plans afresh. `sync_pair_step.rehearse` has the same shape (U1095).
+
+**Measured cost.** Driven in the review: a second pass copied the live database again under the same run; a forced write failure left the run refusing every later rehearsal. Time and disk only; a real producer of a rehearsal write failure was not driven.
+
+**Closes when:** the step skips a rehearsal an equal kept record already answers, and plans a fresh run when the reused one's rehearsal failed.
+
+---
+
+## R-2671. A mark or twin answered abort is asked again on the next pass
+
+**Found:** at the review of #1514, R-2667, 2026-12-12.
+
+**The mechanism.** An owned whole playlist is named, and with `--pairs` planned at its gates, until it is both marked and twinned (U1116, R-2667). An `abort` answer records nothing about the playlist, so the next pass plans a fresh run and asks again.
+
+**Measured cost.** Driven in the review: the mark answered `abort` as `app` with `--expect-digest` and `--continue`, and the next `sync land --pairs` planned a fresh mark run waiting again. A person who says no is asked every night; there is no way to decline a playlist for good. Whether there should be is Phillip's call.
+
+**Closes when:** a decline per playlist is recorded and honoured, or Phillip decides asking each pass is right.
+
+---
+
+## R-2672. The first landing of a year beside an owned twin may plan the same year folder
+
+**Found:** at the review of #1514, R-2667, 2026-12-12.
+
+**The mechanism.** At the landing's gate the owned step plans the twin beside it. Where `Custom Playlists <year>` does not exist yet, both the landing and the twin may plan to make it, and the folder's id is part of the twin's identity (`sync/twins.py`). If the twin is approved first, the landing's plan may then write other than its rehearsal did, and the app applies a landing only over an equal rehearsal or one differing in paths.
+
+**Measured cost.** Not driven: read from the source only, so neither reachability nor cost is measured.
+
+**Closes when:** a test drives a pass at its first landing of a year with an owned twin approved first, and the landing is approved after it.
+
+---
+
+## R-2673. The night's line and the app's notification do not name the owned gates waiting
+
+**Found:** at the review of #1514, R-2667, 2026-12-12.
+
+**The mechanism.** A night pass and the app's Sync now leave an owned whole playlist's mark and twin waiting at their gates (`summary.owned_gates`, R-2667), and the app's approval window lists both runs. The night's record and line (`cli/sync_night.py`) and the app's notification and sync sentences (`SyncPairs` in `app/Sources/CrateEngine/SyncPass.swift`, and `SyncSaid.swift`) read `summary.pairs` and not `summary.owned_gates`, so they say nothing of them.
+
+**Measured cost.** Not driven in the app: a DJ sees the gates in the approval window with no notification naming them.
+
+**Closes when:** the night's record and line and the app's notification name the owned gates waiting.
+
+---
+
+## R-2674. An owned twin does not join the next landing's commit, and a hand job owned whole is named by no pass
+
+**Found:** at the review of #1514, R-2667, 2026-12-12.
+
+**The mechanism.** R-2667 took the card's first approach: the pass dispatches the mark and the twin to their own gates. The card's other approach, the twin joining the next landing's commit so one approval writes both, was not built. The pass reads only the jobs the sync source queued (`mark_cli.owned_whole`), so a playlist `crate intake playlist` took by hand with every track owned is named and planned by no pass; `sync mark --job` and `sync twins --job` take it when named.
+
+**Measured cost.** Two approvals where one could serve; a hand job's mark and twin wait for a person to run the commands.
+
+**Closes when:** the twin joins a landing's commit, or the pass reads hand jobs beside the source's, or Phillip decides the separate gates and the attended commands are enough.
