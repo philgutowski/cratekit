@@ -29,6 +29,7 @@ from typing import Any
 
 from cratekit.adopt import collection
 from cratekit.adopt import scan as adopt_scan
+from cratekit.adopt.plan import Placements
 from cratekit.cli.output import digest_of
 from cratekit.core import config, tags, taxonomy
 from cratekit.core.cause import CratekitError
@@ -202,10 +203,15 @@ class Item:
     reason: str = ""
     genre_id: str = ""
     chosen: bool = False
+    #: The genre folder a written row leaves (U1117), the fallback one where the
+    #: tree filed the row with no genre, and the bucket its genre names.
+    leaves: str = ""
+    into: str = ""
 
     def digested(self) -> dict[str, Any]:
-        """What the digest covers: every vote, the answer, and what is written."""
-        return {
+        """What the digest covers: every vote, the answer, what is written, and
+        the folder a written row leaves, where it leaves one."""
+        digested = {
             "content_id": self.content_id,
             "genre": self.genre,
             "band": self.band,
@@ -217,6 +223,7 @@ class Item:
             "genre_id": self.genre_id,
             "chosen": self.chosen,
         }
+        return {**digested, "leaves": self.leaves} if self.leaves else digested
 
     def to_json(self) -> dict[str, Any]:
         """The item as the gate shows it, with the file, name and words (U322)."""
@@ -690,11 +697,14 @@ def plan_suggestions(
     catalogue: KeptCatalogue | None = None,
     progress: Callable[[str], None] | None = None,
     probe: Callable[[Path], adopt_scan.Readability] = adopt_scan.probe_readability,
+    held: Placements | None = None,
 ) -> SuggestPlan:
     """Walk the collection once and sort every live row into one outcome, as
     :func:`cratekit.tagging.rows.plan_rows` walks it. A candidate is written at or
     above ``band``, unless held or without a lookup row; a ``chosen`` genre
-    whatever the band.
+    whatever the band. ``held`` is the tree, as ``tag rows`` takes it (U1117):
+    every candidate has no genre, so a written row leaves the fallback folder
+    where the tree holds it there.
     """
     held_out = frozenset(str(content_id) for content_id in leave)
     picks = {str(key): value for key, value in (chosen or {}).items()}
@@ -789,7 +799,10 @@ def plan_suggestions(
             item = (
                 replace(item, action=LEAVE, reason=GENRE_UNKNOWN)
                 if genre_id is None
-                else replace(item, genre_id=genre_id)
+                else replace(
+                    item, genre_id=genre_id,
+                    **rows._moved(declared, item.genre, "", item.content_id, held),
+                )
             )
         counts[item.reason or WRITE] += 1
         settled.append(item)
@@ -864,7 +877,7 @@ def narrowed(plan: SuggestPlan, keep: Mapping[str, str]) -> SuggestPlan:
     if not held:
         return plan
     items = tuple(
-        replace(item, action=LEAVE, reason=HELD_OUT, genre_id="", chosen=False)
+        replace(item, action=LEAVE, reason=HELD_OUT, genre_id="", chosen=False, leaves="", into="")
         if item.content_id in held
         else item
         for item in plan.items
@@ -892,7 +905,8 @@ def rows_plan(plan: SuggestPlan, content_ids: Iterable[str]) -> rows.RowsPlan:
     wanted = frozenset(content_ids)
     items = tuple(
         rows.Item(
-            item.content_id, item.path, "", item.genre, rows.WRITE, genre_id=item.genre_id
+            item.content_id, item.path, "", item.genre, rows.WRITE, genre_id=item.genre_id,
+            leaves=item.leaves, into=item.into,
         )
         for item in plan.writes
         if item.content_id in wanted
