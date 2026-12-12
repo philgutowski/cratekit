@@ -420,3 +420,14 @@ def test_an_old_beside_archive_reads_just_above_it_in_inbox(old_folder):
         handle.session.commit()
     _rotated(VERB)
     assert _names(cfg, root_id) == ["2026-10-01 New", inbox_order.LEGACY_OLD, ARCHIVE]
+
+
+def test_an_old_above_a_batch_is_renamed_and_read_last(native_library):
+    """The renamed row is pinned last whatever its old place: by its identifier and by its name."""
+    cfg, root_id = native_library
+    old = _node(cfg, inbox_order.LEGACY_OLD, under=root_id, folder=True)
+    fresh = _batch(cfg, "2026-10-01 New", root_id, 2, "t1")
+    plan = _plan(cfg)
+    assert plan.orders[0].order == (fresh, old) and plan.orders[0].repositioned == (fresh, old)
+    _rotated(VERB)
+    assert _live(cfg, root_id) == [("2026-10-01 New", fresh), (ARCHIVE, old)]
