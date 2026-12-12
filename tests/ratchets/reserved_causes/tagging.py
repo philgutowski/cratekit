@@ -213,6 +213,7 @@ KEBAB_LITERALS = {
         'adopt-backfill-left',
         'adopt-backfill-nothing',
         'adopt-backfill-recorded',
+        'adopt-backfill-records-unread',
         'adopt-backfill-rehearsed',
         'adopt-backfill-tree-unread',
         'internal-error',

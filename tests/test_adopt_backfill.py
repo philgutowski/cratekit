@@ -254,10 +254,17 @@ def test_a_copy_a_tag_rows_session_records_is_never_offered(owed, monkeypatch):
     assert (item.action, item.reason) == (backfill.LEAVE, backfill.COPIED_BY_HAND)
 
 
-def test_a_session_record_that_cannot_be_read_suspends_the_hand_mark(owed, monkeypatch):
+def test_a_session_record_that_cannot_be_read_suspends_the_mark_and_the_log(owed, monkeypatch):
+    """Review round two: the unread record may hide a copy logged under any verb that
+    drove ``tag rows``' engine, so neither the mark nor the log is evidence, and the
+    answer says why."""
+    _logged_genre(owed, UNMARKED, "tag.campaign")
     monkeypatch.setattr(backfill.session, "scan_log", lambda _cfg: ((), (Path("torn.json"),)))
-    offered = {item.content_id for item in _plan(owed).offers}
-    assert offered == {ANSWERED}
+    plan = _plan(owed)
+    assert {item.content_id for item in plan.offers} == {ANSWERED}
+    assert plan.records_unread
+    codes = [note["code"] for note in genre_backfill_cli._notes(plan)]
+    assert genre_backfill_cli.RECORDS_UNREAD in codes
 
 
 def test_an_entry_already_recorded_is_listed_and_not_offered_again(owed):
@@ -287,3 +294,42 @@ def test_the_reviewers_drive_a_hand_change_copied_by_tag_rows_stays_unoffered(ow
     assert tags.read_tag(_file(owed, BY_HAND), "genre") == NEW_GENRE
     (item,) = [one for one in _plan(owed).items if one.content_id == BY_HAND]
     assert (item.action, item.reason) == (backfill.LEAVE, backfill.COPIED_BY_HAND)
+
+
+def test_a_tag_set_session_record_is_no_copy(owed, monkeypatch):
+    """``tag set`` keeps its befores under the same key as ``tag rows``' copies; only
+    a ``tag rows`` session's names a copy."""
+    chosen = SimpleNamespace(workflow="tag-set", detail={rows.RECORD_KEY: [{"content_id": MARKED}]})
+    monkeypatch.setattr(backfill.session, "scan_log", lambda _cfg: ((chosen,), ()))
+    (item,) = [one for one in _plan(owed).items if one.content_id == MARKED]
+    assert (item.action, item.evidence) == (backfill.OFFER, backfill.BY_HAND_MARK)
+
+
+def _log_rows(monkeypatch, *found) -> None:
+    rows_read = tag_write_log.Reading(rows=tuple(found), unreadable=0)
+    monkeypatch.setattr(backfill.tag_write_log, "read", lambda **_kw: rows_read)
+
+
+def _row(cfg, content_id: str, *, verb="tag retag", action="write", fields=("genre",), no_op=False):
+    from datetime import datetime, timezone
+
+    return tag_write_log.Row(
+        at=datetime.now(timezone.utc), path=str(_file(cfg, content_id).resolve()), verb=verb,
+        action=action, fields=tuple(fields), size_before=1, size_after=1, no_op=no_op,
+    )
+
+
+@pytest.mark.parametrize(
+    "kind", [{"no_op": True}, {"action": "clear"}, {"fields": ("energylevel",)}]
+)
+def test_only_a_genre_write_that_changed_the_file_is_evidence(owed, monkeypatch, kind):
+    _log_rows(monkeypatch, _row(owed, UNMARKED, **kind))
+    (item,) = [one for one in _plan(owed).items if one.content_id == UNMARKED]
+    assert item.reason == backfill.NO_WRITE_RECORD
+
+
+def test_a_logged_tag_rows_write_is_a_copy_and_a_logged_retag_write_is_evidence(owed, monkeypatch):
+    _log_rows(monkeypatch, _row(owed, UNMARKED), _row(owed, MARKED, verb="tag rows"))
+    said = {item.content_id: (item.reason, item.evidence) for item in _plan(owed).items}
+    assert said[UNMARKED] == ("", backfill.BY_TAG_WRITE)
+    assert said[MARKED] == (backfill.COPIED_BY_HAND, "")

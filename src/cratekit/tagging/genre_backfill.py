@@ -28,8 +28,8 @@ genre by hand. Every one of these must hold:
   changed by hand in rekordbox to its file WITH THE HAND MARK (U1026), so its
   sessions' records of the rows it copied, and its genre writes in the log,
   each leave the row ``copied-from-a-hand-change``. A session log with a record
-  that cannot be read could hide such a copy, so a hand mark alone is then no
-  evidence.
+  that cannot be read could hide such a copy, so a hand mark and a logged write
+  are then no evidence, only a retag answer is, and the plan says so.
 
 Every row the tree holds in the folder with a genre naming another is listed,
 offered or left with its reason, so nothing is counted and not shown.
@@ -137,6 +137,9 @@ class Backfill:
     counts: Mapping[str, int]
     #: False when the tree could not be read, so nothing could be offered.
     tree_read: bool = True
+    #: True when a session record could not be read, so only a retag answer
+    #: is evidence (:class:`Records`).
+    records_unread: bool = False
 
     @property
     def offers(self) -> tuple[Item, ...]:
@@ -150,6 +153,7 @@ class Backfill:
                 "kind": WORKFLOW,
                 "bucket": self.bucket,
                 "tree_read": self.tree_read,
+                "records_unread": self.records_unread,
                 "items": [item.digested() for item in self.items],
                 "counts": dict(self.counts),
             }
@@ -219,9 +223,13 @@ def _evidence(path: Path, genre: str, records: Records) -> str:
     """What shows Cratekit wrote this genre, or empty. AN UNREADABLE MARK IS NO
     EVIDENCE here, the reverse of every automatic writer's reading, since this
     reading offers a removal."""
+    # A RECORD THAT COULD NOT BE READ MAY HIDE A COPY, which carries the mark
+    # and a logged write under any verb that drove ``tag rows``' engine.
+    if records.copies_unread:
+        return BY_RETAG_ANSWER if _retag_answered(records.answers, str(path), genre) else ""
     if os.path.abspath(path) in records.written:
         return BY_TAG_WRITE
-    if not records.copies_unread and hand_marks.read_mark(path, "genre"):
+    if hand_marks.read_mark(path, "genre"):
         return BY_HAND_MARK
     if _retag_answered(records.answers, str(path), genre):
         return BY_RETAG_ANSWER
@@ -275,7 +283,9 @@ def plan_backfill(
             )
         )
     items.sort(key=lambda item: item.content_id)
-    return Backfill(bucket, tuple(items), MappingProxyType(counts))
+    return Backfill(
+        bucket, tuple(items), MappingProxyType(counts), records_unread=records.copies_unread
+    )
 
 
 def _judged(
@@ -371,7 +381,8 @@ def payload(plan: Backfill) -> dict[str, Any]:
         "digest": plan.digest,
         "items": [item.to_json() for item in plan.items],
         "totals": {
-            "bucket": plan.bucket, "tree_read": plan.tree_read, "offered": len(plan.offers),
+            "bucket": plan.bucket, "tree_read": plan.tree_read,
+            "records_unread": plan.records_unread, "offered": len(plan.offers),
             **dict(plan.counts),
         },
         "chunk": None,

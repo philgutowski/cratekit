@@ -41,6 +41,7 @@ APPROVE_GATE = "adopt.backfill.approve"
 #: The notes the verb carries on its warnings channel.
 NOTHING = "adopt-backfill-nothing"
 TREE_UNREAD = "adopt-backfill-tree-unread"
+RECORDS_UNREAD = "adopt-backfill-records-unread"
 LEFT = "adopt-backfill-left"
 RECORDED = "adopt-backfill-recorded"
 REHEARSED = "adopt-backfill-rehearsed"
@@ -144,13 +145,27 @@ def _notes(plan: backfill.Backfill) -> list[dict[str, str]]:
                 ),
             }
         ]
+    notes: list[dict[str, str]] = []
+    if plan.records_unread:
+        notes.append(
+            {
+                "code": RECORDS_UNREAD,
+                "message": (
+                    "a session record could not be read and may hide a tag rows copy of a "
+                    "change made by hand, so a hand mark or a logged genre write is no "
+                    "evidence on this run and only a tag retag answer is; crate restore "
+                    "list names the record"
+                ),
+            }
+        )
     left = [item for item in plan.items if item.action != backfill.OFFER]
     if not left:
-        return []
+        return notes
     by_reason: dict[str, int] = {}
     for item in left:
         by_reason[item.reason] = by_reason.get(item.reason, 0) + 1
     return [
+        *notes,
         {
             "code": LEFT,
             "message": (

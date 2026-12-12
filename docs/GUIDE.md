@@ -3569,7 +3569,10 @@ tag write log, the file's genre hand mark (`tag set`, a `tag suggest --set`
 pick, the phone) or an accepted `tag retag` answer of that genre is on record
 (`no-write-on-record` otherwise), and no `tag rows` copy of a hand change is:
 a change made by hand in rekordbox that `tag rows` copied to its file, with the
-hand mark, reads `copied-from-a-hand-change` and is never offered. Rows that
+hand mark, reads `copied-from-a-hand-change` and is never offered. A session
+record that cannot be read could hide such a copy, so on that run only a `tag
+retag` answer counts, every other row reads `no-write-on-record`, and the
+answer says so (`adopt-backfill-records-unread`). Rows that
 still need a genre, and rows whose genre is Electronica / Other's own, are
 counted and not listed. The gate, `adopt.backfill.approve`, records the
 offered rows as leaving the folder for `crate adopt move` and writes nothing
