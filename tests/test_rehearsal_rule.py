@@ -36,6 +36,18 @@ VERB = land_cli.REHEARSAL_VERB
 REQUIRED = land_native.REHEARSAL_REQUIRED
 
 
+@pytest.fixture(autouse=True)
+def _inbox_order_out_of_scope(monkeypatch):
+    """INBOX put newest first is out of this file's scope (U1119): a landing that
+    pushes a playlist already there down is a change of its own, which
+    ``tests/test_intake_land_inbox_order.py`` reads, so the gaps and filings read
+    here are classified alone."""
+    from cratekit.intake import native_plan
+
+    monkeypatch.setattr(native, "put_inbox_in_order", lambda *_args: ())
+    monkeypatch.setattr(native_plan, "inbox_moves", lambda *_args: ())
+
+
 @pytest.fixture
 def cfg(native_library, silence) -> config.Config:
     """The native library with One.flac staged."""

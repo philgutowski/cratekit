@@ -8,6 +8,7 @@ landing is rehearsed; under the adds only mark the guarded commit refuses it.
 from __future__ import annotations
 
 import contextlib
+import sqlite3
 from datetime import datetime, timedelta
 
 from cratekit.core import rb_writer
@@ -138,3 +139,25 @@ def test_a_renumbering_under_the_adds_only_mark_is_refused_and_rolled_back(nativ
             else:
                 raise AssertionError("a renumbering under the adds only mark was committed")
     assert _live(cfg, root_id) == before
+
+
+def test_the_plan_names_a_row_any_count_of_new_playlists_moves_not_only_the_most(native_library):
+    """A WIDER NET: the write may make fewer playlists than the plan's most (U1119)."""
+    from types import SimpleNamespace
+
+    from cratekit.intake import native_plan
+
+    cfg, root_id = native_library
+    analyze = _made(cfg, root_id, native.ANALYZE, days_ago=50)
+    later = _made(cfg, root_id, "X", days_ago=3)
+    with contextlib.closing(sqlite3.connect(cfg.library.db_path)) as conn, conn:
+        conn.execute("UPDATE djmdPlaylist SET Seq = 4 WHERE ID = ?", (later,))
+    # An account playlist and the batch playlist at most: with both, X stays at
+    # 4; with one, it moves to 3, so it is named.
+    plan = SimpleNamespace(
+        root_id=root_id, old_display=OLD, playlists=("an account playlist",),
+        batch_playlist_id="", playlist="2026-12-12 not there", analyze_playlist_id=analyze,
+        to_add=lambda: ("a row",),
+    )
+    with _open(cfg) as handle:
+        assert native_plan.inbox_moves(handle, plan) == ((later, 4),)

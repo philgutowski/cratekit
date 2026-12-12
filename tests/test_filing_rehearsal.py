@@ -15,7 +15,7 @@ import pytest
 from cratekit.adopt import collection, filing_rule
 from cratekit.core import config, rb_writer
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import filing, land_native, rehearsal
+from cratekit.intake import filing, land_native, native, rehearsal
 from tests.cli_drive import drive
 from tests.test_cutover_cli import _resume
 from tests.test_intake_land_filing import DECLARED, _content_id, _file, _homes
@@ -33,6 +33,18 @@ REQUIRED = land_native.REHEARSAL_REQUIRED
 NEXT = ["intake", "land", "--name", "2026-12-09 next"]
 ADOPT = ["adopt", "apply"]
 ADOPT_GATE = "adopt.apply.approve"
+
+
+@pytest.fixture(autouse=True)
+def _inbox_order_out_of_scope(monkeypatch):
+    """INBOX put newest first is out of this file's scope (U1119): a landing that
+    pushes a playlist already there down is a change of its own, which
+    ``tests/test_intake_land_inbox_order.py`` reads, so the gaps and filings read
+    here are classified alone."""
+    from cratekit.intake import native_plan
+
+    monkeypatch.setattr(native, "put_inbox_in_order", lambda *_args: ())
+    monkeypatch.setattr(native_plan, "inbox_moves", lambda *_args: ())
 
 
 def _tree_playlist(cfg: config.Config, content_id: str) -> str:

@@ -856,7 +856,10 @@ more (R-2669): each run of exactly `sync mark --job JOB_ID` or `sync twins
 --job JOB_ID` still waiting with no answer that the pass did not plan is run
 again in place, and the verb, planning nothing now, withdraws its offer, so
 the entry reads `withdrawn` under that run and the approval window lists it
-no longer; one that still plans something shows its gate afresh.
+no longer; one that still plans something shows its gate afresh. Either verb
+run again under a run that showed its gate does the same by hand, and a run
+already answered is never rewritten. Their progress lines are said under
+the `pair` step. Without `--pairs` the pass only names the commands.
 
 With `--pairs`, a pass that ends with no landing waiting at its gate (its
 landing has landed, or there was nothing to land) also leaves `crate inbox
@@ -867,13 +870,11 @@ moves to Old at 30 days and leaves it at 90 with nobody typing the verb.
 `sync.land.rotate` row is info while it waits and a warning when it could
 not be planned or its rehearsal failed. A rotation with nothing to write asks
 nothing; one left waiting is planned again in place, and withdrawn when it
-plans nothing. A pass whose landing waits at its gate or failed dispatches
+plans nothing; by hand, `crate --run RUN_ID inbox rotate --if-writes` withdraws it
+the same way, which the verb without `--if-writes` does not. A pass whose landing waits at its gate or failed dispatches
 none, so a landing answered later never moves INBOX under its plan. Answer it
 in the approval window, or as the `crate-sync` skill says; it is never
-answered on rekordbox quit. Either verb
-run again under a run that showed its gate does the same by hand, and a run
-already answered is never rewritten. Their progress lines are said under
-the `pair` step. Without `--pairs` the pass only names the commands.
+answered on rekordbox quit.
 
 A fresh pass takes every download `sync pair` queued (an `intake playlist`
 job from source `playlist-pair` under no run) into itself, as it takes

@@ -1,0 +1,255 @@
+name = "u1119"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_analyze_not_pinned"
+description = "inbox_order.child: never pin the Analyze playlist first, so it sorts among the batches"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py", "tests/test_inbox_rotate_order.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        role = FIRST if first is not None and name == first else SORTED'''
+new = '''        role = SORTED'''
+
+[[rows]]
+id = "M2_old_not_pinned"
+description = "inbox_order.child: never pin Old last, so it is held at its slot"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py", "tests/test_inbox_rotate_order.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        role = LAST if last is not None and name == last else HELD'''
+new = '''        role = HELD'''
+
+[[rows]]
+id = "M3_smart_sorted"
+description = "inbox_order.child: sort a smart playlist or a row of no kind among the batches instead of holding it"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py", "tests/test_inbox_rotate_order.py"]
+old = '''    else:
+        role = HELD
+    return Child('''
+new = '''    else:
+        role = SORTED
+    return Child('''
+
+[[rows]]
+id = "M4_oldest_first"
+description = "inbox_order.target: sort oldest first, the order before the unit"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py", "tests/test_inbox_rotate_order.py", "tests/test_intake_land_inbox_order.py"]
+old = '''key=_age, reverse=True))'''
+new = '''key=_age, reverse=False))'''
+
+[[rows]]
+id = "M5_held_not_kept"
+description = "inbox_order.target: sort a held folder into the batches' slots, never keeping its own"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py", "tests/test_inbox_rotate_order.py"]
+old = '''    placed = [one if one.role == HELD else next(ordered) for one in middle]'''
+new = '''    placed = [*sorted(middle, key=_age, reverse=True)]'''
+
+[[rows]]
+id = "M6_tie_by_seq"
+description = "inbox_order._age: break a tie by the current Seq first, as the brief wrote it, which flips every run"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py", "tests/test_organize.py"]
+old = '''    return (one.created is not None, one.created or datetime.min, _identifier(one.playlist_id))'''
+new = '''    return (one.created is not None, one.created or datetime.min, one.seq, _identifier(one.playlist_id))'''
+
+[[rows]]
+id = "M7_no_created_reads_newest"
+description = "inbox_order._age: a row with no creation time reads newest, so it goes on top"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+tests = ["tests/test_inbox_order.py"]
+old = '''    return (one.created is not None, one.created or datetime.min, _identifier(one.playlist_id))'''
+new = '''    return (one.created is None, one.created or datetime.min, _identifier(one.playlist_id))'''
+
+[[rows]]
+id = "M8_writer_skips_order_check"
+description = "reorder_children: drop the refusal of an order that is not the live children each once"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py", "tests/test_inbox_rotate.py", "tests/test_intake_land_inbox_order.py"]
+old = '''    if len(set(asked)) != len(asked) or stray or set(asked) != live:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M9_writer_duplicates_admitted"
+description = "reorder_children: admit a row named twice, the set compare alone"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py"]
+old = '''    if len(set(asked)) != len(asked) or stray or set(asked) != live:'''
+new = '''    if stray or set(asked) != live:'''
+
+[[rows]]
+id = "M10_writer_any_parent"
+description = "reorder_children: drop the refusal of a parent that is not a live folder"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py"]
+old = '''    if not is_folder(parent) or _writer().node_removed(parent):
+        raise _node_refusal(
+            "whitelist-violation",
+            f"asked to put in order the children'''
+new = '''    if False:
+        raise _node_refusal(
+            "whitelist-violation",
+            f"asked to put in order the children'''
+
+[[rows]]
+id = "M11_writer_seq_untracked"
+description = "reorder_children: write Seq with the registry disabled too, so no USN step is taken"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py"]
+old = '''        row.Seq = place
+        with db.registry.disabled():
+            row.updated_at = now'''
+new = '''        with db.registry.disabled():
+            row.Seq = place
+            row.updated_at = now'''
+
+[[rows]]
+id = "M12_writer_time_tracked"
+description = "reorder_children: write updated_at tracked, a second USN step per row"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py"]
+old = '''        row.Seq = place
+        with db.registry.disabled():
+            row.updated_at = now'''
+new = '''        row.Seq = place
+        row.updated_at = now'''
+
+[[rows]]
+id = "M13_writer_unconfined"
+description = "reorder_children: drop its own confinement check, so a change beside the positions is not refused there"
+file = "src/cratekit/core/rb_nodes.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py", "tests/test_intake_land_inbox_order.py", "tests/test_inbox_rotate.py"]
+old = '''    assert_node_changes_confined(db, before, moved={key: parent_id for key in written}, removed=())
+    return written'''
+new = '''    return written'''
+
+[[rows]]
+id = "M14_moves_not_classified"
+description = "land_native.classify: count no INBOX row pushed down as a change, so the landing goes unrehearsed under the adds only mark"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_inbox_order.py", "tests/test_intake_land_native.py", "tests/test_intake_land_account_playlists_native.py"]
+old = '''        for key, place in getattr(rows, "inbox_moves", ())'''
+new = '''        for key, place in ()'''
+
+[[rows]]
+id = "M15_moves_most_count_only"
+description = "native_plan.inbox_moves: read only the most new playlists the write could make, so a row a smaller count moves goes unnamed"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_intake_land_inbox_order.py", "tests/test_intake_land_account_playlists_native.py"]
+old = '''    for count in range(makes + 1):'''
+new = '''    for count in (makes,):'''
+
+[[rows]]
+id = "M16_if_writes_keeps_gate"
+description = "rotate_cli.inbox_rotate: --if-writes over a plan that writes nothing withdraws no gate the run left waiting"
+file = "src/cratekit/intake/rotate_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py", "tests/test_sync_land_rotate.py"]
+old = '''        if ctx.run.withdraw(spec.name):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M17_landing_no_order"
+description = "native.apply_rows: the landing puts INBOX in no order, appending its playlist at the bottom"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_inbox_order.py"]
+old = '''            put_inbox_in_order(db, plan, anchor)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M18_rotate_no_order"
+description = "rotate.apply_rotation: write no order after the moves and removals"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py", "tests/test_inbox_rotate.py"]
+old = '''            ordered = _put_in_order(
+                db, plan, db.get_playlist(ID=plan.root_id), old, created=created
+            )'''
+new = '''            ordered = {}'''
+
+[[rows]]
+id = "M19_writes_ignores_order"
+description = "RotationPlan.writes: a reorder alone is no write, so an out of order INBOX is never put right"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py", "tests/test_inbox_rotate.py"]
+old = '''        return bool(self.moves or self.removals or self.repositioned)'''
+new = '''        return bool(self.moves or self.removals)'''
+
+[[rows]]
+id = "M20_order_not_digested"
+description = "rotate.identity: leave the orders out of the digest"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py", "tests/test_inbox_rotate.py"]
+old = '''        "orders": [order.to_json() for order in plan.orders],
+'''
+new = ''''''
+
+[[rows]]
+id = "M21_read_back_order"
+description = "rotate._read_back: never compare the folders' order, so a commit in the wrong order reads as agreeing"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py", "tests/test_inbox_rotate.py"]
+old = '''        if found != expected or places != list(range(1, len(rows) + 1)):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M22_rotate_no_rehearsal_gate"
+description = "rotate_cli.inbox_rotate: drop the refusal of an apply with no equal rehearsal"
+file = "src/cratekit/intake/rotate_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py", "tests/test_inbox_rotate.py"]
+old = '''        rehearsal_verbs.assert_may_apply(
+            VERB, spec.name, found, needed, actor=approving_actor(ctx, spec)
+        )'''
+new = '''        pass'''
+
+[[rows]]
+id = "M23_if_writes_ignored"
+description = "rotate_cli.inbox_rotate: --if-writes still asks over a plan that writes nothing"
+file = "src/cratekit/intake/rotate_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate_order.py"]
+old = '''    if getattr(ctx.args, "if_writes", False) and not plan.writes:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M24_pass_rotates_beside_landing"
+description = "sync_land: plan the rotation beside a landing waiting at its gate too"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rotate.py"]
+old = '''            sync_pair_step.plan_pairs(report)
+            _plan_owned(report)
+        return _attended(ctx, report, stop)'''
+new = '''            sync_pair_step.plan_pairs(report)
+            _plan_owned(report)
+            sync_owned_step.plan_rotate(report)
+        return _attended(ctx, report, stop)'''
+
+[[rows]]
+id = "M25_rotation_unrehearsed"
+description = "sync_owned_step._plan: never rehearse a rotation left waiting"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py"]
+old = '''REHEARSED_WITH = {TWIN: ("--rehearse", "--if-required"), ROTATE: ("--rehearse",)}'''
+new = '''REHEARSED_WITH = {TWIN: ("--rehearse", "--if-required")}'''

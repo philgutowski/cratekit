@@ -307,3 +307,22 @@ def test_a_run_left_waiting_whose_plan_was_applied_by_hand_is_withdrawn_by_if_wr
     assert gates.waiting(gates.load(left)) is None
     said = [one["message"] for one in again["warnings"] if one["code"] == rotate_cli.NOTHING_TO_ROTATE]
     assert said and f"run {left} waits no more at {GATE}" in said[0]
+
+
+def test_organizes_rotate_step_counts_and_says_the_rows_it_repositions(scrambled):
+    """U1119: ``crate organize``'s rotate step reuses the plan, so it names the reorder too."""
+    from cratekit.organize import rekordbox as organize_rekordbox
+    from tests.test_inbox_rotate import TODAY
+
+    code, envelope = drive(
+        ["organize", "--as-of", TODAY.isoformat(), "--report", "--only", organize_rekordbox.ROTATE]
+    )
+    assert code == int(ExitCode.OK), envelope
+    (step,) = [
+        one
+        for area in envelope["data"]["summary"]["areas"].values()
+        for one in area["steps"]
+        if one["step"] == organize_rekordbox.ROTATE
+    ]
+    assert step["counts"]["repositioned"] == 5
+    assert "reposition 5 row(s)" in step["detail"]

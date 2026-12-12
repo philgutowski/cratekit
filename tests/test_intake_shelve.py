@@ -283,6 +283,9 @@ def test_two_batches_filing_to_one_name_get_two_and_a_taken_target_is_passed_ove
     second = "2026-09-29 favourites"
     for file in FILES:
         _stage(cfg, silence, file)
+    # The second batch pushes the first down INBOX, a change rehearsed first (U1119).
+    rehearsed, said = drive(["intake", "land", "--name", second, "--rehearse"])
+    assert rehearsed == int(ExitCode.OK), said
     code, acted, _ = _two_acts_of(["intake", "land", "--name", second], "intake.land.native")
     assert code == int(ExitCode.OK), acted
     _as_landed_before_u164(cfg, second)
