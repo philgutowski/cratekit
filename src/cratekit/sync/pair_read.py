@@ -43,6 +43,8 @@ class _Reader:
     set_built: frozenset[str]
     tops: tuple[frozenset[str], frozenset[str]]
     store: Any
+    #: U1118. The label catalogue tree's roots and declared display.
+    catalog: tuple[frozenset[str], str] = (frozenset(), "")
     #: Every playlist ``crate organize`` mirrors (U147).
     mirrored: frozenset[str] = frozenset()
     #: U198, R-988. Rows the account had no track for, as remembered, and

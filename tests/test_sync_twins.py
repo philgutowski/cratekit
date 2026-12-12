@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.core import jobs, rb_writer, session, taxonomy
+from cratekit.core import jobs, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.label import catalogue, harvest
@@ -689,10 +689,7 @@ def test_a_refusal_that_is_not_about_one_playlist_still_stops_the_run(world, cfg
 
 
 def _tops():
-    class Empty:
-        trees = ()
-
-    return pair_cli.generated_tops(taxonomy.default_taxonomy(), Empty())
+    return pair_cli.generated_tops(taxonomy.default_taxonomy(), tree_registry.EMPTY)
 
 
 def _found(name: str, top: str) -> playlist_pair.Playlist:

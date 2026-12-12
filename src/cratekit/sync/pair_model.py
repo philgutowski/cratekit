@@ -719,10 +719,13 @@ def _scope_account(
 
 
 def generated_tops(declared, registry) -> tuple[frozenset[str], frozenset[str]]:
-    """The tree roots the registry records, and the top level names the taxonomy declares."""
+    """The tree roots the registry records, and the top level names the taxonomy declares.
+
+    U1118. A root recorded as found for a tree on the bridge is one of them.
+    """
     roots = frozenset(
         str(record.root_id) for record in registry.trees if record.root_id
-    )
+    ) | frozenset(one.root_id for one in registry.anchors)
     names = frozenset(
         node.display
         for node in (
@@ -736,6 +739,38 @@ def generated_tops(declared, registry) -> tuple[frozenset[str], frozenset[str]]:
     )
     return roots, names
 
+
+
+def catalog_tree(declared, registry, filed: frozenset[str]) -> tuple[frozenset[str], str]:
+    """The label catalogue tree's roots and its declared display (U1118).
+
+    Its roots are the ones the registry records for it, a cutover's or found
+    ones, and ``filed``, the tops its landings' records name
+    (``label_filing.filed_roots``). No catalogue declared, no tree.
+    """
+    node = declared.catalog
+    if node is None:
+        return frozenset(), ""
+    record = registry.record(node.id)
+    cut = frozenset({str(record.root_id)}) if record is not None and record.root_id else frozenset()
+    return registry.anchored(node.id) | cut | frozenset(filed), node.display
+
+
+def scoped_tops(cfg, db) -> tuple[tuple[frozenset[str], frozenset[str]], tuple[frozenset[str], str]]:
+    """The tops a pair is never kept under, the catalogue's included, and the catalogue (U1118).
+
+    One reading for the plan and the check, so both leave out the same tree.
+    """
+    from cratekit.core import active_taxonomy, tree_registry
+    from cratekit.intake import label_filing
+
+    declared = active_taxonomy.load(cfg)
+    registry = tree_registry.read(cfg)
+    roots, names = generated_tops(declared, registry)
+    catalog = catalog_tree(
+        declared, registry, label_filing.filed_roots(cfg, db, keep=cfg.library.keep_folders)
+    )
+    return (roots | catalog[0], names), catalog
 
 
 def _scope_rekordbox(

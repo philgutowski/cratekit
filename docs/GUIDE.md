@@ -2340,6 +2340,16 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   `crate organize`'s account mirror already copies, so the account never
   holds it twice. A WIP playlist a pair already keeps stays paired, and the
   mirror leaves it out.
+- The label catalogue tree (`Record Labels`, the taxonomy's `[catalog]`) is
+  never offered to the account, whatever you rename it to in rekordbox
+  (U1118): its playlists are listed under `not paired`, since `crate label
+  playlists` keeps the label playlists on the account. It is known by its
+  declared name, by the root a native landing records when it files label
+  tracks under it, and by the year playlists earlier landings' records name
+  (`<Tree> / <Label> / <Label> <year>`, never under a keep folder). A pair
+  you marked on a playlist under it is left and named, never synced or
+  unpaired. A `LABELS` entry added to `outbound.pair_skip_folders` as a
+  stopgap may be taken out again.
 - `sync pair`'s rekordbox half is on the rehearsal rule (U1095). A track
   added to a twin, and a playlist a sync makes in rekordbox, are adds; a
   track taken off a twin, and each track already there the write moves to

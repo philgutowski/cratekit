@@ -18,7 +18,8 @@ out, and never listed, as another writer's list or no list:
   ``mirror.wip_title`` gives it, so the account never holds it twice.
 
 **WHAT IS LISTED, NEVER WRITTEN.** A playlist under a skipped folder
-(``outbound.pair_skip_folders``), a smart playlist, one whose account side a
+(``outbound.pair_skip_folders``) or under the label catalogue tree, whatever
+rekordbox calls it (U1118, ``pair_model.catalog_tree``), a smart playlist, one whose account side a
 person deleted, and two that would take one account title, since a name
 cannot decide which one the account copies.
 
@@ -203,6 +204,7 @@ def discover(
     paired: Iterable[str],
     released: Iterable[str],
     mirrored: Iterable[str] = (),
+    catalog: tuple[frozenset[str], str] = (frozenset(), ""),
 ) -> Discovery:
     """Walk the live playlist tree once and say what a sync of every pair should make.
 
@@ -210,12 +212,14 @@ def discover(
     favourites playlist's name, ``skip`` the top folders to list and never
     write, ``paired`` the rekordbox playlists pairs hold, ``released``
     those whose account side was deleted, and ``mirrored`` the WIP titles the
-    account mirror made (:func:`mirrored_wip`).
+    account mirror made (:func:`mirrored_wip`), and ``catalog`` the label
+    catalogue tree's roots and declared display (``pair_model.catalog_tree``).
     """
     from cratekit.core import active_taxonomy
     from cratekit.modules.outbound import mirror
 
     roots, names = tops
+    catalog_roots, catalog_name = catalog
     skipped = frozenset(str(one) for one in skip)
     held = frozenset(str(one) for one in paired)
     gone = frozenset(str(one) for one in released)
@@ -251,7 +255,8 @@ def discover(
     def walk(row: Any, path: tuple[str, ...], skip_why: str) -> None:
         node_id = str(row.ID)
         name = str(getattr(row, "Name", "") or "")
-        if node_id in roots:
+        # A top in the roots is passed over below, but for the catalogue's.
+        if path and node_id in roots:
             return
         if node_id in homes:
             if not unsure:
@@ -300,7 +305,20 @@ def discover(
     for top in sorted(children.get("", ()), key=_order):
         top_id = str(top.ID)
         top_name = str(getattr(top, "Name", "") or "")
-        if top_id in roots or top_name in names or top_id in foreign:
+        if top_id in foreign:
+            continue
+        # THE LABEL CATALOGUE TREE (U1118), by its roots or its declared name,
+        # is listed: crate label playlists keeps its lists on the account.
+        if top_id in catalog_roots or (catalog_name and top_name == catalog_name):
+            walk(
+                top,
+                (),
+                f"it sits under {top_name!r}, the label catalogue tree, whose label "
+                f"playlists crate label playlists keeps on the account, so it stays in "
+                f"rekordbox only",
+            )
+            continue
+        if top_id in roots or top_name in names:
             continue
         if _attribute(top) == FOLDER and TWIN_FOLDER.fullmatch(top_name):
             continue
