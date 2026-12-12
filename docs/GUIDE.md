@@ -832,6 +832,26 @@ a landing does, so the menu bar app's Confirm continues it. Without `--pairs`
 the pass plans no pairs, and the `crate-sync` skill runs `sync pair` after the
 visit.
 
+With `--pairs` the pass then plans each playlist it names under
+`summary.owned_whole` (every track already owned, so nothing of it lands,
+U1116) at its own gates (R-2667): `crate sync mark --job JOB_ID` while it is
+unmarked, stopping at `sync.mark.confirm`, and `crate sync twins --job
+JOB_ID` while it has no twin, stopping at `sync.twins.approve`, each under a
+run of its own and answered by nobody. The twin is rehearsed under its run
+with `--rehearse --if-required` and its gate shown again when that
+rehearsed, as the pair step does. The menu bar app's approval window lists
+both runs, and your Approve marks the playlist and makes its twin.
+`data.summary.owned_gates` has one entry per playlist and verb: `verb`
+(`mark` or `twins`), `job`, `state` (`waiting`, `same` or `not-planned`),
+`run`, `gate`, `rehearsal` for the twin, and `message`; the
+`sync.land.owned_gates` row is info while they wait and a warning when one
+could not be planned, which never changes how the pass ends. A run of the
+same verb for the same job already waiting with no answer is planned again
+in place; one holding an answer over a plan that has since moved is left and
+named in `stale_runs` with the command that clears it (`crate run decide RUN
+GATE abort`), and a fresh run is planned. Without `--pairs` the pass only
+names the commands.
+
 A fresh pass takes every download `sync pair` queued (an `intake playlist`
 job from source `playlist-pair` under no run) into itself, as it takes
 `crate organize`'s mirror downloads, so a track added on the account to a
@@ -1156,6 +1176,10 @@ unattended run needs, each a refusal before any provider call:
   unchanged, and a sync with nothing to write asks no pair gate. Without the
   backup acknowledgment, which the night never mints, the pairs are not
   planned, and the line says so.
+- It plans the mark and the twin of each playlist taken with every track
+  already owned, after the pairs, as `sync land --pairs` does (R-2667), and
+  stops at their gates answering neither; the pass's
+  `data.summary.owned_gates` names each run that waits.
 - After the pass, its record written first, it cuts the phone's clips for
   live rows that have none, at most `swipe.night_clips` (500) a firing, by
   `swipe clips`'s own code, so new music reaches Sift with no hand run and a
@@ -1850,7 +1874,9 @@ in its `owned` row and `summary.owned_whole`, until it is both marked and
 twinned, with the commands that finish it: `crate sync mark --job JOB_ID`
 while it is unmarked, and `crate sync twins --job JOB_ID` while it has no
 twin. Each stops at its own gate. One the account no longer lists, or a
-label, a set or the mirror keeps, is not named.
+label, a set or the mirror keeps, is not named. A night pass and the menu
+bar app's Sync (`sync land --pairs`) run both commands for you and leave
+their gates waiting for your Approve in the app's approval window (R-2667).
 A playlist one track short is not one of them: the pass downloads and lands
 what it lacks, and the landing writes its twin.
 
@@ -2282,6 +2308,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   same list as its last sync recorded. A pair whose two sides changed alike
   since (a track added on both) still asks, since its record must take the
   change or a later removal would read as an addition.
+- **A playlist whose every track you already own (R-2667)** gets its mark
+  and its twin from a night pass or the app's Sync too: both wait in the
+  approval window, and your Approve takes the playlist and makes its twin.
 - A twin's missing tracks are held, not downloaded, until `sync release`
   names that twin; a sync never releases them, and its report names each
   twin with a hold and its count.

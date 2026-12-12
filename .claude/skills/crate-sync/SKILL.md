@@ -346,6 +346,18 @@ its plan, and answer `approve --actor session`; when it is refused
 --rehearse` first, then answer. The closing report names each such playlist
 as "every track already owned, twin made", with its folder and track count.
 
+A night's pass and the menu bar app's Sync (`crate sync land --pairs`) plan
+both themselves and leave them waiting (R-2667): `crate status` lists a run
+of `sync mark --job JOB_ID` at `sync.mark.confirm` and one of `sync twins
+--job JOB_ID` at `sync.twins.approve`, and that pass's
+`data.summary.owned_gates` names each `run`. Skip a playlist Phillip already
+finished in the app's approval window. Otherwise answer the waiting run
+rather than planning another, after reading its screen with `crate run show
+RUN_ID`, by the same rules: `crate run decide RUN_ID GATE OPTION --actor
+session --continue`. A run named under `stale_runs` holds an answer over a
+plan that has since moved: answer it `abort` with its `clears` command and
+`--actor session`, which writes nothing.
+
 **Then file what is marked**, a second run, since filing reads the marks as
 they stood when it was planned:
 
