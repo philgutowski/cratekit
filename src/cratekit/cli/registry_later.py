@@ -1220,4 +1220,31 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    # ── The genre moves the tag verbs never recorded, offered once (U1117) ──
+    Entry(
+        name="adopt.backfill",
+        summary=(
+            "offer each row Cratekit gave a genre that the fallback genre folder still "
+            "holds as an adopt move entry, once, on the rehearsal rule"
+        ),
+        module="cratekit.tagging.genre_backfill_cli", builder="build",
+        handler_key="adopt.backfill",
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: The genre moves state entry alone, inside a session with its capture;
+        #: ``adopt move`` makes the removals under its own gate.
+        writes=frozenset(),
+        taxonomy_terms=("genre_energy",),
+        doctor_checks=("library.mounted", "rekordbox.closed", "library.paths_resolved"),
+        gates=(
+            GateSpec(
+                name="adopt.backfill.approve", options=("approve", "abort"),
+                prompt=(
+                    "Record these rows as leaving the fallback genre folder, for adopt "
+                    "move to take them out of it?"
+                ),
+                #: Explicit (R34): each entry is a removal adopt move will make.
+                explicit=True, digest_source="plan",
+            ),
+        ),
+    ),
 )

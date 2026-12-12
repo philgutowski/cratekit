@@ -139,11 +139,14 @@ def record(
     the first bucket, and a row moved back has nothing to leave there."""
     if not moved:
         return
-    kept: dict[str, Any] = {key: set(value) for key, value in read(cfg).items()}
+    before = {key: set(value) for key, value in read(cfg).items()}
+    kept: dict[str, Any] = {key: set(value) for key, value in before.items()}
     for content_id, buckets in moved.items():
         now = into if isinstance(into, str) else into.get(str(content_id), "")
         kept[str(content_id)] = (kept.get(str(content_id), set()) | set(buckets)) - {now}
-    _save(cfg, kept)
+    # A RUN THAT MOVES NOTHING WRITES NOTHING: every ``tag rows`` run names its rows.
+    if {key: value for key, value in kept.items() if value} != before:
+        _save(cfg, kept)
 
 
 def discharge(cfg: config.Config, left: Mapping[str, Iterable[str]]) -> None:
