@@ -1476,6 +1476,15 @@ remedy. Phillip answered on #1521 on 2026-12-12 to keep the renumbering a
 change, so the rehearsal stays and R-1870 is the fix. It meets the board bar (c): a set a DJ
 needs lands only after a step nothing names.
 
+**Closed 2026-12-12, R-2689 (issue #1528).** The landing's planner takes the
+library whose session records and files the set's reads ask
+(`land_native.native_planner`), and the rehearsal's area plans with the live
+library's (`land_cli._rehearse_in`): the recorded INBOX and set playlists, the
+leftovers and the library view read as the live plan reads them, and every
+write stays the area's. A set's part that pushes INBOX down rehearses equal
+and lands with neither `crate inbox rotate` nor `intake set` first
+(`tests/test_r2689_set_part_rehearsal.py`).
+
 ---
 
 ## R-2690. The binding's move out of INBOX still lowers the Seq of a removed row above it, though the order leaves removed rows alone
@@ -1568,3 +1577,24 @@ its remedy (`--rehearse`), so the cost is one more command, R-2586's class.
 
 **Closes when:** the printed command names the rehearsal, or Bandcamp lands
 through `sync bandcamp`'s tail, which rehearses.
+
+---
+
+## R-2695. A set landing's rehearsal walks the live music folder twice, once for each plan
+
+**Found:** at the review of #1528, R-2689, 2026-12-12.
+
+**The mechanism.** Since R-2689 the rehearsal area's set plan builds its
+library view on the live library (`set_playlist._LibraryView`, through
+`match_cli.library_view`), as the rehearsal's own live plan already does, so a
+set landing's rehearsal indexes the whole live music folder twice where it
+indexed it once and the area's near empty folder once before.
+
+**Measured cost.** On 3000 synthetic files a walk took 0.38 to 0.41 seconds
+over three runs with a warm cache, about 0.13 ms a file; the cost on Phillip's
+library and disk was not measured. Only a landing with `--set` pays it, and
+only when rehearsed.
+
+**Closes when:** the two plans share one library view, built once per
+rehearsal, or a timing on the real library shows the second walk is cheap.
+Ledger only.

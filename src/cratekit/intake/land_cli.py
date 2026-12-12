@@ -1223,9 +1223,11 @@ def _rehearse_in(
         payload = payload_of(rows)
         lines = plan_lines(planned, rows, target=target, archived=archived)
         # OUTSIDE THE REDIRECTION, reading the installation state the live
-        # plan read, so the two plans differ only in where the files are.
+        # plan read, and THE LIVE LIBRARY'S SESSION RECORDS AND FILES, which
+        # the area holds none of (R-2689), so the two plans differ only in
+        # where the files are. Everything the area's plan writes stays there.
         staged = landing.plan(area.staging, area.cfg, planned.batch)
-        scratch_rows = planner(area.cfg, staged)(db)
+        scratch_rows = planner(area.cfg, staged, records=cfg)(db)
         scratch_target = _folder(scratch_rows)
         pairs = _mapped_back(area, planned, (target, rows), (scratch_target, scratch_rows))
         back = rehearsal.lines(
