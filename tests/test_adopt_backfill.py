@@ -1,0 +1,215 @@
+"""U1117: ``crate adopt backfill`` offers the moves the tag verbs never recorded.
+
+A row the fallback folder (Electronica / Other) holds whose genre names another
+folder is offered as an ``adopt move`` entry only on evidence that Cratekit wrote
+that genre, and never where a person changed it by hand. Every entry is a
+removal ``adopt move`` will make, so the gate refuses an apply without an equal
+rehearsal. The library is ``tests/test_adopt_move.py``'s, seeded as
+``tests/test_tag_set_move.py`` seeds it. D1 applies.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from cratekit.adopt import collection, genre_moves
+from cratekit.core import active_taxonomy, rb_writer, review, session, tags
+from cratekit.core.exit_codes import ExitCode
+from cratekit.tagging import genre_backfill as backfill
+from cratekit.tagging import genre_backfill_cli, retag
+from cratekit.write import row_baseline
+from tests.cli_drive import drive
+from tests.test_tag_rows import acts
+from tests.test_tag_set_move import (
+    FALLBACK,
+    HIGH,
+    LOW,
+    NEW_BUCKET,
+    NEW_GENRE,
+    _held,
+    _move,
+    _place,
+    _seed_fallback,
+    _shown,
+)
+from tests.test_tag_set_move import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_tag_set_move import _reader_cache as _reader_cache  # noqa: PLC0414
+from tests.test_tag_set_move import (
+    _release_process_locks as _release_process_locks,  # noqa: PLC0414
+)
+from tests.test_tag_set_move import library as library  # noqa: PLC0414
+from tests.test_tag_set_move import machine as machine  # noqa: PLC0414
+from tests.test_tag_set_move import silence as silence  # noqa: PLC0414
+
+VERB = ["adopt", "backfill"]
+GATE = genre_backfill_cli.APPROVE_GATE
+
+#: Each row the fallback folder holds, by what it shows; ``deep`` is filed in the
+#: new folder only and gives its genre a lookup row.
+MARKED, ANSWERED, BY_HAND, UNMARKED, UNJUDGED, NEEDS, OWN = (
+    "marked", "answered", "byhand", "unmarked", "unjudged", "needs", "own",
+)
+
+
+def _file(cfg, content_id: str) -> Path:
+    return Path(cfg.library.root) / "Music" / f"{content_id}.flac"
+
+
+def _answer_retag(cfg, content_id: str, genre_bucket: str) -> None:
+    """A person's ``tag retag`` answer for the file, as the review queue keeps it."""
+    declared = active_taxonomy.load(cfg)
+    with review.open_store(cfg) as store:
+        item = review.offer(
+            store,
+            queue=review.Queue.GENRE,
+            kind=retag.KIND,
+            identity=retag.identity_for(_file(cfg, content_id)),
+            payload={"path": str(_file(cfg, content_id)), "current": "Electronica"},
+            options=retag.options_for(declared),
+            handler_key=retag.HANDLER_KEY,
+        )
+        review.resolve(
+            store, item.item_id, review.Verdict.ACCEPTED, option=genre_bucket, actor="test"
+        )
+
+
+@pytest.fixture
+def owed(machine, silence):
+    """Seven rows in the fallback folder's high band and ``deep`` in the new folder."""
+    tracks = [
+        (MARKED, NEW_GENRE, "8"), (ANSWERED, NEW_GENRE, "8"), (BY_HAND, NEW_GENRE, "8"),
+        (UNMARKED, NEW_GENRE, "8"), (UNJUDGED, NEW_GENRE, "8"), (NEEDS, "", "8"),
+        (OWN, "Experimental", "8"), ("deep", NEW_GENRE, "2"),
+    ]
+    places = [
+        *((*_place(FALLBACK, HIGH), cid) for cid, _genre, _e in tracks if cid != "deep"),
+        (*_place(NEW_BUCKET, LOW), "deep"),
+    ]
+    cfg = _seed_fallback(machine, silence, tracks, places)
+    # Tag set's and the phone's mark: a person set the genre through Cratekit.
+    for content_id in (MARKED, UNJUDGED):
+        assert tags.write_tags(_file(cfg, content_id), {"genrehand": "2026-12-12"})
+    _answer_retag(cfg, ANSWERED, NEW_BUCKET)
+    # A hand change in rekordbox: the row says Deep House, Cratekit last left Electronica.
+    assert tags.write_tags(_file(cfg, BY_HAND), {"genre": "Electronica", "genrehand": "2026-12-12"})
+    handle = rb_writer.open_db(
+        rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
+    )
+    try:
+        row_baseline.record(
+            cfg, handle, row_baseline.GENRE,
+            {MARKED: NEW_GENRE, ANSWERED: NEW_GENRE, UNMARKED: NEW_GENRE, BY_HAND: "Electronica"},
+        )
+    finally:
+        rb_writer.close_db(handle)
+    collection.reset_cache()
+    return cfg
+
+
+def _plan(cfg) -> backfill.Backfill:
+    return genre_backfill_cli.read_plan(cfg, active_taxonomy.load(cfg))
+
+
+def test_only_a_genre_cratekit_wrote_and_nobody_changed_since_is_offered(owed):
+    plan = _plan(owed)
+    said = {item.content_id: (item.action, item.reason, item.evidence) for item in plan.items}
+    assert said == {
+        MARKED: (backfill.OFFER, "", backfill.BY_HAND_MARK),
+        ANSWERED: (backfill.OFFER, "", backfill.BY_RETAG_ANSWER),
+        BY_HAND: (backfill.LEAVE, backfill.CHANGED_BY_HAND, ""),
+        UNMARKED: (backfill.LEAVE, backfill.NO_WRITE_RECORD, ""),
+        UNJUDGED: (backfill.LEAVE, backfill.NO_BASELINE, ""),
+    }
+    # A row still needing a genre, and one whose genre names the folder, are
+    # counted and never listed.
+    assert (plan.counts[backfill.NEEDS_GENRE], plan.counts[backfill.ITS_OWN_FOLDER]) == (1, 1)
+    assert {item.into for item in plan.offers} == {NEW_BUCKET}
+
+
+def test_a_file_that_does_not_carry_the_rows_genre_is_never_offered(owed):
+    assert tags.write_tags(_file(owed, MARKED), {"genre": "Tech House"})
+    (item,) = [one for one in _plan(owed).items if one.content_id == MARKED]
+    assert (item.action, item.reason) == (backfill.LEAVE, backfill.FILE_DIFFERS)
+
+
+def test_an_unreadable_mark_is_no_evidence(owed, monkeypatch):
+    monkeypatch.setattr(backfill.hand_marks, "read_mark", lambda _path, _field: None)
+    offered = {item.content_id for item in _plan(owed).offers}
+    assert offered == {ANSWERED}
+
+
+def test_with_no_acknowledgment_the_verb_refuses_before_the_gate(owed):
+    session.ack_path(owed).unlink()
+    code, refused = drive(VERB)
+    assert code == int(ExitCode.ACK_REQUIRED), refused
+    assert "gate" not in (refused.get("cause") or {}).get("detail", {})
+
+
+def test_every_entry_is_a_change_so_the_gate_refuses_an_apply_without_a_rehearsal(owed):
+    code, asked = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    shown = asked["cause"]["detail"]["shown"]
+    assert shown["plan writes"] == {"adds": 0, "changes": 2}
+    assert shown["rehearsal_verdict"]["verdict"] == "none"
+    code, refused, _asked = acts(VERB, GATE, "approve")
+    assert code != int(ExitCode.OK)
+    assert refused["cause"]["reason"] == "rehearsal-required"
+    assert "crate adopt backfill --rehearse" in refused["cause"]["message"]
+    assert dict(genre_moves.read(owed)) == {}
+
+
+def test_after_its_rehearsal_the_backfill_records_and_adopt_move_moves(owed):
+    code, rehearsed = drive([*VERB, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    assert rehearsed["data"]["totals"]["rehearsal"]["recorded"] == 2
+    # The copy took the entries; the library did not.
+    assert dict(genre_moves.read(owed)) == {}
+
+    code, recorded, asked = acts(VERB, GATE, "approve")
+    assert code == int(ExitCode.OK), recorded
+    assert asked["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "equal"
+    assert dict(genre_moves.read(owed)) == {
+        MARKED: frozenset({FALLBACK}), ANSWERED: frozenset({FALLBACK})
+    }
+    assert {move["content_id"] for move in _shown()["items"]} == {MARKED, ANSWERED}
+    _move()
+    assert _held(owed, MARKED) == {_place(NEW_BUCKET, HIGH)}
+    # NOTHING ELSE MOVED: a row a person changed by hand stays where it was.
+    assert _held(owed, BY_HAND) == {_place(FALLBACK, HIGH)}
+    assert _held(owed, UNMARKED) == {_place(FALLBACK, HIGH)}
+
+    # A SECOND RUN OFFERS NOTHING: each recorded row is listed already recorded.
+    assert not _plan(owed).offers
+
+
+def test_a_restore_of_the_backfill_session_takes_its_entries_back(owed):
+    drive([*VERB, "--rehearse"])
+    code, recorded, _asked = acts(VERB, GATE, "approve")
+    assert code == int(ExitCode.OK), recorded
+    (record,) = [one for one in session.records(owed) if one.workflow == backfill.WORKFLOW]
+    code, restored, _refused = acts(
+        ["restore", "run", record.session_id], "restore.run.confirm", "restore"
+    )
+    assert code == int(ExitCode.OK), restored
+    assert dict(genre_moves.read(owed)) == {}
+
+
+def test_a_plan_that_moved_since_the_approval_writes_nothing(owed):
+    approved = _plan(owed)
+    assert tags.write_tags(_file(owed, MARKED), {"genre": "Tech House"})
+    with pytest.raises(Exception) as refused:
+        genre_backfill_cli.written(owed, active_taxonomy.load(owed), approved)
+    assert refused.value.cause.reason == "decision-stale"
+    assert dict(genre_moves.read(owed)) == {}
+
+
+def test_a_tree_that_could_not_be_read_offers_nothing_and_says_so(owed, monkeypatch):
+    from cratekit.adopt import placements
+
+    monkeypatch.setattr(placements, "read_placements", lambda *_a, **_k: placements.UNREAD)
+    plan = _plan(owed)
+    assert (plan.tree_read, plan.items) == (False, ())
+    notes = genre_backfill_cli._notes(plan)
+    assert [note["code"] for note in notes] == [genre_backfill_cli.TREE_UNREAD]

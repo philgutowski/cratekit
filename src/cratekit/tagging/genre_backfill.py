@@ -301,10 +301,13 @@ def unrecorded(cfg: config.Config, plan: Backfill) -> tuple[str, ...]:
 def payload(plan: Backfill) -> dict[str, Any]:
     """What the gate shows: the folder, every listed row and the counts."""
     return {
-        "bucket": plan.bucket,
-        "tree_read": plan.tree_read,
+        "digest": plan.digest,
         "items": [item.to_json() for item in plan.items],
-        "totals": {"offered": len(plan.offers), **dict(plan.counts)},
+        "totals": {
+            "bucket": plan.bucket, "tree_read": plan.tree_read, "offered": len(plan.offers),
+            **dict(plan.counts),
+        },
+        "chunk": None,
     }
 
 
