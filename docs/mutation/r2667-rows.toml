@@ -13,7 +13,7 @@ new = '''        if state.verb != VERBS[verb]:'''
 id = "O2_verb_filter"
 description = "waiting_runs: drop the verb check, so another verb's run with the same words is read"
 file = "src/cratekit/cli/sync_owned_step.py"
-surface = "internal"
+surface = "maintainer"
 old = '''        if state.verb != VERBS[verb] or tuple(state.argv or ()) != wanted:'''
 new = '''        if tuple(state.argv or ()) != wanted:'''
 
@@ -21,7 +21,7 @@ new = '''        if tuple(state.argv or ()) != wanted:'''
 id = "O3_gate_filter"
 description = "waiting_runs: a run waiting anywhere counts, not only at the verb's gate"
 file = "src/cratekit/cli/sync_owned_step.py"
-surface = "internal"
+surface = "maintainer"
 old = '''        if waits is not None and waits.gate == GATES[verb]:'''
 new = '''        if waits is not None:'''
 
