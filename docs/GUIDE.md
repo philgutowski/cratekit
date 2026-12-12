@@ -2346,9 +2346,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlists` keeps the label playlists on the account. It is known by its
   declared name, by the root a native landing records when it files label
   tracks under it, and by the year playlists earlier landings' records name
-  where they still sit as filed, in a top folder holding only label folders
-  of `<Label> <year>` playlists, never a keep folder. A pair you marked on a
-  playlist under it is left and named, never synced or unpaired. A `LABELS`
+  where they still sit as filed: under the top folder holding one (never a
+  keep folder), each folder named for a label those records name or a label
+  you follow is a label folder and is listed, while anything else there of
+  your own is still paired. A pair you marked on a playlist under any of
+  these is left and named, never synced or unpaired. A `LABELS`
   entry added to `outbound.pair_skip_folders` as a stopgap may be taken out
   once a `crate sync pair` plan lists the LABELS playlists under `not
   paired` with the label playlists reason.

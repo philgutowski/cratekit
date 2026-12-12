@@ -47,9 +47,6 @@ from cratekit.intake import ingest
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from cratekit.intake import landing
 
-#: A year playlist's title, ``<Label> <year>``, as this module names one (U1118).
-YEAR_TITLE = re.compile(r"(.+) ([0-9]{4})")
-
 #: Where a plan's labels came from, as the gate screen and the record say it.
 MANIFEST = "manifest"
 LABEL = "label"
@@ -747,20 +744,24 @@ def record_commit(record: session.SessionRecord, written: Written, cfg: config.C
     )
 
 
-def filed_roots(cfg: config.Config, db: Any, *, keep: Sequence[str]) -> frozenset[str]:
-    """Every live top folder a native landing's record says a label year playlist was filed under.
+def filed_folders(
+    cfg: config.Config, db: Any, *, keep: Sequence[str], followed: Sequence[str] = ()
+) -> frozenset[str]:
+    """The live label folders a native landing's records place in a catalogue tree (U1118).
 
-    U1118. Read by the year playlists' ids, so a catalogue tree renamed in
-    rekordbox before any root was recorded is still found. A year playlist
-    counts only where it still sits as filed, ``<Top> / <Label> / <Label>
-    <year>``, every name compared under the landing's fold, and only when the
-    top holds nothing but such label folders of year playlists, the shape this
-    module writes; a top a keep folder names never counts. So a label folder a
-    person drags into a folder of their own never makes it the catalogue.
+    Read by the year playlists' ids, so a catalogue tree renamed in rekordbox
+    before any root was recorded is still found. A year playlist counts only
+    where it still sits as filed, ``<Top> / <Label> / <Label> <year>``, every
+    name compared under the landing's fold, under a top at the playlist root
+    that no keep folder names. Under each such top, every folder named for a
+    label those records name or one of ``followed`` is a label folder. Never
+    the top itself: a top may hold the author's own playlists, or a label
+    folder a person dragged into a folder of their own, and only the label
+    folders are the catalogue's.
 
-    A record that cannot be read, or a log that cannot be listed, names no
-    root here and refuses nothing: ``crate sync pair`` already says so in its
-    own warning, and a landing's commit records its root in the registry.
+    A record that cannot be read, or a log that cannot be listed, names
+    nothing here and refuses nothing: ``crate sync pair`` already says so in
+    its own warning, and a landing's commit records its root in the registry.
     """
     entries: list[tuple[str, str, str]] = []
     records, _unread = session.scan_log(cfg)
@@ -785,22 +786,8 @@ def filed_roots(cfg: config.Config, db: Any, *, keep: Sequence[str]) -> frozense
     def parent(row: Any) -> Any:
         return rows.get(str(getattr(row, "ParentID", "") or ""))
 
-    held: dict[str, list[Any]] = {}
-    for row in rows.values():
-        held.setdefault(str(getattr(row, "ParentID", "") or ""), []).append(row)
-
-    def shaped(top: Any) -> bool:
-        """Whether every node under ``top`` is a label folder of ``<Label> <year>`` playlists."""
-        for label in held.get(str(top.ID), ()):
-            if not _of_kind(label, folder=True):
-                return False
-            for year in held.get(str(label.ID), ()):
-                titled = YEAR_TITLE.fullmatch(named(year))
-                if not _of_kind(year, folder=False) or titled is None or titled[1] != named(label):
-                    return False
-        return True
-
-    roots: set[str] = set()
+    tops: set[str] = set()
+    labels = {_folded(one) for one in followed}
     for row_id, name, label in entries:
         year = rows.get(row_id)
         if year is None or not _of_kind(year, folder=False) or named(year) != _folded(name):
@@ -814,11 +801,17 @@ def filed_roots(cfg: config.Config, db: Any, *, keep: Sequence[str]) -> frozense
             or not _of_kind(top, folder=True)
             or str(getattr(top, "ParentID", "") or "") not in rb_writer.ROOT_PARENT_SENTINELS
             or named(top) in kept
-            or not shaped(top)
         ):
             continue
-        roots.add(str(top.ID))
-    return frozenset(roots)
+        tops.add(str(top.ID))
+        labels.add(_folded(label))
+    return frozenset(
+        str(row.ID)
+        for row in rows.values()
+        if str(getattr(row, "ParentID", "") or "") in tops
+        and _of_kind(row, folder=True)
+        and named(row) in labels
+    )
 
 
 def years_filed(record: session.SessionRecord, label: str) -> frozenset[str] | None:

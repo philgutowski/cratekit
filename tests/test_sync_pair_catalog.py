@@ -152,9 +152,25 @@ def test_a_label_folder_dragged_into_an_authors_own_top_never_hides_that_top(wor
     sets = world.folder("SETS")
     world.sql("UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", sets, puls)
     world.playlist("Opener", "2", under=sets)
-    assert _skipped(plan_only()) == []
+    assert _skipped(plan_only()) == ["SETS / PULS / PULS 2026"]
+    envelope = exited(sync())
+    assert list(world.in_folder("SETS")) == ["SETS Opener"]
+    assert "a label folder of the label catalogue" in _said(envelope, pair_cli.NOT_DISCOVERED)
+
+
+def test_an_authors_year_titled_folder_beside_a_dragged_label_folder_is_still_theirs(world, cfg):
+    """Round two's finding: GIGS / Berlin / Berlin 2025 is the author's, whatever its titles."""
+    gigs = world.folder("GIGS")
+    berlin = world.folder("Berlin", under=gigs)
+    world.playlist("Berlin 2025", "2", under=berlin)
+    tree = world.folder("Record Labels")
+    puls = world.folder("PULS", under=tree)
+    year = world.playlist("PULS 2026", "1", under=puls)
+    _landed(cfg, (year, "PULS", 2026))
+    world.sql("UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", gigs, puls)
+    assert _skipped(plan_only()) == ["GIGS / PULS / PULS 2026"]
     exited(sync())
-    assert sorted(world.in_folder("SETS")) == ["SETS Opener", "SETS PULS PULS 2026"]
+    assert list(world.in_folder("GIGS")) == ["GIGS Berlin Berlin 2025"]
 
 
 def test_a_pair_under_an_authors_top_a_label_folder_was_dragged_into_keeps_syncing(world, cfg):
@@ -175,25 +191,38 @@ def test_a_pair_under_an_authors_top_a_label_folder_was_dragged_into_keeps_synci
     assert world.held(opener) == ["1", "2", "4"]
 
 
-@pytest.mark.parametrize("beside", ["a plain playlist", "a smart playlist", "an untitled year", "a deeper folder"])
-def test_a_top_holding_anything_but_label_folders_of_years_is_not_the_catalogue(world, cfg, beside):
+def test_a_renamed_tree_holding_more_than_label_folders_leaves_out_every_label_folder(world, cfg):
+    """Round two's finding: a node of the author's own in the tree never brings the label playlists back."""
+    from cratekit.label import registry as labels
+
     tree, held = _label_tree(world)
     puls = world.sql("SELECT ParentID FROM djmdPlaylist WHERE ID = ?", held["2026"])[0][0]
-    if beside == "a plain playlist":
-        world.playlist("Mine", "2", under=tree)
-    elif beside == "a smart playlist":
-        smart = world.playlist("PULS 2024", "2", under=puls)
-        world.sql("UPDATE djmdPlaylist SET Attribute = 4 WHERE ID = ?", smart)
-    elif beside == "an untitled year":
-        world.playlist("PULS Favourites", "2", under=puls)
-    else:
-        world.folder("PULS 2023", under=puls)
+    world.playlist("PULS Favourites", "2", under=puls)
+    anjuna = world.folder("Anjunadeep", under=tree)
+    world.playlist("Anjunadeep 2025", "3", under=anjuna)
+    other = world.folder("Unfollowed", under=tree)
+    world.playlist("Unfollowed 2024", "4", under=other)
+    world.playlist("To file", "5", under=tree)
+    labels.RegistryStore().add("Anjunadeep")
     _landed(cfg, (held["2026"], "PULS", 2026))
-    handle = world.open()
-    try:
-        assert label_filing.filed_roots(cfg, handle, keep=()) == frozenset()
-    finally:
-        rb_writer.close_db(handle)
+    assert sorted(_skipped(plan_only())) == [
+        "LABELS / Anjunadeep / Anjunadeep 2025",
+        "LABELS / PULS / PULS 2025",
+        "LABELS / PULS / PULS 2026",
+        "LABELS / PULS / PULS Favourites",
+    ]
+    exited(sync())
+    assert sorted(world.in_folder("LABELS")) == ["LABELS To file", "LABELS Unfollowed Unfollowed 2024"]
+
+
+def test_a_followed_label_is_no_label_folder_under_a_top_no_landing_named(world, cfg):
+    from cratekit.label import registry as labels
+
+    gigs = world.folder("GIGS")
+    anjuna = world.folder("Anjunadeep", under=gigs)
+    world.playlist("Anjunadeep 2025", "1", under=anjuna)
+    labels.RegistryStore().add("Anjunadeep")
+    assert _skipped(plan_only()) == []
 
 
 def test_a_pair_under_a_tree_only_the_records_name_is_left(world, cfg):
@@ -231,7 +260,7 @@ def test_a_year_playlist_no_longer_where_a_landing_filed_it_names_no_root(world,
     _landed(cfg, (year, "PULS", 2026))
     handle = world.open()
     try:
-        assert label_filing.filed_roots(cfg, handle, keep=cfg.library.keep_folders) == frozenset()
+        assert label_filing.filed_folders(cfg, handle, keep=cfg.library.keep_folders) == frozenset()
     finally:
         rb_writer.close_db(handle)
 
@@ -246,8 +275,8 @@ def test_the_records_read_folds_names_as_the_landing_does(world, cfg):
     _landed(cfg, (year, composed, 2026))
     handle = world.open()
     try:
-        assert label_filing.filed_roots(cfg, handle, keep=()) == frozenset({tree})
-        assert label_filing.filed_roots(cfg, handle, keep=("labels",)) == frozenset()
+        assert label_filing.filed_folders(cfg, handle, keep=()) == frozenset({label})
+        assert label_filing.filed_folders(cfg, handle, keep=("labels",)) == frozenset()
     finally:
         rb_writer.close_db(handle)
 

@@ -51,17 +51,6 @@ new = '''            continue
             raise registry_unreadable('''
 
 [[rows]]
-id = "R6_anchors_not_an_array_refuses"
-description = "read_path: read an anchors entry that is not an array as none"
-file = "src/cratekit/core/tree_registry.py"
-surface = "user"
-tests = ["tests/test_tree_registry.py"]
-old = '''    if not isinstance(anchors, list):
-        raise registry_unreadable(f"{path} has an anchors entry that is not an array")'''
-new = '''    if not isinstance(anchors, list):
-        anchors = []'''
-
-[[rows]]
 id = "R7_write_keeps_anchors"
 description = "write: leave the anchors out of the file"
 file = "src/cratekit/core/tree_registry.py"
@@ -82,19 +71,8 @@ old = '''        record, written.tree_id, session.ChangeSummary(changes), cfg, r
 new = '''        record, written.tree_id, session.ChangeSummary(changes), cfg'''
 
 [[rows]]
-id = "L1b_session_records_the_root"
-description = "session.record_commit: record no anchor for a root it is given"
-file = "src/cratekit/core/session.py"
-surface = "user"
-tests = ["tests/test_sync_pair_catalog.py", "tests/test_intake_land_labels_native.py", "tests/test_session_cli.py"]
-old = '''    if root:
-        from cratekit.core import tree_registry  # the registry reads this module's log'''
-new = '''    if False:
-        from cratekit.core import tree_registry  # the registry reads this module's log'''
-
-[[rows]]
 id = "L2_year_playlist_name"
-description = "filed_roots: take a year playlist renamed since the landing as still filed"
+description = "filed_folders: take a year playlist renamed since the landing as still filed"
 file = "src/cratekit/intake/label_filing.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py"]
@@ -103,7 +81,7 @@ new = '''        if year is None or not _of_kind(year, folder=False):'''
 
 [[rows]]
 id = "L3_label_folder_name"
-description = "filed_roots: take a label folder of another name as the year's label folder"
+description = "filed_folders: take a label folder of another name as the year's label folder"
 file = "src/cratekit/intake/label_filing.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py"]
@@ -112,7 +90,7 @@ new = '''        if folder is None or not _of_kind(folder, folder=True):'''
 
 [[rows]]
 id = "L4_top_at_the_root"
-description = "filed_roots: take a label folder's parent nested below the root as a top"
+description = "filed_folders: take a label folder's parent nested below the root as a top"
 file = "src/cratekit/intake/label_filing.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py"]
@@ -122,7 +100,7 @@ new = ''''''
 
 [[rows]]
 id = "L5_keep_folder_never_the_catalogue"
-description = "filed_roots: take a keep folder as the catalogue when a year playlist was moved into it"
+description = "filed_folders: take a keep folder as the catalogue when a year playlist was moved into it"
 file = "src/cratekit/intake/label_filing.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py"]
@@ -131,43 +109,66 @@ old = '''            or named(top) in kept
 new = ''''''
 
 [[rows]]
-id = "L6_year_is_a_playlist"
-description = "filed_roots: take a playlist moved straight under the top (year read as its own label folder) by dropping the kind check"
+id = "L7_never_the_top_itself"
+description = "filed_folders: give the records' tops themselves, so a top holding the author's own playlists is hidden whole"
 file = "src/cratekit/intake/label_filing.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py"]
-old = '''        if folder is None or not _of_kind(folder, folder=True) or named(folder) != _folded(label):'''
-new = '''        if folder is None or named(folder) != _folded(label):'''
+old = '''    return frozenset(
+        str(row.ID)
+        for row in rows.values()
+        if str(getattr(row, "ParentID", "") or "") in tops
+        and _of_kind(row, folder=True)
+        and named(row) in labels
+    )'''
+new = '''    return frozenset(tops)'''
 
 [[rows]]
-id = "L7_top_shaped_as_the_catalogue"
-description = "filed_roots: take a top holding the author's own playlists beside a dragged label folder"
+id = "L8_only_named_labels"
+description = "filed_folders: take every folder under a records' top as a label folder, the author's own included"
 file = "src/cratekit/intake/label_filing.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py"]
-old = '''            or not shaped(top)
-'''
-new = ''''''
+old = '''        and _of_kind(row, folder=True)
+        and named(row) in labels'''
+new = '''        and _of_kind(row, folder=True)'''
 
 [[rows]]
-id = "L8_shape_year_titles"
-description = "filed_roots.shaped: take any plain playlist under a label folder as a year"
+id = "L9_followed_labels_count"
+description = "filed_folders: ignore the followed labels, so a label folder no landing named is offered"
 file = "src/cratekit/intake/label_filing.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py"]
-old = '''                if not _of_kind(year, folder=False) or titled is None or titled[1] != named(label):'''
-new = '''                if not _of_kind(year, folder=False):'''
+old = '''    labels = {_folded(one) for one in followed}'''
+new = '''    labels: set[str] = set()'''
 
 [[rows]]
-id = "L9_shape_only_folders_at_the_top"
-description = "filed_roots.shaped: take a top holding a plain playlist of its own"
+id = "L10_only_under_a_records_top"
+description = "filed_folders: take a followed label's folder under any top, not only one a landing's record names"
 file = "src/cratekit/intake/label_filing.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py"]
-old = '''            if not _of_kind(label, folder=True):
-                return False'''
-new = '''            if not _of_kind(label, folder=True):
-                continue'''
+old = '''        if str(getattr(row, "ParentID", "") or "") in tops
+        and _of_kind(row, folder=True)'''
+new = '''        if _of_kind(row, folder=True)'''
+
+[[rows]]
+id = "M5_scope_reads_followed"
+description = "scoped_tops: pass no followed labels to the records' read"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_catalog.py"]
+old = '''        cfg, db, keep=cfg.library.keep_folders, followed=_followed()'''
+new = '''        cfg, db, keep=cfg.library.keep_folders'''
+
+[[rows]]
+id = "D4_label_folder_listed"
+description = "discover: pass over a label folder of the catalogue silently instead of listing it"
+file = "src/cratekit/sync/pair_discover.py"
+surface = "user"
+tests = ["tests/test_sync_pair_catalog.py", "tests/test_sync_pair_discover.py"]
+old = '''        if path and node_id in catalog_roots:'''
+new = '''        if False:'''
 
 [[rows]]
 id = "M1_tops_hold_anchors"

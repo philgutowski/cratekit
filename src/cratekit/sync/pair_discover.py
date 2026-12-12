@@ -255,8 +255,15 @@ def discover(
     def walk(row: Any, path: tuple[str, ...], skip_why: str) -> None:
         node_id = str(row.ID)
         name = str(getattr(row, "Name", "") or "")
-        # A top in the roots is passed over below, but for the catalogue's.
-        if path and node_id in roots:
+        if path and node_id in catalog_roots:
+            # U1118. A LABEL FOLDER OF THE CATALOGUE, wherever its top is.
+            skip_why = skip_why or (
+                f"it sits in {name!r}, a label folder of the label catalogue, whose "
+                f"label playlists crate label playlists keeps on the account, so it "
+                f"stays in rekordbox only"
+            )
+        elif path and node_id in roots:
+            # A top in the roots is passed over below, but for the catalogue's.
             return
         if node_id in homes:
             if not unsure:

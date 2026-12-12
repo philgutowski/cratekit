@@ -745,8 +745,8 @@ def catalog_tree(declared, registry, filed: frozenset[str]) -> tuple[frozenset[s
     """The label catalogue tree's roots and its declared display (U1118).
 
     Its roots are the ones the registry records for it, a cutover's or found
-    ones, and ``filed``, the tops its landings' records name
-    (``label_filing.filed_roots``). No catalogue declared, no tree.
+    ones, and ``filed``, the label folders its landings' records place in a
+    tree (``label_filing.filed_folders``). No catalogue declared, no tree.
     """
     node = declared.catalog
     if node is None:
@@ -767,10 +767,25 @@ def scoped_tops(cfg, db) -> tuple[tuple[frozenset[str], frozenset[str]], tuple[f
     declared = active_taxonomy.load(cfg)
     registry = tree_registry.read(cfg)
     roots, names = generated_tops(declared, registry)
-    catalog = catalog_tree(
-        declared, registry, label_filing.filed_roots(cfg, db, keep=cfg.library.keep_folders)
+    filed = label_filing.filed_folders(
+        cfg, db, keep=cfg.library.keep_folders, followed=_followed()
     )
+    catalog = catalog_tree(declared, registry, filed)
     return (roots | catalog[0], names), catalog
+
+
+def _followed() -> tuple[str, ...]:
+    """Every followed label's name, or none when the list cannot be read (U1118).
+
+    None only narrows what is left out: a label folder no landing names is then
+    offered on the gate, where it is seen.
+    """
+    from cratekit.label import registry as labels
+
+    try:
+        return tuple(entry.name for entry in labels.RegistryStore().load().labels.values())
+    except CratekitError:
+        return ()
 
 
 def _scope_rekordbox(
@@ -794,10 +809,13 @@ def _scope_rekordbox(
     roots, names = tops
     chain = ((found.playlist_id, found.name), *found.ancestors)
     top_id, top_name = found.top
-    if any(node_id in roots for node_id, _name in chain) or top_name in names:
+    held = [name for node_id, name in chain if node_id in roots]
+    if held or top_name in names:
+        under = held[0] if held else top_name
         raise _out_of_scope(
             f"the rekordbox playlist {found.name!r} ({rekordbox_id}) sits under "
-            f"{top_name!r}, one of Cratekit's own trees, which Cratekit writes",
+            f"{under!r}, one of Cratekit's own trees or a label folder of its "
+            f"catalogue, which Cratekit writes",
             rekordbox_id=rekordbox_id,
             top=top_id,
         )
