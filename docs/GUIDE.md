@@ -1737,7 +1737,11 @@ analyze adopt` after the visit. Neither is a warning.
   record (When rekordbox updates itself) to a scratch folder,
   applies the landing to the copy over clones of the staged files, reports the
   digest and removes the folder. Nothing in the library or the database
-  changes; a staged file rekordbox cannot export is converted in staging
+  changes. A set landing's plan in the scratch folder reads the set's earlier
+  landings from the library's own session records, and the tracks the library
+  already holds from its own music folder, as the live plan does, so a set's
+  later part rehearses equal however INBOX stands (R-2689); what it writes
+  stays in the scratch folder. A staged file rekordbox cannot export is converted in staging
   first, as every landing does, so the live landing plans the same file. The live landing's
   gate then carries `rehearsal_verdict` on the newest rehearsal of the same
   folder and batch: `equal` when the digests are; `differs-in-paths` when
