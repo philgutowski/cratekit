@@ -851,14 +851,15 @@ def native_planner(
     hearted: tuple[account_playlists.Hearted, ...], owned: tuple[account_playlists.HeartRow, ...],
     unfiled: str, set_job: jobs.Job | None, words: set_playlist.SetWords | None,
     reports: tuple[dict[str, Any], ...], set_planned: list[set_playlist.SetPlaylistPlan],
-) -> Callable[[config.Config, landing.Plan], Callable[[Any], native.NativePlan]]:
+) -> Callable[..., Callable[[Any], native.NativePlan]]:
     """The landing's planner: given a library and its staged files, a plan made on a handle.
 
     ONE PLANNER, TWO PLACES (U162): the live landing and its rehearsal's
     scratch area plan through this same code. Each set plan made is appended
-    to ``set_planned``. ``records`` is the library whose session records and
-    files the set's reads ask, the config planned on unless given: the area
-    holds neither, so its plan is given the live library's (R-2689).
+    to ``set_planned``. The planner it answers takes a keyword ``records``,
+    the library whose session records and files the set's reads ask, the
+    config planned on unless given: a rehearsal's area holds neither, so its
+    plan is given the live library's (R-2689).
     """
     declared, registry = medium.declared, medium.registry
     tree_id = declared.intake.id

@@ -10,11 +10,12 @@ records and files, as the live plan does; everything it writes stays the area's.
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 from cratekit.core import config, session
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import native, set_playlist
+from cratekit.intake import batch_name, native, set_playlist
 from tests import cutover_fixtures
 from tests import test_intake_land_native as land_native
 from tests import test_set_inspiration_playlist as inspiration
@@ -108,3 +109,28 @@ def test_without_the_live_reads_the_area_plan_leaves_the_held_track_out_and_refu
     assert refused["cause"]["reason"] == "decision-stale"
     assert "set_playlist" in refused["cause"]["message"]
     assert len(set(planned_with)) == 2, "the live and the area's plan were both made"
+
+
+def test_a_forced_rehearsal_of_a_sets_second_part_joins_the_playlists_its_first_part_recorded(
+    native_library, silence, monkeypatch
+):
+    """The record half: the area plans the join the live records name, INBOX and INSPIRATION both."""
+    cfg, root_id = native_library
+    cutover_fixtures.add_folder(cfg, FOLDER)
+    job_id = set_job(cfg, ("Zebra", "Apple"))
+    _stage(cfg, silence, "Zebra")
+    _shown(_land("--set", job_id, *WORDS))
+    _stage(cfg, silence, "Loose")
+    assert "inbox playlist" not in _shown(["intake", "land"])
+    monkeypatch.setattr(batch_name, "today", lambda: date(2026, 10, 10))
+    _stage(cfg, silence, "Apple")
+    verb = [*joined.SECOND, "--set", job_id, *WORDS]
+    code, rehearsed = drive([*verb, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    shown = _shown(verb)
+    assert "equal to this plan's" in shown["rehearsal"], shown["rehearsal"]
+    assert shown["inbox"].startswith("adds to the playlist an earlier landing")
+    assert shown["playlist"].startswith("adds to the playlist an earlier write made")
+    rows = _row_ids_by_name(cfg)
+    assert _inbox_under(cfg, root_id)[NAME] == ["Zebra", "Apple"]
+    assert _members(cfg, _inspiration_playlist(cfg, root_id)) == [rows["Zebra"], rows["Apple"]]
