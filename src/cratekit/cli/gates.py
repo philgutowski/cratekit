@@ -546,6 +546,25 @@ class RunState:
     #: once the gate passes, so a continue after a broken apply reads the same.
     frozen: dict[str, Any] = field(default_factory=dict)
 
+    def withdraw(self, gate: str) -> bool:
+        """Withdraw what this run offers at ``gate`` while it holds no answer there (R-2669).
+
+        A run that showed its gate and now plans nothing to write waits no
+        more: its offer, its kept screen and its open gate go, so no approval
+        window or glance offers an Approve that would write nothing, as
+        ``sync pair`` withdraws its own (U1089). A gate a person or the app
+        has answered is never rewritten, so it is left as it is and False
+        said. True when anything was withdrawn.
+        """
+        if gate in self.decisions:
+            return False
+        offered = self.offers.pop(gate, None) is not None
+        shown = self.screens.pop(gate, None) is not None
+        opened = self.open_gate == gate
+        if opened:
+            self.open_gate = None
+        return offered or shown or opened
+
     def to_json(self) -> dict[str, Any]:
         record = {
             "version": RUN_SCHEMA_VERSION,

@@ -19,6 +19,15 @@ One holding an answer that no longer binds its offer (U1107's settled run,
 whose next resume refuses the answer as stale) is left, named with the
 command that clears it, and a fresh run is planned.
 
+A GATE LEFT WAITING IS WITHDRAWN ONCE ITS PLAYLIST IS FINISHED ANOTHER WAY
+(R-2669). Every run of exactly ``sync mark --job JOB_ID`` or ``sync twins
+--job JOB_ID`` waiting unanswered at its gate that this pass did not plan,
+its playlist since marked or twinned by another command, or named no more
+once both are done, is planned again in place, so the verb itself, reading
+the library now, withdraws its offer when it plans nothing and shows its
+gate afresh when it still does. Such an entry reads ``withdrawn`` under its
+run. A run holding an answer is never planned again here.
+
 ON THE REHEARSAL RULE (U1093): once the twin's gate waits, the step runs
 ``sync twins --job --rehearse --if-required`` under the same run, on the plan
 its gate showed, and when that rehearsed, shows the gate again so its screen
@@ -33,7 +42,7 @@ from __future__ import annotations
 
 import dataclasses
 import shlex
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from cratekit.cli import gates, sync_pair_step, tail
@@ -52,10 +61,12 @@ GATES = {MARK: "sync.mark.confirm", TWIN: "sync.twins.approve"}
 ABORT = "abort"
 
 #: ``summary["owned_gates"][n]["state"]``: its gate waits under ``run``; there
-#: was nothing to plan, the playlist already marked or twinned; it was not
-#: planned, ``reason`` and ``message`` say why.
+#: was nothing to plan, the playlist already marked or twinned; the run left
+#: waiting under ``run`` now plans nothing, so its gate was withdrawn
+#: (R-2669); it was not planned, ``reason`` and ``message`` say why.
 WAITING = "waiting"
 SAME = "same"
+WITHDRAWN = "withdrawn"
 UNPLANNED = sync_pair_step.PAIRS_UNPLANNED
 
 #: ``rehearsal["verdict"]``, as the pair step spells them (U1095).
@@ -111,37 +122,104 @@ def waiting_runs(verb: str, job_id: str) -> tuple[list[Waiting], list[str]]:
     return found, unread
 
 
+def left_waiting(owed: Collection[tuple[str, str]]) -> tuple[list[tuple[str, str]], list[str]]:
+    """Each verb and job with a run of exactly that command waiting unanswered at its gate, besides ``owed``.
+
+    The runs a pass, or a person with the same words, left waiting whose
+    playlist this pass did not plan (R-2669). A run holding an answer is
+    never among them. A record that cannot be read is named as unread.
+    """
+    forms = {(VERBS[verb], argv_of(verb, "")[:-1]): verb for verb in VERBS}
+    unread: list[str] = []
+    try:
+        paths = sorted(gates.run_dir().glob("*.json"))
+    except OSError as exc:
+        return [], [f"the run folder ({type(exc).__name__})"]
+    found: list[tuple[str, str]] = []
+    for path in paths:
+        try:
+            state = gates.load(path.stem)
+        except Exception:  # noqa: BLE001 - an unread record is said, never skipped
+            unread.append(path.stem)
+            continue
+        argv = tuple(state.argv or ())
+        verb = forms.get((state.verb, argv[:-1]))
+        if verb is None or len(argv) != len(argv_of(verb, "")) or (verb, argv[-1]) in owed:
+            continue
+        waits = gates.waiting(state)
+        if waits is None or waits.gate != GATES[verb] or state.decisions:
+            continue
+        if (verb, argv[-1]) not in found:
+            found.append((verb, argv[-1]))
+    return found, unread
+
+
 def plan_owned(chain: tail.Chain, rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Plan each owned whole playlist's mark and twin under their own runs, answering nothing."""
+    """Plan each owned whole playlist's mark and twin under their own runs, answering nothing,
+    and plan again in place each run left waiting whose playlist is finished another way."""
     planned: list[dict[str, Any]] = []
     unread: list[str] = []
+    owed: list[tuple[str, str]] = []
+    named: dict[str, Mapping[str, Any]] = {}
     for row in rows:
         job_id = str(row.get("job") or "")
         if not job_id:
             continue
+        named[job_id] = row
         for verb, done in ((MARK, row.get("marked")), (TWIN, row.get("paired"))):
             if done:
                 continue
+            owed.append((verb, job_id))
             record, missed = _plan(chain, verb, job_id)
             unread.extend(one for one in missed if one not in unread)
             planned.append({"playlist": row.get("playlist"), "name": row.get("name"), **record})
-    if planned:
+    # R-2669. THE RUNS LEFT WAITING THAT NO ROW OWES, planned again in place alone.
+    left, missed = left_waiting(owed)
+    unread.extend(one for one in missed if one not in unread)
+    for verb, job_id in left:
+        row = named.get(job_id, {})
+        record, missed = _plan(chain, verb, job_id, fresh=False)
+        unread.extend(one for one in missed if one not in unread)
+        planned.append({"playlist": row.get("playlist"), "name": row.get("name"), **record})
+    if planned or unread:
         _said(chain, planned, unread)
     return planned
 
 
-def _plan(chain: tail.Chain, verb: str, job_id: str) -> tuple[dict[str, Any], list[str]]:
-    """One verb for one job planned to its gate, in place when a run of it waits unanswered."""
+def _plan(
+    chain: tail.Chain, verb: str, job_id: str, *, fresh: bool = True
+) -> tuple[dict[str, Any], list[str]]:
+    """One verb for one job planned to its gate, in place when a run of it waits unanswered.
+
+    With ``fresh`` False only a run already waiting is planned again, never a new one.
+    """
     found, unread = waiting_runs(verb, job_id)
     stale = [one for one in found if one.answered]
     reuse = next((one for one in found if not one.answered), None)
+    if reuse is None and not fresh:
+        return _record(
+            verb, job_id, SAME, message=f"no run of {_command(verb, job_id)} waits unanswered now"
+        ), unread
     argv = [*(["--run", reuse.run_id] if reuse is not None else []), *argv_of(verb, job_id)]
     record = read(verb, job_id, *_dispatch(chain, argv))
+    if record["state"] == SAME and reuse is not None:
+        # R-2669. THE VERB WITHDREW ITS OFFER: the run waits no more.
+        record = {
+            **record, "state": WITHDRAWN, "run": reuse.run_id, "gate": reuse.gate,
+            "message": (
+                f"{_command(verb, job_id)} plans nothing now, so run {reuse.run_id} waits no "
+                f"more at {reuse.gate}, its offer withdrawn"
+            ),
+        }
     if record["state"] == WAITING and verb == TWIN:
         record = rehearse(chain, record)
     if stale:
         record = _stale(record, stale)
     return record, unread
+
+
+def _command(verb: str, job_id: str) -> str:
+    return "crate " + shlex.join(argv_of(verb, job_id))
 
 
 def _dispatch(chain: tail.Chain, argv: Sequence[str]) -> tuple[int, dict[str, Any]]:
@@ -157,7 +235,7 @@ def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict
     raw = envelope.get("cause")
     cause = raw if isinstance(raw, dict) else None
     gate = GATES[verb]
-    command = "crate " + shlex.join(argv_of(verb, job_id))
+    command = _command(verb, job_id)
     if cause is None:
         if code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
             return _record(
@@ -265,7 +343,7 @@ def _said(chain: tail.Chain, planned: list[dict[str, Any]], unread: list[str]) -
         one for one in planned
         if one["state"] == UNPLANNED or (one.get("rehearsal") or {}).get("verdict") == FAILED
     ]
-    detail = "; ".join(f"{one['name']}: {one['message']}" for one in planned)
+    detail = "; ".join(f"{one['name'] or 'job ' + one['job']}: {one['message']}" for one in planned)
     if unread:
         # ABSENCE IS NOT READ AS ABSENCE: a waiting run among them was not looked for.
         detail += (
@@ -280,6 +358,7 @@ def _said(chain: tail.Chain, planned: list[dict[str, Any]], unread: list[str]) -
 
 __all__ = [
     "ABORT", "FAILED", "GATES", "MARK", "NOTE", "REHEARSED", "SAME", "SKIPPED", "SUMMARY_KEY",
-    "TWIN", "UNPLANNED", "VERBS", "WAITING", "Waiting", "argv_of", "plan_owned", "read",
+    "TWIN", "UNPLANNED", "VERBS", "WAITING", "WITHDRAWN", "Waiting", "argv_of", "left_waiting",
+    "plan_owned", "read",
     "rehearse", "waiting_runs",
 ]

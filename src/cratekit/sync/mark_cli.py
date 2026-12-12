@@ -34,6 +34,13 @@ The per playlist reports are read instead.
 A FILE OF NO PASS IS A PLAN OF NOTHING, NOT A REFUSAL, decided before the
 account is listed, still gated, ending NO_OP with a warning.
 
+A RUN THAT SHOWED ITS GATE AND NOW PLANS NOTHING WAITS NO MORE (R-2669):
+planned again in place with no playlist to mark, its playlist marked another
+way since, a run holding no answer has its offer, screen and open gate
+withdrawn and ends NO_OP without asking again, so no approval window offers
+an Apply that marks nothing. A fresh run with nothing planned still shows its
+gate, and a run already answered is never rewritten.
+
 The plan is shown first and the engine rechecks against a second listing, so
 a playlist changed since is skipped and said. A FAILURE PART WAY NAMES WHAT WAS
 MARKED, keeping an account or record refusal's reason; anything else is this
@@ -112,6 +119,9 @@ UNFINISHED = frozenset({JOB_UNFINISHED, REPORTS_UNREADABLE, ROWS_OUTSTANDING})
 
 #: The gate screen's line naming a plan narrowed by ``--playlist``.
 ONLY_SAID = "only the playlists named"
+
+#: The warning of a run whose gate was withdrawn, its plan now nothing (R-2669).
+WITHDRAWN = "sync-mark-withdrawn"
 
 #: What the gate screen and the warning say about a file of no pass.
 NO_PASS_SAID = (
@@ -1499,17 +1509,33 @@ def sync_mark(ctx) -> Envelope:
         planned = plan_job(cfg, str(job_id))
     else:
         planned = plan_pass(cfg, xml, pass_name=ctx.args.pass_name, playlists_named=named)
-    option = ctx.gate.require(
-        ctx.entry.gates[0], digest=planned.payload["digest"], context=shown(planned)
-    )
-    if not planned.of_a_pass:
+    gate = ctx.entry.gates[0].name
+    no_pass = [] if planned.of_a_pass else [
+        {"code": "sync-mark-no-pass", "message": f"{planned.said}: {NO_PASS_SAID}"}
+    ]
+    if not planned.planned and ctx.run.withdraw(gate):
+        # R-2669. SHOWN BEFORE, NOTHING TO MARK NOW: an answer would mark
+        # nothing, so the offer goes and the gate is not asked again.
         return ctx.envelope(
             data=planned.payload,
             outcome=Outcome.NO_OP,
             warnings=[
-                {"code": "sync-mark-no-pass", "message": f"{planned.said}: {NO_PASS_SAID}"}
+                *no_pass,
+                {
+                    "code": WITHDRAWN,
+                    "message": (
+                        f"{planned.said} plans no playlist to mark now, so run "
+                        f"{ctx.run.run_id} waits no more at {gate}, its offer withdrawn; "
+                        f"nothing was marked"
+                    ),
+                },
             ],
         )
+    option = ctx.gate.require(
+        ctx.entry.gates[0], digest=planned.payload["digest"], context=shown(planned)
+    )
+    if no_pass:
+        return ctx.envelope(data=planned.payload, outcome=Outcome.NO_OP, warnings=no_pass)
     if option != "apply" or not planned.planned:
         return ctx.envelope(data=planned.payload, outcome=Outcome.NO_OP)
 
@@ -1524,5 +1550,5 @@ def sync_mark(ctx) -> Envelope:
 __all__ = [
     "JOB_PREFIX", "NO_TWIN", "HeldBack", "blocked_twin", "Owed", "OwnedWhole", "PassPlan", "Whole", "apply_pass",
     "build_mark", "held_back", "listed", "native_passes", "owned_count", "owned_whole",
-    "plan_job", "plan_pass", "shown", "sync_mark", "twin_job"
+    "plan_job", "plan_pass", "shown", "sync_mark", "twin_job", "WITHDRAWN"
 ]

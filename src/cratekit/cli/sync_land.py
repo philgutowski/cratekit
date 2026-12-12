@@ -568,10 +568,10 @@ def _plan_owned(report: _Pass) -> None:
     """R-2667. Each playlist named owned whole gets its mark and twin planned at their gates, answered by nobody.
 
     After the pair step, at the pass's end alone, as it is: :mod:`sync_owned_step`.
+    With no playlist named, still, since a run an earlier pass left waiting is
+    planned again in place there, and withdrawn once it plans nothing (R-2669).
     """
-    rows = report.summary.get(OWNED_KEY)
-    if rows:
-        sync_owned_step.plan_owned(report, rows)
+    sync_owned_step.plan_owned(report, report.summary.get(OWNED_KEY) or [])
 
 
 def _open_intake(cfg: config.Config) -> list[jobs.Job]:

@@ -6,7 +6,9 @@ write in one guarded commit, read back and mark each pair. Misses become the
 pair's hold (U221) until ``crate sync release``.
 
 A SECOND RUN PLANS NOTHING, since a paired playlist is never planned, so it
-opens no gate and ends NO_OP.
+opens no gate and ends NO_OP. Planned again in place, a run that showed its
+gate and holds no answer has its offer, screen and open gate withdrawn
+(R-2669), so a twin made another way is offered no more.
 
 ``--job`` PLANS THE TWIN OF A PLAYLIST TAKEN OWNED WHOLE (U1116): one intake
 job, by hand or of a sync pass, whose every track the library already owned,
@@ -311,7 +313,10 @@ def sync_twins(ctx) -> Envelope:
     data = twins.payload(plan)
     notes = _notes(plan)
     if not plan.writes:
-        # NOTHING TO MAKE, NO QUESTION.
+        # NOTHING TO MAKE, NO QUESTION. A RUN THAT SHOWED THE GATE and now
+        # plans nothing waits no more, its offer withdrawn unless answered,
+        # so no window offers an Approve that makes nothing (R-2669).
+        withdrawn = ctx.run.withdraw(APPROVE_GATE)
         return ctx.envelope(
             data=data,
             outcome=Outcome.NO_OP,
@@ -329,6 +334,12 @@ def sync_twins(ctx) -> Envelope:
                             f"no downloaded custom playlist in a year folder lacks its twin "
                             f"({plan.paired} already paired), so nothing was written"
                         )
+                    )
+                    + (
+                        f"; run {ctx.run.run_id} waits no more at {APPROVE_GATE}, its offer "
+                        f"withdrawn"
+                        if withdrawn
+                        else ""
                     ),
                 },
             ],

@@ -17,7 +17,7 @@ from typing import Any
 from cratekit.cli import gates, registry, sync_land, sync_owned_step
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
-from cratekit.sync import mark_record, twins_cli
+from cratekit.sync import mark_cli, mark_record, twins_cli
 from tests._sync_builders import exited
 from tests.acquire_fakes import Landing
 from tests.cli_drive import drive
@@ -343,3 +343,101 @@ def test_read_tells_a_quiet_answer_and_another_gate_from_its_own_gate_waiting():
         sync_owned_step.UNPLANNED, "decision-required", None)
     own = sync_owned_step.read(sync_owned_step.TWIN, "j1", *_twin_waiting("run-y"))
     assert (own["state"], own["run"], own["gate"]) == (sync_owned_step.WAITING, "run-y", TWIN_GATE)
+
+
+# ---------------------------------------------------------------------------
+# R-2669: a mark gate the pass left waiting is withdrawn once the playlist is marked another way.
+
+
+def _marked_by_a_pass(cfg, job_id: str) -> None:
+    """The playlist marked as ``sync mark --pass`` of a later landing records it."""
+    mark_record.MarkRecord(cfg).take([
+        mark_record.Taken(
+            playlist_id="pl-z", name=INSTRUMENTAL, by="2026-12-12-sync",
+            how=mark_record.BY_PASS, at="2026-12-12T10:00:00Z",
+        )
+    ])
+
+
+def test_a_playlist_marked_by_a_later_pass_withdraws_the_mark_gate_the_pass_left_waiting(
+    machine, monkeypatch, tail
+):
+    cfg, _script = machine
+    _owned_whole(cfg, monkeypatch)
+    Stand(monkeypatch, tail)
+    first = exited(drive(["sync", "land", "--pairs"]))
+    run = _gates(first)[0]["run"]
+    job_id = _job_id()
+    _marked_by_a_pass(cfg, job_id)
+    again = exited(drive(["sync", "land", "--pairs"]))
+    mark, twin = sorted(_gates(again), key=lambda one: one["verb"])
+    assert (mark["verb"], mark["state"], mark["run"], mark["gate"]) == (
+        sync_owned_step.MARK, sync_owned_step.WITHDRAWN, run, MARK_GATE), mark
+    assert twin["state"] == sync_owned_step.WAITING
+    assert ["--run", run, "sync", "mark", "--job", job_id] in tail.calls
+    state = gates.load(run)
+    assert gates.waiting(state) is None, "the mark's gate is still offered"
+    assert MARK_GATE not in state.offers and state.decisions == {}
+    assert _row(again)["status"] == "info"
+    assert f"run {run} waits no more at {MARK_GATE}, its offer withdrawn" in _row(again)["detail"]
+    # The next pass plans the twin alone and leaves no run at the mark's gate.
+    third = exited(drive(["sync", "land", "--pairs"]))
+    assert [one["verb"] for one in _gates(third)] == [sync_owned_step.TWIN]
+
+
+def test_the_mark_verb_in_place_with_nothing_to_mark_withdraws_and_a_fresh_one_still_asks(
+    machine, monkeypatch, tail
+):
+    cfg, _script = machine
+    _owned_whole(cfg, monkeypatch)
+    Stand(monkeypatch, tail)
+    run = _gates(exited(drive(["sync", "land", "--pairs"])))[0]["run"]
+    job_id = _job_id()
+    _marked_by_a_pass(cfg, job_id)
+    code, envelope = drive(["--run", run, "sync", "mark", "--job", job_id])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    (said,) = [one["message"] for one in envelope["warnings"] if one["code"] == mark_cli.WITHDRAWN]
+    assert f"run {run} waits no more at {MARK_GATE}" in said and "nothing was marked" in said
+    assert gates.waiting(gates.load(run)) is None
+    # A FRESH RUN WITH NOTHING PLANNED STILL SHOWS ITS GATE, as before.
+    code, fresh = drive(["sync", "mark", "--job", job_id])
+    assert code == int(ExitCode.DECISION_REQUIRED), fresh
+    assert fresh["cause"]["detail"]["gate"] == MARK_GATE
+
+
+def test_a_mark_run_a_person_answered_is_never_rewritten_once_the_playlist_is_marked(
+    machine, monkeypatch, tail
+):
+    cfg, _script = machine
+    _owned_whole(cfg, monkeypatch)
+    Stand(monkeypatch, tail)
+    exited(drive(["sync", "land", "--pairs"]))  # the job, queued
+    for path in gates.run_dir().glob("*.json"):
+        if gates.load(path.stem).verb == "sync.mark":
+            path.unlink()
+    job_id = _job_id()
+    old = _mark_run(job_id, answered=True)
+    _marked_by_a_pass(cfg, job_id)
+    before = gates.load(old).to_json()
+    envelope = exited(drive(["sync", "land", "--pairs"]))
+    assert [one["verb"] for one in _gates(envelope)] == [sync_owned_step.TWIN]
+    assert not [argv for argv in tail.calls if old in argv], "an answered run was dispatched"
+    # The verb in place leaves the answer and its offer as they were.
+    drive(["--run", old, "sync", "mark", "--job", job_id])
+    after = gates.load(old)
+    assert after.to_json()["decisions"] == before["decisions"]
+    assert MARK_GATE in after.offers, "an answered run's offer was withdrawn"
+
+
+def test_left_waiting_takes_no_answered_run_no_other_words_and_nothing_owed(machine):
+    words = ("sync", "mark", "--job", "j1")
+    _planted("sync.mark", ("sync", "mark", "--job", "j1", "--playlist", "x"), gate=MARK_GATE)
+    _planted("sync.twins", ("sync", "twins"), gate=TWIN_GATE)
+    _planted("sync.twins", words, gate=TWIN_GATE)
+    _mark_run("j2", answered=True)
+    assert sync_owned_step.left_waiting([]) == ([], [])
+    _planted("sync.mark", words, gate=MARK_GATE)
+    _planted("sync.twins", ("sync", "twins", "--job", "j3"), gate=TWIN_GATE)
+    found, unread = sync_owned_step.left_waiting([])
+    assert sorted(found) == [(sync_owned_step.MARK, "j1"), (sync_owned_step.TWIN, "j3")] and unread == []
+    assert sync_owned_step.left_waiting([(sync_owned_step.MARK, "j1")])[0] == [(sync_owned_step.TWIN, "j3")]

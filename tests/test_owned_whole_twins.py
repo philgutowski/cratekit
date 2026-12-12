@@ -254,3 +254,78 @@ def test_the_passs_owned_step_leaves_the_real_twin_waiting_at_its_gate_and_an_an
     ]))
     assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1", "2"]
     assert pairs.PairStore(cfg).all().get("acc-inst") is not None
+
+
+# ---------------------------------------------------------------------------
+# R-2669: a twin gate the pass left waiting is withdrawn once the twin is made another way.
+
+
+def _left_waiting_then_made_by_hand(world, cfg, monkeypatch):
+    """The pass's twin run left at its gate, then the twin made by hand in a new run."""
+    from cratekit.cli import sync_land, sync_owned_step
+
+    _instrumental(world)
+    job = _job(cfg, "acc-inst", {"t3": "owned", "t1": "owned", "t2": "owned"}, monkeypatch)
+    row = {"playlist": "acc-inst", "name": INSTRUMENTAL, "job": job.job_id, "marked": True, "paired": False}
+    chain = sync_land._report(None, pairs=True)
+    (twin,) = sync_owned_step.plan_owned(chain, [row])
+    assert twin["state"] == sync_owned_step.WAITING, twin
+    exited(_by_twin_job(job.job_id))
+    assert pairs.PairStore(cfg).all().get("acc-inst") is not None
+    return job, twin["run"], {**row, "paired": True}
+
+
+@pytest.mark.parametrize("named", [True, False], ids=["row-still-named", "row-gone"])
+def test_a_twin_made_by_hand_withdraws_the_gate_the_pass_left_waiting(world, cfg, monkeypatch, named):
+    from cratekit.cli import gates, sync_land, sync_owned_step
+
+    job, run, row = _left_waiting_then_made_by_hand(world, cfg, monkeypatch)
+    chain = sync_land._report(None, pairs=True)
+    (entry,) = sync_owned_step.plan_owned(chain, [row] if named else [])
+    assert (entry["verb"], entry["state"], entry["run"], entry["gate"]) == (
+        sync_owned_step.TWIN, sync_owned_step.WITHDRAWN, run, twins_cli.APPROVE_GATE), entry
+    assert ["crate", "--run", run, "sync", "twins", "--job", job.job_id] in chain.summary["commands"]
+    state = gates.load(run)
+    assert gates.waiting(state) is None, "the twin's gate is still offered"
+    assert twins_cli.APPROVE_GATE not in state.offers and twins_cli.APPROVE_GATE not in state.screens
+    assert state.open_gate is None and state.decisions == {}
+    # Withdrawn once: the next pass finds no run waiting and plans nothing.
+    assert sync_owned_step.plan_owned(sync_land._report(None, pairs=True), [row] if named else []) == []
+
+
+def test_the_twin_verb_in_place_with_nothing_to_make_withdraws_its_offer_and_says_so(
+    world, cfg, monkeypatch
+):
+    from cratekit.cli import gates
+
+    job, run, _row = _left_waiting_then_made_by_hand(world, cfg, monkeypatch)
+    code, envelope = drive(["--run", run, "sync", "twins", "--job", job.job_id])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    (said,) = _warned(envelope, twins_cli.NOTHING)
+    assert f"run {run} waits no more at {twins_cli.APPROVE_GATE}, its offer withdrawn" in said
+    assert gates.waiting(gates.load(run)) is None
+    # A fresh run with nothing to make withdraws nothing and says none.
+    code, fresh = drive(["sync", "twins", "--job", job.job_id])
+    assert code == int(ExitCode.OK) and "waits no more" not in " ".join(_warned(fresh, twins_cli.NOTHING))
+
+
+def test_a_twin_run_a_person_answered_is_never_rewritten(world, cfg, monkeypatch):
+    from cratekit.cli import gates, sync_land, sync_owned_step
+
+    _instrumental(world)
+    job = _job(cfg, "acc-inst", {"t3": "owned", "t1": "owned", "t2": "owned"}, monkeypatch)
+    row = {"playlist": "acc-inst", "name": INSTRUMENTAL, "job": job.job_id, "marked": True, "paired": False}
+    (twin,) = sync_owned_step.plan_owned(sync_land._report(None, pairs=True), [row])
+    run = twin["run"]
+    exited(pair_decide([run, twins_cli.APPROVE_GATE, "approve", "--actor", "a-person"]))
+    exited(_by_twin_job(job.job_id))
+    before = gates.load(run).to_json()
+    # Neither the pass nor the verb in place rewrites the answered run.
+    chain = sync_land._report(None, pairs=True)
+    assert sync_owned_step.plan_owned(chain, [{**row, "paired": True}]) == []
+    assert not [argv for argv in chain.summary["commands"] if run in argv]
+    code, envelope = drive(["--run", run, "sync", "twins", "--job", job.job_id])
+    assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
+    assert "waits no more" not in " ".join(_warned(envelope, twins_cli.NOTHING))
+    after = gates.load(run).to_json()
+    assert after["decisions"] == before["decisions"] and after["offers"] == before["offers"]
