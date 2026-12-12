@@ -230,8 +230,8 @@ description = "discover: stop the walk at the catalogue's own root"
 file = "src/cratekit/sync/pair_discover.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py", "tests/test_sync_pair_discover.py"]
-old = '''        if path and node_id in roots:'''
-new = '''        if node_id in roots:'''
+old = '''        elif path and node_id in roots:'''
+new = '''        elif node_id in roots:'''
 
 [[rows]]
 id = "S1_screen_passes_the_catalogue"
