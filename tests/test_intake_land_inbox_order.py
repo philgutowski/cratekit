@@ -1,16 +1,14 @@
 """U1119: a native landing leaves INBOX newest first, ``Analyze`` first and ``Old`` last, in its own commit.
 
-The order is read from SQL. A landing that only adds stays one: the writer
-proves the renumbering is positions alone and the adds only mark admits it,
-while anything else on those rows is still refused.
+The order is read from SQL. A playlist already in INBOX that the new one
+pushes down is a change to the rehearsal rule, named by the plan, so such a
+landing is rehearsed; under the adds only mark the guarded commit refuses it.
 """
 
 from __future__ import annotations
 
 import contextlib
-import sqlite3
 from datetime import datetime, timedelta
-from types import SimpleNamespace
 
 from cratekit.core import rb_writer
 from cratekit.intake import native
@@ -72,8 +70,7 @@ def test_a_landing_goes_second_under_analyze_and_a_second_that_day_above_it(nati
     cfg, root_id = native_library
     _inbox(cfg, root_id)
     _stage(cfg, silence, "One.flac")
-    # A LANDING THAT ONLY ADDS STAYS ONE: applied with no rehearsal, which a
-    # change would be refused without, and INBOX in order.
+    # EACH ROW PUSHED DOWN IS A CHANGE, so the landing is rehearsed (the helper does).
     _landed_ok(_land())
     first = [name for name, _seq in _live(cfg, root_id)]
     assert first[0] == native.ANALYZE and first[-1] == OLD
@@ -104,64 +101,40 @@ def test_a_landing_into_an_empty_inbox_writes_no_position_of_a_row_already_there
     assert [name for name, _seq in _live(cfg, root_id)] == [native.ANALYZE, "2026-09-29_favourites"]
 
 
-# The adds only mark's admission, PURE
+# The rehearsal rule
 
 
-def _row(**columns):
-    return SimpleNamespace(**columns)
+def test_the_plan_names_each_row_pushed_down_and_an_unrehearsed_apply_is_refused(native_library, silence):
+    from cratekit.core.exit_codes import ExitCode
+    from tests.cli_drive import drive
+    from tests.test_intake_land_native import _answered
 
-
-def test_a_position_admitted_passes_and_anything_more_on_that_row_still_refuses():
-    moved, other = _row(ID="1"), _row(ID="2")
-    pending = [(moved, "modify", frozenset({"Seq", "updated_at", "rb_local_usn"}))]
-    assert rb_writer.adds_only_violations(pending, (), positioned=(id(moved),)) == []
-    # Not admitted: the same change on a row the renumbering did not prove.
-    refused = rb_writer.adds_only_violations(
-        [(other, "modify", frozenset({"Seq"}))], (), positioned=(id(moved),)
-    )
-    assert len(refused) == 1 and "Seq" in refused[0]
-    # Admitted for its position, refused for its name.
-    renamed = rb_writer.adds_only_violations(
-        [(moved, "modify", frozenset({"Seq", "Name"}))], (), positioned=(id(moved),)
-    )
-    assert len(renamed) == 1 and "Name" in renamed[0] and "Seq" not in renamed[0]
-
-
-def test_the_mark_admits_only_what_the_writer_moved_and_a_rename_on_top_is_refused(native_library):
     cfg, root_id = native_library
     _inbox(cfg, root_id)
-    with _open(cfg) as handle:
-        before = _live(cfg, root_id)
-        with rb_writer.adds_only(handle) as mark:
-            parent = handle.get_playlist(ID=root_id)
-            rows = sorted(
-                (row for row in handle.get_playlist(ParentID=root_id)),
-                key=lambda row: row.Name,
-            )
-            written = rb_writer.reorder_children(handle, parent, rows)
-            assert written and {id(row) for row in rows if str(row.ID) in written} <= set(mark.positioned)
-            rows[0].Name = "renamed under the mark"
-            try:
-                rb_writer.commit_guarded(handle)
-            except rb_writer.RekordboxUnavailable as exc:
-                assert exc.cause.reason == rb_writer.ADDS_ONLY_VIOLATED
-                assert "Name" in exc.cause.message
-            else:
-                raise AssertionError("a rename under the mark was committed")
-    assert _live(cfg, root_id) == before
+    _stage(cfg, silence, "One.flac")
+    refused, run_id = _answered(_land())
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["plan writes"]["changes"] == 5, shown["plan writes"]
+    code, acted = drive(["--run", run_id, *_land()])
+    assert acted["cause"]["reason"] == "rehearsal-required", acted
+    assert [name for name, _seq in _live(cfg, root_id)][0] == OLD
+    assert code != int(ExitCode.OK)
 
 
-def test_the_renumbering_alone_under_the_mark_commits(native_library):
+def test_a_renumbering_under_the_adds_only_mark_is_refused_and_rolled_back(native_library):
     cfg, root_id = native_library
     _inbox(cfg, root_id)
+    before = _live(cfg, root_id)
     with _open(cfg) as handle:
         with rb_writer.adds_only(handle):
             parent = handle.get_playlist(ID=root_id)
             rows = sorted(handle.get_playlist(ParentID=root_id), key=lambda row: row.Name)
-            rb_writer.reorder_children(handle, parent, rows)
-            rb_writer.commit_guarded(handle)
-    assert [name for name, _seq in _live(cfg, root_id)] == sorted(
-        name for name, _seq in _live(cfg, root_id)
-    )
-    with contextlib.closing(sqlite3.connect(cfg.library.db_path)) as conn:
-        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            assert rb_writer.reorder_children(handle, parent, rows)
+            try:
+                rb_writer.commit_guarded(handle)
+            except rb_writer.RekordboxUnavailable as exc:
+                assert exc.cause.reason == rb_writer.ADDS_ONLY_VIOLATED
+                assert "Seq" in exc.cause.message
+            else:
+                raise AssertionError("a renumbering under the adds only mark was committed")
+    assert _live(cfg, root_id) == before

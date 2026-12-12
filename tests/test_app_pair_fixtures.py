@@ -131,7 +131,12 @@ def test_a_pass_with_nothing_new_and_pairs_waiting_fixture_is_what_the_pass_emit
     tail = Tail()
     monkeypatch.setattr(tail_chain, "dispatch", tail)
     Pairs(_waiting()).bind(monkeypatch, tail)
+    # U1119: the pass ends with INBOX's rotation, which here has nothing to write.
+    from tests.test_sync_land_rotate import Rotation, _nothing
+
+    Rotation(monkeypatch, tail, first=_nothing())
     code, document = drive(["sync", "land", "--pairs"])
     assert code == int(ExitCode.OK) and document["outcome"] == "no_op", document
     assert document["data"]["summary"]["pairs"]["state"] == "waiting"
+    assert document["data"]["summary"]["rotate"]["state"] == "same"
     _held("sync_land_pairs", text_of(sync_fixed(document, document["run_id"], places)))

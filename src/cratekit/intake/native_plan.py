@@ -12,7 +12,7 @@ from cratekit.acquire import export_rates
 from cratekit.cli.output import digest_of
 from cratekit.core import config, locations, rb_writer, session, tags, tree_registry
 from cratekit.core.cause import CratekitError, Remedy, refuse
-from cratekit.intake import drift, ingest, label_filing, native, set_playlist
+from cratekit.intake import drift, inbox_order, ingest, label_filing, native, set_playlist
 from cratekit.intake.native import (
     _ORIGIN,
     ADD,
@@ -259,6 +259,7 @@ def plan_rows(
         old_display=old_display,
     )
     planned = replace(planned, gaps=gap_closing(db, planned))
+    planned = replace(planned, inbox_moves=inbox_moves(db, planned))
     return replace(planned, digest=digest_of(native.identity(planned)))
 
 
@@ -292,6 +293,38 @@ def added_to(db: Any, plan: NativePlan) -> tuple[str, ...]:
     if plan.labels is not None:
         found.extend(one.playlist_id for one in plan.labels.years)
     return tuple(dict.fromkeys(str(one) for one in found if one))
+
+
+def inbox_moves(db: Any, plan: NativePlan) -> tuple[tuple[str, int], ...]:
+    """Each live INBOX row already there that the landing's putting INBOX in order may move (U1119).
+
+    ``(playlist id, place now)``, sorted by place. The new rows are newest, so
+    they sit under Analyze; how many the write makes is known only then (the
+    batch playlist is made only for what no account playlist claims), so every
+    count from none to all is read and a row any of them moves is named. A
+    WIDER NET COUNTS MORE, NEVER LESS, as :func:`added_to` says.
+    """
+    from datetime import datetime
+
+    found = [one for _row, one in native.inbox_children(db, plan.root_id, plan.old_display)]
+    now = {one.playlist_id: one.seq for one in found}
+    makes = len(plan.playlists) + (
+        0 if plan.batch_playlist_id or native.batch_playlist_named(db, plan, plan.root_id) else 1
+    )
+    analyze = bool(plan.to_add()) and not plan.analyze_playlist_id
+    top = max(now.values(), default=0)
+    stamp = datetime.now()
+    moved: set[str] = set()
+    for count in range(makes + 1):
+        made = [
+            inbox_order.Child(f"<new {at}>", inbox_order.SORTED, stamp, top + 1 + at)
+            for at in range(count)
+        ]
+        if analyze:
+            made.append(inbox_order.Child("<new analyze>", inbox_order.FIRST, stamp, top + 1 + count))
+        order = inbox_order.target([*found, *made])
+        moved.update(key for key in inbox_order.repositioned(found, order) if key in now)
+    return tuple(sorted(((key, now[key]) for key in moved), key=lambda one: (one[1], one[0])))
 
 
 def hearts_added_to(db: Any, hearts: FavoritesPlan | None) -> tuple[str, ...]:

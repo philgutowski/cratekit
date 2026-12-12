@@ -1750,12 +1750,12 @@ analyze adopt` after the visit. Neither is a warning.
   shows `plan writes`, the plan's adds (a new row over a file placed where
   none was, a row already held joining a playlist, a new playlist or
   membership) and changes (Pink put on a row that existed, a month playlist
-  made among the months already there, and each row already held in a
+  made among the months already there, each row already held in a
   playlist the landing adds to that the commit moves as it closes that
-  playlist's gaps, read from the database with the plan; a landing also
-  leaves INBOX newest first, `Analyze` first and `Old` last (U1119), which
-  renumbers only the positions of INBOX's playlists, proven so from the
-  database before the commit, and is no change), and
+  playlist's gaps, read from the database with the plan, and each playlist
+  already in INBOX that the landing's new playlists push down, since a
+  landing leaves INBOX newest first, `Analyze` first and `Old` last, U1119;
+  so a landing into an INBOX holding other playlists is rehearsed), and
   `rehearsal requirement`, why a
   rehearsal is required or `adds only, not rehearsed`. One is required when
   the plan holds a change, holds more items than `gates.rehearsal_threshold`

@@ -254,9 +254,9 @@ def reorder_children(db: Any, parent: Any, ordered: Sequence[Any]) -> list[str]:
     RETURNS: the tables are read from SQL before and after the renumbering, and
     anything but a position, its time and its update counts on the rows written,
     each declared a move into its own folder, refuses and rolls back
-    (:func:`assert_node_changes_confined`). ON A HANDLE MARKED ADDS ONLY the
-    rows so proven are admitted as positions alone, so a landing that only adds
-    still lands its new playlist on top (:meth:`AddsOnly.admit_positions`).
+    (:func:`assert_node_changes_confined`). A POSITION IS A CHANGE to the
+    rehearsal rule: on a handle marked adds only the guarded commit refuses
+    it, so a plan that moves a row already there classifies it a change.
     DOES NOT COMMIT; a caller confining a wider change declares the ids again.
     """
     from datetime import datetime
@@ -297,9 +297,6 @@ def reorder_children(db: Any, parent: Any, ordered: Sequence[Any]) -> list[str]:
             row.updated_at = now
     written = [str(row.ID) for _place, row in moving]
     assert_node_changes_confined(db, before, moved={key: parent_id for key in written}, removed=())
-    mark = _writer().marked_adds_only(db)
-    if mark is not None:
-        mark.admit_positions(row for _place, row in moving)
     return written
 
 

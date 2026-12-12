@@ -245,7 +245,7 @@ class Rotated:
     session_id: str
     #: Every way the read back disagrees with the plan, empty when it agrees.
     disagreements: tuple[str, ...]
-    #: The rows the renumbering wrote a new position on, moved batches aside (U1119).
+    #: The rows already in a folder the commit left at a new place, as planned (U1119).
     repositioned: int = 0
 
 
@@ -939,7 +939,9 @@ def apply_rotation(
         memberships_removed=marked,
         session_id=session_id,
         disagreements=tuple(problems),
-        repositioned=len(set(ordered) - {batch.playlist_id for batch in plan.moves}),
+        # THE PLAN'S COUNT, which the read back proves: the binding's close up
+        # may already have put a row where the order wants it (U1119).
+        repositioned=plan.repositioned,
     )
 
 

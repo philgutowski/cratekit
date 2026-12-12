@@ -288,3 +288,22 @@ def test_the_renumbering_refuses_an_order_that_is_not_the_live_children_each_onc
             rb_writer.reorder_children(handle, rows[ids["b2"]], [])
         assert "not a live folder" in raised.value.cause.message
         assert not handle.session.dirty
+
+
+def test_a_run_left_waiting_whose_plan_was_applied_by_hand_is_withdrawn_by_if_writes(native_library):
+    """R-2669's rule, for the rotation: the run waits no more, its offer withdrawn."""
+    from cratekit.cli import gates
+
+    cfg, root_id = native_library
+    _batch(cfg, "2026-08-19 Stale", root_id, 45)
+    code, asked = drive([*VERB, "--if-writes"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    left = asked["run_id"]
+    assert gates.waiting(gates.load(left)).gate == GATE
+    # THE SAME ROTATION BY HAND, under runs of its own.
+    _rotated(VERB)
+    code, again = drive(["--run", left, *VERB, "--if-writes"])
+    assert code == int(ExitCode.OK) and again["outcome"] == "no_op", again
+    assert gates.waiting(gates.load(left)) is None
+    said = [one["message"] for one in again["warnings"] if one["code"] == rotate_cli.NOTHING_TO_ROTATE]
+    assert said and f"run {left} waits no more at {GATE}" in said[0]

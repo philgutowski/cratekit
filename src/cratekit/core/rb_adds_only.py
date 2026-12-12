@@ -35,7 +35,7 @@ class AddsOnly:
     statement run through the session that is not a select is kept too.
     """
 
-    __slots__ = ("created", "flushed", "positioned", "statements")
+    __slots__ = ("created", "flushed", "statements")
 
     def __init__(self) -> None:
         #: Each object made pending since the mark, held so its identity stays its own.
@@ -44,18 +44,6 @@ class AddsOnly:
         self.flushed: list[tuple[Any, str, frozenset[str]]] = []
         #: Each statement run through the session since the mark that may write.
         self.statements: list[str] = []
-        #: Each row a confined renumbering moved, whose position alone may change (U1119).
-        self.positioned: dict[int, Any] = {}
-
-    def admit_positions(self, rows: Iterable[Any]) -> None:
-        """Admit a change of position, ``Seq`` and its time, on each row, and nothing else (U1119).
-
-        Called by :func:`cratekit.core.rb_writer.reorder_children` alone, after
-        it proved from SQL that the renumbering changed only those rows'
-        positions, times and update counts; any other column still refuses.
-        """
-        for row in rows:
-            self.positioned[id(row)] = row
 
     def note(self, _session: Any, instance: Any) -> None:
         self.created[id(instance)] = instance
@@ -78,9 +66,6 @@ class AddsOnly:
         elif said.split(" ", 1)[0].upper() in _WRITING_WORDS:
             self.statements.append(said)
 
-
-#: The one column a confined renumbering may change beyond the bookkeeping (U1119).
-_POSITION = frozenset({"Seq"})
 
 #: The first words of a statement run directly through the session that writes
 #: or may replace a row, which an adds only write never runs.
@@ -139,7 +124,6 @@ def adds_only_violations(
     *,
     admitted: Iterable[tuple[str, Iterable[str]]] = (),
     statements: Iterable[str] = (),
-    positioned: Iterable[int] = (),
 ) -> list[str]:
     """Every way a pending commit is not adds only. Empty means it only adds.
 
@@ -149,13 +133,10 @@ def adds_only_violations(
     modification of a row this run created is an add; a modification of any
     other row's columns outside the binding's own bookkeeping, a soft delete
     marker anywhere, a move, a delete of a row the run did not create and any
-    admission asked are not. A ROW IN ``positioned`` (U1119), the identities a
-    confined renumbering moved, may change its ``Seq`` too, and nothing more.
-    PURE, so every branch is tested with literals.
+    admission asked are not. PURE, so every branch is tested with literals.
     """
     writer = _writer()
     mine = frozenset(created)
-    moved = frozenset(positioned)
     violations: list[str] = []
     for verb, tables in admitted:
         asked = sorted(set(tables))
@@ -178,9 +159,7 @@ def adds_only_violations(
             violations.append(
                 f"sets the soft delete marker of a row of {table!r} that existed before this run"
             )
-        rewritten = sorted(
-            set(columns) - writer.BOOKKEEPING_COLUMNS - (_POSITION if id(obj) in moved else frozenset())
-        )
+        rewritten = sorted(set(columns) - writer.BOOKKEEPING_COLUMNS)
         if rewritten:
             violations.append(
                 f"rewrites {rewritten} on a row of {table!r} that existed before this run"
@@ -201,7 +180,6 @@ def assert_adds_only(
         mark.created,
         admitted=asked,
         statements=mark.statements,
-        positioned=mark.positioned,
     )
     if violations:
         raise _refusal(violations)

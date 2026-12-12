@@ -201,17 +201,22 @@ def _rotation(
             "moved": len(rotated.moved), "removed": len(rotated.removed),
             "memberships removed": rotated.memberships_removed,
             "old created": rotated.old_created, "session": rotated.session_id,
+            "repositioned": rotated.repositioned,
         }
 
     totals = shown["totals"]
     step = planned_step(
         ROTATE, title, plan.writes,
         f"move {len(plan.moves)} batch(es) into {plan.old_display} and remove "
-        f"{len(plan.removals)} from it, keeping every track"
+        f"{len(plan.removals)} from it, keeping every track, and reposition "
+        f"{plan.repositioned} row(s) so INBOX and {plan.old_display} read newest first"
         if plan.writes
         else f"nothing to rotate: {len(plan.kept)} batch(es) kept",
         digest=plan.digest, items=shown["items"], apply=apply,
-        counts={key: totals[key] for key in ("move", "remove", "keep", "left alone")},
+        counts={
+            **{key: totals[key] for key in ("move", "remove", "keep", "left alone")},
+            "repositioned": plan.repositioned,
+        },
     )
     step.warnings.extend(rotate_cli.records_warnings(plan))
     return step

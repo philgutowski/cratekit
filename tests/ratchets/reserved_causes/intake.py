@@ -260,12 +260,14 @@ KEBAB_LITERALS = {
         'tree-unconverged',
     ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
+    # 2026-12-12, U1119: rotate-rehearsed, the warning of the rotation's rehearsal.
     'intake/rotate_cli.py': [
         'internal-error',
         'report-as-of-invalid',
         'rotate-applied',
         'rotate-nothing-planned',
         'rotate-records-unreadable',
+        'rotate-rehearsed',
     ],
     # 2026-10-12, U136, measured on the merge of main b43848a into the
     # branch: the posted day's two warnings joined, the fallback from the

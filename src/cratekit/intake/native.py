@@ -454,6 +454,12 @@ class NativePlan:
     #: The display of the folder a stale batch moves into, pinned last in INBOX's
     #: order (U1119); None when no ``[intake_old]`` is declared, so no folder is.
     old_display: str | None = None
+    #: Each live INBOX row already there that putting INBOX newest first may
+    #: move, ``(playlist id, place now)``, read with the plan (U1119). Classified
+    #: changes, never digested: a rotation answered first changes it, and the
+    #: landing it was approved for is still the same landing; the apply plans
+    #: again, so its handle is marked from what INBOX holds then.
+    inbox_moves: tuple[tuple[str, int], ...] = ()
 
     def to_add(self) -> tuple[RowPlan, ...]:
         return tuple(row for row in self.rows if row.action == ADD)
@@ -1369,21 +1375,24 @@ def batch_playlist_named(db: Any, plan: NativePlan, parent_id: str) -> Any | Non
     return None
 
 
+def inbox_children(db: Any, root_id: str, old_display: str | None) -> list[tuple[Any, Any]]:
+    """Every live child of INBOX, each with the order's reading of it, ``(row, child)``."""
+    rows = [row for row in list(db.get_playlist(ParentID=str(root_id))) if not rb_writer.node_removed(row)]
+    return [(row, inbox_order.child(row, first=ANALYZE, last=old_display)) for row in rows]
+
+
 def put_inbox_in_order(db: Any, plan: NativePlan, anchor: Any) -> tuple[str, ...]:
     """Renumber INBOX's live children newest first, Analyze first and Old last (U1119).
 
     Answers the rows it wrote a position on. The writer proves the change is
-    positions alone from SQL before it returns, and on a handle marked adds
-    only admits it so: a playlist made on top of INBOX moves no row's content,
-    membership or name, so a landing that only adds stays one (U1092).
+    positions alone from SQL before it returns. A row already there that moves
+    is a change to the rehearsal rule, which the plan names in ``inbox_moves``,
+    so a landing that moves one is rehearsed and its handle is not marked
+    adds only; one the plan did not name is refused by the mark.
     """
-    rows = [
-        row for row in list(db.get_playlist(ParentID=str(anchor.ID))) if not rb_writer.node_removed(row)
-    ]
-    order = inbox_order.target(
-        [inbox_order.child(row, first=ANALYZE, last=plan.old_display) for row in rows]
-    )
-    by_id = {str(row.ID): row for row in rows}
+    found = inbox_children(db, str(anchor.ID), plan.old_display)
+    order = inbox_order.target([one for _row, one in found])
+    by_id = {str(row.ID): row for row, _one in found}
     return tuple(rb_writer.reorder_children(db, anchor, [by_id[key] for key in order]))
 
 

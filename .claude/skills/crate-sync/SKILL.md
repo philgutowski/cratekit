@@ -365,11 +365,14 @@ JOB_ID`, which plans nothing and answers nothing (R-2669).
 **Rotate INBOX** (U1119) once the landing has landed: a `--pairs` pass that
 ends with no landing waiting leaves `crate inbox rotate --if-writes` waiting
 at `inbox.rotate.approve`, rehearsed, named under `data.summary.rotate`;
-answer that run as above after reading its screen. After an attended pass,
-run it yourself: `crate --output json inbox rotate --rehearse`, then `crate
---output json inbox rotate`, read its plan (moves into Old past 30 days,
-removals from Old past 90, and the rows repositioned so INBOX reads newest
-first), and answer `approve --actor session`.
+answer that run as above after reading its screen, rather than planning
+another. With no run waiting, after an attended pass, run it yourself: `crate
+--output json inbox rotate --rehearse`, then `crate --output json inbox
+rotate`, read its plan (moves into Old past 30 days, removals from Old past
+90, and the rows repositioned so INBOX reads newest first), and answer
+`approve --actor session`. A waiting run whose plan was since applied by
+hand needs no answer: the next `--pairs` pass withdraws it (`withdrawn`), and
+so does `crate --run RUN_ID inbox rotate --if-writes`, which then plans nothing.
 
 **Then file what is marked**, a second run, since filing reads the marks as
 they stood when it was planned:

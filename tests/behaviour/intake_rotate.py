@@ -19,7 +19,8 @@ ASKED = int(ExitCode.DECISION_REQUIRED)
 
 
 def _two_acts(stage):
-    """The plan as a person reads it and as the envelope, its answer, and the acting drive."""
+    """The plan rehearsed (U1119), as a person reads it and as the envelope, its answer, and the acting drive."""
+    assert stage.json(*VERB, "--rehearse").code == OK
     assert stage.crate(*VERB).code == ASKED
     refused = stage.json(*VERB)
     assert refused.code == ASKED, refused.stdout

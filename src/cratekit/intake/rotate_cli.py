@@ -309,8 +309,17 @@ def inbox_rotate(ctx) -> Envelope:
     data = plan_payload(plan)
     warnings = records_warnings(plan)
     if getattr(ctx.args, "if_writes", False) and not plan.writes:
-        # A PASS ASKS NO EMPTY QUESTION (U1119).
-        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=[*warnings, _nothing(plan)])
+        # A PASS ASKS NO EMPTY QUESTION (U1119), and a run that showed its gate
+        # and now plans nothing waits no more, its offer withdrawn unless
+        # answered, so no window offers an Approve that writes nothing (R-2669).
+        said = _nothing(plan)
+        if ctx.run.withdraw(spec.name):
+            said = {
+                **said,
+                "message": f"{said['message']}; run {ctx.run.run_id} waits no more at "
+                f"{spec.name}, its offer withdrawn",
+            }
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=[*warnings, said])
     needed = rehearsal_verbs.requirement(VERB, classify(plan), cfg) if plan.writes else None
     if getattr(ctx.args, "rehearse", False):
         return _rehearse(ctx, cfg, declared, plan, data, warnings, needed)
