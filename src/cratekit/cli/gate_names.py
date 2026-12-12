@@ -19,6 +19,7 @@ PLAIN_NAMES: Mapping[str, str] = MappingProxyType(
     {
         "account.rebind.confirm": "Account release",
         "adopt.apply.approve": "Adoption approval",
+        "adopt.backfill.approve": "Genre move backfill",
         "adopt.move.approve": "Track move approval",
         "analyze.adopt.confirm": "Key and tempo adoption",
         "delete.review.confirm": "Delete review",

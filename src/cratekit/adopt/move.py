@@ -27,9 +27,9 @@ of, in the declaring bucket alone. A track leaves either like any other place;
 nothing is ever moved INTO one, and a track sitting in one that no entry moves
 it out of is listed, so the old playlist is never read as empty.
 
-A GENRE A PERSON MOVED (U339) is the one move across buckets. ``tag set``
-records, in :mod:`cratekit.adopt.genre_moves`, the bucket a row's old genre
-filed it in, and that bucket is asked for that row even when the track holds
+A GENRE A PERSON MOVED (U339) is the one move across buckets. ``tag set``,
+``tag rows`` and ``tag suggest`` record (U1117), and ``adopt backfill`` offers,
+in :mod:`cratekit.adopt.genre_moves`, the bucket a row's old genre filed it in, and that bucket is asked for that row even when the track holds
 it once: the move adds the track to its new bucket's sub when adoption has not,
 and takes it out of every sub of the old one, the places beside its band too
 (R-1965), ``with vox``, the genre Favorites and a genre sub, a Favorites kept

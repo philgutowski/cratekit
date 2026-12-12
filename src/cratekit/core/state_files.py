@@ -776,8 +776,9 @@ STATE_FILES: tuple[StateFile, ...] = (
     ),
     _library(
         "genre_moves", "genre_moves.json", SnapshotRole.COUPLED,
-        "The rows tag set gave a genre over another and the bucket each was filed in before "
-        "(U339), which adopt move takes them out of. COUPLED: a restore of the genre write must "
+        "The rows tag set, tag rows and tag suggest gave a genre over another, or adopt backfill "
+        "offered, and the bucket each was filed in before (U339, U1117), which adopt move takes "
+        "them out of. COUPLED: a restore of the genre write must "
         "take back the move it asks for, or the next move empties a folder the row is filed in.",
         # An entry is a question for the next move, and changes nothing outside.
         rollback_effects=(RollbackEffect.NONE,),

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from cratekit.adopt import placements
 from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, taxonomy
 from cratekit.core.cause import CratekitError, Outcome, refuse
@@ -241,7 +242,12 @@ def read_plan(
     """The plan over the library as it stands, through a handle opened to read.
     The one plan, the verb's and ``tag campaign``'s (U294)."""
     with plan_verbs.reading(cfg, _BLOCKED) as db:
-        options = {"band": band, "leave": list(leave), "chosen": chosen, "progress": progress}
+        # THE TREE, through its own read handle: the folder each row leaves (U1117).
+        held = placements.read_placements(cfg, declared)
+        options = {
+            "band": band, "leave": list(leave), "chosen": chosen, "progress": progress,
+            "held": held,
+        }
         if not catalogue:
             return suggest.plan_suggestions(cfg, db, declared, **options)
         with plan_verbs.kept(cfg, declared) as kept:

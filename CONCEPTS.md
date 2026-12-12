@@ -343,7 +343,7 @@ a dated backup; an entry it cannot add cleanly is **held** and names the edit.
 The `Favorites` playlist inside each genre folder: the folder's tracks that are
 also in All Favorites. A derived, additive sub class (`favorites`,
 `signal = "playlist"`). `crate favorites refresh` adds and removes it behind its
-own gate; adoption and `crate favorites add` add only; `crate adopt move` takes a row `tag set` moved out
+own gate; adoption and `crate favorites add` add only; `crate adopt move` takes a row a tag verb moved out
 of a genre folder out of that folder's Favorites too, unless another playlist
 there still holds it (R-1965).
 
@@ -1407,8 +1407,10 @@ adoption plan holds it: `add`, `present`, `under-another-name`, `no-sub`,
 
 ### Move
 `crate adopt move`: one track leaving the competing subs its reading does not
-name for the one it does, within one bucket, or, for a row `tag set` gave a new
-genre (U339), leaving every sub of the bucket its old genre filed it in, and
+name for the one it does, within one bucket, or, for a row `tag set`, `tag rows`
+or `tag suggest` gave a new genre (U339, U1117), or `adopt backfill` offered,
+leaving every sub of the bucket its old genre filed it in (Electronica / Other
+for a row that had none or one too coarse), and
 every place beside its band there, `with vox`, Favorites and a genre sub
 (R-1965, Favorites kept while another playlist of that folder holds the row),
 for the one its new genre names in another. The addition commits before the

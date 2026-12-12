@@ -1,0 +1,238 @@
+name = "u1117"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_bucket_was_fallback_blank_and_coarse"
+description = "bucket_was: the fallback bucket no longer named for a blank or too coarse word, the unit's core rule"
+file = "src/cratekit/adopt/genre_moves.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_set.py", "tests/test_adopt_backfill.py", "tests/test_adopt_move.py"]
+old = '''    if not word.strip() or declared.is_too_coarse_as_source(word):
+        return declared.fallback.bucket'''
+new = '''    if False:
+        return declared.fallback.bucket'''
+
+[[rows]]
+id = "M2_bucket_was_blank_only"
+description = "bucket_was: only a too coarse word reads as the fallback, a blank one names nothing"
+file = "src/cratekit/adopt/genre_moves.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_set.py", "tests/test_adopt_backfill.py", "tests/test_adopt_move.py"]
+old = '''    if not word.strip() or declared.is_too_coarse_as_source(word):'''
+new = '''    if word.strip() and declared.is_too_coarse_as_source(word):'''
+
+[[rows]]
+id = "M3_new_word_filing_nowhere"
+description = "bucket_left: a new word that files nowhere still leaves the old folder, so a row would sit in no genre folder"
+file = "src/cratekit/adopt/genre_moves.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_set.py", "tests/test_adopt_backfill.py", "tests/test_adopt_move.py"]
+old = '''    if into is None or not was or was == into:'''
+new = '''    if not was or was == into:'''
+
+[[rows]]
+id = "M4_same_folder"
+description = "bucket_left: a new genre naming the folder the row sits in still records it"
+file = "src/cratekit/adopt/genre_moves.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_set.py", "tests/test_adopt_backfill.py", "tests/test_adopt_move.py"]
+old = '''    if into is None or not was or was == into:'''
+new = '''    if into is None or not was:'''
+
+[[rows]]
+id = "M5_tree_holds"
+description = "bucket_left: a read tree that does not hold the row there still records the folder"
+file = "src/cratekit/adopt/genre_moves.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_set.py", "tests/test_adopt_backfill.py", "tests/test_adopt_move.py"]
+old = '''    return was if held.holds(was, content_id) else ""'''
+new = '''    return was'''
+
+[[rows]]
+id = "M6_record_per_row_into"
+description = "record: a row's own new bucket no longer spends its entry"
+file = "src/cratekit/adopt/genre_moves.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_set.py", "tests/test_adopt_backfill.py", "tests/test_adopt_move.py"]
+old = '''        now = into if isinstance(into, str) else into.get(str(content_id), "")'''
+new = '''        now = into if isinstance(into, str) else ""'''
+
+[[rows]]
+id = "M7_record_writes_only_on_change"
+description = "record: a run that moves nothing writes the state file anyway"
+file = "src/cratekit/adopt/genre_moves.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_set.py", "tests/test_adopt_backfill.py", "tests/test_adopt_move.py"]
+old = '''    if {key: value for key, value in kept.items() if value} != before:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "M8_rows_records"
+description = "apply_rows: tag rows and tag suggest record no genre move"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_rows.py", "tests/test_tag_set.py"]
+old = '''            genre_moves.record(
+                cfg, moved_out_of(writes), into={item.content_id: item.into for item in writes}
+            )'''
+new = '''            pass'''
+
+[[rows]]
+id = "M9_rows_digest_leaves"
+description = "Item.digested: the folder a row leaves is not digested, so the gate is not bound to it"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_rows.py", "tests/test_tag_set.py"]
+old = '''        return {**digested, "leaves": self.leaves} if self.leaves else digested'''
+new = '''        return digested'''
+
+[[rows]]
+id = "M10_rows_moved_folder"
+description = "_moved: no written row carries the folder it leaves"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_rows.py", "tests/test_tag_set.py"]
+old = '''        "leaves": genre_moves.bucket_left(declared, genre, row_word, content_id, held),'''
+new = '''        "leaves": "",'''
+
+[[rows]]
+id = "M11_suggest_moved"
+description = "plan_suggestions: a suggested row carries no folder it leaves"
+file = "src/cratekit/tagging/suggest.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_suggest.py"]
+old = '''                    **rows._moved(declared, item.genre, "", item.content_id, held),'''
+new = ''''''
+
+[[rows]]
+id = "M12_suggest_rows_plan"
+description = "rows_plan: the folder is dropped on the way to the one write path"
+file = "src/cratekit/tagging/suggest.py"
+surface = "user"
+tests = ["tests/test_tag_set_move.py", "tests/test_tag_suggest.py"]
+old = '''            leaves=item.leaves, into=item.into,'''
+new = ''''''
+
+[[rows]]
+id = "M13_bf_tree_unread"
+description = "plan_backfill: an unread tree is read as one that holds everything there"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    if not held.read:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M14_bf_already"
+description = "_judged: a row already recorded is offered again"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    if bucket in moved.get(track.content_id, frozenset()):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M15_bf_hand"
+description = "_judged: a row changed by hand in rekordbox is offered"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    if verdict is row_baseline.Verdict.HAND:
+        return CHANGED_BY_HAND, ""'''
+new = '''    if False:
+        return CHANGED_BY_HAND, ""'''
+
+[[rows]]
+id = "M16_bf_unjudged"
+description = "_judged: a row with no baseline is offered"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    if verdict is not row_baseline.Verdict.SAME:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M17_bf_file_word"
+description = "_judged: a file carrying another word than the row is offered"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    if outcome or word != genre or rows._file_words(path):'''
+new = '''    if outcome or rows._file_words(path):'''
+
+[[rows]]
+id = "M18_bf_copied"
+description = "_judged: a tag rows copy of a hand change is offered, round one's BLOCKING"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    if track.content_id in records.copied_ids or os.path.abspath(path) in records.copied_paths:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M19_bf_copied_ids"
+description = "_judged: only the log tells a copy, a session record naming one is ignored"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    if track.content_id in records.copied_ids or os.path.abspath(path) in records.copied_paths:'''
+new = '''    if os.path.abspath(path) in records.copied_paths:'''
+
+[[rows]]
+id = "M20_bf_log_copy_verb"
+description = "read_records: a tag rows write in the log is no copy"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    copied_paths = {path for path, verbs in logged.items() if COPY_VERB in verbs}'''
+new = '''    copied_paths = set()'''
+
+[[rows]]
+id = "M21_bf_unattributed"
+description = "logged_field_writes: a write no verb made counts as evidence"
+file = "src/cratekit/cli/tag_writes.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py", "tests/test_tag_write_log.py"]
+old = '''        if row.verb == tag_write_log.UNATTRIBUTED:
+            continue'''
+new = '''        pass'''
+
+[[rows]]
+id = "M22_bf_copies_unread"
+description = "_evidence: an unreadable session record no longer suspends the hand mark and the logged write, review round two"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    if records.copies_unread:
+        return BY_RETAG_ANSWER'''
+new = '''    if False:
+        return BY_RETAG_ANSWER'''
+
+[[rows]]
+id = "M23_bf_retag_genre"
+description = "_retag_answered: an answer of any genre is evidence"
+file = "src/cratekit/tagging/genre_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    return found is not None and retag.accepted_genre(found) == genre'''
+new = '''    return found is not None and bool(retag.accepted_genre(found))'''
+
+[[rows]]
+id = "M24_cli_rehearsal"
+description = "adopt_backfill: an apply is not refused without an equal rehearsal"
+file = "src/cratekit/cli/verbs/adopt_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''    rehearsal_verbs.assert_may_apply(
+        VERB, spec.name, found, needed, actor=approving_actor(ctx, spec)
+    )'''
+new = '''    pass'''
+
+[[rows]]
+id = "M25_cli_stale"
+description = "written: a plan that moved since the approval is written anyway"
+file = "src/cratekit/cli/verbs/adopt_backfill.py"
+surface = "user"
+tests = ["tests/test_adopt_backfill.py"]
+old = '''        backfill.assert_plan_unchanged(approved, again)'''
+new = '''        pass'''
