@@ -285,6 +285,9 @@ def write(
         record, _capture = trees.attached_capture(gates, cfg, db)
         # AFTER THE CAPTURE, so a restore of this session takes them back.
         genre_moves.record(cfg, moved, into=into)
+        # THE ENTRIES ARE THIS SESSION'S COMMIT, recorded as one, so a restore
+        # reads the session as work it would discard (R-12).
+        row_defaults.record_commit(record, genre_moves.STATE_KEY, len(moved), cfg)
         return record.session_id
 
 

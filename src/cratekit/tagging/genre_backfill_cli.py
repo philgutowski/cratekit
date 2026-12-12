@@ -27,7 +27,8 @@ from typing import Any
 from cratekit.adopt import placements
 from cratekit.cli.output import Envelope, approving_actor, declared_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session
-from cratekit.core.cause import Outcome
+from cratekit.core.cause import Outcome, refuse
+from cratekit.core.exit_codes import Remedy
 from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.tagging import genre_backfill as backfill
 from cratekit.tagging import plan_verbs
@@ -101,13 +102,14 @@ def written(cfg: config.Config, declared, approved: backfill.Backfill) -> str:
 
 
 def _assert_recorded(cfg: config.Config, plan: backfill.Backfill) -> None:
+    """Refuse when an offered row's entry does not read back holding the folder."""
     missing = backfill.unrecorded(cfg, plan)
     if missing:
-        from cratekit.core.cause import refuse
-
         raise refuse(
-            "write-not-read-back",
-            f"{len(missing)} entry(ies) did not read back: {', '.join(missing[:10])}",
+            "internal-error",
+            f"{len(missing)} genre move entry(ies) did not read back after the write: "
+            + ", ".join(missing[:10]),
+            remedy=Remedy.REPORT_DEFECT,
             origin=_ORIGIN,
             detail={"missing": list(missing)},
         )
