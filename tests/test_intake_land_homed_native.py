@@ -267,21 +267,21 @@ def test_a_landing_that_joins_a_batch_already_there_keeps_the_month_it_made_as_i
         native_library, silence, monkeypatch):
     """The review's round two: a batch joined proves nothing, so the month this landing
     made is its proof, and its removed rows are offered while that month is held."""
-    from cratekit.core import session as session_mod
     from tests import test_delete_landed_removed as dl
+    from tests import test_intake_land_account_playlists_native as accounts
 
     cfg, root_id = native_library
     _home(cfg)
-    _stage(cfg, silence, "Earlier")
-    _acted([*_land(), "--name", "Kept Name"])
+    # The batch an earlier landing of the name left in INBOX, made here as it would be.
+    with accounts._opened(cfg) as handle:
+        handle.create_playlist("Kept Name", parent=handle.get_playlist(ID=root_id))
+        handle.session.commit()
     _hearted(cfg, silence, {"Hearted": NOV})
     _stage(cfg, silence, "Plain")
     _acted([*_land(), "--name", "Kept Name"])
     assert list(_inbox(cfg, root_id)) == ["Kept Name"], "joined, not made again"
-    records = [one for one in session_mod.records(cfg) if one.workflow == native.WORKFLOW]
-    last = max(records, key=lambda one: one.detail[native.LANDED_ROWS_KEY]["sequence"])
     ((month_id,),) = _query(cfg, "SELECT ID FROM djmdPlaylist WHERE Name = '2026-11'")
-    assert last.detail[native.LANDED_ROWS_KEY]["playlists"] == [str(month_id)]
+    assert _record().detail[native.LANDED_ROWS_KEY]["playlists"] == [str(month_id)]
     dl._deletion_on(cfg, monkeypatch)
     dl._baseline(cfg)
     removed = []
