@@ -1476,6 +1476,15 @@ remedy. Phillip answered on #1521 on 2026-12-12 to keep the renumbering a
 change, so the rehearsal stays and R-1870 is the fix. It meets the board bar (c): a set a DJ
 needs lands only after a step nothing names.
 
+**Closed 2026-12-12, R-2689 (issue #1528).** The landing's planner takes the
+library whose session records and files the set's reads ask
+(`land_native.native_planner`), and the rehearsal's area plans with the live
+library's (`land_cli._rehearse_in`): the recorded INBOX and set playlists, the
+leftovers and the library view read as the live plan reads them, and every
+write stays the area's. A set's part that pushes INBOX down rehearses equal
+and lands with neither `crate inbox rotate` nor `intake set` first
+(`tests/test_r2689_set_part_rehearsal.py`).
+
 ---
 
 ## R-2690. The binding's move out of INBOX still lowers the Seq of a removed row above it, though the order leaves removed rows alone

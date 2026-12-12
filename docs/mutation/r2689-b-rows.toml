@@ -1,0 +1,26 @@
+name = "r2689-b"
+pass_kind = "light"
+
+[[rows]]
+id = "E3_uncommitted_inbox_record"
+description = "recorded_inbox_playlist: an uncommitted landing's record is read as the set's INBOX playlist (sample, U135)"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''        if _committed(record)
+        and isinstance(record.detail.get(BATCH_PLAYLIST_KEY), Mapping)'''
+new = '''        if isinstance(record.detail.get(BATCH_PLAYLIST_KEY), Mapping)'''
+
+[[rows]]
+id = "E5_set_record_any_folder"
+description = "recorded_playlist: a recorded set playlist moved out of the folder is still joined (sample, U121)"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''            or str(getattr(row, "ParentID", "") or "") != folder_id
+        ):
+            continue
+        return playlist_id, str(getattr(row, "Name", "") or kept.get("name") or "")'''
+new = '''        ):
+            continue
+        return playlist_id, str(getattr(row, "Name", "") or kept.get("name") or "")'''

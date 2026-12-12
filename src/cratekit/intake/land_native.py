@@ -851,23 +851,32 @@ def native_planner(
     hearted: tuple[account_playlists.Hearted, ...], owned: tuple[account_playlists.HeartRow, ...],
     unfiled: str, set_job: jobs.Job | None, words: set_playlist.SetWords | None,
     reports: tuple[dict[str, Any], ...], set_planned: list[set_playlist.SetPlaylistPlan],
-) -> Callable[[config.Config, landing.Plan], Callable[[Any], native.NativePlan]]:
+) -> Callable[..., Callable[[Any], native.NativePlan]]:
     """The landing's planner: given a library and its staged files, a plan made on a handle.
 
     ONE PLANNER, TWO PLACES (U162): the live landing and its rehearsal's
     scratch area plan through this same code. Each set plan made is appended
-    to ``set_planned``.
+    to ``set_planned``. The planner it answers takes a keyword ``records``,
+    the library whose session records and files the set's reads ask, the
+    config planned on unless given: a rehearsal's area holds neither, so its
+    plan is given the live library's (R-2689).
     """
     declared, registry = medium.declared, medium.registry
     tree_id = declared.intake.id
 
-    def planner(cfg: config.Config, planned: landing.Plan) -> Callable[[Any], native.NativePlan]:
+    def planner(
+        cfg: config.Config, planned: landing.Plan, *, records: config.Config | None = None
+    ) -> Callable[[Any], native.NativePlan]:
+        # THE SET'S EARLIER LANDINGS AND THE TRACKS THE LIBRARY HOLDS ARE READ
+        # HERE, never written: what the plan writes is ``cfg``'s alone.
+        reads = cfg if records is None else records
+
         def set_plan(db, files) -> set_playlist.SetPlaylistPlan | None:
             if set_job is None or words is None:
                 return None
             made = set_playlist.plan_for_landing(
                 cfg, db, declared, set_job, words, reports, files=files,
-                posted=getattr(ctx.args, "posted", None),
+                posted=getattr(ctx.args, "posted", None), records=reads,
             )
             set_planned.append(made)
             return made
@@ -898,7 +907,7 @@ def native_planner(
             if set_job is not None and words is not None:
                 set_job_id = set_job.job_id
                 root_id = native.anchored_intake_root(db, tree_id, registry)
-                recorded = native.recorded_inbox_playlist(cfg, db, set_job_id, root_id)
+                recorded = native.recorded_inbox_playlist(reads, db, set_job_id, root_id)
                 if recorded is not None:
                     batch_playlist_id, inbox_name = recorded
                 else:
@@ -907,7 +916,7 @@ def native_planner(
                     ) or set_playlist.playlist_name(words)
                     inbox_found_by_name = native.live_inbox_named(db, inbox_name, root_id)
                 leftovers = native.leftover_set_inbox(
-                    cfg, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id
+                    reads, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id
                 )
             split, emptied = _native_split(
                 db, cfg, claims, tree_id=tree_id, registry=registry, batch=inbox_name, target=target

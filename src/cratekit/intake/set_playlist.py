@@ -835,6 +835,7 @@ def plan_for_landing(
     files: Sequence[tuple[Path, Path]],
     on: date | None = None,
     posted: str | None = None,
+    records: config.Config | None = None,
 ) -> SetPlaylistPlan:
     """The playlist a landing writes beside its batch, over the files about to land.
 
@@ -843,14 +844,18 @@ def plan_for_landing(
     and the member carries the TARGET, since its row is made at the apply. A
     row no staged file answers is asked of the library with review answers
     read back, since a track accepted at review as a library file is owned.
+    The job's earlier playlist and the library's files are read from
+    ``records``, ``cfg`` unless given; a rehearsal's area, which holds
+    neither, gives the live library's (R-2689).
     """
+    reads = cfg if records is None else records
     made = _made_on(job, on, posted)
     folder_id, node = folder_for(db, declared)
-    recorded = recorded_playlist(cfg, db, job.job_id, folder_id)
+    recorded = recorded_playlist(reads, db, job.job_id, folder_id)
     staged = [source for source, _target in files]
     targets = {source.resolve(): str(target) for source, target in files}
     index = match.index_paths(staged, template=match_cli.library_template(cfg))
-    library = _LibraryView(cfg)
+    library = _LibraryView(reads)
 
     def downloaded(wanted: match.Wanted) -> tuple[tuple[str, ...], str]:
         found = match.resolve_one(
