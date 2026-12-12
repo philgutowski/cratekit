@@ -939,6 +939,7 @@ def native_planner(
                 set_job_id=set_job_id, inbox_leftovers=leftovers,
                 inbox_found_by_name=inbox_found_by_name, labels=label_plan(db, files),
                 twins=landing_twins,
+                old_display=declared.intake_old.display if declared.intake_old else None,
             )
             made = replace(made, folder=target, batch=planned.batch)
             # WHERE EACH NEW ROW WILL BE FILED (U165), digested, so the one
@@ -1343,7 +1344,8 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
     held in a playlist the landing adds to that the commit's closing up of its
     gaps would move (R-2585, ``rows.gaps``), and so in each playlist the filing
     after it files into, its genre Favorites among them, with each part of that
-    filing that could not be read before it runs (U1096). A file whose target
+    filing that could not be read before it runs (U1096), and each row already in
+    INBOX that putting INBOX newest first moves (U1119). A file whose target
     is occupied is neither: the move asks again at the move and refuses it
     alone, never replacing what is there. Any other write the landing makes is
     to a row or playlist it made, and the guarded writer's adds only mark
@@ -1375,6 +1377,11 @@ def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
                 for month in hearts.creates
             )
     changed.extend(gap_changes(rows.gaps))
+    # INBOX NEWEST FIRST (U1119): a row already in INBOX the new playlists push down.
+    changed.extend(
+        f"the playlist {key} already in INBOX at place {place} moves, as INBOX is put newest first"
+        for key, place in getattr(rows, "inbox_moves", ())
+    )
     changed.extend(getattr(rows, "filing_unread", ()))
     return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=tuple(changed))
 

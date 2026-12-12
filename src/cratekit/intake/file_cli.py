@@ -228,6 +228,7 @@ def _file_native(ctx, cfg: config.Config, path: Path, plan: dict, medium) -> Env
             registry=registry,
             batch=path.stem,
             files=[(target, target)],
+            old_display=declared.intake_old.display if declared.intake_old else None,
         ),
         payload=lambda rows: _native_payload(plan, rows),
         shown=lambda rows: {"file": str(target), **land_cli.collection_facts(rows)},
