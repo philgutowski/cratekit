@@ -86,7 +86,7 @@ def build(parser, entry) -> None:
     parser.add_argument(
         "--if-writes", dest="if_writes", action="store_true",
         help=(
-            "end with no question when the plan moves, files and reorders nothing, "
+            "end with no question when the plan moves, files, renames and reorders nothing, "
             "as a sync pass asks it"
         ),
     )
@@ -275,8 +275,8 @@ def written(cfg: config.Config, declared, plan: rotate.RotationPlan) -> rotate.R
 
 def _nothing(plan: rotate.RotationPlan) -> dict[str, str]:
     said = (
-        f"no batch is old enough to move, nothing waits to be filed and every row is "
-        f"in its place: "
+        f"no batch is old enough to move, nothing waits to be filed or renamed and every "
+        f"row is in its place: "
         f"{len(plan.kept)} kept and {len(plan.left)} node(s) left alone, each listed"
     )
     return {"code": NOTHING_TO_ROTATE, "message": said}

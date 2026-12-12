@@ -161,3 +161,33 @@ def test_the_plan_names_a_row_any_count_of_new_playlists_moves_not_only_the_most
     )
     with _open(cfg) as handle:
         assert native_plan.inbox_moves(handle, plan) == ((later, 4),)
+
+
+def test_a_landing_reads_an_old_not_yet_renamed_last_and_one_beside_archive_just_above_it(
+        native_library, silence):
+    """U1120: the live folder may still be Old, or Old may sit beside Archive; both read at the end."""
+    from cratekit.intake import inbox_order
+    cfg, root_id = native_library
+    _made(cfg, root_id, inbox_order.LEGACY_OLD, days_ago=60, folder=True)
+    _made(cfg, root_id, "2026-11-20 Twenty", days_ago=22)
+    _made(cfg, root_id, native.ANALYZE, days_ago=50)
+    _made(cfg, root_id, "2026-12-01 One", days_ago=11)
+    _stage(cfg, silence, "One.flac")
+    _landed_ok(_land())
+    assert [name for name, _seq in _live(cfg, root_id)] == [
+        native.ANALYZE, "2026-09-29_favourites", "2026-12-01 One", "2026-11-20 Twenty",
+        inbox_order.LEGACY_OLD,
+    ]
+    archive = _made(cfg, root_id, OLD, days_ago=1, folder=True)
+    with _open(cfg) as handle:
+        found = native.inbox_children(handle, root_id, OLD)
+        order = inbox_order.target([one for _row, one in found])
+    assert order[-2:] == (_live_id(cfg, root_id, inbox_order.LEGACY_OLD), archive)
+
+
+def _live_id(cfg, parent: str, name: str) -> str:
+    with contextlib.closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        (row,) = conn.execute(
+            "SELECT ID FROM djmdPlaylist WHERE ParentID = ? AND Name = ? "
+            "AND COALESCE(rb_local_deleted, 0) = 0", (parent, name)).fetchall()
+    return str(row[0])

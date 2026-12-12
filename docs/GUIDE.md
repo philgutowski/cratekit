@@ -865,7 +865,8 @@ With `--pairs`, a pass that ends with no landing waiting at its gate (its
 landing has landed, or there was nothing to land) also leaves `crate inbox
 rotate --if-writes` waiting at `inbox.rotate.approve` under a run of its own,
 rehearsed under that run with `--rehearse` and shown again (U1119), so a batch
-moves to Old at 30 days and leaves it at 90 with nobody typing the verb.
+moves into `Archive / <year>` at 30 days and stays there for good (U1120)
+with nobody typing the verb.
 `data.summary.rotate` says what came of it, as an owned entry does, and the
 `sync.land.rotate` row is info while it waits and a warning when it could
 not be planned or its rehearsal failed. A rotation with nothing to write asks
@@ -2273,7 +2274,7 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
 crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half on a copy
 ```
 
-- A custom account playlist lands as an INBOX playlist, which rotates out.
+- A custom account playlist lands as an INBOX playlist, which rotates into INBOX / Archive.
   Its **twin** is the permanent copy in `Custom Playlists <year>`. A landing
   writes the twin itself; `sync twins` makes one for every downloaded (taken)
   playlist already in a year folder on the account. `sync twins --job`

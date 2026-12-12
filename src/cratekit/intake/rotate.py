@@ -557,7 +557,8 @@ def _year(row: Any, landed: date) -> int:
 
 def year_of(name: str) -> int | None:
     """The year a folder of Archive is named for, ``None`` for a name that is not four digits."""
-    return int(name) if len(name) == 4 and name.isascii() and name.isdigit() else None
+    bare = name.strip()
+    return int(bare) if len(bare) == 4 and bare.isascii() and bare.isdigit() else None
 
 
 def archive_kinds(children: Iterable[Any], display: str | None) -> dict[str, str]:
@@ -724,12 +725,12 @@ def _held(db: Any, row: Any, place: str, *, in_old: bool) -> Filed | Left:
     return Filed(playlist_id, name, place, created.year, _track_count(db, row))
 
 
-def _one_each(rows: Sequence[Any], what: str, detail_key: str) -> Any:
+def _one_each(rows: Sequence[Any], what: str, detail_key: str, *, where: str = "the intake folder") -> Any:
     """The one live folder of a name, ``None`` with none, or the refusal of two."""
     if len(rows) > 1:
         raise refuse(
             "intake-old-undeclared",
-            f"the intake folder holds {len(rows)} live folders that are {what}, and "
+            f"{where} holds {len(rows)} live folders that are {what}, and "
             f"a rotation that targets the folder by name cannot tell them apart; "
             f"merge them in rekordbox, nothing was written",
             remedy=Remedy.COMPLETE_PENDING_ACTION,
@@ -802,7 +803,9 @@ def plan_rotation(
             if isinstance(one, Left) and one.kind == LEFT_YEAR:
                 year_rows.setdefault(int(year_of(one.name) or 0), []).append(row)
     for year, rows in year_rows.items():
-        years[year] = str(_one_each(rows, f"Archive's year {year}", "years").ID)
+        years[year] = str(
+            _one_each(rows, f"the year {year}", "years", where=f"the {archive.display} folder").ID
+        )
 
     def oldest_first(action: str) -> tuple[Batch, ...]:
         chosen = (batch for batch in batches if batch.action == action)
@@ -857,7 +860,9 @@ def _orders(
     made = {NEW_ARCHIVE, *(new_year(year) for year in plan.years_made)}
 
     def pinned(row: Any) -> inbox_order.Child:
-        one = inbox_order.child(row, first=native.ANALYZE)
+        # THE LANDING'S READING, so the two orders agree: an Old beside Archive
+        # just above it (U1120).
+        one = inbox_order.child(row, first=native.ANALYZE, last=plan.archive_display)
         # ARCHIVE PINNED LAST BY IDENTIFIER, so the Old renamed this run is too.
         return replace(one, role=inbox_order.LAST) if one.playlist_id == plan.archive_id else one
 

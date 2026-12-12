@@ -317,6 +317,18 @@ def test_the_judge_admits_a_rename_of_its_one_row_and_nothing_beside_it():
     after = {**BEFORE, "old": ("old", "Archive", "root", 2, 0, "t1")}
     (refused,) = rb_writer.node_change_violations(_tables(BEFORE), _tables(after), moved={}, removed=())
     assert "['Name', 'updated_at']" in refused
+    # A RENAME IS THE NAME AND ITS BOOKKEEPING ALONE, never another column of its row.
+    columns = ("ID", "Name", "ParentID", "Seq", rb_writer.SOFT_DELETE_COLUMN, "updated_at", "Attribute")
+    wider = {key: (*row, 1) for key, row in BEFORE.items()}
+    after = {**wider, "old": ("old", "Archive", "root", 2, 0, "t1", 0)}
+
+    def tables(rows: dict) -> rb_writer.NodeTables:
+        return rb_writer.NodeTables(
+            content={}, playlists=rows, memberships={}, playlist_columns=columns,
+            membership_columns=("ID", "PlaylistID", "ContentID", rb_writer.SOFT_DELETE_COLUMN))
+    (kind,) = rb_writer.node_change_violations(
+        tables(wider), tables(after), moved={}, removed=(), renamed={"old": "Archive"})
+    assert "['Attribute']" in kind
 
 
 def test_a_config_still_carrying_intake_expired_days_loads_and_doctor_names_it_once(machine):
@@ -340,8 +352,8 @@ def test_a_config_still_carrying_intake_expired_days_loads_and_doctor_names_it_o
     assert not [one for one in report.findings if "intake_expired_days" in one.detail]
 
 
-def test_a_landing_today_pins_archive_last_whatever_the_copy_calls_it(native_library):
-    """A batch landed today stays in INBOX, and the order still pins Archive last."""
+def test_a_batch_landed_today_stays_in_inbox_and_the_order_pins_archive_last(native_library):
+    """The rotation's own order; a landing's over a live Old is held in the landing order suite."""
     cfg, root_id = native_library
     _node(cfg, ARCHIVE, under=root_id, folder=True)
     fresh = _batch(cfg, "2026-10-03 Today", root_id, 0, "t1")
@@ -371,3 +383,40 @@ def test_an_empty_old_alone_is_renamed_archive_a_write_of_its_own(native_library
     _rotated(VERB)
     assert _live(cfg, root_id) == [(ARCHIVE, old)]
     assert not _plan(cfg).writes
+
+
+def test_two_folders_of_one_year_are_refused_naming_archive_and_nothing_is_written(native_library):
+    cfg, root_id = native_library
+    archive = _node(cfg, ARCHIVE, under=root_id, folder=True)
+    _node(cfg, "2026", under=archive, folder=True)
+    _node(cfg, "2026", under=archive, folder=True)
+    _batch(cfg, "2026-08-20 Set", root_id, 44, "t1")
+    with pytest.raises(CratekitError) as raised:
+        _plan(cfg)
+    assert raised.value.cause.reason == "intake-old-undeclared"
+    assert raised.value.cause.message.startswith(f"the {ARCHIVE} folder holds 2 live folders")
+    assert "the year 2026" in raised.value.cause.message
+
+
+def test_a_year_is_four_digits_and_a_folder_of_one_inside_old_is_a_persons(old_folder):
+    assert [rotate.year_of(name) for name in ("2026", " 2025 ", "26", "20266", "２０２６", "year")] == [
+        2026, 2025, None, None, None, None]
+    cfg, root_id, old, _ids = old_folder
+    archive = _node(cfg, ARCHIVE, under=root_id, folder=True)
+    inside = _node(cfg, "2025", under=old, folder=True)
+    plan = _plan(cfg)
+    (kept,) = [node for node in plan.left if node.playlist_id == inside]
+    assert (kept.kind, kept.place) == (rotate.LEFT_FOLDER, rotate.LEGACY_PLACE)
+    assert plan.years == () and plan.years_made == (2026, 2025)
+    assert plan.archive_id == archive
+
+
+def test_an_old_beside_archive_reads_just_above_it_in_inbox(old_folder):
+    cfg, root_id, old, _ids = old_folder
+    archive = _node(cfg, ARCHIVE, under=root_id, folder=True)
+    _batch(cfg, "2026-10-01 New", root_id, 2, "t3")
+    with _handle(cfg) as handle:
+        handle.get_playlist(ID=archive).Seq = 1
+        handle.session.commit()
+    _rotated(VERB)
+    assert _names(cfg, root_id) == ["2026-10-01 New", inbox_order.LEGACY_OLD, ARCHIVE]
