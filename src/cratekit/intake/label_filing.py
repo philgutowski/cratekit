@@ -40,12 +40,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from cratekit.acquire import match, match_cli
-from cratekit.core import cause, config, rb_writer, session, tags, taxonomy, tree_registry
+from cratekit.core import cause, config, rb_writer, session, tags, taxonomy
 from cratekit.core.cause import Remedy
 from cratekit.intake import ingest
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from cratekit.intake import landing
+
+#: A year playlist's title, ``<Label> <year>``, as this module names one (U1118).
+YEAR_TITLE = re.compile(r"(.+) ([0-9]{4})")
 
 #: Where a plan's labels came from, as the gate screen and the record say it.
 MANIFEST = "manifest"
@@ -737,11 +740,11 @@ def record_commit(record: session.SessionRecord, written: Written, cfg: config.C
         for one in written.years
     ]
     changes = (session.TreeChange(tree=written.tree_id, created=written.added()),)
-    session.record_commit(record, written.tree_id, session.ChangeSummary(changes), cfg)
-    # U1118. THE TREE'S ROOT, so a rename in rekordbox never makes the label
-    # playlists read as the author's own to a sync of every pair.
-    if written.tree_folder:
-        tree_registry.record_anchor(cfg, written.tree_id, written.tree_folder)
+    # U1118. THE TREE'S ROOT goes to the registry with the commit, so a rename
+    # in rekordbox never makes the label playlists read as the author's own.
+    session.record_commit(
+        record, written.tree_id, session.ChangeSummary(changes), cfg, root=written.tree_folder
+    )
 
 
 def filed_roots(cfg: config.Config, db: Any, *, keep: Sequence[str]) -> frozenset[str]:
@@ -750,8 +753,10 @@ def filed_roots(cfg: config.Config, db: Any, *, keep: Sequence[str]) -> frozense
     U1118. Read by the year playlists' ids, so a catalogue tree renamed in
     rekordbox before any root was recorded is still found. A year playlist
     counts only where it still sits as filed, ``<Top> / <Label> / <Label>
-    <year>``, every name compared under the landing's fold, and a top a keep
-    folder names never counts, since those folders are the author's own.
+    <year>``, every name compared under the landing's fold, and only when the
+    top holds nothing but such label folders of year playlists, the shape this
+    module writes; a top a keep folder names never counts. So a label folder a
+    person drags into a folder of their own never makes it the catalogue.
 
     A record that cannot be read, or a log that cannot be listed, names no
     root here and refuses nothing: ``crate sync pair`` already says so in its
@@ -780,6 +785,21 @@ def filed_roots(cfg: config.Config, db: Any, *, keep: Sequence[str]) -> frozense
     def parent(row: Any) -> Any:
         return rows.get(str(getattr(row, "ParentID", "") or ""))
 
+    held: dict[str, list[Any]] = {}
+    for row in rows.values():
+        held.setdefault(str(getattr(row, "ParentID", "") or ""), []).append(row)
+
+    def shaped(top: Any) -> bool:
+        """Whether every node under ``top`` is a label folder of ``<Label> <year>`` playlists."""
+        for label in held.get(str(top.ID), ()):
+            if not _of_kind(label, folder=True):
+                return False
+            for year in held.get(str(label.ID), ()):
+                titled = YEAR_TITLE.fullmatch(named(year))
+                if not _of_kind(year, folder=False) or titled is None or titled[1] != named(label):
+                    return False
+        return True
+
     roots: set[str] = set()
     for row_id, name, label in entries:
         year = rows.get(row_id)
@@ -794,6 +814,7 @@ def filed_roots(cfg: config.Config, db: Any, *, keep: Sequence[str]) -> frozense
             or not _of_kind(top, folder=True)
             or str(getattr(top, "ParentID", "") or "") not in rb_writer.ROOT_PARENT_SENTINELS
             or named(top) in kept
+            or not shaped(top)
         ):
             continue
         roots.add(str(top.ID))

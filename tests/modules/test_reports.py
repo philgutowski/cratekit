@@ -1199,6 +1199,7 @@ QUALIFIED_MUTATIONS = frozenset(
         "snapshot._write_manifest",
         "snapshot.capture",
         "tree_registry.flip",
+        "tree_registry.record_anchor",
         "tree_registry.record_cutover",
         "tree_registry.revert_cutover",
         "tree_registry.write",

@@ -117,22 +117,96 @@ def test_a_native_landings_filing_records_the_catalogue_root(world, cfg):
 
 
 def test_a_landing_that_filed_nothing_records_no_root(cfg):
-    written = label_filing.Written(CATALOG, "", False, (), (), ())
+    written = label_filing.Written(CATALOG, "41", False, (), (), ())
     label_filing.record_commit(session.open_session(cfg, workflow="intake.land"), written, cfg)
     assert tree_registry.read(cfg).anchored(CATALOG) == frozenset()
+
+
+def test_a_commit_naming_no_root_records_none(cfg):
+    record = session.open_session(cfg, workflow="intake.land")
+    changes = session.ChangeSummary((session.TreeChange(tree=CATALOG, created=1),))
+    session.record_commit(record, CATALOG, changes, cfg)
+    assert tree_registry.read(cfg) == tree_registry.EMPTY
+    session.record_commit(record, CATALOG, changes, cfg, root="41")
+    assert tree_registry.read(cfg).anchored(CATALOG) == frozenset({"41"})
 
 
 # What the record's read refuses to take for the catalogue
 
 
-def test_a_year_playlist_moved_into_a_keep_folder_never_makes_it_the_catalogue(world, cfg):
+def test_a_label_folder_moved_into_a_keep_folder_never_makes_it_the_catalogue(world, cfg):
     gig = world.folder("GIG READY")
     puls = world.folder("PULS", under=gig)
     moved = world.playlist("PULS 2026", "1", under=puls)
-    world.playlist("Opener", "2", under=gig)
     _landed(cfg, (moved, "PULS", 2026))
     exited(sync())
-    assert sorted(world.in_folder("GIG READY")) == ["GIG READY Opener", "GIG READY PULS PULS 2026"]
+    assert list(world.in_folder("GIG READY")) == ["GIG READY PULS PULS 2026"]
+
+
+def test_a_label_folder_dragged_into_an_authors_own_top_never_hides_that_top(world, cfg):
+    """Round one's finding: SETS holds the author's own Opener beside the dragged PULS."""
+    tree = world.folder("Record Labels")
+    puls = world.folder("PULS", under=tree)
+    year = world.playlist("PULS 2026", "1", under=puls)
+    _landed(cfg, (year, "PULS", 2026))
+    sets = world.folder("SETS")
+    world.sql("UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", sets, puls)
+    world.playlist("Opener", "2", under=sets)
+    assert _skipped(plan_only()) == []
+    exited(sync())
+    assert sorted(world.in_folder("SETS")) == ["SETS Opener", "SETS PULS PULS 2026"]
+
+
+def test_a_pair_under_an_authors_top_a_label_folder_was_dragged_into_keeps_syncing(world, cfg):
+    sets = world.folder("SETS")
+    opener = world.playlist("Opener", "1", under=sets)
+    theirs = world.account.create_playlist("SETS Opener")
+    world.account.playlists[theirs] = ["t1", "t2"]
+    pairs.PairStore(cfg).mark(theirs, opener, name="SETS Opener")
+    exited(sync())
+    tree = world.folder("Record Labels")
+    puls = world.folder("PULS", under=tree)
+    year = world.playlist("PULS 2026", "3", under=puls)
+    _landed(cfg, (year, "PULS", 2026))
+    world.sql("UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", sets, puls)
+    world.account.playlists[theirs] = [*world.account.playlists[theirs], "t4"]
+    envelope = exited(sync())
+    assert pair_cli.LEFT_OUT not in _codes(envelope)
+    assert world.held(opener) == ["1", "2", "4"]
+
+
+@pytest.mark.parametrize("beside", ["a plain playlist", "a smart playlist", "an untitled year", "a deeper folder"])
+def test_a_top_holding_anything_but_label_folders_of_years_is_not_the_catalogue(world, cfg, beside):
+    tree, held = _label_tree(world)
+    puls = world.sql("SELECT ParentID FROM djmdPlaylist WHERE ID = ?", held["2026"])[0][0]
+    if beside == "a plain playlist":
+        world.playlist("Mine", "2", under=tree)
+    elif beside == "a smart playlist":
+        smart = world.playlist("PULS 2024", "2", under=puls)
+        world.sql("UPDATE djmdPlaylist SET Attribute = 4 WHERE ID = ?", smart)
+    elif beside == "an untitled year":
+        world.playlist("PULS Favourites", "2", under=puls)
+    else:
+        world.folder("PULS 2023", under=puls)
+    _landed(cfg, (held["2026"], "PULS", 2026))
+    handle = world.open()
+    try:
+        assert label_filing.filed_roots(cfg, handle, keep=()) == frozenset()
+    finally:
+        rb_writer.close_db(handle)
+
+
+def test_a_pair_under_a_tree_only_the_records_name_is_left(world, cfg):
+    """Round one's: the records' roots are in the tops a marked pair is scoped by."""
+    _tree, held = _label_tree(world, years=("2026",))
+    _landed(cfg, (held["2026"], "PULS", 2026))
+    theirs = world.account.create_playlist("PULS 2026")
+    world.account.playlists[theirs] = ["t3"]
+    pairs.PairStore(cfg).mark(theirs, held["2026"], name="PULS 2026")
+    envelope = exited(sync())
+    assert pair_cli.LEFT_OUT in _codes(envelope)
+    assert world.held(held["2026"]) == ["1"]
+    assert world.account.playlists[theirs] == ["t3"]
 
 
 @pytest.mark.parametrize(
