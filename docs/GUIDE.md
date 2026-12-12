@@ -3438,8 +3438,10 @@ crate inbox rotate
   the routing tree; the old membership stays and is named, and so does every
   playlist its check could not compare. `crate adopt move`
   moves a track from the sub it holds to the one its file names, adding
-  before removing. After `tag set` it also takes each row that run gave a new
-  genre out of the genre folder the tree filed it in under its old genre, and
+  before removing. After `tag set`, `tag rows` or `tag suggest` (and so `tag
+  campaign`) it also takes each row that run gave a new genre out of the genre
+  folder the tree filed it in under its old genre, Electronica / Other for a
+  row that had no genre or one too coarse to be a genre, and
   into the new genre folder's energy band when `adopt apply` has not filed it
   there yet. It leaves the old folder's `with vox`, genre sub (Rominimal and
   the like) and Favorites with the band; a playlist you made there (Candy
@@ -3448,8 +3450,9 @@ crate inbox rotate
   vox`, genre sub or Favorites there that the move would leave, renamed in
   rekordbox, lists the row as held under another name and moves nothing for
   it until the name is put back. Only
-  that folder is asked, and only for rows `tag set` changed, so a track you
-  put in another genre folder by hand is otherwise left where it is.
+  that folder is asked, and only for rows those verbs changed or `adopt
+  backfill` offered, so a track you put in another genre folder by hand is
+  otherwise left where it is.
 - `converge` only reports. `rebuild` is the one repair for an unconverged
   tree, except a tree whose differences are `untagged` (below), which no
   rebuild repairs; naming INBOX asks `rebuild.accept`. A driven rebuild names what it
@@ -3553,14 +3556,35 @@ under `outside_root` at the gate; adoption, `adopt move` and the genre moves
 leave it alone, and the tag verbs still read it. A row inside the root that
 cannot be placed still fails the whole pass.
 
+**The genre moves recorded before U1117.** Until U1117 only `tag set`
+recorded the folder a row leaves, and only where its old genre named one, so
+a track filed in Electronica / Other while it had no genre, and given one
+since, sits in its proper folder and in Electronica / Other besides. `crate
+adopt backfill` lists every row Electronica / Other holds whose genre names
+another folder, and offers one only when Cratekit wrote that genre: the row
+still says what Cratekit last left (a change made by hand in rekordbox reads
+`changed-by-hand`, and a row with no baseline `no-baseline`), its file carries
+the same one word (`file-differs` otherwise), and the file's genre hand mark
+(`tag set`, a `tag suggest --set` pick, the phone) or an accepted `tag retag`
+answer of that genre is on record (`no-write-on-record` otherwise). Rows that
+still need a genre, and rows whose genre is Electronica / Other's own, are
+counted and not listed. The gate, `adopt.backfill.approve`, records the
+offered rows as leaving the folder for `crate adopt move` and writes nothing
+else, inside a session a restore takes back. Every entry is a removal the
+move will make, so it is on the rehearsal rule as a plan of changes: an
+apply is refused `rehearsal-required` until `crate adopt backfill --rehearse`
+has written the same plan on a copy with today's code. Then run `crate adopt
+move`, which adds each track to its new folder before taking it out of
+Electronica / Other.
+
 **Genres.**
 
 | Verb | Does |
 |---|---|
 | `tag backlog [--catalogue]` | Sorts every row adoption leaves under needs genre, and any such row whose file is outside the library root, by cause, names the verb that settles each and one question per genre word no folder takes; writes nothing. |
 | `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. |
-| `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. |
-| `tag suggest [--band] [--set ID=GENRE] [--catalogue]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues; writes file and row. |
+| `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. A row it moves out of a genre folder, Electronica / Other for one that had no genre or one too coarse, is recorded for `adopt move`. |
+| `tag suggest [--band] [--set ID=GENRE] [--catalogue]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
 | `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
 | `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
@@ -4441,6 +4465,7 @@ digits.
 | `route.resort.apply` | apply | `route resort` |
 | `adopt.apply.approve` | approve | `adopt apply` |
 | `adopt.move.approve` | approve | `adopt move` |
+| `adopt.backfill.approve` | approve | `adopt backfill` |
 | `inbox.rotate.approve` | approve | `inbox rotate` |
 | `inbox.refill.approve` | apply | `inbox refill` |
 | `sync.removed.confirm` | apply | `sync removed` |
