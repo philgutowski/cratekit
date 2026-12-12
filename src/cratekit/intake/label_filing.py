@@ -43,6 +43,7 @@ from cratekit.acquire import match, match_cli
 from cratekit.core import cause, config, rb_writer, session, tags, taxonomy
 from cratekit.core.cause import Remedy
 from cratekit.intake import ingest
+from cratekit.write import trees
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from cratekit.intake import landing
@@ -738,6 +739,80 @@ def record_commit(record: session.SessionRecord, written: Written, cfg: config.C
     ]
     changes = (session.TreeChange(tree=written.tree_id, created=written.added()),)
     session.record_commit(record, written.tree_id, session.ChangeSummary(changes), cfg)
+    # U1118. THE TREE'S ROOT, so a rename in rekordbox never makes the label
+    # playlists read as the author's own.
+    if written.tree_folder:
+        trees.record_found_root(cfg, written.tree_id, written.tree_folder)
+
+
+def filed_folders(
+    cfg: config.Config, db: Any, *, keep: Sequence[str], followed: Sequence[str] = ()
+) -> frozenset[str]:
+    """The live label folders a native landing's records place in a catalogue tree (U1118).
+
+    Read by the year playlists' ids, so a catalogue tree renamed in rekordbox
+    before any root was recorded is still found. A year playlist counts only
+    where it still sits as filed, ``<Top> / <Label> / <Label> <year>``, every
+    name compared under the landing's fold, under a top at the playlist root
+    that no keep folder names. Under each such top, every folder named for a
+    label those records name or one of ``followed`` is a label folder. Never
+    the top itself: a top may hold the author's own playlists, or a label
+    folder a person dragged into a folder of their own, and only the label
+    folders are the catalogue's.
+
+    A record that cannot be read, or a log that cannot be listed, names
+    nothing here and refuses nothing: ``crate sync pair`` already says so in
+    its own warning, and a landing's commit records its root in the registry.
+    """
+    entries: list[tuple[str, str, str]] = []
+    records, _unread = session.scan_log(cfg)
+    for record in records:
+        filed = record.detail.get(RECORD_KEY)
+        if not isinstance(filed, list):
+            continue
+        for entry in filed:
+            if not isinstance(entry, dict):
+                continue
+            row_id, name, label = entry.get("id"), entry.get("name"), entry.get("label")
+            if isinstance(row_id, str) and isinstance(name, str) and isinstance(label, str):
+                entries.append((row_id, name, label))
+    if not entries:
+        return frozenset()
+    rows = {str(row.ID): row for row in db.get_playlist() if not rb_writer.node_removed(row)}
+    kept = {_folded(one) for one in keep}
+
+    def named(row: Any) -> str:
+        return _folded(str(getattr(row, "Name", "") or ""))
+
+    def parent(row: Any) -> Any:
+        return rows.get(str(getattr(row, "ParentID", "") or ""))
+
+    tops: set[str] = set()
+    labels = {_folded(one) for one in followed}
+    for row_id, name, label in entries:
+        year = rows.get(row_id)
+        if year is None or not _of_kind(year, folder=False) or named(year) != _folded(name):
+            continue
+        folder = parent(year)
+        if folder is None or not _of_kind(folder, folder=True) or named(folder) != _folded(label):
+            continue
+        top = parent(folder)
+        if (
+            top is None
+            or not _of_kind(top, folder=True)
+            or str(getattr(top, "ParentID", "") or "") not in rb_writer.ROOT_PARENT_SENTINELS
+            or named(top) in kept
+        ):
+            continue
+        tops.add(str(top.ID))
+        labels.add(_folded(label))
+    return frozenset(
+        str(row.ID)
+        for row in rows.values()
+        if str(getattr(row, "ParentID", "") or "") in tops
+        and _of_kind(row, folder=True)
+        and named(row) in labels
+    )
 
 
 def years_filed(record: session.SessionRecord, label: str) -> frozenset[str] | None:
