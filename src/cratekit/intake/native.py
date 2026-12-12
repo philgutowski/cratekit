@@ -1382,7 +1382,7 @@ def inbox_children(db: Any, root_id: str, old_display: str | None) -> list[tuple
 
 
 def put_inbox_in_order(db: Any, plan: NativePlan, anchor: Any) -> tuple[str, ...]:
-    """Renumber INBOX's live children newest first, Analyze first and Old last (U1119).
+    """Renumber INBOX's live children newest first, Analyze first and Archive last (U1119).
 
     Answers the rows it wrote a position on. The writer proves the change is
     positions alone from SQL before it returns. A row already there that moves

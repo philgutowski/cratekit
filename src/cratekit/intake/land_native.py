@@ -21,6 +21,7 @@ from cratekit.intake import (
     batch_name,
     drift,
     filing,
+    inbox_order,
     ingest,
     label_filing,
     landing,
@@ -939,7 +940,7 @@ def native_planner(
                 set_job_id=set_job_id, inbox_leftovers=leftovers,
                 inbox_found_by_name=inbox_found_by_name, labels=label_plan(db, files),
                 twins=landing_twins,
-                old_display=declared.intake_old.display if declared.intake_old else None,
+                old_display=inbox_order.archive_display(declared),
             )
             made = replace(made, folder=target, batch=planned.batch)
             # WHERE EACH NEW ROW WILL BE FILED (U165), digested, so the one

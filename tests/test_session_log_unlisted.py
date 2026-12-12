@@ -207,9 +207,9 @@ def test_the_rotation_reads_the_listing_from_the_scan(cfg, monkeypatch):
 
 def _rotation_plan(**overrides) -> rotate.RotationPlan:
     fields = {
-        "tree_id": "t", "root_id": "1", "root_name": "INBOX", "old_place": "old",
-        "old_display": "Old", "old_id": None, "as_of": date(2026, 11, 5), "stale_days": 14,
-        "expired_days": 60, "moves": (), "removals": (), "kept": (), "left": (),
+        "tree_id": "t", "root_id": "1", "root_name": "INBOX", "archive_place": "old",
+        "archive_display": "Archive", "archive_id": None, "as_of": date(2026, 11, 5),
+        "stale_days": 14, "moves": (), "filed": (), "kept": (), "left": (),
         "unreadable_records": 0, "digest": "",
     }  # fmt: skip
     fields.update(overrides)

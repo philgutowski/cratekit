@@ -1,10 +1,10 @@
-"""The order INBOX and INBOX / Old read in, newest batch on top (U1119).
+"""The order INBOX and its Archive's years read in, newest batch on top (U1119, U1120).
 
 PURE: rows in, the target order out. A folder's LIVE children are ordered,
 removed rows never read. In INBOX, the playlist every landing fills with the
-rows awaiting analysis comes first and the Old folder last; between them every
-ordinary playlist reads newest first by when it was created, a tie going to the
-higher identifier. Old has no pins. A node
+rows awaiting analysis comes first and the Archive folder last; between them
+every ordinary playlist reads newest first by when it was created, a tie going
+to the higher identifier. A year of the Archive has no pins. A node
 that is not an ordinary playlist (a folder other than Old, a smart playlist, a
 row of no recorded kind) is never sorted among the batches: it keeps its slot.
 
@@ -40,6 +40,26 @@ class Child:
     created: datetime | None
     #: Its position now, ``Seq``, 0 when the row records none.
     seq: int
+
+
+#: The Archive folder's name before U1120: Phillip renamed INBOX / Old Archive on 2026-12-12.
+LEGACY_OLD = "Old"
+
+#: What a declared ``Old`` is read as, the shipped template's display since U1120.
+ARCHIVE = "Archive"
+
+
+def archive_display(declared: Any) -> str | None:
+    """The name of INBOX's Archive folder, ``None`` when no ``[intake_old]`` is declared.
+
+    THE ONE READING OF IT (U1120): an active taxonomy copied before U1120 still
+    declares ``Old``, which reads as Archive, so every INBOX reader names the
+    folder the rotation leaves there whatever the copy says.
+    """
+    node = getattr(declared, "intake_old", None)
+    if node is None:
+        return None
+    return ARCHIVE if node.display == LEGACY_OLD else str(node.display)
 
 
 def _number(value: Any) -> int:
@@ -107,4 +127,7 @@ def repositioned(children: Sequence[Child], order: Sequence[str]) -> tuple[str, 
     return tuple(key for place, key in enumerate(order, start=1) if seq.get(key) != place)
 
 
-__all__ = ["FIRST", "HELD", "LAST", "SORTED", "Child", "child", "current", "repositioned", "target"]
+__all__ = [
+    "ARCHIVE", "FIRST", "HELD", "LAST", "LEGACY_OLD", "SORTED", "Child", "archive_display",
+    "child", "current", "repositioned", "target",
+]

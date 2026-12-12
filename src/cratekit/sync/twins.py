@@ -1,7 +1,7 @@
 """Custom playlist twins: the permanent rekordbox copy of a downloaded custom playlist (U149).
 
 A taken custom playlist is filed into the account's ``<year>`` folder while
-its INBOX copy rotates out. The TWIN is the copy that stays: one plain
+its INBOX copy rotates into INBOX's Archive. The TWIN is the copy filed beside it: one plain
 playlist named as the account playlist less any old prefix, in the top level
 folder ``Custom Playlists <year>``, holding the library's rows in the account's
 order, and paired so ``crate sync pair`` keeps the two one list.

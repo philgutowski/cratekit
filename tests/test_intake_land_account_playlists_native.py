@@ -195,7 +195,7 @@ def _plans(cfg: config.Config, *days: date) -> list[rotate.RotationPlan]:
 
 
 def _actions(plan: rotate.RotationPlan) -> dict[str, str]:
-    return {b.name: b.action for b in (*plan.moves, *plan.removals, *plan.kept)}
+    return {b.name: b.action for b in (*plan.moves, *plan.kept)}
 
 
 # The scenarios the brief names, on this medium
@@ -314,7 +314,7 @@ def test_the_record_names_each_account_playlist_by_identifier(native_library, si
     assert batch.action == rotate.MOVE
 
 
-def test_a_pass_batch_and_its_dated_playlists_move_together_and_expire_together(
+def test_a_pass_batch_and_its_dated_playlists_move_together_and_stay_archived_together(
         native_library, silence):
     """U175, Phillip's answer 2 read flat: a pass's playlists age as one."""
     cfg, root_id = native_library
@@ -323,22 +323,22 @@ def test_a_pass_batch_and_its_dated_playlists_move_together_and_expire_together(
     written = _written(_landed(cfg))[0]
     landed = rotate.landings(cfg).by_id[written["id"]]
     pass_playlists = {BATCH, "Sunset Warmup oct 26", "Deep Cuts oct 26"}
-    stale, expired = cfg.reports.intake_stale_days, cfg.reports.intake_expired_days
-    # Every day from the landing to past expiry, the three are planned alike.
-    days = [landed + timedelta(days=age) for age in range(0, expired + 2)]
+    stale = cfg.reports.intake_stale_days
+    # Every day from the landing to past staleness, the three are planned alike.
+    days = [landed + timedelta(days=age) for age in range(0, stale + 2)]
     for age, plan in enumerate(_plans(cfg, *days)):
         planned = _actions(plan)
         assert set(planned) == pass_playlists, age
         assert len({planned[name] for name in pass_playlists}) == 1, (age, planned)
     (moving,) = _plans(cfg, landed + timedelta(days=stale + 1))
     assert set(_actions(moving).values()) == {rotate.MOVE}
-    # Moved into Old together, they are removed together.
+    # Moved into Archive's year together, they stay there together for good (U1120).
     with _opened(cfg, require_closed=True) as handle:
-        rotate.apply_rotation(
+        done = rotate.apply_rotation(
             cfg, handle, moving, declared=land.DECLARED, analysis_roots=[Path(cfg.library.root)])
-    assert not pass_playlists & set(_inbox(cfg, root_id))
-    gone = _actions(_plans(cfg, landed + timedelta(days=expired + 1))[0])
-    assert {gone[name] for name in pass_playlists} == {rotate.REMOVE}
+    assert len(done.moved) == 3 and not pass_playlists & set(_inbox(cfg, root_id))
+    (later,) = _plans(cfg, landed + timedelta(days=400))
+    assert not pass_playlists & set(_actions(later)) and not later.writes
 
 
 def test_the_gate_screen_names_each_playlist_as_the_bridge_does(native_library, silence):
@@ -369,7 +369,7 @@ def test_an_undated_playlist_from_before_u175_is_left_as_it_is(native_library, s
 def test_a_playlist_the_rotation_removed_never_takes_a_new_landings_tracks(native_library, silence):
     cfg, root_id = native_library
     gone_id = _made(cfg, root_id, "Sunset Warmup oct 26")
-    # Soft removed, the way the rotation removes an expired batch.
+    # Soft removed, as rekordbox removes a playlist; the rotation removes none since U1120.
     land._execute(cfg, f"UPDATE djmdPlaylist SET {rb_writer.SOFT_DELETE_COLUMN} = 1 WHERE ID = ?",
              gone_id)
     swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))})

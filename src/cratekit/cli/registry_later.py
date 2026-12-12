@@ -399,24 +399,24 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="inbox.rotate",
         summary=(
-            "move stale INBOX batches into INBOX / Old and remove expired ones "
-            "from Old, never a track"
+            "move stale INBOX batches into INBOX / Archive / <year>, kept there "
+            "for good, never a playlist or a track removed"
         ),
         module="cratekit.intake.rotate_cli", builder="build", handler_key="inbox.rotate",
         # The half of the source's rotation the aging report left to a person.
         feature_rows=(20,), source_scripts=("dj-inbox-rotation",), emits=frozenset({"plan"}),
         output_schema="plan/1",
-        #: The tree only: intake playlist nodes moved or soft deleted.
+        #: The tree only: intake playlist nodes moved, Old renamed, folders made (U1120).
         writes=frozenset({"db_tree"}), destructive=True, taxonomy_terms=("inbox", "inbox_old"),
         doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
         gates=(
             GateSpec(
                 name="inbox.rotate.approve", options=("approve", "abort"),
                 prompt=(
-                    "Move these batches into Old and remove these from it, "
-                    "keeping every track?"
+                    "Move these batches into Archive's years and file these, "
+                    "keeping every playlist and every track?"
                 ),
-                #: Explicit (R34): a removal takes a playlist out of the library.
+                #: Explicit (R34): a move changes where a person finds a playlist.
                 explicit=True, digest_source="plan",
             ),
             CLOUD_SYNC_UNREADABLE_GATE,
