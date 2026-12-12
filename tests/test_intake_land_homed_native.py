@@ -184,6 +184,10 @@ def test_a_label_pass_whose_files_all_carry_a_year_makes_no_inbox_playlist(
     assert labels._filed(cfg) == {"Kompakt": {"Kompakt 2025": ["One"], "Kompakt 2024": ["Two"]}}
     assert len(_analyze(cfg, root_id)) == 2
     assert native.NO_BATCH_KEY in _record().detail
+    # With no INBOX playlist, the year playlists it made prove it stood (R-1037).
+    years = {str(i) for (i,) in _query(
+        cfg, "SELECT ID FROM djmdPlaylist WHERE Name IN ('Kompakt 2025', 'Kompakt 2024')")}
+    assert set(_record().detail[native.LANDED_ROWS_KEY]["playlists"]) == years
 
 
 def test_a_label_pass_with_one_file_lacking_a_year_batches_that_one_file(
