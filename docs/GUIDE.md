@@ -842,14 +842,23 @@ with `--rehearse --if-required` and its gate shown again when that
 rehearsed, as the pair step does. The menu bar app's approval window lists
 both runs, and your Approve marks the playlist and makes its twin.
 `data.summary.owned_gates` has one entry per playlist and verb: `verb`
-(`mark` or `twins`), `job`, `state` (`waiting`, `same` or `not-planned`),
+(`mark` or `twins`), `job`, `state` (`waiting`, `same`, `withdrawn` or
+`not-planned`),
 `run`, `gate`, `rehearsal` for the twin, and `message`; the
 `sync.land.owned_gates` row is info while they wait and a warning when one
 could not be planned, which never changes how the pass ends. A run of the
 same verb for the same job already waiting with no answer is planned again
 in place; one holding an answer over a plan that has since moved is left and
 named in `stale_runs` with the command that clears it (`crate run decide RUN
-GATE abort`), and a fresh run is planned. Their progress lines are said under
+GATE abort`), and a fresh run is planned. A playlist finished another way,
+its twin made by hand or its mark recorded by a later landing, is offered no
+more (R-2669): each run of exactly `sync mark --job JOB_ID` or `sync twins
+--job JOB_ID` still waiting with no answer that the pass did not plan is run
+again in place, and the verb, planning nothing now, withdraws its offer, so
+the entry reads `withdrawn` under that run and the approval window lists it
+no longer; one that still plans something shows its gate afresh. Either verb
+run again under a run that showed its gate does the same by hand, and a run
+already answered is never rewritten. Their progress lines are said under
 the `pair` step. Without `--pairs` the pass only names the commands.
 
 A fresh pass takes every download `sync pair` queued (an `intake playlist`
