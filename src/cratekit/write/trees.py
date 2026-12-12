@@ -430,6 +430,15 @@ def _catalog_playlists(
     return out
 
 
+def record_found_root(cfg: config.Config, tree_id: str, root_id: str) -> None:
+    """Record the live folder a tree's nodes were written under as found for it (U1118).
+
+    The tree registry's anchor, recognition only, so a rename in rekordbox
+    stops mattering to a reader that leaves the tree out.
+    """
+    tree_registry.record_anchor(cfg, tree_id, root_id)
+
+
 def _catalog_tree(
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry | None,

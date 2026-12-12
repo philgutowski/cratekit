@@ -229,6 +229,20 @@ class TreeRecord:
                 )
 
 
+@dataclass(frozen=True, slots=True)
+class Anchor:
+    """A root a reader found for a tree, kept so a rename in rekordbox stops mattering (U1118).
+
+    RECOGNITION ONLY, NEVER A CUTOVER. Nothing that reads a tree's medium, a
+    restore's detection or a rebuild reads an anchor, so recording one moves no
+    tree off the xml bridge. A tree may hold several, since a renamed tree and a
+    new one of its declared name are both its.
+    """
+
+    tree_id: str
+    root_id: str
+
+
 def by_tree_id(entries, tree_id: str):
     """The one of ``entries`` recorded for ``tree_id``, or None.
 
@@ -245,6 +259,8 @@ class Registry:
     """
 
     trees: tuple[TreeRecord, ...] = ()
+    #: U1118. Every root a reader found for a tree, sorted, each once.
+    anchors: tuple[Anchor, ...] = ()
 
     def record(self, tree_id: str) -> TreeRecord | None:
         return by_tree_id(self.trees, tree_id)
@@ -283,14 +299,25 @@ class Registry:
     def with_record(self, record: TreeRecord) -> Registry:
         """This registry plus ``record``, replacing any record for the same tree. Pure."""
         kept = tuple(e for e in self.trees if e.tree_id != record.tree_id)
-        return Registry(tuple(sorted((*kept, record), key=lambda e: e.tree_id)))
+        return Registry(tuple(sorted((*kept, record), key=lambda e: e.tree_id)), self.anchors)
 
     def without_record(self, tree_id: str) -> Registry:
         """This registry with ``tree_id`` back on the bridge.
 
         A revert only before the tree has taken a native write.
         """
-        return Registry(tuple(entry for entry in self.trees if entry.tree_id != tree_id))
+        return Registry(
+            tuple(entry for entry in self.trees if entry.tree_id != tree_id), self.anchors
+        )
+
+    def anchored(self, tree_id: str) -> frozenset[str]:
+        """Every root recorded as found for ``tree_id`` (U1118), live or not."""
+        return frozenset(one.root_id for one in self.anchors if one.tree_id == tree_id)
+
+    def with_anchor(self, tree_id: str, root_id: str) -> Registry:
+        """This registry plus one found root, never replacing another. Pure."""
+        found = {(one.tree_id, one.root_id) for one in self.anchors} | {(tree_id, root_id)}
+        return Registry(self.trees, tuple(Anchor(tree, root) for tree, root in sorted(found)))
 
 
 #: The registry every library starts with, and what an absent file resolves to.
@@ -415,7 +442,20 @@ def read_path(path: Path) -> Registry:
             # Refused, not dropped, since a dropped record reads as on the bridge.
             raise registry_unreadable(f"{path} holds an unusable record: {exc}") from exc
 
-    return Registry(tuple(sorted(records, key=lambda e: e.tree_id)))
+    anchors = data.get("anchors", [])
+    if not isinstance(anchors, list):
+        raise registry_unreadable(f"{path} has an anchors entry that is not an array")
+    found = EMPTY
+    for entry in anchors:
+        tree, root = (entry.get("tree"), entry.get("root")) if isinstance(entry, dict) else (None, None)
+        if not (isinstance(tree, str) and tree.strip() and isinstance(root, str) and root.strip()):
+            # Refused, not dropped, since a dropped root reads as a tree never found.
+            raise registry_unreadable(
+                f"{path} holds an anchor with no tree or no root, so which tree it "
+                f"names cannot be said",
+            )
+        found = found.with_anchor(tree, root)
+    return Registry(tuple(sorted(records, key=lambda e: e.tree_id)), found.anchors)
 
 
 def write(cfg: config.Config, registry: Registry) -> Path:
@@ -437,6 +477,12 @@ def write(cfg: config.Config, registry: Registry) -> Path:
             for entry in sorted(registry.trees, key=lambda e: e.tree_id)
         ],
     }
+    if registry.anchors:
+        # U1118. Written only when held, so a registry with none keeps its bytes.
+        payload["anchors"] = [
+            {"tree": one.tree_id, "root": one.root_id}
+            for one in sorted(registry.anchors, key=lambda e: (e.tree_id, e.root_id))
+        ]
     path = path_for(cfg)
     config.atomic_write_bytes(
         json.dumps(payload, indent=2, sort_keys=True).encode("utf-8") + b"\n", path
@@ -495,6 +541,23 @@ def record_cutover(
                 source=source,
             )
         )
+        write(cfg, updated)
+    return updated
+
+
+def record_anchor(cfg: config.Config, tree_id: str, root_id: str) -> Registry:
+    """Record a root a reader found for ``tree_id`` (U1118), adding and never replacing.
+
+    Under the registry's lock, so a concurrent cutover keeps it. Recognition
+    only: the tree's medium is unchanged.
+    """
+    if not root_id:
+        raise ValueError(f"an anchor for {tree_id!r} needs the root it found")
+    with config.exclusive_lock(lock_path(cfg)):
+        current = read(cfg)
+        if root_id in current.anchored(tree_id):
+            return current
+        updated = current.with_anchor(tree_id, str(root_id))
         write(cfg, updated)
     return updated
 

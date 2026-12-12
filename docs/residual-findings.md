@@ -1417,3 +1417,27 @@ the same kill and it is filed as the base's. Ledger only.
 **Measured cost.** Not driven. `adopt move` asks the old folder only where the genre no longer names it, so such an entry moves nothing while the genre is unchanged.
 
 **Closes when:** the entries are written after the commit returns, still inside the session. Ledger only.
+
+---
+
+## R-2687. A native landing still finds the label catalogue tree by its declared name, so after a rename it makes a second Record Labels beside it
+
+**Found:** at the build of #1520, U1118, 2026-12-12.
+
+**The mechanism.** `label_filing._resolve` finds the catalogue tree's folder at the playlist root by the taxonomy's display (`Record Labels`). U1118 records the folder a landing files under as the tree's root in the registry, and pair discovery leaves out every recorded root, but the landing itself never reads that root: once a person renames the tree (`LABELS`), the next native landing with label tracks makes a new `Record Labels` folder and files there, so the label folders split across two trees.
+
+**Measured cost.** Not driven against a live library. On the fixtures both trees are left out of `crate sync pair`, so nothing reaches the account; the cost is a second folder in rekordbox the person has to merge by hand. Left by the brief, which asked only for discovery.
+
+**Closes when:** the landing resolves the catalogue tree by a recorded root that is still live before its display, or the person's taxonomy names the tree as rekordbox does.
+
+---
+
+## R-2688. A label folder of a renamed catalogue tree is still offered to the account when neither a landing record nor the followed labels name it
+
+**Found:** at the build of #1520, U1118, 2026-12-12.
+
+**The mechanism.** For a tree renamed before any root was recorded, discovery finds the catalogue only through `label_filing.filed_folders`: a year playlist a native landing's record names, still under its label folder under a top folder at the playlist root that no keep folder names. Under that top, a folder is cut only when its name is a label those records name or a followed label; a label folder named for neither (a label since unfollowed, one built by hand), a tree no native landing filed into, and a session log that cannot be listed are offered again as new account playlists. The derived folders are read on every run and never written to the registry, since a folder written once would stick on one a person later reshapes. A followed label's name on a folder of the author's own under the same top would be cut. `crate label playlists` reads only the account, so the brief's second recording seam was taken as the landing records' read.
+
+**Measured cost.** Driven on the fixtures (`tests/test_sync_pair_catalog.py`): an unfollowed label folder under a renamed tree is planned as `create`, on the gate where it can be skipped. Whether Phillip's `LABELS` is found whole is read at the next attended pass.
+
+**Closes when:** the next pass lists every LABELS playlist under `not paired` with `pair_skip_folders` at its default, or a verb records a named root by hand.

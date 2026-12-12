@@ -996,3 +996,50 @@ def test_an_unnamed_tree_is_inferred_only_when_there_is_exactly_one():
     warning = rbxml.insert_genre_folder(two_trees, NEW_FOLDER, [])
     assert warning is not None and "cannot be inferred" in warning
     assert bytes(two_trees) == before
+
+
+# U1118. A root found for a tree still on the bridge: recognition only
+
+
+def test_an_anchor_is_recorded_kept_once_and_read_back(cfg):
+    tree_registry.record_anchor(cfg, "record_labels", "41")
+    tree_registry.record_anchor(cfg, "record_labels", "41")
+    tree_registry.record_anchor(cfg, "record_labels", "40")
+    read = tree_registry.read(cfg)
+    assert read.anchored("record_labels") == frozenset({"40", "41"})
+    assert read.anchored("inbox") == frozenset()
+    assert read.trees == ()
+    assert read.is_on_the_bridge("record_labels")
+    assert read.database_native_trees() == ()
+
+
+def test_an_anchor_survives_a_cutover_and_a_revert_of_another_tree(cfg):
+    tree_registry.record_anchor(cfg, "record_labels", "41")
+    _cut_over(cfg)
+    assert tree_registry.read(cfg).anchored("record_labels") == frozenset({"41"})
+    tree_registry.revert_cutover(cfg, TREE_ID)
+    assert tree_registry.read(cfg).anchored("record_labels") == frozenset({"41"})
+
+
+def test_a_registry_with_no_anchors_keeps_its_bytes(cfg):
+    path = tree_registry.write(cfg, tree_registry.EMPTY.with_record(tree_registry.TreeRecord(tree_id="a")))
+    assert "anchors" not in json.loads(path.read_bytes())
+
+
+def test_an_anchor_with_no_root_is_never_recorded(cfg):
+    with pytest.raises(ValueError):
+        tree_registry.record_anchor(cfg, "record_labels", "")
+    assert tree_registry.read(cfg) == tree_registry.EMPTY
+
+
+@pytest.mark.parametrize(
+    "anchors",
+    [{"record_labels": "41"}, [["record_labels", "41"]], [{"tree": "record_labels"}], [{"tree": "", "root": "4"}], [{"tree": "t", "root": 4}]],
+)
+def test_an_unusable_anchor_refuses_the_registry_whole(cfg, anchors):
+    path = tree_registry.path_for(cfg)
+    config.atomic_write_bytes(
+        json.dumps({"schema_version": tree_registry.SCHEMA_VERSION, "trees": [], "anchors": anchors}).encode(), path
+    )
+    with pytest.raises(tree_registry.TreeRegistryUnreadable):
+        tree_registry.read(cfg)

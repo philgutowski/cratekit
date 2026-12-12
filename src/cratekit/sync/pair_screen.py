@@ -46,7 +46,7 @@ from cratekit.sync.pair_model import (
     Relinked,
     Target,
     _scope_account,
-    generated_tops,
+    scoped_tops,
 )
 from cratekit.sync.pair_plan import plan_pair
 from cratekit.sync.pair_read import _Reader
@@ -139,7 +139,6 @@ def plan(
     from cratekit.modules.outbound.pairs import REKORDBOX_SIDE
     if not wanted and not every:
         return Plan()
-    from cratekit.core import active_taxonomy, tree_registry
     from cratekit.label import catalogue
     from cratekit.modules.outbound import ledger, pairs
 
@@ -157,12 +156,12 @@ def plan(
     )
     label_owned = ledger.label_playlist_ids(cfg) | ledger.label_dated_ids(cfg)
     set_built = ledger.set_playlist_ids(cfg)
-    tops = generated_tops(active_taxonomy.load(cfg), tree_registry.read(cfg))
     db = rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
     reader: _Reader | None = None
     try:
+        tops, catalog = scoped_tops(cfg, db)
         reader = _Reader(
             cfg=cfg,
             db=db,
@@ -171,6 +170,7 @@ def plan(
             label_owned=label_owned,
             set_built=set_built,
             tops=tops,
+            catalog=catalog,
             store=store,
             mirrored=ledger.mirror_playlist_ids(cfg),
             misses=dict(document.misses),
@@ -417,6 +417,7 @@ def _discovered(cfg: config.Config, reader: _Reader, db: Any, document) -> tuple
         paired=(pair.rekordbox_id for pair in document.pairs.values()),
         released=document.released.rekordbox,
         mirrored=pair_discover.mirrored_wip(cfg),
+        catalog=reader.catalog,
     )
     listed = list(discovery.listed)
     if not discovery.found:

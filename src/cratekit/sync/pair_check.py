@@ -30,7 +30,7 @@ from cratekit.sync.pair_model import (
     Place,
     Relinked,
     Target,
-    generated_tops,
+    scoped_tops,
 )
 from cratekit.sync.pair_read import pair_jobs
 from cratekit.sync.pair_screen import Plan, Unpaired
@@ -456,18 +456,18 @@ def check(
                             "is now a root folder on the account, which the plan was to make",
                         )
                     )
-    from cratekit.core import active_taxonomy, tree_registry
+    from cratekit.core import active_taxonomy
     from cratekit.favorites import placement
     from cratekit.sync import pair_discover, pair_reverse
 
     taxonomy = active_taxonomy.load(cfg)
     favorites = placement.source_name(taxonomy)
     skip = cfg.outbound.pair_skip_folders
-    tops = generated_tops(taxonomy, tree_registry.read(cfg))
     db = rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
     try:
+        tops, catalog = scoped_tops(cfg, db)
         discovered: dict[str, Any] = {}
         if any(one.place is not None for one in planned.pairs):
             made_here = set(ours.values())
@@ -486,6 +486,7 @@ def check(
                     ),
                     released=document.released.rekordbox,
                     mirrored=pair_discover.mirrored_wip(cfg),
+                    catalog=catalog,
                 ).found
             }
         for one in todo:

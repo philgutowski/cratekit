@@ -719,10 +719,13 @@ def _scope_account(
 
 
 def generated_tops(declared, registry) -> tuple[frozenset[str], frozenset[str]]:
-    """The tree roots the registry records, and the top level names the taxonomy declares."""
+    """The tree roots the registry records, and the top level names the taxonomy declares.
+
+    U1118. A root recorded as found for a tree on the bridge is one of them.
+    """
     roots = frozenset(
         str(record.root_id) for record in registry.trees if record.root_id
-    )
+    ) | frozenset(one.root_id for one in registry.anchors)
     names = frozenset(
         node.display
         for node in (
@@ -736,6 +739,53 @@ def generated_tops(declared, registry) -> tuple[frozenset[str], frozenset[str]]:
     )
     return roots, names
 
+
+
+def catalog_tree(declared, registry, filed: frozenset[str]) -> tuple[frozenset[str], str]:
+    """The label catalogue tree's roots and its declared display (U1118).
+
+    Its roots are the ones the registry records for it, a cutover's or found
+    ones, and ``filed``, the label folders its landings' records place in a
+    tree (``label_filing.filed_folders``). No catalogue declared, no tree.
+    """
+    node = declared.catalog
+    if node is None:
+        return frozenset(), ""
+    record = registry.record(node.id)
+    cut = frozenset({str(record.root_id)}) if record is not None and record.root_id else frozenset()
+    return registry.anchored(node.id) | cut | frozenset(filed), node.display
+
+
+def scoped_tops(cfg, db) -> tuple[tuple[frozenset[str], frozenset[str]], tuple[frozenset[str], str]]:
+    """The tops a pair is never kept under, the catalogue's included, and the catalogue (U1118).
+
+    One reading for the plan and the check, so both leave out the same tree.
+    """
+    from cratekit.core import active_taxonomy, tree_registry
+    from cratekit.intake import label_filing
+
+    declared = active_taxonomy.load(cfg)
+    registry = tree_registry.read(cfg)
+    roots, names = generated_tops(declared, registry)
+    filed = label_filing.filed_folders(
+        cfg, db, keep=cfg.library.keep_folders, followed=_followed()
+    )
+    catalog = catalog_tree(declared, registry, filed)
+    return (roots | catalog[0], names), catalog
+
+
+def _followed() -> tuple[str, ...]:
+    """Every followed label's name, or none when the list cannot be read (U1118).
+
+    None only narrows what is left out: a label folder no landing names is then
+    offered on the gate, where it is seen.
+    """
+    from cratekit.label import registry as labels
+
+    try:
+        return tuple(entry.name for entry in labels.RegistryStore().load().labels.values())
+    except CratekitError:
+        return ()
 
 
 def _scope_rekordbox(
@@ -759,10 +809,13 @@ def _scope_rekordbox(
     roots, names = tops
     chain = ((found.playlist_id, found.name), *found.ancestors)
     top_id, top_name = found.top
-    if any(node_id in roots for node_id, _name in chain) or top_name in names:
+    held = [name for node_id, name in chain if node_id in roots]
+    if held or top_name in names:
+        under = held[0] if held else top_name
         raise _out_of_scope(
             f"the rekordbox playlist {found.name!r} ({rekordbox_id}) sits under "
-            f"{top_name!r}, one of Cratekit's own trees, which Cratekit writes",
+            f"{under!r}, one of Cratekit's own trees or a label folder of its "
+            f"catalogue, which Cratekit writes",
             rekordbox_id=rekordbox_id,
             top=top_id,
         )
