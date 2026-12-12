@@ -804,8 +804,8 @@ Each step is a line on standard error as it starts; `crate --output json
 events an app follows the pass by (see the root options above).
 
 `--pairs` (U1089), which the night pass and the menu bar app's Sync give,
-adds a last step, `pair`, once the pass has reached its end (nothing to land,
-or the landing gate): it plans `sync pair` for every marked pair under its own
+adds a step, `pair`, once the pass has reached its end (nothing to land,
+or the landing gate), its last but the owned gates below: it plans `sync pair` for every marked pair under its own
 run and stops at `sync.pair.rekordbox`, answering nothing, so the pairs wait
 beside the landing. Before it leaves that gate waiting it runs `sync pair
 --rehearse --if-required` under the same run (U1095), and, when that
@@ -849,8 +849,8 @@ could not be planned, which never changes how the pass ends. A run of the
 same verb for the same job already waiting with no answer is planned again
 in place; one holding an answer over a plan that has since moved is left and
 named in `stale_runs` with the command that clears it (`crate run decide RUN
-GATE abort`), and a fresh run is planned. Without `--pairs` the pass only
-names the commands.
+GATE abort`), and a fresh run is planned. Their progress lines are said under
+the `pair` step. Without `--pairs` the pass only names the commands.
 
 A fresh pass takes every download `sync pair` queued (an `intake playlist`
 job from source `playlist-pair` under no run) into itself, as it takes
