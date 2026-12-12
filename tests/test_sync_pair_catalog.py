@@ -220,6 +220,19 @@ def test_a_followed_label_is_no_label_folder_under_a_top_no_landing_named(world,
     anjuna = world.folder("Anjunadeep", under=gigs)
     world.playlist("Anjunadeep 2025", "1", under=anjuna)
     labels.RegistryStore().add("Anjunadeep")
+    _tree, held = _label_tree(world, "Record Labels", years=("2026",))
+    _landed(cfg, (held["2026"], "PULS", 2026))
+    assert _skipped(plan_only()) == ["Record Labels / PULS / PULS 2026"]
+
+
+def test_a_year_playlist_under_a_folder_of_another_name_makes_no_top_a_catalogue(world, cfg):
+    """The label folder is named for the record's label, or its top is no candidate."""
+    mine = world.folder("MINE")
+    other = world.folder("Other", under=mine)
+    year = world.playlist("PULS 2026", "1", under=other)
+    puls = world.folder("PULS", under=mine)
+    world.playlist("Warmup", "2", under=puls)
+    _landed(cfg, (year, "PULS", 2026))
     assert _skipped(plan_only()) == []
 
 

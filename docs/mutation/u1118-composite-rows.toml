@@ -1,0 +1,21 @@
+name = "u1118-composite"
+pass_kind = "full"
+
+[[rows]]
+id = "L3_label_folder_name"
+description = "filed_folders: take a label folder of another name as the year's label folder"
+file = "src/cratekit/intake/label_filing.py"
+surface = "user"
+tests = ["tests/test_sync_pair_catalog.py"]
+old = '''        if folder is None or not _of_kind(folder, folder=True) or named(folder) != _folded(label):'''
+new = '''        if folder is None or not _of_kind(folder, folder=True):'''
+
+[[rows]]
+id = "L10_only_under_a_records_top"
+description = "filed_folders: take a followed label's folder under any top, not only one a landing's record names"
+file = "src/cratekit/intake/label_filing.py"
+surface = "user"
+tests = ["tests/test_sync_pair_catalog.py"]
+old = '''        if str(getattr(row, "ParentID", "") or "") in tops
+        and _of_kind(row, folder=True)'''
+new = '''        if _of_kind(row, folder=True)'''
