@@ -105,6 +105,36 @@ def test_analyze_check_by_pass_reads_the_rows_a_landing_sent_home(native_library
         rb_writer.close_db(handle)
 
 
+def test_a_homed_row_rekordbox_removed_is_out_of_the_check_by_pass(native_library, silence):
+    cfg, _root_id = native_library
+    _home(cfg)
+    _hearted(cfg, silence, {"Hearted": NOV, "Gone": NOV})
+    _acted(_land())
+    from tests.test_intake_land_native import _execute
+
+    _execute(cfg, "UPDATE djmdContent SET rb_local_deleted = 1 WHERE Title = 'Gone'")
+    from cratekit.core import rb_writer
+
+    handle = rb_writer.open_db(rb_writer.live_db_path(cfg), cfg=cfg)
+    try:
+        scope = rc.resolve_scope(
+            cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg), pass_name=PASS)
+        titles = {str(i): str(t) for i, t in _query(cfg, "SELECT ID, Title FROM djmdContent")}
+        assert [titles[one] for one in scope.content_ids] == ["Hearted"]
+    finally:
+        rb_writer.close_db(handle)
+
+
+def test_a_batch_the_person_named_keeps_its_name_when_its_hearts_go_home(
+        native_library, silence):
+    cfg, root_id = native_library
+    _home(cfg)
+    _hearted(cfg, silence, {"Hearted": NOV})
+    _stage(cfg, silence, "Plain")
+    _acted([*_land(), "--name", "Kept Name"])
+    assert _inbox(cfg, root_id) == {"Kept Name": ["Plain"]}
+
+
 def test_a_pass_with_no_live_all_favorites_keeps_its_hearts_in_the_batch(native_library, silence):
     cfg, root_id = native_library
     _hearted(cfg, silence, {"Hearted": NOV})
