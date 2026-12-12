@@ -11,6 +11,7 @@ by hand is left there, and a genre moved back asks nothing. The library is
 from __future__ import annotations
 
 import shutil
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -20,9 +21,9 @@ from cratekit.adopt import collection, genre_moves
 from cratekit.adopt import move as adopt_move
 from cratekit.adopt import placements as adopt_placements
 from cratekit.adopt.plan import Placements, alongside_places, in_own_folder
-from cratekit.core import jobs, rb_writer, routing, session, tags, taxonomy
+from cratekit.core import active_taxonomy, jobs, rb_writer, routing, session, tags, taxonomy
 from cratekit.core.exit_codes import ExitCode
-from cratekit.tagging import genre_set_cli, second_cli
+from cratekit.tagging import genre_set_cli, rows, rows_cli, second_cli, suggest, suggest_cli
 from cratekit.write import genre_favorites, rebuild, trees
 from cratekit.write.routing_pass import destination
 from tests.cli_drive import approve_and_queue, drive
@@ -683,3 +684,233 @@ def test_a_band_of_another_folder_does_not_keep_this_folders_favorites():
     assert adopt_move.alongside_left(held, DECLARED, "soul", "t", leaving=()) == (FAVORITES,)
     own = Placements(read=True, held={"soul": {"t": (HIGH,)}}, alongside={"soul": {"t": (FAVORITES,)}})
     assert adopt_move.alongside_left(own, DECLARED, "soul", "t", leaving=()) == ()
+
+
+# ── U1117: a row with no genre, or one too coarse, leaves the fallback folder ──
+
+#: The fallback bucket, Electronica / Other in the shipped taxonomy, and a word
+#: the taxonomy declares too coarse to be a genre that the tree files there.
+FALLBACK = DECLARED.fallback.bucket
+COARSE = "Electronica"
+#: A second genre's word that files a track into the fallback folder (U340).
+FALLBACK_WORD = "Experimental"
+#: A keep folder outside the tree (``library.keep_folders``) and one of its playlists.
+KEEP = ("GIG READY", "Friday")
+
+
+def _seed_fallback(machine, silence, tracks, places, **kwargs):
+    """``seed_library``'s library, each track's file carrying its genre where it has
+    one, so a blank row has a blank file as a track with no genre does."""
+    seed_library(machine, silence, tracks, places, on=date(2026, 10, 1), **kwargs)
+    music = Path(machine.library.root) / "Music"
+    for stray in ("one.flac", "two.flac"):
+        (music / stray).unlink(missing_ok=True)
+    for content_id, genre, _energy in tracks:
+        if genre:
+            assert tags.write_tags(music / f"{content_id}.flac", {"genre": genre})
+    session.record_acknowledgment(machine, terminal=lambda: True)
+    collection.reset_cache()
+    return machine
+
+
+@pytest.fixture
+def fallback(machine, silence):
+    """``blank`` with no genre and ``coarse`` with a too coarse one, each filed in the
+    fallback folder's high band; ``elsewhere``, blank, filed in another folder only;
+    ``deep`` gives the new genre its lookup row. ``blank`` sits in a keep folder too."""
+    tracks = [
+        ("blank", "", "8"), ("coarse", COARSE, "8"), ("elsewhere", "", "8"),
+        ("deep", NEW_GENRE, "2"),
+    ]
+    places = [
+        (*_place(FALLBACK, HIGH), "blank"),
+        (*_place(FALLBACK, HIGH), "coarse"),
+        (*_place(OLD_BUCKET, HIGH), "elsewhere"),
+        (*_place(NEW_BUCKET, LOW), "deep"),
+        (*KEEP, "blank"),
+    ]
+    return _seed_fallback(machine, silence, tracks, places, outside=(KEEP[0],))
+
+
+def test_a_blank_row_given_a_genre_by_tag_set_leaves_the_fallback_folder(fallback):
+    """The brief's first scenario: recorded as leaving Electronica / Other, then moved
+    out of it by ``adopt move``, its keep folder playlist untouched."""
+    assert _held(fallback, "blank") == {_place(FALLBACK, HIGH), KEEP}
+    _tag_set("--row", "blank")
+    assert dict(genre_moves.read(fallback)) == {"blank": frozenset({FALLBACK})}
+
+    (move,) = _shown()["items"]
+    assert (move["bucket"], move["target_bucket"]) == (FALLBACK, NEW_BUCKET)
+    _move()
+
+    assert _held(fallback, "blank") == {_place(NEW_BUCKET, HIGH), KEEP}
+    assert dict(genre_moves.read(fallback)) == {}
+
+
+def test_a_blank_row_the_tree_holds_in_another_folder_records_nothing(fallback):
+    _tag_set("--row", "elsewhere")
+    assert dict(genre_moves.read(fallback)) == {}
+    assert _held(fallback, "elsewhere") == {_place(OLD_BUCKET, HIGH)}
+
+
+def _retag_file(cfg, content_id: str, genre: str) -> None:
+    """The file corrected as ``tag retag`` corrects one, the row left to ``tag rows``."""
+    path = Path(cfg.library.root) / "Music" / f"{content_id}.flac"
+    assert tags.write_tags(path, {"genre": genre})
+    collection.reset_cache()
+
+
+def _tag_rows(cfg) -> rows.RowsPlan:
+    """``tag rows``' one plan and apply path, the verb's and ``tag campaign``'s, driven
+    directly: the verb is not in this fixture's profile, and its gate is its own suite's."""
+    plan = rows_cli.read_plan(cfg, active_taxonomy.load(cfg), [])
+    rows_cli.apply_plan(cfg, plan)
+    collection.reset_cache()
+    return plan
+
+
+def test_a_too_coarse_row_corrected_by_tag_rows_is_moved_like_a_tag_set(fallback):
+    _retag_file(fallback, "coarse", NEW_GENRE)
+    _tag_rows(fallback)
+    assert dict(genre_moves.read(fallback)) == {"coarse": frozenset({FALLBACK})}
+
+    (move,) = _shown()["items"]
+    assert (move["content_id"], move["bucket"], move["target_bucket"]) == (
+        "coarse", FALLBACK, NEW_BUCKET
+    )
+    _move()
+    assert _held(fallback, "coarse") == {_place(NEW_BUCKET, HIGH)}
+
+
+def test_tag_rows_digests_the_folder_a_row_leaves(fallback):
+    """What the gate is bound to is what is recorded: the folder is on the item."""
+    _retag_file(fallback, "coarse", NEW_GENRE)
+    declared = active_taxonomy.load(fallback)
+    plan = rows_cli.read_plan(fallback, declared, [])
+    (item,) = plan.writes
+    assert (item.content_id, item.leaves, item.digested()["leaves"]) == (
+        "coarse", FALLBACK, FALLBACK
+    )
+    unasked = rows.RowsPlan(
+        items=tuple(replace(one, leaves="") for one in plan.items),
+        counts=plan.counts, changes=plan.changes,
+    )
+    assert unasked.digest != plan.digest
+
+
+def test_a_restore_of_the_tag_rows_session_takes_the_entries_back(fallback):
+    _retag_file(fallback, "coarse", NEW_GENRE)
+    _tag_rows(fallback)
+    assert dict(genre_moves.read(fallback)) == {"coarse": frozenset({FALLBACK})}
+    (record,) = [one for one in session.records(fallback) if one.workflow == rows.WORKFLOW]
+    code, restored, _refused = acts(
+        ["restore", "run", record.session_id], "restore.run.confirm", "restore"
+    )
+    assert code == int(ExitCode.OK), restored
+    assert dict(genre_moves.read(fallback)) == {}
+
+
+def test_tag_suggest_records_the_row_it_writes(fallback):
+    """A ``--set`` pick and a high band suggestion alike are written by the one row
+    path, which records the fallback folder each leaves."""
+    _acted(
+        ["tag", "suggest", "--set", f"blank={NEW_GENRE}", "--leave", "elsewhere"],
+        suggest_cli.CONFIRM_GATE,
+    )
+    assert dict(genre_moves.read(fallback)) == {"blank": frozenset({FALLBACK})}
+    _move()
+    assert _held(fallback, "blank") == {_place(NEW_BUCKET, HIGH), KEEP}
+
+
+def test_the_campaigns_plans_carry_the_folder_each_row_leaves(fallback):
+    """``tag campaign`` plans through the two verbs' own ``read_plan`` and applies
+    through their ``apply_plan``, so it records as they do."""
+    declared = active_taxonomy.load(fallback)
+    planned = suggest_cli.read_plan(
+        fallback, declared, band=suggest.HIGH, leave=[], chosen={"blank": NEW_GENRE},
+        catalogue=False, progress=None,
+    )
+    (write,) = planned.writes
+    assert (write.content_id, write.leaves, write.into) == ("blank", FALLBACK, NEW_BUCKET)
+    assert suggest.rows_plan(planned, ["blank"]).writes[0].leaves == FALLBACK
+    _retag_file(fallback, "coarse", NEW_GENRE)
+    (row,) = rows_cli.read_plan(fallback, declared, []).writes
+    assert (row.content_id, row.leaves, row.into) == ("coarse", FALLBACK, NEW_BUCKET)
+
+
+def test_a_new_genre_naming_the_fallback_folder_records_nothing():
+    """Electronica / Other's own genre, by its alias or its display, leaves nothing,
+    and nor does a word too coarse or one only the fallback tier places."""
+    held = Placements(read=True, held={FALLBACK: {"10": (HIGH,)}})
+    left = genre_moves.bucket_left
+    assert left(DECLARED, NEW_GENRE, "", "10", held) == FALLBACK
+    assert left(DECLARED, NEW_GENRE, COARSE, "10", held) == FALLBACK
+    for word in (FALLBACK_WORD, "Electronica / Other", COARSE, "", "Not A Genre Word"):
+        assert left(DECLARED, word, "", "10", held) == "", word
+
+
+def test_a_second_genre_naming_the_fallback_folder_keeps_that_membership(fallback):
+    """U340: a bucket any entry of the track claims is never left, its second
+    genre's folder included, the fallback one as any other."""
+    _tag_set("--row", "blank")
+    assert dict(genre_moves.read(fallback)) == {"blank": frozenset({FALLBACK})}
+    # A SECOND GENRE NEEDS A FIRST THAT NAMES A FOLDER, so it is given after.
+    _acted(["tag", "second", FALLBACK_WORD, "--row", "blank"], second_cli.CONFIRM_GATE)
+    code, refused = drive(["adopt", "move"])
+    moves = refused["cause"]["detail"]["shown"]["items"] if code != int(ExitCode.OK) else []
+    assert all(move["bucket"] != FALLBACK for move in moves)
+    if moves:
+        _move()
+    assert _place(FALLBACK, HIGH) in _held(fallback, "blank")
+
+
+def test_a_favorites_another_playlist_keeps_stays_in_the_fallback_folder(fallback):
+    """Candy, a manual class, keeps the track in the fallback folder, so its
+    Favorites there stays; the band leaves."""
+    _by_hand_in(fallback, FALLBACK, CANDY, "blank")
+    _by_hand_in(fallback, FALLBACK, FAVORITES, "blank")
+    _tag_set("--row", "blank")
+    (move,) = _shown()["items"]
+    assert move["remove"] == [HIGH]
+    _move()
+    assert {_place(FALLBACK, CANDY), _place(FALLBACK, FAVORITES)} <= _held(fallback, "blank")
+    assert _place(FALLBACK, HIGH) not in _held(fallback, "blank")
+
+
+def _by_hand_in(cfg, bucket: str, sub: str, content_id: str) -> None:
+    """``content_id`` added to ``bucket``'s ``sub`` playlist as a person would add it."""
+    handle = rb_writer.open_db(rb_writer.live_db_path(cfg), unlock=False, cfg=cfg)
+    try:
+        tree = rb_writer.ensure_folder(handle, DECLARED.tree.display)
+        folder = rb_writer.ensure_folder(handle, _place(bucket, sub)[0], parent=tree)
+        playlist = rb_writer.ensure_playlist(handle, _place(bucket, sub)[1], folder)
+        rb_writer.add_memberships(handle, playlist, [content_id])
+        handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
+    collection.reset_cache()
+
+
+def test_a_record_that_moves_nothing_writes_no_state_file(fallback):
+    genre_moves.record(fallback, {"blank": frozenset()}, into={"blank": NEW_BUCKET})
+    assert not genre_moves.path_of(fallback).exists()
+
+
+def test_a_row_given_back_the_genre_of_the_folder_it_waits_to_leave_spends_its_entry(fallback):
+    genre_moves.record(fallback, {"blank": frozenset({FALLBACK})}, into={"blank": NEW_BUCKET})
+    genre_moves.record(fallback, {"blank": frozenset()}, into={"blank": FALLBACK})
+    assert dict(genre_moves.read(fallback)) == {}
+
+
+def test_suggest_digests_the_folder_a_row_leaves_and_a_held_out_row_leaves_none(fallback):
+    declared = active_taxonomy.load(fallback)
+    planned = suggest_cli.read_plan(
+        fallback, declared, band=suggest.HIGH, leave=[], chosen={"blank": NEW_GENRE},
+        catalogue=False, progress=None,
+    )
+    (write,) = planned.writes
+    assert write.digested()["leaves"] == FALLBACK
+    unasked = replace(planned, items=tuple(replace(one, leaves="") for one in planned.items))
+    assert unasked.digest != planned.digest
+    (held,) = [one for one in suggest.narrowed(planned, {}).items if one.content_id == "blank"]
+    assert (held.leaves, held.into) == ("", "")

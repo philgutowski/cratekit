@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from cratekit.adopt import placements
 from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session
 from cratekit.core.cause import Outcome
@@ -221,7 +222,9 @@ def read_plan(cfg: config.Config, declared, leave: list[str]) -> rows.RowsPlan:
     change is told by (U1026), which judges no row of this plan otherwise.
     """
     with plan_verbs.reading(cfg, _BLOCKED) as db:
-        plan = rows.plan_rows(cfg, db, declared, leave=leave)
+        # THE TREE, through its own read handle: the folder each row leaves (U1117).
+        held = placements.read_placements(cfg, declared)
+        plan = rows.plan_rows(cfg, db, declared, leave=leave, held=held)
         row_baseline.record(cfg, db, row_baseline.GENRE, plan.seen)
         return plan
 

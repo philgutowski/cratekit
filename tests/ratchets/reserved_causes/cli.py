@@ -271,6 +271,16 @@ KEBAB_LITERALS = {
         'scored-by-run',
         'source-missing',
     ],
+    # 2026-12-12, U1117: adopt backfill's verb.
+    'cli/verbs/adopt_backfill.py': [
+        'adopt-backfill-left',
+        'adopt-backfill-nothing',
+        'adopt-backfill-recorded',
+        'adopt-backfill-records-unread',
+        'adopt-backfill-rehearsed',
+        'adopt-backfill-tree-unread',
+        'internal-error',
+    ],
     'cli/verbs/login.py': ['credential-missing', 'utf-8'],
     # 2026-10-31, U168: run decide --continue names the answer it continued on.
     'cli/verbs/runs.py': ['decision-recorded', 'decision-unknown-gate', 'run-not-continuable'],
@@ -460,6 +470,8 @@ LITERAL_HOLDERS = {
         'library-root-unreachable',
         'library-volume-unmounted',
     ],
+    # 2026-12-12, U1117: adopt backfill's read back refusal.
+    'cli/verbs/adopt_backfill.py': ['internal-error'],
     'cli/verbs/login.py': ['credential-missing'],
     # 2026-10-31, U168: a run with no command line to continue is refused.
     'cli/verbs/runs.py': ['decision-unknown-gate', 'run-not-continuable'],
@@ -481,6 +493,7 @@ LITERAL_HOLDERS = {
 
 # 2026-12-01, U1004: cli/doctor.py left the set when crate status moved out of it.
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    'cli/verbs/adopt_backfill.py',  # 2026-12-12, U1117: how many entries did not read back.
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
     'cli/fork.py',  # 2026-11-30, U981: a volume name's length limits.
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.

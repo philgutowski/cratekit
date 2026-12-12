@@ -1888,6 +1888,7 @@ def test_every_capture_taken_in_src_is_attached_to_a_record_and_its_commit_recor
         "organize/mirror_edits.py::write",  # U201, an account edit to a mirrored genre playlist.
         "tagging/rows.py::apply_rows",  # R-816, a row's genre written from its file.
         "tagging/genre_set.py::apply_set",  # U339, a chosen genre on the file and the row.
+        "tagging/genre_backfill.py::write",  # U1117, the genre moves the tag verbs never recorded.
         "favorites/backfill.py::apply",  # U120, the favourites backfill.
         "favorites/split.py::apply",  # U145, the quarters split into months.
         "favorites/order.py::apply",  # U180, the Favorites folder ordered.

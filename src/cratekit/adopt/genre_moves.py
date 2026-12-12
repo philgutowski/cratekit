@@ -7,7 +7,15 @@ track a person put in a second genre folder by hand (U340). So the verb that
 changed the genre says where from, and :mod:`cratekit.adopt.move` asks THAT
 bucket for THAT row and no other.
 
-ONE ENTRY PER ROW: the buckets the tree filed it in under a genre ``tag set``
+EVERY VERB THAT CHANGES A ROW'S GENRE SAYS IT (U1117): ``tag set``, ``tag rows``
+and ``tag suggest`` (and so ``tag campaign``) each ask :func:`bucket_left` for
+every row they write, and ``adopt backfill`` offers the rows those verbs
+changed before they asked. A row whose old word was blank or too coarse to be a
+genre (``fallback.too_coarse_as_source``) leaves the fallback bucket, Electronica
+/ Other, where the tree filed it under that word; a new word that files nowhere
+leaves nothing.
+
+ONE ENTRY PER ROW: the buckets the tree filed it in under a genre a verb
 replaced, each run's added to the last's, less the bucket its new genre names.
 A bucket is taken off the entry when an ``adopt move`` job reads the row back
 out of it, and the entry is spent when none is left; a bucket means nothing
@@ -29,7 +37,8 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-from cratekit.core import config
+from cratekit.adopt.plan import Placements
+from cratekit.core import config, routing, taxonomy
 
 #: The state entry the moves are kept in, under the library's state.
 STATE_KEY = "genre_moves"
@@ -66,17 +75,78 @@ def _save(cfg: config.Config, moved: Mapping[str, Iterable[str]]) -> None:
     )
 
 
-def record(cfg: config.Config, moved: Mapping[str, Iterable[str]], *, into: str) -> None:
+def named_bucket(declared: taxonomy.Taxonomy, genre: str) -> str:
+    """The bucket a genre word files a row into, or empty for a blank word and
+    one only the fallback tier places, as :func:`cratekit.adopt.move.genre_names`
+    reads it."""
+    if not genre.strip():
+        return ""
+    resolution = routing.resolve_bucket(declared, genre)
+    return "" if resolution.match is routing.Match.FALLBACK else resolution.bucket_id
+
+
+def bucket_was(declared: taxonomy.Taxonomy, word: str) -> str:
+    """The bucket a row's old word filed it in: the one it names, or THE FALLBACK
+    BUCKET FOR A BLANK OR TOO COARSE WORD (U1117), which names none but is where
+    the tree files a row that has no genre yet. A word only the fallback tier
+    places names nothing here, so its row records nothing."""
+    named = named_bucket(declared, word)
+    if named:
+        return named
+    if not word.strip() or declared.is_too_coarse_as_source(word):
+        return declared.fallback.bucket
+    return ""
+
+
+def bucket_left(
+    declared: taxonomy.Taxonomy,
+    genre: str,
+    row_word: str,
+    content_id: str,
+    held: Placements | None,
+) -> str:
+    """The bucket a row leaves when its word ``row_word`` becomes ``genre``: the
+    one its old word filed it in, when the tree holds it there and the new
+    genre files it into another; else empty. THE ROW'S WORD, since adoption
+    files by the row's genre and not the file's.
+
+    A NEW WORD THAT FILES NOWHERE LEAVES NOTHING (U1117): a blank one, one too
+    coarse to be a genre and one only the fallback tier places would be filed
+    in the fallback bucket again, so taking the row out of its old folder would
+    leave it in no genre folder at all.
+
+    A TREE THAT COULD NOT BE READ IS NOT A TREE THAT HOLDS NOTHING (U339's
+    review round two): the bucket is recorded, and ``adopt move`` asks it only
+    where the tree it reads then holds the row."""
+    into = routing.files_by_genre(declared, genre)
+    was = bucket_was(declared, row_word)
+    if into is None or not was or was == into:
+        return ""
+    if held is None or not held.read:
+        return was
+    return was if held.holds(was, content_id) else ""
+
+
+def record(
+    cfg: config.Config,
+    moved: Mapping[str, Iterable[str]],
+    *,
+    into: str | Mapping[str, str],
+) -> None:
     """Record the buckets each row was moved out of, beside any its entry still
-    holds, less ``into``, the bucket its genre now names: a row moved twice
-    before ``adopt move`` ran still sits in the first bucket, and a row moved
-    back has nothing to leave there."""
+    holds, less the bucket its genre now names, ``into`` (one for every row, or
+    each row's own): a row moved twice before ``adopt move`` ran still sits in
+    the first bucket, and a row moved back has nothing to leave there."""
     if not moved:
         return
-    kept: dict[str, Any] = {key: set(value) for key, value in read(cfg).items()}
+    before = {key: set(value) for key, value in read(cfg).items()}
+    kept: dict[str, Any] = {key: set(value) for key, value in before.items()}
     for content_id, buckets in moved.items():
-        kept[str(content_id)] = (kept.get(str(content_id), set()) | set(buckets)) - {into}
-    _save(cfg, kept)
+        now = into if isinstance(into, str) else into.get(str(content_id), "")
+        kept[str(content_id)] = (kept.get(str(content_id), set()) | set(buckets)) - {now}
+    # A RUN THAT MOVES NOTHING WRITES NOTHING: every ``tag rows`` run names its rows.
+    if {key: value for key, value in kept.items() if value} != before:
+        _save(cfg, kept)
 
 
 def discharge(cfg: config.Config, left: Mapping[str, Iterable[str]]) -> None:
@@ -95,4 +165,7 @@ def discharge(cfg: config.Config, left: Mapping[str, Iterable[str]]) -> None:
         _save(cfg, kept)
 
 
-__all__ = ["STATE_KEY", "discharge", "path_of", "read", "record"]
+__all__ = [
+    "STATE_KEY", "bucket_left", "bucket_was", "discharge", "named_bucket", "path_of", "read",
+    "record",
+]

@@ -44,7 +44,6 @@ from cratekit.core import (
     config,
     convergence,
     rb_writer,
-    routing,
     session,
     tags,
     taxonomy,
@@ -414,7 +413,7 @@ def plan_set(
                 content_id, path, title, row_word, file_word, WRITE,
                 file_writes=file_word != genre or not hand_marks.is_hand_set(Path(path), "genre"),
                 row_writes=row_word != genre,
-                leaves=_leaves(declared, genre, row_word, content_id, held),
+                leaves=genre_moves.bucket_left(declared, genre, row_word, content_id, held),
             )
         )
     listed = {item.content_id for item in items}
@@ -428,28 +427,6 @@ def plan_set(
         # A ROW IS MINTED ONLY FOR A ROW TO LINK, never for a file alone.
         mint=genre_row is None and any(item.row_writes for item in items),
     )
-
-
-def _leaves(
-    declared: taxonomy.Taxonomy,
-    genre: str,
-    row_word: str,
-    content_id: str,
-    held: Placements | None,
-) -> str:
-    """The bucket the row's old genre filed it in, when the tree holds it there
-    and the new genre names another; else empty. THE ROW'S WORD, since adoption
-    files by the row's genre and not the file's.
-
-    A TREE THAT COULD NOT BE READ IS NOT A TREE THAT HOLDS NOTHING (review round
-    two): the bucket is recorded, and ``adopt move`` asks it only where the tree
-    it reads then holds the row."""
-    was = named_bucket(declared, row_word)
-    if not was or was == named_bucket(declared, genre):
-        return ""
-    if held is None or not held.read:
-        return was
-    return was if held.holds(was, content_id) else ""
 
 
 def assert_plan_unchanged(approved: SetPlan, again: SetPlan) -> None:
@@ -558,23 +535,13 @@ def judge(
     return tuple(wrong), tuple(moved)
 
 
-def named_bucket(declared: taxonomy.Taxonomy, genre: str) -> str:
-    """The bucket a genre word files a row into, or empty for a blank word and
-    one only the fallback tier places, as :func:`cratekit.adopt.move.genre_names`
-    reads it."""
-    if not genre.strip():
-        return ""
-    resolution = routing.resolve_bucket(declared, genre)
-    return "" if resolution.match is routing.Match.FALLBACK else resolution.bucket_id
+#: The bucket a genre word files a row into (U339), :mod:`cratekit.adopt.genre_moves`'.
+named_bucket = genre_moves.named_bucket
 
 
-def moved_out_of(items: Iterable[Item]) -> dict[str, frozenset[str]]:
-    """The genre folder each written row leaves, none where it leaves none: what
-    :mod:`cratekit.adopt.genre_moves` records. EVERY ROW IS NAMED, so a row
-    given back the genre of a folder it still waits to leave spends that entry,
-    and a row the tree does not hold under its old genre adds nothing a move
-    nobody will plan waits on."""
-    return {item.content_id: frozenset({item.leaves} - {""}) for item in items}
+#: The genre folder each written row leaves, as ``tag rows`` and ``tag suggest``
+#: record it (U1117): one body for the three writers.
+moved_out_of = rows.moved_out_of
 
 
 def apply_set(

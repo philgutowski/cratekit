@@ -1285,3 +1285,135 @@ the same kill and it is filed as the base's. Ledger only.
 **Measured cost.** Driven in the review with the legacy prefix, before the fix: passes 2 and 4 withdrew, passes 3 and 5 offered an Apply that marks nothing under a new run. With the prefix read as the mark reads it, no other difference was driven, so the reachability is unmeasured. The base offered that Apply on every pass.
 
 **Closes when:** a fresh `sync mark` with nothing to plan ends NO_OP with no gate, as `sync twins` does, or the pass owes a mark only by the verb's own plan.
+
+---
+
+## R-2676. A tag rows copy anywhere in a row's history keeps the backfill from offering it, whatever Cratekit wrote after
+
+**Found:** at review round two of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `genre_backfill._judged` leaves a row `copied-from-a-hand-change` when any `tag rows` session record or log row names a copy for it, with no ordering by time, so a later `tag set` of the same row (a person's own choice through Cratekit) does not make it offered.
+
+**Measured cost.** Driven by the reviewer (probe P8); under offering only, the row stays filed twice. How many rows have such a history is unmeasured.
+
+**Closes when:** the copy and the evidence are compared by time and the later decides. Ledger only.
+
+---
+
+## R-2677. The backfill cannot tell a track a person dragged into an Electronica / Other band from one a routing pass filed there
+
+**Found:** at review round one of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `crate adopt backfill` offers on `held.holds(fallback)`, the declared band subs, so a track a person put in one of those bands by hand, whose genre Cratekit wrote and which names another folder, is offered and `adopt move` takes it out. A playlist a person made in the folder keeps the track and its Favorites; a hand drag into a declared band does not, the shape U339 accepted for `tag set`.
+
+**Measured cost.** Not driven on real data; no record tells the two memberships apart.
+
+**Closes when:** a record of which memberships a routing pass made exists and the backfill asks it. Ledger only.
+
+---
+
+## R-2678. A too coarse word that a taxonomy files into a bucket other than the fallback records the fallback, not that bucket
+
+**Found:** at review round one of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `bucket_was` asks `named_bucket` first, then the fallback for a too coarse word; a taxonomy whose too coarse word is an alias of another bucket records that bucket, and one routed by the fallback tier alone records the fallback. The shipped taxonomy has neither shape.
+
+**Measured cost.** Not in the shipped taxonomy; whether the active one has such a word is unmeasured.
+
+**Closes when:** an active taxonomy is found with such a word. Ledger only.
+
+---
+
+## R-2679. The backfill ignores the tag write log's unreadable line count
+
+**Found:** at review round two of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `genre_backfill.read_records` reads `tag_write_log.read().rows` and drops `.unreadable`, so a torn line, which could have named a write or a copy, is counted nowhere and the plan does not say it could not read it.
+
+**Measured cost.** Read, not driven. The session record is the copy check that matters and is read whole, so a lost log line costs fewer offers, not a wrong one.
+
+**Closes when:** the plan counts the log's unreadable lines and says so beside the counts. Ledger only.
+
+---
+
+## R-2680. A genre move entry outlives a later move to a word no folder takes, and adopt move lists the row no-reading every run
+
+**Found:** at review round one of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `tag set` blank to Deep House records Electronica / Other; a later `tag rows` to a word only the fallback tier places names no bucket, so `record`'s per row `into` is empty and the entry stays. `adopt move` then lists the row `no-reading` on each run.
+
+**Measured cost.** Driven by the reviewer; nothing is removed, the listing repeats.
+
+**Closes when:** `record` spends an entry whose row's new word files it into the fallback bucket. Ledger only.
+
+---
+
+## R-2681. A row whose old genre only the fallback tier placed records no move out of Electronica / Other
+
+**Found:** in the plan of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `genre_moves.bucket_was` gives the fallback bucket for a blank old word and a too coarse one, as the brief names, and nothing for a word no tier but the fallback places (a word no folder takes). Adoption files neither, but a routing pass that used the fallback may have put such a row in Electronica / Other; once a tag verb gives it a genre, nothing records its move out.
+
+**Measured cost.** Not driven on a real library; how many rows carry such a word in Electronica / Other is unmeasured. Such a row stays filed twice, as every row did before U1117.
+
+**Closes when:** the attended sitting's count shows such rows, and `bucket_was` names the fallback bucket for a fallback tier word too, where the tree holds the row there. Ledger only.
+
+---
+
+## R-2682. Neither half of bucket_was's fallback rule is killed alone, since the shipped taxonomy lists the blank word as too coarse
+
+**Found:** at review round one of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `bucket_was` names the fallback for `not word.strip() or is_too_coarse_as_source(word)`, and the shipped `too_coarse_as_source` holds `""`, so removing either half leaves the other answering. The several genres file check in `genre_backfill._judged` is likewise unpinned by a test that writes two genre values.
+
+**Measured cost.** A maintainer facing gap; a taxonomy without `""` in the list is the only one where it matters.
+
+**Closes when:** a test on a taxonomy without the blank word pins each half, and a two value genre file pins the check. Ledger only.
+
+---
+
+## R-2683. A row whose genre Cratekit wrote before the tag write log, with no hand mark or retag answer, is never offered by the backfill
+
+**Found:** in the build of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `crate adopt backfill` offers a row only on a write on record: the tag write log (from U1103, 2026-12-10, kept 90 days), the file's genre hand mark, or an accepted `tag retag` answer. A row given its genre earlier by `tag rows` from a file a catalogue answer filled, or by `tag folder`, has none, so it is listed `no-write-on-record` and stays in Electronica / Other beside its folder.
+
+**Measured cost.** Unmeasured until the attended rehearsal counts the plan's `no-write-on-record` rows against the about 950 the card names.
+
+**Closes when:** the attended sitting reads the count; a person may then move such rows by hand or ask for a wider rule. Ledger only.
+
+---
+
+## R-2684. tag rows and tag suggest record a genre move but their answer does not name crate adopt move
+
+**Found:** in the build of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `tag set`'s answer names `crate adopt move` where a row leaves a genre folder (U339); `tag rows` and `tag suggest` now record the same entries (U1117) and say nothing of the move, so a person reads the next step only in the guide.
+
+**Measured cost.** A wording gap; the entries wait for the next `adopt move`, which a sync pass's filing runs anyway.
+
+**Closes when:** both answers count the rows recorded and name the move. Ledger only.
+
+---
+
+## R-2685. tag campaign's gate is bound to the backlog's digest, which does not cover the genre move entries its steps record
+
+**Found:** at review round one of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `tag campaign` asks one gate over the backlog and applies through `tag rows` and `tag suggest`, whose plans now digest the folder each row leaves; the campaign's own digest does not.
+
+**Measured cost.** Read, not driven. The entries are questions; `adopt move` asks its own gate before any removal.
+
+**Closes when:** the campaign's digest covers each step's plan digest. Ledger only.
+
+---
+
+## R-2686. tag rows and tag suggest record their genre move entries before the commit, so a failed commit leaves them behind
+
+**Found:** at review round one of #1518, U1117, 2026-12-12.
+
+**The mechanism.** `rows.apply_rows` records the entries after the capture and before `commit_guarded`, U339's order, so a restore takes them back; a commit that raises leaves entries for rows whose genre did not change.
+
+**Measured cost.** Not driven. `adopt move` asks the old folder only where the genre no longer names it, so such an entry moves nothing while the genre is unchanged.
+
+**Closes when:** the entries are written after the commit returns, still inside the session. Ledger only.
