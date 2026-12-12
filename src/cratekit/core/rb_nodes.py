@@ -240,6 +240,57 @@ def move_playlist_node(db: Any, playlist: Any, parent: Any) -> None:
     db.move_playlist(playlist, parent=parent)
 
 
+def reorder_children(db: Any, parent: Any, ordered: Sequence[Any]) -> list[str]:
+    """Number a live folder's live children 1 to N in ``ordered``'s order (U1119). Returns the ids written.
+
+    A RENUMBER OF LIVE ROWS ONLY: a removed child keeps its ``Seq``, and live
+    rows sharing a position or sitting past a gap come out 1 to N, which the
+    binding's stepwise in-parent move mishandles. As the binding's own
+    ``move_playlist`` writes a position: ``Seq`` tracked, one USN step, and
+    ``updated_at`` with the registry disabled. A row already at its place is not
+    written. REFUSED, NOT SKIPPED: a parent that is not a live folder, an order
+    that is not exactly the folder's live children, each once. DOES NOT COMMIT:
+    the caller declares each id returned moved into its own parent for
+    :func:`assert_node_changes_confined`.
+    """
+    from datetime import datetime
+
+    if not is_folder(parent) or _writer().node_removed(parent):
+        raise _node_refusal(
+            "whitelist-violation",
+            f"asked to put in order the children of {getattr(parent, 'ID', '?')!r}, which "
+            f"is not a live folder",
+            parent,
+        )
+    parent_id = str(parent.ID)
+    live = {
+        str(row.ID)
+        for row in list(db.get_playlist(ParentID=parent_id))
+        if not _writer().node_removed(row)
+    }
+    asked = [str(row.ID) for row in ordered]
+    stray = [key for key in asked if key not in live]
+    if len(set(asked)) != len(asked) or stray or set(asked) != live:
+        raise _node_refusal(
+            "whitelist-violation",
+            f"asked to put the folder {parent_id!r} in an order that is not its live "
+            f"children each once: {len(asked)} named, {len(live)} live, not live "
+            f"{sorted(stray)}, left out {sorted(live - set(asked))}",
+            parent,
+        )
+    now = datetime.now()
+    written: list[str] = []
+    for place, row in enumerate(ordered, start=1):
+        if row.Seq == place:
+            continue
+        # ONE USN STEP FOR THE POSITION, and the time written untracked, as the binding moves one.
+        row.Seq = place
+        with db.registry.disabled():
+            row.updated_at = now
+        written.append(str(row.ID))
+    return written
+
+
 def remove_playlist_node(db: Any, playlist: Any) -> list[str]:
     """Mark one ordinary playlist removed, with its own memberships. Returns their ids.
 

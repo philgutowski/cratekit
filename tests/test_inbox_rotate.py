@@ -192,7 +192,13 @@ def _olds(cfg: config.Config, root_id: str) -> list[str]:
 
 
 def _two_acts(verb: list[str], *, gate: str = GATE, answer: str = "approve") -> tuple:
-    """R34's two acts against an explicit gate, then the acting drive."""
+    """R34's two acts against an explicit gate, then the acting drive.
+
+    An approval is rehearsed first, since every rotation that writes is (U1119).
+    """
+    if answer == "approve":
+        rehearsed, envelope = drive([*verb, "--rehearse"])
+        assert rehearsed == int(ExitCode.OK), envelope
     code, refused = drive(verb)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
@@ -432,9 +438,12 @@ def test_a_removal_or_a_move_beyond_the_plan_is_refused_and_rolled_back(four_bat
         moving(db, playlist, parent)
         playlist.ParentID = root_id
     monkeypatch.setattr(rb_writer, "move_playlist_node", misplaces)
-    with pytest.raises(rb_writer.RekordboxUnavailable) as raised:
+    # U1119: the order of Old names rows not live there, so the renumbering
+    # refuses before the confinement check would, and everything rolls back.
+    with pytest.raises(CratekitError) as raised:
         _apply(cfg, plan)
-    assert "not live under the planned" in raised.value.cause.message
+    assert raised.value.cause.reason == "whitelist-violation"
+    assert "not its live children each once" in raised.value.cause.message
     assert _nodes(cfg) == nodes
 
 

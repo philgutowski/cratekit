@@ -166,7 +166,12 @@ TOGGLE_HOMES = {
 #: database snapshots reads, so they are ranked by U1101's own rule and numbers rather
 #: than a second copy of them. No trade was open: no retention name was a feature
 #: package's yet, and the rotation runs inside the engine, so it cannot sit in cli.
-CORE_NAMES_CEILING = 437
+#:
+#: 2026-12-12, U1119, asked of the coordinator for #1521, raised by one for
+#: rb_writer.reorder_children, the one writer that renumbers a folder's live children 1
+#: to N, which ``inbox rotate`` and the native landing call so INBOX reads newest first.
+#: No trade was open: it replaces no name a feature package used.
+CORE_NAMES_CEILING = 438
 
 
 # ── Fixtures: a package of synthetic modules ─────────────────────────────────

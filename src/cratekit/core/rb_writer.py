@@ -101,6 +101,7 @@ from cratekit.core.rb_nodes import playlist_kind as playlist_kind
 from cratekit.core.rb_nodes import remove_memberships as remove_memberships
 from cratekit.core.rb_nodes import remove_my_tags as remove_my_tags
 from cratekit.core.rb_nodes import remove_playlist_node as remove_playlist_node
+from cratekit.core.rb_nodes import reorder_children as reorder_children
 from cratekit.core.rb_nodes import top_level_folders as top_level_folders
 from cratekit.core.rb_positions import MARKED_PLACE as MARKED_PLACE
 from cratekit.core.rb_positions import Numbering as Numbering

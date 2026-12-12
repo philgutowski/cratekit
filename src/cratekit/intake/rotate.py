@@ -28,6 +28,12 @@ the run record, else the row's ``created_at``; with neither, or dated after the
 day asked, it is left alone rather than guessed at. A batch past expiry still
 in INBOX moves, so every batch is seen in Old by one plan before one removes it.
 
+INBOX AND OLD READ NEWEST FIRST (U1119): the plan names each folder's order
+after its moves and removals, :mod:`cratekit.intake.inbox_order`'s, and the
+rows it repositions, in its digest; the write renumbers both, live rows 1 to
+N, in the same commit, so a batch moved into Old lands at its top. A plan of
+no move and no removal over a folder out of order writes the reorder alone.
+
 Layer: modules. It opens no database of its own: the verb hands it a handle.
 """
 
@@ -38,12 +44,12 @@ import stat
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Iterable, Mapping, Sequence
 
 from cratekit.cli.output import digest_of
 from cratekit.core import config, convergence, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import Remedy, refuse
-from cratekit.intake import batch_name, ingest, landing, native
+from cratekit.intake import batch_name, inbox_order, ingest, landing, native
 from cratekit.write import trees
 from cratekit.write.row_defaults import watched_roots
 
@@ -155,6 +161,37 @@ class Left:
         return f"{self.name}{rows}, {LEFT_SHOWN.get(self.kind, self.kind)}"
 
 
+#: What :attr:`Order.folder` says: the intake folder or Old (U1119).
+INTAKE_FOLDER = "intake"
+OLD_FOLDER = "old"
+
+#: The Old folder a run creates, named in an order before it has an identifier.
+NEW_OLD = "<old, created by this run>"
+
+
+@dataclass(frozen=True, slots=True)
+class Order:
+    """One folder's live children as the write leaves them, newest first (U1119)."""
+
+    #: :data:`INTAKE_FOLDER` or :data:`OLD_FOLDER`, never read off the taxonomy ids.
+    folder: str
+    #: The taxonomy id of the folder, as a batch's ``in`` names it.
+    place: str
+    #: Every live child after the write, in its place 1 to N, :data:`NEW_OLD` for an Old made.
+    order: tuple[str, ...]
+    #: Each child already there whose position the write changes.
+    repositioned: tuple[str, ...]
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "folder": self.folder,
+            "in": self.place,
+            "order": list(self.order),
+            "repositioned": list(self.repositioned),
+        }
+
+
+
 @dataclass(frozen=True, slots=True)
 class RotationPlan:
     """Everything the rotation would write, what it keeps, and what it leaves alone."""
@@ -178,10 +215,17 @@ class RotationPlan:
     digest: str
     #: The session log could not be listed, so the warning names no count (R-1255).
     log_unlisted: bool = False
+    #: INBOX's order, then Old's when it is there or made (U1119).
+    orders: tuple[Order, ...] = ()
+
+    @property
+    def repositioned(self) -> int:
+        """The rows already in a folder whose place the write changes."""
+        return sum(len(order.repositioned) for order in self.orders)
 
     @property
     def writes(self) -> bool:
-        return bool(self.moves or self.removals)
+        return bool(self.moves or self.removals or self.repositioned)
 
     @property
     def creates_old(self) -> bool:
@@ -201,6 +245,8 @@ class Rotated:
     session_id: str
     #: Every way the read back disagrees with the plan, empty when it agrees.
     disagreements: tuple[str, ...]
+    #: The rows the renumbering wrote a new position on, moved batches aside (U1119).
+    repositioned: int = 0
 
 
 def identity(plan: RotationPlan) -> dict[str, Any]:
@@ -217,6 +263,7 @@ def identity(plan: RotationPlan) -> dict[str, Any]:
         "removals": [batch.to_json() for batch in plan.removals],
         "kept": [batch.to_json() for batch in plan.kept],
         "left": [node.identity() for node in plan.left],
+        "orders": [order.to_json() for order in plan.orders],
     }
 
 
@@ -464,7 +511,8 @@ def _classify(
             )
         return left(
             LEFT_FOLDER,
-            "a folder is never a batch, and nothing inside it is rotated",
+            "a folder is never a batch, nothing inside it is rotated, and it keeps its "
+            "place when the playlists beside it are put newest first",
             counted=False,
         )
     if rb_writer.playlist_kind(row) is None:
@@ -584,6 +632,7 @@ def plan_rotation(
         chosen = (batch for batch in batches if batch.action == action)
         return tuple(sorted(chosen, key=lambda one: (-one.age_days, one.name, one.playlist_id)))
 
+    moves, removals = oldest_first(MOVE), oldest_first(REMOVE)
     planned = RotationPlan(
         tree_id=tree_id,
         root_id=str(root_id),
@@ -594,15 +643,66 @@ def plan_rotation(
         as_of=today,
         stale_days=cfg.reports.intake_stale_days,
         expired_days=cfg.reports.intake_expired_days,
-        moves=oldest_first(MOVE),
-        removals=oldest_first(REMOVE),
+        moves=moves,
+        removals=removals,
         kept=oldest_first(KEEP),
         left=tuple(sorted(left, key=lambda node: (node.place, node.name, node.playlist_id))),
         unreadable_records=found.unreadable,
         digest="",
         log_unlisted=found.unlisted,
+        orders=_orders(
+            db, children, olds, tree_id=tree_id, old=old, moves=moves, removals=removals
+        ),
     )
     return replace(planned, digest=digest_of(identity(planned)))
+
+
+def _orders(
+    db: Any,
+    children: Sequence[Any],
+    olds: Sequence[Any],
+    *,
+    tree_id: str,
+    old: taxonomy.Node,
+    moves: Sequence[Batch],
+    removals: Sequence[Batch],
+) -> tuple[Order, ...]:
+    """INBOX and Old as the write leaves them: what moves out, in and goes, then the order.
+
+    The write takes these orders as they are, so the plan and the write never
+    disagree on a tie. A child moved into Old is counted among the moves, not
+    repositioned; the Old this run makes is placed, never counted.
+    """
+    moved = {batch.playlist_id for batch in moves}
+    gone = {batch.playlist_id for batch in removals}
+    old_row = olds[0] if olds else None
+
+    def read(rows: Iterable[Any], **pins: str | None) -> list[inbox_order.Child]:
+        return [inbox_order.child(row, **pins) for row in rows]
+
+    inbox = read((row for row in children if str(row.ID) not in moved), first=native.ANALYZE, last=old.display)
+    if moves and old_row is None:
+        inbox.append(inbox_order.Child(NEW_OLD, inbox_order.LAST, None, 0))
+    order = inbox_order.target(inbox)
+    orders = [Order(INTAKE_FOLDER, tree_id, order, _counted(inbox, order, skip={NEW_OLD}))]
+    if old_row is not None or moves:
+        held = (
+            [row for row in _live_children(db, str(old_row.ID)) if str(row.ID) not in gone]
+            if old_row is not None
+            else []
+        )
+        joining = [row for row in children if str(row.ID) in moved]
+        within = read([*held, *joining])
+        order = inbox_order.target(within)
+        orders.append(Order(OLD_FOLDER, old.id, order, _counted(within, order, skip=moved)))
+    return tuple(orders)
+
+
+def _counted(
+    children: Sequence[inbox_order.Child], order: Sequence[str], *, skip: Iterable[str]
+) -> tuple[str, ...]:
+    left_out = set(skip)
+    return tuple(key for key in inbox_order.repositioned(children, order) if key not in left_out)
 
 
 @dataclass(frozen=True, slots=True)
@@ -704,7 +804,42 @@ def _read_back(db: Any, plan: RotationPlan, old_id: str) -> list[str]:
             problems.append(
                 f"{batch.name!r} ({batch.playlist_id}) still holds {held} live membership(s)"
             )
+    for order in plan.orders:
+        folder_id = old_id if order.folder == OLD_FOLDER else plan.root_id
+        expected = [old_id if key == NEW_OLD else key for key in order.order]
+        rows = db.session.execute(
+            text(
+                f"SELECT ID, Seq FROM {rb_writer.PLAYLIST_TABLE} WHERE ParentID = :id "
+                f"AND COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0 ORDER BY Seq, ID"
+            ),
+            {"id": folder_id},
+        ).all()
+        found = [str(row[0]) for row in rows]
+        places = [int(row[1] or 0) for row in rows]
+        if found != expected or places != list(range(1, len(rows) + 1)):
+            problems.append(
+                f"the {order.folder} folder ({folder_id}) reads {found} at {places}, "
+                f"not {expected} at 1 to {len(expected)}"
+            )
     return problems
+
+
+def _put_in_order(
+    db: Any, plan: RotationPlan, root: Any, old: Any, *, created: Sequence[str]
+) -> dict[str, str]:
+    """Renumber each folder the plan orders, in the plan's own order (U1119).
+
+    Answers each row it wrote a position on, by its folder, for the
+    confinement check, a row this run made aside.
+    """
+    written: dict[str, str] = {}
+    for order in plan.orders:
+        folder = old if order.folder == OLD_FOLDER else root
+        rows = [old if key == NEW_OLD else db.get_playlist(ID=key) for key in order.order]
+        for key in rb_writer.reorder_children(db, folder, rows):
+            if key not in created:
+                written[key] = str(folder.ID)
+    return written
 
 
 def apply_rotation(
@@ -714,8 +849,9 @@ def apply_rotation(
     *,
     declared: taxonomy.Taxonomy,
     analysis_roots: Iterable[Path | str],
+    reading: config.Config | None = None,
 ) -> Rotated:
-    """Write the approved plan: Old if absent, the moves, the removals. One commit.
+    """Write the approved plan: Old if absent, the moves, the removals, the order. One commit.
 
     THE PLAN IS TAKEN AGAIN ON THIS HANDLE FIRST, and a digest that moved
     refuses with nothing written: the approved plan was read on a handle since
@@ -723,10 +859,17 @@ def apply_rotation(
     guarded commit admits removals in ``REMOVALS`` only. CONFINED BEFORE IT
     COMMITS: SQL readings before and after the writes must show no change the
     plan does not name and every change it does, or everything rolls back.
+    ``reading`` is the library whose records and music folder the plan is
+    taken again against, ``cfg``'s by default: a rehearsal writes a copy whose
+    area holds no music folder, so it plans against the live one (U1119).
     """
     watched = watched_roots(analysis_roots)
     registry = tree_registry.read(cfg)
-    again = plan_rotation(cfg, db, declared=declared, registry=registry, today=plan.as_of)
+    planned_by = reading if reading is not None else cfg
+    again = plan_rotation(
+        planned_by, db, declared=declared, registry=tree_registry.read(planned_by),
+        today=plan.as_of,
+    )
     if again.digest != plan.digest:
         raise refuse(
             "decision-stale",
@@ -747,7 +890,8 @@ def apply_rotation(
         rb_writer.commit_witness(db) as witness,
     ):
         record, capture = trees.attached_capture(gates, cfg, db)
-        changed = len(plan.moves) + len(plan.removals)
+        changed = len(plan.moves) + len(plan.removals) + plan.repositioned
+        ordered: dict[str, str] = {}
         try:
             before = rb_writer.node_tables(db)
             old = db.get_playlist(ID=plan.old_id) if plan.old_id else None
@@ -764,6 +908,13 @@ def apply_rotation(
                     rb_writer.remove_playlist_node(db, db.get_playlist(ID=batch.playlist_id))
                 )
             removed = [batch.playlist_id for batch in plan.removals]
+            # THE ORDER LAST, in the plan's own order: each row it repositions
+            # is declared a move into its own folder (U1119).
+            ordered = _put_in_order(
+                db, plan, db.get_playlist(ID=plan.root_id), old, created=created
+            )
+            for key, folder_id in ordered.items():
+                moved.setdefault(key, folder_id)
             rb_writer.assert_node_changes_confined(
                 db, before, moved=moved, removed=removed, created=created
             )
@@ -788,6 +939,7 @@ def apply_rotation(
         memberships_removed=marked,
         session_id=session_id,
         disagreements=tuple(problems),
+        repositioned=len(set(ordered) - {batch.playlist_id for batch in plan.moves}),
     )
 
 
