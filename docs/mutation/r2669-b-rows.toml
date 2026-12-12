@@ -1,0 +1,22 @@
+name = "r2669-b"
+pass_kind = "full"
+
+[[rows]]
+id = "M2_mark_plan_ignored"
+description = "sync mark: a run whose plan still marks something has its offer withdrawn"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+old = '''    if not planned.planned and gate not in ctx.gate.supplied and ctx.run.withdraw(gate):'''
+new = '''    if gate not in ctx.gate.supplied and ctx.run.withdraw(gate):'''
+
+[[rows]]
+id = "R4_any_file"
+description = "_records: every file in the run folder is read as a record"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "maintainer"
+old = '''        if not dot or kind != "json":
+            continue
+'''
+new = '''        stem = stem or name
+'''
+

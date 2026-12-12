@@ -511,3 +511,26 @@ def test_a_run_folder_that_cannot_be_listed_is_named_unread_never_read_as_empty(
     monkeypatch.setattr(os, "listdir", refused)
     assert sync_owned_step.left_waiting([]) == ([], ["the run folder (PermissionError)"])
     assert sync_owned_step.waiting_runs(sync_owned_step.MARK, "j1") == ([], ["the run folder (PermissionError)"])
+
+
+def test_the_mark_verb_in_place_while_its_playlist_still_owes_a_mark_keeps_asking(
+    machine, monkeypatch, tail
+):
+    cfg, _script = machine
+    _owned_whole(cfg, monkeypatch)
+    Stand(monkeypatch, tail)
+    run = _gates(exited(drive(["sync", "land", "--pairs"])))[0]["run"]
+    job_id = _job_id()
+    # The playlist is not marked yet, so the run plans a mark and keeps its gate.
+    code, envelope = drive(["--run", run, "sync", "mark", "--job", job_id])
+    assert code == int(ExitCode.DECISION_REQUIRED), envelope
+    assert envelope["cause"]["detail"]["gate"] == MARK_GATE
+    assert mark_cli.WITHDRAWN not in [one["code"] for one in envelope.get("warnings") or []]
+    assert gates.waiting(gates.load(run)).gate == MARK_GATE
+
+
+def test_a_file_in_the_run_folder_that_is_no_record_is_neither_read_nor_named_unread(machine):
+    gates.run_dir().mkdir(parents=True, exist_ok=True)
+    (gates.run_dir() / "notes.txt").write_text("not a run", encoding="utf-8")
+    (gates.run_dir() / "LOCK").write_text("", encoding="utf-8")
+    assert sync_owned_step.left_waiting([]) == ([], [])
