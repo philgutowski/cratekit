@@ -126,8 +126,8 @@ def test_one_new_puls_release_and_one_owned_land_one_batch_filed_under_its_label
     exited(drive(apply_argv[1:]))
     assert _filed(cfg) == {"PULS": {"PULS 2026": ["Sun Path", "Tide"]}}
     query = "SELECT ID FROM djmdPlaylist WHERE Name = ? AND rb_local_deleted = 0"
-    (batch,) = _query(cfg, query, NAME)
-    assert batch
+    # Every file was filed under its label's year, so no INBOX batch repeats them (U1121).
+    assert _query(cfg, query, NAME) == []
     assert not folder.is_dir() or not any(folder.iterdir()), "every staged file landed"
     # The owned release was never fetched.
     assert set(bandcamp_cli.fetched(config.load())) == {"1"}

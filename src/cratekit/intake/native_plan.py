@@ -304,7 +304,7 @@ def added_to(db: Any, plan: NativePlan) -> tuple[str, ...]:
     found: list[Any] = []
     if plan.batch_playlist_id:
         found.append(plan.batch_playlist_id)
-    elif plan.makes_batch():
+    else:
         named = native.batch_playlist_named(db, plan, plan.root_id)
         found.append(named.ID if named is not None else "")
     if plan.to_add() and plan.analyze_playlist_id:
@@ -336,11 +336,7 @@ def inbox_moves(db: Any, plan: NativePlan) -> tuple[tuple[str, int], ...]:
     found = [one for _row, one in native.inbox_children(db, plan.root_id, plan.old_display)]
     now = {one.playlist_id: one.seq for one in found}
     makes = len(plan.playlists) + (
-        0
-        if not plan.makes_batch()
-        or plan.batch_playlist_id
-        or native.batch_playlist_named(db, plan, plan.root_id)
-        else 1
+        0 if plan.batch_playlist_id or native.batch_playlist_named(db, plan, plan.root_id) else 1
     )
     analyze = bool(plan.to_add()) and not plan.analyze_playlist_id
     top = max(now.values(), default=0)
