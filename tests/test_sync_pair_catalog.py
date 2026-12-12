@@ -122,13 +122,11 @@ def test_a_landing_that_filed_nothing_records_no_root(cfg):
     assert tree_registry.read(cfg).anchored(CATALOG) == frozenset()
 
 
-def test_a_commit_naming_no_root_records_none(cfg):
-    record = session.open_session(cfg, workflow="intake.land")
-    changes = session.ChangeSummary((session.TreeChange(tree=CATALOG, created=1),))
-    session.record_commit(record, CATALOG, changes, cfg)
+def test_a_commit_naming_no_tree_folder_records_no_root(cfg):
+    year = label_filing.WrittenYear("PULS", 2026, "7", False, ("1",), added=1)
+    written = label_filing.Written(CATALOG, "", False, (), (year,), ())
+    label_filing.record_commit(session.open_session(cfg, workflow="intake.land"), written, cfg)
     assert tree_registry.read(cfg) == tree_registry.EMPTY
-    session.record_commit(record, CATALOG, changes, cfg, root="41")
-    assert tree_registry.read(cfg).anchored(CATALOG) == frozenset({"41"})
 
 
 # What the record's read refuses to take for the catalogue

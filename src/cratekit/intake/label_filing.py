@@ -43,6 +43,7 @@ from cratekit.acquire import match, match_cli
 from cratekit.core import cause, config, rb_writer, session, tags, taxonomy
 from cratekit.core.cause import Remedy
 from cratekit.intake import ingest
+from cratekit.write import trees
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from cratekit.intake import landing
@@ -737,11 +738,11 @@ def record_commit(record: session.SessionRecord, written: Written, cfg: config.C
         for one in written.years
     ]
     changes = (session.TreeChange(tree=written.tree_id, created=written.added()),)
-    # U1118. THE TREE'S ROOT goes to the registry with the commit, so a rename
-    # in rekordbox never makes the label playlists read as the author's own.
-    session.record_commit(
-        record, written.tree_id, session.ChangeSummary(changes), cfg, root=written.tree_folder
-    )
+    session.record_commit(record, written.tree_id, session.ChangeSummary(changes), cfg)
+    # U1118. THE TREE'S ROOT, so a rename in rekordbox never makes the label
+    # playlists read as the author's own.
+    if written.tree_folder:
+        trees.record_found_root(cfg, written.tree_id, written.tree_folder)
 
 
 def filed_folders(

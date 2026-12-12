@@ -824,27 +824,13 @@ def close_session(
 
 
 def record_commit(
-    record: SessionRecord,
-    source: str,
-    change: ChangeSummary,
-    cfg: config.Config,
-    *,
-    root: str = "",
+    record: SessionRecord, source: str, change: ChangeSummary, cfg: config.Config
 ) -> None:
     """Record that one source's commit landed, and persist it at once, so a
-    later failure still reads to a restore as work it would discard.
-
-    ``root``, given only for a tree's commit, is the live folder the tree's
-    nodes were written under, recorded in the tree registry as found for the
-    tree ``source`` names (U1118), so a rename in rekordbox stops mattering.
-    """
+    later failure still reads to a restore as work it would discard."""
     record.sources[source] = str(SourceState.COMMITTED)
     record.change = record.change.merged(change)
     write_record(record, cfg)
-    if root:
-        from cratekit.core import tree_registry  # the registry reads this module's log
-
-        tree_registry.record_anchor(cfg, source, root)
 
 
 # ---------------------------------------------------------------------------

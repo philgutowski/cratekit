@@ -63,12 +63,12 @@ new = '''    if False:
 
 [[rows]]
 id = "L1_landing_records_the_root"
-description = "label_filing.record_commit: pass no root, so a renamed tree is found only by its records"
+description = "label_filing.record_commit: record no root, so a renamed tree is found only by its records"
 file = "src/cratekit/intake/label_filing.py"
 surface = "user"
 tests = ["tests/test_sync_pair_catalog.py", "tests/test_intake_land_labels_native.py", "tests/test_label_mark_native.py"]
-old = '''        record, written.tree_id, session.ChangeSummary(changes), cfg, root=written.tree_folder'''
-new = '''        record, written.tree_id, session.ChangeSummary(changes), cfg'''
+old = '''        trees.record_found_root(cfg, written.tree_id, written.tree_folder)'''
+new = '''        pass'''
 
 [[rows]]
 id = "L2_year_playlist_name"
