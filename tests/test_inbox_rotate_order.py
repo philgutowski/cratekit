@@ -375,9 +375,8 @@ def test_the_writer_refuses_a_change_beside_the_positions_made_while_it_renumber
     order = [ids["analyze"], ids["b2"], ids["b5"], ids["b9"], old_id]
     with _handle(cfg, require_closed=True) as handle:
         rows = [handle.get_playlist(ID=key) for key in order]
-        monkeypatch.setattr(rb_nodes, "node_tables", renames_after_reading)
-        with pytest.raises(rb_writer.RekordboxUnavailable) as raised:
+        with monkeypatch.context() as patch, pytest.raises(rb_writer.RekordboxUnavailable) as raised:
+            patch.setattr(rb_nodes, "node_tables", renames_after_reading)
             rb_writer.reorder_children(handle, handle.get_playlist(ID=root_id), rows)
-        monkeypatch.undo()
     assert raised.value.cause.reason == "whitelist-violation" and "Name" in raised.value.cause.message
     assert _nodes(cfg) == nodes
