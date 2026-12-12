@@ -16,6 +16,7 @@ from cratekit.core.exit_codes import Remedy
 from cratekit.core.rb_call_time import writer as _writer
 from cratekit.core.rb_tables import (
     _MOVED_COLUMNS,
+    _RENAMED_COLUMNS,
     _SIBLING_COLUMNS,
     CONTENT_TABLE,
     MEMBERSHIP_TABLE,
@@ -373,13 +374,16 @@ def node_change_violations(
     moved: Mapping[str, str],
     removed: Iterable[str],
     created: Iterable[str] = (),
+    renamed: Mapping[str, str] | None = None,
 ) -> list[str]:
     """Every difference between two readings that the planned node change does not explain.
 
-    ``moved`` maps playlist to new folder, ``removed`` and ``created`` name rows.
-    Empty means the change was confined AND made. PURE. It explains only: no
-    content change; membership marker going on inside removed playlists; a moved
-    playlist live under its folder changing parent, position and bookkeeping; a
+    ``moved`` maps playlist to new folder, ``renamed`` playlist to new name,
+    ``removed`` and ``created`` name rows. Empty means the change was confined
+    AND made. PURE. It explains only: no content change; membership marker going
+    on inside removed playlists; a moved playlist live under its folder changing
+    parent, position and bookkeeping; a renamed one live under its new name,
+    changing its name and bookkeeping and nothing else of its own (U1120); a
     removed one gaining the marker; EACH ASKED WHETHER IT CHANGED, so an unmade
     write refuses before the commit; others repositioned only in a parent a node
     left or joined; added playlist rows exactly ``created``, nothing else added
@@ -389,6 +393,7 @@ def node_change_violations(
     violations: list[str] = []
     gone = {str(key) for key in removed}
     planned_moves = {str(key): str(value) for key, value in moved.items()}
+    names = {str(key): str(value) for key, value in (renamed or {}).items()}
     if before.content != after.content:
         changed = sorted(
             key
@@ -423,6 +428,13 @@ def node_change_violations(
         new = after.playlists.get(key)
         if new is None or not new[marker_at]:
             violations.append(f"the removed playlist {key!r} does not carry the marker")
+    name_at = p_cols.index("Name")
+    for key in sorted(names):
+        new = after.playlists.get(key)
+        if new is None or str(new[name_at]) != names[key] or new[marker_at]:
+            violations.append(
+                f"the renamed playlist {key!r} is not live under the planned name {names[key]!r}"
+            )
     for key in sorted(set(before.playlists) & set(after.playlists)):
         old, new = before.playlists[key], after.playlists[key]
         changed = _changed(p_cols, old, new)
@@ -436,6 +448,9 @@ def node_change_violations(
             allowed = _SIBLING_COLUMNS
         else:
             allowed = frozenset()
+        if key in names:
+            # A RENAME IS CONFINED TO ITS ONE ROW'S NAME AND BOOKKEEPING (U1120).
+            allowed = allowed | _RENAMED_COLUMNS
         stray = changed - allowed
         if stray:
             violations.append(
@@ -482,6 +497,7 @@ def assert_node_changes_confined(
     moved: Mapping[str, str],
     removed: Iterable[str],
     created: Iterable[str] = (),
+    renamed: Mapping[str, str] | None = None,
 ) -> None:
     """Refuse, before the commit, a node change that reached anything it did not plan.
 
@@ -493,7 +509,7 @@ def assert_node_changes_confined(
     db.session.flush()
     after = node_tables(db)
     violations = node_change_violations(
-        before, after, moved=moved, removed=removed, created=created
+        before, after, moved=moved, removed=removed, created=created, renamed=renamed
     )
     if violations:
         db.rollback()
