@@ -10,6 +10,7 @@ records and files, as the live plan does; everything it writes stays the area's.
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from pathlib import Path
 
@@ -134,3 +135,48 @@ def test_a_forced_rehearsal_of_a_sets_second_part_joins_the_playlists_its_first_
     rows = _row_ids_by_name(cfg)
     assert _inbox_under(cfg, root_id)[NAME] == ["Zebra", "Apple"]
     assert _members(cfg, _inspiration_playlist(cfg, root_id)) == [rows["Zebra"], rows["Apple"]]
+
+
+# The two sampled guards the table found killing nothing (docs/mutation/r2689.md)
+
+
+def _set_part_one(cfg: config.Config, silence: Path) -> str:
+    """The INSPIRATION folder, a set job over Zebra and Apple, and its first part landed."""
+    cutover_fixtures.add_folder(cfg, FOLDER)
+    job_id = set_job(cfg, ("Zebra", "Apple"))
+    _stage(cfg, silence, "Zebra")
+    _shown(_land("--set", job_id, *WORDS))
+    return job_id
+
+
+def test_a_landing_whose_source_never_committed_is_no_record_of_the_sets_inbox_playlist(
+    native_library, silence
+):
+    """E3: only a committed landing names the set's INBOX playlist; a refused one is no memory."""
+    cfg, root_id = native_library
+    job_id = _set_part_one(cfg, silence)
+    with joined._handle(cfg) as handle:
+        assert native.recorded_inbox_playlist(cfg, handle, job_id, root_id) is not None
+    records, _unreadable = session.scan_log(cfg)
+    (kept,) = [one for one in records if native.BATCH_PLAYLIST_KEY in one.detail]
+    path = session.log_path(kept.session_id, cfg)
+    raw = json.loads(path.read_text())
+    raw["sources"] = {key: str(session.SourceState.REFUSED) for key in raw["sources"]}
+    path.write_text(json.dumps(raw, indent=2, sort_keys=True) + "\n")
+    with joined._handle(cfg) as handle:
+        assert native.recorded_inbox_playlist(cfg, handle, job_id, root_id) is None
+
+
+def test_a_recorded_set_playlist_moved_out_of_its_folder_is_not_the_jobs_playlist(
+    native_library, silence
+):
+    """E5: a set playlist a person moved out of INSPIRATION is no longer the one a landing adds to."""
+    cfg, root_id = native_library
+    job_id = _set_part_one(cfg, silence)
+    playlist_id = _inspiration_playlist(cfg, root_id)
+    with joined._handle(cfg) as handle:
+        folder_id = str(handle.get_playlist(ID=playlist_id).ParentID)
+        assert set_playlist.recorded_playlist(cfg, handle, job_id, folder_id) == (playlist_id, NAME)
+    inspiration._sql(cfg, "UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", root_id, playlist_id)
+    with joined._handle(cfg) as handle:
+        assert set_playlist.recorded_playlist(cfg, handle, job_id, folder_id) is None
