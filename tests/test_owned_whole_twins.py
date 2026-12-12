@@ -244,7 +244,13 @@ def test_the_passs_owned_step_leaves_the_real_twin_waiting_at_its_gate_and_an_an
     # PLANNED AGAIN IN PLACE, never a second waiting run.
     (again,) = sync_owned_step.plan_owned(chain, [row])
     assert again["run"] == twin["run"]
-    exited(pair_decide([twin["run"], twins_cli.APPROVE_GATE, "approve", "--actor", "a-person"]))
-    done = exited(drive(["--run", twin["run"], "sync", "twins", "--job", job.job_id]))
-    assert done["data"]["totals"]["made"] == 1
+    # THE APP'S APPROVE: actor app, bound to the digest its window showed, continued.
+    from cratekit.cli import gates
+
+    digest = gates.load(twin["run"]).offers[twins_cli.APPROVE_GATE]
+    exited(drive([
+        "run", "decide", twin["run"], twins_cli.APPROVE_GATE, "approve", "--actor", "app",
+        "--expect-digest", digest, "--continue",
+    ]))
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1", "2"]
     assert pairs.PairStore(cfg).all().get("acc-inst") is not None

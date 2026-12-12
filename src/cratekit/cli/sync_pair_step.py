@@ -275,15 +275,8 @@ def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
     by_hand = "crate " + shlex.join(["--run", run, *PAIR_ARGV, tail.REHEARSE_FLAG])
     chain.say(PAIR, command, command=command)
     chain.summary["commands"].append(["crate", *argv])
-    code, envelope = tail.dispatch(argv)
-    raw = envelope.get("cause")
-    data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
-    totals = data.get("totals") if isinstance(data.get("totals"), dict) else {}
-    said = totals.get("rehearsal") if isinstance(totals.get("rehearsal"), dict) else None
-    if isinstance(raw, dict) or code != int(ExitCode.OK) or said is None:
-        cause = raw if isinstance(raw, dict) else {}
-        reason = str(cause.get("reason") or "unreadable")
-        why = str(cause.get("message") or f"it exited {code} with no rehearsal the pass could read")
+    said, reason, why = rehearsal_of(*tail.dispatch(argv))
+    if said is None:
         return {
             **record,
             "rehearsal": {"verdict": REHEARSAL_FAILED, "reason": reason, "message": why},
@@ -320,6 +313,24 @@ def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
         "rehearsal": rehearsed,
         "message": f"{after['message']}; the rekordbox half was rehearsed on a copy",
     }
+
+
+def rehearsal_of(code: int, envelope: Mapping[str, Any]) -> tuple[dict[str, Any] | None, str, str]:
+    """What a ``--rehearse --if-required`` answered: its ``totals.rehearsal``, or None with the reason and why.
+
+    The pair step's and the owned step's one reading (R-2667): a refusal, a
+    code other than OK or no rehearsal in the totals is a rehearsal not made.
+    """
+    raw = envelope.get("cause")
+    data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
+    totals = data.get("totals") if isinstance(data.get("totals"), dict) else {}
+    said = totals.get("rehearsal") if isinstance(totals.get("rehearsal"), dict) else None
+    if isinstance(raw, dict) or code != int(ExitCode.OK) or said is None:
+        cause = raw if isinstance(raw, dict) else {}
+        reason = str(cause.get("reason") or "unreadable")
+        why = str(cause.get("message") or f"it exited {code} with no rehearsal the pass could read")
+        return None, reason, why
+    return said, "", ""
 
 
 def read(code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
@@ -458,5 +469,5 @@ __all__ = [
     "PAIR_ARGV", "PAIR_VERB", "REHEARSAL_FAILED", "REHEARSAL_REHEARSED", "REHEARSAL_SKIPPED",
     "RUN_IN_PART", "RUN_SETTLED", "RUN_UNANSWERED", "RUN_WORDS", "SKIP",
     "SUMMARY_KEY", "TAKEN_KEY", "OpenRun", "kind_of", "needs_acknowledgment", "open_pair_run",
-    "pair_download", "pair_runs", "plan_pairs", "read", "rehearse",
+    "pair_download", "pair_runs", "plan_pairs", "read", "rehearsal_of", "rehearse",
 ]

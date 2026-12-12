@@ -36,7 +36,7 @@ import shlex
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from cratekit.cli import gates, tail
+from cratekit.cli import gates, sync_pair_step, tail
 from cratekit.core.exit_codes import ExitCode
 
 #: The pass's row, ``sync.land.owned_gates``, and its summary key.
@@ -56,7 +56,7 @@ ABORT = "abort"
 #: planned, ``reason`` and ``message`` say why.
 WAITING = "waiting"
 SAME = "same"
-UNPLANNED = "not-planned"
+UNPLANNED = sync_pair_step.PAIRS_UNPLANNED
 
 #: ``rehearsal["verdict"]``, as the pair step spells them (U1095).
 REHEARSED = "rehearsed"
@@ -146,8 +146,6 @@ def _plan(chain: tail.Chain, verb: str, job_id: str) -> tuple[dict[str, Any], li
 
 def _dispatch(chain: tail.Chain, argv: Sequence[str]) -> tuple[int, dict[str, Any]]:
     """Run one command through the pass's dispatcher, said and kept as the pass's commands are."""
-    from cratekit.cli import sync_pair_step  # noqa: PLC0415 - the pass's step name, as the pair step's
-
     command = "crate " + shlex.join(argv)
     chain.say(sync_pair_step.PAIR, command, command=command)
     chain.summary["commands"].append(["crate", *argv])
@@ -199,23 +197,20 @@ def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
     run = str(record["run"])
     job_id = str(record["job"])
     base = argv_of(TWIN, job_id)
-    by_hand = "crate " + shlex.join(["--run", run, *base, tail.REHEARSE_FLAG])
-    code, envelope = _dispatch(chain, ["--run", run, *base, tail.REHEARSE_FLAG, tail.IF_REQUIRED_FLAG])
-    raw = envelope.get("cause")
-    data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
-    totals = data.get("totals") if isinstance(data.get("totals"), dict) else {}
-    said = totals.get("rehearsal") if isinstance(totals.get("rehearsal"), dict) else None
-    if isinstance(raw, dict) or code != int(ExitCode.OK) or said is None:
-        cause = raw if isinstance(raw, dict) else {}
-        reason = str(cause.get("reason") or "unreadable")
-        why = str(cause.get("message") or f"it exited {code} with no rehearsal the pass could read")
+    said, reason, why = sync_pair_step.rehearsal_of(
+        *_dispatch(chain, ["--run", run, *base, tail.REHEARSE_FLAG, tail.IF_REQUIRED_FLAG])
+    )
+    if said is None:
+        # A FAILED REHEARSAL MAY KEEP ITS AREA UNDER THE RUN, refusing every
+        # later one there, so the way out named is the abort, never a rehearsal.
+        clears = Waiting(run, str(record["gate"]), answered=False).clears
         return {
             **record,
             "rehearsal": {"verdict": FAILED, "reason": reason, "message": why},
             "message": (
                 f"{record['message']}; the twin needs a rehearsal the pass could not make "
-                f"({reason}: {why}), so an Approve of {record['gate']} is refused until "
-                f"{by_hand} rehearses it"
+                f"({reason}: {why}), so an Approve of {record['gate']} is refused; "
+                f"{clears} lets the run go, and the next pass plans the twin afresh"
             ),
         }
     if said.get("verdict") == SKIPPED:

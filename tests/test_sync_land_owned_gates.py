@@ -99,6 +99,14 @@ def _row(envelope: dict) -> dict:
     return row
 
 
+def _app_answer(run_id: str, gate: str, option: str) -> list[str]:
+    """``run decide`` as the menu bar app's Approve gives it: actor ``app``, the digest shown, continued."""
+    digest = gates.load(run_id).offers[gate]
+    return [
+        "run", "decide", run_id, gate, option, "--actor", "app", "--expect-digest", digest, "--continue",
+    ]
+
+
 def _dispatched(tail, verb: str) -> list[list[str]]:
     return [argv for argv in tail.calls if verb in argv and "sync" in argv]
 
@@ -152,9 +160,8 @@ def test_a_pass_owned_whole_plans_its_mark_and_twin_at_their_gates_and_answers_n
     assert row["status"] == "info" and f"{INSTRUMENTAL}: crate sync mark --job {job_id} waits" in row["detail"]
     assert ["crate", "sync", "mark", "--job", job_id] in _summary(envelope)["commands"]
 
-    # THE APP'S ANSWER, as its approval window gives it, marks it.
-    exited(drive(["run", "decide", mark["run"], MARK_GATE, "apply", "--actor", "a-person"]))
-    exited(drive(["--run", mark["run"], "sync", "mark", "--job", job_id]))
+    # THE APP'S ANSWER, as its approval window gives it, bound to the digest shown, marks it.
+    exited(drive(_app_answer(mark["run"], MARK_GATE, "apply")))
     assert mark_record.MarkRecord(cfg).taken_ids() == frozenset({"pl-z"})
 
     # The next pass plans the twin alone, never the mark again.
@@ -233,7 +240,7 @@ def test_a_twin_the_rule_rehearses_is_shown_again_and_a_failed_one_warns(machine
     (_mark, twin) = _gates(again)
     assert (twin["rehearsal"]["verdict"], twin["rehearsal"]["reason"]) == (
         sync_owned_step.FAILED, "rekordbox-running")
-    assert "is refused until crate --run" in twin["message"]
+    assert f"crate run decide {TWIN_RUN} {TWIN_GATE} abort lets the run go" in twin["message"]
     assert _row(again)["status"] == "warn"
 
 
