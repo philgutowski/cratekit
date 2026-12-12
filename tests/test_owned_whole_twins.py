@@ -223,3 +223,34 @@ def test_a_rehearsal_by_job_names_the_job_in_the_command_that_makes_it(world, cf
     done = exited(drive(["sync", "twins", "--job", job.job_id, "--rehearse"]))
     (said,) = _warned(done, twins_cli.REHEARSED)
     assert f"crate sync twins --job {job.job_id} to make them" in said
+
+
+def test_the_passs_owned_step_leaves_the_real_twin_waiting_at_its_gate_and_an_answer_makes_it(
+    world, cfg, monkeypatch
+):
+    """R-2667: what ``sync land --pairs`` dispatches plans the twin to its gate, answering nothing."""
+    from cratekit.cli import sync_land, sync_owned_step
+
+    _instrumental(world)
+    job = _job(cfg, "acc-inst", {"t3": "owned", "t1": "owned", "t2": "owned"}, monkeypatch)
+    row = {"playlist": "acc-inst", "name": INSTRUMENTAL, "job": job.job_id, "marked": True, "paired": False}
+    chain = sync_land._report(None, pairs=True)
+    (twin,) = sync_owned_step.plan_owned(chain, [row])
+    assert (twin["state"], twin["gate"]) == (sync_owned_step.WAITING, twins_cli.APPROVE_GATE), twin
+    assert twin["rehearsal"]["verdict"] == sync_owned_step.SKIPPED, "an add only twin was copied"
+    assert world.folder(_year()) == [], "written before an answer"
+    found, unread = sync_owned_step.waiting_runs(sync_owned_step.TWIN, job.job_id)
+    assert [one.run_id for one in found] == [twin["run"]] and unread == []
+    # PLANNED AGAIN IN PLACE, never a second waiting run.
+    (again,) = sync_owned_step.plan_owned(chain, [row])
+    assert again["run"] == twin["run"]
+    # THE APP'S APPROVE: actor app, bound to the digest its window showed, continued.
+    from cratekit.cli import gates
+
+    digest = gates.load(twin["run"]).offers[twins_cli.APPROVE_GATE]
+    exited(drive([
+        "run", "decide", twin["run"], twins_cli.APPROVE_GATE, "approve", "--actor", "app",
+        "--expect-digest", digest, "--continue",
+    ]))
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1", "2"]
+    assert pairs.PairStore(cfg).all().get("acc-inst") is not None

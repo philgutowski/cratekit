@@ -1,0 +1,217 @@
+name = "r2667"
+pass_kind = "full"
+
+[[rows]]
+id = "O1_argv_filter"
+description = "waiting_runs: take any run of the verb, so a person's own run for other jobs is planned over"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''        if state.verb != VERBS[verb] or tuple(state.argv or ()) != wanted:'''
+new = '''        if state.verb != VERBS[verb]:'''
+
+[[rows]]
+id = "O2_verb_filter"
+description = "waiting_runs: drop the verb check, so another verb's run with the same words is read"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "maintainer"
+old = '''        if state.verb != VERBS[verb] or tuple(state.argv or ()) != wanted:'''
+new = '''        if tuple(state.argv or ()) != wanted:'''
+
+[[rows]]
+id = "O3_gate_filter"
+description = "waiting_runs: a run waiting anywhere counts, not only at the verb's gate"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "maintainer"
+old = '''        if waits is not None and waits.gate == GATES[verb]:'''
+new = '''        if waits is not None:'''
+
+[[rows]]
+id = "O4_not_waiting_reused"
+description = "waiting_runs: a finished run counts as waiting, so the pass re-dispatches it"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''        if waits is not None and waits.gate == GATES[verb]:
+            found.append(Waiting(state.run_id, waits.gate, bool(state.decisions)))'''
+new = '''        found.append(Waiting(state.run_id, GATES[verb], bool(state.decisions)))'''
+
+[[rows]]
+id = "O5_unread_dropped"
+description = "waiting_runs: an unreadable record is skipped silently"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''            unread.append(path.stem)
+            continue'''
+new = '''            continue'''
+
+[[rows]]
+id = "O6_done_ignored"
+description = "plan_owned: a row already marked or paired is planned again"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''            if done:
+                continue
+            record, missed'''
+new = '''            record, missed'''
+
+[[rows]]
+id = "O7_mark_never"
+description = "plan_owned: the mark is never dispatched"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''        for verb, done in ((MARK, row.get("marked")), (TWIN, row.get("paired"))):'''
+new = '''        for verb, done in ((TWIN, row.get("paired")),):'''
+
+[[rows]]
+id = "O8_twin_never"
+description = "plan_owned: the twin is never dispatched"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''        for verb, done in ((MARK, row.get("marked")), (TWIN, row.get("paired"))):'''
+new = '''        for verb, done in ((MARK, row.get("marked")),):'''
+
+[[rows]]
+id = "O9_nothing_said"
+description = "plan_owned: the entries are never kept or said"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if planned:
+        _said(chain, planned, unread)'''
+new = '''    pass'''
+
+[[rows]]
+id = "O10_stale_reused"
+description = "_plan: a run holding a moved answer is reused in place, so its stale answer is resumed"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    reuse = next((one for one in found if not one.answered), None)'''
+new = '''    reuse = next((one for one in found), None)'''
+
+[[rows]]
+id = "O11_never_reused"
+description = "_plan: a waiting unanswered run is never reused, so passes stack runs"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    argv = [*(["--run", reuse.run_id] if reuse is not None else []), *argv_of(verb, job_id)]'''
+new = '''    argv = [*argv_of(verb, job_id)]'''
+
+[[rows]]
+id = "O12_twin_unrehearsed"
+description = "_plan: the waiting twin is never rehearsed"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if record["state"] == WAITING and verb == TWIN:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "O13_rehearse_unplanned"
+description = "_plan: a twin not planned is rehearsed anyway"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if record["state"] == WAITING and verb == TWIN:'''
+new = '''    if verb == TWIN:'''
+
+[[rows]]
+id = "O14_stale_unnamed"
+description = "_plan: a run with a moved answer is not named"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if stale:
+        record = _stale(record, stale)'''
+new = '''    pass'''
+
+[[rows]]
+id = "O15_same_as_waiting"
+description = "read: a clean answer reads as waiting"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''                verb, job_id, SAME,'''
+new = '''                verb, job_id, WAITING,'''
+
+[[rows]]
+id = "O16_any_gate_waits"
+description = "read: a gate stop at any gate reads as this verb's gate waiting"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if cause.get("reason") == tail.GATE_STOP and detail.get("gate") == gate:'''
+new = '''    if cause.get("reason") == tail.GATE_STOP:'''
+
+[[rows]]
+id = "O17_refusal_as_waiting"
+description = "read: any refusal reads as the gate waiting"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if cause.get("reason") == tail.GATE_STOP and detail.get("gate") == gate:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "O18_reason_lost"
+description = "read: a refusal's reason is not kept"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''        verb, job_id, UNPLANNED, reason=reason,'''
+new = '''        verb, job_id, UNPLANNED,'''
+
+[[rows]]
+id = "O19_failed_read_as_skipped"
+description = "rehearse: a rehearsal not made reads as skipped"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if said is None:
+        # A FAILED REHEARSAL'''
+new = '''    if said is None:
+        return {**record, "rehearsal": {"verdict": SKIPPED, "reason": reason}}
+    if said is None:
+        # A FAILED REHEARSAL'''
+
+[[rows]]
+id = "O20_rehearsed_not_shown_again"
+description = "rehearse: a twin that rehearsed is not shown again, so its screen lacks the verdict"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    after = read(TWIN, job_id, *_dispatch(chain, ["--run", run, *base]))'''
+new = '''    after = record'''
+
+[[rows]]
+id = "O21_rehearsed_as_skipped"
+description = "rehearse: every verdict reads as skipped"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if said.get("verdict") == SKIPPED:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "O22_failures_info"
+description = "_said: a twin not planned or a failed rehearsal is said as info, not a warning"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    chain.note(NOTE, "warn" if failed or unread else "info", detail)'''
+new = '''    chain.note(NOTE, "warn" if unread else "info", detail)'''
+
+[[rows]]
+id = "L1_done_branch_unplanned"
+description = "sync_land: a pass with nothing to land plans no owned gate"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+old = '''        if pairs:
+            _plan_owned(report)'''
+new = '''        pass'''
+
+[[rows]]
+id = "L2_landing_gate_unplanned"
+description = "sync_land: a pass at its landing gate plans no owned gate"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+old = '''            sync_pair_step.plan_pairs(report)
+            _plan_owned(report)'''
+new = '''            sync_pair_step.plan_pairs(report)'''
+
+[[rows]]
+id = "L3_without_pairs"
+description = "sync_land: the owned gates are planned without --pairs too"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+old = '''            return _pairs_acknowledged(ctx, report)
+        if pairs:
+            _plan_owned(report)'''
+new = '''            return _pairs_acknowledged(ctx, report)
+        _plan_owned(report)'''

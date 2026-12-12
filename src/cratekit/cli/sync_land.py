@@ -29,7 +29,9 @@ and the leftovers log still owe (U1113), so a quiet night takes them. Either the
 no export. A playlist a pass took whose every track was already owned lands
 nothing, so the pass names it, of any pass, until its twin is paired, with
 ``sync mark --job`` and ``sync twins --job``, which make its mark and its twin
-on their own gates (U1116).
+on their own gates (U1116). With ``--pairs``, after the pair step, both are
+dispatched and left waiting at those gates for the menu bar app or a session
+to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`).
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
-from cratekit.cli import gates, registry, sync_pair_step, tail
+from cratekit.cli import gates, registry, sync_owned_step, sync_pair_step, tail
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.cli.tail import (
@@ -560,6 +562,16 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
         f"{len(rows)} playlist(s) had every track already owned, so nothing of them lands "
         f"and each gets its mark and its twin on their own gates: {said}",
     )
+
+
+def _plan_owned(report: _Pass) -> None:
+    """R-2667. Each playlist named owned whole gets its mark and twin planned at their gates, answered by nobody.
+
+    After the pair step, at the pass's end alone, as it is: :mod:`sync_owned_step`.
+    """
+    rows = report.summary.get(OWNED_KEY)
+    if rows:
+        sync_owned_step.plan_owned(report, rows)
 
 
 def _open_intake(cfg: config.Config) -> list[jobs.Job]:
@@ -1549,11 +1561,14 @@ def _sync_land(ctx: Context) -> Envelope:
             # pass stops there as a landing does, never minting it, so the
             # app's Confirm continues it.
             return _pairs_acknowledged(ctx, report)
+        if pairs:
+            _plan_owned(report)
     except _Attend as stop:
         # U1089. THE PAIRS ARE PLANNED BESIDE THE LANDING'S GATE alone, the
         # pass's end; a stop anywhere else is continued, then planned.
         if pairs and _at_landing_gate(stop):
             sync_pair_step.plan_pairs(report)
+            _plan_owned(report)
         return _attended(ctx, report, stop)
     except _Choose as choose:
         return _choose(ctx, report, choose)
