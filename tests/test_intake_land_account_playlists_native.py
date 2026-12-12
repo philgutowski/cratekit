@@ -277,10 +277,14 @@ def test_a_name_inbox_came_to_hold_after_the_plan_is_refused_and_nothing_is_writ
     chosen = account_playlists.named
     monkeypatch.setattr(
         account_playlists, "named", lambda claimed, held, batch: chosen(claimed, (), batch=batch))
+    # THE REHEARSAL REFUSES IT FIRST (U1119: the new playlist pushes that one
+    # down, a change), and the live apply then has no equal rehearsal.
+    rehearsed, said = drive([*_land(), "--rehearse", "--if-required"])
+    assert said["cause"]["reason"] == "decision-stale", said
     code, acted, _ = land._two_acts(_land())
     assert code != int(ExitCode.OK), acted
-    assert acted["cause"]["reason"] == "decision-stale", acted
-    assert "nothing was written" in acted["cause"]["message"]
+    assert acted["cause"]["reason"] == "rehearsal-required", acted
+    assert "nothing was moved or written" in acted["cause"]["message"]
     # Refused before the first move, so the landing can simply be run again.
     assert (Path(cfg.paths.download_staging) / "One.flac").is_file()
     assert land._query(cfg, "SELECT ID FROM djmdContent WHERE Title = 'One'") == []

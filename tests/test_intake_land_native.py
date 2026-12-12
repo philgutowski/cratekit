@@ -279,7 +279,13 @@ def _land_first(cfg: config.Config, silence: Path, name: str = "Zero.flac") -> N
 
 
 def _two_acts(verb: list[str], gate: str = GATE) -> tuple[int, dict, dict]:
-    """R34's two acts against the explicit gate, then the acting drive."""
+    """R34's two acts against the explicit gate, then the acting drive.
+
+    The landing is rehearsed first when the rule requires it, as a pass does:
+    a landing into an INBOX holding a row it pushes down is a change (U1119).
+    """
+    if gate == GATE and verb[:2] == ["intake", "land"] and "--rehearse" not in verb:
+        drive([*verb, "--rehearse", "--if-required"])
     refused, run_id = _answered(verb, gate)
     detail = refused["cause"]["detail"]
     assert detail["gate"] == gate and detail["explicit"] is True

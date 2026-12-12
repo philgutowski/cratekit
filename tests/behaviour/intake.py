@@ -33,6 +33,10 @@ ASKED = int(ExitCode.DECISION_REQUIRED)
 
 def _two_acts(stage, verb: list[str], gate: str = GATE):
     """The gate as the envelope, its answer, and the acting drive. Answers (refused, acted)."""
+    if verb[:2] == ["intake", "land"]:
+        # REHEARSED WHEN THE RULE REQUIRES, as a pass does: a landing that pushes a
+        # playlist already in INBOX down is a change (U1119).
+        assert stage.json(*verb, "--rehearse", "--if-required").code == OK
     refused = stage.json(*verb)
     assert refused.code == ASKED, refused.stdout
     run_id = refused.envelope["run_id"]

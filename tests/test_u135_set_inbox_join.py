@@ -11,7 +11,7 @@ import pytest
 from cratekit.core import config, rb_writer, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import batch_name, native
+from cratekit.intake import batch_name, native, native_plan
 from tests import cutover_fixtures
 from tests import test_intake_land_native as land_native
 from tests import test_set_inspiration_playlist as inspiration
@@ -203,6 +203,11 @@ def test_a_dated_batch_from_before_the_unit_is_named_as_a_leftover_and_not_joine
         leftovers = native.leftover_set_inbox(cfg, handle, job_id, root_id, NAME, keep_id="")
     assert BATCH in leftovers
     _stage(cfg, silence, "Two")
+    # THE JOIN IS READ HERE, NOT THE ORDER (U1119): put in order, the second
+    # part pushes the leftover down, a change the rehearsal rule rehearses, and
+    # a set's second part rehearses into R-1870's refusal (the U1119 residual).
+    monkeypatch.setattr(native, "put_inbox_in_order", lambda *_args: ())
+    monkeypatch.setattr(native_plan, "inbox_moves", lambda *_args: ())
     shown = _shown([*SECOND, "--set", job_id, *WORDS])
     assert BATCH in shown["inbox leftovers"]
     assert shown["inbox"] == "made"

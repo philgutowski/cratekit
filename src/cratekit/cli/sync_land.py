@@ -31,7 +31,11 @@ nothing, so the pass names it, of any pass, until its twin is paired, with
 ``sync mark --job`` and ``sync twins --job``, which make its mark and its twin
 on their own gates (U1116). With ``--pairs``, after the pair step, both are
 dispatched and left waiting at those gates for the menu bar app or a session
-to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`).
+to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`). With ``--pairs``, a
+pass that ends with no landing waiting at its gate, after its landing has
+landed or with nothing to land, also leaves ``inbox rotate`` waiting at its
+own gate, rehearsed, so INBOX keeps moving batches to Old at 30 days and
+reads newest first (U1119); one whose landing waits or failed dispatches none.
 """
 
 from __future__ import annotations
@@ -1566,6 +1570,9 @@ def _sync_land(ctx: Context) -> Envelope:
             return _pairs_acknowledged(ctx, report)
         if pairs:
             _plan_owned(report)
+            # U1119. NO LANDING WAITS, so the rotation is planned on INBOX as
+            # it stands, and nothing answered later moves it under the plan.
+            sync_owned_step.plan_rotate(report)
     except _Attend as stop:
         # U1089. THE PAIRS ARE PLANNED BESIDE THE LANDING'S GATE alone, the
         # pass's end; a stop anywhere else is continued, then planned.

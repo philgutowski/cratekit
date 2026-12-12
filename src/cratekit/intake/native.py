@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any, Iterable, Mapping, Sequence
 from cratekit.adopt import placements as adopt_placements
 from cratekit.core import config, convergence, rb_writer, session, tree_registry
 from cratekit.core.cause import CratekitError, Remedy, refuse
-from cratekit.intake import drift, ingest, label_filing, set_playlist
+from cratekit.intake import drift, inbox_order, ingest, label_filing, set_playlist
 from cratekit.write import metadata_cli, row_baseline, row_link, trees
 
 if TYPE_CHECKING:
@@ -451,6 +451,15 @@ class NativePlan:
     #: Each part of the filing after the landing that could not be read before
     #: it runs, in words, each a change to the rehearsal rule (U1096).
     filing_unread: tuple[str, ...] = ()
+    #: The display of the folder a stale batch moves into, pinned last in INBOX's
+    #: order (U1119); None when no ``[intake_old]`` is declared, so no folder is.
+    old_display: str | None = None
+    #: Each live INBOX row already there that putting INBOX newest first may
+    #: move, ``(playlist id, place now)``, read with the plan (U1119). Classified
+    #: changes, never digested: a rotation answered first changes it, and the
+    #: landing it was approved for is still the same landing; the apply plans
+    #: again, so its handle is marked from what INBOX holds then.
+    inbox_moves: tuple[tuple[str, int], ...] = ()
 
     def to_add(self) -> tuple[RowPlan, ...]:
         return tuple(row for row in self.rows if row.action == ADD)
@@ -890,6 +899,9 @@ def apply_rows(
                         db, analyze, [content_id for _row, content_id in added_ids]
                     )
                 )
+            # INBOX NEWEST FIRST (U1119), once every INBOX playlist this landing
+            # makes or finds is there, in this transaction, confined to positions.
+            put_inbox_in_order(db, plan, anchor)
             # THE HEARTS (U120): into All Favorites and each one's month, a row
             # present as much as one added, and the owned hearts (U146).
             if plan.favorites is not None and (plan.favorites.items or plan.favorites.owned):
@@ -1361,6 +1373,27 @@ def batch_playlist_named(db: Any, plan: NativePlan, parent_id: str) -> Any | Non
         if str(getattr(row, "ParentID", "") or "") == str(parent_id):
             return row
     return None
+
+
+def inbox_children(db: Any, root_id: str, old_display: str | None) -> list[tuple[Any, Any]]:
+    """Every live child of INBOX, each with the order's reading of it, ``(row, child)``."""
+    rows = [row for row in list(db.get_playlist(ParentID=str(root_id))) if not rb_writer.node_removed(row)]
+    return [(row, inbox_order.child(row, first=ANALYZE, last=old_display)) for row in rows]
+
+
+def put_inbox_in_order(db: Any, plan: NativePlan, anchor: Any) -> tuple[str, ...]:
+    """Renumber INBOX's live children newest first, Analyze first and Old last (U1119).
+
+    Answers the rows it wrote a position on. The writer proves the change is
+    positions alone from SQL before it returns. A row already there that moves
+    is a change to the rehearsal rule, which the plan names in ``inbox_moves``,
+    so a landing that moves one is rehearsed and its handle is not marked
+    adds only; one the plan did not name is refused by the mark.
+    """
+    found = inbox_children(db, str(anchor.ID), plan.old_display)
+    order = inbox_order.target([one for _row, one in found])
+    by_id = {str(row.ID): row for row, _one in found}
+    return tuple(rb_writer.reorder_children(db, anchor, [by_id[key] for key in order]))
 
 
 def _analyze_row(db: Any, plan: NativePlan, anchor: Any) -> Any:

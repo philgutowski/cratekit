@@ -528,7 +528,12 @@ by the membership the write made, until the account's month holds it (U236).
 there older than `reports.intake_expired_days`. A batch is a playlist a landing
 record names, or one ending `_inboxed`, or a default dated name with a batch
 folder; others are listed and left. Tracks are never removed. Native intake
-trees only.
+trees only. It also leaves INBOX and Old **newest first** (U1119): in INBOX,
+Analyze first, every other playlist newest first by when it was created (a
+tie to the higher ID), Old last, a folder of the person's own keeping its
+place; Old newest first with no pins. Every write is rehearsed on a copy
+first. A sync pass with `--pairs` that ends with no landing waiting leaves it
+at its gate, and a landing puts INBOX in the same order in its own commit.
 
 ### Organize
 `crate organize`: a composer with two areas, rekordbox and the account, each one

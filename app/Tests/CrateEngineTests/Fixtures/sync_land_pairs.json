@@ -29,6 +29,13 @@
         "remedy": null,
         "status": "info",
         "title": "pair"
+      },
+      {
+        "detail": "crate inbox rotate --if-writes had nothing to plan, so no gate waits",
+        "key": "sync.land.rotate",
+        "remedy": null,
+        "status": "info",
+        "title": "rotate"
       }
     ],
     "summary": {
@@ -51,6 +58,12 @@
           "pair",
           "--rehearse",
           "--if-required"
+        ],
+        [
+          "crate",
+          "inbox",
+          "rotate",
+          "--if-writes"
         ]
       ],
       "download_refused": [],
@@ -86,6 +99,17 @@
       },
       "pass_run": "id-fixture-1",
       "replaced": [],
+      "rotate": {
+        "gate": null,
+        "job": "",
+        "message": "crate inbox rotate --if-writes had nothing to plan, so no gate waits",
+        "reason": null,
+        "rehearsal": null,
+        "run": null,
+        "stale_runs": [],
+        "state": "same",
+        "verb": "rotate"
+      },
       "steps": [
         "preflight",
         "sync",
