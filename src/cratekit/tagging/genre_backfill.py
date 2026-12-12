@@ -20,7 +20,7 @@ genre by hand. Every one of these must hold:
   ``hand``, and a row with no baseline cannot be judged, so neither is offered;
 - its file carries that one word, since rekordbox writes the row alone;
 - a Cratekit write of its genre is on record: a genre write the tag write log
-  (:mod:`cratekit.core.tag_write_log`, U1103) attributes to a verb, the file's
+  (:func:`cratekit.cli.tag_writes.logged_field_writes`, U1103) attributes to a verb, the file's
   genre hand mark (``tag set``, ``tag suggest --set``, the phone;
   :mod:`cratekit.write.hand_marks`), or an accepted ``tag retag`` answer for the
   file naming it;
@@ -55,8 +55,9 @@ from typing import Any
 from cratekit.adopt import genre_moves
 from cratekit.adopt import scan as adopt_scan
 from cratekit.adopt.plan import Placements
+from cratekit.cli import tag_writes
 from cratekit.cli.output import digest_of
-from cratekit.core import config, review, routing, session, tag_write_log, taxonomy
+from cratekit.core import config, review, routing, session, taxonomy
 from cratekit.core.cause import refuse
 from cratekit.tagging import retag, rows
 from cratekit.write import hand_marks, row_baseline, row_defaults, trees
@@ -177,15 +178,9 @@ class Records:
 
 def read_records(cfg: config.Config) -> Records:
     """The tag write log, the ``tag rows`` session records and the retag answers."""
-    written: set[str] = set()
-    copied_paths: set[str] = set()
-    for row in tag_write_log.read().rows:
-        if row.action != tag_write_log.WRITE or row.no_op or "genre" not in row.fields:
-            continue
-        if row.verb == COPY_VERB:
-            copied_paths.add(row.path)
-        elif row.verb != tag_write_log.UNATTRIBUTED:
-            written.add(row.path)
+    logged = tag_writes.logged_field_writes("genre")
+    copied_paths = {path for path, verbs in logged.items() if COPY_VERB in verbs}
+    written = {path for path, verbs in logged.items() if verbs - {COPY_VERB}}
     parsed, unread = session.scan_log(cfg)
     copied_ids = {
         str(entry.get("content_id"))

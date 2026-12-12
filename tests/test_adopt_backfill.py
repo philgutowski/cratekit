@@ -307,7 +307,7 @@ def test_a_tag_set_session_record_is_no_copy(owed, monkeypatch):
 
 def _log_rows(monkeypatch, *found) -> None:
     rows_read = tag_write_log.Reading(rows=tuple(found), unreadable=0)
-    monkeypatch.setattr(backfill.tag_write_log, "read", lambda **_kw: rows_read)
+    monkeypatch.setattr(tag_write_log, "read", lambda **_kw: rows_read)
 
 
 def _row(cfg, content_id: str, *, verb="tag retag", action="write", fields=("genre",), no_op=False):

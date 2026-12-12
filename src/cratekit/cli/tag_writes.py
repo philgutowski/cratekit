@@ -29,6 +29,24 @@ SINCE_NO_BACKUP = "no backup recorded"
 SINCE_UNREADABLE = "backup record unreadable"
 
 
+def logged_field_writes(field: str) -> dict[str, frozenset[str]]:
+    """Each file the tag write log shows a verb's write of ``field`` changed, by
+    absolute path, and the verbs that made those writes (U1117).
+
+    Only a write that changed the file counts, never a no op, a clear or a strip,
+    and never one no dispatched verb made. Read here, where the log's report
+    reads it, so a feature package asks the log without a core name of its own.
+    """
+    found: dict[str, set[str]] = {}
+    for row in tag_write_log.read().rows:
+        if row.action != tag_write_log.WRITE or row.no_op or field not in row.fields:
+            continue
+        if row.verb == tag_write_log.UNATTRIBUTED:
+            continue
+        found.setdefault(row.path, set()).add(row.verb)
+    return {path: frozenset(verbs) for path, verbs in found.items()}
+
+
 def build(parser, entry: registry.Entry) -> None:
     parser.add_argument(
         "--since",
@@ -182,4 +200,4 @@ def report_tag_writes(ctx) -> Envelope:
     return ctx.envelope(data=data, outcome=Outcome.OK if reading.rows else Outcome.NO_OP)
 
 
-__all__ = ["FILES_LISTED", "build", "report_tag_writes"]
+__all__ = ["FILES_LISTED", "build", "logged_field_writes", "report_tag_writes"]

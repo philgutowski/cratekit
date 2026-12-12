@@ -180,21 +180,22 @@ new = '''    if os.path.abspath(path) in records.copied_paths:'''
 
 [[rows]]
 id = "M20_bf_log_copy_verb"
-description = "read_records: a tag rows write in the log counts as evidence, not a copy"
+description = "read_records: a tag rows write in the log is no copy"
 file = "src/cratekit/tagging/genre_backfill.py"
 surface = "user"
 tests = ["tests/test_adopt_backfill.py"]
-old = '''        if row.verb == COPY_VERB:'''
-new = '''        if False:'''
+old = '''    copied_paths = {path for path, verbs in logged.items() if COPY_VERB in verbs}'''
+new = '''    copied_paths = set()'''
 
 [[rows]]
 id = "M21_bf_unattributed"
-description = "read_records: a write no verb made counts as evidence"
-file = "src/cratekit/tagging/genre_backfill.py"
+description = "logged_field_writes: a write no verb made counts as evidence"
+file = "src/cratekit/cli/tag_writes.py"
 surface = "user"
-tests = ["tests/test_adopt_backfill.py"]
-old = '''        elif row.verb != tag_write_log.UNATTRIBUTED:'''
-new = '''        else:'''
+tests = ["tests/test_adopt_backfill.py", "tests/test_tag_write_log.py"]
+old = '''        if row.verb == tag_write_log.UNATTRIBUTED:
+            continue'''
+new = '''        pass'''
 
 [[rows]]
 id = "M22_bf_copies_unread"
