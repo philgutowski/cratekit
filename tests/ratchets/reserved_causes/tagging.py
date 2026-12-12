@@ -198,6 +198,7 @@ KEBAB_LITERALS = {
     'tagging/genre_backfill.py': [
         'adopt-backfill',
         'already-recorded',
+        'copied-from-a-hand-change',
         'decision-stale',
         'file-differs',
         'hand-mark',
@@ -206,6 +207,7 @@ KEBAB_LITERALS = {
         'no-baseline',
         'no-write-on-record',
         'retag-answer',
+        'tag-write-log',
     ],
     'tagging/genre_backfill_cli.py': [
         'adopt-backfill-left',

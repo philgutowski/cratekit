@@ -11,14 +11,15 @@ rehearsal. The library is ``tests/test_adopt_move.py``'s, seeded as
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from cratekit.adopt import collection, genre_moves
-from cratekit.core import active_taxonomy, rb_writer, review, session, tags
+from cratekit.core import active_taxonomy, rb_writer, review, session, tag_write_log, tags
 from cratekit.core.exit_codes import ExitCode
 from cratekit.tagging import genre_backfill as backfill
-from cratekit.tagging import genre_backfill_cli, retag
+from cratekit.tagging import genre_backfill_cli, retag, rows, rows_cli
 from cratekit.write import row_baseline
 from tests.cli_drive import drive
 from tests.test_tag_rows import acts
@@ -213,3 +214,76 @@ def test_a_tree_that_could_not_be_read_offers_nothing_and_says_so(owed, monkeypa
     assert (plan.tree_read, plan.items) == (False, ())
     notes = genre_backfill_cli._notes(plan)
     assert [note["code"] for note in notes] == [genre_backfill_cli.TREE_UNREAD]
+
+
+def _logged_genre(cfg, content_id: str, verb: str) -> None:
+    """A genre write on the file as ``verb`` makes it, into the tag write log: a
+    change, so the file is first given another word outside any verb."""
+    assert tags.write_tags(_file(cfg, content_id), {"genre": "Tech House"})
+    with tag_write_log.verb(verb):
+        assert tags.write_tags(_file(cfg, content_id), {"genre": NEW_GENRE})
+
+
+def test_a_genre_write_the_log_names_a_verb_for_is_evidence(owed):
+    _logged_genre(owed, UNMARKED, "tag.retag")
+    (item,) = [one for one in _plan(owed).items if one.content_id == UNMARKED]
+    assert (item.action, item.evidence) == (backfill.OFFER, backfill.BY_TAG_WRITE)
+
+
+def test_a_write_nobody_attributes_is_no_evidence(owed):
+    assert tags.write_tags(_file(owed, UNMARKED), {"genre": "Tech House"})
+    assert tags.write_tags(_file(owed, UNMARKED), {"genre": NEW_GENRE})
+    (item,) = [one for one in _plan(owed).items if one.content_id == UNMARKED]
+    assert item.reason == backfill.NO_WRITE_RECORD
+
+
+def test_a_hand_change_tag_rows_copied_to_the_file_is_never_offered(owed):
+    """``tag rows`` copies a row changed by hand in rekordbox to its file with the
+    hand mark (U1026): the mark is a person's, not Cratekit's, whichever record shows it."""
+    _logged_genre(owed, MARKED, "tag.rows")
+    (item,) = [one for one in _plan(owed).items if one.content_id == MARKED]
+    assert (item.action, item.reason) == (backfill.LEAVE, backfill.COPIED_BY_HAND)
+
+
+def test_a_copy_a_tag_rows_session_records_is_never_offered(owed, monkeypatch):
+    copied = SimpleNamespace(
+        workflow=rows.WORKFLOW, detail={rows.RECORD_KEY: [{"content_id": MARKED}]}
+    )
+    monkeypatch.setattr(backfill.session, "scan_log", lambda _cfg: ((copied,), ()))
+    (item,) = [one for one in _plan(owed).items if one.content_id == MARKED]
+    assert (item.action, item.reason) == (backfill.LEAVE, backfill.COPIED_BY_HAND)
+
+
+def test_a_session_record_that_cannot_be_read_suspends_the_hand_mark(owed, monkeypatch):
+    monkeypatch.setattr(backfill.session, "scan_log", lambda _cfg: ((), (Path("torn.json"),)))
+    offered = {item.content_id for item in _plan(owed).offers}
+    assert offered == {ANSWERED}
+
+
+def test_an_entry_already_recorded_is_listed_and_not_offered_again(owed):
+    genre_moves.record(owed, {MARKED: frozenset({FALLBACK})}, into={MARKED: NEW_BUCKET})
+    (item,) = [one for one in _plan(owed).items if one.content_id == MARKED]
+    assert (item.action, item.reason) == (backfill.LEAVE, backfill.ALREADY_RECORDED)
+
+
+def test_a_retag_answer_of_another_genre_is_no_evidence(owed):
+    with review.open_store(owed) as store:
+        for item in review.iter_items(store, include_resolved=True):
+            review.clear(store, item.item_id, actor="test")
+    _answer_retag(owed, ANSWERED, "tech_house")
+    (item,) = [one for one in _plan(owed).items if one.content_id == ANSWERED]
+    assert item.reason == backfill.NO_WRITE_RECORD
+
+
+def test_the_reviewers_drive_a_hand_change_copied_by_tag_rows_stays_unoffered(owed):
+    """Review round one's BLOCKING drive: the hand changed row, its mark cleared,
+    copied to its file by ``tag rows``' own apply path, which writes the mark."""
+    assert tags.write_tags(_file(owed, BY_HAND), {"genrehand": ""})
+    declared = active_taxonomy.load(owed)
+    copied = rows_cli.read_plan(owed, declared, [])
+    assert [item.content_id for item in copied.copies] == [BY_HAND]
+    rows_cli.apply_plan(owed, copied)
+    collection.reset_cache()
+    assert tags.read_tag(_file(owed, BY_HAND), "genre") == NEW_GENRE
+    (item,) = [one for one in _plan(owed).items if one.content_id == BY_HAND]
+    assert (item.action, item.reason) == (backfill.LEAVE, backfill.COPIED_BY_HAND)

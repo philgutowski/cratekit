@@ -19,9 +19,17 @@ genre by hand. Every one of these must hold:
   Cratekit last left or saw it: a change made by hand in rekordbox reads
   ``hand``, and a row with no baseline cannot be judged, so neither is offered;
 - its file carries that one word, since rekordbox writes the row alone;
-- a Cratekit write of that genre is on record: the file's genre hand mark
-  (``tag set``, ``tag suggest --set``, the phone; :mod:`cratekit.write.hand_marks`)
-  or an accepted ``tag retag`` answer for the file naming it.
+- a Cratekit write of its genre is on record: a genre write the tag write log
+  (:mod:`cratekit.core.tag_write_log`, U1103) attributes to a verb, the file's
+  genre hand mark (``tag set``, ``tag suggest --set``, the phone;
+  :mod:`cratekit.write.hand_marks`), or an accepted ``tag retag`` answer for the
+  file naming it;
+- and NO COPY OF A HAND CHANGE is on record: ``tag rows`` copies a row a person
+  changed by hand in rekordbox to its file WITH THE HAND MARK (U1026), so its
+  sessions' records of the rows it copied, and its genre writes in the log,
+  each leave the row ``copied-from-a-hand-change``. A session log with a record
+  that cannot be read could hide such a copy, so a hand mark alone is then no
+  evidence.
 
 Every row the tree holds in the folder with a genre naming another is listed,
 offered or left with its reason, so nothing is counted and not shown.
@@ -37,6 +45,7 @@ Layer: modules. It opens no database of its own and names no verb.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -47,7 +56,7 @@ from cratekit.adopt import genre_moves
 from cratekit.adopt import scan as adopt_scan
 from cratekit.adopt.plan import Placements
 from cratekit.cli.output import digest_of
-from cratekit.core import config, review, routing, session, taxonomy
+from cratekit.core import config, review, routing, session, tag_write_log, taxonomy
 from cratekit.core.cause import refuse
 from cratekit.tagging import retag, rows
 from cratekit.write import hand_marks, row_baseline, row_defaults, trees
@@ -66,11 +75,18 @@ CHANGED_BY_HAND = rows.CHANGED_BY_HAND
 NO_BASELINE = "no-baseline"
 FILE_DIFFERS = "file-differs"
 NO_WRITE_RECORD = "no-write-on-record"
+COPIED_BY_HAND = "copied-from-a-hand-change"
 ALREADY_RECORDED = "already-recorded"
 
-#: The evidence an offered row carries: the file's hand mark, or a retag answer.
+#: The evidence an offered row carries: a logged genre write, the file's hand
+#: mark, or a retag answer.
+BY_TAG_WRITE = "tag-write-log"
 BY_HAND_MARK = "hand-mark"
 BY_RETAG_ANSWER = "retag-answer"
+
+#: The verb, as the tag write log names it, whose genre write on a file is a copy
+#: of a person's hand change in rekordbox (U1026), never evidence of Cratekit's.
+COPY_VERB = "tag rows"
 
 #: The outcomes, in the order a summary lists them, zero filled. The last two
 #: are counted and not listed: rows the folder holds that still need a genre,
@@ -78,8 +94,8 @@ BY_RETAG_ANSWER = "retag-answer"
 NEEDS_GENRE = "needs-genre"
 ITS_OWN_FOLDER = "its-own-folder"
 OUTCOMES: tuple[str, ...] = (
-    OFFER, CHANGED_BY_HAND, NO_BASELINE, FILE_DIFFERS, NO_WRITE_RECORD, ALREADY_RECORDED,
-    NEEDS_GENRE, ITS_OWN_FOLDER,
+    OFFER, CHANGED_BY_HAND, COPIED_BY_HAND, NO_BASELINE, FILE_DIFFERS, NO_WRITE_RECORD,
+    ALREADY_RECORDED, NEEDS_GENRE, ITS_OWN_FOLDER,
 )
 
 
@@ -140,6 +156,49 @@ class Backfill:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class Records:
+    """What is on record about who wrote each file's genre, read once a plan."""
+
+    #: Files a verb's genre write changed, by absolute path, the copies aside.
+    written: frozenset[str] = frozenset()
+    #: Files ``tag rows`` wrote a genre on, by absolute path: copies of hand changes.
+    copied_paths: frozenset[str] = frozenset()
+    #: Rows a ``tag rows`` session record names as copied to their file.
+    copied_ids: frozenset[str] = frozenset()
+    #: True when a session record could not be read, so a copy may be unseen.
+    copies_unread: bool = False
+    answers: Mapping[str, review.Item] = MappingProxyType({})
+
+
+def read_records(cfg: config.Config) -> Records:
+    """The tag write log, the ``tag rows`` session records and the retag answers."""
+    written: set[str] = set()
+    copied_paths: set[str] = set()
+    for row in tag_write_log.read().rows:
+        if row.action != tag_write_log.WRITE or row.no_op or "genre" not in row.fields:
+            continue
+        if row.verb == COPY_VERB:
+            copied_paths.add(row.path)
+        elif row.verb != tag_write_log.UNATTRIBUTED:
+            written.add(row.path)
+    parsed, unread = session.scan_log(cfg)
+    copied_ids = {
+        str(entry.get("content_id"))
+        for record in parsed
+        if record.workflow == rows.WORKFLOW
+        for entry in record.detail.get(rows.RECORD_KEY) or ()
+        if isinstance(entry, Mapping)
+    }
+    return Records(
+        written=frozenset(written),
+        copied_paths=frozenset(copied_paths),
+        copied_ids=frozenset(copied_ids),
+        copies_unread=bool(unread),
+        answers=MappingProxyType(dict(_retag_answers(cfg))),
+    )
+
+
 def _retag_answers(cfg: config.Config) -> Mapping[str, review.Item]:
     """Every ``tag retag`` item ever offered, by item identifier, read once. NO QUEUE
     IS NO ANSWER: a store that does not exist is not made by a plan."""
@@ -156,13 +215,15 @@ def _retag_answered(answers: Mapping[str, review.Item], path: str, genre: str) -
     return found is not None and retag.accepted_genre(found) == genre
 
 
-def _evidence(path: Path, genre: str, answers: Mapping[str, review.Item]) -> str:
+def _evidence(path: Path, genre: str, records: Records) -> str:
     """What shows Cratekit wrote this genre, or empty. AN UNREADABLE MARK IS NO
     EVIDENCE here, the reverse of every automatic writer's reading, since this
     reading offers a removal."""
-    if hand_marks.read_mark(path, "genre"):
+    if os.path.abspath(path) in records.written:
+        return BY_TAG_WRITE
+    if not records.copies_unread and hand_marks.read_mark(path, "genre"):
         return BY_HAND_MARK
-    if _retag_answered(answers, str(path), genre):
+    if _retag_answered(records.answers, str(path), genre):
         return BY_RETAG_ANSWER
     return ""
 
@@ -194,7 +255,7 @@ def plan_backfill(
         return Backfill(bucket, (), MappingProxyType(counts))
     baseline = row_baseline.read(cfg, db)
     moved = genre_moves.read(cfg)
-    answers = _retag_answers(cfg)
+    records = read_records(cfg)
     items: list[Item] = []
     for track in rows.scanned(cfg, mapped, declared, probe):
         genre = track.genre.strip()
@@ -205,7 +266,7 @@ def plan_backfill(
         if into == bucket:
             counts[ITS_OWN_FOLDER] += 1
             continue
-        reason, evidence = _judged(track, genre, baseline, moved, answers, bucket)
+        reason, evidence = _judged(track, genre, baseline, moved, records, bucket)
         counts[reason or OFFER] += 1
         items.append(
             Item(
@@ -222,7 +283,7 @@ def _judged(
     genre: str,
     baseline: row_baseline.Baseline,
     moved: Mapping[str, frozenset[str]],
-    answers: Mapping[str, review.Item],
+    records: Records,
     bucket: str,
 ) -> tuple[str, str]:
     """Why a row is left, or empty and the evidence it is offered on."""
@@ -239,7 +300,10 @@ def _judged(
     word, outcome = rows._file_word(path)
     if outcome or word != genre or rows._file_words(path):
         return FILE_DIFFERS, ""
-    evidence = _evidence(path, genre, answers)
+    # A PERSON'S HAND CHANGE COPIED TO THE FILE IS STILL A PERSON'S (U1026).
+    if track.content_id in records.copied_ids or os.path.abspath(path) in records.copied_paths:
+        return COPIED_BY_HAND, ""
+    evidence = _evidence(path, genre, records)
     return ("", evidence) if evidence else (NO_WRITE_RECORD, "")
 
 
@@ -315,7 +379,8 @@ def payload(plan: Backfill) -> dict[str, Any]:
 
 
 __all__ = [
-    "ALREADY_RECORDED", "BY_HAND_MARK", "BY_RETAG_ANSWER", "CHANGED_BY_HAND", "FILE_DIFFERS",
+    "ALREADY_RECORDED", "BY_HAND_MARK", "BY_RETAG_ANSWER", "BY_TAG_WRITE", "CHANGED_BY_HAND",
+    "COPIED_BY_HAND", "COPY_VERB", "FILE_DIFFERS", "Records", "read_records",
     "ITS_OWN_FOLDER", "LEAVE", "NEEDS_GENRE", "NO_BASELINE", "NO_WRITE_RECORD", "OFFER",
     "OUTCOMES", "WORKFLOW", "Backfill", "Item", "assert_plan_unchanged", "entries",
     "payload", "plan_backfill", "unrecorded", "write",

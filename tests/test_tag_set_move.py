@@ -889,3 +889,28 @@ def _by_hand_in(cfg, bucket: str, sub: str, content_id: str) -> None:
     finally:
         rb_writer.close_db(handle)
     collection.reset_cache()
+
+
+def test_a_record_that_moves_nothing_writes_no_state_file(fallback):
+    genre_moves.record(fallback, {"blank": frozenset()}, into={"blank": NEW_BUCKET})
+    assert not genre_moves.path_of(fallback).exists()
+
+
+def test_a_row_given_back_the_genre_of_the_folder_it_waits_to_leave_spends_its_entry(fallback):
+    genre_moves.record(fallback, {"blank": frozenset({FALLBACK})}, into={"blank": NEW_BUCKET})
+    genre_moves.record(fallback, {"blank": frozenset()}, into={"blank": FALLBACK})
+    assert dict(genre_moves.read(fallback)) == {}
+
+
+def test_suggest_digests_the_folder_a_row_leaves_and_a_held_out_row_leaves_none(fallback):
+    declared = active_taxonomy.load(fallback)
+    planned = suggest_cli.read_plan(
+        fallback, declared, band=suggest.HIGH, leave=[], chosen={"blank": NEW_GENRE},
+        catalogue=False, progress=None,
+    )
+    (write,) = planned.writes
+    assert write.digested()["leaves"] == FALLBACK
+    unasked = replace(planned, items=tuple(replace(one, leaves="") for one in planned.items))
+    assert unasked.digest != planned.digest
+    (held,) = [one for one in suggest.narrowed(planned, {}).items if one.content_id == "blank"]
+    assert (held.leaves, held.into) == ("", "")

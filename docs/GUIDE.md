@@ -3564,9 +3564,12 @@ adopt backfill` lists every row Electronica / Other holds whose genre names
 another folder, and offers one only when Cratekit wrote that genre: the row
 still says what Cratekit last left (a change made by hand in rekordbox reads
 `changed-by-hand`, and a row with no baseline `no-baseline`), its file carries
-the same one word (`file-differs` otherwise), and the file's genre hand mark
-(`tag set`, a `tag suggest --set` pick, the phone) or an accepted `tag retag`
-answer of that genre is on record (`no-write-on-record` otherwise). Rows that
+the same one word (`file-differs` otherwise), a genre write by a verb in the
+tag write log, the file's genre hand mark (`tag set`, a `tag suggest --set`
+pick, the phone) or an accepted `tag retag` answer of that genre is on record
+(`no-write-on-record` otherwise), and no `tag rows` copy of a hand change is:
+a change made by hand in rekordbox that `tag rows` copied to its file, with the
+hand mark, reads `copied-from-a-hand-change` and is never offered. Rows that
 still need a genre, and rows whose genre is Electronica / Other's own, are
 counted and not listed. The gate, `adopt.backfill.approve`, records the
 offered rows as leaving the folder for `crate adopt move` and writes nothing
