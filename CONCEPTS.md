@@ -534,6 +534,8 @@ tie to the higher ID), Old last, a folder of the person's own keeping its
 place; Old newest first with no pins. Every write is rehearsed on a copy
 first. A sync pass with `--pairs` that ends with no landing waiting leaves it
 at its gate, and a landing puts INBOX in the same order in its own commit.
+A landing whose every row went to its own home (a placed heart, a filed label
+year) or an account playlist makes no batch (U1121), so it has nothing to rotate.
 
 ### Organize
 `crate organize`: a composer with two areas, rekordbox and the account, each one
@@ -596,8 +598,11 @@ under `hearted`. Inbound; `crate sync favorites` is outbound.
 A downloaded heart a native landing given `--pass` places in the same commit:
 into All Favorites and its **month playlist** under the Favorites folder (the
 UTC month hearted, `2026-10`; `Undated` with no date), coloured Pink if
-uncoloured. Add only, never moved between months. With no single live All
-Favorites the placement is skipped with a warning; bridge landings place nothing.
+uncoloured. Add only, never moved between months. A placed heart is kept out
+of the landing's INBOX batch (U1121), so it shows only in All Favorites and its
+month; it still joins Analyze. With no single live All Favorites the placement
+is skipped with a warning and the heart stays in the batch; bridge landings
+place nothing.
 `crate favorites backfill` places, gated, every reported heart the library holds
 that has no dated playlist yet, skipping hearts the person took back, and
 colours uncoloured All Favorites members. `crate favorites add` places, gated, rows
@@ -1248,8 +1253,9 @@ sync as `label-folder`. `crate label mark` records landed years as taken;
 ### Appended tree
 A tree the database writer adds to and never rebuilds: the Record Labels tree.
 A native landing files a label batch into `<Label> <year>` under it, making
-missing nodes last among siblings; nothing is renamed, moved or removed. A file
-with no year is named and filed nowhere.
+missing nodes last among siblings; nothing is renamed, moved or removed. A filed
+row is kept out of the landing's INBOX batch (U1121) and still joins Analyze. A
+file with no year is named, filed nowhere, and lands in the batch.
 
 *Avoid:* a cutover, or the account's label folder.
 

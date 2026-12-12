@@ -1723,7 +1723,15 @@ playlist under INBOX and every row in `INBOX / Analyze`, and asks the explicit
 gate `intake.land.native`, answered only by `crate run decide`. Nothing about
 the audio is written: no tempo, grid, key or waveform. Files go straight to
 `Music/<processed folder>/<year>/<MM_DD_YY subject>` (`Processed_Tracks` by
-default), so no shelve follows. A row whose tempo moves (drift from `analyze
+default), so no shelve follows. A heart the landing places in All Favorites
+and its month, and a label track it files under its year, go only there
+(U1121): the batch playlist holds the rest, and a landing whose every row has
+such a home, or an account playlist, makes no batch playlist at all. Every new
+row still joins `INBOX / Analyze`. A heart whose placement is skipped (no
+single live All Favorites) and a label track with no year stay in the batch,
+and a batch that holds no heart drops `Favorites` from its name: a pass of
+account playlists and placed hearts names its batch `2026-10-03 Tidal
+playlists`, its folder keeping the landing's own name. A row whose tempo moves (drift from `analyze
 run` at or over `analysis.drift_cut`, 1.5 by default) carries the `dyn` My
 Tag. A row whose file carries a vocal level (one scored by hand with `analyze
 vocals`) carries the `vox` My Tag when the level clears its detector's cut, on
