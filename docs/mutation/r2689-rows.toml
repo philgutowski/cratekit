@@ -1,0 +1,136 @@
+name = "r2689"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_area_reads_its_own"
+description = "_rehearse_in: the area's plan reads its own records and files again, as before the unit"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''        scratch_rows = planner(area.cfg, staged, records=cfg)(db)'''
+new = '''        scratch_rows = planner(area.cfg, staged)(db)'''
+
+[[rows]]
+id = "R2_records_ignored"
+description = "native_planner: ignore the records given, so every read is the planned config's"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''        reads = cfg if records is None else records'''
+new = '''        reads = cfg'''
+
+[[rows]]
+id = "R3_records_default_none"
+description = "native_planner: an absent records reads nothing live, the default dropped to the given value"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''        reads = cfg if records is None else records'''
+new = '''        reads = records'''
+
+[[rows]]
+id = "R4_inbox_record_own"
+description = "native_planner: the recorded INBOX playlist asked of the planned config"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''                recorded = native.recorded_inbox_playlist(reads, db, set_job_id, root_id)'''
+new = '''                recorded = native.recorded_inbox_playlist(cfg, db, set_job_id, root_id)'''
+
+[[rows]]
+id = "R5_leftovers_own"
+description = "native_planner: the set's leftover INBOX playlists asked of the planned config"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''                    reads, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id'''
+new = '''                    cfg, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id'''
+
+[[rows]]
+id = "R6_set_plan_not_passed"
+description = "native_planner: the set plan is not given the records"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''posted=getattr(ctx.args, "posted", None), records=reads,'''
+new = '''posted=getattr(ctx.args, "posted", None),'''
+
+[[rows]]
+id = "R7_set_record_own"
+description = "plan_for_landing: the job's recorded set playlist asked of the planned config"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''    recorded = recorded_playlist(reads, db, job.job_id, folder_id)'''
+new = '''    recorded = recorded_playlist(cfg, db, job.job_id, folder_id)'''
+
+[[rows]]
+id = "R8_library_view_own"
+description = "plan_for_landing: the library view built on the planned config, the area's clones alone"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''    library = _LibraryView(reads)'''
+new = '''    library = _LibraryView(cfg)'''
+
+[[rows]]
+id = "R9_set_reads_ignored"
+description = "plan_for_landing: ignore the records given"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''    reads = cfg if records is None else records
+    made = _made_on(job, on, posted)'''
+new = '''    reads = cfg
+    made = _made_on(job, on, posted)'''
+
+[[rows]]
+id = "E1_no_comparison"
+description = "_rehearse_in: never refuse an area plan that differs from the live one (sample, U162)"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''        if differ:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "E2_no_live_rehearsal_check"
+description = "_land_native.write: the live apply no longer requires a matching rehearsal (sample, U1092)"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py", "tests/test_intake_land_verdict.py"]
+old = '''        verdict = assert_rehearsed(planned, spec.name, actor=actor, requirement=needed, **compared(rows))'''
+new = '''        verdict = {}'''
+
+[[rows]]
+id = "E3_uncommitted_inbox_record"
+description = "recorded_inbox_playlist: an uncommitted landing's record is read as the set's INBOX playlist (sample, U135)"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''        if _committed(record)
+        and isinstance(record.detail.get(BATCH_PLAYLIST_KEY), Mapping)'''
+new = '''        if isinstance(record.detail.get(BATCH_PLAYLIST_KEY), Mapping)'''
+
+[[rows]]
+id = "E4_leftover_keeps_joined"
+description = "leftover_set_inbox: the playlist being joined is named a leftover too (sample, U135)"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''        if not name or name == set_name or playlist_id == keep_id:'''
+new = '''        if not name or name == set_name:'''
+
+[[rows]]
+id = "E5_set_record_any_folder"
+description = "recorded_playlist: a recorded set playlist moved out of the folder is still joined (sample, U121)"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_set_inspiration_playlist.py", "tests/test_intake_land_rehearse.py"]
+old = '''            or str(getattr(row, "ParentID", "") or "") != folder_id
+        ):
+            continue
+        return playlist_id, str(getattr(row, "Name", "") or kept.get("name") or "")'''
+new = '''        ):
+            continue
+        return playlist_id, str(getattr(row, "Name", "") or kept.get("name") or "")'''
