@@ -53,15 +53,6 @@ new = '''        left = {*self.homed}
         return tuple('''
 
 [[rows]]
-id = "H6_batch_targets_unsupported"
-description = "NativePlan.batch_targets: count a file left in staging as the batch's"
-file = "src/cratekit/intake/native.py"
-surface = "user"
-tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
-old = '''            if row.action != UNSUPPORTED and str(row.target) not in left'''
-new = '''            if str(row.target) not in left'''
-
-[[rows]]
 id = "H7_no_batch_recorded"
 description = "_record_landing_commit: never record that no batch was made, or why"
 file = "src/cratekit/intake/native.py"
@@ -226,6 +217,33 @@ tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_heart
 old = '''        if not rb_writer.soft_deleted('''
 new = '''        if 0 and not rb_writer.soft_deleted('''
 
+[[rows]]
+id = "H26_proof_inbox_first"
+description = "_proof_playlists: ask the hearts' and labels' playlists too when a batch was made, so a month deleted by hand undoes the batch's proof"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''    return inbox or _home_playlists(placed, labels)'''
+new = '''    return (*inbox, *_home_playlists(placed, labels))'''
+
+[[rows]]
+id = "D1_unproven_apart"
+description = "landed_absences: count a landing that made no playlist as rolled back, as the gate said before the fix round"
+file = "src/cratekit/deletion/library.py"
+surface = "user"
+tests = ["tests/test_delete_landed_removed.py", "tests/test_intake_land_homed_native.py"]
+old = '''            kept = unproven if alone else rolled_back'''
+new = '''            kept = rolled_back'''
+
+[[rows]]
+id = "D2_unproven_every_row_gone"
+description = "landed_absences: count a landing apart even when one of its ids is held under another identity, a rollback's sign"
+file = "src/cratekit/deletion/library.py"
+surface = "user"
+tests = ["tests/test_delete_landed_removed.py", "tests/test_intake_land_homed_native.py"]
+old = '''            alone = isinstance(made, (list, tuple)) and not made and len(absent) == len(rows)'''
+new = '''            alone = isinstance(made, (list, tuple)) and not made'''
+
 [[dropped]]
 id = "H24_set_keeps_its_batch"
 description = "plan_rows: home a set landing's hearts and labels too"
@@ -235,3 +253,8 @@ reason = "not measured: no fixture lands a set with hearts or a label plan besid
 id = "H25_makes_batch_set"
 description = "NativePlan.makes_batch: a set landing with nothing left reads as making no batch"
 reason = "not measured: a set landing's rows are never homed (H24's clause), so batch_targets is non empty whenever it lands a file and the row would read zero; ranked below the cap's other rows"
+
+[[dropped]]
+id = "H6_batch_targets_unsupported"
+description = "NativePlan.batch_targets: count a file left in staging as the batch's"
+reason = "ranked below the cap: the gate's count of a file left in staging, which H4 and H5's family measures, made room for the fix round's three rows"

@@ -978,10 +978,7 @@ def apply_rows(
             cfg,
             landed=_landed_rows(
                 db, plan, added_ids,
-                (
-                    playlist_id, *(one.playlist_id for one in written),
-                    *_home_playlists(placed, labels_written),
-                ),
+                _proof_playlists(playlist_id, written, placed, labels_written),
                 before=playlists_before,
             ),
             playlist_id=playlist_id, written=written, placed=placed, set_written=set_written,
@@ -1539,6 +1536,22 @@ NO_BATCH_WHY = (
 def _homed_rows(plan: NativePlan, by_target: Mapping[str, str]) -> tuple[str, ...]:
     """The rows the batch left out for their home (U1121), each once, in the plan's order."""
     return tuple(dict.fromkeys(by_target[one] for one in plan.homed if one in by_target))
+
+
+def _proof_playlists(
+    playlist_id: str, written: Sequence[WrittenPlaylist], placed: placement.Placed | None,
+    labels: label_filing.Written | None,
+) -> tuple[str, ...]:
+    """The playlists whose making proves the landing stood (R-1037): its INBOX playlists,
+    or, when it wrote none, the hearts' and labels' it joined (U1121).
+
+    The record keeps only those the landing made, and ``sync removed`` asks that
+    EVERY ONE is still held, so a home playlist joins the proof only when there
+    is no INBOX playlist to prove it: a month deleted by hand never undoes the
+    proof a batch gives.
+    """
+    inbox = tuple(one for one in (playlist_id, *(each.playlist_id for each in written)) if one)
+    return inbox or _home_playlists(placed, labels)
 
 
 def _home_playlists(

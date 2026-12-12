@@ -377,7 +377,8 @@ def _read_tags(report: tail.Chain, files: Sequence[Path]) -> _Read:
                 "code": NO_GENRE,
                 "message": (
                     f"{len(no_genre)} staged file(s) have no genre after the tail and "
-                    f"will wait in INBOX to be sorted: " + ", ".join(no_genre)
+                    f"will wait unfiled in the genre tree to be sorted, a file its "
+                    f"label's year takes in that year alone: " + ", ".join(no_genre)
                 ),
             }
         )

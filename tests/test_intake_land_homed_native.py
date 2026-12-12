@@ -168,6 +168,10 @@ def test_a_mixed_pass_writes_the_account_playlist_places_the_hearts_and_batches_
     # The folder keeps the landing's own name: it holds the hearts' files too.
     assert _record().detail[native.FILED_BATCH_KEY]["batch"] == named
     assert acted["data"]["totals"]["memberships"] == 2, "one in the batch, one in the account's"
+    # The INBOX playlists alone prove it stood: the month it made is not asked to stay (R-1037).
+    made = {str(i) for (i,) in _query(cfg, "SELECT ID FROM djmdPlaylist WHERE ParentID = ? AND Name != ?",
+                                       root_id, native.ANALYZE)}
+    assert set(_record().detail[native.LANDED_ROWS_KEY]["playlists"]) == made
 
 
 def test_a_label_pass_whose_files_all_carry_a_year_makes_no_inbox_playlist(
@@ -224,3 +228,32 @@ def test_the_name_without_hearts_is_given_only_when_the_pass_listed_hearts(nativ
     cfg, _root_id = native_library
     assert batch_name.without_hearts(cfg, "2026-11-03 Downloads") == ""
     assert batch_name.without_hearts(cfg, "x", pass_name="no such pass") == ""
+
+
+def test_a_homes_only_landing_whose_row_is_removed_keeps_its_file_and_says_why(
+        native_library, silence, monkeypatch):
+    """U1121: a landing into a month already there makes no playlist of its own, so with
+    its row removed outright nothing tells the removal from a rollback. Its file is kept,
+    as a rolled back landing's is, and the gate counts it apart rather than as rolled back."""
+    from tests import test_delete_landed_removed as dl
+    from tests import test_intake_land_account_playlists_native as accounts
+
+    cfg, _root_id = native_library
+    folder_id, _source = _home(cfg)
+    with accounts._opened(cfg) as handle:
+        handle.create_playlist("2026-11", parent=handle.get_playlist(ID=folder_id))
+        handle.session.commit()
+    _hearted(cfg, silence, {"Hearted": NOV})
+    _acted(_land())
+    assert _record().detail[native.LANDED_ROWS_KEY]["playlists"] == []
+    dl._deletion_on(cfg, monkeypatch)
+    dl._baseline(cfg)
+    ((content_id,),) = _query(cfg, "SELECT ID FROM djmdContent WHERE Title = 'Hearted'")
+    dl._remove_outright(cfg, str(content_id))
+    shown = dl._shown(dl._gated())
+    assert shown["offered"] == 0, shown
+    assert "landings read as rolled back" not in shown, shown
+    from cratekit.deletion import cli as deletion_cli
+
+    assert shown[deletion_cli.UNPROVEN_LINE] == 1, shown
+    assert str(content_id) not in dl._candidates(cfg)

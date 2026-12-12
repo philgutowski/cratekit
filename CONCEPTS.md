@@ -381,7 +381,9 @@ catalogue refusal), `error` (the file would not take it), `unchecked`.
 Moving a batch out of download staging into the library (`crate intake land`).
 On the xml bridge it files into `Music/<batch>/` and splices one intake file
 (`intake/landing.py`); on a cut over tree it adds content rows and a batch
-playlist under INBOX through the guarded writer (`intake/native.py`), with
+playlist under INBOX through the guarded writer (`intake/native.py`), the
+batch holding only what no account playlist or home took and made only when
+something is left for it (U1121), with
 nothing to import and analysis left to rekordbox. `ingest.intake_medium` chooses
 for both `intake land` and `intake file`. Staged files read as missing until
 landed.

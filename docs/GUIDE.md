@@ -3872,10 +3872,14 @@ only while rekordbox still holds another track of the same landing, or every
 playlist the landing made: none of those is in a database from before the
 landing. Deleting the landing's playlist in rekordbox does not stop its later
 removals being offered while one of its tracks is still there. A landing whose
-every track is gone, and whose playlist you deleted or which landed into a
-batch playlist that was already there, reads as rolled back: its files are
-kept, and the gate counts such landings as `landings read as rolled back`
-while one holds a removal no review has offered or taken as history.
+every track is gone, and whose playlist you deleted, reads as rolled back: its
+files are kept, and the gate counts such landings as `landings read as rolled
+back` while one holds a removal no review has offered or taken as history. A
+landing that made no playlist of its own (every track went to All Favorites
+and a month, or a label year, already there, U1121, or a
+set landed into its playlist from before) has nothing left to show it stood
+once every track is gone: its files are kept too, counted apart as `landings
+with no playlist of their own, files kept`, and you trash them yourself.
 Landings made before landings recorded each track's identity are offered on
 their playlists alone. `crate
 sync removed` lists the downloaded tracks you took off their playlist on the
