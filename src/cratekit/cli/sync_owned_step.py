@@ -41,6 +41,7 @@ the commands, which the crate-sync skill runs on their gates.
 from __future__ import annotations
 
 import dataclasses
+import os
 import shlex
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
@@ -102,24 +103,41 @@ def waiting_runs(verb: str, job_id: str) -> tuple[list[Waiting], list[str]]:
     never taken over. A run folder that cannot be listed is named as unread.
     """
     wanted = argv_of(verb, job_id)
-    unread: list[str] = []
-    try:
-        paths = sorted(gates.run_dir().glob("*.json"))
-    except OSError as exc:
-        return [], [f"the run folder ({type(exc).__name__})"]
+    states, unread = _records()
     found: list[Waiting] = []
-    for path in paths:
-        try:
-            state = gates.load(path.stem)
-        except Exception:  # noqa: BLE001 - an unread record is said, never skipped
-            unread.append(path.stem)
-            continue
+    for state in states:
         if state.verb != VERBS[verb] or tuple(state.argv or ()) != wanted:
             continue
         waits = gates.waiting(state)
         if waits is not None and waits.gate == GATES[verb]:
             found.append(Waiting(state.run_id, waits.gate, bool(state.decisions)))
     return found, unread
+
+
+def _records() -> tuple[list[gates.RunState], list[str]]:
+    """Every run record in the run folder, and every one not read.
+
+    LISTED, NEVER GLOBBED: a folder that cannot be listed globs as empty, so
+    it is named as unread rather than read as holding no run. A folder not
+    made yet holds none.
+    """
+    try:
+        names = sorted(os.listdir(gates.run_dir()))
+    except FileNotFoundError:
+        return [], []
+    except OSError as exc:
+        return [], [f"the run folder ({type(exc).__name__})"]
+    states: list[gates.RunState] = []
+    unread: list[str] = []
+    for name in names:
+        stem, dot, kind = name.rpartition(".")
+        if not dot or kind != "json":
+            continue
+        try:
+            states.append(gates.load(stem))
+        except Exception:  # noqa: BLE001 - an unread record is said, never skipped
+            unread.append(stem)
+    return states, unread
 
 
 def left_waiting(owed: Collection[tuple[str, str]]) -> tuple[list[tuple[str, str]], list[str]]:
@@ -130,18 +148,9 @@ def left_waiting(owed: Collection[tuple[str, str]]) -> tuple[list[tuple[str, str
     never among them. A record that cannot be read is named as unread.
     """
     forms = {(VERBS[verb], argv_of(verb, "")[:-1]): verb for verb in VERBS}
-    unread: list[str] = []
-    try:
-        paths = sorted(gates.run_dir().glob("*.json"))
-    except OSError as exc:
-        return [], [f"the run folder ({type(exc).__name__})"]
+    states, unread = _records()
     found: list[tuple[str, str]] = []
-    for path in paths:
-        try:
-            state = gates.load(path.stem)
-        except Exception:  # noqa: BLE001 - an unread record is said, never skipped
-            unread.append(path.stem)
-            continue
+    for state in states:
         argv = tuple(state.argv or ())
         verb = forms.get((state.verb, argv[:-1]))
         if verb is None or len(argv) != len(argv_of(verb, "")) or (verb, argv[-1]) in owed:
@@ -214,7 +223,7 @@ def _plan(
     if record["state"] == WAITING and verb == TWIN:
         record = rehearse(chain, record)
     if stale:
-        record = _stale(record, stale)
+        record = _stale(record, stale, fresh=reuse is None)
     return record, unread
 
 
@@ -307,11 +316,15 @@ def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:
     return {**after, "rehearsal": rehearsed, "message": f"{after['message']}; the twin was rehearsed on a copy"}
 
 
-def _stale(record: dict[str, Any], stale: list[Waiting]) -> dict[str, Any]:
-    """``record`` naming each earlier run whose answer no longer binds, and how to clear it."""
+def _stale(record: dict[str, Any], stale: list[Waiting], *, fresh: bool) -> dict[str, Any]:
+    """``record`` naming each earlier run whose answer no longer binds, and how to clear it.
+
+    ``fresh`` when a new run was planned beside it, else a run already waiting was.
+    """
+    beside = "so it was planned afresh" if fresh else "and was left as it is"
     named = "; ".join(
         f"run {one.run_id} at {one.gate} holds an answer over a plan that has since moved, "
-        f"so it was planned afresh; {one.clears} clears it"
+        f"{beside}; {one.clears} clears it"
         for one in stale
     )
     return {
@@ -343,13 +356,14 @@ def _said(chain: tail.Chain, planned: list[dict[str, Any]], unread: list[str]) -
         one for one in planned
         if one["state"] == UNPLANNED or (one.get("rehearsal") or {}).get("verdict") == FAILED
     ]
-    detail = "; ".join(f"{one['name'] or 'job ' + one['job']}: {one['message']}" for one in planned)
+    said = [f"{one['name'] or 'job ' + one['job']}: {one['message']}" for one in planned]
     if unread:
         # ABSENCE IS NOT READ AS ABSENCE: a waiting run among them was not looked for.
-        detail += (
-            f"; {len(unread)} run record(s) could not be read, so a run among them "
+        said.append(
+            f"{len(unread)} run record(s) could not be read, so a run among them "
             f"waiting at the same gate was not looked for: {', '.join(unread)}"
         )
+    detail = "; ".join(said)
     chain.summary[SUMMARY_KEY] = planned
     if unread:
         chain.summary["owned_gates_unread_runs"] = list(unread)

@@ -539,15 +539,18 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
             "job": one.job.job_id,
             "pass": one.pass_name,
             "tracks": one.tracks,
-            "marked": one.identity in taken,
+            "marked": marked,
             "paired": one.identity in paired,
             "commands": [
-                *([] if one.identity in taken else [f"crate sync mark --job {one.job.job_id}"]),
+                *([] if marked else [f"crate sync mark --job {one.job.job_id}"]),
                 *([] if one.identity in paired else [f"crate sync twins --job {one.job.job_id}"]),
             ],
         }
         for one in found.whole
         if one.identity in listed
+        # R-2669. TAKEN AS THE MARK READS IT, the legacy prefix too, so a
+        # mark it would plan nothing for is never owed.
+        for marked in (playlists.is_taken(one.identity, listed[one.identity], taken),)
     ]
     if not rows:
         return

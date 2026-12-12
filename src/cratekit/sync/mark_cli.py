@@ -1513,9 +1513,11 @@ def sync_mark(ctx) -> Envelope:
     no_pass = [] if planned.of_a_pass else [
         {"code": "sync-mark-no-pass", "message": f"{planned.said}: {NO_PASS_SAID}"}
     ]
-    if not planned.planned and ctx.run.withdraw(gate):
+    if not planned.planned and gate not in ctx.gate.supplied and ctx.run.withdraw(gate):
         # R-2669. SHOWN BEFORE, NOTHING TO MARK NOW: an answer would mark
-        # nothing, so the offer goes and the gate is not asked again.
+        # nothing, so the offer goes and the gate is not asked again. An
+        # answer given inline is still refused at the gate (R34), never
+        # dropped in silence.
         return ctx.envelope(
             data=planned.payload,
             outcome=Outcome.NO_OP,
