@@ -298,3 +298,48 @@ def test_waiting_runs_takes_no_run_of_another_job_or_argument(machine):
         state.open_gate = MARK_GATE
         gates.save(state)
     assert sync_owned_step.waiting_runs(sync_owned_step.MARK, "j1") == ([], [])
+
+
+def _planted(verb: str, argv: tuple[str, ...], *, gate: str, open_gate: bool = True) -> str:
+    """A run recorded as ``verb`` with ``argv``, offered at ``gate``, open there or not."""
+    state = gates.new_run(registry.entry(verb))
+    state.argv = argv
+    state.offers[gate] = "digest-a"
+    if open_gate:
+        state.open_gate = gate
+    gates.save(state)
+    return state.run_id
+
+
+def test_waiting_runs_takes_only_the_verbs_run_waiting_at_its_own_gate(machine):
+    words = ("sync", "mark", "--job", "j1")
+    # Another verb's run carrying the same words, and a run of the mark waiting elsewhere.
+    _planted("sync.twins", words, gate=TWIN_GATE)
+    _planted("sync.mark", words, gate="sync.other.gate")
+    assert sync_owned_step.waiting_runs(sync_owned_step.MARK, "j1") == ([], [])
+    mine = _planted("sync.mark", words, gate=MARK_GATE)
+    (found,), _ = sync_owned_step.waiting_runs(sync_owned_step.MARK, "j1")
+    assert (found.run_id, found.gate, found.answered) == (mine, MARK_GATE, False)
+
+
+def test_a_finished_run_of_the_same_job_is_not_taken_as_waiting(machine):
+    entry = registry.entry("sync.mark")
+    state = gates.new_run(entry)
+    state.argv = ("sync", "mark", "--job", "j1")
+    state.offers[MARK_GATE] = "digest-a"
+    gates.record(state, {one.name: one for one in entry.gates}[MARK_GATE], "apply", actor="a-person")
+    gates.save(state)
+    assert gates.waiting(gates.load(state.run_id)) is None
+    assert sync_owned_step.waiting_runs(sync_owned_step.MARK, "j1") == ([], [])
+
+
+def test_read_tells_a_quiet_answer_and_another_gate_from_its_own_gate_waiting():
+    quiet = sync_owned_step.read(sync_owned_step.TWIN, "j1", *_ok({"items": []}, "no_op"))
+    assert (quiet["state"], quiet["run"], quiet["gate"]) == (sync_owned_step.SAME, None, None)
+    elsewhere = sync_owned_step.read(
+        sync_owned_step.TWIN, "j1", *_refused(_gate("run-x", "intake.land.native"), outcome="blocked")
+    )
+    assert (elsewhere["state"], elsewhere["reason"], elsewhere["run"]) == (
+        sync_owned_step.UNPLANNED, "decision-required", None)
+    own = sync_owned_step.read(sync_owned_step.TWIN, "j1", *_twin_waiting("run-y"))
+    assert (own["state"], own["run"], own["gate"]) == (sync_owned_step.WAITING, "run-y", TWIN_GATE)

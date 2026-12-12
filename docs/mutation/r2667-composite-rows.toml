@@ -1,0 +1,187 @@
+name = "r2667-composite"
+pass_kind = "full"
+
+[[rows]]
+id = "O4_not_waiting_reused"
+description = "waiting_runs: a finished run counts as waiting, so the pass re-dispatches it, measured again after the tests added for it"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_gates.py", "tests/test_owned_whole_twins.py"]
+old = '''        if waits is not None and waits.gate == GATES[verb]:
+            found.append(Waiting(state.run_id, waits.gate, bool(state.decisions)))'''
+new = '''        found.append(Waiting(state.run_id, GATES[verb], bool(state.decisions)))'''
+
+[[rows]]
+id = "O15_same_as_waiting"
+description = "read: a clean answer reads as waiting, measured again after the tests added for it"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_gates.py", "tests/test_owned_whole_twins.py"]
+old = '''                verb, job_id, SAME,'''
+new = '''                verb, job_id, WAITING,'''
+
+[[rows]]
+id = "O16_any_gate_waits"
+description = "read: a gate stop at any gate reads as this verb's gate waiting, measured again after the tests added for it"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_gates.py", "tests/test_owned_whole_twins.py"]
+old = '''    if cause.get("reason") == tail.GATE_STOP and detail.get("gate") == gate:'''
+new = '''    if cause.get("reason") == tail.GATE_STOP:'''
+
+[[rows]]
+id = "O4C_finished_run_resumed"
+description = "composite of O4 and O10: a finished run counts as waiting and any run found is reused in place, so a pass resumes a run already answered"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+pairs_with = "O4_not_waiting_reused"
+tests = ["tests/test_sync_land_owned_gates.py", "tests/test_owned_whole_twins.py"]
+old = '''        if waits is not None and waits.gate == GATES[verb]:
+            found.append(Waiting(state.run_id, waits.gate, bool(state.decisions)))
+    return found, unread
+
+
+def plan_owned(chain: tail.Chain, rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Plan each owned whole playlist's mark and twin under their own runs, answering nothing."""
+    planned: list[dict[str, Any]] = []
+    unread: list[str] = []
+    for row in rows:
+        job_id = str(row.get("job") or "")
+        if not job_id:
+            continue
+        for verb, done in ((MARK, row.get("marked")), (TWIN, row.get("paired"))):
+            if done:
+                continue
+            record, missed = _plan(chain, verb, job_id)
+            unread.extend(one for one in missed if one not in unread)
+            planned.append({"playlist": row.get("playlist"), "name": row.get("name"), **record})
+    if planned:
+        _said(chain, planned, unread)
+    return planned
+
+
+def _plan(chain: tail.Chain, verb: str, job_id: str) -> tuple[dict[str, Any], list[str]]:
+    """One verb for one job planned to its gate, in place when a run of it waits unanswered."""
+    found, unread = waiting_runs(verb, job_id)
+    stale = [one for one in found if one.answered]
+    reuse = next((one for one in found if not one.answered), None)'''
+new = '''        found.append(Waiting(state.run_id, GATES[verb], bool(state.decisions)))
+    return found, unread
+
+
+def plan_owned(chain: tail.Chain, rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Plan each owned whole playlist's mark and twin under their own runs, answering nothing."""
+    planned: list[dict[str, Any]] = []
+    unread: list[str] = []
+    for row in rows:
+        job_id = str(row.get("job") or "")
+        if not job_id:
+            continue
+        for verb, done in ((MARK, row.get("marked")), (TWIN, row.get("paired"))):
+            if done:
+                continue
+            record, missed = _plan(chain, verb, job_id)
+            unread.extend(one for one in missed if one not in unread)
+            planned.append({"playlist": row.get("playlist"), "name": row.get("name"), **record})
+    if planned:
+        _said(chain, planned, unread)
+    return planned
+
+
+def _plan(chain: tail.Chain, verb: str, job_id: str) -> tuple[dict[str, Any], list[str]]:
+    """One verb for one job planned to its gate, in place when a run of it waits unanswered."""
+    found, unread = waiting_runs(verb, job_id)
+    stale = [one for one in found if one.answered]
+    reuse = next((one for one in found), None)'''
+
+[[rows]]
+id = "O15C_quiet_twin_rehearsed"
+description = "composite of O15 and O13: a quiet answer reads as waiting and the twin is rehearsed whatever it answered"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+pairs_with = "O15_same_as_waiting"
+tests = ["tests/test_sync_land_owned_gates.py", "tests/test_owned_whole_twins.py"]
+old = '''    if record["state"] == WAITING and verb == TWIN:
+        record = rehearse(chain, record)
+    if stale:
+        record = _stale(record, stale)
+    return record, unread
+
+
+def _dispatch(chain: tail.Chain, argv: Sequence[str]) -> tuple[int, dict[str, Any]]:
+    """Run one command through the pass's dispatcher, said and kept as the pass's commands are."""
+    command = "crate " + shlex.join(argv)
+    chain.say(sync_pair_step.PAIR, command, command=command)
+    chain.summary["commands"].append(["crate", *argv])
+    return tail.dispatch(list(argv))
+
+
+def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
+    """What ``sync mark --job`` or ``sync twins --job`` answered, as one entry of the summary."""
+    raw = envelope.get("cause")
+    cause = raw if isinstance(raw, dict) else None
+    gate = GATES[verb]
+    command = "crate " + shlex.join(argv_of(verb, job_id))
+    if cause is None:
+        if code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
+            return _record(
+                verb, job_id, SAME,'''
+new = '''    if verb == TWIN:
+        record = rehearse(chain, record)
+    if stale:
+        record = _stale(record, stale)
+    return record, unread
+
+
+def _dispatch(chain: tail.Chain, argv: Sequence[str]) -> tuple[int, dict[str, Any]]:
+    """Run one command through the pass's dispatcher, said and kept as the pass's commands are."""
+    command = "crate " + shlex.join(argv)
+    chain.say(sync_pair_step.PAIR, command, command=command)
+    chain.summary["commands"].append(["crate", *argv])
+    return tail.dispatch(list(argv))
+
+
+def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
+    """What ``sync mark --job`` or ``sync twins --job`` answered, as one entry of the summary."""
+    raw = envelope.get("cause")
+    cause = raw if isinstance(raw, dict) else None
+    gate = GATES[verb]
+    command = "crate " + shlex.join(argv_of(verb, job_id))
+    if cause is None:
+        if code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
+            return _record(
+                verb, job_id, WAITING,'''
+
+[[rows]]
+id = "O16C_other_gate_waits_unexplained"
+description = "composite of O16 and O18: a stop at another gate reads as this gate waiting and a refusal keeps no reason"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+pairs_with = "O16_any_gate_waits"
+tests = ["tests/test_sync_land_owned_gates.py", "tests/test_owned_whole_twins.py"]
+old = '''    if cause.get("reason") == tail.GATE_STOP and detail.get("gate") == gate:
+        run_id = str(detail.get("run_id") or "") or None
+        return _record(
+            verb, job_id, WAITING, run=run_id, gate=gate,
+            message=(
+                f"{command} waits at {gate} under run {run_id}, nothing answered; Approve it "
+                f"in the menu bar app's approval window, or answer it as the crate-sync skill says"
+            ),
+        )
+    reason = str(cause.get("reason") or "unknown")
+    said = str(cause.get("message") or "")
+    return _record(
+        verb, job_id, UNPLANNED, reason=reason,'''
+new = '''    if cause.get("reason") == tail.GATE_STOP:
+        run_id = str(detail.get("run_id") or "") or None
+        return _record(
+            verb, job_id, WAITING, run=run_id, gate=gate,
+            message=(
+                f"{command} waits at {gate} under run {run_id}, nothing answered; Approve it "
+                f"in the menu bar app's approval window, or answer it as the crate-sync skill says"
+            ),
+        )
+    reason = str(cause.get("reason") or "unknown")
+    said = str(cause.get("message") or "")
+    return _record(
+        verb, job_id, UNPLANNED,'''
