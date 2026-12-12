@@ -20,6 +20,11 @@ a pass of more than one of those            joined, ``Tidal playlists and Favori
 nothing that says                           ``Downloads``
 ==========================================  ====================================
 
+A BATCH SAYS ONLY WHAT IT HOLDS (U1121): a native landing places each heart
+in All Favorites and its month and keeps it out of the batch, so when every
+heart was placed its INBOX playlist takes the name ``without`` the hearts'
+word, ``Tidal playlists`` (``Downloads`` when nothing else is said).
+
 TWO LANDINGS ON ONE DAY FROM ONE SOURCE NEVER SHARE A PLAYLIST: the second gets
 `` 2``. A name is taken while its folder is under the music folder or a
 session record keeps it (a shelve's, or a native landing's, which makes no such
@@ -145,13 +150,18 @@ def source_words(
     *,
     label_rows: Iterable[listdoc.ManifestRow] = (),
     pass_name: str | None = None,
+    without: frozenset[str] = frozenset(),
 ) -> str:
-    """What the batch came from, by the table in this module's docstring."""
+    """What the batch came from, by the table in this module's docstring, less any word of ``without``."""
     said = label_words(label_rows)
     if said is not None:
         return said
     if pass_name:
-        said = joined(word for job in pass_jobs(cfg, pass_name) if (word := job_word(job)))
+        said = joined(
+            word
+            for job in pass_jobs(cfg, pass_name)
+            if (word := job_word(job)) and word not in without
+        )
         if said is not None:
             return said
     return DOWNLOADS
@@ -288,10 +298,32 @@ def readable(
     *,
     label_rows: Iterable[listdoc.ManifestRow] = (),
     pass_name: str | None = None,
+    without: frozenset[str] = frozenset(),
 ) -> str:
-    """The batch name a landing takes when ``--name`` is not given."""
-    words = source_words(cfg, label_rows=label_rows, pass_name=pass_name)
+    """The batch name a landing takes when ``--name`` is not given, less any word of ``without``."""
+    words = source_words(cfg, label_rows=label_rows, pass_name=pass_name, without=without)
     return free(cfg, f"{today().isoformat()} {words}")
+
+
+def without_hearts(
+    cfg: config.Config,
+    batch: str,
+    *,
+    label_rows: Iterable[listdoc.ManifestRow] = (),
+    pass_name: str | None = None,
+) -> str:
+    """The name a default named ``batch`` takes when it holds no heart (U1121), or empty.
+
+    Empty when the hearts' word is not in its words, so the name stays.
+    """
+    if label_words(label_rows) is not None or not pass_name:
+        return ""
+    if FAVORITES not in {job_word(job) for job in pass_jobs(cfg, pass_name)}:
+        return ""
+    other = readable(
+        cfg, label_rows=label_rows, pass_name=pass_name, without=frozenset({FAVORITES})
+    )
+    return "" if other == batch else other
 
 
 def bandcamp(cfg: config.Config, labels: Iterable[str | None]) -> str:

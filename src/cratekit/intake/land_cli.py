@@ -540,6 +540,16 @@ def intake_land(ctx) -> Envelope:
             pass_name=pass_name,
         )
     )
+    # THE NAME IT TAKES WHEN EVERY HEART WENT TO ITS HOME (U1121), which the
+    # plan chooses, since only the plan knows whether the hearts were placed.
+    batch_without_hearts = (
+        batch_name.without_hearts(
+            cfg, batch, label_rows=manifest.rows if manifest is not None else (),
+            pass_name=pass_name,
+        )
+        if ctx.args.name is None
+        else ""
+    )
     stem = intake_stem(pass_name=pass_name, name=ctx.args.name, run_id=ctx.run.run_id)
     planned = _planned(folder, cfg, batch)
     target = landing.target_dir(cfg, batch)
@@ -613,7 +623,7 @@ def intake_land(ctx) -> Envelope:
                 _land_native(
                     ctx, cfg, planned, medium=medium, owned=owned, rehearse=rehearse,
                     manifest=manifest, label=label, label_from_tags=label_from_tags, claims=claims,
-                    hearted=hearted, converted=converted,
+                    hearted=hearted, converted=converted, batch_without_hearts=batch_without_hearts,
                 ),
                 converted,
             )
