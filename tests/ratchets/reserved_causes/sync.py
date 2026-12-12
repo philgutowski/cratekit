@@ -29,6 +29,8 @@ KEBAB_LITERALS = {
         'sync-mark-changed-since-plan',
         'sync-mark-no-pass',
         'sync-mark-record-unusable',
+        # 2026-12-12, R-2669: a run whose plan is now nothing has its gate withdrawn.
+        'sync-mark-withdrawn',
     ],
     # 2026-11-12, U242: the taken ledger's found prefix joined.
     'sync/mark_record.py': ['found-prefixed', 'sync-mark-record-unusable', 'utf-8'],

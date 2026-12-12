@@ -539,15 +539,18 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
             "job": one.job.job_id,
             "pass": one.pass_name,
             "tracks": one.tracks,
-            "marked": one.identity in taken,
+            "marked": marked,
             "paired": one.identity in paired,
             "commands": [
-                *([] if one.identity in taken else [f"crate sync mark --job {one.job.job_id}"]),
+                *([] if marked else [f"crate sync mark --job {one.job.job_id}"]),
                 *([] if one.identity in paired else [f"crate sync twins --job {one.job.job_id}"]),
             ],
         }
         for one in found.whole
         if one.identity in listed
+        # R-2669. TAKEN AS THE MARK READS IT, the legacy prefix too, so a
+        # mark it would plan nothing for is never owed.
+        for marked in (playlists.is_taken(one.identity, listed[one.identity], taken),)
     ]
     if not rows:
         return
@@ -568,10 +571,10 @@ def _plan_owned(report: _Pass) -> None:
     """R-2667. Each playlist named owned whole gets its mark and twin planned at their gates, answered by nobody.
 
     After the pair step, at the pass's end alone, as it is: :mod:`sync_owned_step`.
+    With no playlist named, still, since a run an earlier pass left waiting is
+    planned again in place there, and withdrawn once it plans nothing (R-2669).
     """
-    rows = report.summary.get(OWNED_KEY)
-    if rows:
-        sync_owned_step.plan_owned(report, rows)
+    sync_owned_step.plan_owned(report, report.summary.get(OWNED_KEY) or [])
 
 
 def _open_intake(cfg: config.Config) -> list[jobs.Job]:

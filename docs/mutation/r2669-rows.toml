@@ -1,0 +1,206 @@
+name = "r2669"
+pass_kind = "full"
+
+[[rows]]
+id = "W1_answered_withdrawn"
+description = "RunState.withdraw: an answered gate is withdrawn too, so a person's answer loses its offer"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+old = '''        if gate in self.decisions:
+            return False
+        offered = self.offers.pop'''
+new = '''        offered = self.offers.pop'''
+
+[[rows]]
+id = "W2_offer_kept"
+description = "RunState.withdraw: the offer stays, so the gate still waits for an Approve that writes nothing"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+old = '''        offered = self.offers.pop(gate, None) is not None'''
+new = '''        offered = self.offers.get(gate) is not None'''
+
+[[rows]]
+id = "W3_screen_kept"
+description = "RunState.withdraw: the kept screen stays, so run show and the window still show the gate"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+old = '''        shown = self.screens.pop(gate, None) is not None'''
+new = '''        shown = self.screens.get(gate) is not None'''
+
+[[rows]]
+id = "W4_open_gate_kept"
+description = "RunState.withdraw: the open gate stays set, so crate status still lists the run waiting"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+old = '''        if opened:
+            self.open_gate = None
+'''
+new = '''        if opened:
+            pass
+'''
+
+[[rows]]
+id = "W5_always_withdrawn"
+description = "RunState.withdraw: says withdrawn when nothing was, so a fresh mark with nothing planned asks no gate"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+old = '''        return offered or shown or opened'''
+new = '''        return True'''
+
+[[rows]]
+id = "T1_twins_never_withdraws"
+description = "sync twins: with nothing to write, a run that showed its gate keeps its offer"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+old = '''        withdrawn = ctx.run.withdraw(APPROVE_GATE)'''
+new = '''        withdrawn = False'''
+
+[[rows]]
+id = "M1_mark_never_withdraws"
+description = "sync mark: a run that showed its gate and now plans nothing asks again"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+old = '''    if not planned.planned and gate not in ctx.gate.supplied and ctx.run.withdraw(gate):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M2_mark_plan_ignored"
+description = "sync mark: a run whose plan still marks something has its offer withdrawn"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+old = '''    if not planned.planned and gate not in ctx.gate.supplied and ctx.run.withdraw(gate):'''
+new = '''    if gate not in ctx.gate.supplied and ctx.run.withdraw(gate):'''
+
+[[rows]]
+id = "M3_mark_inline_dropped"
+description = "sync mark: an inline answer is dropped by the withdrawal instead of refused (R34)"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+old = '''    if not planned.planned and gate not in ctx.gate.supplied and ctx.run.withdraw(gate):'''
+new = '''    if not planned.planned and ctx.run.withdraw(gate):'''
+
+[[rows]]
+id = "L1_marked_by_id_alone"
+description = "sync land: a playlist carrying the legacy prefix reads unmarked, so its mark is owed and stacked"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+old = '''        for marked in (playlists.is_taken(one.identity, listed[one.identity], taken),)'''
+new = '''        for marked in (one.identity in taken,)'''
+
+[[rows]]
+id = "L2_step_only_with_rows"
+description = "sync land: the owned step runs only when a playlist is named owned whole"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+old = '''    sync_owned_step.plan_owned(report, report.summary.get(OWNED_KEY) or [])'''
+new = '''    if report.summary.get(OWNED_KEY):
+        sync_owned_step.plan_owned(report, report.summary[OWNED_KEY])'''
+
+[[rows]]
+id = "S1_answered_swept"
+description = "left_waiting: a run holding an answer is swept and planned again"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''        if waits is None or waits.gate != GATES[verb] or state.decisions:'''
+new = '''        if waits is None or waits.gate != GATES[verb]:'''
+
+[[rows]]
+id = "S2_owed_swept"
+description = "left_waiting: a run this pass already planned is swept again"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''        if verb is None or len(argv) != len(argv_of(verb, "")) or (verb, argv[-1]) in owed:'''
+new = '''        if verb is None or len(argv) != len(argv_of(verb, "")):'''
+
+[[rows]]
+id = "S3_gate_any"
+description = "left_waiting: a run waiting at any gate is swept, not only at the verb's own"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "maintainer"
+old = '''        if waits is None or waits.gate != GATES[verb] or state.decisions:'''
+new = '''        if waits is None or state.decisions:'''
+
+[[rows]]
+id = "S4_sweep_skipped"
+description = "plan_owned: the runs left waiting are never planned again, so a finished playlist's gate stays offered"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    left, missed = left_waiting(owed)'''
+new = '''    left, missed = [], []'''
+
+[[rows]]
+id = "P1_withdrawn_unsaid"
+description = "_plan: a run the verb withdrew reads same, with no run named"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if record["state"] == SAME and reuse is not None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "P2_sweep_plans_fresh"
+description = "_plan: the sweep plans a new run when none waits unanswered"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "maintainer"
+old = '''    if reuse is None and not fresh:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R1_no_folder_unread"
+description = "_records: a run folder not made yet is named unread, so a first pass warns"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    except FileNotFoundError:
+        return [], []
+'''
+new = '''    except FileNotFoundError:
+        return [], ["the run folder"]
+'''
+
+[[rows]]
+id = "R2_unlisted_empty"
+description = "_records: a run folder that cannot be listed reads as holding no run"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''        return [], [f"the run folder ({type(exc).__name__})"]
+    states: list[gates.RunState] = []'''
+new = '''        return [], []
+    states: list[gates.RunState] = []'''
+
+[[rows]]
+id = "R3_unread_dropped"
+description = "_records: an unreadable record is skipped silently"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''            unread.append(stem)
+    return states, unread'''
+new = '''            pass
+    return states, unread'''
+
+[[rows]]
+id = "R4_any_file"
+description = "_records: every file in the run folder is read as a record"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "maintainer"
+old = '''        if not dot or kind != "json":
+            continue
+'''
+new = '''        stem = stem or name
+'''
+
+[[rows]]
+id = "St1_stale_always_afresh"
+description = "_stale: the sweep says an answered run beside it was planned afresh"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''        record = _stale(record, stale, fresh=reuse is None)'''
+new = '''        record = _stale(record, stale, fresh=True)'''
+
+[[rows]]
+id = "D1_unread_unsaid"
+description = "_said: an unread record with nothing planned is not said"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+old = '''    if planned or unread:
+        _said(chain, planned, unread)'''
+new = '''    if planned:
+        _said(chain, planned, unread)'''

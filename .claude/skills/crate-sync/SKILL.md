@@ -356,7 +356,11 @@ rather than planning another, after reading its screen with `crate run show
 RUN_ID`, by the same rules: `crate run decide RUN_ID GATE OPTION --actor
 session --continue`. A run named under `stale_runs` holds an answer over a
 plan that has since moved: answer it `abort` with its `clears` command and
-`--actor session`, which writes nothing.
+`--actor session`, which writes nothing. A waiting run whose playlist was
+since marked or twinned another way needs no answer: the next `--pairs` pass
+withdraws it (an entry `withdrawn`), and so does running its command again
+under it, `crate --run RUN_ID sync mark --job JOB_ID` or `sync twins --job
+JOB_ID`, which plans nothing and answers nothing (R-2669).
 
 **Then file what is marked**, a second run, since filing reads the marks as
 they stood when it was planned:
