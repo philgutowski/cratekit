@@ -3600,7 +3600,7 @@ crate inbox rotate
   PASS` refills a pass's mirrored INBOX playlists from the account. `crate
   report intake-aging` reads every playlist in INBOX's Archive and its years,
   or in an `Old` not yet moved over, as `kept`, never stale, expired, undated
-  or failed, whatever its age or date (R-2698).
+  or failed, whatever its age or date.
 
 **Adopting an existing library.** `crate adopt scan` queues a census; `crate
 adopt apply` shows the plan at `adopt.apply.approve` and files tracks and

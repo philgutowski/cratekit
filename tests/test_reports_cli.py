@@ -393,7 +393,7 @@ def test_a_name_dated_by_its_month_word_alone_is_said_to_be_at_most_its_age(conf
 
 
 def test_a_batch_kept_in_archive_is_never_failed_while_one_loose_in_inbox_goes_stale(library):
-    """R-2698: Archive and its years are kept for good (U1120), so nothing there expires.
+    """Archive and its years are kept for good (U1120), so nothing there expires.
 
     The config still carries ``reports.intake_expired_days``, as one written
     before U1120 does, and loads; a batch loose in INBOX still bands by it.

@@ -5385,7 +5385,7 @@ def test_a_grouping_dated_in_the_future_is_undated_rather_than_permanently_curre
     assert report.undated[0].intake_date is None
 
 
-# R-2698: a grouping under a folder kept for good is banded kept, never failed
+# Archive kept for good (U1120): a grouping under a folder kept for good is banded kept, never failed
 
 
 def _kept_tree() -> export.LibraryView:

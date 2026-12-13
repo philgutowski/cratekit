@@ -370,7 +370,7 @@ def report_intake_aging(ctx) -> Envelope:
     ``aging.thresholds_from``, so there is no second answer here. A batch the
     rotation keeps for good in INBOX's Archive, or in an ``Old`` the next
     rotation renames or files into Archive, is ``kept`` and never failed
-    (R-2698), so only a batch still loose in INBOX can expire.
+   , so only a batch still loose in INBOX can expire.
     """
     from cratekit.intake import inbox_order
     from cratekit.modules.reports import aging
