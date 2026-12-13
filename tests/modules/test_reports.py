@@ -5383,3 +5383,66 @@ def test_a_grouping_dated_in_the_future_is_undated_rather_than_permanently_curre
     assert report.current == ()
     assert report.undated[0].age_days is None
     assert report.undated[0].intake_date is None
+
+
+# R-2698: a grouping under a folder kept for good is banded kept, never failed
+
+
+def _kept_tree() -> export.LibraryView:
+    return _one_track_tree(
+        [
+            _folder(INTAKE.display, 3, 1),
+            *_playlist("phil_01_01_2026", [1], 2),
+            _folder("Archive", 2, 2),
+            _folder("2026", 1, 3),
+            *_playlist("phil_01_02_2026", [1], 4),
+            _close(3),
+            *_playlist("phil_1_5_99", [1], 3),
+            _close(2),
+            _close(1),
+            _folder("Elsewhere", 1, 1),
+            _folder("Archive", 1, 2),
+            _folder(INTAKE.display, 1, 3),
+            *_playlist("phil_01_03_2026", [1], 4),
+            _close(3),
+            _close(2),
+            _close(1),
+        ],
+        root_count=2,
+    )
+
+
+def test_a_grouping_under_a_kept_folder_is_kept_whatever_its_age_or_date():
+    thresholds = aging.AgingThresholds(stale_days=1, expired_days=2)
+    report = aging.intake_aging(
+        _kept_tree(), intake=INTAKE, thresholds=thresholds, today=TODAY, kept=frozenset({"Archive"})
+    )
+    assert [group.display for group in report.kept] == ["phil_01_02_2026", "phil_1_5_99"]
+    assert [group.display for group in report.expired] == ["phil_01_01_2026", "phil_01_03_2026"], (
+        "only a folder directly under the intake flow is kept; an Archive above it is not"
+    )
+    assert report.undated == ()
+    assert len(report.groupings) == 4
+
+
+def test_without_a_kept_folder_every_grouping_is_aged_as_before():
+    thresholds = aging.AgingThresholds(stale_days=1, expired_days=2)
+    report = aging.intake_aging(_kept_tree(), intake=INTAKE, thresholds=thresholds, today=TODAY)
+    assert report.kept == ()
+    assert [group.display for group in report.undated] == ["phil_1_5_99"]
+    assert len(report.expired) == 3
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        (("INBOX", "Archive", "2026", "b"), True),
+        (("INBOX", "Archive", "b"), True),
+        (("INBOX", "Archive"), False),
+        (("INBOX", "b"), False),
+        (("Archive", "INBOX", "b"), False),
+        (("X", "INBOX", "Archive", "b"), True),
+    ],
+)
+def test_kept_means_a_kept_folder_directly_under_the_intake_flow(path, expected):
+    assert aging.is_kept(path, intake="INBOX", kept=frozenset({"Archive"})) is expected

@@ -9,6 +9,9 @@ LOOKS old. This report bands every intake grouping by the date in its own name.
   depth, is aged the same way, so a two stage workflow is two thresholds.
 - An intake flow that is absent refuses rather than reading as one that is
   empty, since both would otherwise render as "nothing to do".
+- A grouping under a folder kept for good, INBOX's Archive and its years
+  since U1120, is banded ``kept``: never stale, expired or failed, since the
+  rotation put it there to stay and no action on it remains (R-2698).
 - There is no ledger: the report is a pure function of the names, the
   thresholds and today's date, and writes nothing. A decision that must outlive
   a process belongs in the review queue.
@@ -106,10 +109,12 @@ class AgingReport:
     stale: tuple[Grouping, ...] = ()
     current: tuple[Grouping, ...] = ()
     undated: tuple[Grouping, ...] = ()
+    #: Under a folder kept for good (INBOX / Archive and its years), dated or not.
+    kept: tuple[Grouping, ...] = ()
 
     @property
     def groupings(self) -> tuple[Grouping, ...]:
-        return (*self.expired, *self.stale, *self.current, *self.undated)
+        return (*self.expired, *self.stale, *self.current, *self.undated, *self.kept)
 
 
 def parse_intake_date(name: str) -> date | None:
@@ -220,20 +225,40 @@ def _grouping(playlist: Playlist, *, today: date) -> Grouping:
     )
 
 
+def is_kept(path: tuple[str, ...], *, intake: str, kept: frozenset[str]) -> bool:
+    """Whether a playlist's path runs through a kept folder directly under the intake flow.
+
+    The folder must sit IMMEDIATELY below an intake display and above the
+    playlist, so ``INBOX / Archive / 2026 / batch`` and ``INBOX / Archive /
+    batch`` are kept, while a playlist itself named ``Archive``, or an
+    ``Archive`` folder anywhere else, is not.
+    """
+    folders = path[:-1]
+    return any(
+        folders[index] == intake and folders[index + 1] in kept
+        for index in range(len(folders) - 1)
+    )
+
+
 def intake_aging(
     view: LibraryView,
     *,
     intake: taxonomy.Node,
     thresholds: AgingThresholds,
     today: date,
+    kept: frozenset[str] = frozenset(),
 ) -> AgingReport:
     """Band every intake grouping by age. Reads a document, writes nothing.
 
     ``today`` has no default, so the answer never depends on the wall clock.
+    ``kept`` names the folders under the intake flow whose groupings stay for
+    good (U1120's Archive), each banded ``kept`` whatever its age or date.
     """
-    expired, stale, current, undated = [], [], [], []
+    expired, stale, current, undated, kept_here = [], [], [], [], []
     for grouping in intake_groupings(view, intake=intake, today=today):
-        if grouping.age_days is None:
+        if is_kept(grouping.path, intake=intake.display, kept=kept):
+            kept_here.append(grouping)
+        elif grouping.age_days is None:
             undated.append(grouping)
         elif grouping.age_days > thresholds.expired_days:
             expired.append(grouping)
@@ -248,6 +273,7 @@ def intake_aging(
         stale=_oldest_first(stale),
         current=_oldest_first(current),
         undated=tuple(sorted(undated, key=lambda item: item.path)),
+        kept=_oldest_first(kept_here),
     )
 
 
