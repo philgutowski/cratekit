@@ -1598,3 +1598,73 @@ only when rehearsed.
 **Closes when:** the two plans share one library view, built once per
 rehearsal, or a timing on the real library shows the second walk is cheap.
 Ledger only.
+
+---
+
+## R-2696. An active taxonomy copy still declaring [intake_old] display "Old" is read as Archive with no line saying so
+
+**Found:** at the build of #1523, U1120, 2026-12-12.
+
+**The mechanism.** `inbox_order.archive_display` reads a declared display of
+`Old` as `Archive`, so a library whose active taxonomy was copied before U1120
+(the live one carries `[intake_old]` written on 2026-10-07) archives into
+`INBOX / Archive` while its copy still says Old. Nothing on the rotation's
+screen or in `crate doctor` names the difference; doctor's origin check only
+says the copy differs from the shipped template.
+
+**Measured cost.** None to the library: every INBOX reader (the rotation, the
+mirror, the landing's order) goes through the one helper, so they agree. A
+person reading the copy reads a name the tree no longer carries. Not driven
+on the live copy, which a cloud session never reads.
+
+**Closes when:** the live copy's display is edited to `Archive` by hand, or
+doctor's taxonomy check names a declared `Old` once. Ledger only.
+
+---
+
+## R-2697. A folder named Old under INBOX is read as the Archive's old name whatever [intake_old] declares
+
+**Found:** at the review of #1523, U1120, 2026-12-12.
+
+**The mechanism.** `rotate.archive_kinds` and `inbox_order.child` read a
+folder named `Old` directly under INBOX as the folder Archive replaced
+whenever the declared display is not `Old`. With a custom display (`Attic`),
+a person's own `Old` is renamed to it when no `Attic` is there, and beside
+one its playlists are filed into the years and it reads just above Attic.
+
+**Measured cost.** Driven at round one's review with `display = "Attic"`: the
+person's `Old` playlist was planned to be filed. Everything is shown at the
+explicit gate and rehearsed, nothing is removed. Reachable only with a custom
+display; Phillip's library uses the shipped one, and no other library is
+known.
+
+**Closes when:** the legacy name is honoured only when the declared display
+is the shipped `Archive`, or a person's taxonomy can name its own legacy
+folder. Ledger only.
+
+---
+
+## R-2698. The intake aging report fails every batch kept in INBOX / Archive past intake_expired_days, with a remedy that no longer exists
+
+**Found:** at the review of #1523, U1120, 2026-12-12.
+
+**The mechanism.** U1120 kept `reports.intake_expired_days` for the intake
+aging report alone (`modules/reports/aging.py`), which bands every grouping
+under the intake display at any depth, `INBOX / Archive / <year>` included.
+An archived batch now stays there for good, so every one past 90 days is
+banded expired, a band that meant the rotation would remove it.
+`config_validate` also still refuses an `intake_expired_days` below
+`intake_stale_days`, a pair the rotation no longer reads.
+
+**Measured cost.** Driven at round one's review on an export of rekordbox's
+shape (INBOX holding a batch, `Archive / 2026` holding one landed in January):
+`crate report intake-aging EXPORT --as-of 2026-12-12` exits 0 with the check
+`fail expired.INBOX/Archive/2026/2026-01-05 Tidal playlists`, remedy
+`complete-pending-action`, though no action remains. The live `Archive / 2026`
+of 49 playlists would fill the band at once and it only grows. The export
+itself is rekordbox's, so the input was built by hand rather than produced.
+
+**Closes when:** the aging report reads Archive and its years as kept rather
+than expired, or drops its expired band, and the key and its pair check are
+retired by a removal card (METHOD's Retired code goes). It earns an issue on
+(b): the report says something false.
