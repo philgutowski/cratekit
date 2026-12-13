@@ -1755,3 +1755,25 @@ tell a restored landing apart, and counted as rolled back. Ledger only.
 **Measured cost.** A track removed that way keeps its file on the volume until it is trashed by hand; nothing is lost and the review says so on its gate. A restore to before the same landing reads the same and keeps its file too, pinned by `tests/test_intake_land_homed_native.py`.
 
 **Closes when:** Phillip answers the question on #1533. Keeping the files (recommended, taken) closes it as it stands. A marker playlist per such landing kept outside INBOX, a later landing recording which earlier landings it found standing, or the landing recording the UUIDs of the artist rows it mints (a partial proof, sound only while rekordbox keeps an orphan artist as 7.2.20 did) is a new card. Ledger only: the files are kept, so no data is at risk.
+
+---
+
+## R-2703. With no [intake_old] declared, the intake aging report still fails a batch left in INBOX / Archive
+
+**Found:** at the review of #1531, R-2698, 2026-12-13.
+
+**The mechanism.** `report intake-aging` names the kept folders from the
+active taxonomy's `[intake_old]` (`inbox_order.archive_display`). An active
+copy with that section deleted names none, so a batch already filed in
+`INBOX / Archive / <year>` is aged again and, past
+`reports.intake_expired_days`, reads expired with the remedy
+`complete-pending-action`.
+
+**Measured cost.** Driven by the review on a fixture export with the section
+removed: the Archive batch reads expired. The producer, a person deleting the
+section after a rotation has run, was not driven; the rotation itself refuses
+to run without it, so reachability is unmeasured.
+
+**Closes when:** the report reads the shipped `Archive` as kept even with no
+`[intake_old]`, or the taxonomy refuses removing the section while its folder
+holds playlists. Ledger only.
