@@ -10,7 +10,7 @@ unplaced`` lists it (2026-11-04); a FAVOURITE is placed as a heart is, through
 ``favorites.placement``, never into a quarter; an UNFAVOURITE leaves All
 Favorites and its filing playlists but stays hearted on the account (the two
 step rule of 2026-10-14); a JOIN or LEAVE changes a batch found live directly
-under INBOX, never Old. An edit to a WIP playlist (U959) is held as the account
+under INBOX, never Archive. An edit to a WIP playlist (U959) is held as the account
 has it and never carried here.
 
 ONE GUARDED SESSION FOR EVERY TRACK: the file's two tags first, each read back,
@@ -828,7 +828,7 @@ def _plan_inbox(
     cfg: config.Config, db: Any, declared: Any, registry: Any, carried: Sequence[edits.Decision],
     live: Any, skip: Any, today: date | None,
 ) -> list[Change]:
-    """Every INBOX edit, each batch found live directly under INBOX on ``db``; Old is never touched (U204)."""
+    """Every INBOX edit, each batch found live directly under INBOX on ``db``; Archive is never touched (U204)."""
     from cratekit.intake import rotate
     from cratekit.modules.outbound import mirror_edits as edits
 
@@ -853,7 +853,7 @@ def _plan_inbox(
             skip(
                 decision,
                 f"{batch!r} is no longer one batch directly under {batches.root_name}, so "
-                f"nothing is written to it; Old is never touched",
+                f"nothing is written to it; Archive is never touched",
             )
             continue
         (pid,) = found

@@ -1,17 +1,27 @@
-"""Rotate INBOX: a stale batch moves into Old, an expired one in Old is removed (U111).
+"""Rotate INBOX: a stale batch moves into Archive's year folder and stays there for good (U111, U1120).
 
 Every landing adds one batch playlist to INBOX, so the rotation keeps it short:
+a batch directly under INBOX older than ``reports.intake_stale_days`` moves into
+``INBOX / Archive / <year>``, the folder ``[intake_old]`` declares and inside it
+the year of the batch's ``created_at`` (its landing day when the row records
+none), the year folder made when absent. Phillip decided on 2026-12-12 that an
+archived batch is KEPT FOR GOOD: the rotation removes no playlist, so
+``reports.intake_expired_days`` is not read here, and the commit admits no
+removal.
 
-* a batch directly under INBOX older than ``reports.intake_stale_days`` moves
-  into the folder ``[intake_old]`` declares, ``INBOX / Old``;
-* a batch directly under Old older than ``reports.intake_expired_days`` is
-  removed.
-
-TRACKS ARE NEVER REMOVED. A move changes the node's parent and position only;
-a removal soft deletes the node and its own memberships, as rekordbox removes
-a playlist, so every track stays in the collection and every other playlist.
-Both are asserted from SQL before the commit through
+TRACKS ARE NEVER REMOVED. A move changes the node's parent and position only,
+so every track stays in the collection and every other playlist. Asserted from
+SQL before the commit through
 :func:`cratekit.core.rb_writer.assert_node_changes_confined`.
+
+THE MIGRATION IS THE ROTATION'S OWN (U1120), so the tree is accepted in either
+state: a plain playlist directly inside Archive is filed into its year folder;
+a live folder named ``Old`` under INBOX is renamed Archive, by identifier and
+confined to that row's name and bookkeeping, when no Archive is there; with
+both there, Old's playlists are filed into Archive's years and the emptied Old
+is listed, never removed. A declared display still ``Old``, an active copy
+made before U1120, is read as Archive (:func:`inbox_order.archive_display`).
+A playlist with no creation date to file it by is listed and left where it is.
 
 WHAT A BATCH IS, decided here and nowhere else, and the plan says which rule:
 a native landing's ``run record`` names it by identifier; its name ends
@@ -20,19 +30,22 @@ a native landing's ``run record`` names it by identifier; its name ends
 (``recorded name``, the LATEST proven landing winning); or its name is U110's
 ``2026-10-03 Tidal playlists`` shape and a batch folder of that name is there
 (``dated name``). An unproven import made no playlist, so one of that name
-made later is a person's.
+made later is a person's. ONLY INBOX'S DIRECT CHILDREN ARE EVER BATCHES:
+Archive, its years and what they hold are never aged, rotated or mirrored.
 
 EVERYTHING ELSE IS LEFT ALONE AND LISTED with its kind and reason; the account
 mirror reads this one classifier (U214). A BATCH'S AGE is its landing date from
 the run record, else the row's ``created_at``; with neither, or dated after the
-day asked, it is left alone rather than guessed at. A batch past expiry still
-in INBOX moves, so every batch is seen in Old by one plan before one removes it.
+day asked, it is left alone rather than guessed at.
 
-INBOX AND OLD READ NEWEST FIRST (U1119): the plan names each folder's order
-after its moves and removals, :mod:`cratekit.intake.inbox_order`'s, and the
-rows it repositions, in its digest; the write renumbers both, live rows 1 to
-N, in the same commit, so a batch moved into Old lands at its top. A plan of
-no move and no removal over a folder out of order writes the reorder alone.
+INBOX, ARCHIVE AND EACH YEAR READ NEWEST FIRST (U1119, U1120): INBOX with
+Analyze first and Archive last, Archive with its years newest year first and
+anything else of a person's after them in its order, each year newest first by
+:mod:`cratekit.intake.inbox_order`'s key. The plan names each folder's order
+after its moves, and the rows it repositions, in its digest; the write
+renumbers each, live rows 1 to N, in the same commit, so a batch lands at the
+top of its year. A plan of no move over a folder out of order writes the
+reorder alone.
 
 Layer: modules. It opens no database of its own: the verb hands it a handle.
 """
@@ -56,10 +69,11 @@ from cratekit.write.row_defaults import watched_roots
 #: The session workflow a rotation is recorded under.
 WORKFLOW = "inbox-rotate"
 
-#: What a planned batch will do, and the band of one that stays.
+#: What a planned batch will do: move into Archive, or stay in INBOX.
 MOVE = "move"
-REMOVE = "remove"
 KEEP = "keep"
+#: A playlist already in Archive, or in the Old it replaced, filed into its year (U1120).
+FILE = "file"
 
 #: How a playlist was recognised as a batch.
 BY_RECORD = "run record"
@@ -72,39 +86,45 @@ AGED_FROM_RECORD = "run record"
 AGED_FROM_CREATED = "playlist created"
 
 #: Each kind of node left alone, and what a person reads beside its name (U214).
-LEFT_OLD = "old"
+LEFT_ARCHIVE = "archive"
+LEFT_LEGACY = "old"
+LEFT_YEAR = "year"
 LEFT_FOLDER = "folder"
 LEFT_SMART = "smart playlist"
 LEFT_ANALYZE = "analyze"
 LEFT_UNRECOGNISED = "playlist"
 LEFT_UNDATED = "batch"
+LEFT_UNFILED = "unfiled"
 LEFT_NO_KIND = "no kind"
 LEFT_SHOWN: Mapping[str, str] = {
-    LEFT_OLD: "the Old folder",
+    LEFT_ARCHIVE: "the Archive folder",
+    LEFT_LEGACY: "the Old folder Archive replaced",
+    LEFT_YEAR: "a year of the Archive",
     LEFT_FOLDER: "a folder",
     LEFT_SMART: "a smart playlist",
     LEFT_ANALYZE: "the Analyze playlist",
     LEFT_UNRECOGNISED: "not recognised as a batch",
     LEFT_UNDATED: "a batch with no age",
+    LEFT_UNFILED: "a playlist with no year to file it by",
     LEFT_NO_KIND: "a playlist row of no recorded kind",
 }
 
 #: The suffix a batch named for its run carried before U110.
 INBOXED_SUFFIX = "_inboxed"
 
-#: The tables the rotation's one commit admits a removal in, and only it.
-REMOVALS: tuple[str, ...] = (rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE)
+#: Where a node inside the Old folder Archive replaced sits, as a ``place`` (U1120).
+LEGACY_PLACE = "old"
 
 _ORIGIN = ("intake.rotate",)
 
 
 @dataclass(frozen=True, slots=True)
 class Batch:
-    """One batch playlist, where it sits, how old it is, and what happens to it."""
+    """One batch playlist in INBOX, how old it is, and what happens to it."""
 
     playlist_id: str
     name: str
-    #: The taxonomy id of the node it sits under, the intake's or Old's.
+    #: The taxonomy id of the node it sits under, the intake's.
     place: str
     recognised_by: str
     landed: date
@@ -112,9 +132,11 @@ class Batch:
     age_days: int
     tracks: int
     action: str
+    #: The Archive year it moves into: its ``created_at`` year, else its landing's (U1120).
+    year: int
 
     def to_json(self) -> dict[str, Any]:
-        return {
+        shown = {
             "action": self.action,
             "id": self.playlist_id,
             "playlist": self.name,
@@ -125,11 +147,36 @@ class Batch:
             "age_days": self.age_days,
             "tracks": self.tracks,
         }
+        if self.action == MOVE:
+            shown["year"] = self.year
+        return shown
+
+
+@dataclass(frozen=True, slots=True)
+class Filed:
+    """One playlist already in Archive, or in the Old it replaced, filed into its year (U1120)."""
+
+    playlist_id: str
+    name: str
+    #: Archive's taxonomy id, or :data:`LEGACY_PLACE` for the Old folder.
+    place: str
+    year: int
+    tracks: int
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "action": FILE,
+            "id": self.playlist_id,
+            "playlist": self.name,
+            "in": self.place,
+            "year": self.year,
+            "tracks": self.tracks,
+        }
 
 
 @dataclass(frozen=True, slots=True)
 class Left:
-    """One node under INBOX or Old the rotation does not touch, and why."""
+    """One node under INBOX, Archive or Old the rotation does not touch, and why."""
 
     playlist_id: str
     name: str
@@ -161,23 +208,35 @@ class Left:
         return f"{self.name}{rows}, {LEFT_SHOWN.get(self.kind, self.kind)}"
 
 
-#: What :attr:`Order.folder` says: the intake folder or Old (U1119).
+#: What :attr:`Order.folder` says: the intake folder, Archive, or ``archive / <year>``.
 INTAKE_FOLDER = "intake"
-OLD_FOLDER = "old"
+ARCHIVE_FOLDER = "archive"
 
-#: The Old folder a run creates, named in an order before it has an identifier.
-NEW_OLD = "<old, created by this run>"
+#: The Archive a run creates, named in an order before it has an identifier.
+NEW_ARCHIVE = "<archive, created by this run>"
+
+
+def new_year(year: int) -> str:
+    """The year folder a run creates, named in an order before it has an identifier."""
+    return f"<{year}, created by this run>"
+
+
+def year_folder(year: int) -> str:
+    """What :attr:`Order.folder` says of one year: ``archive / 2026``."""
+    return f"{ARCHIVE_FOLDER} / {year}"
 
 
 @dataclass(frozen=True, slots=True)
 class Order:
     """One folder's live children as the write leaves them, newest first (U1119)."""
 
-    #: :data:`INTAKE_FOLDER` or :data:`OLD_FOLDER`, never read off the taxonomy ids.
+    #: :data:`INTAKE_FOLDER`, :data:`ARCHIVE_FOLDER` or :func:`year_folder`'s.
     folder: str
-    #: The taxonomy id of the folder, as a batch's ``in`` names it.
+    #: The taxonomy id of the folder's tree node, the intake's or Archive's.
     place: str
-    #: Every live child after the write, in its place 1 to N, :data:`NEW_OLD` for an Old made.
+    #: The folder's identifier, or :data:`NEW_ARCHIVE` or :func:`new_year`'s for one made.
+    key: str
+    #: Every live child after the write, in its place 1 to N, a placeholder for one made.
     order: tuple[str, ...]
     #: Each child already there whose position the write changes.
     repositioned: tuple[str, ...]
@@ -186,10 +245,10 @@ class Order:
         return {
             "folder": self.folder,
             "in": self.place,
+            "id": self.key,
             "order": list(self.order),
             "repositioned": list(self.repositioned),
         }
-
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,15 +258,14 @@ class RotationPlan:
     tree_id: str
     root_id: str
     root_name: str
-    old_place: str
-    old_display: str
-    #: The live Old folder's identifier, or None when the write would create it.
-    old_id: str | None
+    archive_place: str
+    archive_display: str
+    #: The live Archive's identifier, the Old renamed included; None when the write would create it.
+    archive_id: str | None
     as_of: date
     stale_days: int
-    expired_days: int
     moves: tuple[Batch, ...]
-    removals: tuple[Batch, ...]
+    filed: tuple[Filed, ...]
     kept: tuple[Batch, ...]
     left: tuple[Left, ...]
     #: Session records that could not be read, an unlisted log counting as one.
@@ -215,8 +273,14 @@ class RotationPlan:
     digest: str
     #: The session log could not be listed, so the warning names no count (R-1255).
     log_unlisted: bool = False
-    #: INBOX's order, then Old's when it is there or made (U1119).
+    #: INBOX's order, then Archive's and each year's when there or made (U1119, U1120).
     orders: tuple[Order, ...] = ()
+    #: The Old folder renamed Archive by this run, None when none is (U1120).
+    renamed_from: str | None = None
+    #: Each year folder already in Archive, ``(year, identifier)``, newest year first.
+    years: tuple[tuple[int, str], ...] = ()
+    #: Each year folder this run makes, newest year first.
+    years_made: tuple[int, ...] = ()
 
     @property
     def repositioned(self) -> int:
@@ -225,11 +289,11 @@ class RotationPlan:
 
     @property
     def writes(self) -> bool:
-        return bool(self.moves or self.removals or self.repositioned)
+        return bool(self.moves or self.filed or self.renamed_from or self.repositioned)
 
     @property
-    def creates_old(self) -> bool:
-        return bool(self.moves) and self.old_id is None
+    def creates_archive(self) -> bool:
+        return self.archive_id is None and bool(self.moves)
 
 
 @dataclass(frozen=True, slots=True)
@@ -237,11 +301,13 @@ class Rotated:
     """What the commit landed, read back from SQL after it."""
 
     moved: tuple[str, ...]
-    removed: tuple[str, ...]
-    old_id: str
-    old_created: bool
-    #: The membership rows the removal marked, as the writer returned them.
-    memberships_removed: int
+    filed: tuple[str, ...]
+    archive_id: str
+    archive_created: bool
+    #: The year folders the commit made.
+    years_created: int
+    #: Whether the Old folder was renamed Archive.
+    renamed: bool
     session_id: str
     #: Every way the read back disagrees with the plan, empty when it agrees.
     disagreements: tuple[str, ...]
@@ -255,25 +321,30 @@ def identity(plan: RotationPlan) -> dict[str, Any]:
         "kind": "inbox-rotate",
         "tree": plan.tree_id,
         "root": plan.root_id,
-        "old": {"id": plan.old_id, "display": plan.old_display},
+        "archive": {
+            "id": plan.archive_id,
+            "display": plan.archive_display,
+            "renamed from": plan.renamed_from,
+        },
         "as_of": plan.as_of.isoformat(),
         "stale_days": plan.stale_days,
-        "expired_days": plan.expired_days,
         "moves": [batch.to_json() for batch in plan.moves],
-        "removals": [batch.to_json() for batch in plan.removals],
+        "filed": [one.to_json() for one in plan.filed],
         "kept": [batch.to_json() for batch in plan.kept],
         "left": [node.identity() for node in plan.left],
         "orders": [order.to_json() for order in plan.orders],
+        "years": [list(one) for one in plan.years],
+        "years made": list(plan.years_made),
     }
 
 
 def old_node(declared: taxonomy.Taxonomy) -> taxonomy.Node:
-    """The declared Old folder, or the refusal that says to declare it."""
+    """The declared Archive folder, a display still ``Old`` read as Archive, or the refusal."""
     if declared.intake_old is None:
         raise refuse(
             "intake-old-undeclared",
             "this library's taxonomy declares no [intake_old] folder, so there is "
-            "nowhere to rotate a stale batch into; the folder is declared beside "
+            "nowhere to archive a stale batch into; the folder is declared beside "
             "the intake flow and this verb will not invent one",
             remedy=Remedy.FIX_CONFIG_VALUES,
             steps=(
@@ -283,7 +354,7 @@ def old_node(declared: taxonomy.Taxonomy) -> taxonomy.Node:
             origin=_ORIGIN,
             detail={"intake": declared.intake.id},
         )
-    return declared.intake_old
+    return replace(declared.intake_old, display=str(inbox_order.archive_display(declared)))
 
 
 def anchored_root(
@@ -478,6 +549,48 @@ def _created_date(row: Any) -> date | None:
     return created if isinstance(created, date) else None
 
 
+def _year(row: Any, landed: date) -> int:
+    """The Archive year a batch moves into: its ``created_at`` year, else its landing's."""
+    created = _created_date(row)
+    return (created or landed).year
+
+
+def year_of(name: str) -> int | None:
+    """The year a folder of Archive is named for, ``None`` for a name that is not four digits."""
+    bare = name.strip()
+    return int(bare) if len(bare) == 4 and bare.isascii() and bare.isdigit() else None
+
+
+def archive_kinds(children: Iterable[Any], display: str | None) -> dict[str, str]:
+    """Each folder directly under INBOX that is Archive, or the Old it replaced, by identifier.
+
+    A folder named as Archive is :data:`LEFT_ARCHIVE`; one named
+    :data:`inbox_order.LEGACY_OLD` is Archive when no folder of Archive's name
+    is there, the one the rotation renames, and :data:`LEFT_LEGACY` beside one.
+    ``display`` None, when no ``[intake_old]`` is declared, names none.
+    """
+    if display is None:
+        return {}
+    folders = [row for row in children if rb_writer.is_folder(row)]
+    named = [str(row.ID) for row in folders if str(getattr(row, "Name", "") or "") == display]
+    legacy = [
+        str(row.ID)
+        for row in folders
+        if display != inbox_order.LEGACY_OLD
+        and str(getattr(row, "Name", "") or "") == inbox_order.LEGACY_OLD
+    ]
+    kinds = {key: LEFT_ARCHIVE for key in named}
+    kinds.update({key: LEFT_LEGACY if named else LEFT_ARCHIVE for key in legacy})
+    return kinds
+
+
+#: Why each kind of node Archive and the Old folder hold is left where it is (U1120).
+_KEPT_FOLDER = (
+    "a folder is never a batch, nothing inside it is filed or rotated, and it keeps "
+    "its place after the years"
+)
+
+
 def _classify(
     cfg: config.Config,
     db: Any,
@@ -486,14 +599,12 @@ def _classify(
     place: str,
     found: Landings,
     today: date,
-    in_old: bool = False,
-    old_display: str | None = None,
+    archives: Mapping[str, str],
 ) -> Batch | Left:
-    """One node as a batch, or as left alone with its kind and reason.
+    """One node directly under INBOX as a batch, or as left alone with its kind and reason.
 
-    ``old_display`` names the folder of that name directly under INBOX as Old,
-    ``None`` when no Old is declared. An unread record or music folder is said
-    as such, never as no record or no batch folder (U214).
+    ``archives`` is :func:`archive_kinds`'s answer. An unread record or music
+    folder is said as such, never as no record or no batch folder (U214).
     """
     playlist_id, name = str(row.ID), str(getattr(row, "Name", "") or "")
 
@@ -502,11 +613,19 @@ def _classify(
         return Left(playlist_id, name, place, kind, reason, tracks)
 
     if rb_writer.is_folder(row):
-        if not in_old and old_display is not None and name == old_display:
+        if archives.get(playlist_id) == LEFT_ARCHIVE:
             return left(
-                LEFT_OLD,
+                LEFT_ARCHIVE,
                 "the folder a stale batch moves into is never a batch, and a batch "
-                "in it has left INBOX",
+                "in it is kept for good",
+                counted=False,
+            )
+        if archives.get(playlist_id) == LEFT_LEGACY:
+            return left(
+                LEFT_LEGACY,
+                "the folder Archive replaced: its playlists are filed into Archive's "
+                "years, and it is listed and never removed, so remove it in rekordbox "
+                "once it is empty",
                 counted=False,
             )
         return left(
@@ -524,8 +643,8 @@ def _classify(
     if not rb_writer.is_plain_playlist(row):
         return left(LEFT_SMART, "a smart playlist is never a batch", counted=False)
     # INBOX / ANALYZE IS NEVER A BATCH (U166), whatever an old record says: it
-    # holds the rows awaiting analysis, and Old would take them out of the visit.
-    if not in_old and name == native.ANALYZE:
+    # holds the rows awaiting analysis, and Archive would take them out of the visit.
+    if name == native.ANALYZE:
         return left(
             LEFT_ANALYZE,
             "the playlist every landing fills with the rows awaiting analysis is "
@@ -559,11 +678,6 @@ def _classify(
             LEFT_UNDATED, f"dated {landed.isoformat()}, after {today.isoformat()}, so its age is unknown"
         )
     age = (today - landed).days
-    stale_days, expired_days = cfg.reports.intake_stale_days, cfg.reports.intake_expired_days
-    if in_old:
-        action = REMOVE if age > expired_days else KEEP
-    else:
-        action = MOVE if age > stale_days else KEEP
     return Batch(
         playlist_id,
         name,
@@ -573,8 +687,57 @@ def _classify(
         aged_from,
         age,
         _track_count(db, row),
-        action,
+        MOVE if age > cfg.reports.intake_stale_days else KEEP,
+        _year(row, landed),
     )
+
+
+def _held(db: Any, row: Any, place: str, *, in_old: bool) -> Filed | Left:
+    """One node inside Archive or the Old it replaced: filed into its year, or left in place.
+
+    A YEAR FOLDER, a folder of a person's, a smart playlist and a row of no
+    recorded kind keep their place; a plain playlist is filed by its creation
+    year, and one with no creation date is listed and left (U1120).
+    """
+    playlist_id, name = str(row.ID), str(getattr(row, "Name", "") or "")
+    if rb_writer.is_folder(row):
+        if not in_old and year_of(name) is not None:
+            return Left(
+                playlist_id, name, place, LEFT_YEAR,
+                "a year of the Archive: every batch in it is kept for good, never "
+                "aged, rotated or mirrored",
+            )
+        return Left(playlist_id, name, place, LEFT_FOLDER, _KEPT_FOLDER)
+    if rb_writer.playlist_kind(row) is None:
+        return Left(
+            playlist_id, name, place, LEFT_NO_KIND,
+            "a playlist row of no recorded kind is never filed, since it may be a folder",
+        )
+    if not rb_writer.is_plain_playlist(row):
+        return Left(playlist_id, name, place, LEFT_SMART, "a smart playlist is never filed")
+    created = _created_date(row)
+    if created is None:
+        return Left(
+            playlist_id, name, place, LEFT_UNFILED,
+            "it records no creation date to file it into a year by, so it stays where it is",
+            _track_count(db, row),
+        )
+    return Filed(playlist_id, name, place, created.year, _track_count(db, row))
+
+
+def _one_each(rows: Sequence[Any], what: str, detail_key: str, *, where: str = "the intake folder") -> Any:
+    """The one live folder of a name, ``None`` with none, or the refusal of two."""
+    if len(rows) > 1:
+        raise refuse(
+            "intake-old-undeclared",
+            f"{where} holds {len(rows)} live folders that are {what}, and "
+            f"a rotation that targets the folder by name cannot tell them apart; "
+            f"merge them in rekordbox, nothing was written",
+            remedy=Remedy.COMPLETE_PENDING_ACTION,
+            origin=_ORIGIN,
+            detail={detail_key: [str(row.ID) for row in rows]},
+        )
+    return rows[0] if rows else None
 
 
 def plan_rotation(
@@ -587,115 +750,160 @@ def plan_rotation(
 ) -> RotationPlan:
     """Plan the rotation against an open handle. Reads, writes nothing.
 
-    The thresholds are configuration's, ``today`` has no default, and ONLY THE
-    DIRECT CHILDREN OF INBOX AND OF OLD ARE ASKED: a playlist a person filed
-    inside a folder of their own has been organised, not forgotten.
+    The threshold is configuration's, ``today`` has no default, and ONLY THE
+    DIRECT CHILDREN OF INBOX, OF ARCHIVE AND OF THE OLD IT REPLACED ARE ASKED: a
+    playlist a person filed inside a folder of their own has been organised,
+    not forgotten, and a year's batches are kept for good.
     """
-    old = old_node(declared)
+    archive = old_node(declared)
     tree_id = declared.intake.id
     root_id = anchored_root(db, tree_id, registry)
     found = landings(cfg)
     children = _live_children(db, root_id)
-    olds = [row for row in children if rb_writer.is_folder(row) and row.Name == old.display]
-    if len(olds) > 1:
-        raise refuse(
-            "intake-old-undeclared",
-            f"the intake folder holds {len(olds)} live folders named "
-            f"{old.display!r}, and a rotation that targets the folder by name "
-            f"cannot tell them apart; merge them in rekordbox, nothing was written",
-            remedy=Remedy.COMPLETE_PENDING_ACTION,
-            origin=_ORIGIN,
-            detail={"folders": [str(row.ID) for row in olds]},
-        )
-    old_row = olds[0] if olds else None
-    # WHERE A ROW SITS IS READ OFF THE TREE, never off the two taxonomy ids,
-    # which a hand edited template could make equal.
-    nodes = [(row, tree_id, False) for row in children]
-    if old_row is not None:
-        nodes += [(row, old.id, True) for row in _live_children(db, str(old_row.ID))]
+    kinds = archive_kinds(children, archive.display)
+    archive_row = _one_each(
+        [row for row in children if kinds.get(str(row.ID)) == LEFT_ARCHIVE],
+        f"Archive ({archive.display!r} or {inbox_order.LEGACY_OLD!r})",
+        "folders",
+    )
+    legacy_row = _one_each(
+        [row for row in children if kinds.get(str(row.ID)) == LEFT_LEGACY],
+        f"the Old folder Archive replaced ({inbox_order.LEGACY_OLD!r})",
+        "old folders",
+    )
+    renamed_from = (
+        str(archive_row.ID)
+        if archive_row is not None and str(getattr(archive_row, "Name", "") or "") != archive.display
+        else None
+    )
     batches: list[Batch] = []
     left: list[Left] = []
-    for row, place, in_old in nodes:
+    for row in children:
         classified = _classify(
-            cfg,
-            db,
-            row,
-            place=place,
-            in_old=in_old,
-            found=found,
-            today=today,
-            old_display=old.display,
+            cfg, db, row, place=tree_id, found=found, today=today, archives=kinds
         )
         (batches if isinstance(classified, Batch) else left).append(classified)
+    filed: list[Filed] = []
+    held: list[Any] = []
+    years: dict[int, str] = {}
+    year_rows: dict[int, list[Any]] = {}
+    for parent, place, in_old in (
+        (archive_row, archive.id, False), (legacy_row, LEGACY_PLACE, True)
+    ):
+        if parent is None:
+            continue
+        for row in _live_children(db, str(parent.ID)):
+            one = _held(db, row, place, in_old=in_old)
+            if isinstance(one, Filed):
+                filed.append(one)
+            else:
+                left.append(one)
+            if not in_old and not isinstance(one, Filed):
+                held.append(row)
+            if isinstance(one, Left) and one.kind == LEFT_YEAR:
+                year_rows.setdefault(int(year_of(one.name) or 0), []).append(row)
+    for year, rows in year_rows.items():
+        years[year] = str(
+            _one_each(rows, f"the year {year}", "years", where=f"the {archive.display} folder").ID
+        )
 
     def oldest_first(action: str) -> tuple[Batch, ...]:
         chosen = (batch for batch in batches if batch.action == action)
         return tuple(sorted(chosen, key=lambda one: (-one.age_days, one.name, one.playlist_id)))
 
-    moves, removals = oldest_first(MOVE), oldest_first(REMOVE)
+    moves = oldest_first(MOVE)
+    filings = tuple(sorted(filed, key=lambda one: (-one.year, one.place, one.name, one.playlist_id)))
+    needed = {batch.year for batch in moves} | {one.year for one in filings}
+    years_made = tuple(sorted(needed - set(years), reverse=True))
     planned = RotationPlan(
         tree_id=tree_id,
         root_id=str(root_id),
         root_name=str(getattr(db.get_playlist(ID=root_id), "Name", "") or ""),
-        old_place=old.id,
-        old_display=old.display,
-        old_id=str(old_row.ID) if old_row is not None else None,
+        archive_place=archive.id,
+        archive_display=archive.display,
+        archive_id=str(archive_row.ID) if archive_row is not None else None,
         as_of=today,
         stale_days=cfg.reports.intake_stale_days,
-        expired_days=cfg.reports.intake_expired_days,
         moves=moves,
-        removals=removals,
+        filed=filings,
         kept=oldest_first(KEEP),
         left=tuple(sorted(left, key=lambda node: (node.place, node.name, node.playlist_id))),
         unreadable_records=found.unreadable,
         digest="",
         log_unlisted=found.unlisted,
-        orders=_orders(
-            db, children, olds, tree_id=tree_id, old=old, moves=moves, removals=removals
-        ),
+        orders=(),
+        renamed_from=renamed_from,
+        years=tuple(sorted(years.items(), reverse=True)),
+        years_made=years_made,
     )
+    orders = _orders(db, children, held, planned, archive_row=archive_row)
+    planned = replace(planned, orders=orders)
     return replace(planned, digest=digest_of(identity(planned)))
 
 
 def _orders(
     db: Any,
     children: Sequence[Any],
-    olds: Sequence[Any],
+    held: Sequence[Any],
+    plan: RotationPlan,
     *,
-    tree_id: str,
-    old: taxonomy.Node,
-    moves: Sequence[Batch],
-    removals: Sequence[Batch],
+    archive_row: Any,
 ) -> tuple[Order, ...]:
-    """INBOX and Old as the write leaves them: what moves out, in and goes, then the order.
+    """INBOX, Archive and each year as the write leaves them: what moves out, in, then the order.
 
     The write takes these orders as they are, so the plan and the write never
-    disagree on a tie. A child moved into Old is counted among the moves, not
-    repositioned; the Old this run makes is placed, never counted.
+    disagree on a tie. A child moved or filed is counted among the moves, not
+    repositioned; a folder this run makes is placed, never counted.
     """
-    moved = {batch.playlist_id for batch in moves}
-    gone = {batch.playlist_id for batch in removals}
-    old_row = olds[0] if olds else None
+    moved = {batch.playlist_id for batch in plan.moves} | {one.playlist_id for one in plan.filed}
+    archive_key = plan.archive_id or NEW_ARCHIVE
+    made = {NEW_ARCHIVE, *(new_year(year) for year in plan.years_made)}
 
-    def read(rows: Iterable[Any], **pins: str | None) -> list[inbox_order.Child]:
-        return [inbox_order.child(row, **pins) for row in rows]
+    def pinned(row: Any) -> inbox_order.Child:
+        # THE LANDING'S READING, so the two orders agree: an Old beside Archive
+        # just above it (U1120).
+        one = inbox_order.child(row, first=native.ANALYZE, last=plan.archive_display)
+        # ARCHIVE PINNED LAST BY IDENTIFIER, so the Old renamed this run is too.
+        return replace(one, role=inbox_order.LAST) if one.playlist_id == plan.archive_id else one
 
-    inbox = read((row for row in children if str(row.ID) not in moved), first=native.ANALYZE, last=old.display)
-    if moves and old_row is None:
-        inbox.append(inbox_order.Child(NEW_OLD, inbox_order.LAST, None, 0))
+    inbox = [pinned(row) for row in children if str(row.ID) not in moved]
+    if plan.creates_archive:
+        inbox.append(inbox_order.Child(NEW_ARCHIVE, inbox_order.LAST, None, 0))
     order = inbox_order.target(inbox)
-    orders = [Order(INTAKE_FOLDER, tree_id, order, _counted(inbox, order, skip={NEW_OLD}))]
-    if old_row is not None or moves:
-        held = (
-            [row for row in _live_children(db, str(old_row.ID)) if str(row.ID) not in gone]
-            if old_row is not None
-            else []
+    orders = [Order(INTAKE_FOLDER, plan.tree_id, plan.root_id, order, _counted(inbox, order, skip=made))]
+    if archive_row is None and not plan.creates_archive:
+        return tuple(orders)
+    within = [inbox_order.child(row) for row in held]
+    within += [inbox_order.Child(new_year(year), inbox_order.HELD, None, 0) for year in plan.years_made]
+    keyed = {**{key: year for year, key in plan.years}, **{new_year(y): y for y in plan.years_made}}
+    order = archive_order(within, keyed)
+    orders.append(
+        Order(ARCHIVE_FOLDER, plan.archive_place, archive_key, order, _counted(within, order, skip=made))
+    )
+    joining: dict[int, list[Any]] = {}
+    sources = {str(row.ID): row for row in children}
+    for one in (*plan.moves, *plan.filed):
+        joining.setdefault(one.year, []).append(one.playlist_id)
+    for year, key in (*plan.years, *((y, new_year(y)) for y in plan.years_made)):
+        rows = [] if key in made else _live_children(db, key)
+        rows += [sources[pid] if pid in sources else db.get_playlist(ID=pid) for pid in joining.get(year, ())]
+        inside = [inbox_order.child(row) for row in rows]
+        order = inbox_order.target(inside)
+        orders.append(
+            Order(year_folder(year), plan.archive_place, key, order, _counted(inside, order, skip=moved))
         )
-        joining = [row for row in children if str(row.ID) in moved]
-        within = read([*held, *joining])
-        order = inbox_order.target(within)
-        orders.append(Order(OLD_FOLDER, old.id, order, _counted(within, order, skip=moved)))
     return tuple(orders)
+
+
+def archive_order(children: Sequence[inbox_order.Child], years: Mapping[str, int]) -> tuple[str, ...]:
+    """Archive's order: its years newest year first, then every other child in its order now.
+
+    PURE. ``years`` maps each year folder's identifier, or placeholder, to its year.
+    """
+    now = inbox_order.current(children)
+    dated = sorted((one for one in now if one.playlist_id in years), key=lambda one: -years[one.playlist_id])
+    rest = [one for one in now if one.playlist_id not in years]
+    return tuple(one.playlist_id for one in (*dated, *rest))
 
 
 def _counted(
@@ -734,20 +942,19 @@ def live_batches(
     rotation never disagree. A BATCH IS LIVE WHILE IT SITS UNDER INBOX, stale,
     undated or not, since whether a rotation moves it this run is not known
     when the mirror is planned. Everything else directly under INBOX is in
-    ``left`` with its reason. Needs no ``[intake_old]``; refuses as
+    ``left`` with its reason, Archive among them, so nothing in Archive or its
+    years is ever mirrored (U1120). Needs no ``[intake_old]``; refuses as
     :func:`anchored_root` does.
     """
     tree_id = declared.intake.id
     root_id = anchored_root(db, tree_id, registry)
     found = landings(cfg)
     children = _live_children(db, root_id)
-    old_display = declared.intake_old.display if declared.intake_old is not None else None
+    kinds = archive_kinds(children, inbox_order.archive_display(declared))
     batches: list[tuple[str, str]] = []
     left: list[Left] = []
     for row in children:
-        classified = _classify(
-            cfg, db, row, place=tree_id, found=found, today=today, old_display=old_display
-        )
+        classified = _classify(cfg, db, row, place=tree_id, found=found, today=today, archives=kinds)
         if isinstance(classified, Batch) or classified.kind == LEFT_UNDATED:
             batches.append((classified.playlist_id, classified.name))
         else:
@@ -764,10 +971,10 @@ def live_batches(
 def _record_rotation_commit(
     record: session.SessionRecord, plan: RotationPlan, created: int, changed: int, cfg: config.Config
 ) -> None:
-    """Record the commit under the intake tree: the folder it made, the nodes it changed.
+    """Record the commit under the intake tree: the folders it made, the nodes it changed.
 
-    ``updated`` for a move and a removal alike: each node is still there, and a
-    restore that discards the session discards that change to it.
+    ``updated`` for a move, a filing and a rename alike: each node is still
+    there, and a restore that discards the session discards that change to it.
     """
     if created <= 0 and changed <= 0:
         return
@@ -775,38 +982,39 @@ def _record_rotation_commit(
     session.record_commit(record, plan.tree_id, session.ChangeSummary((change,)), cfg)
 
 
-def _read_back(db: Any, plan: RotationPlan, old_id: str) -> list[str]:
-    """Where every planned node sits now, read from SQL after the commit."""
+def _read_back(db: Any, plan: RotationPlan, made: Mapping[str, str]) -> list[str]:
+    """Where every planned node sits now, and Archive's name, read from SQL after the commit.
+
+    ``made`` maps each placeholder to the identifier the commit gave it.
+    """
     from sqlalchemy import text
 
-    def run(sql: str, playlist_id: str) -> Any:
-        return db.session.execute(text(sql), {"id": playlist_id})
+    def resolved(key: str) -> str:
+        return made.get(key, key)
 
     node = (
-        f"SELECT ParentID, {rb_writer.SOFT_DELETE_COLUMN} FROM {rb_writer.PLAYLIST_TABLE} "
+        f"SELECT ParentID, {rb_writer.SOFT_DELETE_COLUMN}, Name FROM {rb_writer.PLAYLIST_TABLE} "
         f"WHERE ID = :id"
     )
-    live = (
-        f"SELECT COUNT(*) FROM {rb_writer.MEMBERSHIP_TABLE} WHERE PlaylistID = :id "
-        f"AND COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"
-    )
+    homes = {year: key for year, key in plan.years} | {
+        year: new_year(year) for year in plan.years_made
+    }
     problems: list[str] = []
-    for batch in plan.moves:
-        row = run(node, batch.playlist_id).first()
-        if row is None or str(row[0]) != old_id or row[1]:
-            problems.append(f"{batch.name!r} ({batch.playlist_id}) is not live under Old")
-    for batch in plan.removals:
-        row = run(node, batch.playlist_id).first()
-        if row is None or not row[1]:
-            problems.append(f"{batch.name!r} ({batch.playlist_id}) is not marked removed")
-        held = run(live, batch.playlist_id).scalar()
-        if held:
+    for one in (*plan.moves, *plan.filed):
+        home = resolved(homes.get(one.year, ""))
+        row = db.session.execute(text(node), {"id": one.playlist_id}).first()
+        if row is None or str(row[0]) != home or row[1]:
             problems.append(
-                f"{batch.name!r} ({batch.playlist_id}) still holds {held} live membership(s)"
+                f"{one.name!r} ({one.playlist_id}) is not live under the year {one.year} ({home})"
             )
+    archive_id = resolved(plan.archive_id or NEW_ARCHIVE)
+    if plan.archive_id is not None or plan.creates_archive:
+        row = db.session.execute(text(node), {"id": archive_id}).first()
+        if row is None or row[1] or str(row[2]) != plan.archive_display:
+            problems.append(f"the Archive folder ({archive_id}) is not live as {plan.archive_display!r}")
     for order in plan.orders:
-        folder_id = old_id if order.folder == OLD_FOLDER else plan.root_id
-        expected = [old_id if key == NEW_OLD else key for key in order.order]
+        folder_id = resolved(order.key)
+        expected = [resolved(key) for key in order.order]
         rows = db.session.execute(
             text(
                 f"SELECT ID, Seq FROM {rb_writer.PLAYLIST_TABLE} WHERE ParentID = :id "
@@ -824,18 +1032,21 @@ def _read_back(db: Any, plan: RotationPlan, old_id: str) -> list[str]:
     return problems
 
 
-def _put_in_order(
-    db: Any, plan: RotationPlan, root: Any, old: Any, *, created: Sequence[str]
-) -> dict[str, str]:
+def _put_in_order(db: Any, plan: RotationPlan, made: Mapping[str, Any]) -> dict[str, str]:
     """Renumber each folder the plan orders, in the plan's own order (U1119).
 
     Answers each row it wrote a position on, by its folder, for the
     confinement check, a row this run made aside.
     """
     written: dict[str, str] = {}
+    created = {str(row.ID) for row in made.values()}
+
+    def row_of(key: str) -> Any:
+        return made[key] if key in made else db.get_playlist(ID=key)
+
     for order in plan.orders:
-        folder = old if order.folder == OLD_FOLDER else root
-        rows = [old if key == NEW_OLD else db.get_playlist(ID=key) for key in order.order]
+        folder = row_of(order.key)
+        rows = [row_of(key) for key in order.order]
         for key in rb_writer.reorder_children(db, folder, rows):
             if key not in created:
                 written[key] = str(folder.ID)
@@ -851,14 +1062,15 @@ def apply_rotation(
     analysis_roots: Iterable[Path | str],
     reading: config.Config | None = None,
 ) -> Rotated:
-    """Write the approved plan: Old if absent, the moves, the removals, the order. One commit.
+    """Write the approved plan: the rename, Archive and years if absent, the moves, the order.
 
+    One commit, and NO REMOVAL: the guarded commit is asked to admit none (U1120).
     THE PLAN IS TAKEN AGAIN ON THIS HANDLE FIRST, and a digest that moved
     refuses with nothing written: the approved plan was read on a handle since
-    closed. The session spine is called as every tree writer calls it, and the
-    guarded commit admits removals in ``REMOVALS`` only. CONFINED BEFORE IT
-    COMMITS: SQL readings before and after the writes must show no change the
-    plan does not name and every change it does, or everything rolls back.
+    closed. The session spine is called as every tree writer calls it.
+    CONFINED BEFORE IT COMMITS: SQL readings before and after the writes must
+    show no change the plan does not name and every change it does, a rename
+    only Archive's name and bookkeeping, or everything rolls back.
     ``reading`` is the library whose records and music folder the plan is
     taken again against, ``cfg``'s by default: a rehearsal writes a copy whose
     area holds no music folder, so it plans against the live one (U1119).
@@ -882,7 +1094,8 @@ def apply_rotation(
 
     created: list[str] = []
     moved: dict[str, str] = {}
-    marked = 0
+    renamed: dict[str, str] = {}
+    made: dict[str, Any] = {}
     with (
         session.assert_gates(
             cfg, workflow=WORKFLOW, analysis_roots=watched, keep=session.Keep.RECORD
@@ -890,35 +1103,36 @@ def apply_rotation(
         rb_writer.commit_witness(db) as witness,
     ):
         record, capture = trees.attached_capture(gates, cfg, db)
-        changed = len(plan.moves) + len(plan.removals) + plan.repositioned
-        ordered: dict[str, str] = {}
+        changed = len(plan.moves) + len(plan.filed) + plan.repositioned + bool(plan.renamed_from)
         try:
             before = rb_writer.node_tables(db)
-            old = db.get_playlist(ID=plan.old_id) if plan.old_id else None
-            if plan.moves and old is None:
-                old = db.create_playlist_folder(
-                    plan.old_display, parent=db.get_playlist(ID=plan.root_id)
+            archive = db.get_playlist(ID=plan.archive_id) if plan.archive_id else None
+            if plan.renamed_from is not None:
+                # THE OLD FOLDER BECOMES ARCHIVE BY IDENTIFIER (U1120), its name alone.
+                db.rename_playlist(archive, plan.archive_display)
+                renamed[plan.renamed_from] = plan.archive_display
+            if plan.creates_archive:
+                archive = db.create_playlist_folder(
+                    plan.archive_display, parent=db.get_playlist(ID=plan.root_id)
                 )
-                created.append(str(old.ID))
-            for batch in plan.moves:
-                rb_writer.move_playlist_node(db, db.get_playlist(ID=batch.playlist_id), old)
-                moved[batch.playlist_id] = str(old.ID)
-            for batch in plan.removals:
-                marked += len(
-                    rb_writer.remove_playlist_node(db, db.get_playlist(ID=batch.playlist_id))
-                )
-            removed = [batch.playlist_id for batch in plan.removals]
+                made[NEW_ARCHIVE] = archive
+            homes = {year: db.get_playlist(ID=key) for year, key in plan.years}
+            for year in plan.years_made:
+                homes[year] = db.create_playlist_folder(str(year), parent=archive)
+                made[new_year(year)] = homes[year]
+            created.extend(str(row.ID) for row in made.values())
+            for one in (*plan.moves, *plan.filed):
+                home = homes[one.year]
+                rb_writer.move_playlist_node(db, db.get_playlist(ID=one.playlist_id), home)
+                moved[one.playlist_id] = str(home.ID)
             # THE ORDER LAST, in the plan's own order: each row it repositions
             # is declared a move into its own folder (U1119).
-            ordered = _put_in_order(
-                db, plan, db.get_playlist(ID=plan.root_id), old, created=created
-            )
-            for key, folder_id in ordered.items():
+            for key, folder_id in _put_in_order(db, plan, made).items():
                 moved.setdefault(key, folder_id)
             rb_writer.assert_node_changes_confined(
-                db, before, moved=moved, removed=removed, created=created
+                db, before, moved=moved, removed=(), created=created, renamed=renamed
             )
-            rb_writer.commit_guarded(db, removals=REMOVALS)
+            rb_writer.commit_guarded(db)
         except BaseException:
             trees.rollback_quietly(db)
             if witness.landed:
@@ -927,16 +1141,17 @@ def apply_rotation(
 
         _record_rotation_commit(record, plan, len(created), changed, cfg)
         convergence.record_fingerprint(cfg, db)
-        old_id = str(old.ID) if old is not None else (plan.old_id or "")
-        problems = _read_back(db, plan, old_id)
+        ids = {key: str(row.ID) for key, row in made.items()}
+        problems = _read_back(db, plan, ids)
         session_id = record.session_id
 
     return Rotated(
         moved=tuple(batch.playlist_id for batch in plan.moves),
-        removed=tuple(removed),
-        old_id=old_id,
-        old_created=bool(created),
-        memberships_removed=marked,
+        filed=tuple(one.playlist_id for one in plan.filed),
+        archive_id=ids.get(NEW_ARCHIVE, plan.archive_id or ""),
+        archive_created=NEW_ARCHIVE in made,
+        years_created=len(plan.years_made),
+        renamed=bool(renamed),
         session_id=session_id,
         disagreements=tuple(problems),
         # THE PLAN'S COUNT, which the read back proves: the binding's close up

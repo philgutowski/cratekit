@@ -1,0 +1,30 @@
+name = "u1120-composites"
+pass_kind = "light"
+
+# The two rows u1120-rows.toml measured zero. A13 drops the pin of Archive last
+# by its identifier, user facing: measured again over the test written for a
+# renamed Old above a batch, and paired with C1, which drops the name rule that
+# pins the same row, the old name read just above the folder pinned last. A19
+# is the read back's name check behind the confinement check, maintainer
+# facing, and gets its line in the record.
+
+[[rows]]
+id = "A13_archive_not_pinned_last"
+description = "_orders: never pin Archive last in INBOX by its identifier"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_archive.py", "tests/test_inbox_rotate.py", "tests/test_inbox_rotate_order.py"]
+old = '''        return replace(one, role=inbox_order.LAST) if one.playlist_id == plan.archive_id else one'''
+new = '''        return one'''
+
+[[rows]]
+id = "C1_old_name_not_pinned"
+description = "inbox_order.child: hold a folder named Old in its slot beside a folder pinned last by another name; with A13 the renamed Old keeps its place"
+file = "src/cratekit/intake/inbox_order.py"
+surface = "user"
+pairs_with = "A13_archive_not_pinned_last"
+tests = ["tests/test_inbox_archive.py", "tests/test_inbox_rotate.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        elif last is not None and last != LEGACY_OLD and name == LEGACY_OLD:
+            role = BEFORE_LAST'''
+new = '''        elif False:
+            role = BEFORE_LAST'''

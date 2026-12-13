@@ -368,8 +368,9 @@ at `inbox.rotate.approve`, rehearsed, named under `data.summary.rotate`;
 answer that run as above after reading its screen, rather than planning
 another. With no run waiting, after an attended pass, run it yourself: `crate
 --output json inbox rotate --rehearse`, then `crate --output json inbox
-rotate`, read its plan (moves into Old past 30 days, removals from Old past
-90, and the rows repositioned so INBOX reads newest first), and answer
+rotate`, read its plan (moves into `Archive / <year>` past 30 days, playlists
+filed into their years, nothing ever removed, and the rows repositioned so
+INBOX reads newest first), and answer
 `approve --actor session`. A waiting run whose plan was since applied by
 hand needs no answer: the next `--pairs` pass withdraws it (`withdrawn`), and
 so does `crate --run RUN_ID inbox rotate --if-writes`, which then plans nothing.

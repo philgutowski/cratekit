@@ -1,4 +1,4 @@
-"""U1119: ``crate inbox rotate`` leaves INBOX and INBOX / Old newest first, in the same commit.
+"""U1119, U1120: ``crate inbox rotate`` leaves INBOX, Archive and each year newest first, in one commit.
 
 The order is read from SQL, every live row's ``Seq``, and the writer's one
 helper, :func:`cratekit.core.rb_writer.reorder_children`, is driven on a real
@@ -63,7 +63,7 @@ def _batch(cfg, name: str, under: str, age: int) -> str:
 
 @pytest.fixture
 def scrambled(native_library):
-    """INBOX out of order: Old first, Analyze in the middle, the batches oldest first."""
+    """INBOX out of order: Archive first, Analyze in the middle, the batches oldest first."""
     cfg, root_id = native_library
     old_id = _node(cfg, OLD, under=root_id, folder=True)
     ids = {
@@ -78,14 +78,14 @@ def scrambled(native_library):
 def test_a_rotation_with_nothing_to_move_plans_the_reorder_alone_and_writes_it(scrambled):
     cfg, root_id, old_id, _ids = scrambled
     plan = _plan(cfg)
-    assert (plan.moves, plan.removals) == ((), ())
+    assert (plan.moves, plan.filed) == ((), ())
     assert plan.writes and plan.repositioned == 5
     content, members = _content(cfg), _memberships(cfg)
     acted, refused = _rotated(VERB)
     said = refused["cause"]["detail"]["shown"]["order"]
-    assert "5 row(s) repositioned in INBOX, 0 row(s) repositioned in INBOX / Old" in said
+    assert "5 row(s) repositioned in INBOX, 0 row(s) repositioned in INBOX / Archive" in said
     totals = acted["data"]["totals"]
-    assert totals["repositioned in intake"] == 5 and totals["repositioned in old"] == 0
+    assert totals["repositioned in intake"] == 5 and totals["repositioned in archive"] == 0
     assert acted["data"]["totals"]["repositioned"] == 5
     assert _live(cfg, root_id) == [
         ("Analyze", 1), ("2026-10-01 Two", 2), ("2026-09-28 Five", 3), ("2026-09-24 Nine", 4),
@@ -102,31 +102,34 @@ def test_a_rotation_with_nothing_to_move_plans_the_reorder_alone_and_writes_it(s
     assert rotate_cli.NOTHING_TO_ROTATE in [one["code"] for one in acted["warnings"]]
 
 
-def test_two_batches_moved_into_old_land_newest_first_above_the_three_already_there(native_library):
+def test_two_batches_moved_into_a_year_land_newest_first_above_the_three_already_there(
+        native_library):
     cfg, root_id = native_library
     old_id = _node(cfg, OLD, under=root_id, folder=True)
-    for name, age in (("2026-07-15 Eighty", 80), ("2026-07-25 Seventy", 70), ("2026-08-04 Sixty", 60)):
-        _batch(cfg, name, old_id, age)
+    year = _node(cfg, "2026", under=old_id, folder=True)
+    for name, age in (("2026-07-25 Seventy", 70), ("2026-07-15 Eighty", 80), ("2026-08-04 Sixty", 60)):
+        _batch(cfg, name, year, age)
     _batch(cfg, "2026-08-19 FortyFive", root_id, 45)
     _batch(cfg, "2026-08-29 ThirtyFive", root_id, 35)
     _batch(cfg, "2026-09-28 Five", root_id, 5)
     acted, _ = _rotated(VERB)
-    assert sorted(acted["data"]["totals"][key] for key in ("moved", "removed")) == [0, 2]
-    assert _names(cfg, old_id) == [
+    assert (acted["data"]["totals"]["moved"], acted["data"]["totals"]["filed"]) == (2, 0)
+    assert _names(cfg, year) == [
         "2026-08-29 ThirtyFive", "2026-08-19 FortyFive",
         "2026-08-04 Sixty", "2026-07-25 Seventy", "2026-07-15 Eighty",
     ]
-    assert [seq for _name, seq in _live(cfg, old_id)] == [1, 2, 3, 4, 5]
+    assert [seq for _name, seq in _live(cfg, year)] == [1, 2, 3, 4, 5]
+    assert _live(cfg, old_id) == [("2026", 1)]
     assert _live(cfg, root_id) == [("2026-09-28 Five", 1), (OLD, 2)]
 
 
-def test_old_made_by_the_run_goes_last_in_inbox(native_library):
+def test_archive_made_by_the_run_goes_last_in_inbox(native_library):
     cfg, root_id = native_library
     _batch(cfg, "2026-08-19 Stale", root_id, 45)
     _node(cfg, "Analyze", under=root_id)
     _batch(cfg, "2026-09-28 Five", root_id, 5)
     acted, _ = _rotated(VERB)
-    assert acted["data"]["totals"]["old created"] is True
+    assert acted["data"]["totals"]["archive created"] is True
     assert _names(cfg, root_id) == ["Analyze", "2026-09-28 Five", OLD]
 
 

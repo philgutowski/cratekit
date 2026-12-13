@@ -78,6 +78,31 @@ def _check_interpreter(inputs: _Inputs) -> Finding:
     )
 
 
+def _retired_keys_note() -> str:
+    """A sentence naming a key the file still carries that the rotation no longer reads.
+
+    ``reports.intake_expired_days`` (U1120): an archived batch is kept for good,
+    so the rotation never reads it; it is never refused, since a config written
+    before U1120 carries it, and the intake aging report still bands by it. A
+    file that cannot be read again here says nothing, the load having read it.
+    """
+    import tomllib
+
+    try:
+        raw = config.read_bytes_if_present(config.config_path())
+        data = tomllib.loads(raw.decode("utf-8")) if raw else {}
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return ""
+    reports = data.get("reports")
+    if not isinstance(reports, Mapping) or "intake_expired_days" not in reports:
+        return ""
+    return (
+        ". reports.intake_expired_days is no longer read by the rotation, which keeps "
+        "every archived batch in INBOX / Archive for good (U1120); the intake aging "
+        "report alone still bands by it, and the key may stay"
+    )
+
+
 def _check_config(inputs: _Inputs) -> Finding:
     key, title = "config.present", "configuration"
     if inputs.cfg is not None:
@@ -85,7 +110,7 @@ def _check_config(inputs: _Inputs) -> Finding:
             key=key,
             title=title,
             status=Status.OK,
-            detail=f"loaded from {config.config_path()}",
+            detail=f"loaded from {config.config_path()}{_retired_keys_note()}",
         )
     error = inputs.config_error
     if error is None:  # pragma: no cover - run() sets one whenever cfg is None

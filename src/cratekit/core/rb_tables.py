@@ -186,6 +186,9 @@ _SIBLING_COLUMNS = frozenset({"Seq", "updated_at", "usn", "rb_local_usn"})
 #: What a planned move may change on its own row.
 _MOVED_COLUMNS = _SIBLING_COLUMNS | {"ParentID"}
 
+#: What a planned rename may change on its own row: its name and bookkeeping (U1120).
+_RENAMED_COLUMNS = frozenset({"Name", "updated_at", "usn", "rb_local_usn"})
+
 
 class Ownership(StrEnum):
     """How strongly an operation owns a field: ``OWNED`` overwrites, ``FILL_IF_EMPTY`` spares a set value."""

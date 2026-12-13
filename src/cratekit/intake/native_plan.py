@@ -168,7 +168,7 @@ def plan_rows(
     ``Favorites``, where one is given.
     """
     # THE QUEUE'S NAME IS RESERVED (U166): a batch of it would be rotated into
-    # Old with every row still waiting in it.
+    # Archive with every row still waiting in it.
     if batch == ANALYZE:
         raise refuse(
             "intake-list-unusable",
@@ -826,7 +826,7 @@ def inbox_held(db: Any, root_id: str) -> tuple[str, ...]:
     """Every name a live node anywhere under the intake root carries (U113).
 
     What account playlists are named against: every descendant, so a batch
-    rotated into ``Old`` still holds its name. A removed node holds none, since
+    rotated into ``Archive`` still holds its name. A removed node holds none, since
     an account playlist is created and never found by name.
     """
     return tuple(str(getattr(row, "Name", "") or "") for row in inbox_nodes(db, root_id))

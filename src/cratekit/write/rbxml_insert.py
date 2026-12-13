@@ -127,7 +127,7 @@ def intake_names(content: bytes, *, tree: Tree | None = None) -> tuple[str, ...]
 
     A LOCATE, NOT A WRITER, for a landing choosing a name INBOX does not hold
     yet (U113). Every descendant and not only the direct children, so a batch
-    the rotation moved into ``Old`` still holds its name, and a folder's name
+    the rotation moved into ``Archive`` still holds its name, and a folder's name
     counts as much as a playlist's.
     """
     parent = _tree_node(content, tree)

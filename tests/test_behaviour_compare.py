@@ -1605,7 +1605,7 @@ def test_two_captures_of_one_commit_are_equal(tmp_path, capsys):
         "intake_repair/an_accepted_proposal_is_renamed_and_an_open_one_is_not",
         "intake_rotate/an_inbox_changed_after_the_answer_is_stale_and_writes_nothing",
         "intake_rotate/no_acknowledgment_refuses_before_the_gate",
-        "intake_rotate/stale_batches_move_into_old_and_the_expired_go",
+        "intake_rotate/stale_batches_move_into_archives_years_and_nothing_goes",
         "intake_set/a_mix_address_is_fetched_identified_and_removed",
         "intake_set/a_mix_address_with_no_downloader_is_refused_with_the_install_hint",
         "intake_set/a_month_over_its_bound_refuses_identify_and_set_and_queues_nothing",

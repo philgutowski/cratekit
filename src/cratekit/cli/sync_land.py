@@ -34,7 +34,7 @@ dispatched and left waiting at those gates for the menu bar app or a session
 to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`). With ``--pairs``, a
 pass that ends with no landing waiting at its gate, after its landing has
 landed or with nothing to land, also leaves ``inbox rotate`` waiting at its
-own gate, rehearsed, so INBOX keeps moving batches to Old at 30 days and
+own gate, rehearsed, so INBOX keeps moving batches into Archive at 30 days and
 reads newest first (U1119); one whose landing waits or failed dispatches none.
 """
 
