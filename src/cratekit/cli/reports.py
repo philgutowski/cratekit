@@ -367,17 +367,23 @@ def report_intake_aging(ctx) -> Envelope:
     """Every intake grouping in exactly one band, oldest first.
 
     The thresholds come only from configuration, through
-    ``aging.thresholds_from``, so there is no second answer here.
+    ``aging.thresholds_from``, so there is no second answer here. A batch the
+    rotation keeps for good in INBOX's Archive, or in an ``Old`` the next
+    rotation renames or files into Archive, is ``kept`` and never failed,
+    so only a batch outside Archive in INBOX can expire.
     """
+    from cratekit.intake import inbox_order
     from cratekit.modules.reports import aging
 
     cfg = load_config(("cli.reports",))
     declared = active_taxonomy.load(cfg)
+    archive = inbox_order.archive_display(declared)
     report = aging.intake_aging(
         _view(ctx),
         intake=declared.intake,
         thresholds=aging.thresholds_from(cfg),
         today=_as_of(ctx),
+        kept=frozenset() if archive is None else frozenset({archive, inbox_order.LEGACY_OLD}),
     )
 
     bands = (
@@ -385,6 +391,7 @@ def report_intake_aging(ctx) -> Envelope:
         ("stale", report.stale, Status.INFO),
         ("current", report.current, Status.OK),
         ("undated", report.undated, Status.INFO),
+        ("kept", report.kept, Status.OK),
     )
     findings = [
         Finding(
@@ -400,6 +407,7 @@ def report_intake_aging(ctx) -> Envelope:
                     if grouping.month_only
                     else f"{grouping.age_days} days old"
                 )
+                + (", kept for good" if band == "kept" else "")
             ),
             remedy=Remedy.COMPLETE_PENDING_ACTION if status is Status.FAIL else None,
         )
@@ -418,6 +426,7 @@ def report_intake_aging(ctx) -> Envelope:
             "stale": len(report.stale),
             "current": len(report.current),
             "undated": len(report.undated),
+            "kept": len(report.kept),
             "library": str(cfg.library.root),
         },
     }

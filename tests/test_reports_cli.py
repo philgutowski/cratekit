@@ -390,3 +390,69 @@ def test_a_name_dated_by_its_month_word_alone_is_said_to_be_at_most_its_age(conf
         "Melodic and Deep nov 26": "1 tracks, at most 38 days old, its name giving the month only",
         "Phil 9-30-26 dec 26 2": "1 tracks, at most 8 days old, its name giving the month only",
     }
+
+
+def test_a_batch_kept_in_archive_is_never_failed_while_one_loose_in_inbox_goes_stale(library):
+    """Archive and its years are kept for good (U1120), so nothing there expires.
+
+    The config still carries ``reports.intake_expired_days``, as one written
+    before U1120 does, and loads; a batch loose in INBOX still bands by it.
+    """
+    cfg = config.from_dict(
+        {
+            "schema_version": config.CURRENT_SCHEMA_VERSION,
+            "library": {
+                "root": str(library),
+                "volume_id": "F1E2-D3C4",
+                "db_path": str(library / "db" / "master.db"),
+            },
+            "paths": {"download_staging": str(library.parent / "staging")},
+            "profile": {"name": "full"},
+            "reports": {"intake_stale_days": 30, "intake_expired_days": 90},
+        }
+    )
+    config.save(cfg)
+    config.reset_cache()
+    path = library / "collection.xml"
+    path.write_bytes(
+        _document(
+            collection=_collection([(1, "08A - 124 - A", "B", "file://localhost/a.flac")]),
+            root_children=[
+                _folder(INTAKE.display, 4, 1),
+                *_playlist("2026-10-01 bandcamp", [1], 2),
+                *_playlist("2026-03-01 left loose", [1], 2),
+                _folder("Archive", 2, 2),
+                _folder("2026", 1, 3),
+                *_playlist("2026-06-01 bandcamp", [1], 4),
+                _close(3),
+                *_playlist("no date at all", [1], 3),
+                _close(2),
+                _folder("Old", 1, 2),
+                *_playlist("2026-01-02 legacy", [1], 3),
+                _close(2),
+                _close(1),
+            ],
+            root_count=1,
+        )
+    )
+    code, document = envelope_of(["report", "intake-aging", str(path), "--as-of", "2026-11-15"])
+    summary = document["data"]["summary"]
+    assert code == int(ExitCode.OK)
+    assert (summary["stale"], summary["expired"], summary["kept"]) == (1, 1, 3)
+    assert (summary["current"], summary["undated"], summary["groupings"]) == (0, 0, 5)
+    statuses = {check["title"]: check["status"] for check in document["data"]["checks"]}
+    assert statuses == {
+        "2026-10-01 bandcamp": "info",
+        "2026-03-01 left loose": "fail",
+        "2026-06-01 bandcamp": "ok",
+        "no date at all": "ok",
+        "2026-01-02 legacy": "ok",
+    }
+    kept = [check for check in document["data"]["checks"] if check["key"].startswith("kept.")]
+    assert {check["title"] for check in kept} == {
+        "2026-06-01 bandcamp",
+        "no date at all",
+        "2026-01-02 legacy",
+    }
+    assert all(check["detail"].endswith(", kept for good") for check in kept)
+    assert all(check.get("remedy") in (None, "") for check in kept)

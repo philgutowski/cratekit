@@ -133,12 +133,14 @@ crate report intake-aging /path/to/export.xml
 crate report intake-aging /path/to/export.xml --as-of 2026-08-01
 ```
 
-Four bands, expired, stale, current, and undated, and every grouping lands in
-exactly one. The two day counts come from configuration and from nowhere else,
+Five bands, expired, stale, current, undated, and kept, and every grouping lands
+in exactly one. A grouping in INBOX's Archive or its years, or in an `Old` the
+next rotation moves into Archive, is kept for good by the rotation, so it is
+banded kept whatever its age or date and never failed. The two day counts come from configuration and from nowhere else,
 so there is no hardcoded policy to fall back on and the report cannot quietly run
 against a threshold nobody chose.
 
-A grouping is aged on the date in its own name. One carrying no date is undated
+Every other grouping is aged on the date in its own name. One carrying no date is undated
 rather than aged at zero, because guessing an age eventually tells somebody to
 throw away a list that is a week old. Nothing is recorded between runs either.
 The answer is a pure function of the names, the thresholds, and the day, which is
