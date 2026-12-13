@@ -266,8 +266,9 @@ def test_a_homes_only_landing_whose_row_is_removed_keeps_its_file_and_says_why(
 def test_a_restore_to_before_a_homes_only_landing_offers_nothing_and_reads_as_its_removal(
         native_library, silence, monkeypatch):
     """R-2699: the database copied back from before a landing into a month already there
-    takes its row as Remove from Collection does, and nothing tells the two apart. Nothing
-    is offered, the file stays, and the gate counts it on the line a removal of it reads."""
+    takes its row as Remove from Collection does, and nothing the deletion pass reads tells
+    the two apart. Nothing is offered, the file stays, and the gate counts it on the line a
+    removal of it reads."""
     from cratekit.deletion import cli as deletion_cli
     from tests import test_delete_landed_removed as dl
     from tests import test_intake_land_account_playlists_native as accounts
