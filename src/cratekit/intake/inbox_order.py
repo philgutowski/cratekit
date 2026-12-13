@@ -1,11 +1,11 @@
-"""The order INBOX and INBOX / Old read in, newest batch on top (U1119).
+"""The order INBOX and its Archive's years read in, newest batch on top (U1119, U1120).
 
 PURE: rows in, the target order out. A folder's LIVE children are ordered,
 removed rows never read. In INBOX, the playlist every landing fills with the
-rows awaiting analysis comes first and the Old folder last; between them every
-ordinary playlist reads newest first by when it was created, a tie going to the
-higher identifier. Old has no pins. A node
-that is not an ordinary playlist (a folder other than Old, a smart playlist, a
+rows awaiting analysis comes first and the Archive folder last; between them
+every ordinary playlist reads newest first by when it was created, a tie going
+to the higher identifier. A year of the Archive has no pins. A node
+that is not an ordinary playlist (a folder other than Archive, a smart playlist, a
 row of no recorded kind) is never sorted among the batches: it keeps its slot.
 
 A TIE IS NEVER BROKEN BY THE CURRENT POSITION (U1119), though the brief named the
@@ -28,6 +28,8 @@ FIRST = "first"
 LAST = "last"
 SORTED = "sorted"
 HELD = "held"
+#: The Old folder beside Archive, read just above it until a person removes it (U1120).
+BEFORE_LAST = "before last"
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +42,26 @@ class Child:
     created: datetime | None
     #: Its position now, ``Seq``, 0 when the row records none.
     seq: int
+
+
+#: The Archive folder's name before U1120: Phillip renamed INBOX / Old Archive on 2026-12-12.
+LEGACY_OLD = "Old"
+
+#: What a declared ``Old`` is read as, the shipped template's display since U1120.
+ARCHIVE = "Archive"
+
+
+def archive_display(declared: Any) -> str | None:
+    """The name of INBOX's Archive folder, ``None`` when no ``[intake_old]`` is declared.
+
+    THE ONE READING OF IT (U1120): an active taxonomy copied before U1120 still
+    declares ``Old``, which reads as Archive, so every INBOX reader names the
+    folder the rotation leaves there whatever the copy says.
+    """
+    node = getattr(declared, "intake_old", None)
+    if node is None:
+        return None
+    return ARCHIVE if node.display == LEGACY_OLD else str(node.display)
 
 
 def _number(value: Any) -> int:
@@ -63,10 +85,20 @@ def _identifier(playlist_id: str) -> tuple[int, int, str]:
 
 def child(row: Any, *, first: str | None = None, last: str | None = None) -> Child:
     """A live row as a :class:`Child`. ``first`` names the ordinary playlist pinned first,
-    ``last`` the folder pinned last, both by name; ``None`` pins nothing."""
+    ``last`` the folder pinned last, both by name; ``None`` pins nothing.
+
+    A FOLDER NAMED :data:`LEGACY_OLD` beside a ``last`` of another name is the
+    Archive's old name (U1120): it reads just above the folder pinned last, so a
+    landing leaves INBOX in order whether the rotation has renamed it yet or not.
+    """
     name = str(getattr(row, "Name", "") or "")
     if rb_writer.is_folder(row):
-        role = LAST if last is not None and name == last else HELD
+        if last is not None and name == last:
+            role = LAST
+        elif last is not None and last != LEGACY_OLD and name == LEGACY_OLD:
+            role = BEFORE_LAST
+        else:
+            role = HELD
     elif rb_writer.is_plain_playlist(row):
         role = FIRST if first is not None and name == first else SORTED
     else:
@@ -88,17 +120,18 @@ def _age(one: Child) -> tuple[bool, datetime, tuple[int, int, str]]:
 def target(children: Sequence[Child]) -> tuple[str, ...]:
     """The identifiers in the order the folder should read, each once.
 
-    The pinned first in their current order, then the middle, then the pinned
-    last. In the middle a held child keeps its index and the sorted ones fill
-    the other indices newest first.
+    The pinned first in their current order, then the middle, then the folder
+    read before last, then the pinned last. In the middle a held child keeps its
+    index and the sorted ones fill the other indices newest first.
     """
     now = current(children)
     first = [one for one in now if one.role == FIRST]
+    before_last = [one for one in now if one.role == BEFORE_LAST]
     last = [one for one in now if one.role == LAST]
     middle = [one for one in now if one.role in (SORTED, HELD)]
     ordered = iter(sorted((one for one in middle if one.role == SORTED), key=_age, reverse=True))
     placed = [one if one.role == HELD else next(ordered) for one in middle]
-    return tuple(one.playlist_id for one in (*first, *placed, *last))
+    return tuple(one.playlist_id for one in (*first, *placed, *before_last, *last))
 
 
 def repositioned(children: Sequence[Child], order: Sequence[str]) -> tuple[str, ...]:
@@ -107,4 +140,8 @@ def repositioned(children: Sequence[Child], order: Sequence[str]) -> tuple[str, 
     return tuple(key for place, key in enumerate(order, start=1) if seq.get(key) != place)
 
 
-__all__ = ["FIRST", "HELD", "LAST", "SORTED", "Child", "child", "current", "repositioned", "target"]
+__all__ = [
+    "ARCHIVE", "BEFORE_LAST", "FIRST", "HELD", "LAST", "LEGACY_OLD", "SORTED", "Child",
+    "archive_display",
+    "child", "current", "repositioned", "target",
+]

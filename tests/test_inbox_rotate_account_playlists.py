@@ -46,7 +46,7 @@ def _batch_folder(cfg: config.Config, name: str = BATCH) -> None:
 
 def _shown(plan: rotate.RotationPlan) -> dict[str, object]:
     return {
-        **{batch.name: batch for batch in (*plan.moves, *plan.removals, *plan.kept)},
+        **{batch.name: batch for batch in (*plan.moves, *plan.kept)},
         **{left.name: left for left in plan.left},
     }
 

@@ -423,7 +423,7 @@ class Taxonomy:
     # The root playlist that keeps sets apart from tracks.
     long_tracks: LongTracks | None = None
 
-    # The intake folder a stale batch is rotated into (U111), ``INBOX / Old``.
+    # The intake folder a stale batch is archived into (U111), ``INBOX / Archive`` (U1120).
     intake_old: Node | None = None
 
     # The root folder that keeps a set's playlist for good, never rotated (U121),

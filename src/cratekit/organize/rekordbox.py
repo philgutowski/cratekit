@@ -176,14 +176,14 @@ def _rotation(
         return refused(ROTATE, title, exc.cause)
     shown = rotate_cli.plan_payload(plan)
     for node in plan.left:
-        # OLD IS THE ROTATION'S OWN FOLDER, not one of the author's (U214).
-        if node.kind == rotate.LEFT_OLD:
+        # ARCHIVE AND ITS YEARS ARE THE ROTATION'S OWN, not the author's (U214, U1120).
+        if node.kind in (rotate.LEFT_ARCHIVE, rotate.LEFT_YEAR):
             continue
         place = f"{declared.intake.display}, {node.place}"
         area.yours.append(
             {"name": node.name, "place": place, "kind": node.kind, "suggested_home": None}
         )
-    for batch in (*plan.moves, *plan.removals, *plan.kept):
+    for batch in (*plan.moves, *plan.kept):
         if batch.recognised_by == rotate.BY_SUFFIX:
             suggestion = (
                 f"{batch.name} is named for its run; a readable name starts "
@@ -198,23 +198,23 @@ def _rotation(
         rotated = rotate_cli.written(cfg, declared, plan)
         rotate.assert_read_back(rotated)
         return {
-            "moved": len(rotated.moved), "removed": len(rotated.removed),
-            "memberships removed": rotated.memberships_removed,
-            "old created": rotated.old_created, "session": rotated.session_id,
+            "moved": len(rotated.moved), "filed": len(rotated.filed),
+            "archive created": rotated.archive_created, "renamed": rotated.renamed,
+            "years created": rotated.years_created, "session": rotated.session_id,
             "repositioned": rotated.repositioned,
         }
 
     totals = shown["totals"]
     step = planned_step(
         ROTATE, title, plan.writes,
-        f"move {len(plan.moves)} batch(es) into {plan.old_display} and remove "
-        f"{len(plan.removals)} from it, keeping every track, and reposition "
-        f"{plan.repositioned} row(s) so INBOX and {plan.old_display} read newest first"
+        f"move {len(plan.moves)} batch(es) into the years of {plan.archive_display} and "
+        f"file {len(plan.filed)}, removing nothing, and reposition {plan.repositioned} "
+        f"row(s) so INBOX, {plan.archive_display} and each year read newest first"
         if plan.writes
         else f"nothing to rotate: {len(plan.kept)} batch(es) kept",
         digest=plan.digest, items=shown["items"], apply=apply,
         counts={
-            **{key: totals[key] for key in ("move", "remove", "keep", "left alone")},
+            **{key: totals[key] for key in ("move", "file", "keep", "left alone")},
             "repositioned": plan.repositioned,
         },
     )

@@ -76,17 +76,18 @@ depth = 3
 id = "inbox"
 display = "INBOX"
 
-# The folder inside the intake flow a stale batch is rotated into (U111):
-# `crate inbox rotate` moves a batch older than reports.intake_stale_days here
-# and removes one here older than reports.intake_expired_days, never its tracks.
-# Optional; delete the section and the rotation refuses by name.
+# The folder inside the intake flow a stale batch is archived into (U111, U1120):
+# `crate inbox rotate` moves a batch older than reports.intake_stale_days into
+# the folder of its year here, Archive / 2026, and keeps it for good: nothing
+# here is ever removed, nor any track. A copy that still says "Old" is read as
+# Archive. Optional; delete the section and the rotation refuses by name.
 [intake_old]
 id = "inbox_old"
-display = "Old"
+display = "Archive"
 
 # The folder at the playlist root a set's playlist is kept in for good (U121).
 # A set intake lands its downloads as one batch under the intake flow, which
-# the rotation clears after 90 days, and writes every identified track the
+# the rotation archives after 30 days, and writes every identified track the
 # library owns, downloaded or not, as one more playlist here, named the source
 # system's way: `10_09_26 Public Service NYC Live at Vonking 5-26`. Optional;
 # delete the section and the set playlist refuses by name.

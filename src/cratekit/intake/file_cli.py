@@ -29,7 +29,7 @@ from cratekit.core import analysis_store, config, rb_writer
 from cratekit.core.cause import Outcome, Remedy, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import cli as intake_cli
-from cratekit.intake import ingest, land_cli, landing, native, normalize, pipeline
+from cratekit.intake import inbox_order, ingest, land_cli, landing, native, normalize, pipeline
 
 #: The gate the native medium asks, looked up by name. Not ``NATIVE_GATE``,
 #: which is the landing's own gate.
@@ -228,7 +228,7 @@ def _file_native(ctx, cfg: config.Config, path: Path, plan: dict, medium) -> Env
             registry=registry,
             batch=path.stem,
             files=[(target, target)],
-            old_display=declared.intake_old.display if declared.intake_old else None,
+            old_display=inbox_order.archive_display(declared),
         ),
         payload=lambda rows: _native_payload(plan, rows),
         shown=lambda rows: {"file": str(target), **land_cli.collection_facts(rows)},

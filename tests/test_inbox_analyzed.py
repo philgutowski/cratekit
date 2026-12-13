@@ -152,7 +152,7 @@ def test_a_landing_fills_analyze_once_names_it_made_then_found_and_the_rotation_
         plan = rotate.plan_rotation(
             cfg, handle, declared=DECLARED, registry=tree_registry.read(cfg), today=date(2027, 10, 28)
         )
-    touched = {one.playlist_id for one in (*plan.moves, *plan.removals, *plan.kept)}
+    touched = {one.playlist_id for one in (*plan.moves, *plan.filed, *plan.kept)}
     assert first not in touched
     assert touched, "the batch a year old was not planned, so the probe proves nothing"
 
@@ -429,7 +429,7 @@ def test_the_rotation_never_takes_analyze_for_a_batch_whatever_a_record_says():
     empty = SimpleNamespace(get_playlist_songs=lambda **_where: [])
     landings = rotate.Landings(by_id={"q": date(2025, 1, 1)}, by_name={}, unreadable=0)
     today = date(2026, 10, 28)
-    found = rotate._classify(None, empty, row, place="INBOX", found=landings, today=today)
+    found = rotate._classify(None, empty, row, place="INBOX", found=landings, today=today, archives={})
     assert isinstance(found, rotate.Left) and found.kind == "analyze", found
 
 

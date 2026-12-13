@@ -38,7 +38,7 @@ SMART = "Fresh this week"
 
 #: Each node the brief's INBOX leaves off, by name, to its kind.
 KINDS = {
-    OLD: rotate.LEFT_OLD, native.ANALYZE: rotate.LEFT_ANALYZE, FOLDER: rotate.LEFT_FOLDER,
+    OLD: rotate.LEFT_ARCHIVE, native.ANALYZE: rotate.LEFT_ANALYZE, FOLDER: rotate.LEFT_FOLDER,
     LABELS: rotate.LEFT_UNRECOGNISED, SMART: rotate.LEFT_SMART,
 }
 
@@ -250,13 +250,13 @@ def test_a_dated_playlist_with_no_batch_folder_still_says_so(native_library):
 
 
 def test_a_folder_named_old_inside_old_is_a_folder_and_listed_as_yours(brief):
-    """Only the Old directly under INBOX is the rotation's own folder."""
+    """Only the Archive directly under INBOX is the rotation's own folder."""
     cfg, _root, _ids = brief
     planned = _rotation(cfg)
-    (nested,) = [_node(cfg, OLD, under=planned.old_id, folder=True)]
+    (nested,) = [_node(cfg, OLD, under=planned.archive_id, folder=True)]
     again = _rotation(cfg)
     (inside,) = [node for node in again.left if node.playlist_id == nested]
-    assert (inside.kind, inside.place) == (rotate.LEFT_FOLDER, again.old_place)
+    assert (inside.kind, inside.place) == (rotate.LEFT_FOLDER, again.archive_place)
     area, _step = _organized_rotation(cfg)
     assert [one["kind"] for one in area.yours if one["name"] == OLD] == [rotate.LEFT_FOLDER]
 
@@ -271,12 +271,12 @@ def test_the_inbox_folder_mirrors_the_batch_and_names_the_other_nodes(brief):
     assert [label for label, _reason in read.unmirrored] == [
         f"{LABELS} (3 row(s)), not recognised as a batch",
         f"{native.ANALYZE} (1 row(s)), the Analyze playlist",
+        f"{OLD}, the Archive folder",
         f"{SMART}, a smart playlist",
         f"{FOLDER}, a folder",
-        f"{OLD}, the Old folder",
     ]
     reasons = dict(read.unmirrored)
-    assert reasons[f"{OLD}, the Old folder"].startswith("the folder a stale batch moves into")
+    assert reasons[f"{OLD}, the Archive folder"].startswith("the folder a stale batch moves into")
     assert reasons[f"{SMART}, a smart playlist"] == "a smart playlist is never a batch"
 
 
@@ -287,9 +287,9 @@ def test_the_rotation_plan_names_the_same_nodes_the_same_way(brief):
     under_inbox = [node for node in planned.left if node.place == planned.tree_id]
     assert {node.name: node.kind for node in under_inbox} == KINDS
     assert sorted(under_inbox, key=lambda node: (node.name, node.playlist_id)) == list(live.left)
-    # The batch is the rotation's too, and the batch in Old is its, never left.
+    # The batch is the rotation's too, and the batch in Archive is filed, never left (U1120).
     assert [batch.name for batch in planned.kept] == [BATCH]
-    assert [batch.name for batch in planned.removals] == ["2026-05-01 Tidal playlists"]
+    assert [one.name for one in planned.filed] == ["2026-05-01 Tidal playlists"]
     assert [node.name for node in planned.left if node.place != planned.tree_id] == []
 
 
@@ -338,7 +338,7 @@ def test_the_organize_rotation_step_does_not_list_old_as_yours(brief):
 
 UNMIRRORED = (
     (f"{LABELS} (36 row(s)), not recognised as a batch", "no landing record names it"),
-    (f"{OLD}, the Old folder", "the folder a stale batch moves into is never a batch"),
+    (f"{OLD}, the Archive folder", "the folder a stale batch moves into is never a batch"),
 )
 
 
@@ -367,12 +367,12 @@ def test_the_inbox_step_names_each_unmirrored_node_on_its_plan_and_its_line(inst
     assert step.state == PLANNED
     assert _named(step) == [
         f"{LABELS} (36 row(s)), not recognised as a batch: not mirrored, no landing record names it",
-        f"{OLD}, the Old folder: not mirrored, the folder a stale batch moves into is never a batch",
+        f"{OLD}, the Archive folder: not mirrored, the folder a stale batch moves into is never a batch",
     ]
     assert step.counts["left"] == 2
     assert step.detail.endswith(
         f"; 2 node(s) in INBOX not mirrored: {LABELS} (36 row(s)), not recognised as a "
-        f"batch; {OLD}, the Old folder")
+        f"batch; {OLD}, the Archive folder")
 
 
 def test_an_inbox_with_nothing_to_write_still_names_them(installed, monkeypatch):

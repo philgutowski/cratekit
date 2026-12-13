@@ -865,7 +865,8 @@ With `--pairs`, a pass that ends with no landing waiting at its gate (its
 landing has landed, or there was nothing to land) also leaves `crate inbox
 rotate --if-writes` waiting at `inbox.rotate.approve` under a run of its own,
 rehearsed under that run with `--rehearse` and shown again (U1119), so a batch
-moves to Old at 30 days and leaves it at 90 with nobody typing the verb.
+moves into `Archive / <year>` at 30 days and stays there for good (U1120)
+with nobody typing the verb.
 `data.summary.rotate` says what came of it, as an owned entry does, and the
 `sync.land.rotate` row is info while it waits and a warning when it could
 not be planned or its rehearsal failed. A rotation with nothing to write asks
@@ -1759,7 +1760,7 @@ analyze adopt` after the visit. Neither is a warning.
   playlist the landing adds to that the commit moves as it closes that
   playlist's gaps, read from the database with the plan, and each playlist
   already in INBOX that the landing's new playlists push down, since a
-  landing leaves INBOX newest first, `Analyze` first and `Old` last, U1119;
+  landing leaves INBOX newest first, `Analyze` first and `Archive` last, U1119;
   so a landing into an INBOX holding other playlists is rehearsed), and
   `rehearsal requirement`, why a
   rehearsal is required or `adds only, not rehearsed`. One is required when
@@ -2277,7 +2278,7 @@ crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
 crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half on a copy
 ```
 
-- A custom account playlist lands as an INBOX playlist, which rotates out.
+- A custom account playlist lands as an INBOX playlist, which rotates into INBOX / Archive.
   Its **twin** is the permanent copy in `Custom Playlists <year>`. A landing
   writes the twin itself; `sync twins` makes one for every downloaded (taken)
   playlist already in a year folder on the account. `sync twins --job`
@@ -3568,15 +3569,24 @@ crate inbox rotate
   write touches keeps the gaps older versions left, so run the repair once,
   and again whenever the doctor line counts one.
 - `inbox rotate` moves a batch older than `reports.intake_stale_days` (30)
-  into `INBOX / Old` and removes one in Old older than
-  `reports.intake_expired_days` (90). Never a track. In the same commit it
-  leaves INBOX reading `Analyze` first, then every other playlist newest
-  first by when it was created (a tie to the higher ID), then `Old` last, and
-  Old newest first, so a batch moved into Old lands at its top (U1119); a
-  folder of your own under INBOX keeps its place and is listed so. A run with
-  nothing to move or remove but a folder out of order plans the reorder
-  alone; the screen's `order` line counts the rows repositioned in each
-  folder. Every write is a change on the rehearsal rule: run `crate inbox
+  into `INBOX / Archive / <year>`, the year of the batch's creation, making
+  the year folder when it is absent, and keeps it there for good: it removes
+  no playlist and never a track (U1120). `reports.intake_expired_days` is no
+  longer read by it, and `crate doctor` says so once while your config still
+  carries it. It moves the old layout over by itself: a playlist loose in
+  Archive is filed into its year, a folder named `Old` under INBOX is renamed
+  `Archive` when there is none, and when both are there Old's playlists are
+  filed into Archive's years and the emptied Old is listed for you to remove
+  in rekordbox, never removed by the rotation. A playlist with no creation
+  date stays where it is, listed. Archive and its years are never mirrored to
+  the account. In the same commit it leaves INBOX reading `Analyze` first,
+  then every other playlist newest first by when it was created (a tie to
+  the higher ID), then `Archive` last, Archive reading its years newest year
+  first, and each year newest first, so a batch lands at the top of its year
+  (U1119); a folder of your own under INBOX keeps its place and is listed so.
+  A run with nothing to move or file but a folder out of order plans the
+  reorder alone; the screen's `order` line counts the rows repositioned in
+  each folder. Every write is a change on the rehearsal rule: run `crate inbox
   rotate --rehearse` first, or an apply is refused `rehearsal-required`.
   `--if-writes` ends a plan that writes nothing with no question. `inbox refill --pass
   PASS` refills a pass's mirrored INBOX playlists from the account.
@@ -4772,7 +4782,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `backup.archive_root` | unset, an rclone `remote:path` |
 | `backup.db_dest_root` | unset, an rclone `remote:path` |
 | `reports.intake_stale_days` | 30 |
-| `reports.intake_expired_days` | 90 |
+| `reports.intake_expired_days` | 90 (the intake aging report's expired band only; the rotation no longer reads it, U1120) |
 | `reports.open_gate_stale_days` | 7 |
 | `gates.rehearsal_threshold` | 300 (a plan holding more items is rehearsed on a copy even when it only adds; 0 rehearses every plan) |
 | `outbound.export_stale_days` | 7 (past this age an export's plan says it is old; never a refusal) |

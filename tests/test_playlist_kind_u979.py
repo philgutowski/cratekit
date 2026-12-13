@@ -119,13 +119,15 @@ def test_the_analyze_find_passes_over_a_null_kind_row_and_takes_the_live_playlis
 
 
 def test_the_rotation_leaves_a_null_kind_row_in_inbox_with_its_own_reason():
-    left = rotate._classify(None, None, _row(None), place="INBOX", found=None, today=date(2026, 11, 30))
+    left = rotate._classify(None, None, _row(None), place="INBOX", found=None, today=date(2026, 11, 30),
+        archives={})
     assert isinstance(left, rotate.Left)
     assert left.kind == rotate.LEFT_NO_KIND and left.tracks is None
     assert "no recorded kind" in left.reason and "never a batch" in left.reason
     assert rotate.LEFT_SHOWN[rotate.LEFT_NO_KIND] == "a playlist row of no recorded kind"
     # A smart playlist is still left as one.
-    smart = rotate._classify(None, None, _row(4), place="INBOX", found=None, today=date(2026, 11, 30))
+    smart = rotate._classify(None, None, _row(4), place="INBOX", found=None, today=date(2026, 11, 30),
+        archives={})
     assert smart.kind == rotate.LEFT_SMART
 
 

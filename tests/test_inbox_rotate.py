@@ -1,4 +1,4 @@
-"""U111: ``crate inbox rotate`` moves stale batches into Old and removes expired ones.
+"""U111, U1120: ``crate inbox rotate`` moves stale batches into Archive's years, removing none.
 
 The content and membership tables are read from SQL before and after, since the
 verb's one promise beyond its plan is that no track moves. D1 applies.
@@ -247,99 +247,98 @@ def four_batches(native_library):
     return cfg, root_id, old_id, genre, ids
 
 
-def test_the_forty_and_the_hundred_move_the_one_hundred_twenty_goes_no_track_moves_then_two_stages(
+def test_the_forty_and_the_hundred_move_the_one_hundred_twenty_is_filed_and_nothing_goes(
         four_batches):
     cfg, root_id, old_id, genre, ids = four_batches
     # EACH BATCH SAYS HOW IT WAS RECOGNISED AND WHAT IT WAS AGED FROM, on an abort.
     envelope, _ = _rotated(VERB, answer="abort")
     assert envelope["outcome"] == "no_op"
     shown = {item["playlist"]: item for item in envelope["data"]["items"]}
-    assert shown["a batch named by hand"]["recognised by"] == rotate.BY_RECORD
-    assert shown["a batch named by hand"]["aged from"] == rotate.AGED_FROM_RECORD
-    assert shown["a batch named by hand"]["age_days"] == 120
     assert shown["2026-06-25T101010Z-1_inboxed"]["recognised by"] == rotate.BY_SUFFIX
     assert shown["2026-08-24 Favorites"]["recognised by"] == rotate.BY_NAME
     assert shown["2026-08-24 Favorites"]["aged from"] == rotate.AGED_FROM_CREATED
     assert shown["2026-08-24 Favorites"]["tracks"] == 2
+    assert shown["2026-08-24 Favorites"]["year"] == 2026
+    # IN ARCHIVE A PLAYLIST IS FILED BY ITS YEAR, never aged, whatever its record says.
+    assert shown["a batch named by hand"]["action"] == rotate.FILE
+    assert shown["a batch named by hand"]["year"] == 2026
     assert shown["listen later"]["kind"] == "playlist"
     assert shown["Lisa picks"]["kind"] == "folder"
     # A dated name with no batch folder is somebody's playlist.
     assert shown["2026-01-01 my list"]["action"] == rotate_cli.LEAVE
     content_before = _content(cfg)
-    others_before = _memberships(cfg, outside=(ids["120"],))
+    members_before = _memberships(cfg)
     genre_before = _live_members(cfg, genre)
+    removed_before = _ids(cfg, "SELECT ID FROM djmdPlaylist WHERE COALESCE(rb_local_deleted, 0) != 0")
     acted, refused = _rotated(VERB)
     assert refused["cause"]["detail"]["shown"]["digest"] == acted["data"]["digest"]
     actions = _by_action(acted)
     assert actions["move"] == ["2026-06-25T101010Z-1_inboxed", "2026-08-24 Favorites"]
-    assert actions["remove"] == ["a batch named by hand"]
+    assert actions["file"] == ["a batch named by hand"]
     assert actions["keep"] == ["2026-09-23 Tidal playlists"]
-    # Old itself is named left beside the rest since U214, as the mirror names it.
+    assert "remove" not in actions
     left = sorted(actions[rotate_cli.LEAVE])
-    assert left == ["2026-01-01 my list", "Lisa picks", OLD, "listen later"]
-    # The moves: parent is Old, still live, every track still in it.
-    for key, members in (("40", ["t3", "t4"]), ("100", ["t5", "t6"])):
+    assert left == sorted(["2026-01-01 my list", "Lisa picks", OLD, "listen later"])
+    # The moves and the filing: parent is Archive's 2026, still live, every track still in it.
+    (year,) = _ids(cfg, "SELECT ID FROM djmdPlaylist WHERE ParentID = ? AND Name = '2026'", old_id)
+    for key, members in (("40", ["t3", "t4"]), ("100", ["t5", "t6"]), ("120", ["t7", "t8"])):
         name, parent, deleted, _attribute = _node_row(cfg, ids[key])
-        assert (str(parent), int(deleted or 0)) == (old_id, 0), name
+        assert (str(parent), int(deleted or 0)) == (year, 0), name
         assert _live_members(cfg, ids[key]) == members
-    # The removal: the node and its own memberships carry the marker, the rows stay.
-    assert int(_node_row(cfg, ids["120"])[2]) == 1
-    assert _live_members(cfg, ids["120"]) == []
-    assert len(_query(cfg, "SELECT ID FROM djmdSongPlaylist WHERE PlaylistID = ?", ids["120"])) == 2
     # Kept and left alone exactly as they were.
     assert str(_node_row(cfg, ids["10"])[1]) == root_id
     for key in ("mine", "dated but mine", "folder"):
         assert str(_node_row(cfg, ids[key])[1]) == root_id and not _node_row(cfg, ids[key])[2]
-    # NO TRACK WENT ANYWHERE: every content row and every other membership,
-    # every column, as before.
+    # NO TRACK WENT ANYWHERE AND NOTHING WAS REMOVED: every content row and
+    # every membership, every column, as before.
     assert _content(cfg) == content_before
-    assert _memberships(cfg, outside=(ids["120"],)) == others_before
+    assert _memberships(cfg) == members_before
     assert _live_members(cfg, genre) == genre_before
+    assert _ids(cfg, "SELECT ID FROM djmdPlaylist WHERE COALESCE(rb_local_deleted, 0) != 0") == (
+        removed_before)
     totals = acted["data"]["totals"]
-    assert (totals["moved"], totals["removed"], totals["memberships removed"]) == (2, 1, 2)
-    assert totals["old created"] is False
+    assert (totals["moved"], totals["filed"], totals["years created"]) == (2, 1, 1)
+    assert totals["archive created"] is False
     (record,) = [r for r in session.records(cfg) if r.workflow == rotate.WORKFLOW]
     assert record.state is session.SessionState.CLOSED
     assert record.sources == {INTAKE: "committed"}
     assert record.snapshot_path
-    # THE TWO STAGES: a batch past expiry still in INBOX moved first, and the
-    # next run removes it, and the one after does nothing.
-    acted, _ = _rotated(VERB)
-    assert _by_action(acted)["remove"] == ["2026-06-25T101010Z-1_inboxed"]
-    assert int(_node_row(cfg, ids["100"])[2]) == 1
+    # THE NEXT RUN DOES NOTHING: what is in Archive stays there for good.
     acted, _ = _rotated(VERB)
     assert acted["outcome"] == "no_op"
-    assert "move" not in _by_action(acted) and "remove" not in _by_action(acted)
+    assert "move" not in _by_action(acted) and "file" not in _by_action(acted)
     assert rotate_cli.NOTHING_TO_ROTATE in [w["code"] for w in acted["warnings"]]
 
 
-def test_old_is_created_once_a_second_run_plans_nothing_and_still_asks_and_old_is_reused(
+def test_archive_is_created_once_a_second_run_plans_nothing_and_still_asks_and_it_is_reused(
         native_library):
     cfg, root_id = native_library
     first = _stale_set(cfg, root_id)
     assert _olds(cfg, root_id) == []
     acted, _ = _rotated(VERB)
-    assert acted["data"]["totals"]["old created"] is True
+    assert acted["data"]["totals"]["archive created"] is True
     (old_id,) = _olds(cfg, root_id)
-    assert str(_node_row(cfg, first)[1]) == old_id
+    (year,) = _ids(cfg, "SELECT ID FROM djmdPlaylist WHERE ParentID = ?", old_id)
+    assert str(_node_row(cfg, first)[1]) == year
     assert int(_node_row(cfg, old_id)[3]) == 1
     # A SECOND RUN PLANS NOTHING AND STILL ASKS.
     content, members, nodes = _content(cfg), _memberships(cfg), _nodes(cfg)
     acted, refused = _rotated(VERB)
     assert acted["outcome"] == "no_op"
     assert refused["cause"]["detail"]["gate"] == GATE
-    # The keep, and Old, which the first run made, named left (U214).
+    # Archive and its year, which the first run made, named left (U214, U1120).
     shown = [(item["action"], item["playlist"]) for item in acted["data"]["items"]]
-    assert shown == [("keep", "2026-08-20 Set"), (rotate_cli.LEAVE, OLD)]
-    assert (acted["data"]["totals"]["move"], acted["data"]["totals"]["remove"]) == (0, 0)
+    assert shown == [(rotate_cli.LEAVE, OLD), (rotate_cli.LEAVE, "2026")]
+    assert (acted["data"]["totals"]["move"], acted["data"]["totals"]["file"]) == (0, 0)
     assert (_content(cfg), _memberships(cfg)) == (content, members)
     assert _nodes(cfg) == nodes
-    # THE NEXT STALE BATCH reuses Old.
+    # THE NEXT STALE BATCH reuses Archive and its year.
     second = _node(cfg, "2026-08-21 Set", under=root_id, age=43, tracks=("t2",), batch_folder=True)
     acted, _ = _rotated(VERB)
-    assert acted["data"]["totals"]["old created"] is False
+    assert acted["data"]["totals"]["archive created"] is False
+    assert acted["data"]["totals"]["years created"] == 0
     assert _olds(cfg, root_id) == [old_id]
-    assert str(_node_row(cfg, second)[1]) == old_id
+    assert str(_node_row(cfg, second)[1]) == year
 
 
 def _refused_before_the_gate(cfg: config.Config, code: int, envelope: dict, reason: str) -> None:
@@ -413,15 +412,14 @@ def _apply(cfg: config.Config, plan: rotate.RotationPlan) -> rotate.Rotated:
 
 
 def test_a_removal_or_a_move_beyond_the_plan_is_refused_and_rolled_back(four_batches, monkeypatch):
-    """The whitelist admits a membership marker here, so only SQL can tell whose it was."""
+    """The commit admits no removal since U1120, so a membership marker is refused outright."""
     cfg, root_id, _old, genre, _ids = four_batches
-    real = rb_writer.remove_playlist_node
+    moving = rb_writer.move_playlist_node
 
-    def reaches_further(db, playlist):
-        marked = real(db, playlist)
+    def reaches_further(db, playlist, parent):
+        moving(db, playlist, parent)
         rb_writer.remove_memberships(db, db.get_playlist(ID=genre), ["t1"])
-        return marked
-    monkeypatch.setattr(rb_writer, "remove_playlist_node", reaches_further)
+    monkeypatch.setattr(rb_writer, "move_playlist_node", reaches_further)
     plan = _plan(cfg)
     content, members, nodes = _content(cfg), _memberships(cfg), _nodes(cfg)
     with pytest.raises(rb_writer.RekordboxUnavailable) as raised:
@@ -430,15 +428,13 @@ def test_a_removal_or_a_move_beyond_the_plan_is_refused_and_rolled_back(four_bat
     assert genre in raised.value.cause.message
     assert (_content(cfg), _memberships(cfg)) == (content, members)
     assert _nodes(cfg) == nodes
-    monkeypatch.setattr(rb_writer, "remove_playlist_node", real)
     # A MOVE THAT LANDS SOMEWHERE ELSE is refused and rolled back too.
-    moving = rb_writer.move_playlist_node
 
     def misplaces(db, playlist, parent):
         moving(db, playlist, parent)
         playlist.ParentID = root_id
     monkeypatch.setattr(rb_writer, "move_playlist_node", misplaces)
-    # U1119: the order of Old names rows not live there, so the renumbering
+    # U1119: the order of a year names rows not live there, so the renumbering
     # refuses before the confinement check would, and everything rolls back.
     with pytest.raises(CratekitError) as raised:
         _apply(cfg, plan)
@@ -552,14 +548,16 @@ def test_the_judge_refuses_every_change_the_plan_does_not_explain(after, expecte
     assert len(violations) == 1 and expected in violations[0], violations
 
 
-def test_a_commit_naming_the_rotation_tables_admits_a_node_marker_and_no_content_marker():
+def test_the_rotations_commit_admits_no_node_marker_and_no_membership_marker():
+    """U1120: the rotation asks its commit to admit no removal, so either marker is refused."""
     removal = {rb_writer.SOFT_DELETE_COLUMN, "updated_at"}
 
     def judged(table: str) -> list[str]:
-        return rb_writer.guard_violations([], [(table, removal)], [], removals=rotate.REMOVALS)
-    assert judged(rb_writer.PLAYLIST_TABLE) == []
-    refused = judged(rb_writer.CONTENT_TABLE)
-    assert len(refused) == 1 and "djmdContent" in refused[0]
+        return rb_writer.guard_violations([], [(table, removal)], [], removals=())
+    for table in (rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE):
+        refused = judged(table)
+        assert len(refused) == 1 and table in refused[0], refused
+    assert not hasattr(rotate, "REMOVALS") and not hasattr(rotate, "REMOVE")
 
 
 def _removal_callers() -> dict[str, list[str]]:
@@ -586,11 +584,13 @@ def _removal_callers() -> dict[str, list[str]]:
     return found
 
 
-def test_only_the_rotation_asks_its_commit_to_admit_a_removed_playlist():
-    """The playlist table is in the removable set, so who names it is held here."""
+def test_only_the_month_split_asks_its_commit_to_admit_a_removed_playlist():
+    """The playlist table is in the removable set, so who names it is held here.
+
+    The rotation named it until U1120, which retired its removal.
+    """
     assert _removal_callers() == {
         "core/rb_writer.py": ["removals", "removals"],
-        "intake/rotate.py": ["REMOVALS"],
         "write/trees.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
         # U119, U130, U166, U201: the membership table alone, each behind its explicit gate.
         "write/genre_favorites.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
@@ -603,7 +603,6 @@ def test_only_the_rotation_asks_its_commit_to_admit_a_removed_playlist():
         # U1003. Liked and Disliked, behind swipe apply's explicit gate.
         "swipe/marks.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
     }
-    assert set(rotate.REMOVALS) == {rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE}
     from cratekit.favorites import split
     assert set(split.REMOVALS) == {rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE}
 
@@ -633,7 +632,7 @@ def test_an_old_folder_declared_wrongly_is_a_taxonomy_problem_and_not_a_tracebac
     assert any(expected in problem for problem in raised.value.problems), raised.value.problems
     # A template without the section declares no Old folder.
     assert taxonomy.build_taxonomy(tomllib.loads(_template_with(""))).intake_old is None
-    assert DECLARED.intake_old == taxonomy.Node("inbox_old", "Old")
+    assert DECLARED.intake_old == taxonomy.Node("inbox_old", "Archive")
 
 
 def test_the_name_a_landing_gives_is_the_rotations_shape(machine, monkeypatch):
