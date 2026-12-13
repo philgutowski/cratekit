@@ -1,0 +1,27 @@
+name = "u1121-composite"
+pass_kind = "light"
+
+[[rows]]
+id = "H11_home_playlists_labels"
+description = "_home_playlists: leave out the label year playlists, measured again after the test added for it"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_delete_landed_removed.py"]
+old = '''        found.extend(one.playlist_id for one in labels.years)
+    return tuple(found)'''
+new = '''        pass
+    return tuple(found)'''
+
+[[rows]]
+id = "H11C_no_home_proof"
+description = "composite of H11 and H10: neither the months nor the label years the landing made join its proof, so a homes only landing that made them reads as made of nothing"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+pairs_with = "H11_home_playlists_labels"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_delete_landed_removed.py"]
+old = '''        found.extend(playlist_id for _month, playlist_id, _count in placed.months)
+    if labels is not None:
+        found.extend(one.playlist_id for one in labels.years)'''
+new = '''        pass
+    if labels is not None:
+        pass'''

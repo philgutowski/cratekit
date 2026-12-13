@@ -92,6 +92,8 @@ class Plan:
     #: Landings read as rolled back (R-1844) holding an absent row no run has
     #: numbered, so none is offered; said on the gate's screen.
     rolled_back: int = 0
+    #: The same for landings that made no playlist of their own (U1121).
+    unproven: int = 0
 
     @property
     def deletable(self) -> tuple[Candidate, ...]:
@@ -220,6 +222,7 @@ def plan(
         present=held | {row.content_id for row in recorded},
         uuids=seen.uuids,
         playlist_held=_playlists_held(db),
+        recorded={row.content_id for row in recorded},
     )
     absent = landings.absent
     seen = dataclasses.replace(seen, removed=seen.removed + recorded)
@@ -245,6 +248,7 @@ def plan(
             baselined=True,
             baselined_over=len(seen.removed),
             rolled_back=landings.unasked(mark.absent),
+            unproven=landings.unasked(mark.absent, unproven=True),
         )
 
     # STRICTLY GREATER, and the only place the rule is applied: a row ON the
@@ -291,6 +295,7 @@ def plan(
         references=references,
         ambiguous=ambiguous,
         rolled_back=landings.unasked(mark.absent),
+        unproven=landings.unasked(mark.absent, unproven=True),
     )
 
 

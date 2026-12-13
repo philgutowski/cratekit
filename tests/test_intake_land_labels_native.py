@@ -142,9 +142,8 @@ def test_a_manifest_files_its_matched_rows_under_label_and_year_and_names_the_un
         "One.flac": "Kompakt 2025", "Two.flac": "Kompakt 2025", "Three.flac": "Kompakt 2024",
     }
     assert _filed(cfg) == {"Kompakt": {"Kompakt 2025": ["One", "Two"], "Kompakt 2024": ["Three"]}}
-    # The batch still holds every file, filed or not.
-    ((playlist_id, _parent, _attr),) = land._batch_playlist(cfg)
-    assert len(land._members(cfg, str(playlist_id))) == 3
+    # Every file was filed, so no batch playlist repeats them (U1121).
+    assert land._batch_playlist(cfg) == []
     (warned,) = [w for w in acted["warnings"] if w["code"] == landing.NO_FILE]
     assert "Absent" in warned["message"]
     totals = acted["data"]["totals"]
@@ -184,8 +183,9 @@ def test_the_record_names_each_landed_rows_provider_track_for_the_account_mirror
     expected = {titles["One"]: "101", titles["Two"]: "102"}
     assert record.detail[label_filing.PROVIDER_KEY] == expected
     assert account_mirror.landed_tracks(cfg) == expected
+    # The filed rows are in no batch (U1121); the loose file is all it holds.
     ((playlist_id, _parent, _attr),) = land._batch_playlist(cfg)
-    assert set(expected) < set(land._members(cfg, str(playlist_id)))
+    assert land._members(cfg, str(playlist_id)) == [titles["Loose"]]
 
 
 def test_the_digest_moves_with_the_manifests_bytes(cfg, silence, tmp_path):
@@ -235,7 +235,7 @@ def test_a_file_with_no_date_tag_is_named_on_the_screen_and_filed_nowhere(cfg, s
         "Dated.flac": "PULS 2021", "Undated.flac": "none", "Worded.flac": "none",
     }
     assert _filed(cfg) == {"PULS": {"PULS 2021": ["Dated"]}}
-    # Each lands in INBOX all the same.
+    # Each lands in the batch folder all the same; only the unfiled two in INBOX (U1121).
     assert sorted(p.name for p in land._music(cfg).iterdir()) == [
         "Dated.flac", "Undated.flac", "Worded.flac",
     ]

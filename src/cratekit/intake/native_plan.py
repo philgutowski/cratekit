@@ -149,7 +149,7 @@ def plan_rows(
     set_plan: set_playlist.SetPlaylistPlan | None = None, batch_playlist_id: str = "",
     set_job_id: str = "", inbox_leftovers: Sequence[str] = (), inbox_found_by_name: bool = False,
     labels: label_filing.LabelPlan | None = None, twins: Sequence[Any] = (),
-    old_display: str | None = None,
+    old_display: str | None = None, batch_without_hearts: str = "",
 ) -> NativePlan:
     """Plan one row per file and one playlist, against the open database.
 
@@ -161,6 +161,11 @@ def plan_rows(
     A FILE THE COLLECTION HOLDS IS PRESENT, NOT ADDED TWICE, matched through
     one index resolved on this machine; two active rows on one path count as
     present too, since a third is not the answer to a duplicate.
+
+    A ROW WHOSE HOME THE PLAN PLACES IT IN IS KEPT OUT OF THE BATCH (U1121):
+    ``homed`` holds it, and when no heart is left for the batch it takes
+    ``batch_without_hearts``, the name a default named batch has without
+    ``Favorites``, where one is given.
     """
     # THE QUEUE'S NAME IS RESERVED (U166): a batch of it would be rotated into
     # Archive with every row still waiting in it.
@@ -243,14 +248,19 @@ def plan_rows(
             labels, {str(row.target) for row in rows if row.action != UNSUPPORTED}
         )
     found = analyze_playlist(db, str(root_id))
+    favorites = _favorites_plan(db, hearts, rows, source=favorites_source, owned=owned_hearts)
+    homed = () if set_plan is not None else _homed(favorites, labels)
+    if batch_without_hearts and set_plan is None:
+        writable = {str(row.target) for row in rows if row.action != UNSUPPORTED}
+        if not any(str(item.target) in writable and str(item.target) not in homed for item in hearts):
+            batch = batch_without_hearts
     planned = NativePlan(
         tree_id=tree_id, root_id=str(root_id), root_name=str(getattr(root, "Name", "") or ""),
         playlist=batch, database=Path(rb_writer.handle_path(db) or rb_writer.live_db_path(cfg)),
         device_id=device_id, master_db_id=master_db_id, base_drive=base_drive,
         current_drive=current_drive, rows=tuple(rows), link=link, digest="", playlists=kept,
         unplanned_left=(*unplanned_left, *dropped), pass_name=pass_name,
-        favorites=_favorites_plan(db, hearts, rows, source=favorites_source, owned=owned_hearts),
-        set_playlist=set_plan, labels=labels, batch_playlist_id=batch_playlist_id,
+        favorites=favorites, homed=homed, set_playlist=set_plan, labels=labels, batch_playlist_id=batch_playlist_id,
         set_job_id=set_job_id, inbox_leftovers=tuple(inbox_leftovers),
         inbox_found_by_name=inbox_found_by_name, vox_cut=vox_cut, vox_blocked=vox_blocked,
         drift_cut=drift_cut, dyn_blocked=dyn_blocked,
@@ -261,6 +271,23 @@ def plan_rows(
     planned = replace(planned, gaps=gap_closing(db, planned))
     planned = replace(planned, inbox_moves=inbox_moves(db, planned))
     return replace(planned, digest=digest_of(native.identity(planned)))
+
+
+def _homed(
+    favorites: FavoritesPlan | None, labels: label_filing.LabelPlan | None
+) -> tuple[str, ...]:
+    """The targets whose home this commit places them in (U1121), each once, hearts first.
+
+    A heart when its home resolved (a skipped placement leaves its hearts in
+    the batch), a label row when a year playlist holds it (a row with no label
+    or year is unfiled, and stays).
+    """
+    found: list[str] = []
+    if favorites is not None and not favorites.skipped:
+        found.extend(str(item.target) for item in favorites.items)
+    if labels is not None:
+        found.extend(target for one in labels.years for target in one.targets)
+    return tuple(dict.fromkeys(found))
 
 
 def added_to(db: Any, plan: NativePlan) -> tuple[str, ...]:

@@ -143,7 +143,8 @@ def test_a_hearted_file_lands_in_its_batch_all_favorites_and_a_month_made_for_it
     _hearted(cfg, silence, {"Hearted": NOV})
     batch = batch_name.readable(cfg, pass_name=PASS)
     acted, refused = _landed()
-    assert _inbox(cfg, root_id) == {batch: ["Hearted"], "Sunset Warmup oct 26": ["One"]}
+    # U1121: the placed heart is in no INBOX batch, so none is made beside the account's.
+    assert _inbox(cfg, root_id) == {"Sunset Warmup oct 26": ["One"]}
     assert _favorites(cfg, folder_id) == {SOURCE: ["Hearted"], "2026-11": ["Hearted"]}
     # The screen said where the heart goes before anybody answered.
     shown = refused["cause"]["detail"]["shown"]
@@ -161,7 +162,7 @@ def test_a_hearted_file_lands_in_its_batch_all_favorites_and_a_month_made_for_it
     ]
     assert placed[0]["id"] == source_id
     assert acted["data"]["totals"]["hearts placed"] == 2
-    assert acted["data"]["totals"]["memberships"] == 2, "the INBOX count is the INBOX count"
+    assert acted["data"]["totals"]["memberships"] == 1, "the INBOX count is the INBOX count"
     (note,) = [w for w in acted["warnings"] if w["code"] == land_cli.FAVORITES_PLACED]
     assert note["message"] == (
         f"2 membership(s) placed: 1 into {SOURCE!r} and the rest into 2026-11 (made); "
@@ -205,8 +206,8 @@ def test_once_a_band_holds_the_heart_the_additive_refresh_puts_it_in_that_folder
     assert record.detail[native.PASS_KEY] == PASS
     changes = {c.tree: c.created for c in record.change.trees}
     assert changes[placement.RECORD_KEY] == 2
-    # U166: the batch's one membership and INBOX / Analyze's one.
-    assert changes[DECLARED.intake.id] == 2 and changes[rb_writer.CONTENT_TABLE] == 1
+    # U166: INBOX / Analyze's one membership; the placed heart is in no batch (U1121).
+    assert changes[DECLARED.intake.id] == 1 and changes[rb_writer.CONTENT_TABLE] == 1
     ((bpm, rating, analysis),) = _query(
         cfg, "SELECT BPM, Rating, AnalysisDataPath FROM djmdContent WHERE Title = ?", "Hearted")
     assert bpm in (None, 0) and rating in (None, 0) and not analysis

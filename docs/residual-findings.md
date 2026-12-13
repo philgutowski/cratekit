@@ -1668,3 +1668,78 @@ itself is rekordbox's, so the input was built by hand rather than produced.
 than expired, or drops its expired band, and the key and its pair check are
 retired by a removal card (METHOD's Retired code goes). It earns an issue on
 (b): the report says something false.
+
+---
+
+## R-2699. A removed track of a landing that made no playlist of its own is never offered to delete review, since nothing left shows the landing stood
+
+**Found:** at the review of #1524, U1121, 2026-12-12.
+
+**The mechanism.** `deletion.library`'s `_landing_stands` offers a landed row's
+file once rekordbox deletes the row outright, but only while the landing still
+stands. It stands when some landed row is held under the UUID the landing
+recorded, or when every playlist the landing made is held. Before U1121 every
+native landing made a batch playlist, so the second proof was always there. A
+landing whose rows all went to their own homes makes no batch. When All
+Favorites, its month or the label's year were already there, it makes no
+playlist at all, and its record's `collection_landed` `playlists` is empty.
+Once every row of such a landing is removed outright (rekordbox's Remove from
+Collection), nothing tells the removal from a restore. Its files are kept, and
+U1121's fix round counts the landing on the gate under `landings with no
+playlist of their own, files kept` rather than as rolled back.
+
+**Measured cost.** Driven at the review (a hearts pass into a month already
+there, the row removed with the suite's outright removal, `delete review`):
+`offered 0` on the branch, where the base offered the file. Each night sync
+lands a few hearts into a month that is already there, so this is the common
+path for favourites, and for label releases into years already held. The
+files stay on the volume and the person trashes them by hand. No file is lost
+and the gate no longer says rolled back.
+
+**Closes when:** a landing that makes no playlist leaves a fact no older
+database holds that survives its rows' removal, or Phillip chooses one, such
+as a playlist per landing kept outside INBOX. Earns an issue (a workflow a DJ needs,
+trashing a removed favourite's file, cannot finish through the tool).
+
+---
+
+## R-2700. The set landing guards of U1121's homed batch, and its unsupported heart clause in the name swap, kill no test
+
+**Found:** at the review of #1524, U1121, 2026-12-12.
+
+**The mechanism.** Three guards survive a mutation in the review's driver and
+in the unit's own table: `homed = () if set_plan is not None else ...` in
+`native_plan.plan_rows`, which keeps a set landing's batch whole (U135); the
+set half of `apply_rows`'s batch write, `plan.set_playlist is not None and not
+accounts`, with `_record_landing_commit`'s `elif plan.set_playlist is None`;
+and the `str(item.target) in writable and` clause of the name swap in
+`plan_rows`, which keeps `Favorites` in the name of a batch holding an
+unplaced heart left in staging (a held sample rate, U1077).
+
+**Measured cost.** None driven. No fixture lands a set with hearts or a label
+plan beside it, so whether that input can be produced is unmeasured. The
+unsupported heart case changes only the batch's name.
+
+**Closes when:** a test lands a set with a heart beside it and a pass whose
+only unplaced heart stays in staging. Ledger only.
+
+---
+
+## R-2701. A restore of a landing that made no playlist is counted with the landings whose tracks were removed, not as rolled back
+
+**Found:** at the review of #1524, U1121, 2026-12-12.
+
+**The mechanism.** `deletion.library.landed_absences` puts a landing whose
+record names no playlist made, and whose every row is gone, under `unproven`.
+The gate counts those landings as `landings with no playlist of their own,
+files kept`. A clean `crate restore run` of such a landing leaves exactly that
+signature, so it is counted there rather than as `landings read as rolled
+back`, the line it took before the fix round.
+
+**Measured cost.** Driven at round two: a restore of a landing that made no
+playlist shows the new line and not the rolled back one. Its files are kept
+either way, and the line is true (it made no playlist of its own). Only the
+gate's grouping changed.
+
+**Closes when:** the session record a `crate restore run` leaves is read to
+tell a restored landing apart, and counted as rolled back. Ledger only.
