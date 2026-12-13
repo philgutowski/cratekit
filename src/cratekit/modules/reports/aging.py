@@ -5,12 +5,13 @@ LOOKS old. This report bands every intake grouping by the date in its own name.
 
 - The thresholds come from configuration only; ``AgingThresholds`` has no
   defaults, so there is no hardcoded policy to fall back on.
-- No folder is named. Every grouping under the declared intake display, at any
-  depth, is aged the same way, so a two stage workflow is two thresholds.
+- No folder is named here. Every grouping under the declared intake display,
+  at any depth, is aged the same way, so a two stage workflow is two
+  thresholds; the one exception is a folder the caller names as kept, below.
 - An intake flow that is absent refuses rather than reading as one that is
   empty, since both would otherwise render as "nothing to do".
-- A grouping under a folder kept for good, INBOX's Archive and its years
-  since U1120, is banded ``kept``: never stale, expired or failed, since the
+- A grouping under a folder the caller names as kept for good, directly below
+  the intake display (INBOX's Archive and its years since U1120), is banded ``kept``: never stale, expired or failed, since the
   rotation put it there to stay and no action on it remains (R-2698).
 - There is no ledger: the report is a pure function of the names, the
   thresholds and today's date, and writes nothing. A decision that must outlive

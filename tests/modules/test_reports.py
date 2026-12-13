@@ -5425,6 +5425,42 @@ def test_a_grouping_under_a_kept_folder_is_kept_whatever_its_age_or_date():
     assert len(report.groupings) == 4
 
 
+def test_a_kept_grouping_in_the_stale_window_is_kept_and_the_band_is_oldest_first():
+    """A rotated batch spends its first two months between the thresholds; it is kept there too."""
+    root_children = [
+        _folder(INTAKE.display, 2, 1),
+        _folder("Archive", 3, 2),
+        *_playlist("2026-06-20 newer", [1], 3),
+        *_playlist("2026-05-01 older", [1], 3),
+        _folder("Mine", 1, 3),
+        *_playlist("2026-06-21 nested", [1], 4),
+        _close(3),
+        _close(2),
+        _folder("Mine", 1, 2),
+        _folder("Archive", 1, 3),
+        *_playlist("2026-06-22 not kept", [1], 4),
+        _close(3),
+        _close(2),
+        _close(1),
+    ]
+    thresholds = aging.AgingThresholds(stale_days=30, expired_days=90)
+    report = aging.intake_aging(
+        _one_track_tree(root_children),
+        intake=INTAKE,
+        thresholds=thresholds,
+        today=TODAY,
+        kept=frozenset({"Archive"}),
+    )
+    assert [group.display for group in report.kept] == [
+        "2026-05-01 older",
+        "2026-06-20 newer",
+        "2026-06-21 nested",
+    ]
+    assert [group.display for group in report.stale] == ["2026-06-22 not kept"], (
+        "an Archive inside a folder of the person's own under INBOX is aged as usual"
+    )
+
+
 def test_without_a_kept_folder_every_grouping_is_aged_as_before():
     thresholds = aging.AgingThresholds(stale_days=1, expired_days=2)
     report = aging.intake_aging(_kept_tree(), intake=INTAKE, thresholds=thresholds, today=TODAY)

@@ -3573,9 +3573,7 @@ crate inbox rotate
   the year folder when it is absent, and keeps it there for good: it removes
   no playlist and never a track (U1120). `reports.intake_expired_days` is no
   longer read by it, and `crate doctor` says so once while your config still
-  carries it. `crate report intake-aging` reads every batch in Archive and its
-  years, or in an `Old` not yet moved over, as `kept`, never stale, expired
-  or failed, whatever its age or date. It moves the old layout over by itself: a playlist loose in
+  carries it. It moves the old layout over by itself: a playlist loose in
   Archive is filed into its year, a folder named `Old` under INBOX is renamed
   `Archive` when there is none, and when both are there Old's playlists are
   filed into Archive's years and the emptied Old is listed for you to remove
@@ -3591,7 +3589,10 @@ crate inbox rotate
   each folder. Every write is a change on the rehearsal rule: run `crate inbox
   rotate --rehearse` first, or an apply is refused `rehearsal-required`.
   `--if-writes` ends a plan that writes nothing with no question. `inbox refill --pass
-  PASS` refills a pass's mirrored INBOX playlists from the account.
+  PASS` refills a pass's mirrored INBOX playlists from the account. `crate
+  report intake-aging` reads every playlist in INBOX's Archive and its years,
+  or in an `Old` not yet moved over, as `kept`, never stale, expired, undated
+  or failed, whatever its age or date (R-2698).
 
 **Adopting an existing library.** `crate adopt scan` queues a census; `crate
 adopt apply` shows the plan at `adopt.apply.approve` and files tracks and
@@ -4784,7 +4785,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `backup.archive_root` | unset, an rclone `remote:path` |
 | `backup.db_dest_root` | unset, an rclone `remote:path` |
 | `reports.intake_stale_days` | 30 |
-| `reports.intake_expired_days` | 90 (the intake aging report's expired band only, for a batch still directly in INBOX; a batch in INBOX / Archive reads as kept, and the rotation no longer reads it, U1120) |
+| `reports.intake_expired_days` | 90 (the intake aging report's expired band only, for a playlist under INBOX outside its Archive; one in INBOX / Archive or an `Old` not yet moved over reads as kept, and the rotation no longer reads it, U1120) |
 | `reports.open_gate_stale_days` | 7 |
 | `gates.rehearsal_threshold` | 300 (a plan holding more items is rehearsed on a copy even when it only adds; 0 rehearses every plan) |
 | `outbound.export_stale_days` | 7 (past this age an export's plan says it is old; never a refusal) |
