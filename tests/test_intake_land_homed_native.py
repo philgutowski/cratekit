@@ -263,6 +263,42 @@ def test_a_homes_only_landing_whose_row_is_removed_keeps_its_file_and_says_why(
     assert str(content_id) not in dl._candidates(cfg)
 
 
+def test_a_restore_to_before_a_homes_only_landing_offers_nothing_and_reads_as_its_removal(
+        native_library, silence, monkeypatch):
+    """R-2699: the database copied back from before a landing into a month already there
+    takes its row as Remove from Collection does, and nothing the deletion pass reads tells
+    the two apart. Nothing is offered, the file stays, and the gate counts it on the line a
+    removal of it reads."""
+    from cratekit.deletion import cli as deletion_cli
+    from tests import test_delete_landed_removed as dl
+    from tests import test_intake_land_account_playlists_native as accounts
+
+    cfg, _root_id = native_library
+    folder_id, _source = _home(cfg)
+    with accounts._opened(cfg) as handle:
+        handle.create_playlist("2026-11", parent=handle.get_playlist(ID=folder_id))
+        handle.session.commit()
+    _hearted(cfg, silence, {"Hearted": NOV})
+    database = Path(cfg.library.db_path)
+    before = database.read_bytes()
+    _acted(_land())
+    landed = _record().detail[native.LANDED_ROWS_KEY]
+    assert landed["playlists"] == []
+    ((entry,),) = (landed["rows"],)
+    music = Path(entry["columns"]["FolderPath"])
+    assert music.exists()
+    dl._deletion_on(cfg, monkeypatch)
+    dl._baseline(cfg)
+    database.write_bytes(before)
+    dl._count_at(cfg, landed["sequence"] + 50)
+    shown = dl._shown(dl._gated())
+    assert shown["offered"] == 0, shown
+    assert shown[deletion_cli.UNPROVEN_LINE] == 1, shown
+    assert "landings read as rolled back" not in shown, shown
+    assert entry["content_id"] not in dl._candidates(cfg)
+    assert music.exists()
+
+
 def test_a_landing_that_joins_a_batch_already_there_keeps_the_month_it_made_as_its_proof(
         native_library, silence, monkeypatch):
     """The review's round two: a batch joined proves nothing, so the month this landing
