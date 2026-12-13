@@ -1,0 +1,76 @@
+name = "r2698"
+pass_kind = "light"
+
+[[rows]]
+id = "K1_kept_band_skipped"
+description = "intake_aging: never consult is_kept, so a batch in INBOX / Archive is aged and expires again"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''        if is_kept(grouping.path, intake=intake.display, kept=kept):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "K2_kept_without_the_intake"
+description = "is_kept: drop the intake display check, so an Archive folder anywhere keeps what is under it"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''        folders[index] == intake and folders[index + 1] in kept'''
+new = '''        folders[index + 1] in kept'''
+
+[[rows]]
+id = "K3_kept_reads_the_playlist_itself"
+description = "is_kept: read the playlist's own name as a folder, so a playlist named Archive directly in INBOX is kept"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''    folders = path[:-1]
+    return any('''
+new = '''    folders = path
+    return any('''
+
+[[rows]]
+id = "K4_kept_only_the_last_folder"
+description = "is_kept: look only at the playlist's own parent, so a batch in Archive / 2026 expires again"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''        for index in range(len(folders) - 1)'''
+new = '''        for index in range(len(folders) - 2, len(folders) - 1)'''
+
+[[rows]]
+id = "K5_cli_passes_no_kept_folder"
+description = "report_intake_aging: pass no kept folder, the defect R-2698 named"
+file = "src/cratekit/cli/reports.py"
+surface = "user"
+tests = ["tests/test_reports_cli.py"]
+old = '''        kept=frozenset() if archive is None else frozenset({archive, inbox_order.LEGACY_OLD}),'''
+new = '''        kept=frozenset(),'''
+
+[[rows]]
+id = "K6_cli_forgets_legacy_old"
+description = "report_intake_aging: leave out the pre U1120 Old, so a batch the next rotation files into Archive expires"
+file = "src/cratekit/cli/reports.py"
+surface = "user"
+tests = ["tests/test_reports_cli.py"]
+old = '''frozenset({archive, inbox_order.LEGACY_OLD})'''
+new = '''frozenset({archive})'''
+
+[[rows]]
+id = "K7_kept_band_fails"
+description = "report_intake_aging: band kept as FAIL, so a kept batch reads as failed with a remedy"
+file = "src/cratekit/cli/reports.py"
+surface = "user"
+tests = ["tests/test_reports_cli.py"]
+old = '''        ("kept", report.kept, Status.OK),'''
+new = '''        ("kept", report.kept, Status.FAIL),'''
+
+[[rows]]
+id = "K8_kept_not_in_groupings"
+description = "AgingReport.groupings: leave kept out, so the summary's grouping count drops the kept batches"
+file = "src/cratekit/modules/reports/aging.py"
+surface = "user"
+tests = ["tests/modules/test_reports.py", "tests/test_reports_cli.py"]
+old = '''        return (*self.expired, *self.stale, *self.current, *self.undated, *self.kept)'''
+new = '''        return (*self.expired, *self.stale, *self.current, *self.undated)'''
