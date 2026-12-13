@@ -1724,7 +1724,15 @@ playlist under INBOX and every row in `INBOX / Analyze`, and asks the explicit
 gate `intake.land.native`, answered only by `crate run decide`. Nothing about
 the audio is written: no tempo, grid, key or waveform. Files go straight to
 `Music/<processed folder>/<year>/<MM_DD_YY subject>` (`Processed_Tracks` by
-default), so no shelve follows. A row whose tempo moves (drift from `analyze
+default), so no shelve follows. A heart the landing places in All Favorites
+and its month, and a label track it files under its year, go only there
+(U1121): the batch playlist holds the rest, and a landing whose every row has
+such a home, or an account playlist, makes no batch playlist at all. Every new
+row still joins `INBOX / Analyze`. A heart whose placement is skipped (no
+single live All Favorites) and a label track with no year stay in the batch,
+and a batch that holds no heart drops `Favorites` from its name: a pass of
+account playlists and placed hearts names its batch `2026-10-03 Tidal
+playlists`, its folder keeping the landing's own name. A row whose tempo moves (drift from `analyze
 run` at or over `analysis.drift_cut`, 1.5 by default) carries the `dyn` My
 Tag. A row whose file carries a vocal level (one scored by hand with `analyze
 vocals`) carries the `vox` My Tag when the level clears its detector's cut, on
@@ -3878,10 +3886,17 @@ only while rekordbox still holds another track of the same landing, or every
 playlist the landing made: none of those is in a database from before the
 landing. Deleting the landing's playlist in rekordbox does not stop its later
 removals being offered while one of its tracks is still there. A landing whose
-every track is gone, and whose playlist you deleted or which landed into a
-batch playlist that was already there, reads as rolled back: its files are
-kept, and the gate counts such landings as `landings read as rolled back`
-while one holds a removal no review has offered or taken as history.
+every track is gone, and whose playlist you deleted, reads as rolled back: its
+files are kept, and the gate counts such landings as `landings read as rolled
+back` while one holds a removal no review has offered or taken as history. A
+landing that made no playlist of its own (every track went to All Favorites
+and a month, or a label year, already there, U1121; it joined a batch
+playlist already there; or a set landed into its playlist from before) has
+nothing left to show it stood once every track is gone, and nothing tells a
+removal of its tracks from a restore that took them: its files are kept too,
+and the gate counts such landings apart as `landings with no playlist of
+their own, files kept`, without naming the files. A file you removed that
+way stays on the volume until you trash it by hand.
 Landings made before landings recorded each track's identity are offered on
 their playlists alone. `crate
 sync removed` lists the downloaded tracks you took off their playlist on the

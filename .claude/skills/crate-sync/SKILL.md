@@ -500,7 +500,9 @@ One message, in this order, and nothing before it except a stop:
 5. **What was refused or left.** Every download refused (`lossy-refused`
    above all), the genre guess (`data.summary.guess`: how many files carried a
    genre before and after it, and the ties it wrote, from the `tag-guess-split`
-   warning), every track still with no genre (it waits in INBOX for a hand tag),
+   warning), every track still with no genre (it waits unfiled in the genre
+   tree for a hand tag: in INBOX's batch, or, a placed heart or a filed label
+   row, in All Favorites or its label's year alone, U1121),
    every review question and the answer the session gave it with its reason,
    every track `crate sync leftovers` names as left behind and why, every
    playlist left unmarked with its reason, and every

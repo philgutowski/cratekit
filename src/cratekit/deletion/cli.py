@@ -167,7 +167,15 @@ def _shown(found: run.Plan, offered: tuple[review.Item, ...]) -> dict[str, Any]:
     # restore took away.
     if found.rolled_back:
         shown["landings read as rolled back"] = found.rolled_back
+    # And those that made no playlist of their own (U1121), whose files are
+    # kept too: with every track gone nothing tells their removal from a rollback.
+    if found.unproven:
+        shown[UNPROVEN_LINE] = found.unproven
     return shown
+
+
+#: The gate's line for the landings :attr:`library.LandedRead.unproven` holds (U1121).
+UNPROVEN_LINE = "landings with no playlist of their own, files kept"
 
 
 def review_removals(ctx) -> Envelope:

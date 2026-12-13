@@ -181,13 +181,14 @@ def _plan(identity: dict[str, Any], items: list, count: int) -> dict[str, Any]:
 
 
 def split_facts(
-    entries: list[tuple[str, str, int, int]], rest: int, *, left: int = 0
+    entries: list[tuple[str, str, int, int]], rest: int, *, left: int = 0, homed: int = 0
 ) -> dict[str, Any]:
     """The account playlists on a gate screen, each by the name it lands as (U113).
 
     ``entries`` are (name, account name, tracks, already owned); ``rest`` is
-    what the batch playlist keeps and ``left`` the rows no INBOX playlist
-    holds. ONE WORDING FOR BOTH MEDIA.
+    what the batch playlist keeps, ``left`` the rows no INBOX playlist holds,
+    and ``homed`` the unclaimed rows the batch leaves to their own home
+    (U1121), which only the native medium places. ONE WORDING FOR BOTH MEDIA.
     """
     facts: dict[str, Any] = {
         "account playlists": [
@@ -201,7 +202,8 @@ def split_facts(
             f"{rest} file(s) no account playlist claimed"
             if rest
             else "nothing, so it is not written"
-        ),
+        )
+        + (f"; {homed} more go only to their own home" if homed else ""),
     }
     if left:
         facts["account playlist tracks left out"] = (
@@ -332,7 +334,11 @@ def collection_facts(rows: native.NativePlan) -> dict[str, Any]:
     )
     analyze = f"found (row {rows.analyze_playlist_id})" if rows.analyze_playlist_id else "made"
     facts = {
-        "playlist": f"{rows.playlist} under {rows.root_name} (row {rows.root_id})",
+        "playlist": (
+            f"{rows.playlist} under {rows.root_name} (row {rows.root_id})"
+            if rows.makes_batch()
+            else "none: every row goes to its own home or an account playlist"
+        ),
         "reads and writes": str(rows.database),
         "device": f"{rows.device_id} (master {rows.master_db_id})",
         "paths stored": stored,
@@ -449,12 +455,13 @@ def _native_shown(rows: native.NativePlan, *, folder: Path, target: Path) -> dic
         shown.update(set_playlist.facts(rows.set_playlist))
     if rows.playlists:
         claimed = {str(t) for one in rows.playlists for t in one.targets}
-        written = [row for row in rows.rows if row.action != native.UNSUPPORTED]
+        rest = rows.batch_targets()
         shown.update(
             split_facts(
                 [(one.name, one.account_name, len(one.members), one.owned) for one in rows.playlists],
-                sum(1 for row in written if str(row.target) not in claimed),
+                len(rest),
                 left=sum(len(one.left) for one in rows.playlists) + len(rows.unplanned_left),
+                homed=sum(1 for one in dict.fromkeys(rows.homed) if one not in claimed),
             )
         )
     if rows.favorites is not None:
@@ -852,6 +859,7 @@ def native_planner(
     hearted: tuple[account_playlists.Hearted, ...], owned: tuple[account_playlists.HeartRow, ...],
     unfiled: str, set_job: jobs.Job | None, words: set_playlist.SetWords | None,
     reports: tuple[dict[str, Any], ...], set_planned: list[set_playlist.SetPlaylistPlan],
+    batch_without_hearts: str = "",
 ) -> Callable[..., Callable[[Any], native.NativePlan]]:
     """The landing's planner: given a library and its staged files, a plan made on a handle.
 
@@ -950,6 +958,8 @@ def native_planner(
                 inbox_found_by_name=inbox_found_by_name, labels=label_plan(db, files),
                 twins=landing_twins,
                 old_display=inbox_order.archive_display(declared),
+                # THE BATCH NAMED FOR WHAT IT HOLDS (U1121), never a set's.
+                batch_without_hearts=batch_without_hearts if set_job is None else "",
             )
             made = replace(made, folder=target, batch=planned.batch)
             # WHERE EACH NEW ROW WILL BE FILED (U165), digested, so the one

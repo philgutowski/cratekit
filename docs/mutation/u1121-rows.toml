@@ -1,0 +1,275 @@
+name = "u1121"
+pass_kind = "light"
+
+[[rows]]
+id = "H1_batch_order_drops_homed"
+description = "_batch_order: leave the homed targets in, so a placed heart or filed label row is in the INBOX batch again"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''    left = {*claimed, *plan.homed}
+    return list('''
+new = '''    left = {*claimed}
+    return list('''
+
+[[rows]]
+id = "H2_no_empty_batch"
+description = "apply_rows: make the batch playlist when nothing is left for it and no account playlist was written, as before U1121"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''            if ordered or (plan.set_playlist is not None and not accounts):'''
+new = '''            if ordered or not accounts:'''
+
+[[rows]]
+id = "H3_homed_digested"
+description = "identity: leave the homed targets out of the digest, so an answer for one set of homes is not stale for another"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        found["homed"] = list(plan.homed)'''
+new = '''        pass'''
+
+[[rows]]
+id = "H4_batch_targets_homed"
+description = "NativePlan.batch_targets: count the homed targets as the batch's, so the gate says a batch is made that is not"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        left = {*claimed, *self.homed}
+        return tuple('''
+new = '''        left = {*claimed}
+        return tuple('''
+
+[[rows]]
+id = "H5_batch_targets_claimed"
+description = "NativePlan.batch_targets: count the claimed targets as the batch's"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        left = {*claimed, *self.homed}
+        return tuple('''
+new = '''        left = {*self.homed}
+        return tuple('''
+
+[[rows]]
+id = "H7_no_batch_recorded"
+description = "_record_landing_commit: never record that no batch was made, or why"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        record.detail[NO_BATCH_KEY] = {"name": plan.playlist, "why": NO_BATCH_WHY}'''
+new = '''        pass'''
+
+[[rows]]
+id = "H8_homed_recorded"
+description = "_record_landing_commit: never record the homed rows, so analyze check by pass cannot find them"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        record.detail[HOMED_KEY] = list(homed)'''
+new = '''        pass'''
+
+[[rows]]
+id = "H10_home_playlists_months"
+description = "_home_playlists: leave out the hearts' month playlists, so a month the landing made is not its proof"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        found.extend(playlist_id for _month, playlist_id, _count in placed.months)'''
+new = '''        pass'''
+
+[[rows]]
+id = "H11_home_playlists_labels"
+description = "_home_playlists: leave out the label year playlists"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        found.extend(one.playlist_id for one in labels.years)
+    return tuple(found)'''
+new = '''        pass
+    return tuple(found)'''
+
+[[rows]]
+id = "H12_homed_favorites"
+description = "_homed: home no heart, so a placed heart stays in the batch"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        found.extend(str(item.target) for item in favorites.items)'''
+new = '''        pass'''
+
+[[rows]]
+id = "H13_homed_labels"
+description = "_homed: home no label row, so a filed label row stays in the batch"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        found.extend(target for one in labels.years for target in one.targets)'''
+new = '''        pass'''
+
+[[rows]]
+id = "H14_rename_only_without_hearts"
+description = "plan_rows: rename the batch even when a heart stays in it (a skipped placement)"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        if not any(str(item.target) in writable and str(item.target) not in homed for item in hearts):'''
+new = '''        if True:'''
+
+[[rows]]
+id = "H15_rename_taken"
+description = "plan_rows: never take the name without Favorites"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''            batch = batch_without_hearts
+'''
+new = '''            pass
+'''
+
+[[rows]]
+id = "H16_without_hearts_needs_favorites"
+description = "without_hearts: offer a name without Favorites for a pass that listed no heart"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''    if FAVORITES not in {job_word(job) for job in pass_jobs(cfg, pass_name)}:
+        return ""'''
+new = '''    if False:
+        return ""'''
+
+[[rows]]
+id = "H17_source_words_without"
+description = "source_words: keep a word of without, so the other name says Favorites still"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''            if (word := job_word(job)) and word not in without'''
+new = '''            if (word := job_word(job))'''
+
+[[rows]]
+id = "H18_named_batch_kept"
+description = "intake_land: offer the name without Favorites when the person gave --name"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''        if ctx.args.name is None
+        else ""'''
+new = '''        if True
+        else ""'''
+
+[[rows]]
+id = "H19_gate_says_no_batch"
+description = "collection_facts: name the batch playlist on the gate when none is made"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''            if rows.makes_batch()
+'''
+new = '''            if True
+'''
+
+[[rows]]
+id = "H20_split_rest"
+description = "_native_shown: count the homed rows as the batch's on the gate"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''                len(rest),
+'''
+new = '''                sum(1 for row in rows.rows if row.action != native.UNSUPPORTED and str(row.target) not in claimed),
+'''
+
+[[rows]]
+id = "H22_check_reads_homed"
+description = "resolve_scope: read only the batch and account playlists, so a favourites only pass refuses the check"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py", "tests/test_session_log_unlisted.py"]
+old = '''        members = _with_homed(db, _live_members(db, playlists), records)'''
+new = '''        members = _live_members(db, playlists)'''
+
+[[rows]]
+id = "H23_check_homed_live"
+description = "_with_homed: count a homed row rekordbox removed"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py", "tests/test_session_log_unlisted.py"]
+old = '''        if not rb_writer.soft_deleted('''
+new = '''        if 0 and not rb_writer.soft_deleted('''
+
+[[rows]]
+id = "H26_proof_inbox_first"
+description = "_proof_playlists: ask the hearts' and labels' playlists too when a batch was made, so a month deleted by hand undoes the batch's proof"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_sync_bandcamp_native.py", "tests/test_rehearsal_rule.py", "tests/test_intake_land_inbox_order.py"]
+old = '''    return inbox or _home_playlists(placed, labels)'''
+new = '''    return (*inbox, *_home_playlists(placed, labels))'''
+
+[[rows]]
+id = "D1_unproven_apart"
+description = "landed_absences: count a landing that made no playlist as rolled back, as the gate said before the fix round"
+file = "src/cratekit/deletion/library.py"
+surface = "user"
+tests = ["tests/test_delete_landed_removed.py", "tests/test_intake_land_homed_native.py"]
+old = '''            kept = unproven if alone else rolled_back'''
+new = '''            kept = rolled_back'''
+
+[[rows]]
+id = "D2_unproven_every_row_gone"
+description = "landed_absences: count a landing apart even when one of its ids is held under another identity, a rollback's sign"
+file = "src/cratekit/deletion/library.py"
+surface = "user"
+tests = ["tests/test_delete_landed_removed.py", "tests/test_intake_land_homed_native.py"]
+old = '''                and not made
+                and len(absent) + gone == len(rows)
+            )'''
+new = '''                and not made
+            )'''
+
+[[rows]]
+id = "H27_proof_made_not_joined"
+description = "_proof_playlists: count an INBOX playlist the landing joined as its proof, so the month it made is dropped"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_intake_land_labels_native.py"]
+old = '''        if one and str(one) not in before
+'''
+new = '''        if one
+'''
+
+[[rows]]
+id = "D3_recorded_removal_gone"
+description = "landed_absences: read a row a recorded removal took as held again, so the landing reads as rolled back"
+file = "src/cratekit/deletion/library.py"
+surface = "user"
+tests = ["tests/test_delete_landed_removed.py", "tests/test_intake_land_homed_native.py"]
+old = '''                and len(absent) + gone == len(rows)'''
+new = '''                and len(absent) == len(rows)'''
+
+[[dropped]]
+id = "H24_set_keeps_its_batch"
+description = "plan_rows: home a set landing's hearts and labels too"
+reason = "not measured: no fixture lands a set with hearts or a label plan beside it, so its homed targets are empty with or without the clause and the row would read zero on every test there is; ranked below the cap's other rows"
+
+[[dropped]]
+id = "H25_makes_batch_set"
+description = "NativePlan.makes_batch: a set landing with nothing left reads as making no batch"
+reason = "not measured: a set landing's rows are never homed (H24's clause), so batch_targets is non empty whenever it lands a file and the row would read zero; ranked below the cap's other rows"
+
+[[dropped]]
+id = "H6_batch_targets_unsupported"
+description = "NativePlan.batch_targets: count a file left in staging as the batch's"
+reason = "ranked below the cap: the gate's count of a file left in staging, which H4 and H5's family measures, made room for the fix round's three rows"
+
+[[dropped]]
+id = "H9_homed_rows_landed_only"
+description = "_homed_rows: record every row the landing found, not only the homed ones"
+reason = "ranked below the cap: the record's homed list is measured by H8, and the round two fix's two guards took its place"
+
+[[dropped]]
+id = "H21_split_homed"
+description = "split_facts: never say the rows that go only to their home"
+reason = "ranked below the cap: a wording on the gate beside H20's count, and the round two fix's two guards took its place"

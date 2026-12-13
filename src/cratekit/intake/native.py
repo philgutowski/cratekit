@@ -62,6 +62,12 @@ FILED_BATCH_KEY = "filed_batch"
 INBOX_JOB_KEY = "job"
 #: Record field naming the ``--pass`` (R-777), which ``sync mark --pass`` reads as proof.
 PASS_KEY = "pass"
+#: Record field naming the rows a landing kept out of its batch playlist (U1121),
+#: since their placement went in the same commit: a heart into All Favorites
+#: and its month, a label row into its year. ``analyze check --pass`` reads them.
+HOMED_KEY = "inbox_homed"
+#: Record field saying a landing made no batch playlist, and why (U1121).
+NO_BATCH_KEY = "inbox_no_batch"
 
 #: Record field naming every row a landing made (R-1037): rekordbox deletes a
 #: removed row outright, so this is the only place its file and identity are
@@ -460,6 +466,12 @@ class NativePlan:
     #: landing it was approved for is still the same landing; the apply plans
     #: again, so its handle is marked from what INBOX holds then.
     inbox_moves: tuple[tuple[str, int], ...] = ()
+    #: The targets this commit places in their own home (U1121), a heart into
+    #: All Favorites and its month, a label row into its year, which the batch
+    #: playlist leaves out. Decided in the plan from the placement it plans,
+    #: never from the source alone, so a skipped placement keeps its rows in
+    #: the batch; empty for a set landing, which keeps its batch (U135).
+    homed: tuple[str, ...] = ()
 
     def to_add(self) -> tuple[RowPlan, ...]:
         return tuple(row for row in self.rows if row.action == ADD)
@@ -488,6 +500,23 @@ class NativePlan:
 
     def present(self) -> tuple[RowPlan, ...]:
         return tuple(row for row in self.rows if row.action == PRESENT)
+
+    def batch_targets(self) -> tuple[str, ...]:
+        """The targets the batch playlist will hold (U1121): written, and neither claimed nor homed.
+
+        A set landing's batch is written whatever it holds (U135).
+        """
+        claimed = {str(target) for one in self.playlists for target in one.targets}
+        left = {*claimed, *self.homed}
+        return tuple(
+            str(row.target)
+            for row in self.rows
+            if row.action != UNSUPPORTED and str(row.target) not in left
+        )
+
+    def makes_batch(self) -> bool:
+        """Whether the commit writes a batch playlist: something is left for it, or a set's."""
+        return self.set_playlist is not None or bool(self.batch_targets())
 
     def unsupported(self) -> tuple[RowPlan, ...]:
         return tuple(row for row in self.rows if row.action == UNSUPPORTED)
@@ -617,6 +646,9 @@ def identity(plan: NativePlan) -> dict[str, Any]:
             },
         )
     analyze = {"analyze": plan.analyze_playlist_id} if plan.to_add() else {}
+    # THE ROWS KEPT OUT OF THE BATCH (U1121), only when there are any.
+    if plan.homed:
+        found["homed"] = list(plan.homed)
     # THE GAPS ITS COMMIT CLOSES (R-2585), only when there are any.
     if plan.gaps:
         found["gaps"] = [list(one) for one in plan.gaps]
@@ -820,6 +852,7 @@ def apply_rows(
         set_written: set_playlist.Written | None = None
         labels_written: label_filing.Written | None = None
         twins_written: tuple[Any, ...] = ()
+        by_target: dict[str, str] = {}
         failed: BaseException | None = None
         try:
             # BEFORE THE FIRST ROW: an account playlist is created, so a name
@@ -872,9 +905,10 @@ def apply_rows(
                 if ids:
                     accounts.append((one, ids))
             ordered = _batch_order(plan, by_target, claimed)
-            # THE BATCH PLAYLIST HOLDS WHAT NO ACCOUNT PLAYLIST CLAIMED, and is
-            # not written when that is nothing.
-            if ordered or not accounts:
+            # THE BATCH PLAYLIST HOLDS WHAT NO ACCOUNT PLAYLIST CLAIMED AND NO
+            # HOME TOOK (U1121), and is not written when that is nothing; a
+            # set's is, as before (U135).
+            if ordered or (plan.set_playlist is not None and not accounts):
                 playlist = _batch_playlist_row(db, plan, anchor)
                 memberships = len(rb_writer.add_memberships(db, playlist, ordered))
                 playlist_id = str(playlist.ID)
@@ -943,12 +977,16 @@ def apply_rows(
             memberships + analyze_added,
             cfg,
             landed=_landed_rows(
-                db, plan, added_ids, (playlist_id, *(one.playlist_id for one in written)),
+                db, plan, added_ids,
+                _proof_playlists(
+                    playlist_id, written, placed, labels_written, before=playlists_before
+                ),
                 before=playlists_before,
             ),
             playlist_id=playlist_id, written=written, placed=placed, set_written=set_written,
             vox_written=vox_written, dyn_written=dyn_written, labels_written=labels_written,
             twins_written=twins_written,
+            homed=_homed_rows(plan, by_target),
         )
         if failed is not None:
             raise failed
@@ -1024,6 +1062,7 @@ def _record_landing_commit(
     written: Sequence[WrittenPlaylist] = (), placed: placement.Placed | None = None,
     set_written: set_playlist.Written | None = None, vox_written: int = 0, dyn_written: int = 0,
     labels_written: label_filing.Written | None = None, twins_written: Sequence[Any] = (),
+    homed: Sequence[str] = (),
 ) -> None:
     """Record the commit on the session, once anything landed.
 
@@ -1049,6 +1088,12 @@ def _record_landing_commit(
         if plan.set_job_id:
             kept[INBOX_JOB_KEY] = plan.set_job_id
         record.detail[BATCH_PLAYLIST_KEY] = kept
+    elif plan.set_playlist is None:
+        # NO BATCH, AND WHY (U1121), so a reader of the record is not left to guess.
+        record.detail[NO_BATCH_KEY] = {"name": plan.playlist, "why": NO_BATCH_WHY}
+    # THE ROWS KEPT OUT OF IT (U1121), which ``analyze check --pass`` reads.
+    if homed:
+        record.detail[HOMED_KEY] = list(homed)
     # THE BATCH AND ITS FILED FOLDER (U164), so the name stays taken.
     if plan.folder is not None and plan.batch:
         record.detail[FILED_BATCH_KEY] = {"batch": plan.batch, "folder": str(plan.folder)}
@@ -1483,8 +1528,55 @@ def _assert_unchanged(
     return watched
 
 
+#: Why a landing made no batch playlist (U1121), as its record says it.
+NO_BATCH_WHY = (
+    "every row it landed went to its own home (All Favorites and its month, or its "
+    "label's year) or to an account playlist, so it left nothing for a batch"
+)
+
+
+def _homed_rows(plan: NativePlan, by_target: Mapping[str, str]) -> tuple[str, ...]:
+    """The rows the batch left out for their home (U1121), each once, in the plan's order."""
+    return tuple(dict.fromkeys(by_target[one] for one in plan.homed if one in by_target))
+
+
+def _proof_playlists(
+    playlist_id: str, written: Sequence[WrittenPlaylist], placed: placement.Placed | None,
+    labels: label_filing.Written | None, *, before: frozenset[str],
+) -> tuple[str, ...]:
+    """The playlists whose making proves the landing stood (R-1037): the INBOX playlists
+    it MADE, or, when it made none, the hearts' and labels' it joined (U1121).
+
+    The record keeps only those the landing made, those not in ``before``, and
+    ``sync removed`` asks that EVERY ONE is still held, so a home playlist joins
+    the proof only when no INBOX playlist was made to prove it: a month deleted
+    by hand never undoes the proof a batch gives, and a batch already there,
+    joined, proves nothing and leaves the month it made to prove it.
+    """
+    inbox = tuple(
+        one
+        for one in (playlist_id, *(each.playlist_id for each in written))
+        if one and str(one) not in before
+    )
+    return inbox or _home_playlists(placed, labels)
+
+
+def _home_playlists(
+    placed: placement.Placed | None, labels: label_filing.Written | None
+) -> tuple[str, ...]:
+    """Every playlist the hearts and the label filing joined, which the record keeps those made of (U1121)."""
+    found: list[str] = []
+    if placed is not None:
+        found.append(placed.source_id)
+        found.extend(playlist_id for _month, playlist_id, _count in placed.months)
+    if labels is not None:
+        found.extend(one.playlist_id for one in labels.years)
+    return tuple(found)
+
+
 def _batch_order(plan: NativePlan, by_target: Mapping[str, str], claimed: set[str]) -> list[str]:
-    """The batch playlist's rows, each once: what no account playlist claimed, in the plan's order.
+    """The batch playlist's rows, each once: what no account playlist claimed and no home
+    took (U1121), in the plan's order.
 
     IN SET ORDER FIRST FOR A SET LANDING (U135), so both landings' rows read in
     set order on the joined INBOX playlist; the set's members carry positions
@@ -1493,8 +1585,9 @@ def _batch_order(plan: NativePlan, by_target: Mapping[str, str], claimed: set[st
     members = plan.set_playlist.members if plan.set_playlist is not None else ()
     targets = [str(member.target) for member in members if member.target]
     targets += [str(row.target) for row in plan.rows]
+    left = {*claimed, *plan.homed}
     return list(
-        dict.fromkeys(by_target[one] for one in targets if one in by_target and one not in claimed)
+        dict.fromkeys(by_target[one] for one in targets if one in by_target and one not in left)
     )
 
 

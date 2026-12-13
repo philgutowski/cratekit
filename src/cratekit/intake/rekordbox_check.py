@@ -554,6 +554,37 @@ def _live_members(db: Any, playlist_ids: Iterable[str]) -> tuple[str, ...]:
     return tuple(seen)
 
 
+def _with_homed(
+    db: Any, members: tuple[str, ...], records: Iterable[session.SessionRecord]
+) -> tuple[str, ...]:
+    """``members`` and every row a landing kept out of its batch for its home (U1121),
+    live in the collection now, first appearance kept.
+
+    A row rekordbox removed is out, as a member removed from a playlist is.
+    """
+    homed = [
+        str(one)
+        for record in records
+        for one in (record.detail.get(native.HOMED_KEY) or ())
+        if isinstance(one, str) and one
+    ]
+    held = rows_by_id(db, [one for one in dict.fromkeys(homed) if one not in members])
+    live = [
+        one
+        for one, row in held.items()
+        if not rb_writer.soft_deleted(
+            row,
+            message=(
+                f"the collection row {one!r} a landing placed in its own home cannot say "
+                f"whether rekordbox removed it, so whether it was analysed was not read"
+            ),
+            origin=_ORIGIN,
+            detail={"content_id": one},
+        )
+    ]
+    return tuple(dict.fromkeys((*members, *(one for one in homed if one in live))))
+
+
 def analyze_members(
     db: Any, declared: taxonomy.Taxonomy, registry: tree_registry.Registry
 ) -> tuple[tuple[str, ...], str]:
@@ -684,7 +715,8 @@ def resolve_scope(
                 },
             )
         playlists = [one for record in records for one in _recorded_playlists(record)]
-        members = _live_members(db, playlists)
+        # AND THE ROWS A LANDING PUT IN THEIR OWN HOME AND NOT IN A BATCH (U1121).
+        members = _with_homed(db, _live_members(db, playlists), records)
         # A LANDING WHOSE PLAYLISTS HOLD NO LIVE ROW REFUSES TOO: "nothing to
         # check" would exit 0, done's status, over rows nobody read.
         if not members:

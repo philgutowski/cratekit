@@ -806,6 +806,8 @@ def test_only_a_landing_that_names_an_absent_row_and_shows_no_proof_is_counted()
             landed(("8", "u8"), playlists=["here"]),  # its playlist held: stands
             landed(("9", ""), ("10", "")),  # 10 held with no UUID either: rolled back
             landed(("11", "")),  # no proof, but every row held: nothing to list
+            # U1121: no playlist of its own and every row gone, counted apart.
+            landed(("12", "u12"), ("13", "u13")),
         ],
         database_identity="db",
         present={"1", "3", "5", "10", "11"},
@@ -816,6 +818,13 @@ def test_only_a_landing_that_names_an_absent_row_and_shows_no_proof_is_counted()
     assert found.unasked(()) == 3
     # A landing whose every absent row an earlier run numbered was asked about.
     assert found.unasked({"4", "9"}) == 1
+    assert found.unproven == (frozenset({"12", "13"}),)
+    assert found.unasked((), unproven=True) == 1 and found.unasked({"12", "13"}, unproven=True) == 0
+    # A row a recorded removal took is gone, not held again: still a landing apart.
+    taken = deletion_library.landed_absences(
+        [landed(("14", "u14"), ("15", "u15"))], database_identity="db", present={"14"},
+        uuids={}, playlist_held=lambda one: False, recorded={"14"})
+    assert taken.unproven == (frozenset({"15"}),) and taken.rolled_back == ()
 
 
 def test_read_collection_keeps_each_rows_uuid_read_only():
