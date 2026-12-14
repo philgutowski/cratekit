@@ -1,0 +1,279 @@
+name = "u1123"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_cells"
+description = "parse_cues: a row of three cells is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''        if len(cells) != 2:
+'''
+new = '''        if len(cells) < 2:
+'''
+
+[[rows]]
+id = "M2_timestamp"
+description = "parse_cues: a start that is not H:MM:SS is read as zero"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''            seconds = parse_timestamp(start)
+'''
+new = '''            seconds = parse_timestamp(start) if start[:1].isdigit() and start.count(':') == 2 else 0.0
+'''
+
+[[rows]]
+id = "M3_no_dj"
+description = "parse_cues: an empty DJ name is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''        if not dj:
+            raise _invalid(f"line {number} of the cue file names no DJ", path=source)
+'''
+new = '''        if False:
+            raise _invalid(f"line {number} of the cue file names no DJ", path=source)
+'''
+
+[[rows]]
+id = "M4_order"
+description = "parse_cues: an equal start is taken as in order"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''        if cues and seconds <= cues[-1].start:
+'''
+new = '''        if cues and seconds < cues[-1].start:
+'''
+
+[[rows]]
+id = "M5_empty"
+description = "parse_cues: a sheet with no rows is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    if not cues:
+        raise _invalid('''
+new = '''    if False:
+        raise _invalid('''
+
+[[rows]]
+id = "M6_slash"
+description = "check_name: a slash in a name is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    if _FORBIDDEN.search(text):
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "M7_dot"
+description = "check_name: a name opening with a dot is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    if leads and text.startswith("."):
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "M8_fade"
+description = "check_fade: a zero fade is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    if not 0 < fade <= MAX_FADE:
+'''
+new = '''    if not 0 <= fade <= MAX_FADE:
+'''
+
+[[rows]]
+id = "M9_formats"
+description = "check_formats: an unknown format is dropped silently"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    if unknown or not asked:
+'''
+new = '''    if not asked:
+'''
+
+[[rows]]
+id = "M10_pad"
+description = "set_title: set numbers are not padded"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    width = len(str(total))
+'''
+new = '''    width = 1
+'''
+
+[[rows]]
+id = "M11_past_end"
+description = "plan_sets: a start at the end of the master is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''        if round(cue.start * rate) >= total_samples:
+'''
+new = '''        if round(cue.start * rate) > total_samples:
+'''
+
+[[rows]]
+id = "M12_all_cut"
+description = "plan_sets: a sheet of cuts alone is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    if not kept:
+        raise _invalid('''
+new = '''    if False:
+        raise _invalid('''
+
+[[rows]]
+id = "M13_letters"
+description = "plan_sets: more than 26 sets are lettered"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    if naming.release and len(kept) > MAX_LETTERED:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "M14_short"
+description = "plan_sets: a set shorter than twice the fade is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''        if end - start < 2 * fade_samples:
+'''
+new = '''        if end - start < fade_samples:
+'''
+
+[[rows]]
+id = "M15_last_end"
+description = "plan_sets: the last set stops a second before the end"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''else total_samples
+'''
+new = '''else total_samples - rate
+'''
+
+[[rows]]
+id = "M16_fade_out"
+description = "fade_filter: the fade out starts one fade early"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''        f"afade=t=out:ss={length - fade_samples}:ns={fade_samples},"
+'''
+new = '''        f"afade=t=out:ss={length - 2 * fade_samples}:ns={fade_samples},"
+'''
+
+[[rows]]
+id = "M17_mp3_rate"
+description = "output_rate: an MP3 keeps a 96k master's rate"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    if fmt != "mp3" or rate <= MP3_MAX_RATE:
+'''
+new = '''    if True:
+'''
+
+[[rows]]
+id = "M18_map_metadata"
+description = "split_argv: the master's own tags are carried"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''"-map_metadata", "-1"]
+'''
+new = '''"-map_metadata", "0"]
+'''
+
+[[rows]]
+id = "M19_exists"
+description = "split: an existing output is replaced without --overwrite"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''        if final.exists() and not overwrite:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "M20_stray"
+description = "split: a stray file in a format folder is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''        if stray:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "M21_length"
+description = "split: a length read back off its span is taken"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''            if seconds is None or abs(seconds - want) > tolerance(fmt, rate):
+'''
+new = '''            if seconds is None:
+'''
+
+[[rows]]
+id = "M22_cleanup"
+description = "split: a failed run leaves its partial files"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''            partial.unlink(missing_ok=True)
+'''
+new = '''            pass
+'''
+
+[[rows]]
+id = "M23_rmdir"
+description = "split: a failed run leaves the folders it made"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''                directory.rmdir()
+'''
+new = '''                pass
+'''
+
+[[rows]]
+id = "M24_allowance"
+description = "allowance_line: no plan is ever over its allowance"
+file = "src/cratekit/modules/tools/master_split.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''        if cap is not None and total_seconds > cap
+'''
+new = '''        if cap is not None and False
+'''
+
+[[rows]]
+id = "M25_master_flags"
+description = "shell: a plain master's flag on a split is ignored"
+file = "src/cratekit/master/cli.py"
+surface = "user"
+tests = ["tests/test_master_split.py", "tests/behaviour/master.py", "tests/test_master_cli.py"]
+old = '''    stray = _given(args, MASTER_FLAGS)
+'''
+new = '''    stray = []
+'''
