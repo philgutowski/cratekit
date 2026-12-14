@@ -301,10 +301,10 @@ def test_an_archive_already_taken_is_not_counted_again(tmp_path):
 
 
 def test_a_fat_mount_is_read_from_the_deepest_mount_point_holding_the_path():
-    mounts = [("/", "ext4"), ("/media/stick", "vfat"), ("/media/stick two", "exfat")]
-    assert mastering._deepest(mounts, Path("/media/stick/PIONEER/REC001.wav")) == "vfat"
-    assert mastering._deepest(mounts, Path("/media/stick two/x")) == "exfat"
-    assert mastering._deepest(mounts, Path("/media/sticky")) == "ext4"
+    mounts = [("/", "ext4"), ("/x/part", "vfat"), ("/x/part two", "exfat")]
+    assert mastering._deepest(mounts, Path("/x/part/PIONEER/REC001.wav")) == "vfat"
+    assert mastering._deepest(mounts, Path("/x/part two/x")) == "exfat"
+    assert mastering._deepest(mounts, Path("/x/parts")) == "ext4"
     assert mastering.Volume(1, 0, "msdos").file_size_cap == (4 << 30) - 1
     assert mastering.Volume(1, 0, "exfat").file_size_cap is None
 
