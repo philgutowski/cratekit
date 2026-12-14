@@ -854,6 +854,12 @@ def test_the_archive_is_taken_before_any_encoding_stage(tmp_path):
     archived_when = []
 
     def runner(command):
+        # The probe and the dead air scan only read, and come first (U1122).
+        if command.label == "probe":
+            return mastering.CommandResult(
+                returncode=0, stdout="sample_rate=44100\nsample_fmt=s16\nduration=2.0\n")
+        if command.label == "silence-scan":
+            return mastering.CommandResult(returncode=0)
         archived_when.append((tmp_path / mastering.ARCHIVE_DIRNAME / source.name).is_file())
         return mastering.CommandResult(returncode=1, stderr="stopped on purpose")
 
@@ -897,7 +903,10 @@ def test_the_encode_command_carries_no_rate_or_format_option(tmp_path):
         seen[command.label] = command.argv
         if command.label == "probe":
             return mastering.CommandResult(
-                returncode=0, stdout="sample_rate=44100\nsample_fmt=s16\nchannels=1\ncodec_name=pcm_s16le\n")
+                returncode=0, stdout="sample_rate=44100\nsample_fmt=s16\nchannels=1\n"
+                "codec_name=pcm_s16le\nduration=2.0\n")
+        if command.label == "length-check":
+            return mastering.CommandResult(returncode=0, stdout="duration=2.0\n")
         if command.label == "normalize-and-encode":
             Path(command.argv[-1]).write_bytes(b"flac")
         return mastering.CommandResult(returncode=0, stderr=report)

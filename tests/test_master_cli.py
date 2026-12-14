@@ -107,21 +107,69 @@ def _refused(*parts: Path, **kwargs):
     return excinfo.value.cause
 
 
-def _encoder(*, encode_returncode: int = 0, encode_writes: bool = True):
-    """A stand-in ffmpeg and ffprobe that answers each stage on its own terms."""
+#: The stand-in's length of a part it did not write itself, seconds.
+PART_SECONDS = 60.0
+
+
+def _listed_seconds(listing: str, length) -> float:
+    """The length a concat listing joins: each file's span between its in and out points."""
+    entries: list[list] = []
+    for line in listing.splitlines():
+        if line.startswith("file "):
+            entries.append([line[6:-1].replace("''", "'"), None, None])
+        elif line.startswith("inpoint "):
+            entries[-1][1] = float(line.split()[1])
+        elif line.startswith("outpoint "):
+            entries[-1][2] = float(line.split()[1])
+    return sum(
+        (end if end is not None else length(path)) - (start or 0.0)
+        for path, start, end in entries
+    )
+
+
+def _encoder(
+    *, encode_returncode: int = 0, encode_writes: bool = True, silences=None, lengths=None,
+    master_seconds=None, loudnorm: str = LOUDNORM,
+):
+    """A stand-in ffmpeg and ffprobe that answers each stage on its own terms.
+
+    It keeps each file's length by name (U1122): a part is ``PART_SECONDS``
+    unless ``lengths`` names it, a join the sum of its listed spans, and the
+    drift intermediate and the master their input's, so the length read back
+    is the one the engine expects unless ``master_seconds`` says otherwise.
+    ``silences`` is silencedetect's stderr per part name.
+    """
+    known: dict[str, float] = dict(lengths or {})
+
+    def length(path) -> float:
+        return known.get(Path(path).name, PART_SECONDS)
+
     def run(command: mastering.Command) -> mastering.CommandResult:
         argv = list(command.argv)
         if argv[0].endswith("ffprobe"):
-            probed = "sample_rate=44100\nsample_fmt=s16\n"
+            seconds = length(argv[-1])
+            if command.label == "length-check" and master_seconds is not None:
+                seconds = master_seconds
+            probed = f"sample_rate=44100\nsample_fmt=s16\nduration={seconds}\n"
             return mastering.CommandResult(returncode=0, stdout=probed)
+        source = argv[argv.index("-i") + 1] if "-i" in argv else ""
+        if any("silencedetect" in arg for arg in argv):
+            return mastering.CommandResult(
+                returncode=0, stderr=(silences or {}).get(Path(source).name, "")
+            )
         if "-f" in argv and "null" in argv:
-            return mastering.CommandResult(returncode=0, stderr=LOUDNORM)
+            return mastering.CommandResult(returncode=0, stderr=loudnorm)
+        if "concat" in argv:
+            known[Path(argv[-1]).name] = _listed_seconds(Path(source).read_text(), length)
+            Path(argv[-1]).write_bytes(b"joined")
+            return mastering.CommandResult(returncode=0)
+        known[Path(argv[-1]).name] = length(source)
         if "pcm_s24le" in argv:
             Path(argv[-1]).write_bytes(b"intermediate")
             return mastering.CommandResult(returncode=0)
         if encode_writes:
             Path(argv[-1]).write_bytes(b"x" * 64)
-        return mastering.CommandResult(returncode=encode_returncode, stderr=LOUDNORM)
+        return mastering.CommandResult(returncode=encode_returncode, stderr=loudnorm)
     return run
 
 
@@ -690,7 +738,10 @@ def _duration(path: Path) -> float:
 
 
 #: The stand-in probe's whole layout for a part with no override, so parts differ by field.
-PROBED = {"sample_rate": "44100", "sample_fmt": "s16", "channels": "2", "codec_name": "pcm_s16le"}
+PROBED = {
+    "sample_rate": "44100", "sample_fmt": "s16", "channels": "2", "codec_name": "pcm_s16le",
+    "duration": str(PART_SECONDS),
+}
 
 
 def _recorder(layouts: dict[str, dict[str, str]] | None = None):
@@ -701,7 +752,7 @@ def _recorder(layouts: dict[str, dict[str, str]] | None = None):
     def run(command: mastering.Command) -> mastering.CommandResult:
         seen.append(command)
         argv = list(command.argv)
-        if argv[0].endswith("ffprobe"):
+        if argv[0].endswith("ffprobe") and command.label == "probe":
             fields = {**PROBED, **(layouts or {}).get(Path(argv[-1]).name, {})}
             stdout = "".join(f"{k}={v}\n" for k, v in fields.items())
             return mastering.CommandResult(returncode=0, stdout=stdout)

@@ -39,6 +39,9 @@ PARTS = "parts"
 #: Only when ``--lufs`` was given. Absent means the engine's default target, so
 #: an old payload resumes as the run it was.
 TARGET_LUFS = "target_lufs"
+#: Only when ``--keep-silence`` was given: every byte of every part is joined,
+#: dead air at the edges included (U1122). Absent is the cut, as before it.
+KEEP_SILENCE = "keep_silence"
 
 #: The origin of every refusal this shell raises.
 _ORIGIN = ("master", "cli")
@@ -74,12 +77,19 @@ def build(parser, entry) -> None:
         help=f"the integrated loudness target, between {low:g} and {high:g}; "
         f"{mastering.DEFAULT_SETTINGS.target_lufs:g} by default",
     )
+    parser.add_argument(
+        "--keep-silence", action="store_true",
+        help="keep every byte of every part. By default dead air at a part's start "
+        f"or end (quieter than {mastering.SILENCE_DB:g} dB for "
+        f"{mastering.SILENCE_SECONDS:g} seconds or more) is cut at the join and a "
+        "part silent throughout is left out; the parts themselves are never changed",
+    )
     parser.set_defaults(_handler=master_recording)
 
 
 def frozen_payload(
     recording: str | Sequence[str], output_dir: str | None, overwrite: bool, *,
-    lufs: float | None = None,
+    lufs: float | None = None, keep_silence: bool = False,
 ) -> dict[str, Any]:
     """What the queued job carries, and the only thing the resume is rebuilt from.
 
@@ -100,6 +110,8 @@ def frozen_payload(
         payload[PARTS] = frozen
     if lufs is not None:
         payload[TARGET_LUFS] = float(lufs)
+    if keep_silence:
+        payload[KEEP_SILENCE] = True
     return payload
 
 
@@ -164,6 +176,8 @@ def master_argv(job) -> list[str]:
         # One token with ``=``: a negative target as two tokens parses only while
         # no option of this parser looks like a negative number.
         argv.append(f"--lufs={lufs}")
+    if payload.get(KEEP_SILENCE):
+        argv.append("--keep-silence")
     return [*argv, "--job", job.job_id]
 
 
@@ -190,7 +204,10 @@ def master_recording(ctx) -> Envelope:
             return ctx.envelope(data=jobs.reported(store, job), warnings=warnings)
         # The recording is not statted here: queueing needs neither the file nor
         # ffmpeg, and a mistyped path surfaces as the engine's ``source-missing``.
-        payload = frozen_payload(parts, ctx.args.output_dir, ctx.args.overwrite, lufs=ctx.args.lufs)
+        payload = frozen_payload(
+            parts, ctx.args.output_dir, ctx.args.overwrite, lufs=ctx.args.lufs,
+            keep_silence=bool(getattr(ctx.args, "keep_silence", False)),
+        )
         job = jobs.enqueue(
             store,
             handler_key=ctx.entry.handler_key,
@@ -222,6 +239,7 @@ def run_master(payload: dict[str, Any], *, runner=mastering.subprocess_runner) -
             output_dir=Path(output_dir) if output_dir else None,
             overwrite=bool(payload.get(OVERWRITE)),
             runner=runner,
+            keep_silence=bool(payload.get(KEEP_SILENCE)),
         )
     except mastering.MasteringRefused as exc:
         raise refuse(
@@ -294,6 +312,8 @@ def handle(job, item, cfg) -> jobs.Produced:
         staged[PARTS] = [str(p) for p in parts]
     if payload.get(TARGET_LUFS) is not None:
         staged[TARGET_LUFS] = payload[TARGET_LUFS]
+    if payload.get(KEEP_SILENCE):
+        staged[KEEP_SILENCE] = True
     # The runner is read at call time so a test can stand in for the encoder.
     reported = run_master(staged, runner=mastering.subprocess_runner)
     # The path comes off the report, not a second name builder; the engine
@@ -302,7 +322,7 @@ def handle(job, item, cfg) -> jobs.Produced:
 
 
 __all__ = [
-    "MASTER_STAGING_DIRNAME", "build", "frozen_parts", "frozen_payload", "handle",
+    "KEEP_SILENCE", "MASTER_STAGING_DIRNAME", "build", "frozen_parts", "frozen_payload", "handle",
     "join_order_warning", "master_argv", "master_recording", "run_master", "settings_for",
     "staging_dir",
 ]

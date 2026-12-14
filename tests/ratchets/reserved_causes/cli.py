@@ -55,6 +55,7 @@ KEBAB_LITERALS = {
         'backup-destination-unreadable',  # 2026-11-30, U977.
         'database-absent',
         'destination-not-configured',
+        'destination-too-small',  # 2026-12-14, U1122.
         'encoder-failed',
         'encoder-missing',
         'fix-binary-override',
