@@ -272,6 +272,7 @@ KEBAB_LITERALS = {
         'soft-delete-marker-unreadable',
         'source-missing',
         'source-unsupported',
+        'split-invalid',  # 2026-12-14, U1123.
         'staging-held',  # 2026-11-21, U293
         'swipe-batch-invalid',  # 2026-12-01, U985
         'swipe-cap-invalid',  # 2026-12-01, U1003

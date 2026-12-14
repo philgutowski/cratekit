@@ -13,11 +13,17 @@ KEBAB_LITERALS = {
         'master-reports-staging',
         'part-left-out',
         'source-missing',
+        'split-invalid',  # 2026-12-14, U1123, and utf-8-sig.
         'target-lufs-out-of-range',
+        'utf-8-sig',
     ],
 }
 
 LITERAL_HOLDERS = {
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
-    'master/cli.py': ['source-missing', 'target-lufs-out-of-range'],
+    'master/cli.py': [
+        'source-missing',
+        'split-invalid',  # 2026-12-14, U1123.
+        'target-lufs-out-of-range',
+    ],
 }

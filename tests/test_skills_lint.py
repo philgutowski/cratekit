@@ -533,8 +533,8 @@ def test_a_profile_disabled_verb_is_absent_rather_than_refusing():
 #: What ships, written out because the count is a decision that belongs in a diff.
 EXPECTED_SKILLS: frozenset[str] = frozenset({
     "adopt-a-library", "analyze-audio", "first-run", "intake-and-name", "label-catalogues",
-    "library-reports", "library-status", "remove-tracks", "restore-and-converge", "review-queue",
-    "route-the-library", "sync-and-publish",
+    "library-reports", "library-status", "record-a-set", "remove-tracks", "restore-and-converge",
+    "review-queue", "route-the-library", "sync-and-publish",
 })
 
 

@@ -231,8 +231,9 @@ MODULE_VERBS: tuple[Entry, ...] = (
         module_id="mastering",
         # Named so parity sees what the predecessor did (U105, R-193).
         source_scripts=("master_set.sh",), argv_builder="master_argv", long_running=True,
-        emits=frozenset({"job_state"}), output_schema="job_state/1", writes=frozenset({"files"}),
-        destructive=True, doctor_checks=("binary.ffmpeg",),
+        # ``master split`` (U1123) reports in the foreground on the diagnostic surface.
+        emits=frozenset({"job_state", "diagnostic"}), output_schema="job_state/1",
+        writes=frozenset({"files"}), destructive=True, doctor_checks=("binary.ffmpeg",),
         # Landed (U44). No gate: it writes a new file and archives the original,
         # and ``--overwrite`` is itself the explicit act. So ``master_argv``
         # carries no ``--run``.

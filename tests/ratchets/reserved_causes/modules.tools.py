@@ -76,7 +76,14 @@ KEBAB_LITERALS = {
         'source-clipped',
         'source-missing',
         'source-unsupported',
+        'split-invalid',  # 2026-12-14, U1123.
         'utf-8',
+    ],
+    'modules/tools/master_split.py': [  # 2026-12-14, U1123
+        'soundcloud-allowance',
+        'soundcloud-file-too-large',
+        'soundcloud-file-too-long',
+        'split-length',
     ],
     'modules/tools/setbuilder.py': ['utf-8'],
 }
@@ -172,6 +179,7 @@ LITERAL_HOLDERS = {
         'output-exists',
         'source-missing',
         'source-unsupported',
+        'split-invalid',  # 2026-12-14, U1123.
     ],
 }
 

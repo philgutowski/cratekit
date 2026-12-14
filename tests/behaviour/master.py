@@ -122,3 +122,23 @@ def test_mastering_refuses_outside_its_loudness_range_and_without_its_probe(
     assert refused.code != OK, refused.stdout
     stage.crate("master", source, "--job", job_id)
     assert not mastering.output_path(source).exists()
+
+
+def test_a_mastered_night_is_split_into_sets(stage, configured, monkeypatch, tmp_path):
+    """A night split by a cue sheet under a release, then refused over the files it wrote (U1123)."""
+    from tests.test_master_split import CUES, EVENT, Stand  # noqa: PLC0415
+
+    root = configured.library.root
+    master = root / "night_mastered.flac"
+    master.write_bytes(b"a mastered night")
+    cues = root / "cues.tsv"
+    cues.write_text(CUES)
+    stand = Stand()
+    monkeypatch.setattr(mastering, "subprocess_runner", stand)
+    split = ("master", "split", master, "--cues", cues, "--event", EVENT, "--release", "016",
+             "--year", "2026")
+    done = stage.json(*split)
+    assert done.code == OK, done.stdout
+    _write_commands(stand.seen, tmp_path / "encoder-commands.txt")
+    refused = stage.crate(*split)
+    assert refused.code != OK, refused.stdout

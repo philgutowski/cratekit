@@ -78,6 +78,8 @@ class Refusal(StrEnum):
     ENCODER_MISSING = "encoder-missing"
     ENCODER_FAILED = "encoder-failed"
     DESTINATION_TOO_SMALL = "destination-too-small"
+    #: A split's cue sheet, names, fade or formats cannot make the files (U1123).
+    SPLIT_INVALID = "split-invalid"
 
 
 class MasteringRefused(Exception):

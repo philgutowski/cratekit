@@ -507,6 +507,19 @@ RESERVATIONS: tuple[Reservation, ...] = (
             "(U1122), so the run is refused before it can fail half an hour in"
         ),
     ),
+    Reservation(
+        cause="split-invalid",
+        code=ExitCode.PRECONDITION,
+        steps=(
+            "correct the cue file or the flag the message names and run the split "
+            "again; nothing was written and the master is unchanged",
+        ),
+        note=(
+            "master split's cue sheet, names, fade or formats cannot make the "
+            "files (U1123), read before any encode, so it is the person's input "
+            "to fix, not the encoder"
+        ),
+    ),
 )
 
 
