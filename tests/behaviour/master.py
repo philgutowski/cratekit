@@ -139,6 +139,7 @@ def test_a_mastered_night_is_split_into_sets(stage, configured, monkeypatch, tmp
              "--year", "2026")
     done = stage.json(*split)
     assert done.code == OK, done.stdout
-    _write_commands(stand.seen, tmp_path / "encoder-commands.txt")
+    # Six encode at once, so the order they reach the stand-in is not the order planned.
+    _write_commands(sorted(stand.seen, key=lambda c: c.argv), tmp_path / "encoder-commands.txt")
     refused = stage.crate(*split)
     assert refused.code != OK, refused.stdout
