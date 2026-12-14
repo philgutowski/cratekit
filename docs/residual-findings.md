@@ -1871,3 +1871,51 @@ any work, and names `--output-dir`; moving the old master aside works too.
 
 **Closes when:** the check subtracts the size of a file it will replace.
 Ledger only.
+
+---
+
+## R-2709. A mastered night with no stored length cuts its last set short by the progress time's rounding
+
+**Found:** at the review of #1537, U1123, 2026-12-14.
+
+**The mechanism.** `master split` reads the master's length from its container, or else from the last `time=` a decode prints (`mastering._length`), which ffmpeg rounds to a hundredth and reads late. A FLAC written to a pipe carries no length, so the last set ends early: driven by the reviewer on a 3605.000 s piped FLAC read as 3604.97 s, the last set 1323 samples short and its fade out ending at about 3 percent gain rather than silence.
+
+**Measured cost.** About 30 ms off the end of the night and a fade that does not reach silence. Reachability not measured: `crate master` writes to a seekable file, so its masters carry a length.
+
+**Closes when:** a master with no stored length is measured by counting its decoded samples, or refused. Ledger only.
+
+---
+
+## R-2710. The renames that put a split's files in place can stop partway and leave partial files
+
+**Found:** at the review of #1537, U1123, 2026-12-14.
+
+**The mechanism.** Once every file of a split is whole, each hidden partial is renamed over its final name in turn (`master_split.split`). A rename that fails, as when a final path is a directory under `--overwrite`, stops the loop: the files before it are in place, the partials after it stay on disk.
+
+**Measured cost.** Not driven past the reviewer's reading; the only route found is contrived.
+
+**Closes when:** a final path that is not a regular file is refused before any write, and a failed rename removes the partials left. Ledger only.
+
+---
+
+## R-2711. A split says nothing of the audio before its first cue, takes a lowercase cut as a DJ, and calls a float master bit identical
+
+**Found:** at the review of #1537, U1123, 2026-12-14.
+
+**The mechanism.** Three edges of `master split` read and left: a first cue later than `0:00:00` drops the head of the master with no line in the report; a row named `cut` in lower case is a DJ of that name with a set of its own, since only `CUT` drops a span; and a WAV master in float or 32 bit integer samples is written as 24 bit FLAC with no note, so the guide's "bit identical" and "at the master's bit depth" do not hold for it. A name whose title fits a file name but whose hidden partial name passes 255 bytes fails at the encode rather than before it.
+
+**Measured cost.** Read, not driven. `crate master` writes 16 or 24 bit FLAC, so the last needs a master made elsewhere.
+
+**Closes when:** the report names the audio before the first cue, `cut` in any case is a cut or refused, and a master outside 16 and 24 bit integer and a name too long for its partial are refused before any write. Ledger only.
+
+---
+
+## R-2712. A split's stray file check compares names exactly, so a volume that changes their case or Unicode form can refuse a rerun
+
+**Found:** at the review of #1537, U1123, 2026-12-14.
+
+**The mechanism.** Before any write, `master split` refuses a format folder holding a visible file it would not write, comparing each entry's path with its planned outputs exactly. An HFS+ volume stores names decomposed, and a case insensitive volume keeps a file under its old case, so the split's own earlier files can read as strays. Simulated on Linux by the reviewer: DJs with accented names, their outputs renamed to the decomposed form, a rerun under `--overwrite` refused naming its own files.
+
+**Measured cost.** Not driven on a real HFS+ or case insensitive volume; the refusal names the files and nothing is written, so the cost is a rerun into another folder.
+
+**Closes when:** an entry is planned when it is the same file as a planned output (`os.path.samefile`) or its name matches after normalising case and Unicode form. Ledger only.
