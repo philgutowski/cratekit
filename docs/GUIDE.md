@@ -4109,10 +4109,11 @@ writes `<name>_mastered.flac` beside it or in `--output-dir`. It never touches
 the source and refuses to replace a master without `--overwrite`. Before any
 work it reads every part, scanning each for dead air, quieter than -50 dB for
 30 seconds or more: a silent run at a part's start or end is cut at the join,
-a part silent throughout or empty (a recorder's unfinished temporary file) is
-left out, and a silent run inside a part is kept; `--keep-silence` joins every
-byte instead. The scan decodes each part once, about two minutes for a ten
-hour set. After those reads, and before the archive is taken or anything is
+a part silent throughout (a recorder's unfinished temporary file) is left
+out, and a silent run inside a part is kept; `--keep-silence` joins every byte
+instead. The scan decodes each part once, about two minutes for a ten hour
+set, and once more a part whose file does not say its length. A part with no
+samples at all is refused; take it off the command line. After those reads, and before the archive is taken or anything is
 written, it refuses `destination-too-small` when a destination cannot hold
 what the run writes: a master estimated over 4 GiB on a FAT32 stick, or less
 free space than the master and the run's intermediates need. Name
