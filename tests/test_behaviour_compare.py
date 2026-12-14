@@ -1628,6 +1628,7 @@ def test_two_captures_of_one_commit_are_equal(tmp_path, capsys):
         "label_sync/a_question_nobody_answers_and_an_empty_registry_refuse",
         "label_sync/labels_in_each_state_asked_answered_and_refused",
         "label_sync_go/answers_summarised_gated_and_downloaded",
+        "master/a_mastered_night_is_split_into_sets",
         "master/a_recording_is_mastered_through_the_queue",
         "master/mastering_refuses_outside_its_loudness_range_and_without_its_probe",
         "master/mastering_refuses_over_an_existing_master",

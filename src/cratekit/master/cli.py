@@ -151,7 +151,11 @@ MASTER_FLAGS = (("job", "--job"), ("lufs", "--lufs"), ("keep_silence", "--keep-s
 
 
 def _given(args, flags) -> list[str]:
-    return [typed for name, typed in flags if getattr(args, name, None) not in (None, False)]
+    # ``is not``, so a typed zero (``--fade 0``) still reads as given.
+    return [
+        typed for name, typed in flags
+        if getattr(args, name, None) is not None and getattr(args, name, None) is not False
+    ]
 
 
 def _split_invalid(message: str, **detail: str) -> Exception:

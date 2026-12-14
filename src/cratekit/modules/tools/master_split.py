@@ -227,6 +227,11 @@ def check_name(label: str, value: str) -> str:
             f"the {label} {text!r} holds a slash or a control character, which a "
             f"file name cannot hold, and each title is its file's name"
         )
+    if text.startswith("."):
+        raise _invalid(
+            f"the {label} {text!r} opens with a dot, which would hide its files or "
+            f"name a folder outside the master's"
+        )
     return text
 
 
@@ -330,9 +335,24 @@ def fade_filter(span: SetSpan, fade_samples: int, block: int) -> str:
     )
 
 
+#: The highest rate LAME encodes; a master above it is resampled for the MP3 alone.
+MP3_MAX_RATE = 48000
+
+
+def output_rate(fmt: str, rate: int) -> int:
+    """The rate a format is written at: the master's, except an MP3 above 48 kHz.
+
+    That MP3 is written at 44.1 kHz for a multiple of 11025 (88.2k, 176.4k) and at
+    48 kHz for the rest (96k, 192k), the rate it divides into.
+    """
+    if fmt != "mp3" or rate <= MP3_MAX_RATE:
+        return rate
+    return 44100 if rate % 11025 == 0 else MP3_MAX_RATE
+
+
 def codec_args(fmt: str, probe: SourceProbe) -> tuple[str, ...]:
     """FLAC level 8 at the master's depth and rate, or LAME at 320 kbps, its best quality."""
-    rate = str(probe.sample_rate)
+    rate = str(output_rate(fmt, probe.sample_rate))
     if fmt == "flac":
         block = str(mastering.flac_block_size(probe.sample_rate))
         depth = ("-sample_fmt", "s16") if probe.is_16_bit else (
@@ -380,7 +400,10 @@ def split_argv(
 
 
 def tolerance(fmt: str, rate: int) -> float:
-    return LENGTH_TOLERANCE + (MP3_FRAME_SAMPLES / rate if fmt == "mp3" else 0.0)
+    """How far a file's length read back may sit from its span, at the master's rate."""
+    if fmt != "mp3":
+        return LENGTH_TOLERANCE
+    return LENGTH_TOLERANCE + MP3_FRAME_SAMPLES / output_rate(fmt, rate)
 
 
 def partial_path(final: Path) -> Path:
@@ -440,8 +463,28 @@ def split(
         if final.resolve() == held:
             raise _invalid(f"{final} is the master itself, which is never written", path=final)
         if final.exists() and not overwrite:
-            raise mastering._output_exists(final)
+            raise MasteringRefused(
+                Refusal.OUTPUT_EXISTS,
+                f"{final} already exists; pass --overwrite to replace this split's files, "
+                f"which happens only once every new file is whole",
+                path=final,
+            )
+    planned = {final for _s, _f, final in jobs}
+    for fmt in chosen:
+        directory = folder / FOLDERS[fmt]
+        stray = sorted(
+            p.name for p in (directory.iterdir() if directory.is_dir() else ())
+            if not p.name.startswith(".") and p not in planned
+        )
+        if stray:
+            raise _invalid(
+                f"{directory} already holds {', '.join(stray)}, which this split would "
+                f"not write; an upload of the folder would carry them into the album, so "
+                f"move them out or name another --output-dir",
+                path=directory,
+            )
 
+    made = [d for d in (folder, *(folder / FOLDERS[f] for f in chosen)) if not d.exists()]
     for fmt in chosen:
         config.mkdir_mounted(folder / FOLDERS[fmt])
     partials = [partial_path(final) for _s, _f, final in jobs]
@@ -474,6 +517,10 @@ def split(
     except BaseException:
         for partial in partials:
             partial.unlink(missing_ok=True)
+        # The folders this run made, deepest first, so a failed run leaves nothing.
+        for directory in reversed(made):
+            if directory.is_dir() and not any(directory.iterdir()):
+                directory.rmdir()
         raise
     for partial, (_span, _fmt, final) in zip(partials, jobs, strict=True):
         os.replace(partial, final)
@@ -635,6 +682,7 @@ __all__ = [
     "CUT", "DEFAULT_FADE", "FOLDERS", "FORMATS", "PARALLEL", "SOUNDCLOUD_ALLOWANCE", "Cue",
     "Naming", "SetSpan", "SplitFile", "SplitReport", "allowance_line", "check_fade",
     "check_formats", "check_name", "checks", "codec_args", "fade_filter", "format_timestamp",
+    "output_rate",
     "parse_cues", "parse_timestamp", "partial_path", "plan_sets", "set_title",
     "soundcloud_warnings", "split", "split_argv", "summary", "tags", "upload_steps",
 ]

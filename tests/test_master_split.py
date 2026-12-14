@@ -48,8 +48,13 @@ DJS = ["Ada", "Bram", "Ada", "Cleo", "Bram", "Ada", "Cleo"]
 class Stand:
     """A stand-in ffmpeg and ffprobe: probes the master, writes each encode, reads lengths back."""
 
-    def __init__(self, *, seconds: float = NIGHT_SECONDS, fmt: str = "s16", fail=None, skew=0.0):
+    def __init__(
+        self, *, seconds: float = NIGHT_SECONDS, fmt: str = "s16", fail=None, skew=0.0,
+        silent=None,
+    ):
         self.seconds, self.fmt, self.fail, self.skew = seconds, fmt, fail, skew
+        #: Exits 0 and writes nothing for an output this names, as a broken encoder can.
+        self.silent = silent
         self.seen: list[mastering.Command] = []
         self.lengths: dict[str, float] = {}
         self.lock = threading.Lock()
@@ -79,7 +84,8 @@ class Stand:
                 return mastering.CommandResult(1, stderr="Error while opening encoder")
             samples = int(re.search(r"atrim=end_sample=(\d+)", " ".join(argv)).group(1))
             self.lengths[argv[-1]] = samples / 44100 + self.skew
-            Path(argv[-1]).write_bytes(b"x" * 100)
+            if self.silent is None or not self.silent(argv):
+                Path(argv[-1]).write_bytes(b"x" * 100)
             return mastering.CommandResult(0)
         raise AssertionError(f"unexpected command {command}")
 
@@ -521,3 +527,87 @@ def test_the_shell_carries_an_engine_refusal_with_its_own_reason(configured, tmp
     assert code == int(ExitCode.PRECONDITION)
     assert envelope["cause"]["reason"] == "split-invalid"
     assert "past the end" in envelope["cause"]["message"]
+
+
+# ── Round one's findings ──
+
+
+def test_a_master_above_48k_writes_its_mp3_at_a_rate_lame_takes():
+    for rate, mp3 in ((96000, 48000), (192000, 48000), (88200, 44100), (48000, 48000),
+                      (44100, 44100)):
+        probe = mastering.SourceProbe(sample_rate=rate, sample_fmt="s32", size_bytes=1)
+        args = ms.codec_args("mp3", probe)
+        assert args[args.index("-ar") + 1] == str(mp3), rate
+        flac = ms.codec_args("flac", probe)
+        assert flac[flac.index("-ar") + 1] == str(rate), "the FLAC keeps the master's rate"
+    assert ms.tolerance("mp3", 96000) == pytest.approx(0.1 + 1152 / 48000)
+
+
+def test_a_format_folder_holding_files_this_split_would_not_write_is_refused(tmp_path):
+    _split(tmp_path, Stand(), formats=["flac"])
+    renamed = ms.Naming(event=EVENT, release="017", album=f"016 - {EVENT}", year=2026)
+    stand = Stand()
+    with pytest.raises(mastering.MasteringRefused) as caught:
+        _split(tmp_path, stand, naming=renamed, formats=["flac"], overwrite=True)
+    assert caught.value.refusal is mastering.Refusal.SPLIT_INVALID
+    assert f"016a - {EVENT} · Ada.flac" in caught.value.detail
+    assert stand.encodes() == []
+    folder = tmp_path / "016 - Harbour Lights, Testport" / "FLAC"
+    assert len(list(folder.iterdir())) == 7, "nothing was added beside the first split"
+    # Its own files again, under overwrite, are not strays.
+    _split(tmp_path, Stand(), formats=["flac"], overwrite=True)
+
+
+def test_a_failed_run_removes_the_folders_it_made(tmp_path):
+    stand = Stand(fail=lambda argv: argv[-1].endswith(".mp3"))
+    with pytest.raises(mastering.MasteringRefused):
+        _split(tmp_path, stand)
+    assert not (tmp_path / "016 - Harbour Lights, Testport").exists()
+
+
+def test_an_encode_that_exits_zero_and_writes_nothing_keeps_no_file(tmp_path):
+    stand = Stand(silent=lambda argv: "Bram" in argv[-1])
+    with pytest.raises(mastering.MasteringRefused) as caught:
+        _split(tmp_path, stand)
+    assert caught.value.refusal is mastering.Refusal.ENCODER_FAILED
+    assert "produced no output" in caught.value.detail
+
+
+def test_the_master_itself_is_never_an_output_even_under_overwrite(tmp_path):
+    out = tmp_path / "out"
+    held = out / "FLAC" / f"016a - {EVENT} · Ada.flac"
+    held.parent.mkdir(parents=True)
+    held.write_bytes(b"kept")
+    stand = Stand()
+    with pytest.raises(mastering.MasteringRefused) as caught:
+        ms.split(held, CUES, naming=ms.Naming(event=EVENT, release="016"), runner=stand,
+                 output_dir=out, overwrite=True)
+    assert "the master itself" in caught.value.detail
+    assert stand.encodes() == [] and held.read_bytes() == b"kept"
+
+
+def test_a_cut_and_a_set_at_one_start_are_out_of_order(tmp_path):
+    assert "out of order" in _refused(tmp_path, Stand(), "0:00:00\tCUT\n0:00:00\tAda\n").detail
+
+
+def test_a_name_opening_with_a_dot_is_refused(tmp_path):
+    refusal = _refused(tmp_path, Stand(), naming=ms.Naming(event=".."))
+    assert "opens with a dot" in refusal.detail
+
+
+@pytest.mark.parametrize("flag", [["--job", "j1"], ["--keep-silence"], ["--lufs=-12"]])
+def test_a_plain_master_flag_on_a_split_is_refused(configured, tmp_path, flag):
+    del configured
+    cue_file = tmp_path / "cues.tsv"
+    cue_file.write_text(CUES)
+    code, envelope = _drive(["master", "split", str(_master(tmp_path)), "--cues", str(cue_file),
+                             "--event", EVENT, *flag])
+    assert envelope["cause"]["reason"] == "split-invalid", envelope
+    assert flag[0].split("=")[0] in envelope["cause"]["message"]
+
+
+def test_a_split_flag_typed_as_zero_on_a_plain_master_is_refused(configured, tmp_path):
+    del configured
+    code, envelope = _drive(["master", str(_master(tmp_path)), "--fade", "0"])
+    assert envelope["cause"]["reason"] == "split-invalid"
+    assert "--fade" in envelope["cause"]["message"]
