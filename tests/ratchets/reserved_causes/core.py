@@ -87,6 +87,7 @@ KEBAB_LITERALS = {
         'deletion-reference-set-incomplete',
         'deletion-watermark-unusable',
         'destination-not-configured',
+        'destination-too-small',  # 2026-12-14, U1122.
         'doctor-check-failed',
         'encoder-failed',
         'encoder-missing',

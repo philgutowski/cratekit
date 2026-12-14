@@ -63,11 +63,17 @@ KEBAB_LITERALS = {
         '24-bit',
         'archive-holds-a-different-recording',
         'archive-verify-failed',
+        'destination-too-small',  # 2026-12-14, U1122, and the four below.
         'drift-correction',
         'encoder-failed',
         'encoder-missing',
+        'length-check',
+        'length-read',  # 2026-12-14, U1122.
+        'loudness-range-dropped',
         'normalize-and-encode',
         'output-exists',
+        'silence-scan',
+        'source-clipped',
         'source-missing',
         'source-unsupported',
         'utf-8',
@@ -94,6 +100,7 @@ NAMED_WITHOUT_OWN = {
     'modules/tools/mastering.py': [
         'archive-holds-a-different-recording',
         'archive-verify-failed',
+        'destination-too-small',  # 2026-12-14, U1122.
         'encoder-failed',
         'encoder-missing',
         'output-exists',
@@ -121,6 +128,7 @@ NAMED_WITH_OWN = {
     'modules/tools/mastering.py': [
         'archive-holds-a-different-recording',
         'archive-verify-failed',
+        'destination-too-small',  # 2026-12-14, U1122.
         'encoder-failed',
         'encoder-missing',
         'output-exists',
@@ -158,6 +166,7 @@ LITERAL_HOLDERS = {
     'modules/tools/mastering.py': [
         'archive-holds-a-different-recording',
         'archive-verify-failed',
+        'destination-too-small',  # 2026-12-14, U1122.
         'encoder-failed',
         'encoder-missing',
         'output-exists',

@@ -10,6 +10,12 @@ itself); measure, then normalize with one linear gain offset under a true peak
 ceiling (a one pass normalization compresses); encode FLAC at the source's own
 bit depth (24 bits on a 16 bit source only makes the file larger than the WAV).
 
+Before any of that, every refusal decidable by reading is made (U1122): each
+part is probed and scanned for dead air, a silent run touching a part's edge is
+cut at the join and a part silent throughout is left out, and the destination is
+checked for room and for a file size cap before the archive is taken. After the
+encode the master's length is read back and compared with what was kept.
+
 Binaries are resolved rather than assumed on PATH, the loudness report is parsed
 as JSON, an existing output or archive entry is never overwritten or trusted by
 name, and settings are validated at construction rather than minutes into an
@@ -22,11 +28,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
@@ -70,6 +77,7 @@ class Refusal(StrEnum):
     ARCHIVE_VERIFY_FAILED = "archive-verify-failed"
     ENCODER_MISSING = "encoder-missing"
     ENCODER_FAILED = "encoder-failed"
+    DESTINATION_TOO_SMALL = "destination-too-small"
 
 
 class MasteringRefused(Exception):
@@ -148,10 +156,53 @@ class SourceProbe:
     #: Read for the join, a stream copy, which needs every part in one layout.
     channels: int | None = None
     codec: str = ""
+    #: Seconds, from the container. Read so the dead air at the end of a part
+    #: can be cut and the master's length checked against what was kept.
+    duration: float | None = None
 
     @property
     def is_16_bit(self) -> bool:
         return self.sample_fmt.startswith("s16")
+
+
+@dataclass(frozen=True, slots=True)
+class Silence:
+    """One run of dead air in a part, in seconds from the part's start."""
+
+    start: float
+    end: float
+
+    @property
+    def seconds(self) -> float:
+        return self.end - self.start
+
+
+@dataclass(frozen=True, slots=True)
+class PartSpan:
+    """What of one part goes into the master, and the dead air it holds (U1122).
+
+    ``inpoint`` and ``outpoint`` are the cut, None where the part's own edge is
+    kept; ``left_out`` is a part silent throughout. ``inside`` is dead air that
+    touches neither edge, which is kept and only reported.
+    """
+
+    path: Path
+    duration: float
+    inpoint: float | None = None
+    outpoint: float | None = None
+    left_out: bool = False
+    inside: tuple[Silence, ...] = ()
+
+    @property
+    def kept_seconds(self) -> float:
+        if self.left_out:
+            return 0.0
+        end = self.outpoint if self.outpoint is not None else self.duration
+        return max(0.0, end - (self.inpoint or 0.0))
+
+    @property
+    def cut(self) -> bool:
+        return self.left_out or self.inpoint is not None or self.outpoint is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,6 +221,13 @@ class Report:
     #: empty for a single recording.
     parts: tuple[Path, ...] = ()
     archives: tuple[Path, ...] = ()
+    #: Each part's kept span and dead air, in join order; empty when the scan
+    #: was turned off with ``keep_silence``.
+    spans: tuple[PartSpan, ...] = ()
+    #: The sum of the kept spans, and the master's own length read back after
+    #: the encode, both in seconds (U1122).
+    kept_seconds: float | None = None
+    master_seconds: float | None = None
 
     @property
     def size_reduction(self) -> float:
@@ -448,6 +506,242 @@ def _as_float(value: object) -> float | None:
     return parsed if parsed == parsed and abs(parsed) != float("inf") else None
 
 
+# Dead air at the joins (U1122)
+
+#: Quieter than this counts as dead air, dBFS.
+SILENCE_DB = -50.0
+#: A run must last this long to count, seconds: a breakdown or a gap between
+#: tracks is far shorter, the recorder left running after the set far longer.
+SILENCE_SECONDS = 30.0
+#: How near a part's edge a silent run must reach to touch it, seconds.
+EDGE_SECONDS = 0.1
+
+_SILENCE_START = re.compile(r"silence_start:\s*(-?[0-9.]+)")
+_SILENCE_END = re.compile(r"silence_end:\s*(-?[0-9.]+)")
+
+
+def silence_filter() -> str:
+    """The scan's filter: dead air below ``SILENCE_DB`` for ``SILENCE_SECONDS``."""
+    return f"silencedetect=noise={SILENCE_DB:g}dB:d={SILENCE_SECONDS:g}"
+
+
+def parse_silences(stderr_text: str, duration: float) -> tuple[Silence, ...]:
+    """Every silent run silencedetect printed, in order.
+
+    A start with no end runs to the end of the part, which is how an ffmpeg
+    that does not report the end at end of file says it.
+    """
+    runs: list[Silence] = []
+    start: float | None = None
+    for line in (stderr_text or "").splitlines():
+        if (found := _SILENCE_START.search(line)) is not None:
+            start = max(0.0, float(found.group(1)))
+        elif (found := _SILENCE_END.search(line)) is not None and start is not None:
+            runs.append(Silence(start, min(duration, float(found.group(1)))))
+            start = None
+    if start is not None:
+        runs.append(Silence(start, duration))
+    return tuple(runs)
+
+
+def plan_span(path: Path, duration: float, silences: Iterable[Silence]) -> PartSpan:
+    """The part's kept span: dead air touching an edge is cut, the rest kept and named."""
+    inpoint = outpoint = None
+    inside: list[Silence] = []
+    for run in silences:
+        at_start = run.start <= EDGE_SECONDS
+        at_end = run.end >= duration - EDGE_SECONDS
+        if at_start and at_end:
+            return PartSpan(path=path, duration=duration, left_out=True)
+        if at_start:
+            inpoint = run.end
+        elif at_end:
+            outpoint = run.start
+        else:
+            inside.append(run)
+    return PartSpan(
+        path=path, duration=duration, inpoint=inpoint, outpoint=outpoint, inside=tuple(inside)
+    )
+
+
+def whole_span(path: Path, duration: float) -> PartSpan:
+    """A part joined byte for byte, as ``keep_silence`` asks."""
+    return PartSpan(path=path, duration=duration)
+
+
+# The destination's room, read before any work (U1122)
+
+#: FLAC's size as a fraction of the PCM it holds, by the master's bit depth,
+#: on the high side of a live set so the estimate errs towards refusing.
+FLAC_RATIO_16 = 0.65
+FLAC_RATIO_24 = 0.75
+#: The largest file each capped file system holds, bytes; FAT32 stops one byte
+#: short of 4 GiB.
+FILE_SIZE_CAPS: dict[str, int] = {
+    name: (4 << 30) - 1 for name in ("vfat", "msdos", "fat", "fat32")
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Volume:
+    """The file system a planned file lands on, as read before any work."""
+
+    device: int
+    free_bytes: int
+    filesystem: str = ""
+
+    @property
+    def file_size_cap(self) -> int | None:
+        return FILE_SIZE_CAPS.get(self.filesystem.lower())
+
+
+VolumeReader = Callable[[Path], Volume]
+
+
+def _existing(path: Path) -> Path:
+    """The nearest directory at or above ``path`` that exists, resolved."""
+    path = path.absolute()
+    while not path.exists() and path.parent != path:
+        path = path.parent
+    return path.resolve()
+
+
+def _unescape_mount(text: str) -> str:
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), text)
+
+
+def _deepest(mounts: Iterable[tuple[str, str]], path: Path) -> str:
+    """The file system type of the deepest mount point holding ``path``."""
+    best, kind = -1, ""
+    text = str(path)
+    for point, fstype in mounts:
+        inside = text == point or text.startswith(point.rstrip("/") + "/")
+        if inside and len(point) > best:
+            best, kind = len(point), fstype
+    return kind
+
+
+def _linux_mounts() -> list[tuple[str, str]]:
+    mounts = []
+    for line in Path("/proc/self/mountinfo").read_text(encoding="utf-8").splitlines():
+        head, _, tail = line.partition(" - ")
+        fields, rest = head.split(), tail.split()
+        if len(fields) >= 5 and rest:
+            mounts.append((_unescape_mount(fields[4]), rest[0]))
+    return mounts
+
+
+_DARWIN_MOUNT = re.compile(r"^.+? on (.+) \(([^,)]+)")
+
+
+def _darwin_mounts() -> list[tuple[str, str]]:
+    listed = subprocess.run(
+        ["/sbin/mount"], capture_output=True, text=True, check=False, timeout=10
+    )
+    return [
+        (found.group(1), found.group(2))
+        for line in listed.stdout.splitlines()
+        if (found := _DARWIN_MOUNT.match(line)) is not None
+    ]
+
+
+def filesystem_type(path: Path) -> str:
+    """The type of the file system holding ``path``, or empty when it cannot be read."""
+    try:
+        mounts = _linux_mounts() if Path("/proc/self/mountinfo").is_file() else _darwin_mounts()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ""
+    return _deepest(mounts, path)
+
+
+def read_volume(path: Path) -> Volume:
+    """The device, free bytes and type of the file system ``path`` would land on."""
+    existing = _existing(path)
+    return Volume(
+        device=os.stat(existing).st_dev, free_bytes=shutil.disk_usage(existing).free,
+        filesystem=filesystem_type(existing),
+    )
+
+
+#: What a planned archive copy is called in a refusal.
+ARCHIVE_COPY = "archive copy"
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedFile:
+    """One file the run will write, where, and how large it is expected to be."""
+
+    what: str
+    directory: Path
+    size_bytes: int
+
+
+def pcm_bytes(seconds: float, probe: SourceProbe, *, width: int) -> int:
+    """The PCM bytes ``seconds`` of the source make at ``width`` bytes a sample."""
+    return int(seconds * probe.sample_rate * (probe.channels or 2) * width)
+
+
+def estimated_output_bytes(seconds: float, probe: SourceProbe) -> int:
+    """The master's planned size: the source's PCM times FLAC's ratio at its depth."""
+    if probe.is_16_bit:
+        return int(pcm_bytes(seconds, probe, width=2) * FLAC_RATIO_16)
+    return int(pcm_bytes(seconds, probe, width=3) * FLAC_RATIO_24)
+
+
+def _mib(size: int) -> str:
+    return f"{size / (1 << 20):,.0f} MiB"
+
+
+def check_room(planned: Sequence[PlannedFile], volumes: VolumeReader) -> None:
+    """Refuse when a planned file passes its file system's cap or a volume lacks room.
+
+    Files on one device are summed, since the run holds them at once: the joined
+    recording, the drift intermediate and the master coexist at the encode.
+    """
+    read = {}
+    needed: dict[int, list[PlannedFile]] = {}
+    for item in planned:
+        volume = read.setdefault(item.directory, volumes(item.directory))
+        cap = volume.file_size_cap
+        if cap is not None and item.size_bytes > cap:
+            raise MasteringRefused(
+                Refusal.DESTINATION_TOO_SMALL,
+                f"the {item.what} is estimated at {_mib(item.size_bytes)} and "
+                f"{item.directory} is on {volume.filesystem}, which holds no file "
+                f"over {_mib(cap)}. Pass --output-dir naming a folder on a volume "
+                f"without that limit; nothing was archived and nothing was written.",
+                path=item.directory,
+            )
+        needed.setdefault(volume.device, []).append(item)
+    for device, items in needed.items():
+        volume = next(v for v in read.values() if v.device == device)
+        total = sum(item.size_bytes for item in items)
+        if total > volume.free_bytes:
+            listed = ", ".join(f"the {i.what} {_mib(i.size_bytes)}" for i in items)
+            remedy = (
+                "Pass --output-dir naming a folder on a volume with room, or free space there"
+                if any(i.what != ARCHIVE_COPY for i in items)
+                else "Free space there, since each part's archive copy is kept beside it"
+            )
+            raise MasteringRefused(
+                Refusal.DESTINATION_TOO_SMALL,
+                f"{items[0].directory} has {_mib(volume.free_bytes)} free and this "
+                f"run needs about {_mib(total)} there ({listed}). {remedy}; nothing "
+                f"was archived and nothing was written.",
+                path=items[0].directory,
+            )
+
+
+# The master's length, read back (U1122)
+
+#: How much shorter than its kept spans a master may be, seconds.
+LENGTH_TOLERANCE = 0.1
+#: Above this the source clipped, dBTP.
+CLIPPED_DBTP = 0.0
+#: A loudness range drop beyond this is worth hearing, LU.
+LRA_DROP_LU = 2.0
+
+
 # The archive: copy first, verify, never trust a name
 
 
@@ -535,12 +829,12 @@ def _resolve(*names: str, path: Path | None = None) -> list[str]:
 
 
 def probe_source(source: Path, *, runner: Runner, ffprobe: str) -> SourceProbe:
-    """Sample rate, sample format, and size. Refuses rather than guessing."""
+    """Sample rate, sample format, length and size. Refuses rather than guessing."""
     command = Command(
         label="probe",
         argv=(
             ffprobe, "-v", "error", "-select_streams", "a:0",
-            "-show_entries", "stream=sample_rate,sample_fmt,channels,codec_name",
+            "-show_entries", "stream=sample_rate,sample_fmt,channels,codec_name:format=duration",
             "-of", "default=noprint_wrappers=1:nokey=0", str(source),
         ),
     )
@@ -569,20 +863,117 @@ def probe_source(source: Path, *, runner: Runner, ffprobe: str) -> SourceProbe:
     return SourceProbe(
         sample_rate=rate, sample_fmt=values.get("sample_fmt", ""), size_bytes=source.stat().st_size,
         channels=channels, codec=values.get("codec_name", ""),
+        duration=_as_float(values.get("duration")),
     )
+
+
+_DECODED_TIME = re.compile(r"time=(\d+):(\d{2}):(\d{2}(?:\.\d+)?)")
+
+
+def _length(probe: SourceProbe, path: Path, *, runner: Runner, ffmpeg: str) -> float:
+    """The part's length: the container's, or else one decode's, or a refusal.
+
+    A FLAC written to a pipe carries no total, so its container has no length;
+    decoding it reads the last timestamp ffmpeg prints, a second decode beside
+    the dead air scan's. A part with no samples decodes to no timestamp at
+    all and is refused with the unreadable one.
+    """
+    if probe.duration is not None and probe.duration >= 0:
+        return probe.duration
+    result = _run_or_refuse(
+        runner,
+        Command(
+            label="length-read",
+            argv=(ffmpeg, "-hide_banner", "-i", str(path), "-f", "null", "-"),
+        ),
+    )
+    found = _DECODED_TIME.findall(result.stderr or "")
+    if not found:
+        raise MasteringRefused(
+            Refusal.ENCODER_FAILED,
+            f"{path.name} reported no usable length, and decoding it gave none, so "
+            f"its dead air cannot be found and the master's length cannot be "
+            f"checked against it; nothing was archived and nothing was written.",
+            path=path,
+        )
+    hours, minutes, seconds = found[-1]
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+
+
+def scan_span(
+    path: Path, probe: SourceProbe, *, runner: Runner, ffmpeg: str, keep_silence: bool
+) -> PartSpan:
+    """One part's kept span, from one silencedetect pass over it (U1122)."""
+    duration = _length(probe, path, runner=runner, ffmpeg=ffmpeg)
+    if duration <= 0:
+        # Nothing to join: an empty part is left out whatever was asked.
+        return PartSpan(path=path, duration=0.0, left_out=True)
+    if keep_silence:
+        return whole_span(path, duration)
+    result = _run_or_refuse(
+        runner,
+        Command(
+            label="silence-scan",
+            argv=(
+                ffmpeg, "-hide_banner", "-nostats", "-i", str(path),
+                "-af", silence_filter(), "-f", "null", "-",
+            ),
+        ),
+    )
+    return plan_span(path, duration, parse_silences(result.stderr, duration))
+
+
+def _all_left_out(spans: Sequence[PartSpan]) -> None:
+    if spans and all(span.left_out for span in spans):
+        raise MasteringRefused(
+            Refusal.SOURCE_UNSUPPORTED,
+            f"every part is dead air throughout (quieter than {SILENCE_DB:g} dB) or "
+            f"empty, so there is nothing to master; nothing was archived and nothing "
+            f"was written.",
+            path=spans[0].path,
+        )
+
+
+def _planned_files(
+    spans: Sequence[PartSpan], probe: SourceProbe, *, target: Path, scratch: Path,
+    joined: bool, archives: Sequence[tuple[Path, int]],
+) -> list[PlannedFile]:
+    """Every file the run will write, where, and its estimated size."""
+    kept = sum(span.kept_seconds for span in spans)
+    planned = [PlannedFile(ARCHIVE_COPY, directory, size) for directory, size in archives]
+    if joined:
+        # A stream copy keeps the parts' own bytes a second, so it is their size pro rata.
+        copied = sum(
+            int(span.path.stat().st_size * span.kept_seconds / span.duration)
+            for span in spans if span.duration > 0
+        )
+        planned.append(PlannedFile("joined recording", scratch, copied))
+    planned.append(PlannedFile("drift intermediate", scratch, pcm_bytes(kept, probe, width=3)))
+    planned.append(PlannedFile("master", target.parent, estimated_output_bytes(kept, probe)))
+    return planned
+
+
+def _archives_owed(paths: Sequence[Path], archive_dir: Callable[[Path], Path]) -> list[tuple[Path, int]]:
+    """The archive copies still to be made: an entry already there is verified, not copied."""
+    return [
+        (archive_dir(p), p.stat().st_size) for p in paths if not (archive_dir(p) / p.name).exists()
+    ]
 
 
 def master(
     source: Path | str, *, settings: Settings = DEFAULT_SETTINGS, output_dir: Path | None = None,
     archive: bool = True, archive_dir: Path | None = None, overwrite: bool = False,
     runner: Runner = subprocess_runner, workspace: Path | None = None,
+    keep_silence: bool = False, volumes: VolumeReader | None = None,
 ) -> Report:
     """Master one recording. The source is opened read-only and never modified.
 
     The order is load-bearing: refuse, archive, then process, so a crash never
-    leaves an intermediate without a verified copy. ``workspace`` holds the drift
-    corrected intermediate and defaults to the output directory, since a set is
-    gigabytes and a small temp filesystem fails at the end of a long stage.
+    leaves an intermediate without a verified copy. Dead air at either edge is
+    cut by a stream copy into the workspace, as a split recording's join is.
+    ``workspace`` holds the intermediates and defaults to the output directory,
+    since a set is gigabytes and a small temp filesystem fails at the end of a
+    long stage.
     """
     source = Path(source)
     _check_source(source)
@@ -590,19 +981,92 @@ def master(
     if target.exists() and not overwrite:
         raise _output_exists(target)
     ffmpeg, ffprobe = _resolve("ffmpeg", "ffprobe", path=source)
+    where = archive_dir or (source.parent / ARCHIVE_DIRNAME)
+    return _run(
+        [source], target, ffmpeg=ffmpeg, ffprobe=ffprobe, settings=settings, runner=runner,
+        workspace=workspace, keep_silence=keep_silence, volumes=volumes,
+        archive_dir=(lambda _: where) if archive else None,
+    )
 
-    archived_to = None
-    if archive:
-        archived_to = archive_source(
-            source, archive_dir or (source.parent / ARCHIVE_DIRNAME)
+
+def _run(
+    paths: Sequence[Path], target: Path, *, ffmpeg: str, ffprobe: str, settings: Settings,
+    runner: Runner, workspace: Path | None, keep_silence: bool, volumes: VolumeReader | None,
+    archive_dir: Callable[[Path], Path] | None,
+) -> Report:
+    """Probe, scan and check room for every part, archive each, then join and encode."""
+    probes = [probe_source(p, runner=runner, ffprobe=ffprobe) for p in paths]
+    _same_layout(paths, probes)
+    spans = tuple(
+        scan_span(p, probe, runner=runner, ffmpeg=ffmpeg, keep_silence=keep_silence)
+        for p, probe in zip(paths, probes, strict=True)
+    )
+    _all_left_out(spans)
+    joined = len(paths) > 1 or spans[0].cut
+    scratch = workspace or target.parent
+    owed = _archives_owed(paths, archive_dir) if archive_dir is not None else []
+    check_room(
+        _planned_files(spans, probes[0], target=target, scratch=scratch, joined=joined,
+                       archives=owed),
+        volumes or read_volume,
+    )
+
+    archives = tuple(archive_source(p, archive_dir(p)) for p in paths) if archive_dir else ()
+    kept = sum(span.kept_seconds for span in spans)
+    config.mkdir_mounted(target.parent)
+    config.mkdir_mounted(scratch)
+    if not joined:
+        report = _encode(paths[0], target, probes[0], ffmpeg=ffmpeg, settings=settings,
+                         runner=runner, scratch=scratch)
+    else:
+        join_dir = Path(tempfile.mkdtemp(prefix=".cratekit-join-", dir=scratch))
+        try:
+            kept_parts = [span for span in spans if not span.left_out]
+            source = concatenate(
+                [span.path for span in kept_parts], join_dir / joined_name(paths),
+                runner=runner, cuts=[(span.inpoint, span.outpoint) for span in kept_parts],
+            )
+            report = _encode(source, target, probes[0], ffmpeg=ffmpeg, settings=settings,
+                             runner=runner, scratch=join_dir)
+        finally:
+            shutil.rmtree(join_dir, ignore_errors=True)
+    master_seconds = _check_length(target, kept, runner=runner, ffprobe=ffprobe)
+    return replace(
+        report, source=paths[0], archived_to=archives[0] if archives else None,
+        parts=tuple(paths) if len(paths) > 1 else (),
+        archives=archives if len(paths) > 1 else (),
+        spans=() if keep_silence else spans, kept_seconds=kept, master_seconds=master_seconds,
+        source_bytes=sum(probe.size_bytes for probe in probes),
+    )
+
+
+def _same_layout(paths: Sequence[Path], probes: Sequence[SourceProbe]) -> None:
+    """Refuse parts a stream copy would play at the wrong speed."""
+    # Every field the stream copy depends on, not only the rate.
+    shapes = {(p.sample_rate, p.sample_fmt, p.channels, p.codec) for p in probes}
+    if len(shapes) > 1:
+        described = "; ".join(
+            f"{path.name} is {probe.sample_rate} Hz "
+            f"{probe.codec or probe.sample_fmt or 'unknown format'}, "
+            f"{probe.channels if probe.channels is not None else 'unknown'} channels"
+            for path, probe in zip(paths, probes, strict=True)
+        )
+        raise MasteringRefused(
+            Refusal.SOURCE_UNSUPPORTED,
+            f"the parts do not share one audio layout ({described}). "
+            f"A stream copy across them would play part of the set at the wrong "
+            f"speed, and nothing is resampled without being asked; nothing was "
+            f"archived and nothing was written.",
+            path=paths[0],
         )
 
-    probe = probe_source(source, runner=runner, ffprobe=ffprobe)
-    config.mkdir_mounted(target.parent)
-    scratch_dir = workspace or target.parent
-    config.mkdir_mounted(scratch_dir)
-    intermediate = scratch_dir / f".{source.stem}.cratekit-drift.wav"
 
+def _encode(
+    source: Path, target: Path, probe: SourceProbe, *, ffmpeg: str, settings: Settings,
+    runner: Runner, scratch: Path,
+) -> Report:
+    """Drift correct, measure, normalize and encode ``source`` into ``target``."""
+    intermediate = scratch / f".{source.stem}.cratekit-drift.wav"
     try:
         before = _measure(source, ffmpeg=ffmpeg, settings=settings, runner=runner)
         _run_or_refuse(
@@ -638,10 +1102,45 @@ def master(
 
     _wrote_or_refuse(target, "normalize-and-encode")
     return Report(
-        source=source, output=target, archived_to=archived_to, before=before,
+        source=source, output=target, archived_to=None, before=before,
         after=parse_output_loudness(applied.stderr), source_bytes=probe.size_bytes,
         output_bytes=target.stat().st_size if target.exists() else 0, bit_depth=depth,
     )
+
+
+def _check_length(target: Path, kept: float, *, runner: Runner, ffprobe: str) -> float:
+    """The master's length, read back; a refusal when it is shorter than what was kept.
+
+    Shorter by more than ``LENGTH_TOLERANCE``, or unreadable, is the truncation
+    this guards against (a wrapped WAV header masters part of a set and
+    reports the whole). The short master is this run's own file and is
+    removed, so it is never kept as the set. Longer is reported and kept: a
+    stream copy cuts at a packet, so a little dead air past a cut can stay,
+    about a tenth of a second for a FLAC part.
+    """
+    result = _run_or_refuse(
+        runner,
+        Command(
+            label="length-check",
+            argv=(
+                ffprobe, "-v", "error", "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=0", str(target),
+            ),
+        ),
+    )
+    values = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    seconds = _as_float(values.get("duration"))
+    if seconds is None or seconds < kept - LENGTH_TOLERANCE:
+        target.unlink(missing_ok=True)
+        read = "no length" if seconds is None else f"{seconds:.2f} s"
+        raise MasteringRefused(
+            Refusal.ENCODER_FAILED,
+            f"the master read back {read} against {kept:.2f} s of recording kept, so "
+            f"it is shorter than the set and was removed. The parts are unchanged and "
+            f"archived; nothing else was lost.",
+            path=target,
+        )
+    return seconds
 
 
 def _measure(path: Path, *, ffmpeg: str, settings: Settings, runner: Runner) -> Loudness:
@@ -680,12 +1179,15 @@ def _wrote_or_refuse(target: Path, label: str) -> None:
 
 
 def concatenate(
-    parts: Sequence[Path | str], destination: Path | str, *, runner: Runner = subprocess_runner
+    parts: Sequence[Path | str], destination: Path | str, *, runner: Runner = subprocess_runner,
+    cuts: Sequence[tuple[float | None, float | None]] | None = None,
 ) -> Path:
     """Join a recording a device split across several files into one source.
 
     A stream copy, not a re-encode, so there is no generation loss. The list file
     is written beside the destination, for the size reason the intermediate is.
+    ``cuts`` gives each part an optional in and out point, in seconds, so dead
+    air at a part's edge is left out of the copy (U1122).
     """
     ordered = [Path(p) for p in parts]
     missing = [p for p in ordered if not p.is_file()]
@@ -694,13 +1196,19 @@ def concatenate(
             Refusal.SOURCE_MISSING,
             f"cannot join: {', '.join(str(p) for p in missing)} not found",
         )
+    points = list(cuts) if cuts is not None else [(None, None)] * len(ordered)
     destination = Path(destination)
     config.mkdir_mounted(destination.parent)
     listing = destination.parent / f".{destination.stem}.cratekit-parts.txt"
     # The concat demuxer reads single quoted paths and unescapes a doubled quote;
     # an apostrophe written raw silently truncates the entry.
     listing.write_text(
-        "".join(f"file '{str(p.resolve()).replace(chr(39), chr(39) * 2)}'\n" for p in ordered),
+        "".join(
+            f"file '{str(p.resolve()).replace(chr(39), chr(39) * 2)}'\n"
+            + (f"inpoint {inpoint:.6f}\n" if inpoint is not None else "")
+            + (f"outpoint {outpoint:.6f}\n" if outpoint is not None else "")
+            for p, (inpoint, outpoint) in zip(ordered, points, strict=True)
+        ),
         encoding="utf-8",
     )
     (ffmpeg,) = _resolve("ffmpeg")
@@ -728,15 +1236,16 @@ def concatenate(
 def master_parts(
     parts: Sequence[Path | str], *, settings: Settings = DEFAULT_SETTINGS,
     output_dir: Path | None = None, overwrite: bool = False, runner: Runner = subprocess_runner,
-    workspace: Path | None = None,
+    workspace: Path | None = None, keep_silence: bool = False, volumes: VolumeReader | None = None,
 ) -> Report:
     """Master a recording a player split into several files, as one set.
 
     One part is :func:`master` alone. Parts join in the order given, never
     sorted (``REC10`` sorts before ``REC2``). Every refusal decidable by reading,
-    a probe of every part included, comes before the first write: a stream copy
-    across layouts does not fail, it plays at the wrong speed. Each part is
-    archived beside itself; the join is written in a fresh private directory.
+    a probe and a dead air scan of every part and the destination's room
+    included, comes before the first write: a stream copy across layouts does
+    not fail, it plays at the wrong speed. Each part is archived beside itself;
+    the join is written in a fresh private directory.
     """
     paths = [Path(p) for p in parts]
     if not paths:
@@ -744,7 +1253,7 @@ def master_parts(
     if len(paths) == 1:
         return master(
             paths[0], settings=settings, output_dir=output_dir, overwrite=overwrite,
-            runner=runner, workspace=workspace,
+            runner=runner, workspace=workspace, keep_silence=keep_silence, volumes=volumes,
         )
 
     for path in paths:
@@ -773,42 +1282,11 @@ def master_parts(
     target = planned_output(paths, output_dir=output_dir)
     if target.exists() and not overwrite:
         raise _output_exists(target)
-    _, ffprobe = _resolve("ffmpeg", "ffprobe", path=paths[0])
-
-    probes = [probe_source(p, runner=runner, ffprobe=ffprobe) for p in paths]
-    # Every field the stream copy depends on, not only the rate.
-    shapes = {(p.sample_rate, p.sample_fmt, p.channels, p.codec) for p in probes}
-    if len(shapes) > 1:
-        described = "; ".join(
-            f"{path.name} is {probe.sample_rate} Hz "
-            f"{probe.codec or probe.sample_fmt or 'unknown format'}, "
-            f"{probe.channels if probe.channels is not None else 'unknown'} channels"
-            for path, probe in zip(paths, probes, strict=True)
-        )
-        raise MasteringRefused(
-            Refusal.SOURCE_UNSUPPORTED,
-            f"the parts do not share one audio layout ({described}). "
-            f"A stream copy across them would play part of the set at the wrong "
-            f"speed, and nothing is resampled without being asked; nothing was "
-            f"archived and nothing was written.",
-            path=paths[0],
-        )
-
-    archives = tuple(archive_source(p, p.parent / ARCHIVE_DIRNAME) for p in paths)
-
-    scratch = workspace or target.parent
-    config.mkdir_mounted(scratch)
-    join_dir = Path(tempfile.mkdtemp(prefix=".cratekit-join-", dir=scratch))
-    try:
-        joined = concatenate(paths, join_dir / joined_name(paths), runner=runner)
-        report = master(
-            joined, settings=settings, output_dir=target.parent, archive=False,
-            overwrite=overwrite, runner=runner, workspace=join_dir,
-        )
-    finally:
-        shutil.rmtree(join_dir, ignore_errors=True)
-    return replace(
-        report, source=paths[0], archived_to=archives[0], parts=tuple(paths), archives=archives
+    ffmpeg, ffprobe = _resolve("ffmpeg", "ffprobe", path=paths[0])
+    return _run(
+        paths, target, ffmpeg=ffmpeg, ffprobe=ffprobe, settings=settings, runner=runner,
+        workspace=workspace, keep_silence=keep_silence, volumes=volumes,
+        archive_dir=lambda p: p.parent / ARCHIVE_DIRNAME,
     )
 
 
@@ -825,6 +1303,49 @@ def _loudness_payload(loudness: Loudness) -> dict:
     }
 
 
+def notices(report: Report) -> list[dict[str, str]]:
+    """What a person should hear in the result, each a code and a sentence (U1122).
+
+    A source that clipped cannot be repaired by mastering; a loudness range that
+    fell by more than ``LRA_DROP_LU`` means the drift stage flattened the set,
+    and a longer window flattens it less.
+    """
+    found = []
+    peak = report.before.true_peak_db
+    if peak is not None and peak > CLIPPED_DBTP:
+        found.append({
+            "code": "source-clipped",
+            "message": (
+                f"the recording peaks at {peak:+.2f} dBTP, above full scale: it "
+                f"clipped when it was recorded, and mastering cannot undo that"
+            ),
+        })
+    before, after = report.before.loudness_range, report.after.loudness_range
+    if before is not None and after is not None and before - after > LRA_DROP_LU:
+        found.append({
+            "code": "loudness-range-dropped",
+            "message": (
+                f"the loudness range fell from {before:.2f} LU to {after:.2f} LU, "
+                f"a drop of {before - after:.2f} LU; a higher drift window keeps "
+                f"more of the set's dynamics"
+            ),
+        })
+    return found
+
+
+def _span_payload(span: PartSpan) -> dict:
+    return {
+        "part": str(span.path), "duration_seconds": round(span.duration, 3),
+        "kept_seconds": round(span.kept_seconds, 3), "left_out": span.left_out,
+        "cut_before": round(span.inpoint, 3) if span.inpoint is not None else None,
+        "cut_after": round(span.outpoint, 3) if span.outpoint is not None else None,
+        "silence_kept": [
+            {"start": round(run.start, 3), "seconds": round(run.seconds, 3)}
+            for run in span.inside
+        ],
+    }
+
+
 def as_payload(report: Report) -> dict:
     """The report as plain data; ``parts`` and ``archives`` only for a joined run."""
     payload = {
@@ -835,6 +1356,12 @@ def as_payload(report: Report) -> dict:
         "before": _loudness_payload(report.before), "after": _loudness_payload(report.after),
         "source_bytes": report.source_bytes, "output_bytes": report.output_bytes,
         "size_reduction": round(report.size_reduction, 6),
+        "length": {
+            "kept_seconds": _rounded(report.kept_seconds),
+            "master_seconds": _rounded(report.master_seconds),
+        },
+        "silence": [_span_payload(span) for span in report.spans],
+        "notices": notices(report),
     }
     if report.parts:
         payload["parts"] = [str(p) for p in report.parts]
@@ -842,12 +1369,19 @@ def as_payload(report: Report) -> dict:
     return payload
 
 
+def _rounded(seconds: float | None) -> float | None:
+    return round(seconds, 3) if seconds is not None else None
+
+
 __all__ = [
     "ARCHIVE_DIRNAME", "DEFAULT_SETTINGS", "DRIFT_WINDOW_RANGE", "JOINED_SUFFIX", "LUFS_RANGE",
-    "OUTPUT_SUFFIX", "PAYLOAD_VERSION", "SOURCE_SUFFIXES", "Command", "CommandResult",
-    "Loudness", "MasteringRefused", "Refusal", "Report", "Settings", "SourceProbe",
-    "apply_filter", "archive_source", "as_payload", "concatenate", "digest", "drift_filter",
-    "encoder_args", "flac_block_size", "joined_name", "master", "master_parts", "measure_filter",
+    "OUTPUT_SUFFIX", "PAYLOAD_VERSION", "SILENCE_DB", "SILENCE_SECONDS", "SOURCE_SUFFIXES",
+    "Command", "CommandResult", "Loudness", "MasteringRefused", "PartSpan", "PlannedFile",
+    "Refusal", "Report", "Settings", "Silence", "SourceProbe", "Volume",
+    "apply_filter", "archive_source", "as_payload", "check_room", "concatenate", "digest",
+    "drift_filter", "encoder_args", "estimated_output_bytes", "filesystem_type",
+    "flac_block_size", "joined_name", "master", "master_parts", "measure_filter", "notices",
     "output_exists_detail", "output_path", "parse_loudness", "parse_output_loudness",
-    "planned_output", "probe_source", "subprocess_runner",
+    "parse_silences", "plan_span", "planned_output", "probe_source", "read_volume",
+    "scan_span", "silence_filter", "subprocess_runner",
 ]

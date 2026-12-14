@@ -494,6 +494,19 @@ RESERVATIONS: tuple[Reservation, ...] = (
             "nothing, and not an upstream code because nothing here is remote"
         ),
     ),
+    Reservation(
+        cause="destination-too-small",
+        code=ExitCode.PRECONDITION,
+        steps=(
+            "pass --output-dir naming a folder on a volume with room and no file "
+            "size cap; nothing was archived and nothing was written",
+        ),
+        note=(
+            "the master or an intermediate would pass the destination's file "
+            "size cap (FAT32 at 4 GiB) or its free space, read before any work "
+            "(U1122), so the run is refused before it can fail half an hour in"
+        ),
+    ),
 )
 
 

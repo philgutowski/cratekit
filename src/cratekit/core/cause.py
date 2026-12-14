@@ -1028,6 +1028,8 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "archive-verify-failed": ExitCode.PRECONDITION,
         "encoder-missing": ExitCode.PRECONDITION,
         "encoder-failed": ExitCode.PRECONDITION,
+        # U1122: the destination cannot hold the master or its intermediates.
+        "destination-too-small": ExitCode.PRECONDITION,
         # ── U45's refusals ──
         # The backup shell's whole run verdicts, raised only by
         # ``cratekit.backup.cli.refusal_for``, and not reserved, as shell refusals.
