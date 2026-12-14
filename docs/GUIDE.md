@@ -4106,7 +4106,21 @@ taken, the gate warns that the new tracks will not download. It never touches
 a set's playlist or an INSPIRATION playlist. `master` joins a split recording's parts in the order given (named
 for the first part plus `_set`), levels it to `--lufs` (-14 by default) and
 writes `<name>_mastered.flac` beside it or in `--output-dir`. It never touches
-the source and refuses to replace a master without `--overwrite`.
+the source and refuses to replace a master without `--overwrite`. Before any
+work it scans every part for dead air, quieter than -50 dB for 30 seconds or
+more: a silent run at a part's start or end is cut at the join, a part silent
+throughout (a recorder's unfinished temporary file) is left out, and a silent
+run inside a part is kept and reported with its position; `--keep-silence`
+joins every byte instead. It also refuses, before the archive is taken and
+before the first ffmpeg pass, when the destination cannot hold the result: a
+master estimated over 4 GiB on a FAT32 stick, or less free space than the
+master and the run's intermediates need. Name `--output-dir` on a roomier
+volume then. After the encode it reads the master's length back and refuses a
+master shorter than what was kept, removing it. The report carries both
+lengths, each part's cuts, and two notices worth hearing: a source that
+peaked above 0 dBTP clipped when recorded and mastering cannot undo it, and a
+loudness range that fell by more than 2 LU suggests a longer drift window,
+a setting of the engine that the verb does not take yet.
 
 ### Back up and restore
 
