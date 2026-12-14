@@ -55,6 +55,7 @@ class Stand:
         self.seconds, self.fmt, self.fail, self.skew = seconds, fmt, fail, skew
         #: Exits 0 and writes nothing for an output this names, as a broken encoder can.
         self.silent = silent
+        self.rate = 44100
         self.seen: list[mastering.Command] = []
         self.lengths: dict[str, float] = {}
         self.lock = threading.Lock()
@@ -68,7 +69,7 @@ class Stand:
         argv = list(command.argv)
         if command.label == "probe":
             return mastering.CommandResult(0, stdout=(
-                f"sample_rate=44100\nsample_fmt={self.fmt}\nchannels=2\ncodec_name=flac\n"
+                f"sample_rate={self.rate}\nsample_fmt={self.fmt}\nchannels=2\ncodec_name=flac\n"
                 f"duration={self.seconds}\n"
             ))
         if command.label == "split-length":
@@ -83,7 +84,7 @@ class Stand:
             if self.fail is not None and self.fail(argv):
                 return mastering.CommandResult(1, stderr="Error while opening encoder")
             samples = int(re.search(r"atrim=end_sample=(\d+)", " ".join(argv)).group(1))
-            self.lengths[argv[-1]] = samples / 44100 + self.skew
+            self.lengths[argv[-1]] = samples / self.rate + self.skew
             if self.silent is None or not self.silent(argv):
                 Path(argv[-1]).write_bytes(b"x" * 100)
             return mastering.CommandResult(0)
@@ -611,3 +612,34 @@ def test_a_split_flag_typed_as_zero_on_a_plain_master_is_refused(configured, tmp
     code, envelope = _drive(["master", str(_master(tmp_path)), "--fade", "0"])
     assert envelope["cause"]["reason"] == "split-invalid"
     assert "--fade" in envelope["cause"]["message"]
+
+
+# ── Round two's findings ──
+
+
+def test_a_dj_name_opening_with_a_dot_is_written(tmp_path):
+    report = _split(tmp_path, Stand(), "0:00:00\tAda\n0:01:07\t...And Friends\n", formats=["mp3"])
+    assert report.files[1].title == f"016b - {EVENT} · ...And Friends"
+
+
+def test_a_failed_run_removes_every_parent_folder_it_made(tmp_path):
+    stand = Stand(fail=lambda argv: argv[-1].endswith(".mp3"))
+    with pytest.raises(mastering.MasteringRefused):
+        _split(tmp_path, stand, output_dir=tmp_path / "a" / "b" / "album")
+    assert not (tmp_path / "a").exists()
+
+
+def test_a_hidden_file_in_a_format_folder_is_no_stray(tmp_path):
+    _split(tmp_path, Stand(), formats=["mp3"])
+    folder = tmp_path / "016 - Harbour Lights, Testport" / "MP3 320"
+    (folder / ".DS_Store").write_bytes(b"finder")
+    _split(tmp_path, Stand(), formats=["mp3"], overwrite=True)
+    assert (folder / ".DS_Store").read_bytes() == b"finder"
+
+
+def test_an_mp3_of_a_96k_master_is_sized_at_the_rate_it_is_written(tmp_path):
+    stand = Stand(fmt="s32", seconds=4 * 3600)
+    stand.rate = 96000
+    report = _split(tmp_path, stand, "0:00:00\tAda\n", formats=["flac", "mp3"])
+    flac, mp3 = report.files
+    assert mp3.uncompressed_bytes * 2 == flac.uncompressed_bytes

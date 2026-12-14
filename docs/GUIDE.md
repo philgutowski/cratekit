@@ -4153,7 +4153,9 @@ is cut at the sample, and outside the fades is bit identical to the master.
 `--formats flac,mp3` picks the folders, both by default: `FLAC/` at the
 master's bit depth and rate, compression level 8, the upload SoundCloud
 recommends, and `MP3 320/`, LAME at 320 kbps and its best quality, about a
-third of the size, for a slow connection or for sharing. They land in a folder
+third of the size, for a slow connection or for sharing. LAME takes no rate
+above 48 kHz, so the MP3 of a higher rate master is written at 48 kHz, or at
+44.1 kHz for 88.2 or 176.4 kHz; the FLAC keeps the master's rate. They land in a folder
 named for the album beside the master, or in `--output-dir`.
 
 Each file is named for its title. With `--release 016` the title is
@@ -4169,8 +4171,13 @@ and embeds it in both formats.
 
 Before anything is written it refuses: a start at or past the end of the
 master, starts out of order, a set shorter than twice the fade, a cue file
-with no rows, a name holding a slash, and any output that already exists
-unless `--overwrite` is given. Files encode six at a time into hidden partial
+with no rows, a name holding a slash, an event, release or album opening with
+a dot, any output that already exists unless `--overwrite` is given, and a
+format folder already holding a file this split would not write (an earlier
+split under another release, or a DJ name since corrected), since an upload
+of the folder would carry it into the album; move those files out or name
+another `--output-dir`. A hidden file such as Finder's `.DS_Store` is not
+counted. Files encode six at a time into hidden partial
 names, each one's length is read back against its span (within 0.1 s, an MP3
 one frame more), and only when every file is whole are they all put in place,
 so a failed run keeps nothing and replaces nothing. The master is never

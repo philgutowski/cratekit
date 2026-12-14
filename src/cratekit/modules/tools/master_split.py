@@ -24,7 +24,7 @@ import os
 import re
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
@@ -217,8 +217,12 @@ def parse_cues(text: str, *, source: Path | None = None) -> tuple[Cue, ...]:
     return tuple(cues)
 
 
-def check_name(label: str, value: str) -> str:
-    """A name a title is built from, refused when it cannot be part of a file name."""
+def check_name(label: str, value: str, *, leads: bool = True) -> str:
+    """A name a title is built from, refused when it cannot be part of a file name.
+
+    ``leads`` is a name that can open a title or the folder (the event, release,
+    album), which may not open with a dot; a DJ's name never opens one.
+    """
     text = value.strip()
     if not text:
         raise _invalid(f"the {label} is empty")
@@ -227,7 +231,7 @@ def check_name(label: str, value: str) -> str:
             f"the {label} {text!r} holds a slash or a control character, which a "
             f"file name cannot hold, and each title is its file's name"
         )
-    if text.startswith("."):
+    if leads and text.startswith("."):
         raise _invalid(
             f"the {label} {text!r} opens with a dot, which would hide its files or "
             f"name a folder outside the master's"
@@ -303,7 +307,7 @@ def plan_sets(
                 f"is {(end - start) / rate:.2f} s long, shorter than twice the "
                 f"{fade:g} s fade"
             )
-        dj = check_name("DJ name", cue.dj)
+        dj = check_name("DJ name", cue.dj, leads=False)
         sets.append(SetSpan(
             number=number, total=len(kept), dj=dj, start_sample=start, end_sample=end,
             title=set_title(naming, number, len(kept), dj),
@@ -484,7 +488,9 @@ def split(
                 path=directory,
             )
 
-    made = [d for d in (folder, *(folder / FOLDERS[f] for f in chosen)) if not d.exists()]
+    # Every folder this run creates, parents first, so a failed run removes them all.
+    missing = [d for d in (folder, *folder.parents) if not d.exists()]
+    made = [*reversed(missing), *(folder / FOLDERS[f] for f in chosen if not (folder / FOLDERS[f]).exists())]
     for fmt in chosen:
         config.mkdir_mounted(folder / FOLDERS[fmt])
     partials = [partial_path(final) for _s, _f, final in jobs]
@@ -530,7 +536,11 @@ def split(
         SplitFile(
             number=span.number, title=span.title, dj=span.dj, format=fmt, path=final,
             span_seconds=span.seconds(rate), seconds=seconds, bytes=final.stat().st_size,
-            uncompressed_bytes=mastering.pcm_bytes(span.seconds(rate), probe, width=width),
+            # At the rate the file is written at: an MP3 of a 96k master is 48k.
+            uncompressed_bytes=mastering.pcm_bytes(
+                span.seconds(rate), replace(probe, sample_rate=output_rate(fmt, rate)),
+                width=width,
+            ),
         )
         for (span, fmt, final), seconds in zip(jobs, lengths, strict=True)
     )
