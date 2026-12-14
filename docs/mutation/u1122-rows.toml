@@ -1,0 +1,287 @@
+name = "u1122"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_edge_start"
+description = "plan_span: never treat a run as touching the start, so leading dead air is kept"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''        at_start = run.start <= EDGE_SECONDS
+'''
+new = '''        at_start = False
+'''
+
+[[rows]]
+id = "M2_edge_end"
+description = "plan_span: never treat a run as touching the end, so trailing dead air is kept"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''        at_end = run.end >= duration - EDGE_SECONDS
+'''
+new = '''        at_end = False
+'''
+
+[[rows]]
+id = "M3_left_out"
+description = "plan_span: a run covering the whole part only cuts at its start instead of leaving the part out"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''        if at_start and at_end:
+            return PartSpan(path=path, duration=duration, left_out=True)
+'''
+new = '''        if False:
+            return PartSpan(path=path, duration=duration, left_out=True)
+'''
+
+[[rows]]
+id = "M4_inside_kept"
+description = "plan_span: dead air inside a part is cut as an outpoint, losing the rest of the part"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''        else:
+            inside.append(run)
+'''
+new = '''        else:
+            outpoint = run.start
+'''
+
+[[rows]]
+id = "M5_open_run"
+description = "parse_silences: a run left open at the end is dropped, so trailing dead air is kept"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    if start is not None:
+        runs.append(Silence(start, duration))
+'''
+new = '''    if False:
+        runs.append(Silence(start, duration))
+'''
+
+[[rows]]
+id = "M6_filter_threshold"
+description = "silence_filter: the scan's threshold loosened to -40 dB, cutting quiet music"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''SILENCE_DB = -50.0
+'''
+new = '''SILENCE_DB = -40.0
+'''
+
+[[rows]]
+id = "M7_keep_silence"
+description = "scan_span: keep_silence ignored, so the scan cuts anyway"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    if keep_silence:
+        return whole_span(path, duration)
+'''
+new = '''    if False:
+        return whole_span(path, duration)
+'''
+
+[[rows]]
+id = "M8_all_left_out"
+description = "_all_left_out: no refusal when every part is dead air"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    if spans and all(span.left_out for span in spans):
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "M9_empty_left_out"
+description = "scan_span: an empty part is joined instead of left out"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    if duration <= 0:
+'''
+new = '''    if duration < 0:
+'''
+
+[[rows]]
+id = "M10_single_trim"
+description = "_run: a single recording with edge dead air is encoded whole, not trimmed"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    joined = len(paths) > 1 or spans[0].cut
+'''
+new = '''    joined = len(paths) > 1
+'''
+
+[[rows]]
+id = "M11_listing_inpoint"
+description = "concatenate: the inpoint line is never written"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''            + (f"inpoint {inpoint:.6f}\n" if inpoint is not None else "")
+'''
+new = '''            + ""
+'''
+
+[[rows]]
+id = "M12_listing_outpoint"
+description = "concatenate: the outpoint line is never written"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''            + (f"outpoint {outpoint:.6f}\n" if outpoint is not None else "")
+'''
+new = '''            + ""
+'''
+
+[[rows]]
+id = "M13_left_out_joined"
+description = "_run: a part left out is still joined"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''            kept_parts = [span for span in spans if not span.left_out]
+'''
+new = '''            kept_parts = list(spans)
+'''
+
+[[rows]]
+id = "M14_room_check_skipped"
+description = "_run: the room check is never made"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    check_room(
+        _planned_files('''
+new = '''    (lambda *a: None)(
+        _planned_files('''
+
+[[rows]]
+id = "M15_cap"
+description = "check_room: a file over its file system's cap passes"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''        if cap is not None and item.size_bytes > cap:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "M16_free_sum"
+description = "check_room: free space compared with the largest file, not their sum"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''        total = sum(item.size_bytes for item in items)
+'''
+new = '''        total = max(item.size_bytes for item in items)
+'''
+
+[[rows]]
+id = "M17_last_timestamp"
+description = "_length: the first timestamp a decode prints is read, so a part with no stored length reads zero and is left out"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    hours, minutes, seconds = found[-1]
+'''
+new = '''    hours, minutes, seconds = found[0]
+'''
+
+[[rows]]
+id = "M18_ratio_16"
+description = "estimated_output_bytes: the 16 bit ratio halved, under estimating the master"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''FLAC_RATIO_16 = 0.65
+'''
+new = '''FLAC_RATIO_16 = 0.325
+'''
+
+[[rows]]
+id = "M19_archive_owed"
+description = "_archives_owed: an archive already taken counted again"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''        (archive_dir(p), p.stat().st_size) for p in paths if not (archive_dir(p) / p.name).exists()
+'''
+new = '''        (archive_dir(p), p.stat().st_size) for p in paths
+'''
+
+[[rows]]
+id = "M20_length_short"
+description = "_check_length: a short master passes"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    if seconds is None or seconds < kept - LENGTH_TOLERANCE:
+'''
+new = '''    if seconds is None:
+'''
+
+[[rows]]
+id = "M21_length_unreadable"
+description = "_check_length: an unreadable master length passes"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    if seconds is None or seconds < kept - LENGTH_TOLERANCE:
+'''
+new = '''    if seconds is not None and seconds < kept - LENGTH_TOLERANCE:
+'''
+
+[[rows]]
+id = "M22_short_removed"
+description = "_check_length: the short master is left in place"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''        target.unlink(missing_ok=True)
+        read = '''
+new = '''        read = '''
+
+[[rows]]
+id = "M23_length_read"
+description = "_length: a part with no container length refuses instead of being decoded"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    if probe.duration is not None and probe.duration >= 0:
+        return probe.duration
+'''
+new = '''    if probe.duration is not None and probe.duration >= 0:
+        return probe.duration
+    raise MasteringRefused(Refusal.ENCODER_FAILED, 'no length', path=path)
+'''
+
+[[rows]]
+id = "M24_clip_threshold"
+description = "notices: a source above 0 dBTP is not said to have clipped"
+file = "src/cratekit/modules/tools/mastering.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    if peak is not None and peak > CLIPPED_DBTP:
+'''
+new = '''    if peak is not None and peak > CLIPPED_DBTP + 1.0:
+'''
+
+[[rows]]
+id = "C1_staged_keep_silence"
+description = "handle: keep_silence dropped from the staged payload, so a queued --keep-silence cuts anyway"
+file = "src/cratekit/master/cli.py"
+surface = "user"
+tests = ["tests/test_master_silence.py", "tests/test_master_cli.py", "tests/modules/test_tools.py", "tests/test_job_seam.py"]
+old = '''    if payload.get(KEEP_SILENCE):
+        staged[KEEP_SILENCE] = True
+'''
+new = ''''''

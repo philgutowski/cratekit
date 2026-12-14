@@ -874,8 +874,9 @@ def _length(probe: SourceProbe, path: Path, *, runner: Runner, ffmpeg: str) -> f
     """The part's length: the container's, or else one decode's, or a refusal.
 
     A FLAC written to a pipe carries no total, so its container has no length;
-    decoding it once reads the last timestamp ffmpeg prints. A part with no
-    samples reads zero and is left out rather than refusing the run.
+    decoding it reads the last timestamp ffmpeg prints, a second decode beside
+    the dead air scan's. A part with no samples decodes to no timestamp at
+    all and is refused with the unreadable one.
     """
     if probe.duration is not None and probe.duration >= 0:
         return probe.duration

@@ -158,7 +158,11 @@ def _encoder(
         source = argv[argv.index("-i") + 1] if "-i" in argv else ""
         if command.label == "length-read":
             minutes, seconds = divmod(length(source), 60)
-            stats = f"size=N/A time=00:{int(minutes):02d}:{seconds:05.2f} bitrate=N/A"
+            # ffmpeg prints a zero first and the length last, so the last is read.
+            stats = (
+                "size=N/A time=00:00:00.00 bitrate=N/A\r"
+                f"size=N/A time=00:{int(minutes):02d}:{seconds:05.2f} bitrate=N/A"
+            )
             return mastering.CommandResult(returncode=0, stderr=stats)
         if any("silencedetect" in arg for arg in argv):
             return mastering.CommandResult(
