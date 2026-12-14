@@ -81,6 +81,7 @@ KEBAB_LITERALS = {
         'snapshot-name-invalid',
         'source-missing',
         'source-unsupported',
+        'split-invalid',  # 2026-12-14, U1123.
         'unsupported-platform',
         'upgrade-cratekit',
     ],

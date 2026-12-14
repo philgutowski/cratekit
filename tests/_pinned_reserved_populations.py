@@ -324,7 +324,8 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
 # 2026-11-21, #893: library-root-foreign and library-root-unproven joined them.
 # 2026-11-30, U977: backup-destination-foreign and backup-destination-unreadable joined them.
 # 2026-12-14, U1122: destination-too-small joined the mastering reservations.
-PINNED_RESERVED_CAUSE_COUNT = 34
+# 2026-12-14, U1123: split-invalid joined them.
+PINNED_RESERVED_CAUSE_COUNT = 35
 
 #: What a package's file may define, and the table each one feeds:
 #: ``KEBAB_LITERALS`` (kebab-shaped literals per module), ``NAMED_WITHOUT_OWN``

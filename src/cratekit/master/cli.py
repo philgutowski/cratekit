@@ -5,6 +5,12 @@ shell must not undermine that. No flag switches the archive off, and no output
 path is composed here: the engine's own name builder is the only one, since a
 second copy is how an in-place write arrives later.
 
+``crate master split MASTER --cues FILE --event NAME`` (U1123) is read here as
+a leading word of the recording list, since the registry has no verb that is
+both a leaf and a group and ``master`` takes any number of parts. A split runs
+in the foreground and reports on the ``diagnostic`` surface; its own flags on a
+plain master, and a plain master's on a split, are refused rather than ignored.
+
 There is no confirm gate. The ordinary path writes a new file and refuses
 ``output-exists``, so nothing is lost; ``--overwrite`` can lose the previous
 master, but it is an act the person typed, and a gate would ask twice.
@@ -24,10 +30,11 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from cratekit.cli import output
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import config, jobs
 from cratekit.core.cause import refuse
-from cratekit.modules.tools import mastering
+from cratekit.modules.tools import master_split, mastering
 
 #: Payload keys this build freezes, named once so the handler and the argv
 #: builder cannot drift into a resume that does different work.
@@ -90,7 +97,72 @@ def build(parser, entry) -> None:
         f"{mastering.SILENCE_SECONDS:g} seconds or more) is cut at the join and a "
         "part silent throughout is left out; the parts themselves are never changed",
     )
+    split = parser.add_argument_group(
+        "split", "crate master split MASTER --cues FILE --event NAME: one faded, tagged "
+        "file per set of a mastered night, ready to upload as a SoundCloud album",
+    )
+    split.add_argument(
+        "--cues", default=None, metavar="FILE",
+        help="split only: the cue file, two tab separated columns, start (H:MM:SS) and "
+        "dj, with CUT naming a span to drop",
+    )
+    split.add_argument(
+        "--event", default=None, metavar="NAME",
+        help="split only: the event, in every title and as the album artist",
+    )
+    split.add_argument(
+        "--release", default=None, metavar="N",
+        help="split only: a release number, which letters the sets in play order "
+        "(016a, 016b); without it they are numbered",
+    )
+    split.add_argument(
+        "--album", default=None, metavar="NAME",
+        help="split only: the album tag; '<release> - <event>' by default",
+    )
+    split.add_argument(
+        "--year", type=int, default=None, metavar="YYYY",
+        help="split only: the year tag; this year by default",
+    )
+    split.add_argument(
+        "--fade", type=float, default=None, metavar="SECONDS",
+        help=f"split only: the fade at both ends of every set; "
+        f"{master_split.DEFAULT_FADE:g} by default",
+    )
+    split.add_argument(
+        "--formats", default=None, metavar="LIST",
+        help=f"split only: {','.join(master_split.FORMATS)} by default, comma separated",
+    )
+    split.add_argument(
+        "--artwork", default=None, metavar="IMAGE",
+        help="split only: a JPEG or PNG cover, cropped square and embedded in every file",
+    )
     parser.set_defaults(_handler=master_recording)
+
+
+#: The word that makes ``crate master`` a split (U1123).
+SPLIT_WORD = "split"
+#: Flags only a split takes, by their argparse names and as typed.
+SPLIT_FLAGS = (
+    ("cues", "--cues"), ("event", "--event"), ("release", "--release"), ("album", "--album"),
+    ("year", "--year"), ("fade", "--fade"), ("formats", "--formats"), ("artwork", "--artwork"),
+)
+#: Flags only a plain master takes.
+MASTER_FLAGS = (("job", "--job"), ("lufs", "--lufs"), ("keep_silence", "--keep-silence"))
+
+
+def _given(args, flags) -> list[str]:
+    # ``is not``, so a typed zero (``--fade 0``) still reads as given.
+    return [
+        typed for name, typed in flags
+        if getattr(args, name, None) is not None and getattr(args, name, None) is not False
+    ]
+
+
+def _split_invalid(message: str, **detail: str) -> Exception:
+    return refuse(
+        "split-invalid", message,
+        steps=("nothing was read or written",), origin=_ORIGIN, detail=detail,
+    )
 
 
 def frozen_payload(
@@ -192,6 +264,14 @@ def master_recording(ctx) -> Envelope:
     given = ctx.args.recording
     parts = [given] if isinstance(given, str) else list(given or [])
     parts = [str(p or "") for p in parts] or [""]
+    if parts[0] == SPLIT_WORD:
+        return split_night(ctx, parts[1:])
+    stray = _given(ctx.args, SPLIT_FLAGS)
+    if stray:
+        raise _split_invalid(
+            f"{', '.join(stray)} belong to crate master split; a plain master takes none",
+            flags=" ".join(stray),
+        )
     if not all(parts):
         # ``source-missing``: its reserved remedy fits an empty positional too.
         raise refuse(
@@ -231,6 +311,62 @@ def master_recording(ctx) -> Envelope:
         # A warning rather than a data key, because ``job_state/1`` refuses extras.
         notices = (join_order_warning(frozen_parts(payload)),) if PARTS in payload else ()
         return ctx.envelope(data=jobs.reported(store, job), warnings=notices)
+
+
+def split_night(ctx, masters: Sequence[str]) -> Envelope:
+    """``crate master split``: cut a mastered night into one file per set, in the foreground."""
+    args = ctx.args
+    stray = _given(args, MASTER_FLAGS)
+    if stray:
+        raise _split_invalid(
+            f"{', '.join(stray)} belong to a plain crate master; a split takes none",
+            flags=" ".join(stray),
+        )
+    if len(masters) != 1 or not masters[0]:
+        raise refuse(
+            "source-missing", "master split needs exactly one mastered night",
+            steps=("name the mastered file after the word split",), origin=_ORIGIN,
+        )
+    missing = [typed for name, typed in (("cues", "--cues"), ("event", "--event"))
+               if not getattr(args, name, None)]
+    if missing:
+        raise _split_invalid(
+            f"master split needs {' and '.join(missing)}", flags=" ".join(missing)
+        )
+    cue_path = Path(args.cues)
+    try:
+        cue_text = cue_path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise refuse(
+            "source-missing", f"the cue file {cue_path} cannot be read: {exc}",
+            steps=("pass --cues naming a readable tab separated text file",), origin=_ORIGIN,
+            detail={"path": str(cue_path)},
+        ) from exc
+    formats = args.formats.split(",") if args.formats is not None else master_split.FORMATS
+    try:
+        report = master_split.split(
+            Path(masters[0]), cue_text,
+            naming=master_split.Naming(
+                event=args.event, release=args.release, album=args.album, year=args.year,
+            ),
+            fade=args.fade if args.fade is not None else master_split.DEFAULT_FADE,
+            formats=formats,
+            output_dir=Path(args.output_dir) if args.output_dir else None,
+            artwork=Path(args.artwork) if args.artwork else None,
+            overwrite=bool(args.overwrite),
+            # Read at call time so a test can stand in for the encoder.
+            runner=mastering.subprocess_runner, cue_source=cue_path,
+        )
+    except mastering.MasteringRefused as exc:
+        raise refuse(
+            str(exc.refusal), exc.detail, origin=_ORIGIN,
+            detail={"path": str(exc.path) if exc.path is not None else None},
+        ) from exc
+    return ctx.envelope(
+        data={"checks": master_split.checks(report), "summary": master_split.summary(report)},
+        schema=output.current_schema("diagnostic"),
+        warnings=master_split.soundcloud_warnings(report),
+    )
 
 
 def _seconds(value: Any) -> str:
@@ -403,6 +539,6 @@ def _keep_report(cfg, job, item, report: dict[str, Any]) -> None:
 __all__ = [
     "KEEP_SILENCE", "MASTER_STAGING_DIRNAME", "build", "frozen_parts", "frozen_payload", "handle",
     "join_order_warning", "master_argv", "master_recording", "report_warnings", "run_master",
-    "settings_for",
+    "settings_for", "split_night",
     "staging_dir",
 ]

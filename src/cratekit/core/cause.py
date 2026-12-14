@@ -1030,6 +1030,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "encoder-failed": ExitCode.PRECONDITION,
         # U1122: the destination cannot hold the master or its intermediates.
         "destination-too-small": ExitCode.PRECONDITION,
+        # U1123: ``master split``'s cue sheet, names, fade or formats cannot
+        # make the files, refused before anything is written.
+        "split-invalid": ExitCode.PRECONDITION,
         # ── U45's refusals ──
         # The backup shell's whole run verdicts, raised only by
         # ``cratekit.backup.cli.refusal_for``, and not reserved, as shell refusals.
