@@ -961,7 +961,7 @@ would be pointed as below when it is.
 | dj-maintenance | `route inbox`, `adopt`, `inbox rotate`, `organize`, `tag retag`, `repair paths`, `report`, `audit`; `route-the-library`, `library-reports` |
 | dj-vocal | `crate analyze vocals`, calibrate, restamp; `analyze-audio`. #178 line 7 unproven |
 | dj-backup | `crate backup run`, `restore`; `restore-and-converge`. No shipped skill triggers on "back up" |
-| dj-master-set | `crate master`. No shipped skill |
+| dj-master-set | `crate master`, `crate master split`; `record-a-set` |
 | dj-set-builder | `crate setbuild`. No shipped skill |
 | dj-core | the shipped skills' own descriptions route |
 

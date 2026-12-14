@@ -4127,6 +4127,69 @@ undo it, and a loudness range that fell by more than 2 LU suggests a longer
 drift window, a setting of the engine that the verb does not take yet. Its
 data carries the same under `progress.master`.
 
+#### Split a mastered night into sets
+
+```bash
+crate master split /path/to/night_mastered.flac --cues /path/to/cues.tsv --event "Event, Town" --release 016 --artwork /path/to/cover.jpg
+```
+
+`master split` turns one mastered night and a cue sheet into one file per set,
+ready to upload to SoundCloud as an album. The cue sheet is two tab separated
+columns, `start` (`H:MM:SS`, fractional seconds allowed, such as `3:45:30.5`)
+and `dj`; a first row reading `start` and `dj` is a header, and a blank line
+or one opening with `#` is skipped. `CUT` as the name drops that span. Each
+set runs to the next row's start and the last to the end of the master.
+
+```
+start	dj
+0:00:00	First DJ
+1:10:00	Second DJ
+5:00:00	CUT
+5:20:00	First DJ
+```
+
+Every set fades in and out over `--fade` seconds (1 by default) at both ends,
+is cut at the sample, and outside the fades is bit identical to the master.
+`--formats flac,mp3` picks the folders, both by default: `FLAC/` at the
+master's bit depth and rate, compression level 8, the upload SoundCloud
+recommends, and `MP3 320/`, LAME at 320 kbps and its best quality, about a
+third of the size, for a slow connection or for sharing. They land in a folder
+named for the album beside the master, or in `--output-dir`.
+
+Each file is named for its title. With `--release 016` the title is
+`016a - <event> · <dj>`, one letter per set in play order (at most 26);
+without it, `<event> · Set <n> · <dj>`, the number padded once there are ten
+or more. Either way the names sort in play order, and SoundCloud's uploader
+takes each track's title from its file name. Each file is tagged with its
+title, the DJ as artist, the album (`--album`, by default
+`<release> - <event>`, or the event alone), the event as album artist, the track as
+`n/total`, the year (`--year`, this year by default) and a comment naming the
+event and the set; `--artwork` takes a JPEG or PNG, crops its centre square
+and embeds it in both formats.
+
+Before anything is written it refuses: a start at or past the end of the
+master, starts out of order, a set shorter than twice the fade, a cue file
+with no rows, a name holding a slash, and any output that already exists
+unless `--overwrite` is given. Files encode six at a time into hidden partial
+names, each one's length is read back against its span (within 0.1 s, an MP3
+one frame more), and only when every file is whole are they all put in place,
+so a failed run keeps nothing and replaces nothing. The master is never
+written.
+
+The report lists each file with its length and size, each format's full
+upload size, and the total length against SoundCloud's upload allowance (2
+hours on a free account, 3 hours on Artist, unlimited on Artist Pro, per its
+help centre in December 2026). A file over 4 GB uncompressed or 24 hours,
+which SoundCloud refuses, is a warning to act on, never a refusal. It ends
+with the upload steps, since uploading stays your act: drag every file of the
+`FLAC` folder onto the upload page at once (an album by default), drag the
+cover onto the artwork box, set the album link and a release date (SoundCloud
+will not save an album edit without one), confirm the plan covers the total
+length, and allow about an hour for a 4 GB night at about 1 MB/s. The browser
+extension cannot place these files (a 10 MB limit and a framed form), so a
+session fills only the text fields. The `record-a-set` skill walks through
+`master` and then `master split`.
+
 ### Back up and restore
 
 ```bash
