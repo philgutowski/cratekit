@@ -1777,3 +1777,97 @@ to run without it, so reachability is unmeasured.
 **Closes when:** the report reads the shipped `Archive` as kept even with no
 `[intake_old]`, or the taxonomy refuses removing the section while its folder
 holds playlists. Ledger only.
+
+---
+
+## R-2704. crate master refuses a split set holding a part with no samples, as an encoder failure
+
+**Found:** at the round two review of #1536, U1122, 2026-12-14.
+
+**The mechanism.** A WAV, AIFF or FLAC holding no samples probes with no
+length, and the decode `_length` falls back to ends at `time=N/A` ("Output
+file is empty"), so the run refuses `encoder-failed`, "reported no usable
+length, and decoding it gave none", before anything is written. The left out
+branch for a part of zero length in `scan_span` is reached only by a stand-in.
+
+**Measured cost.** Driven by the reviewer on five files ffmpeg wrote with
+`-frames:a 0`, through the verb: the whole set is refused until the empty
+part is taken off the command line, and the reason names the encoder. Whether
+a DJ recorder leaves a header only file is not measured; an unfinished
+recording with samples probes fine and is left out when silent.
+
+**Closes when:** an empty part is told apart from an unreadable one (packet
+count and size), left out and named with its own warning, an unreadable one
+still refused. Ledger only.
+
+---
+
+## R-2705. crate master reads a file system the mount table does not name as having no file size cap
+
+**Found:** at the build of #1536, U1122, 2026-12-14.
+
+**The mechanism.** `mastering.filesystem_type` reads `/proc/self/mountinfo`
+on Linux and the `mount` listing on macOS. When neither can be read, or the
+path's mount is not listed, it returns an empty type, which
+`FILE_SIZE_CAPS` treats as uncapped, so the 4 GiB check is skipped and only
+the free space check runs.
+
+**Measured cost.** Not driven: every reader driven (ext4, tmpfs, an msdos
+volume named with a space and brackets in the macOS listing) named its type.
+A FAT32 destination whose type could not be read would fail at the encode, as
+before this unit.
+
+**Closes when:** the type is also read from `statfs` itself (`f_fstypename`
+on macOS), or an unreadable type is said in the report. Ledger only.
+
+---
+
+## R-2706. crate job show reports a finished master with counts only, not its cuts, lengths or notices
+
+**Found:** at the round two review of #1536, U1122, 2026-12-14.
+
+**The mechanism.** The master report is kept per item under the queue root
+and read back only by `crate master ... --job ID`. A job driven by `crate job
+resume ID` and read with `crate job show ID` (`cli/jobs.py`) shows its state
+and counts, the pattern every verb keeping per item reports shares.
+
+**Measured cost.** Driven by the reviewer: `job show` said succeeded with no
+cuts, parts left out or lengths. Rerunning `crate master ... --job ID` on the
+finished job shows them.
+
+**Closes when:** `job show` reads a verb's kept reports. Ledger only.
+
+---
+
+## R-2707. crate master's loudness range notice suggests a longer drift window, which the verb does not take
+
+**Found:** at the build of #1536, U1122, 2026-12-14.
+
+**The mechanism.** `mastering.notices` prints `loudness-range-dropped` when
+the range falls by more than 2 LU, suggesting a longer drift window, as the
+card asks. The window is `Settings.drift_window`, which `crate master` does
+not expose; the card puts the drift settings out of scope. `docs/GUIDE.md`
+says so.
+
+**Measured cost.** A person told to raise the window cannot from the verb.
+
+**Closes when:** the verb takes a drift window, or the notice names what the
+person can do instead. Ledger only.
+
+---
+
+## R-2708. crate master's room check does not credit the master an overwrite replaces
+
+**Found:** at the build of #1536, U1122, 2026-12-14.
+
+**The mechanism.** `mastering.check_room` counts the master's estimated size
+against the destination's free space, but under `--overwrite` the existing
+master at the same path is replaced, so its bytes come back. A destination
+with room for one master but not two refuses `destination-too-small` on a
+rerun with `--overwrite`.
+
+**Measured cost.** Not driven. The refusal is the conservative error, before
+any work, and names `--output-dir`; moving the old master aside works too.
+
+**Closes when:** the check subtracts the size of a file it will replace.
+Ledger only.
