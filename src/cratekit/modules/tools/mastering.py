@@ -736,9 +736,6 @@ def check_room(planned: Sequence[PlannedFile], volumes: VolumeReader) -> None:
 
 #: How much shorter than its kept spans a master may be, seconds.
 LENGTH_TOLERANCE = 0.1
-#: How much longer a cut may leave it: a stream copy cuts at the demuxer's
-#: packet, so a little of the dead air past an outpoint can stay.
-CUT_SLACK_SECONDS = 0.25
 #: Above this the source clipped, dBTP.
 CLIPPED_DBTP = 0.0
 #: A loudness range drop beyond this is worth hearing, LU.
@@ -870,24 +867,46 @@ def probe_source(source: Path, *, runner: Runner, ffprobe: str) -> SourceProbe:
     )
 
 
-def _length(probe: SourceProbe, path: Path) -> float:
-    """The probed length, or a refusal: without it nothing can be cut or checked."""
-    if probe.duration is None or probe.duration <= 0:
+_DECODED_TIME = re.compile(r"time=(\d+):(\d{2}):(\d{2}(?:\.\d+)?)")
+
+
+def _length(probe: SourceProbe, path: Path, *, runner: Runner, ffmpeg: str) -> float:
+    """The part's length: the container's, or else one decode's, or a refusal.
+
+    A FLAC written to a pipe carries no total, so its container has no length;
+    decoding it once reads the last timestamp ffmpeg prints. A part with no
+    samples reads zero and is left out rather than refusing the run.
+    """
+    if probe.duration is not None and probe.duration >= 0:
+        return probe.duration
+    result = _run_or_refuse(
+        runner,
+        Command(
+            label="length-read",
+            argv=(ffmpeg, "-hide_banner", "-i", str(path), "-f", "null", "-"),
+        ),
+    )
+    found = _DECODED_TIME.findall(result.stderr or "")
+    if not found:
         raise MasteringRefused(
             Refusal.ENCODER_FAILED,
-            f"{path.name} reported no usable length, so its dead air cannot be "
-            f"found and the master's length cannot be checked against it; nothing "
-            f"was archived and nothing was written.",
+            f"{path.name} reported no usable length, and decoding it gave none, so "
+            f"its dead air cannot be found and the master's length cannot be "
+            f"checked against it; nothing was archived and nothing was written.",
             path=path,
         )
-    return probe.duration
+    hours, minutes, seconds = found[-1]
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
 
 
 def scan_span(
     path: Path, probe: SourceProbe, *, runner: Runner, ffmpeg: str, keep_silence: bool
 ) -> PartSpan:
     """One part's kept span, from one silencedetect pass over it (U1122)."""
-    duration = _length(probe, path)
+    duration = _length(probe, path, runner=runner, ffmpeg=ffmpeg)
+    if duration <= 0:
+        # Nothing to join: an empty part is left out whatever was asked.
+        return PartSpan(path=path, duration=0.0, left_out=True)
     if keep_silence:
         return whole_span(path, duration)
     result = _run_or_refuse(
@@ -907,8 +926,9 @@ def _all_left_out(spans: Sequence[PartSpan]) -> None:
     if spans and all(span.left_out for span in spans):
         raise MasteringRefused(
             Refusal.SOURCE_UNSUPPORTED,
-            f"every part is dead air throughout (quieter than {SILENCE_DB:g} dB), so "
-            f"there is nothing to master; nothing was archived and nothing was written.",
+            f"every part is dead air throughout (quieter than {SILENCE_DB:g} dB) or "
+            f"empty, so there is nothing to master; nothing was archived and nothing "
+            f"was written.",
             path=spans[0].path,
         )
 
@@ -923,7 +943,8 @@ def _planned_files(
     if joined:
         # A stream copy keeps the parts' own bytes a second, so it is their size pro rata.
         copied = sum(
-            int(span.path.stat().st_size * span.kept_seconds / span.duration) for span in spans
+            int(span.path.stat().st_size * span.kept_seconds / span.duration)
+            for span in spans if span.duration > 0
         )
         planned.append(PlannedFile("joined recording", scratch, copied))
     planned.append(PlannedFile("drift intermediate", scratch, pcm_bytes(kept, probe, width=3)))
@@ -1008,9 +1029,7 @@ def _run(
                              runner=runner, scratch=join_dir)
         finally:
             shutil.rmtree(join_dir, ignore_errors=True)
-    master_seconds = _check_length(
-        target, kept, cuts=sum(1 for s in spans if s.cut), runner=runner, ffprobe=ffprobe
-    )
+    master_seconds = _check_length(target, kept, runner=runner, ffprobe=ffprobe)
     return replace(
         report, source=paths[0], archived_to=archives[0] if archives else None,
         parts=tuple(paths) if len(paths) > 1 else (),
@@ -1088,14 +1107,15 @@ def _encode(
     )
 
 
-def _check_length(target: Path, kept: float, *, cuts: int, runner: Runner, ffprobe: str) -> float:
-    """The master's length, read back; a refusal when it is not what was kept.
+def _check_length(target: Path, kept: float, *, runner: Runner, ffprobe: str) -> float:
+    """The master's length, read back; a refusal when it is shorter than what was kept.
 
-    Shorter by more than ``LENGTH_TOLERANCE`` is the truncation this guards
-    against (a wrapped WAV header masters part of a set and reports the whole);
-    longer is allowed ``CUT_SLACK_SECONDS`` a cut, since a stream copy cuts at a
-    packet. The short master is this run's own file and is removed, so it is
-    never kept as the set.
+    Shorter by more than ``LENGTH_TOLERANCE``, or unreadable, is the truncation
+    this guards against (a wrapped WAV header masters part of a set and
+    reports the whole). The short master is this run's own file and is
+    removed, so it is never kept as the set. Longer is reported and kept: a
+    stream copy cuts at a packet, so a little dead air past a cut can stay,
+    about a tenth of a second for a FLAC part.
     """
     result = _run_or_refuse(
         runner,
@@ -1109,14 +1129,13 @@ def _check_length(target: Path, kept: float, *, cuts: int, runner: Runner, ffpro
     )
     values = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
     seconds = _as_float(values.get("duration"))
-    low, high = kept - LENGTH_TOLERANCE, kept + LENGTH_TOLERANCE + CUT_SLACK_SECONDS * cuts
-    if seconds is None or not low <= seconds <= high:
+    if seconds is None or seconds < kept - LENGTH_TOLERANCE:
         target.unlink(missing_ok=True)
         read = "no length" if seconds is None else f"{seconds:.2f} s"
         raise MasteringRefused(
             Refusal.ENCODER_FAILED,
             f"the master read back {read} against {kept:.2f} s of recording kept, so "
-            f"it is not the whole set and was removed. The parts are unchanged and "
+            f"it is shorter than the set and was removed. The parts are unchanged and "
             f"archived; nothing else was lost.",
             path=target,
         )

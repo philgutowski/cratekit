@@ -13,10 +13,13 @@ from pathlib import Path
 
 import pytest
 
+from cratekit.core.exit_codes import ExitCode
 from cratekit.master import cli as master_cli
 from cratekit.modules.tools import mastering
 from tests._containers import require_ffmpeg
-from tests.test_master_cli import PART_SECONDS, _encoder, _entry
+from tests.test_master_cli import PART_SECONDS, _drive, _encoder, _entry, _queued
+from tests.test_master_cli import configured as configured  # noqa: PLC0414
+from tests.test_master_cli import library as library  # noqa: PLC0414
 
 FAT = "msdos"
 ROOMY = 1 << 50
@@ -197,12 +200,24 @@ def test_every_part_silent_refuses_before_anything_is_written(tmp_path):
     assert set(runner.labels) == {"probe", "silence-scan"}
 
 
-def test_a_part_with_no_length_refuses_before_anything_is_written(tmp_path):
+def test_a_part_whose_container_gives_no_length_is_measured_by_decoding_it(tmp_path):
+    """A FLAC written to a pipe probes with no length; base mastered it, so this must."""
+    first, second = _parts(tmp_path, "REC001.flac", "REC002.flac")
+    for keep in (False, True):
+        runner = _Seen(unmeasured={"REC002.flac"}, lengths={"REC002.flac": 75.5})
+        report = _run([first, second], runner, keep_silence=keep, overwrite=True)
+        assert runner.labels.count("length-read") == 1
+        assert report.kept_seconds == pytest.approx(PART_SECONDS + 75.5)
+
+
+def test_a_part_with_no_length_even_decoded_refuses_before_anything_is_written(tmp_path):
     (source,) = _parts(tmp_path, "REC001.wav")
 
     def runner(command):
         if command.label == "probe":
             return mastering.CommandResult(0, stdout="sample_rate=44100\nsample_fmt=s16\n")
+        if command.label == "length-read":
+            return mastering.CommandResult(0, stderr="no timestamps at all")
         raise AssertionError(command.label)
 
     with pytest.raises(mastering.MasteringRefused) as excinfo:
@@ -210,6 +225,24 @@ def test_a_part_with_no_length_refuses_before_anything_is_written(tmp_path):
     assert excinfo.value.refusal is mastering.Refusal.ENCODER_FAILED
     assert "no usable length" in excinfo.value.detail
     assert not (tmp_path / mastering.ARCHIVE_DIRNAME).exists()
+
+
+def test_an_empty_part_is_left_out_rather_than_refusing_the_run(tmp_path):
+    first, empty = _parts(tmp_path, "REC001.wav", "RECTMP.wav")
+    runner = _Seen(lengths={"RECTMP.wav": 0.0})
+    for keep in (False, True):
+        report = _run([first, empty], runner, keep_silence=keep, overwrite=True)
+        assert "RECTMP" not in runner.listings[-1]
+        assert report.kept_seconds == PART_SECONDS
+
+
+def test_the_scan_asks_for_fifty_decibels_for_thirty_seconds():
+    assert mastering.silence_filter() == "silencedetect=noise=-50dB:d=30"
+
+
+def test_a_run_reported_past_the_end_is_clamped_to_it():
+    (run,) = mastering.parse_silences(_silent((50.0, 60.4)), 60.0)
+    assert run.end == 60.0
 
 
 # ── The destination's room ──
@@ -284,6 +317,27 @@ def test_the_free_space_check_sums_what_one_volume_holds_at_once(tmp_path):
     assert report.output.parent == out
 
 
+def test_room_for_each_file_alone_is_not_room_for_all_of_them(tmp_path):
+    """Every planned file is counted, at its own width, and summed on its volume."""
+    probe = mastering.SourceProbe(sample_rate=44100, sample_fmt="s16", size_bytes=0, channels=2)
+    work, out = tmp_path / "work", tmp_path / "out"
+    parts = _parts(tmp_path, "REC001.wav", "REC002.wav")
+    spans = [mastering.PartSpan(path=p, duration=10.0) for p in parts]
+    planned = mastering._planned_files(
+        spans, probe, target=out / "m.flac", scratch=work, joined=True, archives=[]
+    )
+    sizes = {item.what: item.size_bytes for item in planned}
+    assert sizes == {
+        "joined recording": sum(p.stat().st_size for p in parts),
+        "drift intermediate": 20 * 44100 * 2 * 3,
+        "master": mastering.estimated_output_bytes(20.0, probe),
+    }
+    biggest = max(sizes.values())
+    volume = mastering.Volume(device=1, free_bytes=biggest + 1, filesystem="apfs")
+    with pytest.raises(mastering.MasteringRefused):
+        mastering.check_room(planned, lambda path: volume)
+
+
 def test_an_archive_already_taken_is_not_counted_again(tmp_path):
     (source,) = _parts(tmp_path, "REC001.wav")
     planned = []
@@ -305,6 +359,7 @@ def test_a_fat_mount_is_read_from_the_deepest_mount_point_holding_the_path():
     assert mastering._deepest(mounts, Path("/x/part/PIONEER/REC001.wav")) == "vfat"
     assert mastering._deepest(mounts, Path("/x/part two/x")) == "exfat"
     assert mastering._deepest(mounts, Path("/x/parts")) == "ext4"
+    assert mastering._unescape_mount("/x/part\\040two") == "/x/part two"
     assert mastering.Volume(1, 0, "msdos").file_size_cap == (4 << 30) - 1
     assert mastering.Volume(1, 0, "exfat").file_size_cap is None
 
@@ -332,19 +387,34 @@ def test_a_master_shorter_than_its_kept_spans_refuses_with_both_lengths(tmp_path
 
 
 @pytest.mark.parametrize(
-    ("master_seconds", "cut", "refused"),
-    [(PART_SECONDS - 0.09, False, False), (PART_SECONDS + 0.11, False, True),
-     (PART_SECONDS - 0.11, False, True), (40.3, True, False), (40.4, True, True)],
+    ("master_seconds", "refused"),
+    [(PART_SECONDS - 0.09, False), (PART_SECONDS - 0.11, True), (PART_SECONDS + 0.5, False)],
 )
-def test_the_length_tolerance(tmp_path, master_seconds, cut, refused):
+def test_only_a_master_shorter_than_its_kept_spans_refuses(tmp_path, master_seconds, refused):
+    """Longer is a stream copy keeping a packet past a cut: reported, never removed."""
     (source,) = _parts(tmp_path, "REC001.wav")
-    silences = {"REC001.wav": _silent((40.0, 60.0))} if cut else {}
-    runner = _Seen(master_seconds=master_seconds, silences=silences)
+    runner = _Seen(master_seconds=master_seconds)
     if refused:
         with pytest.raises(mastering.MasteringRefused):
             _run([source], runner)
+        assert not (tmp_path / "REC001_mastered.flac").exists()
     else:
         assert _run([source], runner).master_seconds == master_seconds
+        assert (tmp_path / "REC001_mastered.flac").exists()
+
+
+def test_a_master_whose_length_cannot_be_read_refuses(tmp_path):
+    (source,) = _parts(tmp_path, "REC001.wav")
+    inner = _Seen()
+
+    def runner(command):
+        if command.label == "length-check":
+            return mastering.CommandResult(0, stdout="duration=N/A\n")
+        return inner(command)
+
+    with pytest.raises(mastering.MasteringRefused) as excinfo:
+        _run([source], runner)
+    assert "read back no length" in excinfo.value.detail
 
 
 # ── What a person should hear ──
@@ -370,10 +440,17 @@ def test_a_clipped_source_and_a_loudness_range_drop_each_print_their_line(tmp_pa
     assert mastering.as_payload(report)["notices"] == mastering.notices(report)
 
 
-def test_full_scale_and_a_two_lu_drop_print_nothing(tmp_path):
+@pytest.mark.parametrize("peak", ["0.0", "-0.5"])
+def test_full_scale_and_a_two_lu_drop_print_nothing(tmp_path, peak):
     (source,) = _parts(tmp_path, "REC001.wav")
-    report = _run([source], _Seen(loudnorm=_loudnorm("0.0", "9.0", "7.0")))
+    report = _run([source], _Seen(loudnorm=_loudnorm(peak, "9.0", "7.0")))
     assert mastering.notices(report) == []
+
+
+def test_a_peak_just_over_full_scale_is_clipped(tmp_path):
+    (source,) = _parts(tmp_path, "REC001.wav")
+    report = _run([source], _Seen(loudnorm=_loudnorm("0.1", "9.0", "9.0")))
+    assert [notice["code"] for notice in mastering.notices(report)] == ["source-clipped"]
 
 
 # ── The shell ──
@@ -411,6 +488,51 @@ def test_the_room_refusal_reaches_the_shell_as_its_own_cause(tmp_path, monkeypat
     with pytest.raises(CratekitError) as excinfo:
         master_cli.run_master(master_cli.frozen_payload(str(source), None, False), runner=_Seen())
     assert excinfo.value.cause.reason == "destination-too-small"
+
+
+def _queued_parts(configured, monkeypatch, runner, *flags: str) -> tuple[list[Path], dict]:
+    """Two parts queued and driven through the verb, and the finishing drive's envelope."""
+    root = configured.library.root
+    parts = _parts(root, "REC001.wav", "REC002.wav", "RECTMP.wav")
+    monkeypatch.setattr(mastering, "subprocess_runner", runner)
+    names = [str(p) for p in parts]
+    job_id = _queued(parts[0], *names[1:], *flags)
+    code, envelope = _drive(["master", *names, *flags, "--job", job_id])
+    assert code == int(ExitCode.OK), envelope
+    return parts, envelope
+
+
+def test_the_finished_job_says_what_was_cut_left_out_and_kept(configured, monkeypatch):
+    runner = _Seen(
+        silences={
+            "REC001.wav": _silent((5.0, 40.0)),
+            "REC002.wav": _silent((45.0, 60.0)),
+            "RECTMP.wav": _silent((0.0, PART_SECONDS)),
+        },
+        loudnorm=_loudnorm("1.5", "9.0", "6.0"),
+    )
+    parts, envelope = _queued_parts(configured, monkeypatch, runner)
+
+    told = {warning["code"]: warning["message"] for warning in envelope["warnings"]}
+    assert "RECTMP.wav is dead air throughout" in told["part-left-out"]
+    assert told["dead-air-cut"] == "REC002.wav: cut the dead air after 45.00 s"
+    assert "REC001.wav holds 35.00 s of dead air from 5.00 s" in told["dead-air-kept"]
+    assert told["master-length"] == (
+        "the master is 105.00 s long, against 105.00 s of recording kept"
+    )
+    assert "source-clipped" in told and "loudness-range-dropped" in told
+    (summary,) = envelope["data"]["progress"]["master"]
+    assert summary["output"] == str(parts[0].parent / "REC001_set_mastered.flac")
+    assert summary["length"] == {"kept_seconds": 105.0, "master_seconds": 105.0}
+
+
+def test_keep_silence_reaches_the_engine_through_the_queue(configured, monkeypatch):
+    runner = _Seen(silences={"REC002.wav": _silent((45.0, 60.0))})
+    _, envelope = _queued_parts(configured, monkeypatch, runner, "--keep-silence")
+    assert "silence-scan" not in runner.labels
+    (summary,) = envelope["data"]["progress"]["master"]
+    assert summary["length"]["kept_seconds"] == 3 * PART_SECONDS
+    assert summary["silence"] == []
 
 
 # ── A real recording ──

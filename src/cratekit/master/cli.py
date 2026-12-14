@@ -18,6 +18,7 @@ Layer: modules.
 
 from __future__ import annotations
 
+import os
 import shutil
 from collections.abc import Sequence
 from pathlib import Path
@@ -45,6 +46,11 @@ KEEP_SILENCE = "keep_silence"
 
 #: The origin of every refusal this shell raises.
 _ORIGIN = ("master", "cli")
+
+#: Where each item's engine report is kept under the queue root, so the drive
+#: that finishes a job can say what was cut and what to hear (U1122): the
+#: handler's own product is the master, and the report would otherwise be lost.
+_REPORTS = jobs.Artifacts(final="master-reports", staging="master-reports-staging")
 
 
 def build(parser, entry) -> None:
@@ -201,7 +207,12 @@ def master_recording(ctx) -> Envelope:
             # Reconcile first: a resume arrives after something stopped.
             job = jobs.reconcile(store, ctx.args.job)
             job, warnings = jobs.resumed(ctx, store, job)
-            return ctx.envelope(data=jobs.reported(store, job), warnings=warnings)
+            reports = _REPORTS.committed(cfg, job.job_id)
+            told = tuple(notice for report in reports for notice in report_warnings(report))
+            extra = {"master": [_summary(report) for report in reports]} if reports else None
+            return ctx.envelope(
+                data=jobs.reported(store, job, extra), warnings=(*warnings, *told)
+            )
         # The recording is not statted here: queueing needs neither the file nor
         # ffmpeg, and a mistyped path surfaces as the engine's ``source-missing``.
         payload = frozen_payload(
@@ -220,6 +231,65 @@ def master_recording(ctx) -> Envelope:
         # A warning rather than a data key, because ``job_state/1`` refuses extras.
         notices = (join_order_warning(frozen_parts(payload)),) if PARTS in payload else ()
         return ctx.envelope(data=jobs.reported(store, job), warnings=notices)
+
+
+def _seconds(value: Any) -> str:
+    return f"{float(value):.2f} s" if value is not None else "unknown"
+
+
+def report_warnings(report: dict[str, Any]) -> list[dict[str, str]]:
+    """What a finished master's report says a person should hear, as warnings.
+
+    The engine's notices, every part left out or cut at an edge, every run of
+    dead air kept inside a part, and the length kept against the length read
+    back. A warning rather than a data key, as the join order is.
+    """
+    told = [dict(notice) for notice in report.get("notices") or ()]
+    for span in report.get("silence") or ():
+        part = Path(str(span.get("part"))).name
+        if span.get("left_out"):
+            told.append({
+                "code": "part-left-out",
+                "message": f"{part} is dead air throughout and was left out of the master",
+            })
+            continue
+        cuts = [
+            f"{_seconds(span.get('cut_before'))} of dead air from its start"
+            if span.get("cut_before") is not None else "",
+            f"the dead air after {_seconds(span.get('cut_after'))}"
+            if span.get("cut_after") is not None else "",
+        ]
+        if any(cuts):
+            told.append({
+                "code": "dead-air-cut",
+                "message": f"{part}: cut {' and '.join(c for c in cuts if c)}",
+            })
+        for run in span.get("silence_kept") or ():
+            told.append({
+                "code": "dead-air-kept",
+                "message": (
+                    f"{part} holds {_seconds(run.get('seconds'))} of dead air from "
+                    f"{_seconds(run.get('start'))}, inside the part, kept"
+                ),
+            })
+    length = report.get("length") or {}
+    if length.get("kept_seconds") is not None:
+        told.append({
+            "code": "master-length",
+            "message": (
+                f"the master is {_seconds(length.get('master_seconds'))} long, against "
+                f"{_seconds(length.get('kept_seconds'))} of recording kept"
+            ),
+        })
+    return told
+
+
+def _summary(report: dict[str, Any]) -> dict[str, Any]:
+    """The part of a report the finished job's data carries."""
+    return {
+        key: report.get(key)
+        for key in ("output", "length", "silence", "notices", "before", "after")
+    }
 
 
 def run_master(payload: dict[str, Any], *, runner=mastering.subprocess_runner) -> dict:
@@ -278,9 +348,8 @@ def handle(job, item, cfg) -> jobs.Produced:
     the encode is staged and the engine's ``output-exists`` would only see the
     staging directory. Only when the source exists, so a missing recording gets
     the engine's own ``source-missing``. ``cfg`` is the frozen configuration
-    (KTD9), unused today.
+    (KTD9), read for the queue root the report is kept under.
     """
-    del cfg
     payload = dict(job.payload or {})
     # The ITEM names the recording, so each item of a multi-item job masters its
     # own file. A split recording is enqueued as one item, so its parts come
@@ -316,13 +385,24 @@ def handle(job, item, cfg) -> jobs.Produced:
         staged[KEEP_SILENCE] = True
     # The runner is read at call time so a test can stand in for the encoder.
     reported = run_master(staged, runner=mastering.subprocess_runner)
+    # The report names where the master will be, and is kept before the master
+    # is committed: a report with no master is read only by a drive that saw the
+    # item finish, and a later attempt replaces it.
+    _keep_report(cfg, job, item, {**reported, "output": str(final)})
     # The path comes off the report, not a second name builder; the engine
     # already refuses an encode that produced nothing.
     return jobs.Produced(staged=Path(str(reported["output"])), final=final)
 
 
+def _keep_report(cfg, job, item, report: dict[str, Any]) -> None:
+    """Write one item's engine report under the queue root, put in place by a rename."""
+    staged = _REPORTS.write(_REPORTS.staged_path(cfg, job.job_id, item.ordinal), report)
+    os.replace(staged, _REPORTS.final_path(cfg, job.job_id, item.ordinal))
+
+
 __all__ = [
     "KEEP_SILENCE", "MASTER_STAGING_DIRNAME", "build", "frozen_parts", "frozen_payload", "handle",
-    "join_order_warning", "master_argv", "master_recording", "run_master", "settings_for",
+    "join_order_warning", "master_argv", "master_recording", "report_warnings", "run_master",
+    "settings_for",
     "staging_dir",
 ]

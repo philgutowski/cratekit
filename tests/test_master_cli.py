@@ -129,7 +129,7 @@ def _listed_seconds(listing: str, length) -> float:
 
 def _encoder(
     *, encode_returncode: int = 0, encode_writes: bool = True, silences=None, lengths=None,
-    master_seconds=None, loudnorm: str = LOUDNORM,
+    master_seconds=None, loudnorm: str = LOUDNORM, unmeasured=(),
 ):
     """A stand-in ffmpeg and ffprobe that answers each stage on its own terms.
 
@@ -137,7 +137,9 @@ def _encoder(
     unless ``lengths`` names it, a join the sum of its listed spans, and the
     drift intermediate and the master their input's, so the length read back
     is the one the engine expects unless ``master_seconds`` says otherwise.
-    ``silences`` is silencedetect's stderr per part name.
+    ``silences`` is silencedetect's stderr per part name; a part named in
+    ``unmeasured`` probes with no length, as a FLAC written to a pipe does, and
+    gives it only when decoded.
     """
     known: dict[str, float] = dict(lengths or {})
 
@@ -150,9 +152,14 @@ def _encoder(
             seconds = length(argv[-1])
             if command.label == "length-check" and master_seconds is not None:
                 seconds = master_seconds
-            probed = f"sample_rate=44100\nsample_fmt=s16\nduration={seconds}\n"
+            told = "N/A" if Path(argv[-1]).name in unmeasured else seconds
+            probed = f"sample_rate=44100\nsample_fmt=s16\nduration={told}\n"
             return mastering.CommandResult(returncode=0, stdout=probed)
         source = argv[argv.index("-i") + 1] if "-i" in argv else ""
+        if command.label == "length-read":
+            minutes, seconds = divmod(length(source), 60)
+            stats = f"size=N/A time=00:{int(minutes):02d}:{seconds:05.2f} bitrate=N/A"
+            return mastering.CommandResult(returncode=0, stderr=stats)
         if any("silencedetect" in arg for arg in argv):
             return mastering.CommandResult(
                 returncode=0, stderr=(silences or {}).get(Path(source).name, "")

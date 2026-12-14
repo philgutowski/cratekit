@@ -67,7 +67,7 @@ def seam_encoder(ledger: Path, *, stall: str = "", marker_dir: Path | None = Non
         argv = list(command.argv)
         if argv[0].endswith("ffprobe"):
             return mastering.CommandResult(
-                returncode=0, stdout="sample_rate=44100\nsample_fmt=s16\n"
+                returncode=0, stdout="sample_rate=44100\nsample_fmt=s16\nduration=60.0\n"
             )
         if "-f" in argv and "null" in argv:
             return mastering.CommandResult(returncode=0, stderr=LOUDNORM)
