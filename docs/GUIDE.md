@@ -4234,9 +4234,10 @@ A restore still brings back whatever the mirror holds of a folder left out, and
 `crate fork` still copies it. The key is refused, naming the entry and why,
 when an entry is absolute, climbs out with `..`, names the root, is not written
 as plain names joined by single slashes, holds a character rclone reads as a
-pattern (`* ? [ ] { } \`) or a line break, or names the database fileset or the
-library's state folder, a folder holding either, or one inside the state
-folder, whatever its case. Absent or empty, nothing more is left out. Doctor's
+pattern (`* ? [ ] { } \`) or a line break, or names the database fileset,
+rekordbox's analysis share beside a database under the root, or the library's
+state folder, a folder holding any of them, or one inside the share or the
+state folder, whatever its case. Absent or empty, nothing more is left out. Doctor's
 files portion age names the folders left out, so the age is never read as
 covering them.
 
@@ -4297,7 +4298,10 @@ identity is read and is not the root's. Once the two destinations are read as
 this library's (below, which is checked before the root's files), it refuses
 `library-root-unproven` when the
 root holds no file at all, none outside the library's own state folder while
-the last completed backup held some, or under a tenth of what it held. The
+the last completed backup held some, or under a tenth of what it held outside
+the folders `backup.exclude` names today; after that list changes, the count is
+taken again from the record of the last backup, and with no record left there
+is no tenth to compare until a backup completes. The
 refused files backup sends no file, archives nothing and leaves the files age
 as it was; the database part runs or refuses on its own, as always. Mount the
 volume and run it again. A library emptied on purpose is backed up with

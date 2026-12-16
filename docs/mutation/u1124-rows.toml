@@ -138,7 +138,7 @@ new = '''    if _covers(folder, state):'''
 
 [[rows]]
 id = "M16_covers_equality"
-description = "_covers: drop equality, so the state folder or the database named exactly passes"
+description = "_covers: drop equality, so the state folder or the analysis share named exactly passes"
 file = "src/cratekit/core/config_validate.py"
 surface = "user"
 tests = ["tests/test_backup_exclude.py"]
@@ -215,7 +215,7 @@ description = "_history: trust a census counted under another list of folders le
 file = "src/cratekit/modules/tools/backup_proof.py"
 surface = "user"
 tests = ["tests/test_backup_exclude.py", "tests/test_backup_unproven_root.py", "tests/modules/test_tools.py"]
-old = '''    if census is not None and census.left_out == tuple(cfg.backup.exclude or ()):'''
+old = '''    if census is not None and set(census.left_out) == set(cfg.backup.exclude or ()):'''
 new = '''    if census is not None:'''
 
 [[rows]]

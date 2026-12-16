@@ -647,7 +647,7 @@ __all__ = [
     "RACY_SECONDS", "SCHEMA_VERSION", "Census", "Difference", "Entry", "Manifest", "Walk",
     "WalkRefused", "census_path", "count_carried", "count_held", "database_fingerprint", "difference",
     "fingerprint_key", "fingerprint_path", "first_uncomposed", "held", "invalidate",
-    "count_carried", "manifest_mismatch", "manifest_path", "new_token", "paths_from", "paths_list", "probe",
+    "manifest_mismatch", "manifest_path", "new_token", "paths_from", "paths_list", "probe",
     "read_census", "read_fingerprint", "read_manifest", "root_still_holds", "settled",
     "still_removed", "walk", "write_census", "write_fingerprint", "write_manifest",
 ]

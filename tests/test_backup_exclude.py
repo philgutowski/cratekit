@@ -216,6 +216,19 @@ def test_the_floor_still_holds_under_the_same_folders_left_out(cfg, rclone):
     assert "under a tenth of the 31" in entry.detail, entry.detail
 
 
+def test_the_same_folders_listed_in_another_order_keep_the_floor(cfg, rclone):
+    """Round two: the census compares the folders as a set, not as a list."""
+    left = _leaving_out(cfg, SETS, ODD)
+    _bulk(left, "Music", 30)
+    _run(left, at=MOMENT, full=True)
+    for n in range(30):
+        (left.library.root / "Music" / f"take-{n:02}.wav").unlink()
+    backup_record.manifest_path().unlink()
+    reordered = _leaving_out(cfg, ODD, SETS)
+    entry = _plan(reordered, at=MOMENT + timedelta(hours=1)).portion(FILES)
+    assert entry.refusal is backup.Refusal.LIBRARY_ROOT_UNPROVEN, entry.detail
+
+
 def test_a_census_with_nothing_left_out_is_written_as_before(cfg, rclone):
     _run(cfg, at=MOMENT, full=True)
     assert "left_out" not in backup_record.census_path().read_text()

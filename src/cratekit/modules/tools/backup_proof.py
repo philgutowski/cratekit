@@ -20,7 +20,7 @@ def _history(cfg: config.Config, excludes: Sequence[str]) -> tuple[int | None, s
     record counted as today's walk counts (U1124), then a census counted under
     others, whose count is not today's, then the fact."""
     census = backup_record.read_census(cfg)
-    if census is not None and census.left_out == tuple(cfg.backup.exclude or ()):
+    if census is not None and set(census.left_out) == set(cfg.backup.exclude or ()):
         return census.files, "the last completed backup"
     manifest, _ = backup_record.read_manifest()
     if (
