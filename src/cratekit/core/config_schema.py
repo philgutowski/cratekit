@@ -64,6 +64,9 @@ DEFAULT_KEEP_FOLDERS: tuple[str, ...] = ("WIP", "GIG READY", "ARCHIVE", "Bandcam
 
 
 KEEP_FOLDERS_KEY = "library.keep_folders"
+#: rekordbox's analysis share, the folder beside the configured database that
+#: every stored analysis path is relative to.
+ANALYSIS_SHARE_DIRNAME = "share"
 #: The library state folder's name under the root when the file names none.
 DEFAULT_STATE_DIRNAME = ".cratekit"
 

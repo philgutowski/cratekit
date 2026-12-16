@@ -4524,7 +4524,7 @@ crate fork --target /path/to/second-drive --drive-name source
   and after, whether a rename ran, and that plain root.
 
 - **What it carries.** The music and rekordbox's own `PIONEER` folder, copied
-  off this drive with the backup mirror's excludes and checked by content;
+  off this drive with the library's own excludes and checked by content;
   the database, from the newest snapshot this library's backup took, marked
   with its volume identity; and the library's own decisions: the taxonomy,
   the tree registry and convergence, routing intents, tombstones and
@@ -4908,6 +4908,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `backup.dest` | unset, an rclone `remote:path` |
 | `backup.archive_root` | unset, an rclone `remote:path` |
 | `backup.db_dest_root` | unset, an rclone `remote:path` |
+| `backup.exclude` | unset, folders under the library root the files backup never sends (U1124) |
 | `reports.intake_stale_days` | 30 |
 | `reports.intake_expired_days` | 90 (the intake aging report's expired band only, for a playlist under INBOX outside its Archive; one in INBOX / Archive or an `Old` not yet moved over reads as kept, and the rotation no longer reads it, U1120) |
 | `reports.open_gate_stale_days` | 7 |

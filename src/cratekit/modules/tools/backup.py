@@ -741,7 +741,9 @@ def _plan_files(
     else:
         # The walk refused, so the floor and the census are counted another way.
         anything, held = backup_record.probe(root, excludes, state_dirname)
-    unproven, new_library = _unproven(cfg, anything=anything, held=held, emptied=emptied)
+    unproven, new_library = _unproven(
+        cfg, anything=anything, held=held, emptied=emptied, excludes=excludes
+    )
     if unproven:
         return PortionPlan(
             portion=backup_facts.Portion.FILES,

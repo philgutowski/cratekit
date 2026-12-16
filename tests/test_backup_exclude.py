@@ -178,6 +178,49 @@ def test_setting_the_key_makes_the_next_run_full_and_the_one_after_a_skip(cfg, r
     assert _plan(left, at=later + timedelta(hours=1)).portion(FILES).kind == backup_facts.KIND_SKIPPED
 
 
+# The proof that the root is the library counts as today's walk counts.
+
+
+def _bulk(cfg, folder: str, count: int) -> None:
+    for n in range(count):
+        _write(cfg.library.root / folder / f"take-{n:02}.wav", f"take {n}".encode())
+
+
+def test_leaving_out_most_of_the_library_is_not_read_as_a_lost_volume(cfg, rclone):
+    """Round one's B3: a census counted before a big folder was left out is no
+    floor for the walk after it."""
+    _bulk(cfg, SETS, 30)
+    _run(cfg, at=MOMENT, full=True)
+    assert backup_record.read_census(cfg) == backup_record.Census(files=31)
+    left = _leaving_out(cfg, SETS)
+    entry = _plan(left, at=MOMENT + timedelta(hours=1)).portion(FILES)
+    assert entry.refusal is None, entry.detail
+    assert entry.kind == backup_facts.KIND_FULL
+
+    backup_record.manifest_path().unlink()
+    entry = _plan(left, at=MOMENT + timedelta(hours=1)).portion(FILES)
+    assert entry.refusal is None, entry.detail
+
+
+def test_the_floor_still_holds_under_the_same_folders_left_out(cfg, rclone):
+    left = _leaving_out(cfg, SETS)
+    _bulk(left, "Music", 30)
+    _bulk(left, SETS, 5)
+    _run(left, at=MOMENT, full=True)
+    assert backup_record.read_census(left) == backup_record.Census(files=31, left_out=(SETS,))
+    for n in range(30):
+        (left.library.root / "Music" / f"take-{n:02}.wav").unlink()
+    backup_record.manifest_path().unlink()
+    entry = _plan(left, at=MOMENT + timedelta(hours=1)).portion(FILES)
+    assert entry.refusal is backup.Refusal.LIBRARY_ROOT_UNPROVEN, entry.detail
+    assert "under a tenth of the 31" in entry.detail, entry.detail
+
+
+def test_a_census_with_nothing_left_out_is_written_as_before(cfg, rclone):
+    _run(cfg, at=MOMENT, full=True)
+    assert "left_out" not in backup_record.census_path().read_text()
+
+
 # What the mirror holds of a folder left out stays there.
 
 
@@ -225,6 +268,8 @@ def test_no_source_file_spells_the_option_that_deletes_excluded_files():
         ("DB", "database"),
         ("db/master.db", "database"),
         ("db/master.db-wal", "database"),
+        ("db/share", "analysis share"),
+        ("db/Share/PIONEER", "analysis share"),
         (".cratekit", "state folder"),
         (".Cratekit/rehearsals", "state folder"),
     ],
@@ -234,6 +279,14 @@ def test_the_validator_refuses_what_could_leave_out_the_library_itself(cfg, entr
     assert len(problems) == 1, problems
     assert KEY in problems[0] and repr(entry) in problems[0], problems[0]
     assert reason in problems[0], problems[0]
+
+
+def test_a_name_in_another_unicode_form_is_refused_as_the_same_folder(cfg):
+    """A Mac volume names a folder in one Unicode form whatever form is typed."""
+    data = _data(cfg, ["Cafe\u0301 Gear"])
+    data["library"]["db_path"] = str(cfg.library.root / "Caf\u00e9 Gear" / "master.db")
+    (problem,) = config.validate(data)
+    assert "database" in problem, problem
 
 
 @pytest.mark.parametrize("value", ["Recorded", [1], {"a": "b"}, [SETS, None]])

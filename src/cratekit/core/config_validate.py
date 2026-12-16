@@ -30,6 +30,7 @@ from cratekit.core.config_base import (
 from cratekit.core.config_schema import (
     _HOST_LABEL,
     _PREFIX_TOML_KEYS,
+    ANALYSIS_SHARE_DIRNAME,
     BACKUP_DESTINATION_KEYS,
     BACKUP_EXCLUDE_KEY,
     DEFAULT_INTAKE_EXPIRED_DAYS,
@@ -584,16 +585,26 @@ def _backup_exclude_refusal(entry: str, data: Mapping) -> str:
     root, db_path = _dig(data, "library.root"), _dig(data, "library.db_path")
     if isinstance(root, str) and isinstance(db_path, str) and root.strip() and db_path.strip():
         try:
-            database = _folded(Path(db_path).relative_to(Path(root)).as_posix())
+            relative = Path(db_path).relative_to(Path(root))
         except ValueError:
-            database = None
-        # A sidecar is the database's name and a suffix, so a name the database
-        # path starts is refused with the folders holding it.
-        if database is not None and (_covers(folder, database) or folder.startswith(database)):
-            return (
-                "names the rekordbox database fileset or a folder holding it, "
-                "which the backup must always carry"
-            )
+            relative = None
+        # A database outside the root takes its share with it, and the snapshot
+        # carries both; inside it, the mirror alone carries the share.
+        if relative is not None:
+            database = _folded(relative.as_posix())
+            share = _folded((relative.parent / ANALYSIS_SHARE_DIRNAME).as_posix())
+            # A sidecar is the database's name and a suffix, so a name the
+            # database path starts is refused with the folders holding it.
+            if _covers(folder, database) or folder.startswith(database):
+                return (
+                    "names the rekordbox database fileset or a folder holding it, "
+                    "which the backup must always carry"
+                )
+            if _covers(folder, share) or _covers(share, folder):
+                return (
+                    "names rekordbox's analysis share beside the database, a folder "
+                    "holding it or one inside it, which only the files backup carries"
+                )
     state = _dig(data, "library.state_dirname")
     state = _folded(state if isinstance(state, str) and state.strip() else DEFAULT_STATE_DIRNAME)
     if _covers(folder, state) or _covers(state, folder):
