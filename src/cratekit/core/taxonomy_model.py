@@ -15,7 +15,7 @@ from typing import Mapping, Sequence
 # Enforced so a display name cannot pose as an id and orphan state on rename (R19).
 _ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
-SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2, 3, 4, 5})
+SUPPORTED_SCHEMA_VERSIONS = frozenset({1, 2, 3, 4, 5, 6})
 
 # The schema version a template must state to declare a former place (R-797).
 # An older build ignores the unknown key and would file tracks still sitting in
@@ -31,6 +31,11 @@ PLAYLIST_SIGNAL_SCHEMA_VERSION = 4
 
 # The schema version needed to declare a genre sub (U155), for the same reason.
 GENRE_SUB_SCHEMA_VERSION = 5
+
+# The schema version needed to declare the Peak band (U1125), for the same
+# reason: an older build ignores the table, files a marked track by its level
+# and would move it out of the Peak playlist a person put it in.
+PEAK_BAND_SCHEMA_VERSION = 6
 
 # What a derived sub class is derived from (U119): vocal prominence against the
 # calibrated cut, or another playlist's membership (the genre Favorites). One
@@ -101,6 +106,21 @@ class Band:
     id: str
     display: str
     max: int
+
+
+@dataclass(frozen=True)
+class PeakBand:
+    """The band above the last one, which no energy level files into (U1125).
+
+    A HAND BAND, never a cut on the scale: it has no ``max``, so the ordered
+    bands cannot route a level into it, and a track is in it only when its file
+    carries the peak hand mark. ``display_labelled`` is its name in a bucket
+    whose ``band_display`` labels its other bands, empty for none.
+    """
+
+    id: str
+    display: str
+    display_labelled: str = ""
 
 
 @dataclass(frozen=True)
@@ -353,6 +373,8 @@ class Energy:
     bands: tuple[Band, ...]
     rating_cuts: tuple[RatingCut, ...]
     no_energy_sub: Sub | None
+    #: The Peak band (U1125), or None where the taxonomy declares none.
+    peak: PeakBand | None = None
 
 
 @dataclass(frozen=True)

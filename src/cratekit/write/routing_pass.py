@@ -578,6 +578,10 @@ def destination(declared: taxonomy.Taxonomy, bucket_id: str, sub_id: str) -> tup
     for band in declared.energy.bands:
         if band.id == sub_id:
             return bucket.display, bucket.energy.band_display.get(band.id, band.display)
+    # The Peak band (U1125), only in a bucket that holds one, under its label there.
+    marked = taxonomy.peak_place(bucket, declared.energy)
+    if marked is not None and marked.id == sub_id:
+        return bucket.display, marked.display
     for entry in declared.sub_classes:
         if entry.id == sub_id:
             return bucket.display, entry.display

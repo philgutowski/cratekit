@@ -126,9 +126,15 @@ class Truth:
     second_genre: str | None = None
     #: What scored ``voxlevel`` (U973): ``rekordbox``, or None for the model.
     voxdetector: str | None = None
+    #: Whether the file carries the peak hand mark (U1125), which files it into
+    #: its genre's Peak band whatever ``energy`` says. A file whose tags could
+    #: not be read carries none here: this derivation only adds, and filing a
+    #: track Peak on a read that failed would be an automatic pass filling a
+    #: band only a person fills.
+    peak: bool = False
 
 
-_TRUTH_FIELDS = ("genre", "energylevel", "voxlevel", "secondgenre", "voxdetector")
+_TRUTH_FIELDS = ("genre", "energylevel", "voxlevel", "secondgenre", "voxdetector", "peakhand")
 
 
 def read_truth(path: Path) -> Truth:
@@ -146,6 +152,7 @@ def read_truth(path: Path) -> Truth:
         voxlevel=tags.whole_number(values["voxlevel"], field="voxlevel", path=path),
         second_genre=values["secondgenre"],
         voxdetector=values["voxdetector"],
+        peak=bool(values["peakhand"]),
     )
 
 
@@ -233,7 +240,9 @@ def derive_from_taxonomy(
     out: list[DeclaredPlacement] = []
     for entry in truth:
         for bucket_id, word in filed_genres(declared, entry):
-            sub = routing.energy_sub(declared, bucket_id, entry.energy, source_genre=word or "")
+            sub = routing.energy_sub(
+                declared, bucket_id, entry.energy, source_genre=word or "", peak=entry.peak
+            )
             if sub is not None:
                 # None is a real answer: the taxonomy declares no place below that
                 # bucket for this track.

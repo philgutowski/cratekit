@@ -20,6 +20,7 @@ from cratekit.core.taxonomy_model import (
     GENRE_SUB_SCHEMA_VERSION,
     KIND_NAME,
     NO_KIND,
+    PEAK_BAND_SCHEMA_VERSION,
     PLAYLIST_SIGNAL_SCHEMA_VERSION,
     RETIRED_VOCABULARY_SOURCES,
     SIGNAL_PLAYLIST,
@@ -43,6 +44,7 @@ from cratekit.core.taxonomy_model import (
     LabelGate,
     LongTracks,
     Node,
+    PeakBand,
     PublishedRule,
     RatingCut,
     Split,
@@ -152,6 +154,7 @@ def build_taxonomy(data: Mapping[str, Any]) -> Taxonomy:
     problems += _check_former_places(buckets, energy, sub_classes, int(version))
     problems += _check_split_places(buckets, energy, sub_classes, int(version))
     problems += _check_genre_subs(buckets, energy, sub_classes, int(version))
+    problems += _check_peak_band(buckets, energy, sub_classes, int(version))
 
     fuzzy, fuzzy_problems = _build_fuzzy(data.get("fuzzy") or [], by_id)
     problems += fuzzy_problems
@@ -324,7 +327,44 @@ def _build_energy(raw: Mapping[str, Any]) -> tuple[Energy, list[str]]:
         if not _ID.match(no_energy.id):
             problems.append(f"[energy] no_energy_sub id {no_energy.id!r} must match {_ID.pattern}")
 
-    return Energy(enabled, scale_max, tuple(bands), tuple(cuts), no_energy), problems
+    peak, peak_problems = _build_peak(raw.get("peak"), seen_band_ids, no_energy)
+    problems += peak_problems
+    return Energy(enabled, scale_max, tuple(bands), tuple(cuts), no_energy, peak), problems
+
+
+def _build_peak(
+    raw: Any, band_ids: set[str], no_energy: Sub | None
+) -> tuple[PeakBand | None, list[str]]:
+    """The Peak band's own table, ``[energy.peak]``, or None where there is none (U1125).
+
+    A HAND BAND: it carries no ``max`` and is no row of ``bands``, so the ordered
+    cuts above cannot route a level into it. A ``max`` written on it is refused
+    rather than ignored, since it would read as a fifth cut that does nothing.
+    """
+    if raw is None:
+        return None, []
+    if not isinstance(raw, Mapping):
+        return None, ["[energy.peak] must be a table with an id and a display"]
+    problems: list[str] = []
+    peak = PeakBand(
+        str(raw.get("id", "")), str(raw.get("display", "")), str(raw.get("display_labelled", ""))
+    )
+    if not _ID.match(peak.id):
+        problems.append(f"[energy.peak] id {peak.id!r} must match {_ID.pattern}")
+    if not peak.display:
+        problems.append("[energy.peak] needs a display name")
+    if peak.id in band_ids or (no_energy is not None and peak.id == no_energy.id):
+        problems.append(
+            f"[energy.peak] id {peak.id!r} is already a band or the no reading sub; the "
+            f"Peak band is a place of its own"
+        )
+    if "max" in raw:
+        problems.append(
+            "[energy.peak] declares a max, and the Peak band is not a cut on the scale: "
+            "no energy level files a track into it, only the mark a person sets, so "
+            "remove the max"
+        )
+    return peak, problems
 
 
 def _build_buckets(
@@ -383,7 +423,7 @@ def _build_buckets(
         energy_raw = entry.get("energy") or {}
         band_display = dict(energy_raw.get("band_display") or {})
         for key in band_display:
-            if key not in band_ids:
+            if key not in band_ids and (energy.peak is None or key != energy.peak.id):
                 problems.append(
                     f"{where}: band_display names {key!r}, which is not a declared band "
                     f"({sorted(band_ids)}); a label override must override a real band"
@@ -521,9 +561,9 @@ def live_places(
 ) -> tuple[set[str], set[str]]:
     """The identifiers and the names of every sub one bucket's folder can hold.
 
-    Declared subs, the single sub, the bands under the bucket's labels and the
-    no reading sub when it splits by energy, every sub class and every genre sub
-    (U155). What a former place must not be. Public, since the adoption plan
+    Declared subs, the single sub, the bands under the bucket's labels, the no
+    reading sub and the Peak band (U1125) when it splits by energy, every sub
+    class and every genre sub (U155). What a former place must not be. Public, since the adoption plan
     asks it too (R-788), so a shape added here reaches both.
     """
     ids = {sub.id for sub in bucket.subs}
@@ -531,7 +571,7 @@ def live_places(
     if bucket.single_sub is not None:
         ids.add(bucket.single_sub.id)
         displays.add(bucket.single_sub.display)
-    bands = _band_names(bucket, energy)
+    bands = band_places(bucket, energy)
     ids.update(bands)
     displays.update(bands.values())
     for entry in sub_classes:
@@ -645,6 +685,38 @@ def _band_names(bucket: Bucket, energy: Energy) -> dict[str, str]:
     return names
 
 
+def peak_place(bucket: Bucket, energy: Energy) -> Sub | None:
+    """The Peak band one bucket's folder holds, under the bucket's label, or None (U1125).
+
+    None where the taxonomy declares no Peak band, or the bucket does not split
+    by energy, the tiers :func:`_band_names` reads. THE NAME, first that holds:
+    the bucket's own ``band_display`` label for it; the band's
+    ``display_labelled`` in a bucket that labels any of its bands; its
+    ``display``. Kept apart from :func:`_band_names`, since a split place is one
+    of its holder's level bands and never the hand band.
+    """
+    peak = energy.peak
+    if peak is None or not _band_names(bucket, energy):
+        return None
+    labels = bucket.energy.band_display
+    name = labels.get(peak.id) or (peak.display_labelled if labels else "") or peak.display
+    return Sub(peak.id, name)
+
+
+def band_places(bucket: Bucket, energy: Energy) -> dict[str, str]:
+    """Every place a track holds exactly one of in a bucket that splits by energy, by id.
+
+    The level bands and the no reading sub (:func:`_band_names`) and the Peak
+    band (:func:`peak_place`), each under the bucket's label. Empty for a bucket
+    with no energy split. Never a former or split place, which is only left.
+    """
+    names = _band_names(bucket, energy)
+    peak = peak_place(bucket, energy)
+    if peak is not None:
+        names[peak.id] = peak.display
+    return names
+
+
 def _check_split_places(
     buckets: Sequence[Bucket],
     energy: Energy,
@@ -725,6 +797,56 @@ def _check_split_places(
                 )
             else:
                 claimed[key] = bucket.id
+    return problems
+
+
+def _check_peak_band(
+    buckets: Sequence[Bucket],
+    energy: Energy,
+    sub_classes: Sequence[SubClass],
+    version: int,
+) -> list[str]:
+    """Refuse a Peak band that is not a place of its own in every folder that holds it (U1125).
+
+    In each bucket that splits by energy its id and its name there must not be
+    taken by a band, the no reading sub, a sub, a sub class, a genre sub, or a
+    former or split place competing there, or two places would be one playlist
+    and a mark would file a track into another engine's. Requires
+    :data:`PEAK_BAND_SCHEMA_VERSION`.
+    """
+    peak = energy.peak
+    if peak is None:
+        return []
+    problems: list[str] = []
+    if version < PEAK_BAND_SCHEMA_VERSION:
+        problems.append(
+            f"[energy.peak]: declared under schema_version {version}; write "
+            f"schema_version = {PEAK_BAND_SCHEMA_VERSION}, since a build that reads version "
+            f"{version} ignores the table, files a marked track by its energy level and "
+            f"would move it out of the Peak playlist a person put it in"
+        )
+    for bucket in buckets:
+        place = peak_place(bucket, energy)
+        if place is None:
+            continue
+        taken_ids, taken_displays = live_places(bucket, replace(energy, peak=None), sub_classes)
+        # A former or split place competes in the bucket that declares it, by its
+        # id; a former place's name is a playlist in the folder that holds it.
+        left_ids = {one.id for one in (*bucket.formerly, *bucket.split_from)}
+        held_names = {
+            one.display for other in buckets for one in other.formerly if one.bucket == bucket.id
+        }
+        if place.id in taken_ids | left_ids:
+            problems.append(
+                f"[energy.peak]: id {place.id!r} is already a place of [[bucket]] "
+                f"{bucket.id}; the Peak band is a place of its own in every folder"
+            )
+        if place.display in taken_displays | held_names:
+            problems.append(
+                f"[energy.peak]: its name {place.display!r} in [[bucket]] {bucket.id} is "
+                f"already the name of a band, a sub or a sub class in that folder; two "
+                f"places of one name are one playlist"
+            )
     return problems
 
 

@@ -18,7 +18,7 @@ from functools import lru_cache
 from importlib import resources
 
 from cratekit.core import config
-from cratekit.core.taxonomy_build import build_taxonomy, live_places
+from cratekit.core.taxonomy_build import band_places, build_taxonomy, live_places, peak_place
 from cratekit.core.taxonomy_model import (
     _TEMPLATE_PREFIX,
     _TEMPLATE_SUFFIX,
@@ -32,6 +32,7 @@ from cratekit.core.taxonomy_model import (
     GENRE_SUB_SCHEMA_VERSION,
     KIND_NAME,
     NO_KIND,
+    PEAK_BAND_SCHEMA_VERSION,
     PLAYLIST_SIGNAL_SCHEMA_VERSION,
     SIGNAL_PLAYLIST,
     SIGNAL_VOX,
@@ -54,6 +55,7 @@ from cratekit.core.taxonomy_model import (
     LabelGate,
     LongTracks,
     Node,
+    PeakBand,
     PublishedRule,
     RatingCut,
     Split,
@@ -239,13 +241,15 @@ __all__ = [
     "DEFAULT_LONG_TRACK_SECONDS", "DEFAULT_TEMPLATE", "DEFAULT_TEMPLATE_NAME", "Energy",
     "FOREIGN_ROOT_NAMES", "FORMER_PLACE_SCHEMA_VERSION", "Fallback", "FamilyAffinity",
     "Fingerprint", "FormerPlace", "FuzzyRule", "GENRE_SUB_SCHEMA_VERSION", "GateRule", "GenreSub",
-    "KIND_NAME", "LabelGate", "LongTracks", "NO_KIND", "Node", "Origin",
-    "PLAYLIST_SIGNAL_SCHEMA_VERSION", "PublishedRule", "RatingCut", "SIGNALS", "SIGNAL_PLAYLIST",
+    "KIND_NAME", "LabelGate", "LongTracks", "NO_KIND", "Node", "Origin", "PEAK_BAND_SCHEMA_VERSION",
+    "PLAYLIST_SIGNAL_SCHEMA_VERSION", "PeakBand", "PublishedRule", "RatingCut", "SIGNALS",
+    "SIGNAL_PLAYLIST",
     "SIGNAL_VOX", "SPLIT_PLACE_SCHEMA_VERSION", "SUPPORTED_SCHEMA_VERSIONS",
     "SUPPORTED_TREE_DEPTH", "Split", "SplitPlace", "Sub", "SubBySource", "SubClass", "SubPolicy",
     "SuggestRule", "Taxonomy", "TaxonomyError", "VOCABULARY_SOURCES", "Vocabulary",
-    "VocabularyWord", "build_taxonomy", "default_taxonomy", "live_places", "load_taxonomy",
-    "origin_record_text", "parse_origin_record", "shipped_template_fingerprint",
+    "VocabularyWord", "band_places", "build_taxonomy", "default_taxonomy", "live_places",
+    "load_taxonomy",
+    "origin_record_text", "parse_origin_record", "peak_place", "shipped_template_fingerprint",
     "shipped_template_names", "shipped_template_text", "shipped_templates", "template_digest",
     "template_fingerprint",
 ]

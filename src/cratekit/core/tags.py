@@ -147,6 +147,12 @@ FIELDS: dict[str, TagSpec] = {
     "energyhand": TagSpec(
         "cratekitenergyhand", "TXXX:CratekitEnergyHand", "----:com.apple.iTunes:CratekitEnergyHand"
     ),
+    # U1125, the mark that a person put the track in the Peak band, its value the
+    # day it was set; routing files a marked track Peak whatever its energy level,
+    # which this never writes. A mark, never a tempo.
+    "peakhand": TagSpec(
+        "cratekitpeakhand", "TXXX:CratekitPeakHand", "----:com.apple.iTunes:CratekitPeakHand"
+    ),
 }
 
 FLAC_SUFFIXES = (".flac",)
@@ -768,6 +774,22 @@ def read_energy_checked(path: Path) -> int | None:
     if number is None:
         raise TagReadFailed(f"energylevel is not a number: {value!r}")
     return number
+
+
+def read_energy_and_peak_checked(path: Path) -> tuple[int | None, bool]:
+    """The stored energy rating and whether the file carries the peak hand mark
+    (U1125), through ONE container open.
+
+    The two readings routing files a track by. Raises :class:`TagReadFailed` as
+    :func:`read_energy_checked` does, so a mark that could not be read is never
+    answered as no mark.
+    """
+    values = read_tags_checked(path, ("energylevel", "peakhand"))
+    value = values["energylevel"]
+    number = None if value is None else whole_number(value, field="energylevel", path=path)
+    if value is not None and number is None:
+        raise TagReadFailed(f"energylevel is not a number: {value!r}")
+    return number, bool(values["peakhand"])
 
 
 def read_genre_from_file(path: Path) -> str | None:

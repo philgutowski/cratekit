@@ -30,7 +30,9 @@ from cratekit.core.taxonomy import (
     SplitPlace,
     Sub,
     Taxonomy,
+    peak_place,
 )
+from cratekit.core.taxonomy import band_places as _band_places
 
 
 class Match(str, Enum):
@@ -289,7 +291,12 @@ def _apply_suggest_rule(taxonomy, rule, lowered: str, bpm: float | None) -> Sugg
 
 
 def energy_sub(
-    taxonomy: Taxonomy, bucket_id: str, level: int | None, *, source_genre: str = ""
+    taxonomy: Taxonomy,
+    bucket_id: str,
+    level: int | None,
+    *,
+    source_genre: str = "",
+    peak: bool = False,
 ) -> Sub | None:
     """The sub-playlist a track belongs in, or None to leave it where it is.
 
@@ -297,6 +304,13 @@ def energy_sub(
     first and never consults energy, and a bucket with no energy dimension is
     checked before the missing level, so its track lands in its single sub.
     None is a real answer, no place declared below the bucket, not an error.
+
+    ``peak`` is whether the file carries the peak hand mark (U1125). A PERSON'S
+    BAND OUTRANKS THE MODEL: in a bucket that splits by energy a marked track
+    files into the Peak band whatever its level, or with none. NO LEVEL ANSWERS
+    THE PEAK BAND: it is no row of the ordered bands below, so only the mark
+    reaches it, and a mark on a track whose bucket has no energy split, or in a
+    taxonomy that declares no Peak band, changes nothing.
     """
     bucket = taxonomy.bucket(bucket_id)
 
@@ -306,6 +320,11 @@ def energy_sub(
 
     if not taxonomy.energy.enabled or not bucket.energy.enabled:
         return bucket.single_sub
+
+    if peak:
+        marked = peak_place(bucket, taxonomy.energy)
+        if marked is not None:
+            return marked
 
     if level is None:
         return taxonomy.energy.no_energy_sub
@@ -319,6 +338,26 @@ def energy_sub(
     # never returns None and reads as "no place declared".
     last = taxonomy.energy.bands[-1]
     return Sub(last.id, bucket.energy.band_display.get(last.id, last.display))
+
+
+def peak_sub(taxonomy: Taxonomy, bucket_id: str) -> Sub | None:
+    """The Peak band of one bucket under the bucket's label, or None (U1125).
+
+    None where the taxonomy declares no Peak band or the bucket has no energy
+    split, so a mark there would file the track nowhere new.
+    """
+    return peak_place(taxonomy.bucket(bucket_id), taxonomy.energy)
+
+
+def band_places(taxonomy: Taxonomy, bucket_id: str) -> dict[str, str]:
+    """Every place :func:`energy_sub` answers in a bucket that splits by energy, by id (U1125).
+
+    The level bands, the no reading sub and the Peak band, each under the
+    bucket's label: the playlists a track holds exactly one of there. Empty for
+    a bucket with no energy split. Never a former or split place, which is only
+    left and is not a playlist of this folder by that name.
+    """
+    return _band_places(taxonomy.bucket(bucket_id), taxonomy.energy)
 
 
 def genre_sub(taxonomy: Taxonomy, bucket_id: str, source_genre: str | None) -> Sub | None:
@@ -355,10 +394,11 @@ def competing_subs(taxonomy: Taxonomy, bucket_id: str) -> tuple[Competing, froze
 
     The tier order is :func:`energy_sub`'s own: a bucket routing by source genre
     or with no energy dimension competes on its style subs and single sub, any
-    other on its bands and the no reading sub. Identifiers, never displays (R19,
-    D5). A sub class or a genre sub is never in the set, since it sits beside
-    the band (U155). Every place of :func:`left_only` competes too: a former place
-    where declared and where held (R-797), a split place where declared (U118).
+    other on its bands, the Peak band (U1125) and the no reading sub.
+    Identifiers, never displays (R19, D5). A sub class or a genre sub is never
+    in the set, since it sits beside the band (U155). Every place of
+    :func:`left_only` competes too: a former place where declared and where held
+    (R-797), a split place where declared (U118).
     """
     bucket = taxonomy.bucket(bucket_id)
     classes = {entry.id for entry in taxonomy.sub_classes}
@@ -373,6 +413,8 @@ def competing_subs(taxonomy: Taxonomy, bucket_id: str) -> tuple[Competing, froze
     found = {band.id for band in taxonomy.energy.bands}
     if taxonomy.energy.no_energy_sub is not None:
         found.add(taxonomy.energy.no_energy_sub.id)
+    if taxonomy.energy.peak is not None:
+        found.add(taxonomy.energy.peak.id)
     return Competing.BAND, frozenset((found | former) - classes)
 
 
