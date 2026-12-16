@@ -117,6 +117,9 @@ from cratekit.core.config_schema import (
     current_adapter_name,
 )
 from cratekit.core.config_schema import (
+    BACKUP_EXCLUDE_KEY as BACKUP_EXCLUDE_KEY,
+)
+from cratekit.core.config_schema import (
     DEFAULT_DRIFT_CUT as DEFAULT_DRIFT_CUT,
 )
 from cratekit.core.config_schema import (
@@ -208,6 +211,7 @@ from cratekit.core.config_validate import (
     REQUIRED_KEYS,
     _acquisition,
     _apply_env_overrides,
+    _backup,
     _build,
     _outbound,
     derived_backup_remote,
@@ -440,13 +444,7 @@ def from_dict(data: Mapping, *, path: Path | None = None) -> Config:
         acquisition=_acquisition(data.get("acquisition") or {}),
         analysis=_build(AnalysisConfig, data.get("analysis") or {}),
         rekordbox=_build(RekordboxConfig, data.get("rekordbox") or {}),
-        # ``remote`` is derived from the destinations when the file omits it;
-        # validation has checked that they name one remote.
-        backup=_build(
-            BackupConfig,
-            data.get("backup") or {},
-            overrides={"remote": derived_backup_remote(data)},
-        ),
+        backup=_backup(data),
         reports=_build(ReportsConfig, data.get("reports") or {}),
         outbound=_outbound(data.get("outbound") or {}),
         recognition=_build(RecognitionConfig, data.get("recognition") or {}),

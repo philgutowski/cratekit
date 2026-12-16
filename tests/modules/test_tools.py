@@ -14,6 +14,7 @@ import shutil
 import stat
 import subprocess
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1935,6 +1936,23 @@ def test_the_file_half_of_a_restore_copies_and_never_syncs(cfg, tmp_path, rclone
     # It is off by default: the two halves cost very differently.
     plan = _restore(cfg, target=target, snapshot="2026-08-01T000000Z", runner=_listing(cfg))
     assert backup.RESTORE_MIRROR not in [c.label for c in plan.commands]
+
+
+def test_the_file_half_of_a_restore_brings_back_a_folder_the_backup_leaves_out(
+    cfg, tmp_path, rclone
+):
+    """U1124: a folder ``backup.exclude`` names is left out of what a backup sends,
+    never out of what a restore brings back, so the mirror copies what it holds of it."""
+    folder = "Late Night, Side A \u00b7 Take 2"
+    left = replace(cfg, backup=replace(cfg.backup, exclude=(folder,)))
+    assert f"/{folder}/**" in backup.mirror_excludes(left)
+    plan = _restore(
+        left, target=_scratch(left, tmp_path), snapshot="2026-08-01T000000Z",
+        include_mirror=True, runner=Recorder(),
+    )
+    (mirror,) = [c for c in plan.commands if c.label == backup.RESTORE_MIRROR]
+    assert not [arg for arg in mirror.argv if folder in arg], mirror.argv
+    assert "/db/master.db" in mirror.argv, "the restore still leaves out the database"
 
 
 @pytest.mark.parametrize(

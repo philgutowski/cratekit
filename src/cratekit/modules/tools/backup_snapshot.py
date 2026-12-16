@@ -45,7 +45,7 @@ from cratekit.modules.tools.backup import (
     Refusal,
     Runner,
     _exclude_args,
-    _mirror_excludes,
+    _library_excludes,
     _rclone,
     _require_destinations,
     _restore_gates,
@@ -590,11 +590,13 @@ def _plan_restore_inside_the_gates(
         commands.append(
             Command(
                 label=RESTORE_MIRROR,
-                # THE BACKUP MIRROR'S OWN EXCLUDES: an old mirror can still hold
-                # the database, which comes from the snapshot and nowhere else.
+                # THE LIBRARY'S OWN EXCLUDES: an old mirror can still hold the
+                # database, which comes from the snapshot and nowhere else. A
+                # folder ``backup.exclude`` names is not among them, so a
+                # restore brings back whatever the mirror holds of it (U1124).
                 argv=(
                     rclone, "copy", str(cfg.backup.dest), str(target),
-                    *_exclude_args(_mirror_excludes(cfg)),
+                    *_exclude_args(_library_excludes(cfg)),
                     "--transfers", "8", "--checkers", "16",
                 ),
             )

@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import stat
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import MappingProxyType
@@ -23,6 +23,7 @@ from cratekit.core import (
 from cratekit.core.cause import (
     CratekitError,
 )
+from cratekit.core.config import BACKUP_EXCLUDE_KEY
 from cratekit.core.exit_codes import Remedy
 
 
@@ -63,6 +64,19 @@ def _unreadable_facts(key: str, title: str, exc) -> Finding:
 
 
 def _check_backup_portion(key: str, inputs: _Inputs) -> Finding:
+    """One portion's age, and for the files portion the folders it leaves out
+    (U1124), so an age is never read as covering what the backup never sends."""
+    found = _portion_age(key, inputs)
+    folders = inputs.cfg.backup.exclude if inputs.cfg is not None else None
+    if not folders or backup_facts.PORTIONS[key.split(".")[-1]] is not backup_facts.Portion.FILES:
+        return found
+    named = ", ".join(repr(folder) for folder in folders)
+    return replace(
+        found, detail=f"{found.detail}. It leaves out the folders {BACKUP_EXCLUDE_KEY} names: {named}"
+    )
+
+
+def _portion_age(key: str, inputs: _Inputs) -> Finding:
     portion = backup_facts.PORTIONS[key.split(".")[-1]]
     title = f"backup age, {portion} portion"
     before = _before_the_record(key, title, inputs)

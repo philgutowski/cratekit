@@ -4220,6 +4220,26 @@ carries them), and the library's rehearsal areas, the scratch each rehearsal
 on a copy leaves in the library's state folder, which is nobody's state and
 is never restored; each is left out only when it sits under the library root.
 
+`backup.exclude` names folders the files backup never sends (U1124), each
+relative to the library root, such as `exclude = ["Sets", "Music/Scratch"]`
+under `[backup]`: a folder of long recordings that would add an hour to the
+backup a sync waits on. Each is anchored at the root, so `Music/Scratch` leaves
+out that folder and no other folder of the same name deeper in the tree. A file
+under one is never sent and never counted as a change, so a run whose only new
+files are there is a skip. What the mirror already holds of a folder left out
+stays on the remote, since no command deletes what an exclude passes over;
+remove it there by hand if it should go. The first run after the list changes
+is a full check, since the record of the last backup was kept for the old list.
+A restore still brings back whatever the mirror holds of a folder left out, and
+`crate fork` still copies it. The key is refused, naming the entry and why,
+when an entry is absolute, climbs out with `..`, names the root, is not written
+as plain names joined by single slashes, holds a character rclone reads as a
+pattern (`* ? [ ] { } \`) or a line break, or names the database fileset or the
+library's state folder, a folder holding either, or one inside the state
+folder, whatever its case. Absent or empty, nothing more is left out. Doctor's
+files portion age names the folders left out, so the age is never read as
+covering them.
+
 `--only database` or `--only files` backs up that portion alone (U1102), the
 way the menu bar app does when rekordbox quits and on its schedule; the
 database portion still refuses while rekordbox or its agent runs and still

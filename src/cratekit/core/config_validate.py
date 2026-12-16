@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import fields, replace
 from datetime import date
@@ -30,9 +31,11 @@ from cratekit.core.config_schema import (
     _HOST_LABEL,
     _PREFIX_TOML_KEYS,
     BACKUP_DESTINATION_KEYS,
+    BACKUP_EXCLUDE_KEY,
     DEFAULT_INTAKE_EXPIRED_DAYS,
     DEFAULT_INTAKE_STALE_DAYS,
     DEFAULT_RECOGNITION_HOST,
+    DEFAULT_STATE_DIRNAME,
     DEFAULT_TEMPO_CEILING,
     DEFAULT_TEMPO_FLOOR,
     KEEP_FOLDERS_KEY,
@@ -46,6 +49,7 @@ from cratekit.core.config_schema import (
     RECOGNITION_HOST_DOMAIN,
     REHEARSAL_THRESHOLD_KEY,
     AcquisitionConfig,
+    BackupConfig,
     OutboundConfig,
     backup_remote_disagreement,
     backup_remote_name,
@@ -243,6 +247,7 @@ def validate(data: Mapping) -> list[str]:
     problems += _validate_db_containment(data)
     problems += _validate_prefix_map(_dig(data, "library.location_prefix_map"))
     problems += _validate_backup_destinations(data)
+    problems += _validate_backup_exclude(data)
 
     for key in ("naming.path_budget_bytes", "naming.filename_max_bytes"):
         budget = _dig(data, key)
@@ -536,6 +541,88 @@ def _validate_pair_skip_folders(data: Mapping) -> list[str]:
             f"playlists under it would be paired with the account."
         ]
     return []
+
+
+#: Characters rclone reads as a pattern in a filter, or as its escape, so a
+#: folder holding one would not be left out as named (U1124).
+_EXCLUDE_PATTERN_CHARACTERS = frozenset("*?[]{}\\")
+
+
+def _folded(text: str) -> str:
+    """A path compared the way a Mac volume compares names: case and Unicode
+    form ignored, so a refusal cannot be passed by spelling a name otherwise."""
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+def _covers(folder: str, path: str) -> bool:
+    """Whether leaving out ``folder`` would leave out ``path``, both folded."""
+    return path == folder or path.startswith(folder + "/")
+
+
+def _backup_exclude_refusal(entry: str, data: Mapping) -> str:
+    """Why one ``backup.exclude`` entry is refused, or an empty string."""
+    if any(ord(char) < 32 or ord(char) == 127 for char in entry):
+        return "holds a line break or another control character, which no folder name carries"
+    if entry.startswith("/"):
+        return "is absolute; name the folder relative to library.root"
+    segments = entry.split("/")
+    if all(segment in ("", ".") for segment in segments):
+        return "names the library root itself, which would leave the whole library out"
+    if ".." in segments:
+        return "climbs out of the library root with '..'"
+    if any(segment in ("", ".") for segment in segments):
+        return (
+            "is not written plainly: name the folder as names joined by single "
+            "slashes, with no trailing slash and no '.'"
+        )
+    if any(char in _EXCLUDE_PATTERN_CHARACTERS for char in entry):
+        return (
+            "holds a character rclone reads as a pattern or an escape "
+            "(* ? [ ] { } \\), and only whole folders named plainly are left out"
+        )
+    folder = _folded(entry)
+    root, db_path = _dig(data, "library.root"), _dig(data, "library.db_path")
+    if isinstance(root, str) and isinstance(db_path, str) and root.strip() and db_path.strip():
+        try:
+            database = _folded(Path(db_path).relative_to(Path(root)).as_posix())
+        except ValueError:
+            database = None
+        # A sidecar is the database's name and a suffix, so a name the database
+        # path starts is refused with the folders holding it.
+        if database is not None and (_covers(folder, database) or folder.startswith(database)):
+            return (
+                "names the rekordbox database fileset or a folder holding it, "
+                "which the backup must always carry"
+            )
+    state = _dig(data, "library.state_dirname")
+    state = _folded(state if isinstance(state, str) and state.strip() else DEFAULT_STATE_DIRNAME)
+    if _covers(folder, state) or _covers(state, folder):
+        return (
+            "names the library's state folder, a folder holding it or one inside "
+            "it, which the backup must always carry"
+        )
+    return ""
+
+
+def _validate_backup_exclude(data: Mapping) -> list[str]:
+    """The folders the files backup leaves out (U1124): a list of folders under the
+    library root, none of which can leave out the root, the database fileset or
+    the state folder. Absent or empty leaves nothing out."""
+    value = _dig(data, BACKUP_EXCLUDE_KEY)
+    if value is None:
+        return []
+    if not isinstance(value, list | tuple) or not all(isinstance(one, str) for one in value):
+        return [
+            f"{BACKUP_EXCLUDE_KEY} must be a list of folders relative to library.root, "
+            f"such as [\"Sets\"], found {value!r}. A value that names no folder "
+            f"cannot say what the files backup leaves out."
+        ]
+    problems = []
+    for entry in value:
+        why = _backup_exclude_refusal(entry, data)
+        if why:
+            problems.append(f"{BACKUP_EXCLUDE_KEY} entry {entry!r} {why}.")
+    return problems
 
 
 def _validate_keep_folders(data: Mapping) -> list[str]:
@@ -922,6 +1009,18 @@ def _outbound(raw: Mapping) -> OutboundConfig:
     """The outbound section, the skip list held as a tuple so the frozen config stays hashable."""
     built = _build(OutboundConfig, raw)
     return replace(built, pair_skip_folders=tuple(str(one) for one in built.pair_skip_folders))
+
+
+def _backup(data: Mapping) -> BackupConfig:
+    """The backup section: ``remote`` derived from the destinations when the file
+    omits it, validation having checked they name one remote, and the folders
+    left out held as a tuple so the frozen config stays hashable (U1124)."""
+    built = _build(
+        BackupConfig, data.get("backup") or {}, overrides={"remote": derived_backup_remote(data)}
+    )
+    if built.exclude is None:
+        return built
+    return replace(built, exclude=tuple(str(one) for one in built.exclude))
 
 
 def _acquisition(raw: Mapping) -> AcquisitionConfig:
