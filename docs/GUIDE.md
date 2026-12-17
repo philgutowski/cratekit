@@ -4220,6 +4220,27 @@ carries them), and the library's rehearsal areas, the scratch each rehearsal
 on a copy leaves in the library's state folder, which is nobody's state and
 is never restored; each is left out only when it sits under the library root.
 
+`backup.exclude` names folders the files backup never sends (U1124), each
+relative to the library root, such as `exclude = ["Sets", "Music/Scratch"]`
+under `[backup]`: a folder of long recordings that would add an hour to the
+backup a sync waits on. Each is anchored at the root, so `Music/Scratch` leaves
+out that folder and no other folder of the same name deeper in the tree. A file
+under one is never sent and never counted as a change, so a run whose only new
+files are there is a skip. What the mirror already holds of a folder left out
+stays on the remote, since no command deletes what an exclude passes over;
+remove it there by hand if it should go. The first run after the list changes
+is a full check, since the record of the last backup was kept for the old list.
+A restore still brings back whatever the mirror holds of a folder left out, and
+`crate fork` still copies it. The key is refused, naming the entry and why,
+when an entry is absolute, climbs out with `..`, names the root, is not written
+as plain names joined by single slashes, holds a character rclone reads as a
+pattern (`* ? [ ] { } \`) or a line break, or names the database fileset,
+rekordbox's analysis share beside a database under the root, or the library's
+state folder, a folder holding any of them, or one inside the share or the
+state folder, whatever its case. Absent or empty, nothing more is left out. Doctor's
+files portion age names the folders left out, so the age is never read as
+covering them.
+
 `--only database` or `--only files` backs up that portion alone (U1102), the
 way the menu bar app does when rekordbox quits and on its schedule; the
 database portion still refuses while rekordbox or its agent runs and still
@@ -4277,7 +4298,10 @@ identity is read and is not the root's. Once the two destinations are read as
 this library's (below, which is checked before the root's files), it refuses
 `library-root-unproven` when the
 root holds no file at all, none outside the library's own state folder while
-the last completed backup held some, or under a tenth of what it held. The
+the last completed backup held some, or under a tenth of what it held outside
+the folders `backup.exclude` names today; after that list changes, the count is
+taken again from the record of the last backup, and with no record left there
+is no tenth to compare until a backup completes. The
 refused files backup sends no file, archives nothing and leaves the files age
 as it was; the database part runs or refuses on its own, as always. Mount the
 volume and run it again. A library emptied on purpose is backed up with
@@ -4504,7 +4528,7 @@ crate fork --target /path/to/second-drive --drive-name source
   and after, whether a rename ran, and that plain root.
 
 - **What it carries.** The music and rekordbox's own `PIONEER` folder, copied
-  off this drive with the backup mirror's excludes and checked by content;
+  off this drive with the library's own excludes and checked by content;
   the database, from the newest snapshot this library's backup took, marked
   with its volume identity; and the library's own decisions: the taxonomy,
   the tree registry and convergence, routing intents, tombstones and
@@ -4888,6 +4912,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `backup.dest` | unset, an rclone `remote:path` |
 | `backup.archive_root` | unset, an rclone `remote:path` |
 | `backup.db_dest_root` | unset, an rclone `remote:path` |
+| `backup.exclude` | unset, folders under the library root the files backup never sends (U1124) |
 | `reports.intake_stale_days` | 30 |
 | `reports.intake_expired_days` | 90 (the intake aging report's expired band only, for a playlist under INBOX outside its Archive; one in INBOX / Archive or an `Old` not yet moved over reads as kept, and the rotation no longer reads it, U1120) |
 | `reports.open_gate_stale_days` | 7 |
