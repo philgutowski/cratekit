@@ -1,0 +1,26 @@
+name = "u1124-composites"
+pass_kind = "light"
+
+# M13 of u1124-rows.toml measured zero: a folder holding the database holds the
+# analysis share beside it, so the share refusal, whose message also names the
+# database, refuses the same entry. Its composite drops the folder arm of both
+# refusals together, the thing M13 guards: a folder holding the database left out.
+
+[[rows]]
+id = "C1_folder_holding_the_database_both_layers"
+description = "validator: refuse neither a folder holding the database nor one holding the share, so `db` is accepted and the database folder is left out of the files mirror"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''            if _covers(folder, database) or folder.startswith(database):
+                return (
+                    "names the rekordbox database fileset or a folder holding it, "
+                    "which the backup must always carry"
+                )
+            if _covers(folder, share) or _covers(share, folder):'''
+new = '''            if folder.startswith(database):
+                return (
+                    "names the rekordbox database fileset or a folder holding it, "
+                    "which the backup must always carry"
+                )
+            if _covers(share, folder):'''

@@ -1919,3 +1919,89 @@ Ledger only.
 **Measured cost.** Not driven on a real HFS+ or case insensitive volume; the refusal names the files and nothing is written, so the cost is a rerun into another folder.
 
 **Closes when:** an entry is planned when it is the same file as a planned output (`os.path.samefile`) or its name matches after normalising case and Unicode form. Ledger only.
+
+---
+
+## R-2713. A database path written with a dot dot segment passes the backup exclude guard for the share and the database
+
+**Found:** at the review of #1541, U1124, 2026-12-16.
+
+**The mechanism.** `_backup_exclude_refusal` takes the database path relative
+to the root with `Path.relative_to`, without normalizing it, while the
+containment check reads it through `is_inside`, which does. With `db_path =
+<root>/x/../db/master.db` and `exclude = ["db/share"]`, the config loads and the
+walk leaves out `db/share`. `_library_excludes` has the same gap, emitting
+`/x/../db/master.db`, which matches nothing, which predates U1124.
+
+**Measured cost.** Driven by round two's review on a fixture config. The
+producer is a hand edited database path; the wizard writes a plain one, so how
+reachable it is was not measured.
+
+**Closes when:** the database path is normalized once where the config is
+loaded, or refused when it is not plain. Ledger only: the producer is a hand
+edited non standard spelling, as with the state folder's.
+
+---
+
+## R-2714. A backup exclude entry differing from the folder only by case or Unicode form leaves nothing out while doctor names it
+
+**Found:** at the review of #1541, U1124, 2026-12-16.
+
+**The mechanism.** The files walk matches names exactly, and rclone's filters
+are case sensitive by default, so `exclude = ["recorded things"]` against a
+folder named `Recorded Things`, or a composed name against a decomposed one,
+leaves nothing out on either side. Doctor's files portion age still names the
+entry as left out. The validator folds case and Unicode form only to refuse
+more, never to match the folder on disk.
+
+**Measured cost.** Reasoned from the walk's regex and rclone's documented
+default; not driven on macOS or with a real rclone, which the container lacks.
+What a person pays is a backup slower than expected, never a file lost: the
+folder is sent as before.
+
+**Closes when:** doctor checks each entry against the folder on disk and says
+when it names nothing there, or the walk and rclone match case insensitively
+on a case insensitive volume. Ledger only: the cost is time, and nothing is
+lost or unsent.
+
+---
+
+## R-2715. A restore into a target that already holds a left out folder copies the mirror's older copies over it
+
+**Found:** at the review of #1541, U1124, 2026-12-16.
+
+**The mechanism.** U1124 decided that the restore mirror keeps the library's
+own excludes, so `crate restore run --from-backup` brings back whatever the
+mirror holds of a folder `backup.exclude` names. That copy can be months old,
+since the backup stopped sending the folder. Into a target that already holds
+the folder, `rclone copy` replaces a newer file whose size or time differ with
+the mirror's older one, and brings back files deleted since.
+
+**Measured cost.** Not driven: the container has no rclone. The GUIDE's
+restore examples restore into an empty target, where nothing newer exists to
+replace; whether a restore into a full target is reachable was not measured.
+
+**Closes when:** the restore mirror leaves out a folder the target already
+holds and `backup.exclude` names, or says so in its plan. Ledger only: the
+documented use restores into an empty target.
+
+---
+
+## R-2716. A state folder spelled with a leading dot segment passes the backup exclude guard
+
+**Found:** at the review of #1541, U1124, 2026-12-16.
+
+**The mechanism.** `_validate_backup_exclude` compares each entry with
+`library.state_dirname` as written. With `state_dirname = "./.cratekit"` and
+`exclude = [".cratekit"]`, `validate()` returns nothing, the mirror's excludes
+gain `/.cratekit/**`, and the files backup leaves the state folder out.
+`state_dirname` itself is not validated at all, which predates U1124.
+
+**Measured cost.** Driven by the review on a fixture config: the state folder
+is left out of the files mirror. No config is known to spell the state folder
+this way, and the wizard writes `.cratekit`, so how reachable it is was not
+measured.
+
+**Closes when:** `state_dirname` is validated as plain names joined by single
+slashes, or the exclude guard normalizes it before comparing. Ledger only: the
+producer is a hand edited non standard spelling.

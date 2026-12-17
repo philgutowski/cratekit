@@ -64,6 +64,11 @@ DEFAULT_KEEP_FOLDERS: tuple[str, ...] = ("WIP", "GIG READY", "ARCHIVE", "Bandcam
 
 
 KEEP_FOLDERS_KEY = "library.keep_folders"
+#: rekordbox's analysis share, the folder beside the configured database that
+#: every stored analysis path is relative to.
+ANALYSIS_SHARE_DIRNAME = "share"
+#: The library state folder's name under the root when the file names none.
+DEFAULT_STATE_DIRNAME = ".cratekit"
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +93,7 @@ class LibraryConfig:
     processed_dir: str = DEFAULT_PROCESSED_DIR
     sets_dir: str = "Set_Recordings"
     #: The library-scoped state root's directory name, relative to ``root``.
-    state_dirname: str = ".cratekit"
+    state_dirname: str = DEFAULT_STATE_DIRNAME
     #: Ordered, first match wins, since one prefix can be another's prefix.
     #: Populated at setup from what the database contains.
     location_prefix_map: tuple[PrefixMapping, ...] = ()
@@ -257,6 +262,14 @@ class BackupConfig:
     dest: str | None = None
     archive_root: str | None = None
     db_dest_root: str | None = None
+    #: U1124. Folders under the library root, relative to it, that the files
+    #: backup never sends, each anchored at the root. None, the default, keeps
+    #: the key out of the file, so a config without it is byte for byte today's.
+    exclude: tuple[str, ...] | None = None
+
+
+#: U1124. The key naming the folders the files backup leaves out.
+BACKUP_EXCLUDE_KEY = "backup.exclude"
 
 
 #: The three keys rclone is handed as targets, in wizard order, shared by the

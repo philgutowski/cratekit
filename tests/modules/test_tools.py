@@ -14,6 +14,7 @@ import shutil
 import stat
 import subprocess
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1228,10 +1229,10 @@ def test_the_emptied_flag_passes_on_the_files_record_and_not_on_the_fact_file_al
     moment = datetime(2026, 1, 1, tzinfo=timezone.utc)
     backup_facts.record(cfg, backup_facts.Portion.DATABASE, completed_at=moment, destination="d")
     assert backup_facts.path_for(cfg).is_file()
-    why, first = backup_proof._unproven(cfg, anything=True, held=0, emptied=True)
+    why, first = backup_proof._unproven(cfg, anything=True, held=0, emptied=True, excludes=())
     assert backup_proof.EMPTIED_FLAG in why and first is False
     backup_facts.record(cfg, backup_facts.Portion.FILES, completed_at=moment, destination="d")
-    assert backup_proof._unproven(cfg, anything=True, held=0, emptied=True) == ("", False)
+    assert backup_proof._unproven(cfg, anything=True, held=0, emptied=True, excludes=()) == ("", False)
 
 
 def test_the_engine_helpers_keep_their_shapes(cfg):
@@ -1935,6 +1936,23 @@ def test_the_file_half_of_a_restore_copies_and_never_syncs(cfg, tmp_path, rclone
     # It is off by default: the two halves cost very differently.
     plan = _restore(cfg, target=target, snapshot="2026-08-01T000000Z", runner=_listing(cfg))
     assert backup.RESTORE_MIRROR not in [c.label for c in plan.commands]
+
+
+def test_the_file_half_of_a_restore_brings_back_a_folder_the_backup_leaves_out(
+    cfg, tmp_path, rclone
+):
+    """U1124: a folder ``backup.exclude`` names is left out of what a backup sends,
+    never out of what a restore brings back, so the mirror copies what it holds of it."""
+    folder = "Late Night, Side A \u00b7 Take 2"
+    left = replace(cfg, backup=replace(cfg.backup, exclude=(folder,)))
+    assert f"/{folder}/**" in backup.mirror_excludes(left)
+    plan = _restore(
+        left, target=_scratch(left, tmp_path), snapshot="2026-08-01T000000Z",
+        include_mirror=True, runner=Recorder(),
+    )
+    (mirror,) = [c for c in plan.commands if c.label == backup.RESTORE_MIRROR]
+    assert not [arg for arg in mirror.argv if folder in arg], mirror.argv
+    assert "/db/master.db" in mirror.argv, "the restore still leaves out the database"
 
 
 @pytest.mark.parametrize(

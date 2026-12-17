@@ -474,9 +474,10 @@ def database_fileset(cfg: config.Config) -> tuple[Path, ...]:
 _REHEARSAL_AREAS_KEY = "rehearsal_areas"
 
 
-def _mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
+def _library_excludes(cfg: config.Config) -> tuple[str, ...]:
     """Volume clutter, the destination's own marker, and the database fileset and
-    the rehearsal areas, each anchored at the volume root."""
+    the rehearsal areas, each anchored at the volume root: what no copy of the
+    library root carries, whatever ``backup.exclude`` names."""
     root = cfg.library.root
     patterns = [*VOLUME_EXCLUDES, DESTINATION_MARKER_EXCLUDE]
     for path in database_fileset(cfg):
@@ -494,10 +495,32 @@ def _mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
     return tuple(patterns)
 
 
+def left_out(cfg: config.Config) -> tuple[str, ...]:
+    """The folders ``backup.exclude`` names, each anchored at the volume root as a
+    whole folder (U1124). Empty when the key is absent or empty."""
+    return tuple("/" + folder + "/**" for folder in cfg.backup.exclude or ())
+
+
+def _mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
+    """What the files backup leaves out: the library's own excludes, then the
+    folders ``backup.exclude`` names. The full mirror, the quick run's walk, the
+    record comparison and the settled record all read this one list, so a file
+    left out is never sent and never a change. No command is told to delete what
+    an exclude passes over, so the mirror keeps what it holds of a folder left out."""
+    return (*_library_excludes(cfg), *left_out(cfg))
+
+
 def mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
-    """The backup mirror's own excludes, for another copy of the library root that
-    must leave out what the mirror leaves out: the fork's music half (U975)."""
+    """The backup mirror's own excludes, the folders ``backup.exclude`` names among them."""
     return _mirror_excludes(cfg)
+
+
+def library_excludes(cfg: config.Config) -> tuple[str, ...]:
+    """What no copy of the library root carries, for another copy that must leave
+    out what the mirror leaves out but not what a backup alone leaves out: the
+    fork's music half (U975), which copies a folder ``backup.exclude`` names
+    (decided in U1124)."""
+    return _library_excludes(cfg)
 
 
 def exclude_args(patterns: Sequence[str]) -> tuple[str, ...]:
@@ -718,7 +741,9 @@ def _plan_files(
     else:
         # The walk refused, so the floor and the census are counted another way.
         anything, held = backup_record.probe(root, excludes, state_dirname)
-    unproven, new_library = _unproven(cfg, anything=anything, held=held, emptied=emptied)
+    unproven, new_library = _unproven(
+        cfg, anything=anything, held=held, emptied=emptied, excludes=excludes
+    )
     if unproven:
         return PortionPlan(
             portion=backup_facts.Portion.FILES,
@@ -1681,7 +1706,7 @@ __all__ = [
     "LIST_SNAPSHOT_CONTENTS", "RESTORE_MIRROR", "RESTORE_SHARE", "SNAPSHOT_SHARE",
     "RestorePlan", "ShareRestore", "absent_analysis_share", "comparison_mode",
     "comparison_report", "database_fileset", "database_target_for", "dry_run_argv",
-    "exclude_args", "mirror_excludes", "rclone_path", "stamp_time",
+    "exclude_args", "left_out", "library_excludes", "mirror_excludes", "rclone_path", "stamp_time",
     "latest_snapshot", "plan_backup", "snapshot_filenames", "plan_payload", "plan_restore",
     "outcome_payload", "quick_report", "rekordbox_processes_running", "run_backup", "snapshot_report",
     "run_restore", "running_process_names", "share_destination", "share_is_held",

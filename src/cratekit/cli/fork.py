@@ -141,14 +141,16 @@ def _under(path: Path, root: Path) -> str | None:
 
 
 def fork_excludes(cfg: config.Config) -> tuple[str, ...]:
-    """What the music half never copies: the backup mirror's own excludes (the
-    database comes from the snapshot), this library's state folder, its run
+    """What the music half never copies: the library's own excludes the backup
+    mirror starts from (the database comes from the snapshot), but not a folder
+    ``backup.exclude`` names, which a fork still copies (U1124), this library's
+    state folder, its run
     sentinel and set workspaces, which the state half decides entry by entry, and
     the download staging, which holds the first person's unfiled downloads."""
     from cratekit.modules.tools import backup
 
     root = Path(cfg.library.root)
-    patterns = list(backup.mirror_excludes(cfg))
+    patterns = list(backup.library_excludes(cfg))
     for path, folder in (
         (config.library_state_dir(cfg), True),
         (config.state_path("active_run_sentinel", cfg), False),

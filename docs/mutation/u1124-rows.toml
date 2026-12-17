@@ -1,0 +1,228 @@
+name = "u1124"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_anchor_dropped"
+description = "left_out: drop the leading slash, so a folder is left out wherever its name appears in the tree"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''    return tuple("/" + folder + "/**" for folder in cfg.backup.exclude or ())'''
+new = '''    return tuple(folder + "/**" for folder in cfg.backup.exclude or ())'''
+
+[[rows]]
+id = "M2_whole_folder_dropped"
+description = "left_out: drop the trailing /**, so the pattern names the folder and not what it holds"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''    return tuple("/" + folder + "/**" for folder in cfg.backup.exclude or ())'''
+new = '''    return tuple("/" + folder for folder in cfg.backup.exclude or ())'''
+
+[[rows]]
+id = "M3_mirror_ignores_the_key"
+description = "_mirror_excludes: leave the configured folders out of the mirror's list, so they are sent and counted"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''    return (*_library_excludes(cfg), *left_out(cfg))'''
+new = '''    return _library_excludes(cfg)'''
+
+[[rows]]
+id = "M4_restore_takes_the_backup_set"
+description = "restore mirror: pass the backup's set, so a restore leaves out what the mirror holds of a folder left out"
+file = "src/cratekit/modules/tools/backup_snapshot.py"
+surface = "user"
+tests = ["tests/modules/test_tools.py", "tests/test_backup_exclude.py"]
+old = '''                    *_exclude_args(_library_excludes(cfg)),'''
+new = '''                    *_exclude_args(_library_excludes(cfg) + tuple("/" + f + "/**" for f in cfg.backup.exclude or ())),'''
+
+[[rows]]
+id = "M5_fork_takes_the_backup_set"
+description = "fork_excludes: read the mirror's set, so a fork leaves out a folder only the backup should"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py", "tests/test_fork.py"]
+old = '''    patterns = list(backup.library_excludes(cfg))'''
+new = '''    patterns = list(backup.mirror_excludes(cfg))'''
+
+[[rows]]
+id = "M6_control_characters"
+description = "validator: accept a control character in an entry"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    if any(ord(char) < 32 or ord(char) == 127 for char in entry):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M7_absolute"
+description = "validator: read only a doubled leading slash as absolute"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    if entry.startswith("/"):'''
+new = '''    if entry.startswith("//"):'''
+
+[[rows]]
+id = "M8_the_root"
+description = "validator: drop the refusal of an entry naming the root"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    if all(segment in ("", ".") for segment in segments):'''
+new = '''    if all(segment == "" for segment in segments) and False:'''
+
+[[rows]]
+id = "M9_climbs_out"
+description = "validator: accept a '..' segment"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    if ".." in segments:'''
+new = '''    if "..." in segments:'''
+
+[[rows]]
+id = "M10_not_plain"
+description = "validator: accept an empty or '.' segment"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    if any(segment in ("", ".") for segment in segments):'''
+new = '''    if any(segment == "." for segment in segments[:-1]) and False:'''
+
+[[rows]]
+id = "M11_escape_character"
+description = "validator: leave the backslash out of the characters rclone reads as a pattern"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''_EXCLUDE_PATTERN_CHARACTERS = frozenset("*?[]{}\\")'''
+new = '''_EXCLUDE_PATTERN_CHARACTERS = frozenset("*?[]{}")'''
+
+[[rows]]
+id = "M12_sidecar"
+description = "validator: accept a database sidecar's name"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''            if _covers(folder, database) or folder.startswith(database):'''
+new = '''            if _covers(folder, database):'''
+
+[[rows]]
+id = "M13_folder_holding_the_database"
+description = "validator: refuse only the database path itself, not a folder holding it"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''            if _covers(folder, database) or folder.startswith(database):'''
+new = '''            if folder.startswith(database):'''
+
+[[rows]]
+id = "M14_case"
+description = "_folded: compare with case kept, so a name in another case passes"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    return unicodedata.normalize("NFC", text).casefold()'''
+new = '''    return unicodedata.normalize("NFC", text)'''
+
+[[rows]]
+id = "M15_inside_the_state_folder"
+description = "validator: accept a folder inside the state folder"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    if _covers(folder, state) or _covers(state, folder):'''
+new = '''    if _covers(folder, state):'''
+
+[[rows]]
+id = "M16_covers_equality"
+description = "_covers: drop equality, so the state folder or the analysis share named exactly passes"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    return path == folder or path.startswith(folder + "/")'''
+new = '''    return path.startswith(folder + "/")'''
+
+[[rows]]
+id = "M17_validator_not_wired"
+description = "validate: never call the backup.exclude validator"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    problems += _validate_backup_exclude(data)
+'''
+new = ''''''
+
+[[rows]]
+id = "M18_not_a_list"
+description = "validator: accept a list holding something other than a name"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    if not isinstance(value, list | tuple) or not all(isinstance(one, str) for one in value):'''
+new = '''    if not isinstance(value, list | tuple | str | dict):'''
+
+[[rows]]
+id = "M19_loader_tuple"
+description = "_backup: keep the list as loaded, unhashable in a frozen config"
+file = "src/cratekit/core/config_validate.py"
+surface = "maintainer"
+tests = ["tests/test_backup_exclude.py"]
+old = '''    return replace(built, exclude=tuple(str(one) for one in built.exclude))'''
+new = '''    return built'''
+
+[[rows]]
+id = "M20_doctor_silent"
+description = "doctor: never name the folders the files portion leaves out"
+file = "src/cratekit/cli/doctor_backup.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py", "tests/test_doctor.py"]
+old = '''    if not folders or backup_facts.PORTIONS[key.split(".")[-1]] is not backup_facts.Portion.FILES:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "M21_doctor_wrong_portion"
+description = "doctor: name the folders on the database portion instead of the files portion"
+file = "src/cratekit/cli/doctor_backup.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py", "tests/test_doctor.py"]
+old = '''    if not folders or backup_facts.PORTIONS[key.split(".")[-1]] is not backup_facts.Portion.FILES:'''
+new = '''    if not folders or backup_facts.PORTIONS[key.split(".")[-1]] is backup_facts.Portion.FILES:'''
+
+[[rows]]
+id = "S1_walk_anchor"
+description = "sample of an existing guard: the walk reads an anchored exclude as matching at any depth"
+file = "src/cratekit/modules/tools/backup_record.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py", "tests/test_backup_quick.py"]
+old = '''    head = "^" if anchored else "(?:^|/)"'''
+new = '''    head = "(?:^|/)"'''
+
+[[rows]]
+id = "M22_analysis_share"
+description = "validator: accept an entry covering or inside the analysis share beside a database under the root"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py"]
+old = '''            if _covers(folder, share) or _covers(share, folder):'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M23_census_under_another_list"
+description = "_history: trust a census counted under another list of folders left out"
+file = "src/cratekit/modules/tools/backup_proof.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py", "tests/test_backup_unproven_root.py", "tests/modules/test_tools.py"]
+old = '''    if census is not None and set(census.left_out) == set(cfg.backup.exclude or ()):'''
+new = '''    if census is not None:'''
+
+[[rows]]
+id = "M24_record_counted_as_kept"
+description = "count_carried: count every recorded path outside the state folder, whatever is left out now"
+file = "src/cratekit/modules/tools/backup_record.py"
+surface = "user"
+tests = ["tests/test_backup_exclude.py", "tests/test_backup_unproven_root.py", "tests/test_backup_quick.py"]
+old = '''    return sum(1 for rel in entries if held(rel, state_dirname) and carried(rel))'''
+new = '''    return sum(1 for rel in entries if held(rel, state_dirname))'''

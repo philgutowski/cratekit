@@ -11,9 +11,10 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 
 from cratekit.core import config
+from cratekit.core.config_schema import ANALYSIS_SHARE_DIRNAME
 
 #: The directory beside the database that holds the analysis store.
-SHARE_DIRNAME = "share"
+SHARE_DIRNAME = ANALYSIS_SHARE_DIRNAME
 
 
 def share_root(cfg: config.Config) -> Path:
