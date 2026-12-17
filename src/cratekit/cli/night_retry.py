@@ -128,10 +128,11 @@ def read(path: Path | None = None) -> dict[str, Any] | None:
     ):
         raise ValueError(f"{target} is not a night retry this build reads")
     try:
-        for when in (state["until"], *state["slots"]):
-            datetime.fromisoformat(str(when))
+        times = [datetime.fromisoformat(str(when)) for when in (state["until"], *state["slots"])]
     except ValueError:
         raise ValueError(f"{target} names a time this build cannot read") from None
+    if any(when.tzinfo is None for when in times):
+        raise ValueError(f"{target} names a time with no zone")
     return state
 
 
@@ -293,6 +294,13 @@ def schedule(night: str, refused_at: datetime, line: str, *, run_id: str) -> str
     under the staging lock (:func:`cratekit.cli.schedule.install_retry`).
     Whatever stops it is said, never raised: the refusal stands as it was.
     """
+    try:
+        kept = read()
+    except ValueError:
+        kept = None
+    if kept is not None and kept.get("night") == night:
+        # One retry a night, so a firing by hand never adds tries to it.
+        return f"no retry, since the night's retry was scheduled already ({kept['status']})"
     at = slots(refused_at)
     if not at:
         last = night_budget.frees_at(refused_at) - MARGIN
@@ -321,6 +329,11 @@ def clear() -> None:
         agents.clear_retry()
     except CratekitError:
         pass
+    supersede()
+
+
+def supersede() -> None:
+    """Mark a pending retry superseded, so nothing says one is still to come."""
     try:
         state = read()
     except ValueError:
@@ -379,6 +392,7 @@ __all__ = [
     "read",
     "schedule",
     "slots",
+    "supersede",
     "superseded",
     "write",
 ]

@@ -333,3 +333,140 @@ def test_a_retry_agent_launchd_will_not_load_is_removed_and_no_retry_is_kept(
     assert not (agents / schedule.RETRY_PLIST_NAME).exists()
     assert night_retry.read() is None
     assert "no retry, since the retry agent could not be loaded" in _status()["line"]
+
+
+# Review round one
+
+
+def test_after_remove_no_verb_says_a_retry_is_still_to_come(
+    scheduled, one_pass, net  # noqa: F811
+):
+    _refused_offline(net)
+    exited(drive(["schedule", "remove"]))
+
+    assert night_retry.read()["status"] == night_retry.SUPERSEDED
+    rows = exited(drive(["sync", "night", "--last"]))["data"]["checks"]
+    assert "sync.night.retry.pending" not in {row["key"] for row in rows}
+
+
+def test_a_firing_by_hand_offline_never_adds_tries_to_the_nights_retry(
+    scheduled, one_pass, net, monkeypatch  # noqa: F811
+):
+    _refused_offline(net)
+    slots = night_retry.slots(NIGHT_AT)
+    for slot in slots[:2]:
+        _at(monkeypatch, slot)
+        exited(drive(["sync", "night", "--retry"]), ExitCode.REFUSED_BY_POLICY)
+    _at(monkeypatch, slots[1] + timedelta(minutes=10))
+    scheduled.calls.clear()
+
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+
+    state = night_retry.read()
+    assert state["left"] == 1 and state["slots"] == [s.isoformat(timespec="minutes") for s in slots]
+    assert "no retry, since the night's retry was scheduled already" in _status()["line"]
+    assert "bootstrap" not in scheduled.verbs()
+
+
+def test_a_retry_whose_run_cannot_be_recorded_runs_no_pass(
+    scheduled, one_pass, net, monkeypatch  # noqa: F811
+):
+    offline = _refused_offline(net)
+    offline.down = set()
+    _at(monkeypatch, night_retry.slots(NIGHT_AT)[0])
+    monkeypatch.setattr(night_retry, "write", lambda state: "no room")
+
+    envelope = exited(drive(["sync", "night", "--retry"]))
+
+    assert envelope["outcome"] == "no_op" and "no room" in envelope["data"]["checks"][0]["detail"]
+    assert one_pass.calls == []
+
+
+def test_a_retry_naming_a_time_with_no_zone_runs_nothing(plain, one_pass, net):  # noqa: F811
+    net(set())
+    state = night_retry.new("2026-11-21", NIGHT_AT, night_retry.slots(NIGHT_AT), "line")
+    state["until"] = "2026-11-22T12:00"
+    night_retry.write(state)
+
+    envelope = exited(drive(["sync", "night", "--retry"]))
+
+    assert envelope["outcome"] == "no_op"
+    assert "no zone" in envelope["data"]["checks"][0]["detail"]
+    assert one_pass.calls == []
+
+
+def test_a_retry_is_written_under_the_staging_lock(
+    scheduled, agents, one_pass, net, foreign  # noqa: F811
+):
+    foreign()
+
+    _refused_offline(net)
+
+    assert not (agents / schedule.RETRY_PLIST_NAME).exists()
+    assert "bootstrap" not in scheduled.verbs() and "bootout" not in scheduled.verbs()
+    assert night_retry.read() is None
+    assert "no retry, since " in _status()["line"] and "crate sync land" in _status()["line"]
+
+
+def test_a_retry_is_never_written_for_root(scheduled, agents, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(schedule, "uid", lambda: 0)
+    with pytest.raises(Exception, match="never written for root"):
+        schedule.install_retry(night_retry.slots(NIGHT_AT), run_id="r")
+    assert not (agents / schedule.RETRY_PLIST_NAME).exists()
+
+
+def test_no_retry_beside_a_night_agent_install_did_not_write(
+    scheduled, agents, one_pass, net  # noqa: F811
+):
+    path = agents / schedule.PLIST_NAME
+    document = plistlib.loads(path.read_bytes())
+    document["ProgramArguments"] = [*document["ProgramArguments"], "--calls", "9"]
+    path.write_bytes(plistlib.dumps(document))
+
+    _refused_offline(net)
+
+    assert not (agents / schedule.RETRY_PLIST_NAME).exists()
+    assert "not the one crate schedule install writes" in _status()["line"]
+
+
+@pytest.mark.parametrize("who", ["linux", "root"])
+def test_clear_asks_launchd_nothing_off_the_mac_or_as_root(
+    scheduled, agents, one_pass, net, monkeypatch, who  # noqa: F811
+):
+    _refused_offline(net)
+    scheduled.calls.clear()
+    if who == "linux":
+        monkeypatch.setattr(schedule, "platform", lambda: "linux")
+    else:
+        monkeypatch.setattr(schedule, "uid", lambda: 0)
+
+    assert schedule.clear_retry() is False
+    assert scheduled.calls == []
+    assert (agents / schedule.RETRY_PLIST_NAME).exists()
+
+
+def test_a_retry_launchd_will_not_let_go_of_keeps_its_plist(
+    scheduled, agents, one_pass, net, monkeypatch  # noqa: F811
+):
+    offline = _refused_offline(net)
+    offline.down = set()
+    scheduled.stuck = True
+    _at(monkeypatch, NIGHT_AT + timedelta(days=1))
+
+    exited(drive(["sync", "night"]))
+
+    assert (agents / schedule.RETRY_PLIST_NAME).exists()
+    assert schedule.RETRY_LABEL in scheduled.loaded
+    assert len(one_pass.calls) == 1, "a retry agent left loaded stopped the night"
+
+
+def test_show_warns_over_a_retry_kept_with_no_agent_to_run_it(
+    scheduled, agents, one_pass, net, monkeypatch  # noqa: F811
+):
+    _refused_offline(net)
+    (agents / schedule.RETRY_PLIST_NAME).unlink()
+    monkeypatch.setattr(schedule, "now", lambda: NIGHT_AT.astimezone())
+
+    shown = exited(drive(["schedule", "show"]))
+    row = next(r for r in shown["data"]["checks"] if r["key"] == "schedule.retry")
+    assert row["status"] == "warn" and "no retry agent is installed" in row["detail"]

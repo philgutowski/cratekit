@@ -243,6 +243,8 @@ KEBAB_LITERALS = {
         'sync-bandcamp-no-genre',
         'sync-bandcamp-tags-unread',
     ],
+    # 2026-12-17, U1140: the night's record and retry read and written in one home.
+    'cli/night_retry.py': ['utf-8'],
     # 2026-12-09, U1089: the pass's pair step, its states and the pair downloads' source.
     'cli/sync_pair_step.py': ['answered-in-part', 'not-planned', 'playlist-pair'],
     # 2026-11-01, U190: the tail and the landing, lifted out of the sync pass
@@ -256,7 +258,6 @@ KEBAB_LITERALS = {
         'nothing-new',
         'refused-by-policy',
         'sync-night-status-unwritten',
-        'utf-8',
         'waiting-at-acknowledgment',
         'waiting-at-gate',
     ],

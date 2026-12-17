@@ -867,8 +867,17 @@ def sync_night(ctx: Context) -> Envelope:
             # Past every check: a retry is done, a firing of the schedule ends any
             # retry left from before (U1140).
             if retry is not None:
+                # Read again under the lock, so a retry another firing ended
+                # meanwhile never runs a second pass.
+                retry, why = night_retry.due(started)
+                if retry is None:
+                    return _no_retry(ctx, why)
+                firing.retry = retry
                 firing.fields["retry"] = night_retry.number(retry)
-                night_retry.write(night_retry.ran(retry, started))
+                trouble = night_retry.write(night_retry.ran(retry, started))
+                if trouble:
+                    # Unrecorded, the next slot would run the pass again.
+                    return _no_retry(ctx, trouble)
             else:
                 night_retry.clear()
             settings = provider_gate.GateSettings.from_config(cfg)

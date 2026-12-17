@@ -947,6 +947,8 @@ def remove(ctx: Context) -> Envelope:
         if had_plist:
             _remove_plist(target)
         retried = clear_retry()
+        # A retry kept with no agent to run it is no longer to come (U1140).
+        night_retry.supersede()
     if not (booted or had_plist or retried):
         return ctx.envelope(
             data={
