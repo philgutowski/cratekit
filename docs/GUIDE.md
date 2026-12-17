@@ -5080,6 +5080,14 @@ for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point
 such step: it never follows `CRATEKIT_STATE_DIR`, so a copy run's calls are
 counted in, and stopped by, the live hour's budget.
 
+A code is asked of the provider only when it can be an ISRC: twelve
+characters once hyphens and spaces are dropped and it is upper cased, two
+letters, three letters or digits, then seven digits. Any other code, such as
+the longer ones a recognition service sometimes answers, is not found with no
+call and nothing kept, and the run's ISRC lookups line names it. The provider
+client's own log lines never reach the terminal; when it logs an error during
+a run, the envelope names it under `provider-client-log`.
+
 ## Working with an AI assistant
 
 Twelve operator guides ship with the package, one per workflow area. Keep the
