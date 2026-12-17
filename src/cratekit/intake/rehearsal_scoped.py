@@ -7,7 +7,8 @@ session built by hand; each now takes ``--rehearse``, which opens the same
 scratch area ``sync pair`` and ``inbox rotate`` use
 (:func:`cratekit.intake.rehearsal.open_area`), runs the verb's own body on
 it, names what was copied and its size, REMOVES THE AREA ON SUCCESS AND ON
-FAILURE, and records the plan's digest under the verb's scope.
+FAILURE (and, reading it after, names where it was left when the removal
+failed), and records the plan's digest under the verb's scope.
 
 A RECORD IS KEPT BY SCOPE, NOT BY DIGEST, so the live gate finds the newest
 rehearsal of the same scope (the adopt's rows, the Analyze playlist, the
@@ -17,8 +18,9 @@ reads ``differs-in-writes``, and the apply is refused ``rehearsal-required``
 for every actor, naming the command that rehearses this plan.
 
 NOTHING LIVE IS WRITTEN: the live database's file set is hashed, and the live
-library state folder listed to the file, before and after, the area's own
-root left out.
+library state folder listed to the file, before and after, leaving out the
+area's own root, the locks, and the backup facts another process writes
+(:data:`STATE_NOT_WITNESSED`) with its writer's temporary file.
 """
 
 from __future__ import annotations
@@ -219,6 +221,8 @@ def state_listing(cfg: config.Config) -> tuple[tuple[str, int, int], ...]:
     if not root.is_dir():
         return ()
     others = _not_witnessed(cfg)
+    # THE ATOMIC WRITER'S TEMPORARY FILE beside each, which it renames over it (round two).
+    beside = frozenset(path.parent for path in others)
     found = []
     for folder, dirs, files in os.walk(root):
         here = Path(folder)
@@ -228,6 +232,8 @@ def state_listing(cfg: config.Config) -> tuple[tuple[str, int, int], ...]:
         for name in sorted(files):
             path = here / name
             if path in others or name.endswith(".lock"):
+                continue
+            if here in beside and name.endswith(".tmp"):
                 continue
             try:
                 stat = path.lstat()
@@ -332,7 +338,7 @@ def rehearse(
     answers the plan's digest, its lines and the facts it read back; the
     record is kept under ``key``, the verb's scope. ``history`` carries the
     session log into the area. THE AREA IS REMOVED ON SUCCESS AND ON FAILURE,
-    and a failure says so; NOTHING LIVE IS WRITTEN, witnessed before and after.
+    read after and named when the removal left it; NOTHING LIVE IS WRITTEN, witnessed before and after.
     """
     before = rehearsal.witness(cfg, ())
     state_before = state_listing(cfg)
@@ -343,38 +349,31 @@ def rehearse(
             digest, plan, done = body(area)
         sizes = copied(area)
     except CratekitError as exc:
-        _removed_after_failure(cfg, area, before, state_before)
+        left = _removed_after_failure(cfg, area, before, state_before)
         inner = exc.cause
         raise refuse(
             inner.reason,
-            f"{inner.message}; the rehearsal area was removed and nothing in the "
-            f"library was written",
+            f"{inner.message}; {removal_said(left)} and nothing in the library was written",
             remedy=inner.remediation.remedy,
             steps=inner.remediation.steps,
             origin=_ORIGIN,
-            detail={**dict(inner.detail), "rehearsal_area_removed": True},
+            detail={**dict(inner.detail), "rehearsal_area_removed": left["area removed"]},
             inner=inner,
         ) from exc
     except Exception as exc:
-        _removed_after_failure(cfg, area, before, state_before)
+        left = _removed_after_failure(cfg, area, before, state_before)
         raise refuse(
             "internal-error",
-            f"the rehearsal failed ({type(exc).__name__}: {exc}); the rehearsal area was "
-            f"removed and nothing in the library was written",
+            f"the rehearsal failed ({type(exc).__name__}: {exc}); {removal_said(left)} and "
+            f"nothing in the library was written",
             remedy=Remedy.REPORT_DEFECT,
             origin=_ORIGIN,
-            detail={"rehearsal_area_removed": True},
+            detail={"rehearsal_area_removed": left["area removed"]},
         ) from exc
-    rehearsal.remove(area)
+    gone = _removed(area)
     rehearsal.assert_untouched(before)
     _assert_state_untouched(cfg, state_before)
-    # READ, NEVER ASSUMED: the removal ignores errors (review round one).
-    removed = area_removed(area)
-    kept: dict[str, Any] = {
-        "run": area.run_id, **done, "copied": sizes, "area removed": removed,
-        **({} if removed else {"area left": [str(path) for path in area.paths]}),
-        **needed.facts(),
-    }
+    kept: dict[str, Any] = {"run": area.run_id, **done, "copied": sizes, **gone, **needed.facts()}
     recorded = rehearsal.record(
         run_id, verb=verb.name, key=key, digest=digest, plan=list(plan), facts=kept,
         fingerprint=needed.fingerprint,
@@ -382,21 +381,31 @@ def rehearse(
     return {**kept, "verdict": "rehearsed", "plan_digest": digest, "record": str(recorded)}
 
 
+def _removed(area: rehearsal.Area) -> dict[str, Any]:
+    """Remove the area and say what is true after: READ, NEVER ASSUMED, since the
+    removal ignores errors (review rounds one and two)."""
+    rehearsal.remove(area)
+    if area_removed(area):
+        return {"area removed": True}
+    return {"area removed": False, "area left": [str(path) for path in area.paths]}
+
+
 def _removed_after_failure(
     cfg: config.Config, area: rehearsal.Area, before: rehearsal.Witness,
     state_before: tuple[tuple[str, int, int], ...],
-) -> None:
-    """Remove the area a rehearsal failed in, then prove the live library unmoved."""
-    rehearsal.remove(area)
+) -> dict[str, Any]:
+    """Remove the area a rehearsal failed in, prove the live library unmoved, say what is left."""
+    gone = _removed(area)
     rehearsal.assert_untouched(before)
     _assert_state_untouched(cfg, state_before)
+    return gone
 
 
 def removal_said(kept: Mapping[str, Any]) -> str:
     """What the screen says of the area: removed, or left and where, as read after."""
     if kept.get("area removed"):
-        return "the area was removed"
-    return f"the area could not be removed and is left at {', '.join(kept.get('area left') or ())}"
+        return "the rehearsal area was removed"
+    return f"the rehearsal area could not be removed and is left at {', '.join(kept.get('area left') or ())}"
 
 
 def area_removed(area: rehearsal.Area) -> bool:

@@ -154,9 +154,9 @@ def test_the_area_carries_the_session_log_only_when_asked(native_library):
 
 
 def test_an_area_the_removal_left_is_said_left_and_never_removed(native_library):
-    assert rehearsal_scoped.removal_said({"area removed": True}) == "the area was removed"
+    assert rehearsal_scoped.removal_said({"area removed": True}) == "the rehearsal area was removed"
     said = rehearsal_scoped.removal_said({"area removed": False, "area left": ["/a", "/b"]})
-    assert said == "the area could not be removed and is left at /a, /b"
+    assert said == "the rehearsal area could not be removed and is left at /a, /b"
 
 
 def test_the_backup_facts_and_the_locks_another_process_writes_are_not_witnessed(native_library):
@@ -167,3 +167,32 @@ def test_the_backup_facts_and_the_locks_another_process_writes_are_not_witnessed
     facts.write_text('{"written": "by the menu bar app"}')
     (config.library_state_dir(cfg) / "a.lock").write_text("held")
     rehearsal_scoped._assert_state_untouched(cfg, before)
+
+
+def test_the_backup_facts_writers_temporary_file_is_not_witnessed(native_library):
+    cfg, _root = native_library
+    facts = config.state_path("backup_facts", cfg)
+    facts.parent.mkdir(parents=True, exist_ok=True)
+    before = rehearsal_scoped.state_listing(cfg)
+    (facts.parent / "tmpabc123.tmp").write_text("{}")
+    rehearsal_scoped._assert_state_untouched(cfg, before)
+
+
+def test_a_removal_that_left_the_area_is_said_on_success_and_on_failure(
+        native_library, monkeypatch):
+    cfg, _root = native_library
+    monkeypatch.setattr(rehearsal, "remove", lambda area: None)
+
+    def body(area):
+        return "d1", ["row = 1"], {}
+
+    kept = rehearsal_scoped.rehearse(cfg, "run-left", VERB, key=KEY, body=body, needed=_needed())
+    assert kept["area removed"] is False and kept["area left"], kept
+
+    def fails(area):
+        raise RuntimeError("a fault on the copy")
+
+    with pytest.raises(CratekitError) as refused:
+        rehearsal_scoped.rehearse(cfg, "run-fails", VERB, key=KEY, body=fails, needed=_needed())
+    assert "the rehearsal area could not be removed and is left at" in refused.value.cause.message
+    assert refused.value.cause.detail["rehearsal_area_removed"] is False

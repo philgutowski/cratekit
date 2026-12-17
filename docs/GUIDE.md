@@ -1034,8 +1034,9 @@ the clear and the resort, writes the plan on the copy (the clear and the
 resort) or plans on it (the adopt, which copies each scope row's analysis
 folder beside the copy and stops short of the apply, since an apply would
 write the real files' tags), records the plan's digest under its scope, and
-removes the area on success and on failure; the screen names what it copied
-and its size, and nothing in the library is written. An adopt whose copy is
+removes the area on success and on failure, naming where it was left if the
+removal fails; the screen names what it copied and its size, and nothing in
+the library is written. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
 shows `rehearsal_verdict`, `equal` or the lines that differ, and an apply over
