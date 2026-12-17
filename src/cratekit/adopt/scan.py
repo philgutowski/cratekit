@@ -423,13 +423,7 @@ def read_level_and_mark(path: Path) -> tuple[int | None, bool]:
     that could not be read is never answered as no mark. The landing's
     prediction reads through it too (:func:`cratekit.intake.filing.predict`).
     """
-    read = tags.read_tags_checked(path, ("energylevel", "peakhand"))
-    stored = read["energylevel"]
-    try:
-        level = None if stored is None else int(stored)
-    except ValueError:
-        raise tags.TagReadFailed(f"energylevel is not a number: {stored!r}") from None
-    return level, bool(read["peakhand"])
+    return tags.read_energy_and_peak_checked(path)
 
 
 def _readings_of(

@@ -1058,7 +1058,7 @@ def test_a_bucket_the_copy_labels_reads_peak_energy_after_the_upgrade_with_no_ha
     assert place == taxonomy.Sub("peak", "Peak Energy")
     plain = taxonomy.peak_place(after.bucket("deep_house"), after.energy)
     assert plain == taxonomy.Sub("peak", "Peak")
-    assert routing.band_places(after, "house_funky_disco") == {
+    assert taxonomy.band_places(after.bucket("house_funky_disco"), after.energy) == {
         "low": "Low Energy", "med": "Med Energy", "high": "High Energy",
         "unsorted": "Unsorted", "peak": "Peak Energy",
     }

@@ -779,7 +779,7 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="taxonomy.upgrade",
         summary=(
-            "add the classes, buckets and vocabulary tables the shipped taxonomy "
+            "add the classes, buckets, vocabulary tables and Peak band the shipped taxonomy "
             "template declares and this library's copy lacks, and state the shipped "
             "schema version"
         ),
@@ -795,7 +795,7 @@ LATER_VERBS: tuple[Entry, ...] = (
             GateSpec(
                 name="taxonomy.upgrade.apply", options=("approve", "abort"),
                 prompt=(
-                    "Add these classes, buckets and vocabulary tables to this "
+                    "Add these classes, buckets, vocabulary tables and the Peak band to this "
                     "library's taxonomy copy and state the shipped schema version?"
                 ),
                 #: Explicit (R34): every verb routes by the copy.

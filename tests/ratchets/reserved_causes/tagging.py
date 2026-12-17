@@ -62,6 +62,30 @@ KEBAB_LITERALS = {
         'tag-remap-unwritten',
     ],
     # 2026-11-23, U340: tag second, a second genre set or cleared on chosen files.
+    # 2026-12-17, U1125: tag peak, the Peak mark set or cleared on chosen files.
+    'tagging/peak.py': [
+        'already-peak',
+        'file-missing',
+        'file-unreadable',
+        'held-out',
+        'no-energy-split',
+        'no-genre',
+        'not-marked',
+        'row-not-in-collection',
+        'tag-peak',
+        'tag-peak-no-band',
+        'tag-peak-playlist-unknown',
+    ],
+    'tagging/peak_cli.py': [
+        'decision-stale',
+        'peak-not-in-tree',
+        'peak-nothing-to-write',
+        'peak-rehearsed',
+        'peak-rows-left',
+        'peak-written',
+        'tag-peak-no-rows',
+        'tag-peak-unwritten',
+    ],
     'tagging/second.py': [
         'already-that-second-genre',
         'file-missing',
@@ -248,6 +272,8 @@ KEBAB_LITERALS = {
 }
 
 NAMED_WITHOUT_OWN = {
+    # 2026-12-17, U1125: a file that would not take its Peak mark or its clear.
+    'tagging/peak_cli.py': ['tag-peak-unwritten'],
     # 2026-11-23, U339: a file that would not take its set genre.
     'tagging/genre_set_cli.py': ['tag-set-unwritten'],
     # 2026-11-01, R-1103: a file that would not take its corrected genre.
@@ -310,6 +336,9 @@ LITERAL_HOLDERS = {
         'whitelist-violation',
     ],
     'tagging/genre_set_cli.py': ['tag-set-scope-unknown', 'tag-set-unwritten'],
+    # 2026-12-17, U1125: tag peak's refusals.
+    'tagging/peak.py': ['tag-peak-no-band', 'tag-peak-playlist-unknown'],
+    'tagging/peak_cli.py': ['decision-stale', 'tag-peak-no-rows', 'tag-peak-unwritten'],
     # 2026-11-23, U340: tag second's refusals.
     'tagging/second.py': [
         'tag-second-genre-undeclared',

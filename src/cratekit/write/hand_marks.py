@@ -21,7 +21,7 @@ apply``, which a landing's analysis and ``analyze restamp`` then leave.
 
 ``peak`` joined it with U1125, and it is a field that is nothing but its mark:
 the Peak band is one no energy level files a track into, so a track is Peak
-exactly when a person marked it (``crate tag peak``), and the mark's presence is
+exactly when a person marked it (``tag peak``), and the mark's presence is
 the value. No automatic pass writes or clears it, and routing files a marked
 track Peak whatever its energy level, which the mark never changes.
 

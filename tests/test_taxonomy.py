@@ -990,16 +990,14 @@ def test_band_places_are_the_level_bands_the_no_reading_sub_and_the_peak_band(de
     assert band_places(default.bucket("deep_house"), energy) == {
         "low": "Low", "med": "Med", "high": "High", "unsorted": "Unsorted", "peak": "Peak",
     }
-    assert routing.band_places(default, "minimal_deep_tech") == {
+    assert band_places(default.bucket("minimal_deep_tech"), energy) == {
         "low": "Low Energy", "med": "Med Energy", "high": "High Energy",
         "unsorted": "Unsorted", "peak": "Peak Energy",
     }
+    # A bucket that routes by source genre, and one with energy off: no band, so no Peak band.
     for bucket_id in ("non_electronic", "chill_ambient"):
         assert band_places(default.bucket(bucket_id), energy) == {}
-        assert routing.band_places(default, bucket_id) == {}
         assert peak_place(default.bucket(bucket_id), energy) is None
-        assert routing.peak_sub(default, bucket_id) is None
-    assert routing.peak_sub(default, "minimal_deep_tech") == Sub("peak", "Peak Energy")
 
 
 def _sources(bucket) -> list[str]:

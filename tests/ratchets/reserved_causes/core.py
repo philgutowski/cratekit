@@ -308,6 +308,11 @@ KEBAB_LITERALS = {
         'sync-unavailable-record-unusable',  # 2026-11-21, U320.
         'sync-watermark-unusable',
         'tag-folder-unwritten',
+        # 2026-12-17, U1125: tag peak's refusals.
+        'tag-peak-no-band',
+        'tag-peak-no-rows',
+        'tag-peak-playlist-unknown',
+        'tag-peak-unwritten',
         'tag-remap-unwritten',
         'tag-retag-folder-unknown',
         'tag-retag-unwritten',  # 2026-11-01, R-1103

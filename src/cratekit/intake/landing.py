@@ -866,6 +866,9 @@ def _unplaceable(path: Path, declared: taxonomy.Taxonomy) -> Refused | None:
     meta = {
         "genre": tags.read_genre_from_file(path) or "",
         "energy": tags.read_energy_from_file(path),
+        # The peak hand mark (U1125), read as ``ingest.file_meta`` reads it, so the
+        # question asked here is the one ``place_files`` asks.
+        "peak": bool(tags.read_tag(path, "peakhand")),
     }
     if ingest.decide_placement(meta, declared) is not None:
         return None
