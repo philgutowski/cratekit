@@ -743,13 +743,16 @@ def plan_backfill(
     excluded: Iterable[str],
     paired: Iterable[str],
     named: Sequence[tuple[str, str, str]] | None = None,
+    places: Places | None = None,
+    shut: Shut | None = None,
 ) -> Backfill:
     """Decide a twin for every downloaded custom playlist that has none, writing nothing.
 
     An already paired playlist is counted, never planned, so a second run plans nothing.
     ``named`` is the playlists to plan as ``(year, id, name)`` in place of
     :func:`candidates`, for a playlist taken owned whole that no year folder
-    holds yet (U1116); ``remote`` is not read then.
+    holds yet (U1116); ``remote`` is not read then. ``places`` names the
+    account folder of each, and a twin goes to its home (U1133) when it has one.
     """
     from cratekit.intake import cli as intake_cli
     from cratekit.sync import pair_merge
@@ -764,12 +767,19 @@ def plan_backfill(
         return Backfill(paired=len(listed))
     library = read_library(cfg, db, (one[1] for one in wanted))
     folders: dict[str, Folder] = {}
+    homes: dict[tuple[str, str], Folder | None] = {}
+    where = places or Places()
     taken: dict[str, set[str]] = {}
     twins: list[Twin] = []
     for year, account_id, account_name in wanted:
-        folder = folders.get(year)
+        title = where.by_account.get(account_id, "")
+        if (title, year) not in homes and account_id not in where.twice:
+            homes[(title, year)] = home_of(db, title, shut=shut or Shut(), year=year)[0]
+        folder = None if account_id in where.twice else homes[(title, year)]
         if folder is None:
-            folder = folders[year] = find_folder(db, year)
+            folder = folders.get(year)
+            if folder is None:
+                folder = folders[year] = find_folder(db, year)
         name = twin_name(account_name)
         # ONE PLAYLIST'S LISTING NEVER STOPS THE OTHERS (U213): a per playlist
         # refusal leaves that twin, named.
@@ -790,7 +800,7 @@ def plan_backfill(
                 )
             )
             continue
-        why = place(name, folder, taken.setdefault(year, set()))
+        why = place(name, folder, taken.setdefault(folder.key, set()))
         tracks = {
             ref: listing.tracks[ref] if ref in listing.tracks else listing.unread[ref].said()
             for ref in listing.order
@@ -1121,9 +1131,9 @@ def recheck(db: Any, twins: Sequence[Twin]) -> None:
     """Refuse a write whose folders, names or rows moved since the plan was approved."""
     years: dict[str, Folder] = {}
     for one in twins:
-        now = years.get(one.folder.year)
+        now = years.get(one.folder.key)
         if now is None:
-            now = years[one.folder.year] = find_folder(db, one.folder.year)
+            now = years[one.folder.key] = _refind(db, one.folder)
         if now.folder_id != one.folder.folder_id or now.why != one.folder.why:
             raise _stale(
                 f"the folder {one.folder.name!r} is not as the approved plan read it, so "
@@ -1244,7 +1254,7 @@ def write(
                 parents: dict[str, Any] = {}
                 planned_rows: dict[str, tuple[str, str, frozenset[str]]] = {}
                 for one in made_twins:
-                    year = one.folder.year
+                    year = one.folder.key
                     parent = parents.get(year)
                     if parent is None:
                         if one.folder.folder_id:

@@ -8,6 +8,8 @@ it, are driven here on the same disposable database. Nothing here is real (D1).
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from cratekit.core.cause import CratekitError
@@ -330,3 +332,68 @@ def test_the_confinement_refuses_what_the_move_does_not_explain(rows):
 
 def test_a_move_no_plan_names_is_refused():
     assert twins.addition_violations(MOVE_BEFORE, _move_after(), folders={}, playlists={})
+
+
+# Round one's findings, each pinned
+
+
+def test_a_moved_twin_whose_account_playlist_is_deleted_never_returns_to_the_account(world, cfg):
+    """A twin in its home is an ordinary playlist to discovery, so a forgotten one is released."""
+    twin, _toolbox = _landed(world, cfg)
+    _moved(world)
+    world.delete(PEAK)
+    exited(sync_pair())
+    assert pairs.PairStore(cfg).all() == {}
+    assert twin in pairs.PairStore(cfg).released().rekordbox
+    made_before = set(world.account.playlists)
+    exited(sync_pair())
+    assert set(world.account.playlists) == made_before, "the deleted playlist came back"
+    assert pairs.PairStore(cfg).all() == {}
+    assert _parent(world, twin) == _toolbox and world.held(twin) == ROWS
+
+
+def test_nothing_moved_says_no_twin_can_move_beside_the_one_it_names(world, cfg):
+    _twin, toolbox = _landed(world, cfg)
+    world.make(NAME, parent=toolbox)
+    envelope = exited(drive(VERB))
+    said = next(one["message"] for one in envelope["warnings"] if one["code"] == twins_cli.NOTHING)
+    assert "no twin can move to its home" in said
+
+
+def test_another_apps_folder_is_never_a_home(world):
+    world.make("DEADCA7", folder=True)
+    folder, why = _home(world, "DEADCA7")
+    assert folder is None and "another app's folder" in why
+
+
+def test_a_move_that_reads_back_elsewhere_or_with_other_rows_is_refused_after_the_commit(world, cfg):
+    _twin, _toolbox = _landed(world, cfg)
+    plan = twins_cli.planned(cfg)
+    done = twins_cli.written(cfg, plan)
+    twins.assert_read_back(plan, done)
+    (moved,) = done.moved
+    for wrong in (replace(moved, parent_id="elsewhere"), replace(moved, read_back=moved.read_back[1:])):
+        with pytest.raises(CratekitError) as refused:
+            twins.assert_read_back(plan, replace(done, moved=(wrong,)))
+        assert refused.value.cause.reason == "session-committed-unverified"
+
+
+def test_a_twin_a_job_names_is_made_in_its_home(world, cfg):
+    from cratekit.label import catalogue
+
+    toolbox = world.make("TOOLBOX", folder=True)
+    world.account.folder_names[TOOL] = "TOOLBOX"
+    world.playlist(PEAK, NAME, [remote(one) for one in ROWS], folder=TOOL)
+    with world.opened() as handle:
+        plan = twins.plan_backfill(
+            cfg, handle, remote=None, found=catalogue.resolve(cfg), own={PEAK: NAME},
+            excluded=(), paired=(), named=[("2026", PEAK, NAME)],
+            places=twins.Places(by_account={PEAK: "TOOLBOX"}), shut=twins.Shut(),
+        )
+    (made,) = plan.made
+    assert made.folder.folder_id == toolbox
+    done = twins_cli.written(cfg, plan)
+    twins.assert_read_back(plan, done)
+    (twin,) = done.twins
+    assert _parent(world, twin.playlist_id) == toolbox and world.held(twin.playlist_id) == ROWS
+    assert world.folder() == [], "a year folder was made for a twin that has a home"

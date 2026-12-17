@@ -2314,11 +2314,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist are never a twin's home: the twin goes to `Custom Playlists <year>`
   and the screen says why. A landing reads Tidal's folders once; when it
   cannot (no session, offline), every twin goes to its year folder and the
-  landing says so. `sync twins` (not with `--job`) moves each twin already in
-  `Custom Playlists <year>` whose Tidal folder now has a home: its gate shows
-  `moves`, and the move keeps the twin's row, its pair, its tracks and their
-  order. A home that holds the twin's name already, or two of its name, keeps
-  the twin where it is, named under `not moved`. The twin keeps its name.
+  landing says so, as does `sync twins --job`. `sync twins` (not with
+  `--job`) moves each twin already in `Custom Playlists <year>` whose Tidal
+  folder now has a home: its gate shows `moves`, and the move keeps the
+  twin's row, its pair, its tracks and their order. A home that holds the
+  twin's name already, or two of its name, keeps the twin where it is, named
+  under `not moved`. The twin keeps its name. A twin whose Tidal playlist you
+  delete is unpaired and released, wherever it sits, so `sync pair` never
+  puts it back on Tidal; pair it by hand to sync it again.
 - `sync twins` is on the rehearsal rule (U1093): every item it makes is an
   add (a year folder, a twin, each of its tracks), so a plan of those reads
   `skipped` and applies with no copy, unless the plan holds more items

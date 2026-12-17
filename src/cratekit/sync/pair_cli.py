@@ -578,7 +578,7 @@ def sync_pair(ctx) -> Envelope:
     planning again; a plan made in this same command needs no check.
     """
     from cratekit.modules.outbound import pairs
-    from cratekit.modules.outbound.pairs import REKORDBOX_SIDE
+    from cratekit.modules.outbound.pairs import ACCOUNT_SIDE, REKORDBOX_SIDE
     from cratekit.sync import held_plan
 
     cfg = sync_cli._load()
@@ -913,11 +913,15 @@ def sync_pair(ctx) -> Envelope:
         raise CratekitError(
             _unordered(unordered, planned, steps, run_id=run_id, argv=ctx.run.argv)
         )
+    # U1133. A TWIN THAT LOST ITS ACCOUNT PLAYLIST IS RELEASED, NOT ONLY FORGOTTEN:
+    # one in its home is an ordinary playlist to discovery, which would put it
+    # back on the account under a new title.
     forgotten = [
         one
         for one in planned.unpaired
         if not one.made
-        and store_of_pairs.unmark(one.account_id, one.rekordbox_id) is not None
+        and store_of_pairs.release(one.account_id, one.rekordbox_id, side=ACCOUNT_SIDE)
+        is not None
     ]
     # U198. A MADE PAIR THAT LOST A SIDE IS UNPAIRED AND ITS SURVIVOR RELEASED,
     # so a sync of every pair never makes the lost side again.

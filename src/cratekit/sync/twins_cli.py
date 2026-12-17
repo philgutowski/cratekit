@@ -21,8 +21,8 @@ rehearsal rule; one already paired is counted, not planned.
 EXISTING TWINS MOVE TO THEIR HOME (U1133): a twin a landing put in
 ``Custom Playlists <year>`` whose account playlist sits in an account folder
 named as a rekordbox top level folder (``twins.home_of``) is moved there, on
-the same gate, keeping its row, its pair, its rows and their order. Not read
-with ``--job``, whose plans name no account folder.
+the same gate, keeping its row, its pair, its rows and their order. With
+``--job`` no move is planned, and the twin a job names is made in its home.
 
 ON THE REHEARSAL RULE (U1093): every item the backfill makes is new, a year
 folder, a twin playlist and its memberships, so a plan of those only adds, and goes
@@ -197,9 +197,16 @@ def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
     try:
+        # U1133. A PLAYLIST A JOB NAMES HAS ITS TWIN IN ITS HOME, the account's
+        # folders read once; one it cannot read leaves it in its year folder.
+        homed = (
+            twins.read_places(cfg, db, [one[1] for one in named if one[1] not in paired])
+            if named
+            else None
+        )
         plan = twins.plan_backfill(
             cfg, db, remote=remote, found=found, own=own, excluded=excluded, paired=paired,
-            named=named,
+            named=named, places=homed, shut=_shut(cfg) if homed is not None else None,
         )
         return plan if remote is None else replace(plan, moves=_moves(cfg, db, remote, held))
     finally:
@@ -208,15 +215,20 @@ def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
 
 def _moves(cfg: config.Config, db: Any, remote: Any, held: Mapping[str, Any]):
     """Every twin a pair marks that its account folder now homes elsewhere (U1133)."""
-    from cratekit.core import active_taxonomy, tree_registry
     from cratekit.sync import removed
 
     twinned = {key: one for key, one in held.items() if one.twin}
     if not twinned:
         return ()
     where = twins.places(remote, removed.root_keys(db), twinned)
-    shut = twins.shut_for(cfg, active_taxonomy.load(cfg), tree_registry.read(cfg))
-    return twins.plan_moves(db, twinned, where, shut)
+    return twins.plan_moves(db, twinned, where, _shut(cfg))
+
+
+def _shut(cfg: config.Config) -> twins.Shut:
+    """The tops no twin lands in, from the configured taxonomy and registry (U1133)."""
+    from cratekit.core import active_taxonomy, tree_registry
+
+    return twins.shut_for(cfg, active_taxonomy.load(cfg), tree_registry.read(cfg))
 
 
 def written(
@@ -370,7 +382,7 @@ def sync_twins(ctx) -> Envelope:
                         if job_ids
                         else (
                             f"no downloaded custom playlist in a year folder lacks its twin "
-                            f"({plan.paired} already paired) and no twin is away from its "
+                            f"({plan.paired} already paired) and no twin can move to its "
                             f"home, so nothing was written"
                         )
                     )
