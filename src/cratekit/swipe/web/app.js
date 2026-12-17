@@ -48,8 +48,10 @@ const KIND_LABEL = {
   vocals: "Vocals", genre: "Genre", energy: "Energy", undo: "Undone",
 };
 // An energy answer in words, as the history shows it.
-const ENERGY_WORDS = { low: "Low", medium: "Medium", high: "High" };
-const ENERGY = ["low", "medium", "high"];
+const ENERGY_WORDS = { low: "Low", medium: "Medium", high: "High", peak: "Peak" };
+// Peak (U1126) after High: the band only a person's mark files a track into, so the
+// Mac never deals it as the model's band and shows it chosen only by hand.
+const ENERGY = ["low", "medium", "high", "peak"];
 
 let source = readSource();
 let busy = false;
@@ -1196,7 +1198,7 @@ function renderSifting() {
   $("#swipe-pace").textContent = `${plural(shown.today, "swipe")} today, ${shown.average} a day on the days you sift.`;
   $("#energy-meters").replaceChildren(...(Object.values(shown.energy).some(Boolean) ? [stats.meterRows(ENERGY.map((band, i) => (
     { label: words.energy[band], value: shown.energy[band],
-      colour: `color-mix(in srgb, var(--accent) ${45 + i * 27}%, var(--card))` })))] : []));
+      colour: `color-mix(in srgb, var(--accent) ${40 + i * 20}%, var(--card))` })))] : []));
   $("#vocal-meters").replaceChildren(...(shown.vocals.yes || shown.vocals.no ? [stats.meterRows([
     { label: words.vocals.yes, value: shown.vocals.yes, colour: "var(--favorite)" },
     { label: words.vocals.no, value: shown.vocals.no, colour: "var(--skip)" }])] : []));

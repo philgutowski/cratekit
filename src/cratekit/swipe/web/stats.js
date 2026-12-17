@@ -21,7 +21,7 @@ export const GENRES_SHOWN = 5;
 export const SWIPE_KINDS = ["like", "dislike", "skip", "favorite"];
 const JUDGED = ["vocals", "energy", "genre"];
 const SWIPE_WORDS = { like: "Keep", dislike: "Delete", skip: "Skip", favorite: "Favourite" };
-const ENERGY_WORDS = { low: "Low", medium: "Med", high: "High" };
+const ENERGY_WORDS = { low: "Low", medium: "Med", high: "High", peak: "Peak" };
 const VOCAL_WORDS = { yes: "Vocals", no: "No vocals" };
 
 /** The phone's own calendar day of a time, as YYYY-MM-DD. */
@@ -134,7 +134,7 @@ export function summary(tally, now = new Date()) {
     const byKind = Object.fromEntries(SWIPE_KINDS.map((kind) => [kind, Math.max(0, Number(held[kind]) || 0)]));
     days.push({ key: dayKey(date), date, byKind, total: SWIPE_KINDS.reduce((sum, kind) => sum + byKind[kind], 0) });
   }
-  const energy = { low: 0, medium: 0, high: 0 };
+  const energy = { low: 0, medium: 0, high: 0, peak: 0 };
   const vocals = { yes: 0, no: 0 };
   const genres = new Map();
   const last = (given) => (Array.isArray(given) && given.length ? given[given.length - 1][1] : "");
