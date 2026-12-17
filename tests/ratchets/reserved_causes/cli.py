@@ -138,6 +138,12 @@ KEBAB_LITERALS = {
         'intake-list-unusable',  # 2026-11-11, R-1499: a folder its tail cannot list.
         'label-sync-landing-unrecorded',
     ],
+    # 2026-12-17, U1135: the set landing's two warnings, its blank or unfinished
+    # job, its words and the state of a set the run did not start.
+    'cli/land_set.py': [
+        'intake-land-set-download-refused', 'intake-land-set-stopped', 'intake-list-unusable',
+        'land-set', 'not-started',
+    ],
     # 2026-11-21, U298: the one config load and the gate lookup's refusal joined, home to every verb's.
     'cli/output.py': ['awaiting-human-action', 'config-unusable', 'internal-error'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
@@ -377,6 +383,7 @@ LITERAL_HOLDERS = {
         'provider-account-rebind-no-terminal',
     ],
     'cli/label_sync.py': ['intake-list-unusable'],  # 2026-11-11, R-1499 round one.
+    'cli/land_set.py': ['intake-list-unusable'],  # 2026-12-17, U1135.
     # 2026-10-28, U152: the sync pass driver joined. 2026-11-01, U190: five
     # moved to ``cli/tail.py`` with the tail and the landing.
     'cli/sync_land.py': [

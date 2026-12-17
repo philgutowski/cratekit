@@ -16,13 +16,16 @@ A set that stops for a person, at its landing's gate or the backup
 acknowledgment, ENDS THE RUN THERE: the sets after it are named and planned
 by running the same command again once that landing is answered, so the
 next set's plan, and its missing list, are always read after the earlier
-set's landing (R-1870) and a track two sets miss is downloaded once. A set
-whose playlist a landing recorded and whose folder is empty is landed, and
-passed over. A set with nothing to download and nothing staged plans ``intake
-inspiration`` to its gate instead, since an empty landing writes no
-playlist. It refuses while rekordbox or a backup is running, holds the
-staging lock, answers no gate, never mints an acknowledgment, opens
-rekordbox or writes a beat grid.
+set's landing (R-1870), and a track two sets miss is downloaded once when
+the earlier set waits at its gate (twice when it stopped on a refusal). Each
+set's missing list is read every run: a set whose playlist a landing
+recorded, with nothing left to download and nothing in its folder, is
+landed; one asking for a track again is taken on. A set with nothing to
+download and nothing staged plans ``intake inspiration`` to its gate
+instead, since an empty landing writes no playlist. It refuses while
+rekordbox or a backup is running, holds the staging lock, answers only
+``name apply``'s confirm inline, as ``sync land`` does, never a landing's
+gate, never mints an acknowledgment, opens rekordbox or writes a beat grid.
 """
 
 from __future__ import annotations
@@ -162,29 +165,16 @@ def _distinct(given: Sequence[str]) -> list[str]:
 
 
 def _sets_or_refuse(job_ids: Sequence[str]) -> None:
-    """Each id a finished ``intake set`` job, read before anything is downloaded."""
-    from cratekit.intake import cli as intake_cli  # noqa: PLC0415 - one module's words
+    """Each id a finished ``intake set`` job, read before anything is downloaded.
+
+    The set job's own reading, which refuses a job of another verb and one
+    not finished, naming how to finish it.
+    """
     from cratekit.intake import set_playlist  # noqa: PLC0415 - one module's reading
 
     with jobs.open_store() as store:
         for job_id in job_ids:
-            job = set_playlist.set_job_or_refuse(store, job_id)
-            if job.state is not jobs.JobState.SUCCEEDED:
-                finish = (
-                    f"finish it with crate {shlex.join(intake_cli.set_argv(job))}, then "
-                    f"run this again"
-                    if job.is_open()
-                    else "queue the set again with crate intake set, let it finish, "
-                    "and name the new job"
-                )
-                raise refuse(
-                    "intake-list-unusable",
-                    f"set job {job_id} is {job.state}, not succeeded, so its missing "
-                    f"tracks are not known; no set was downloaded or landed",
-                    steps=(finish,),
-                    origin=_ORIGIN,
-                    detail={"job_id": job_id, "state": str(job.state)},
-                )
+            set_playlist.set_job_or_refuse(store, job_id)
 
 
 # ---------------------------------------------------------------------------
@@ -200,17 +190,23 @@ def _staged(folder: Path) -> int:
 
 
 def _landed(cfg: config.Config, chain: tail.Chain, folder: Path) -> bool:
-    """Whether a landing recorded the set's playlist and its folder holds nothing to land."""
+    """Whether a landing recorded the set's playlist, asked once nothing is left to land.
+
+    READ ONLY AFTER THE MISSING LIST AND THE DOWNLOAD FOUND NOTHING and its
+    folder holds no file, so a set landed in part, whose missing list asks for
+    a track again (a review question answered since), is taken on, never
+    passed over as landed.
+    """
     from cratekit.intake import set_playlist  # noqa: PLC0415 - one module's reading
 
     names = set_playlist.recorded_names(cfg, str(chain.summary["job"]))
-    if not names or _staged(folder):
+    if not names:
         return False
     chain.summary["playlist"] = names[0]
     chain.note(
         LANDED, "info",
-        f"a landing recorded this set's playlist {names[0]} and {folder} holds nothing "
-        f"to land, so the set is landed and passed over",
+        f"a landing recorded this set's playlist {names[0]}, nothing of it is left to "
+        f"download and {folder} holds nothing to land, so the set is landed",
     )
     return True
 
@@ -281,9 +277,6 @@ def _one(cfg: config.Config, chain: tail.Chain) -> tail.Attend | tail.Stop | Non
     job_id = str(chain.summary["job"])
     folder = folder_of(cfg, job_id)
     chain.summary["staging"] = str(folder)
-    if _landed(cfg, chain, folder):
-        chain.summary["state"] = LANDED
-        return None
     landing = [SET_FLAG, job_id]
     try:
         try:
@@ -294,9 +287,13 @@ def _one(cfg: config.Config, chain: tail.Chain) -> tail.Attend | tail.Stop | Non
                     chain, listed, cfg, into=folder, refused_code=REFUSED_WARNING
                 )
         except tail.Done:
-            # NOTHING TO LAND, so the set's playlist is the backfill's; files
-            # its earlier download left in its folder still take the tail.
+            # NOTHING TO LAND: a set a landing recorded is landed, any other's
+            # playlist is the backfill's; files its earlier download left in
+            # its folder still take the tail.
             if not _staged(folder):
+                if _landed(cfg, chain, folder):
+                    chain.summary["state"] = LANDED
+                    return None
                 with chain.timed(INSPIRATION):
                     _inspiration(chain, job_id)
         tail.through_name(chain, folder, cfg)
@@ -427,7 +424,8 @@ def _ended(run: _Run, error: CratekitError) -> CratekitError:
                 cause.remediation,
                 steps=(
                     *cause.remediation.steps,
-                    f"then run it again, which passes over every set already landed: "
+                    f"then run it again, which reads each set again and passes over "
+                    f"one already landed: "
                     f"{again_command([str(one.summary['job']) for one in run.sets])}",
                 ),
             ),

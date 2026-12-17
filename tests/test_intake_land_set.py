@@ -18,7 +18,7 @@ from cratekit.acquire import match
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli import land_set, registry
 from cratekit.cli import tail as tail_chain
-from cratekit.core import config, jobs, rb_writer, tags
+from cratekit.core import config, jobs, rb_writer, review, tags
 from cratekit.core.cause import Cause, Remediation
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import cli as intake_cli
@@ -147,13 +147,17 @@ def _of(envelope: dict, job_id: str) -> dict:
     return found
 
 
-def _landed_by_hand(monkeypatch, cfg: config.Config, job_id: str, landed: set[str]) -> None:
-    """The person answered the set's gate and applied it: its files left its folder, and
-    its playlist is recorded."""
+def _landed_by_hand(
+    monkeypatch, cfg: config.Config, job_id: str, landed: set[str], *titles: str
+) -> None:
+    """The person answered the set's gate and applied it: its files left its folder into
+    the library, which now owns ``titles``, and its playlist is recorded."""
     target = cfg.library.root / "Music" / f"landed {job_id}"
     target.mkdir(parents=True)
     for path in _folder(cfg, job_id).iterdir():
         shutil.move(str(path), target / path.name)
+    for title in titles:
+        owned(cfg.library.root, f"Probe - {title}.flac")
     landed.add(job_id)
     monkeypatch.setattr(
         set_playlist, "recorded_names",
@@ -213,7 +217,7 @@ def test_two_sets_land_as_two_batches_with_no_file_crossing(machine, monkeypatch
     assert waiting["left_out_of_playlist"] == 1
 
     landed: set[str] = set()
-    _landed_by_hand(monkeypatch, cfg, first, landed)
+    _landed_by_hand(monkeypatch, cfg, first, landed, "One", "Two")
     tail.calls.clear()
     envelope = exited(drive(["intake", "land-set", first, second]), ExitCode.PENDING_HUMAN)
     assert _of(envelope, first)["state"] == land_set.LANDED
@@ -374,7 +378,9 @@ def test_a_track_refused_for_good_is_named_and_the_set_still_lands(machine, monk
     waiting = _of(envelope, job_id)
     assert waiting["state"] == land_set.WAITING
     assert [row["item_id"] for row in waiting["download_refused"]] == ["tid-Two"]
-    assert land_set.REFUSED_WARNING in [w["code"] for w in envelope["warnings"]]
+    codes = [w["code"] for w in envelope["warnings"]]
+    assert land_set.REFUSED_WARNING in codes
+    assert "sync-land-leftovers" not in codes, "a set named a pass's leftovers log"
     assert _files(_folder(cfg, job_id)) == ["tid-One.wav"]
 
 
@@ -424,7 +430,13 @@ def test_a_download_into_a_folder_outside_staging_is_refused_and_queues_nothing(
     listed = exited(drive(["intake", "missing", "--job", job_id, "--staging", str(folder)]))
     path = listed["data"]["summary"]["list"]
     root = cfg.paths.download_staging.expanduser().absolute()
-    for wrong in (tmp_path / "elsewhere", root, root / ".hidden", root / "a" / "b"):
+    root.mkdir(parents=True, exist_ok=True)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (root / "set-link").symlink_to(outside, target_is_directory=True)
+    for wrong in (
+        tmp_path / "elsewhere", root, root / ".hidden", root / "a" / "b", root / "set-link"
+    ):
         refused = exited(
             drive(["acquire", "download", path, "--into", str(wrong)]), ExitCode.PRECONDITION
         )
@@ -463,3 +475,101 @@ def test_a_second_run_reuses_the_sets_download_and_downloads_nothing_again(
     assert len(script.fetched) == fetched and len(_download_jobs()) == 1
     assert _of(envelope, job_id)["state"] == land_set.WAITING
     assert _files(_folder(cfg, job_id)) == ["tid-One.wav"]
+
+
+# 4. The guards the scenarios above do not reach
+
+
+def test_a_blank_job_identifier_refuses_before_anything_runs(machine, tail):
+    envelope = exited(drive(["intake", "land-set", " "]), ExitCode.PRECONDITION)
+    assert envelope["cause"]["reason"] == "intake-list-unusable"
+    assert tail.calls == [] and _download_jobs() == []
+
+
+def test_a_set_job_not_finished_refuses_before_any_download(machine, tail):
+    cfg, script = machine
+    good = set_job(cfg, script, "One")
+    with jobs.open_store() as store:
+        open_set = jobs.enqueue(
+            store, handler_key=set_playlist.SET_KEY, cfg=cfg, item_ids=("tid-Two",),
+            payload={intake_cli.TRACKS: {"tid-Two": _track("Two", {})}},
+        )
+
+    envelope = exited(
+        drive(["intake", "land-set", good, open_set.job_id]), ExitCode.PRECONDITION
+    )
+    assert f"job {open_set.job_id} is queued, not succeeded" in envelope["cause"]["message"]
+    assert tail.calls == [] and _download_jobs() == []
+    assert not _folder(cfg, good).exists()
+
+
+def test_a_recorded_set_whose_folder_still_holds_files_is_taken_on(machine, monkeypatch, tail):
+    """A set landed in two parts: its playlist is recorded, and its folder holds the
+    second part, so it is not passed over as landed."""
+    cfg, script = machine
+    job_id = set_job(cfg, script, "One")
+    exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
+    monkeypatch.setattr(set_playlist, "recorded_names", lambda _cfg, _job: ("Set earlier",))
+
+    envelope = exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
+    assert _of(envelope, job_id)["state"] == land_set.WAITING
+
+
+def test_a_set_with_nothing_missing_whose_folder_holds_files_lands_them(
+    machine, monkeypatch, tail
+):
+    """Its download is in its folder and the library now owns the track another way:
+    the folder still takes the tail and the landing, not the backfill."""
+    cfg, script = machine
+    job_id = set_job(cfg, script, "One")
+    exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
+    owned(cfg.library.root, "Probe - One.flac")
+    tail.calls.clear()
+
+    envelope = exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
+    assert _of(envelope, job_id)["stopped_at"] == tail_chain.LAND_GATE
+    assert ("intake", "inspiration") not in [tuple(argv[:2]) for argv in tail.calls]
+    assert tail.folders(("intake", "land")) == [str(_folder(cfg, job_id))] * 2
+
+
+def test_a_download_of_the_same_list_into_staging_itself_is_not_the_sets(
+    machine, monkeypatch, tail
+):
+    """The list downloaded by hand into staging, as the sitting did: the set downloads its
+    own copy into its folder rather than reading that job's tracks as its own."""
+    cfg, script = machine
+    job_id = set_job(cfg, script, "One")
+    folder = _folder(cfg, job_id)
+    listed = exited(drive(["intake", "missing", "--job", job_id, "--staging", str(folder)]))
+    queued = exited(drive(["acquire", "download", listed["data"]["summary"]["list"]]))
+    exited(drive(["acquire", "download", "--job", queued["data"]["job_id"]]))
+    root = cfg.paths.download_staging.expanduser().absolute()
+    assert _files(root) == ["tid-One.wav"]
+
+    exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
+    assert len(_download_jobs()) == 2
+    assert _files(folder) == ["tid-One.wav"] and _files(root) == ["tid-One.wav"]
+
+
+def test_a_set_landed_in_part_whose_answered_question_asks_a_track_again_is_not_landed(
+    machine, monkeypatch, tail
+):
+    """The review's round one finding: Two was offered for review, One landed, and Two's
+    question was answered rejected since; the run never reads the set as landed."""
+    cfg, script = machine
+    owned(cfg.library.root, "Probe - Two (Some Remix).flac")
+    job_id = set_job(cfg, script, "One", "Two")
+    first = exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
+    assert _of(first, job_id)["offered"] == 1
+    assert _files(_folder(cfg, job_id)) == ["tid-One.wav"]
+    _landed_by_hand(monkeypatch, cfg, job_id, set(), "One")
+    monkeypatch.setattr(set_playlist, "recorded_names", lambda _cfg, _job: (f"Set {_job}",))
+    with review.open_store(cfg) as store:
+        (item,) = review.list_items(store).items
+    exited(drive(["review", "resolve", item.item_id, "--verdict", "rejected"]))
+
+    code, envelope = drive(["intake", "land-set", job_id])
+    stopped = _of(envelope, job_id)
+    assert stopped["state"] == land_set.STOPPED and stopped["stopped_at"] == land_set.MISSING
+    assert code == int(ExitCode.PRECONDITION)
+    assert "move the file aside" in " ".join(envelope["cause"]["remediation"]["steps"])

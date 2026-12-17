@@ -273,7 +273,9 @@ def own_folder(cfg: config.Config, given: str) -> Path:
     """
     root = Path(cfg.paths.download_staging).expanduser().absolute()
     folder = Path(given).expanduser().absolute()
-    if folder.parent != root or folder.name.startswith(".") or not folder.name.strip():
+    # RESOLVED TOO, so a link inside staging to a folder outside it is refused.
+    inside = folder.parent == root and folder.resolve().parent == root.resolve()
+    if not inside or folder.name.startswith(".") or not folder.name.strip():
         raise _unusable(
             f"{INTO_FLAG} {given} is not a folder of its own directly inside download "
             f"staging {root}, so the download would land where no landing of its own "

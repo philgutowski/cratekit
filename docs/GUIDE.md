@@ -976,8 +976,9 @@ them under `pair_downloads_taken`.
   extracted from its stream, reported under the `.m4a` it guessed for a track
   whose catalogue entry carries no quality tags) lands as the file it saved,
   checked lossless like any other (U1114).
-- One pass stages at a time: `sync land`, `label sync --go` and the night pass
-  below each hold one staging lock for the whole of a run, and a second
+- One pass stages at a time: `sync land`, `label sync --go`, `intake
+  land-set` and the night pass below each hold one staging lock for the whole
+  of a run, and a second
   refuses `staging-held`, naming the holder's verb, process, run and start.
   `crate schedule install` and `remove` hold it too while they boot the night's
   agent out, so they wait for any pass, never ending a night in progress.
@@ -2289,11 +2290,15 @@ files `name apply` would give one name, a rehearsal that fails) ends that set
 alone, the files named and left in its folder, and the next set goes on; a
 track refused for good at the download is named and the set still lands. The
 run ends at the first set waiting at its gate, naming the sets after it: once
-that landing is answered and applied, run the same command again, which
-passes over each set already landed, so the next set's missing list and plan
-are read after it. Each set's summary names its folder, batch, playlist and
-member count, the tracks left out and the files left without a genre. It
-refuses while rekordbox or a backup is running and answers no gate.
+that landing is answered and applied, run the same command again, so the next
+set's missing list and plan are read after it. Every run reads each set's
+missing list again: a set whose playlist a landing recorded, with nothing
+left to download and nothing in its folder, reads `landed`; one asking for a
+track again (a review question answered since) is taken on. Each set's
+summary names its folder, batch, playlist and member count, the tracks left
+out and the files left without a genre. It refuses while rekordbox or a
+backup is running, and answers only `name apply`'s confirm inline, as `sync
+land` does, never a landing's gate.
 
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score; the rest are named on
@@ -4965,7 +4970,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `provider-call-ceiling` | The command hit the provider call ceiling (`[provider] calls_per_command`, 500). Run the printed command; `--calls N` raises it for one run, as `crate --calls N job resume JOB_ID`, with `--calls-per-hour` beside it when N is above the hour's budget, 1,500. |
 | `provider-budget` | The account has made as many provider calls in the last hour as this command may (`[provider] calls_per_hour`, 1,500, reads stopping at 1,125), counted across every command and copy. Wait until the time it names, then run it again or `crate job resume JOB_ID`; `crate --calls-per-hour N` raises the hour for one run. A `--calls` above the whole hour is refused the same way: lower it, or raise the hour with it. A `label sync` walk over every label refuses first when its estimate will not fit; ask one label with `--next --label NAME`, or one genre's labels with `--genre GENRE`. |
 | `provider-night-budget` | The night pass has made as many provider calls as its line allows, the lower of what is left of `[provider] night_calls` (1,200, noon to noon, counted across every process) and one command's ceiling (500), or what it spent cannot be read. A stop at the line needs nothing: the night pass's next firing continues it, or continue it at the Mac with `crate sync land --pass-run RUN`. A spend that cannot be read refuses every firing of that night and names the ledger and the gate's state file to look at; the next night starts afresh. |
-| `staging-held` | Another pass is downloading into the staging folder (`sync land`, `label sync --go` or `sync night`), named in the message, or `crate schedule install` or `remove` is changing the night's schedule. Wait for it to end, then run this again. |
+| `staging-held` | Another pass is downloading into the staging folder (`sync land`, `label sync --go`, `intake land-set` or `sync night`), named in the message, or `crate schedule install` or `remove` is changing the night's schedule. Wait for it to end, then run this again. |
 | `schedule-launchctl-failed` | launchctl refused to load or unload the night pass's agent; its own words are in the message. An install that failed at the load leaves nothing installed, unless launchd may still hold the agent, when its plist is kept and the message says so; a bootout of the earlier agent that failed leaves it installed as it was. Read `crate schedule show`, then run the verb again. |
 | `schedule-agent-unusable` | The agent `crate schedule show` read cannot be read, its `crate` is gone, launchd holds it with no plist, or it is anything but the agent install writes; the message names each difference. `crate schedule install` replaces it; `crate schedule remove` takes it away. |
 | `schedule-agent-unwritten` | The night pass's plist could not be written or removed, the reason in the message. On a replace, the earlier schedule is booted out and its plist kept until the next login. Make your `Library/LaunchAgents` writable and install again. |
