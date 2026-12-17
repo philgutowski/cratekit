@@ -343,9 +343,10 @@ def discover(
             return
         if node_id in held:
             return
-        # U1132. SIFT'S LIKED AND DISLIKED, another writer's list, by their rows.
+        # U1132. SIFT'S LIKED AND DISLIKED, another writer's list, by their rows;
+        # one the account mirror already copies is the mirror's, passed over below.
         sifted = sift.why(node_id, name)
-        if sifted:
+        if sifted and not (copied and mirror.wip_title(here) in copied):
             listed.append(Listed(node_id, name, here, SIFT, sifted))
             return
         if skip_why:

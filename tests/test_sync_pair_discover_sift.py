@@ -13,7 +13,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
 from cratekit.swipe import marks, store
 from cratekit.sync import pair_cli, pair_discover, pair_screen
-from tests._sync_builders import exited
+from tests._sync_builders import exited, pair_decide
 from tests.cli_drive import drive
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -145,6 +145,41 @@ def test_a_paired_disliked_is_named_left_out_and_never_written(world, cfg):
     assert pairs.PairStore(cfg).get(made) is not None
     assert list(world.in_folder("GIG READY")) == ["GIG READY Opener"]
 
+
+def test_a_playlist_recorded_as_sifts_after_the_plan_is_never_made_at_the_answer(world, cfg):
+    """The pair check discovers again before it writes, reading the same marks as the plan."""
+    mine = world.playlist("Mine", "1")
+    code, envelope = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), envelope
+    run_id = envelope["run_id"]
+    # crate swipe apply recorded the row as its Disliked between the plan and the answer.
+    _recorded(cfg, marks.DISLIKED, mine)
+    for _ in range(2):
+        gate = envelope["cause"]["detail"]["gate"]
+        exited(pair_decide([run_id, gate, "apply", "--actor", "a-person"]))
+        code, envelope = drive(["--run", run_id, *VERB])
+        if code != int(ExitCode.DECISION_REQUIRED):
+            break
+    assert (envelope.get("cause") or {}).get("reason") == "decision-stale", envelope
+    assert world.account.created == []
+
+
+def test_a_sift_playlist_the_account_mirror_copies_is_the_mirrors_and_never_listed(world, cfg, monkeypatch):
+    """Review R3: a Sift playlist under WIP the mirror copies is not said to stay in rekordbox only."""
+    from cratekit.modules.outbound import ledger, mirror
+
+    disliked = world.playlist("Disliked", "1", under=world.folder("WIP"))
+    world.playlist("Mine", "2")
+    _recorded(cfg, marks.DISLIKED, disliked)
+    held = ledger.MirrorFolder(
+        name=mirror.WIP, folder_id="mirror-wip", created=True,
+        playlists={"WIP Disliked": ledger.MirrorPlaylist(name="WIP Disliked", remote_id="m-1")},
+    )
+    monkeypatch.setattr(ledger, "mirror_folders", lambda _cfg: {mirror.WIP: held})
+    assert _sifted(plan_only()) == []
+    exited(sync())
+    assert list(world.in_folder("Playlists")) == ["Playlists Mine"]
+    assert not any("Disliked" in name for name in world.account.titles.values())
 
 # What is read, and what an unreadable store does
 

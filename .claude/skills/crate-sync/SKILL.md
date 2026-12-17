@@ -235,7 +235,10 @@ Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
 `cause.detail.shown` carries `pairs to sync` (each twin and account
 playlist with its adds, removes, queues and holds), `left out` (a pair the
 account read stale, its paged read lagging a write, is named there and left
-for the next sync, never merged over) and `calls to continue`, and, when any,
+for the next sync, never merged over; and a pair holding Sift's Liked or
+Disliked, named and never written, U1132), `not paired` (each playlist
+discovery left out, Sift's Liked and Disliked named with why, never offered
+to the account) and `calls to continue`, and, when any,
 `kept, relinked to a new release` and `kept, withdrawn by the service`: twin
 rows kept though the Tidal playlist no longer lists their track, since Tidal
 swapped or withdrew it rather than a person taking it off (U1112). Name them
