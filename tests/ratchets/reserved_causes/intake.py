@@ -116,6 +116,7 @@ KEBAB_LITERALS = {
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/land_native.py': [
         'account-archive',
+        'custom-playlist-twins-homes-unread',  # 2026-12-17, U1133
         'custom-playlist-twins-left',
         'differs-in-paths',  # 2026-12-01, U964: the rehearsal's verdicts.
         'differs-in-writes',
