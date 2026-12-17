@@ -478,10 +478,14 @@ def test_a_failed_run_by_another_installation_makes_the_next_run_full(
 
 
 def test_a_run_that_fails_strikes_the_token_from_the_library_fact(cfg, music):
+    """A full run; a quick run that fails keeps its record under a token of its
+    own (U1127), which ``tests/test_backup_measures.py`` holds over the stand in."""
     facts = backup_facts.read_facts(cfg)
     assert facts[FILES].summary[backup.RECORD_TOKEN]
     _write(music / "added.flac", b"added")
-    _backup(cfg, at=MOMENT + timedelta(hours=1), runner=Counting(fail=backup.QUICK_SEND))
+    _backup(
+        cfg, at=MOMENT + timedelta(hours=1), runner=Counting(fail=backup.MIRROR), check=True
+    )
     facts = backup_facts.read_facts(cfg)
     assert backup.RECORD_TOKEN not in facts[FILES].summary
     assert facts[FILES].completed_at == MOMENT, "striking the token moved the age"
@@ -536,27 +540,6 @@ def test_the_check_flag_makes_a_full_run_and_a_snapshot_over_an_unchanged_librar
 
 
 # A run that fails part way: no age, no record, and the next run full
-
-
-@pytest.mark.parametrize("fails", [backup.QUICK_ARCHIVE, backup.QUICK_SEND])
-def test_a_quick_run_that_fails_midway_resets_no_age_and_leaves_no_record(
-    cfg, music, fails
-):
-    _write(music / "added.flac", b"added")
-    (music / "removed.flac").unlink()
-
-    later = MOMENT + timedelta(hours=3)
-    _, outcome = _backup(cfg, at=later, runner=Counting(fail=fails), only=FILES)
-
-    files = _portion(outcome, FILES)
-    assert files.ran is False and files.kind == backup_facts.KIND_QUICK
-    assert _ages(cfg, later)["files"] == timedelta(hours=3), "a failed run reset the age"
-    assert backup_record.read_manifest()[0] is None, "a failed run left a record"
-
-    runner = Counting()
-    _, retried = _backup(cfg, at=later + timedelta(hours=1), runner=runner, only=FILES)
-    assert _portion(retried, FILES).kind == backup_facts.KIND_FULL
-    assert backup.MIRROR in runner.labels()
 
 
 def test_a_full_run_that_fails_leaves_no_record_behind(cfg, music):

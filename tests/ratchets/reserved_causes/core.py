@@ -435,6 +435,7 @@ KEBAB_LITERALS = {
     # 2026-11-11, U241: the name of the thread a stream worker watches its parent with.
     # 2026-11-21, U293: the night's ledger joined.
     'core/night_budget.py': ['utf-8'],
+    'core/pass_timings.py': ['utf-8'],  # 2026-12-17, U1127: the pass's timing record joined.
     'core/pool.py': ['cratekit-pool-parent-watch'],
     'core/preflight.py': ['if-root-can-be-created', 'if-root-exists'],
     # 2026-11-05, U211: the scan's refusal for a process it could not read.

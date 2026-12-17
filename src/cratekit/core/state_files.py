@@ -1277,6 +1277,12 @@ STATE_FILES: tuple[StateFile, ...] = (
         "report shows which verbs rewrite which files between backups. Installation-scoped, "
         "never on the music volume, so no backup carries it; rows age out after 90 days.",
     ),
+    _installation(
+        "pass_timings", "pass_timings.json",
+        "U1127: the latest sync pass's timing record, each step's start, end and seconds and "
+        "each verb an attended pass ran after it, shown by sync land --timings. It describes "
+        "this installation's last pass alone; losing it loses only where the minutes went.",
+    ),
     # U975's entries, appended.
     _library(
         "volume_record", "volume.json", SnapshotRole.NEVER_RESTORED,

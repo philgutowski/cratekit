@@ -16,18 +16,20 @@ rekordbox or writes a beat grid.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
+import functools
 import io
 import json
 import shlex
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Callable
 
 from cratekit.cli import gates, registry, render
 from cratekit.cli import progress as progress_writer
 from cratekit.cli.output import load_config
-from cratekit.core import config, jobs, tags
+from cratekit.core import config, jobs, pass_timings, tags
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import drift
@@ -221,6 +223,12 @@ class Done(Exception):
         self.step = step
 
 
+#: The summary key each step's start, end and seconds are kept under (U1127),
+#: and the warning a pass whose record of them could not be kept is named under.
+TIMINGS_KEY = "timings"
+TIMINGS_WARNING = "pass-timings-unrecorded"
+
+
 @dataclasses.dataclass
 class Chain:
     """Every step's check, every child's warning, and the facts a person reads.
@@ -244,6 +252,9 @@ class Chain:
     #: The ``analyze run`` job of this pass once it succeeded, whose scored
     #: files the restamp leaves out (U344).
     analyzed: str | None = None
+    #: The verb's own run when its timings join the pass's record (U1127), so
+    #: a continued pass appends to them; None for a chain that keeps none.
+    kept_under: str | None = None
     summary: dict[str, Any] = dataclasses.field(
         default_factory=lambda: {
             "steps": [],
@@ -252,6 +263,25 @@ class Chain:
             "replaced": [],
         }
     )
+
+    @contextlib.contextmanager
+    def timed(self, step: str) -> Iterator[None]:
+        """Time one step into ``summary["timings"]``: its start, end and seconds,
+        whatever ends it, a refusal included (U1127)."""
+        stretch: pass_timings.Stretch | None = None
+        try:
+            with pass_timings.clocked() as stretch:
+                yield
+        finally:
+            if stretch is not None:
+                timings = self.summary.setdefault(TIMINGS_KEY, [])
+                entry = pass_timings.step_entry(step, stretch)
+                if timings and timings[-1]["step"] == step:
+                    # One timing per step: a step timed in two stretches is one row.
+                    timings[-1]["ended"] = entry["ended"]
+                    timings[-1]["seconds"] = round(timings[-1]["seconds"] + entry["seconds"], 1)
+                else:
+                    timings.append(entry)
 
     def check(self, step: str, status: str, detail: str, *, remedy: str | None = None) -> None:
         self.checks.append(
@@ -326,7 +356,31 @@ class Chain:
         return code, envelope
 
     def data(self) -> dict[str, Any]:
-        return {"checks": list(self.checks), "summary": dict(self.summary)}
+        """The checks and the summary. A chain that keeps its timings answers the
+        pass's whole list, the earlier invocations' first (U1127); asked twice,
+        it keeps this invocation's once."""
+        summary = dict(self.summary)
+        if self.kept_under is not None:
+            summary[TIMINGS_KEY], trouble = pass_timings.keep_steps(
+                summary.get("pass_run"), self.kept_under, summary.get(TIMINGS_KEY) or ()
+            )
+            if trouble and not any(w.get("code") == TIMINGS_WARNING for w in self.warnings):
+                self.warnings.append({"code": TIMINGS_WARNING, "message": trouble})
+        return {"checks": list(self.checks), "summary": summary}
+
+
+def _timed(step: str) -> Callable[[Callable[..., None]], Callable[..., None]]:
+    """A step function timed under ``step`` on the chain it is handed (U1127)."""
+
+    def wrap(function: Callable[..., None]) -> Callable[..., None]:
+        @functools.wraps(function)
+        def timed(chain: Chain, *args: Any, **kwargs: Any) -> None:
+            with chain.timed(step):
+                function(chain, *args, **kwargs)
+
+        return timed
+
+    return wrap
 
 
 def cause_of(
@@ -718,6 +772,7 @@ def _downloaded_by(isrc: str, held: str, cfg: config.Config | None) -> str:
     )
 
 
+@_timed(LAND)
 def land(chain: Chain, folder: Path, landing: Sequence[str] = ()) -> None:
     """Plan the landing through ``intake land`` itself, which stops for a person.
 
@@ -785,6 +840,7 @@ def lift_plan_warnings(chain: Chain, cause: Cause) -> None:
             )
 
 
+@_timed(REHEARSE)
 def rehearse(chain: Chain, folder: Path, landing: Sequence[str] = ()) -> None:
     """Rehearse the landing on a copy through ``intake land --rehearse`` itself (U162, U179).
 
@@ -866,10 +922,13 @@ def through_name(
     folder = folder.expanduser().absolute()
     chain.summary["staging"] = str(folder)
     for step, verb, words in TAIL:
-        tail_step(chain, step, verb, words, folder, cfg)
+        with chain.timed(step):
+            tail_step(chain, step, verb, words, folder, cfg)
         if step == TAG:
-            guess(chain, folder, pass_name)
-    name(chain, folder, cfg)
+            with chain.timed(GUESS):
+                guess(chain, folder, pass_name)
+    with chain.timed(NAME):
+        name(chain, folder, cfg)
     return folder
 
 

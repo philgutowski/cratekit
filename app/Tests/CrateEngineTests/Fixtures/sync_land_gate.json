@@ -275,7 +275,86 @@
         "land"
       ],
       "stopped_at": "intake.land.native",
-      "sync_run": "id-fixture-1"
+      "sync_run": "id-fixture-1",
+      "timings": [
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "preflight"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "sync"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "intake"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "missing"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "download"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "tag"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "guess"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "analyze"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "restamp"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "name"
+        },
+        {
+          "ended": "2026-01-01T00:00:00+00:00",
+          "run": "run-fixture",
+          "seconds": 0.0,
+          "started": "2026-01-01T00:00:00+00:00",
+          "step": "land"
+        }
+      ]
     }
   },
   "ended": "2026-01-01T00:00:00+00:00",

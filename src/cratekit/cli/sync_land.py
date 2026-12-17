@@ -71,7 +71,7 @@ from cratekit.cli.tail import (
     TAG,
     TAIL,
 )
-from cratekit.core import config, jobs, rb_writer, staging_lock
+from cratekit.core import config, jobs, pass_timings, rb_writer, staging_lock
 from cratekit.core.cause import Cause, CratekitError, Outcome, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 
@@ -95,6 +95,9 @@ STEPS: tuple[str, ...] = (
 #: U1089. With ``--pairs``, the paired playlists planned last, their gates left waiting.
 PAIR = sync_pair_step.PAIR
 PAIRED_STEPS: tuple[str, ...] = (*STEPS, PAIR)
+
+#: U1127. The flag that prints the pass's timing record and runs nothing.
+TIMINGS_FLAG = "--timings"
 
 #: The warning a tail record the pass could not keep is named under (R-1499).
 UNRECORDED_WARNING = "sync-land-tail-unrecorded"
@@ -156,6 +159,15 @@ def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
             "gates, answering neither; data.summary.pairs says how many pairs wait"
         ),
     )
+    parser.add_argument(
+        TIMINGS_FLAG,
+        action="store_true",
+        dest="timings",
+        help=(
+            "print the latest pass's timing record, each step's start, end and seconds "
+            "and each verb run after it, and run nothing"
+        ),
+    )
     parser.set_defaults(_handler=sync_land)
 
 
@@ -183,9 +195,13 @@ _Done = tail.Done
 _Pass = tail.Chain
 
 
-def _report(progress: Callable[[str], None] | None, *, pairs: bool = False) -> tail.Chain:
-    """The pass's record: the shared chain's, keyed ``sync.land`` and counting every step."""
+def _report(
+    progress: Callable[[str], None] | None, *, pairs: bool = False, run_id: str | None = None
+) -> tail.Chain:
+    """The pass's record: the shared chain's, keyed ``sync.land`` and counting every
+    step; ``run_id`` is the run its timings are kept under (U1127)."""
     return tail.Chain(
+        kept_under=run_id,
         progress=progress,
         namespace="sync.land",
         title="sync land",
@@ -201,6 +217,7 @@ def _report(progress: Callable[[str], None] | None, *, pairs: bool = False) -> t
             "replaced": [],
             "leftovers": 0,
             "leftovers_log": None,
+            tail.TIMINGS_KEY: [],
         },
     )
 
@@ -1451,6 +1468,12 @@ _unrehearsed = unrehearsed
 # ---------------------------------------------------------------------------
 
 
+def _pairs_planned(report: _Pass) -> Any:
+    """:func:`sync_pair_step.plan_pairs`, timed as the pass's pair step (U1127)."""
+    with report.timed(PAIR):
+        return sync_pair_step.plan_pairs(report)
+
+
 def _ended(report: _Pass, stop: _Stop) -> CratekitError:
     """The refusal a stopped pass ends with: the step's own, the pass in its detail."""
     cause = stop.error.cause
@@ -1483,8 +1506,37 @@ def _with_warnings(report: _Pass) -> dict[str, Any]:
     return data
 
 
+def _timings(ctx: Context) -> Envelope:
+    """``--timings``: the latest pass's timing record, and nothing run (U1127)."""
+    record = pass_timings.read()
+    rows = [
+        {
+            "key": f"sync.land.timings.{index}",
+            "title": str(entry.get("step") or entry.get("verb") or "?"),
+            "status": "info",
+            "detail": (
+                f"{entry.get('seconds')} s, {entry.get('started')} to {entry.get('ended')}"
+                + (f", {entry['outcome']}" if entry.get("outcome") else "")
+            ),
+            "remedy": None,
+        }
+        for index, entry in enumerate((record or {}).get(tail.TIMINGS_KEY) or (), start=1)
+    ] or [
+        {
+            "key": "sync.land.timings", "title": "timings", "status": "info",
+            "detail": "no pass has kept a timing record on this installation",
+            "remedy": None,
+        }
+    ]
+    return ctx.envelope(
+        data={"checks": rows, "summary": {"record": record}}, outcome=Outcome.NO_OP
+    )
+
+
 def sync_land(ctx: Context) -> Envelope:
     """Take one sync pass to its landing gate. See the module docstring."""
+    if getattr(ctx.args, "timings", False):
+        return _timings(ctx)
     # One pass stages at a time, for the whole pass (U293).
     with staging_lock.held("crate sync land", run_id=ctx.run.run_id):
         return _sync_land(ctx)
@@ -1495,42 +1547,51 @@ def _sync_land(ctx: Context) -> Envelope:
 
     cfg = _load()
     pairs = bool(getattr(ctx.args, "pairs", False))
-    report = _report(ctx.progress, pairs=pairs)
+    report = _report(ctx.progress, pairs=pairs, run_id=ctx.run.run_id)
     report.summary["leftovers_log"] = str(leftovers.path_of(cfg))
     taken = _resolve(report, cfg, ctx.args.pass_run) if ctx.args.pass_run else None
     try:
-        preflight(report, cfg)
+        with report.timed(PREFLIGHT):
+            preflight(report, cfg)
     except CratekitError as exc:
         # Names the way back (U183).
         again = _continue_command(taken) if taken else "crate sync land"
         raise tail.with_steps(exc, f"then run it again: {again}") from None
     run_id = taken
     try:
-        if run_id:
-            report.summary["pass_run"] = run_id
-            report.check(SYNC, "info", f"continuing the pass queued under run {run_id}")
-        else:
-            run_id = _sync(report, cfg)
-            # A fresh pass takes the account's queued downloads (U227).
-            fresh = str(report.summary.get("sync_run") or "")
-            if fresh and run_id in (None, fresh) and _take_mirror_downloads(report, cfg, fresh):
-                run_id = fresh
-                report.summary["pass_run"] = fresh
-        if run_id:
-            _remember(ctx, report, run_id)
-        _left_behind(report, cfg, run_id)
-        if run_id is None:
+        with report.timed(SYNC):
+            if run_id:
+                report.summary["pass_run"] = run_id
+                report.check(SYNC, "info", f"continuing the pass queued under run {run_id}")
+            else:
+                run_id = _sync(report, cfg)
+                # A fresh pass takes the account's queued downloads (U227).
+                fresh = str(report.summary.get("sync_run") or "")
+                if (
+                    fresh
+                    and run_id in (None, fresh)
+                    and _take_mirror_downloads(report, cfg, fresh)
+                ):
+                    run_id = fresh
+                    report.summary["pass_run"] = fresh
+            if run_id:
+                _remember(ctx, report, run_id)
+            _left_behind(report, cfg, run_id)
+            if run_id is None:
+                _owned(report, cfg)
+                raise _Done(SYNC)
+        with report.timed(INTAKE):
+            without = _intake(report, run_id, cfg)
             _owned(report, cfg)
-            raise _Done(SYNC)
-        without = _intake(report, run_id, cfg)
-        _owned(report, cfg)
-        listed = _missing(report, run_id, without_cancelled=without)
+        with report.timed(MISSING):
+            listed = _missing(report, run_id, without_cancelled=without)
         staging = cfg.paths.download_staging.expanduser().absolute()
         # The folder must hold only the pass's own, before the download and the tail (R-1499).
         name = listed.land_name
-        _alone(report, cfg, staging, name, DOWNLOAD)
-        report.summary["downloaded"] = _download(report, listed, cfg)
-        before = _alone(report, cfg, staging, name, TAG)
+        with report.timed(DOWNLOAD):
+            _alone(report, cfg, staging, name, DOWNLOAD)
+            report.summary["downloaded"] = _download(report, listed, cfg)
+            before = _alone(report, cfg, staging, name, TAG)
         try:
             folder = tail.through_name(report, staging, cfg, name)
             # Nothing may have arrived while the tail ran.
@@ -1563,22 +1624,24 @@ def _sync_land(ctx: Context) -> Envelope:
             _keep(report, cfg, staging, name, before)
     except _Done as done:
         report.summary["stopped_at"] = done.step
-        if pairs and sync_pair_step.needs_acknowledgment(sync_pair_step.plan_pairs(report)):
+        if pairs and sync_pair_step.needs_acknowledgment(_pairs_planned(report)):
             # U1089. NOTHING LANDS, AND THE PAIRS NEED THE ACKNOWLEDGMENT: the
             # pass stops there as a landing does, never minting it, so the
             # app's Confirm continues it.
             return _pairs_acknowledged(ctx, report)
         if pairs:
-            _plan_owned(report)
-            # U1119. NO LANDING WAITS, so the rotation is planned on INBOX as
-            # it stands, and nothing answered later moves it under the plan.
-            sync_owned_step.plan_rotate(report)
+            with report.timed(PAIR):
+                _plan_owned(report)
+                # U1119. NO LANDING WAITS, so the rotation is planned on INBOX as
+                # it stands, and nothing answered later moves it under the plan.
+                sync_owned_step.plan_rotate(report)
     except _Attend as stop:
         # U1089. THE PAIRS ARE PLANNED BESIDE THE LANDING'S GATE alone, the
         # pass's end; a stop anywhere else is continued, then planned.
         if pairs and _at_landing_gate(stop):
-            sync_pair_step.plan_pairs(report)
-            _plan_owned(report)
+            _pairs_planned(report)
+            with report.timed(PAIR):
+                _plan_owned(report)
         return _attended(ctx, report, stop)
     except _Choose as choose:
         return _choose(ctx, report, choose)

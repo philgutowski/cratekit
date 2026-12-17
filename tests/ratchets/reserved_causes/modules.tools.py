@@ -11,6 +11,7 @@ KEBAB_LITERALS = {
         'archive-purge-failed',
         'backup-destination-foreign',  # 2026-11-30, U977.
         'backup-destination-unreadable',  # 2026-11-30, U977.
+        'backup-record-kept-unsettled',  # 2026-12-17, U1127: a failed quick run kept its record.
         'backup-record-not-kept',  # 2026-11-21, U317
         'backup-restore',
         'claim-destination',  # 2026-11-30, U977.

@@ -2005,3 +2005,63 @@ measured.
 **Closes when:** `state_dirname` is validated as plain names joined by single
 slashes, or the exclude guard normalizes it before comparing. Ledger only: the
 producer is a hand edited non standard spelling.
+
+---
+
+## R-2717. A quick run sends a renamed file whole, since only a full check moves it on the remote
+
+**Found:** at the build of #1544, U1127, 2026-12-17.
+
+**The mechanism.** U1127 gave the full mirror `--track-renames` on the hash strategy, so a file renamed or moved in the library whose content is the same is moved on the remote. The quick run, which is every daily backup between the weekly full checks, cannot: it is `rclone copy` over a list of paths with `--no-traverse`, and rclone tracks renames only in a `sync` that lists the destination. So a resort or a filing that moves a hundred files sends each whole, and the old names go to the dated archive.
+
+**Measured cost.** Not measured, which is why it is not built: how many of the files a quick run sends are a removed file under another name was unknown at the sitting of 2026-12-16 (38.5 GB in 923 audio files, reasons unread). U1127 counts it from now on: a quick run's outcome carries `rename_candidates`, the added files that are a removed one's size and modification time, and their bytes.
+
+**Closes when:** the count over a few sittings says the bytes are worth it, and the quick run gains a step ahead of its sends that, for each candidate pair, reads the remote's hash of the old name and the local hash of the new one and moves the file on the remote only when they match, leaving the send and the archive after it unchanged so a move that fails costs nothing. Or the count says it is not worth it. Ledger only: a slower backup, nothing lost.
+
+---
+
+## R-2718. A verb run days after a pass joins that pass's timing record
+
+**Found:** at the build of #1544, U1127, 2026-12-17.
+
+**The mechanism.** The pass's timing record holds the latest pass and stays open until another pass replaces it. A named verb run on its own appends to it whenever it runs: `crate organize` or `crate sync removed` a week after the last pass is a row on that pass's record, with its own start and end, and so is a verb run before the sitting's pass but after the one before it. Nothing ties a verb to a pass but the order they ran in.
+
+**Measured cost.** None driven on a real sitting. A reader of `crate sync land --timings` sees each row's own instants, so a stray row is visible by its date, and the record is bounded at 400 rows with what is past it counted. The crate-sync skill reads the record right after its last verb.
+
+**Closes when:** the record closes itself to verbs after a stated quiet time, or a sitting shows the stray rows never mislead. Ledger only.
+
+---
+
+## R-2719. The bytes a backup says it sent count what rclone moved on the remote
+
+**Found:** at the build of #1544, U1127, 2026-12-17.
+
+**The mechanism.** `comparison_report` reads `sent_bytes` off rclone's `bytes` total, and doctor's backup age line and the menu bar app say it as what the run sent (U1102). On rclone 1.60.1 driving a local folder remote, that total also counts every file rclone moved server side: the old copy of a changed file going into the dated archive, a removed file archived, a rename under `--track-renames`. A 5 KB file replaced read as 10 KB sent.
+
+**Measured cost.** Driven on rclone 1.60.1 against a local remote only. On the Mac's rclone and Google Drive it is unmeasured: later rclone versions count server side moves apart, and whether the total there is inflated is not known. Where it is, the line overstates an upload by the size of what was archived, up to double for a run of rewrites. U1127's `uploaded_bytes`, the walk's own sizes of the files logged as copied, does not depend on it.
+
+**Closes when:** a sitting reads one files backup's `comparison.sent_bytes` against its `measures.uploaded_bytes`; if they differ, the line and the app say `uploaded_bytes` where it was read. Ledger only until that reading: the producer on the live setup was not driven.
+
+---
+
+## R-2720. The retry of a failed quick run has no test over a real rclone
+
+**Found:** at the build of #1544, U1127, 2026-12-17.
+
+**The mechanism.** U1127 changed what a quick run that fails leaves: the last good record with its fed paths marked unknown, where before it left none. `tests/test_backup_quick.py` held the old rule over a real rclone (`test_a_quick_run_that_fails_midway_resets_no_age_and_leaves_no_record`). A test that needs a real rclone fails in the cloud container for the machine's reason, and a new or renamed one reads there as the branch's own failure, so the old test was removed and the new rule is held over a stand in at the runner seam (`tests/test_backup_measures.py`): the record kept, its entries, the token, and the next plan's kind and fed paths. What no committed test shows is the remote itself after the retry.
+
+**Measured cost.** Driven once by hand in the container, with rclone 1.60.1 on a local folder remote, before the test was removed: for a failure in the send and in the archive, the retry was a quick run that listed nothing, the mirror then equalled the library, and the run after it was a skip. Nothing a person pays today; a later change to the retry is not caught by the Mac's battery.
+
+**Closes when:** a session on the Mac, where a real rclone is installed, adds that test to `tests/test_backup_quick.py` under a name that says the new rule: an added and a removed file, a `Counting` runner failing `quick-send` and then `quick-archive`, the record read back with both paths unknown, the retry quick with no mirror command, the mirror equal to the library after it, and the plan after that a skip. Ledger only.
+
+---
+
+## R-2721. The write snapshot store holds thirty days of whole database copies on the volume
+
+**Found:** at the build of #1544, U1127, 2026-12-17.
+
+**The mechanism.** Every guarded write session keeps a whole copy of the database in the store under the state folder's history, and U1101's rule keeps the newest five and every one under thirty days. A sync sitting makes about ten such writes (the landing, the adopt, the clear, the pairs, the marks, each resort), so the rule's floor is the thirty days, never the five.
+
+**Measured cost.** 82 GB on the volume at the sitting of 2026-12-16, about 50 captures of 0.29 GB in the five days before it; at that rate about 300 captures and 85 GB held at any time, growing with the database. U1127 stopped the files backup sending them (15 GB of that sitting's 66 GB); the disk is still used. Captures older than the rule and made before 2026-12-11 are `crate restore prune`'s to remove at its gate.
+
+**Closes when:** Phillip decides whether thirty days of rollback points per write is what he wants on the volume, or a rule by count or by size; a change to retention is a guard's change and its own card. Ledger only: disk, nothing lost.

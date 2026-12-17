@@ -535,4 +535,13 @@ One message, in this order, and nothing before it except a stop:
 Record the pass in `docs/cutover.md` as a sitting: one row per step, with its
 run or job and its result, and the number of messages Phillip sent and the
 wall time from start to report, against sitting 47's 25 messages and about
-three hours.
+three hours. **Each row carries its seconds** (U1127): after the last verb, run
+`crate sync land --timings --output json` and copy each step's and each
+verb's `seconds` from `data.summary.record.timings` into its row; a verb the
+record does not hold (the rekordbox visit itself, a verb run from another
+checkout before the pass) is timed by the clock and said so. Beside them,
+from `crate doctor`'s `backup.age.files` line or the backup job's outcome
+(`measures`), the backup the sitting waited on: its kind and why, the seconds
+listing against sending, the bytes uploaded and the files new, changed and
+renamed, and from `crate report tag-writes` the verbs that rewrote files
+since the backup before it.
