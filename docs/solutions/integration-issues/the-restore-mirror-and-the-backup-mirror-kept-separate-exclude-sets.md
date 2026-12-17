@@ -44,7 +44,7 @@ mirror that holds `db/master.db`. Mutation row B6 of `docs/mutation/r592-b.md`
 reverts the excludes and is killed.
 
 Since U1124 the backup's set is the library's own excludes, `_library_excludes`,
-plus the folders `backup.exclude` names, and the restore mirror passes
+plus the write snapshot store (U1127) and the folders `backup.exclude` names, and the restore mirror passes
 `_library_excludes(cfg)`: the database stays out of both, and a folder the
 backup leaves out is still brought back from whatever the mirror holds of it.
 

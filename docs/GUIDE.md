@@ -952,6 +952,17 @@ them under `pair_downloads_taken`.
   same way.
 - Two staged files with one ISRC stop `name apply`; keep one, move the other
   out, and continue.
+- `crate sync land` says where its time went (U1127): `data.summary.timings`
+  holds one row a step in the order it ran, `step`, `started`, `ended` and
+  `seconds`, kept when a step refuses. A continued pass appends its rows to
+  the earlier invocation's, and each of the verbs run after it on their own,
+  or continued by `crate run decide --continue`
+  (`intake land`, `analyze check`, `analyze adopt`, `inbox analyzed`, `inbox
+  rotate`, `sync pair`, `sync mark`, `sync twins`, `organize`, `route resort`,
+  `sync removed`, `swipe unlist`, `swipe unheart`) adds a row, `verb`, its run, outcome and
+  seconds. `crate sync land --timings` prints the latest pass's rows and runs
+  nothing; the record is `pass_timings.json` in the installation's state
+  folder and holds one pass.
 - `crate sync land --pass-run RUN_ID` continues an earlier pass, by either run
   id it printed. Jobs already ended are read, not driven again. A pass whose
   download failed in part is continued over its own list: when the list read
@@ -1220,7 +1231,7 @@ unattended run needs, each a refusal before any provider call:
   each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
   staging folder, what to do next, any track the download refused and how
   many tracks the pass left behind (`leftovers`), and
-  runs nothing; where `pmset` answers, the record also says, as
+  runs nothing; the record also keeps the pass's `timings` (U1127); where `pmset` answers, the record also says, as
   `on_battery`, whether the Mac drew from its battery when the firing
   started, and `--last`'s power at the start row says it for the latest
   firing, a refused one kept beside a pass still owed included (`--output json` carries them under `data.summary.night`). A
@@ -4219,6 +4230,14 @@ The mirror leaves out volume clutter, the database files (the snapshot
 carries them), and the library's rehearsal areas, the scratch each rehearsal
 on a copy leaves in the library's state folder, which is nobody's state and
 is never restored; each is left out only when it sits under the library root.
+It also leaves out the write snapshots below (U1127): every guarded write
+keeps a whole copy of the database under the state folder's
+`history/snapshots`, about thirty days of them, and the mirror sent each one,
+a quarter of one measured backup. The dated database snapshots are what a
+lost volume is restored from, so a restore brings back the database and not
+the per write rollback points older than it; what the mirror already holds of
+them stays on the remote until removed there by hand, and doctor's `write
+snapshots` line says the files backup leaves them out.
 
 `backup.exclude` names folders the files backup never sends (U1124), each
 relative to the library root, such as `exclude = ["Sets", "Music/Scratch"]`
@@ -4255,6 +4274,23 @@ says which. Each
 portion's record keeps how long its last run took, how many files it sent and
 how many bytes, which doctor's backup age lines and the menu bar app show.
 
+**Where a backup's time went** (U1127) is in the same record and in each
+portion's outcome under `measures`: `sending_seconds`, the time rclone spent
+transferring, against `listing_seconds`, the rest of the portion (the walk,
+the listing, the comparison and the record); and for the files portion `sent`,
+the files sent as `new`, `changed` or `renamed` with their bytes, read off the
+line rclone logs for each file, and `uploaded_bytes`, the new and changed
+bytes alone, since rclone's own byte total also counts what it moves on the
+remote. A number that could not be read is null, never zero. Doctor's files
+age line says them: `40 seconds listing and comparing and 900 sending; 12 new,
+30 changed and 4 renamed on the remote`. A full check passes rclone
+`--track-renames` on its hash strategy, so a file renamed or moved in the
+library whose content is the same is moved on the remote instead of sent
+again, and one whose hash differs is sent and the old name archived. A quick
+run sends a renamed file whole; `rename_candidates` in its outcome counts the
+added files that are a removed one's size and time, and their bytes, which is
+what a move would have saved.
+
 **The dated database snapshots on the remote** are kept by the same rule as
 the write snapshots below, newest five and every one under thirty days. After
 a database portion completes, it deletes the snapshots that rule no longer
@@ -4275,7 +4311,7 @@ long it took and when the next full check is due:
 - **full check**: lists the remote and compares every file by size and
   modification time, as every backup did before. It runs when the last one is
   seven days old, when Cratekit has no trustworthy record of what the last
-  backup left (the first run, after a failed or interrupted one, or after the
+  backup left (the first run, after a failed full check or an interrupted run, or after the
   library, mirror or excludes changed, or another installation or an older
   Cratekit backed the library up since), when a folder cannot be read or
   vanishes while it is read, when more than 10,000 paths changed, when a
@@ -4350,8 +4386,16 @@ A quick run that completes resets the files age, since the remote then holds
 everything. A skip resets it too, because the comparison proved nothing
 changed. The database is snapshotted only when it differs from the last
 snapshot (always with `--check` or `--full`), and an unchanged one resets the
-database age without a copy. A run that fails or stops part way resets no age
-and leaves no record, so the next run is a full check. Doctor's
+database age without a copy. A run that fails or stops part way resets no age.
+A full check that fails leaves no record, so the next run is a full check. A
+quick run that fails keeps its record with every path it was sending or
+archiving marked unknown (U1127), so the next run is quick again and sends or
+archives exactly those, comparing each with the remote, never a skip over
+them. It keeps none, so a full check follows, when the run was refused by its
+own check before the archive (a removed file found there again, as one
+replaced by a link is on every run), when the run before it failed too, when
+the library cannot be walked again or another installation backed the library
+up meanwhile, and when the run was killed outright. Doctor's
 `backup.full_check` says when the last full check ran and when the next is
 due, and `backup.age.*` names the kind of run that set each age. With the database outside the library root, the `share` folder beside
 it (rekordbox's analysis files) is mirrored to `analysis-share/` under
@@ -4858,7 +4902,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, the tag write log (`tag_writes.jsonl`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, the tag write log (`tag_writes.jsonl`), the latest pass's timings (`pass_timings.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |

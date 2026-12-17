@@ -352,6 +352,33 @@ def sent(summary: Mapping[str, object] | None) -> str:
     return f", sending {count}" + (f" ({_size(size)})" if size is not None else "")
 
 
+#: U1127. The measures a portion's fact keeps of the run that completed it: the
+#: seconds rclone spent sending against the rest, the bytes uploaded, and the
+#: files sent by why, each absent where the run did not read it.
+LISTING_SECONDS = "listing_seconds"
+SENDING_SECONDS = "sending_seconds"
+UPLOADED_BYTES = "uploaded_bytes"
+SENT_REASONS: tuple[str, ...] = ("new", "changed", "renamed")
+SENT_KEYS: MappingProxyType = MappingProxyType({why: f"sent_{why}" for why in SENT_REASONS})
+
+
+def where(summary: Mapping[str, object] | None) -> str:
+    """Where a recorded run's time went and why it sent what it sent (U1127), as
+    a clause, or nothing where it kept neither."""
+    held = summary or {}
+    said = ""
+    listing, sending = _number(held.get(LISTING_SECONDS)), _number(held.get(SENDING_SECONDS))
+    if listing is not None and sending is not None:
+        said += f"; {listing:.0f} seconds listing and comparing and {sending:.0f} sending"
+    counts = [_number(held.get(SENT_KEYS[why])) for why in SENT_REASONS]
+    if all(count is not None for count in counts):
+        new, changed, renamed = counts
+        said += (
+            f"; {new:.0f} new, {changed:.0f} changed and {renamed:.0f} renamed on the remote"
+        )
+    return said
+
+
 def full_check_due(answer: PortionAge) -> datetime | None:
     """When the next full check is due, or None when one is due at once."""
     if answer.state is not AgeState.KNOWN or answer.completed_at is None:

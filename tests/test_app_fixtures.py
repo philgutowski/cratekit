@@ -568,6 +568,12 @@ def sync_fixed(
     made = json.loads(text)
     if isinstance(made, dict) and "envelope" in made:
         made["started"] = made["ended"] = INSTANT
+        # U1127: each step's own instants and seconds, the pass's wherever it rides.
+        detail = (made.get("cause") or {}).get("detail") or {}
+        summary = (detail.get("sync_land") or made.get("data") or {}).get("summary") or {}
+        for timing in summary.get("timings") or ():
+            timing["started"] = timing["ended"] = INSTANT
+            timing["seconds"] = 0.0
     return made
 
 

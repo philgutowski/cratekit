@@ -76,7 +76,11 @@ def _check_snapshot_store(inputs: _Inputs) -> Finding:
         f"the rule keeps the newest {decided.policy.keep} and every one under "
         f"{decided.policy.max_age.days if decided.policy.max_age else 'any'} days old"
     )
-    said = f"{held} snapshots, {_gigabytes(decided.total_bytes)}, in {decided.root}"
+    # U1127: on the volume alone, so the count is never read as backed up.
+    said = (
+        f"{held} snapshots, {_gigabytes(decided.total_bytes)}, in {decided.root}, which the "
+        f"files backup leaves out"
+    )
     if decided.protection_unread or read.unread:
         return Finding(
             key=key, title=title, status=Status.INFO,
