@@ -2078,6 +2078,8 @@ producer is a hand edited non standard spelling.
 
 **Closes when:** the walk is driven end to end with `adopt move` applied, or the band answer leaves a Peak playlist of a folder the genre no longer files. Ledger only.
 
+**Closed 2026-12-17, U1126 (#1543).** A phone's Low, Med or High answer on a marked track now takes the mark off and refiles the track by the resort's rule, which leaves every Peak playlist it holds, the old folder's included; `tests/test_peak_swipe.py` drives a track marked in one genre, given another, then answered High, ending in the new folder's band alone.
+
 ---
 
 ## R-2723. A track dragged into a Peak playlist in rekordbox without the mark is kept by adopt move, and still moved by a phone's band answer or an account edit and given its level's band by the next resort
@@ -2125,3 +2127,5 @@ producer is a hand edited non standard spelling.
 **Measured cost.** Not driven, each of the three. The third is what a person sees today: a Peak track reads High on the phone.
 
 **Closes when:** U1126 lands for the third; the first two are driven at an attended sitting on a copy, or in a test. Ledger only.
+
+**The third closed 2026-12-17, U1126 (#1543).** The deal carries `hand_energy` `peak` for a track whose file carries the mark and no answer waits, and Sift shows it chosen by hand on its Peak button. The first two stay open.

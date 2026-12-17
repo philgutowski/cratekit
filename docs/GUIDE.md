@@ -2795,9 +2795,19 @@ crate swipe unheart
   the active taxonomy, with a hand mark beside it (`CratekitEnergyHand`, the
   day it was set), then the row's memberships in its genre folder moved by
   the rule `route resort` files by, so it leaves its old band playlist and
-  joins the new one. A track you marked Peak (`crate tag peak`) keeps its
-  mark: the level is written and the track is filed in its genre's Peak
-  playlist, made if the folder has none, never in the band chosen. Nothing
+  joins the new one. On a track you marked Peak, Low, Med or High takes the
+  mark off in the same save (U1126), so the track leaves its Peak playlist
+  for the band chosen; where that band's playlist is not in the tree the
+  answer waits and the track stays Peak. A Peak answer (U1126) gives the file
+  the Peak mark, as `crate tag peak` does, and files the track in its genre's
+  Peak playlist, made if the folder has none, leaving the band it was in; the
+  energy level is not changed. It is kept, named, where the file has no
+  genre, the genre's folder has no energy split or the taxonomy has no Peak
+  band (`crate taxonomy upgrade` adds it), is no effect on a track already
+  marked, and waits where the Peak playlist cannot be reached. The gate names
+  a Peak answer apart, "marked Peak by hand", and counts it with the energy
+  bands; `crate restore run` of the session puts the memberships and each
+  Peak mark back, the energy level and its hand mark staying as written. Nothing
   else is written: not the file's genre, not the
   row's genre, and never a tempo, BPM or grid. A row already in that band
   and marked reads `no effect`; one in the band with no mark is given the mark
@@ -3277,17 +3287,20 @@ The phone's screen ships inside the package, in `cratekit/swipe/web/`, and
   are genres of their own nobody chose by choosing the folder. Nor is
   a folder that only another genre's word reaches, since choosing it would
   write that other genre. Neither button moves the card on.
-- **Energy.** Three buttons, Low, Med and High, sit under Vocals: the band
+- **Energy.** Four buttons, Low, Med, High and Peak, sit under Vocals: the band
   the model's energy level files the track in within its genre folder is
   marked, and a tap records your band, held offline and undoable like a
-  vocals answer, without moving the card on. A genre folder with no energy
+  vocals answer, without moving the card on. Peak (U1126) is never the
+  model's, since no level files a track there; a track whose file carries the
+  Peak mark shows it chosen "by hand". A genre folder with no energy
   split, one that files by source genre instead, or a taxonomy whose energy is
-  not three bands, shows them greyed, marked "no split". When the Mac could
+  not three bands, shows all four greyed, marked "no split". When the Mac could
   not read its taxonomy, or the track was carried from before this button
   existed, they stay live with no band marked. The Mac keeps the answer, the
   latest standing per track, and `crate swipe verdicts` lists it waiting for a
   person: `crate swipe apply`, or a phone's Approve, moves the track to that
-  band (U1024), and the unattended run leaves it waiting.
+  band (U1024), or for Peak marks it Peak, and the unattended run leaves it
+  waiting.
 - **The waveform.** Under the card the clip playing is drawn as a row of
   bars, its peaks, with the part played in the accent colour, a playhead
   that moves as it plays, the time gone on the left and the time left on the
@@ -3805,9 +3818,11 @@ landing's analysis and `analyze restamp` write the energy level and leave the
 mark, `analyze adopt` leaves it, and `route resort`, `rebuild`, `adopt apply`
 and the filing after a landing file a marked track Peak. `adopt move` moves a
 marked track from its level's band into Peak, and takes a marked track out of
-a Peak playlist only with its genre, when you gave it another one. A phone's
-Low, Med or High answer on a marked track writes the level and files the
-track in its genre's Peak playlist, making it if the folder has none.
+a Peak playlist only with its genre, when you gave it another one. Sift's
+Peak button marks a track as `crate tag peak` does, at `crate swipe apply`
+(U1126), and a phone's Low, Med or High answer on a marked track takes the
+mark off and files the track in that band, so the latest answer always says
+where it is.
 
 A track you drag into a Peak playlist in rekordbox without marking it is
 never taken out by an automatic pass: `adopt move` names it as left. It is

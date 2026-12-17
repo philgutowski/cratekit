@@ -1,0 +1,20 @@
+name = "u1126-zeros"
+pass_kind = "light"
+
+[[rows]]
+id = "E5_peak_unreadable"
+description = "plan_energies: a Peak mark that cannot be read no longer leaves the answer waiting"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''            if mark is None or peaked is None:'''
+new = '''            if mark is None:'''
+
+[[rows]]
+id = "E11_no_tree_covers_peak"
+description = "plan_energies: a routing tree that cannot be read leaves only band answers waiting"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                replace(one, answer=plan.LEFT, why=NO_TREE) if one.arrival in asked or one.arrival in marking'''
+new = '''                replace(one, answer=plan.LEFT, why=NO_TREE) if one.arrival in asked'''

@@ -78,9 +78,9 @@
             "location": "text, sent back unchanged on every answer",
             "vocals": "yes, no or null: the model's answer",
             "hand_vocals": "yes, no or null: the standing hand answer",
-            "energy_band": "low, medium, high or null: the band the model's level files the track in, through routing.energy_sub over the active taxonomy (U1023)",
-            "energy_split": "true, false or null: whether the track's bucket splits by energy into three bands; false disables the energy buttons, null (the taxonomy could not be read) or an absent field leaves them live with no model mark, a hand answer still shown",
-            "hand_energy": "low, medium, high or null: the standing hand energy answer",
+            "energy_band": "low, medium, high or null: the band the model's level files the track in, through routing.energy_sub over the active taxonomy (U1023); never peak, which only a person's mark files a track into",
+            "energy_split": "true, false or null: whether the track's bucket splits by energy into three bands; false disables the energy buttons, Peak with them, null (the taxonomy could not be read) or an absent field leaves them live with no model mark, a hand answer still shown",
+            "hand_energy": "low, medium, high, peak or null: the standing hand energy answer while it waits; once it has settled, peak where the track's file carries the Peak mark, however it was set (U1126), else that answer, a Peak answer whose mark is gone giving null",
             "favorite": "true or false: whether the track is a favourite now, Pink or a live member of All Favorites, as sync favorites reads one (U1063); the phone shows its heart held for true, the usual heart for false or an absent field",
             "added": "the day the track was added to the rekordbox library, YYYY-MM-DD, or null when it has none (U1046)",
             "clip": "the address of this track's clip, a path under the prefix",
@@ -146,7 +146,7 @@
             "title": "text",
             "location": "text, as dealt",
             "kind": "like, dislike, skip, favorite, vocals, genre or energy",
-            "value": "yes or no for vocals, verified or a genre for genre, low, medium or high for energy, absent otherwise",
+            "value": "yes or no for vocals, verified or a genre for genre, low, medium, high or peak for energy (peak since U1126), absent otherwise",
             "phone_time": "ISO 8601 instant with an offset"
           }
         ]

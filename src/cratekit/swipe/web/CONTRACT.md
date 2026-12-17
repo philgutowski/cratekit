@@ -43,6 +43,15 @@ sends the kind. An energy answer is kept, the latest standing per row, and
 waits for a person to run `crate swipe apply`, or a phone's Approve, which
 moves the track to that band (U1024); the unattended run leaves it waiting.
 
+Peak (U1126): an energy answer's `value` may also be `peak`, a fourth button
+after High on any track whose bucket splits by energy. `swipe apply` gives the
+file the Peak mark (U1125) and files it into its genre's Peak playlist, the
+energy level left as it is; a Low, Med or High answer on a marked track takes
+the mark off. `hand_energy` reads `peak` where the file carries the mark and no
+answer waits, and `energy_band` is never `peak`. The version stays 1: a page
+from before U1126 never sends `peak` and keeps working, and a Mac from before
+it refuses the value with a 400 rather than guess.
+
 What the phone does with them: it deals six at a time and keeps at least three
 loaded behind the card shown; it holds each answer ten seconds, the window its
 undo has, then sends it, and keeps it until a result for its id comes back,

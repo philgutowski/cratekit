@@ -63,8 +63,9 @@ def test_each_band_is_recorded_and_waits(held, value):
 
 
 @pytest.mark.parametrize(("value", "says"), [
-    ("med", "not low, medium or high"), ("Low", "not low, medium or high"),
-    ("yes", "not low, medium or high"), (None, "no value"),
+    ("med", "not low, medium, high or peak"), ("Low", "not low, medium, high or peak"),
+    ("Peak", "not low, medium, high or peak"),
+    ("yes", "not low, medium, high or peak"), (None, "no value"),
 ])
 def test_any_other_value_refuses_the_whole_batch(held, value, says):
     with pytest.raises(CratekitError, match=says) as caught:
@@ -80,7 +81,7 @@ def test_the_refused_answer_alone_is_refused_and_the_rest_record_one_at_a_time(h
     with pytest.raises(CratekitError):
         _record(held, good, bad)
     assert [r.outcome for r in _record(held, good)] == [store.RECORDED]
-    with pytest.raises(CratekitError, match="not low, medium or high"):
+    with pytest.raises(CratekitError, match="not low, medium, high or peak"):
         _record(held, bad)
     assert [one.answer.answer_id for one in store.history(held)] == ["a1"]
 
@@ -265,3 +266,28 @@ def test_a_track_with_no_file_marks_no_band(library):  # noqa: F811 - the fixtur
     assert code == int(ExitCode.OK), err or out
     (item,) = json.loads(out)["data"]["items"]
     assert (item["energy_band"], item["energy_split"], item["hand_energy"]) == (None, True, None)
+
+
+@pytest.mark.parametrize("taxonomy_text", [None, "this is [not toml"])
+def test_the_deal_shows_a_marked_track_peak_by_hand_the_split_known_or_not(
+    library, monkeypatch, taxonomy_text  # noqa: F811 - the fixture imported above
+):
+    """U1126: a file carrying the Peak mark deals ``hand_energy`` peak, read wherever the buttons
+    are live, a taxonomy the Mac could not read included (review round one)."""
+    from cratekit.core import config as core_config
+
+    track = library.library.root / "Music" / "a.flac"
+    track.write_bytes(b"synthesized")
+    _set_location(library, "2", str(track))
+    _set_genre("2", "Deep House")
+    if taxonomy_text is not None:
+        active = core_config.state_path("taxonomy_active", library)
+        active.parent.mkdir(parents=True, exist_ok=True)
+        active.write_text(taxonomy_text, encoding="utf-8")
+    monkeypatch.setattr(deal_cli.tags, "read_energy_from_file", lambda path: 8)
+    monkeypatch.setattr(deal_cli.tags, "read_tag", lambda path, field: "2026-12-10" if field == "peakhand" else None)
+    code, out, err = _drive(["swipe", "deal", "phone-a", "--playlist", "21"])
+    assert code == int(ExitCode.OK), err or out
+    (item,) = json.loads(out)["data"]["items"]
+    assert item["hand_energy"] == "peak"
+    assert item["energy_band"] != "peak", "the level's band is never dealt as Peak"

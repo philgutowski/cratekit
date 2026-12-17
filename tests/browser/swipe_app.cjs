@@ -2937,6 +2937,77 @@ const scenarios = {
     return page;
   },
 
+  async energy_peak_answer(browser) {
+    // U1126: Peak after High, never the model's band; a tap sends peak and the history says Peak.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    const id = await startDeck(page);
+    const order = await page.$$eval(".energy button", (bs) => bs.map((b) => b.dataset.value));
+    assert.deepEqual(order, ["low", "medium", "high", "peak"], "Peak is the fourth button, after High");
+    assert.ok(!(await page.$eval("#energy-peak", (b) => b.classList.contains("model") || b.disabled)));
+    await page.click("#energy-peak");
+    assert.equal(await shownId(page), id, "a Peak tap does not move the card on");
+    assert.ok(await page.$eval("#energy-peak", (b) => b.classList.contains("chosen")));
+    assert.match(await page.textContent("#energy-peak .tag"), /you/);
+    await page.click("#energy-high");
+    await page.click("#energy-peak");
+    const held = (await outbox(page)).map((o) => [o.answer.content_id, o.answer.kind, o.answer.value]);
+    assert.deepEqual(held, [[id, "energy", "peak"]], "the latest energy answer replaces the unsent one");
+    await send(page);
+    await settle(page, fake, 1);
+    assert.deepEqual(fake.sent().map((a) => [a.content_id, a.kind, a.value]), held);
+    await page.click("#history-button");
+    await page.waitForFunction(() => /Energy: Peak/.test(document.querySelector("#history-list").textContent));
+    return page;
+  },
+
+  async energy_peak_by_hand(browser) {
+    // The Mac deals hand_energy peak for a track whose file carries the Peak mark: by hand.
+    const fake = new Fake({ address: () => ({ hand_energy: "peak", energy_band: "high" }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    assert.ok(await page.$eval("#energy-peak", (b) => b.classList.contains("chosen")));
+    assert.match(await page.textContent("#energy-peak .tag"), /by hand/);
+    assert.match(await page.textContent("#energy-high .tag"), /model/, "the level's band is still the model's");
+    assert.ok(!(await page.$eval("#energy-high", (b) => b.classList.contains("chosen"))));
+    return page;
+  },
+
+  async energy_peak_no_split(browser) {
+    // A genre with no energy split shows no Peak, as it shows no Low, Med or High.
+    const fake = new Fake({ address: () => ({ energy_split: false, energy_band: null, hand_energy: "peak" }) });
+    const page = await open(browser, fake);
+    await startDeck(page);
+    assert.ok(await page.$eval("#energy-peak", (b) => b.disabled && !b.classList.contains("chosen")));
+    await page.click("#energy-peak", { force: true });
+    assert.deepEqual(await outbox(page), [], "a disabled Peak records nothing");
+    return page;
+  },
+
+  async energy_peak_undo(browser) {
+    // Peak then Undo before it is sent: nothing waits, nothing is sent.
+    const fake = new Fake();
+    const page = await open(browser, fake);
+    await startDeck(page);
+    await loaded(page, fake, 3);
+    await offline(page, true);
+    await page.click("#energy-peak");
+    await page.click("#history-button");
+    await page.waitForSelector("#history-list .undo");
+    assert.match(await page.textContent("#history-list"), /Energy: Peak/);
+    const energyId = (await outbox(page)).find((o) => o.answer.kind === "energy").answer.id;
+    await page.click(`#history-list li[data-id="${energyId}"] .undo`);
+    await page.click("#screen-history [data-close]");
+    assert.ok(!(await page.$eval("#energy-peak", (b) => b.classList.contains("chosen"))), "the undone mark is gone");
+    assert.deepEqual((await outbox(page)).filter((o) => o.answer.kind === "energy"), [], "nothing waits");
+    await offline(page, false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await send(page);
+    await page.waitForTimeout(300);
+    assert.deepEqual(fake.sent().filter((a) => a.kind === "energy"), [], "the undone Peak is never sent");
+    return page;
+  },
+
   async energy_offline_undo(browser) {
     // An energy answer given offline is held and undoable, and sent on return.
     const fake = new Fake();
@@ -3916,7 +3987,7 @@ const scenarios = {
     assert.equal(shown.parts, 4, "four segments in the donut");
     assert.equal(shown.days, 14, "fourteen days of bars");
     assert.equal(shown.today, "5", "today's bar holds today's swipes");
-    assert.deepEqual(shown.energy, [["Low", "0"], ["Med", "0"], ["High", "1"]], "the energy answer counted");
+    assert.deepEqual(shown.energy, [["Low", "0"], ["Med", "0"], ["High", "1"], ["Peak", "0"]], "the energy answer counted, Peak beside them (U1126)");
     assert.deepEqual(shown.vocals, [["Vocals", "0"], ["No vocals", "1"]], "a second vocals answer replaces the first");
     assert.deepEqual(shown.genres, [[verified, "1"]], "a verified genre counts as the track's genre");
     assert.match(shown.phone, /^[01] Deletes? on this phone/, "the unsent Deletes are counted on the phone");

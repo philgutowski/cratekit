@@ -1351,7 +1351,9 @@ The band above the last energy band in every bucket that splits by energy
 (U1125), declared in the taxonomy's own `[energy.peak]` table and never a row
 of `[energy] bands`: A HAND BAND, with no `max`, so no energy level files a
 track into it. A track is Peak when its file carries the peak hand mark, which
-`crate tag peak` sets and clears and no automatic pass writes;
+`crate tag peak` and Sift's Peak answer at `crate swipe apply` set (U1126),
+`crate tag peak --clear` and a Sift Low, Med or High answer clear, and no
+automatic pass writes;
 `routing.energy_sub(..., peak=True)` then answers the Peak sub whatever the
 level, which the mark never changes. It competes with the bands
 (`routing.competing_subs`), its playlist is made the first time a track in its
