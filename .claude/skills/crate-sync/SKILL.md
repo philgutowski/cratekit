@@ -349,7 +349,7 @@ as "every track already owned, twin made", with its folder and track count.
 Which entries are acted on (U1139): every `owned_whole` entry, by its
 `commands`, and every `owned_landing` entry by its mark command alone, since
 the pass's own landing makes its twin once its gate is answered. A set
-export, or anything `crate export playlist` made, is in neither. `owned_left` names
+export, or any playlist the export ledger records, is in neither. `owned_left` names
 one three passes in a row listed and left, with no command: name it once in
 the closing report as left, run nothing for it, answer no run waiting for
 its job, and ask nothing; it returns to `owned_whole` when something about
