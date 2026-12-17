@@ -215,6 +215,11 @@ def _recording(
         ) from exc
 
 
+#: The remedies of a gate that waits for an answer: none recorded, or one
+#: recorded over a plan that has since moved, which a person answers again.
+_WAITING = frozenset({Remedy.ANSWER_DECISION, Remedy.REPLAN_THEN_DECIDE})
+
+
 def _waits_on(exc: CratekitError, gates: frozenset[str]) -> bool:
     """Whether ``exc`` is one of ``gates`` waiting for its answer.
 
@@ -222,7 +227,7 @@ def _waits_on(exc: CratekitError, gates: frozenset[str]) -> bool:
     the gate module (the remedy names the condition without the cause name).
     """
     cause = exc.declared_cause
-    return cause.remediation.remedy == Remedy.ANSWER_DECISION and cause.detail.get("gate") in gates
+    return cause.remediation.remedy in _WAITING and cause.detail.get("gate") in gates
 
 
 def _named_for_the_address(exc: CratekitError, held: SetRecording) -> CratekitError:

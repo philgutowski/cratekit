@@ -198,6 +198,37 @@ def test_the_stopped_run_says_what_it_kept(cfg, library, recognised, paged):
     assert any(one.startswith("kept: 0.0 MB for the run that answers the gate") for one in err)
 
 
+
+def test_a_stale_answer_at_the_gate_keeps_the_mix_for_the_next_answer(
+    cfg, library, recognised, monkeypatch
+):
+    """A page with no upload day is named on the landing day, so a day that moves
+    between the stop and the answer moves the plan: the gate refuses the answer
+    stale and waits for another, and the recording waits with it."""
+    from datetime import date
+
+    from cratekit.intake import set_playlist
+
+    undated = {key: value for key, value in PAGE.items() if key != "upload_date"}
+    fake = PageWritingFetcher(undated)
+    monkeypatch.setattr(fetch, "fetcher", lambda: fake)
+    monkeypatch.setattr(set_playlist, "today", lambda: date(2026, 11, 2))
+    three_tracks(recognised)
+    dated = ["--set-date", "2026-11"]
+    code, refused = drive(["intake", "set", URL, *dated])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    run_id = refused["run_id"]
+    assert _answer(run_id, "apply")[0] == int(ExitCode.OK)
+    monkeypatch.setattr(set_playlist, "today", lambda: date(2026, 11, 3))
+    code, refused = drive(["--run", run_id, "intake", "set", URL, *dated])
+    assert code == int(ExitCode.DECISION_STALE), refused
+    assert (fetch.scratch_for(URL) / fetch.KEPT_NAME).is_file()
+    assert _answer(run_id, "apply")[0] == int(ExitCode.OK)
+    code, envelope = drive(["--run", run_id, "intake", "set", URL, *dated])
+    assert code == int(ExitCode.OK), envelope
+    assert len(fake.asked) == 1
+    assert nothing_left()
+
 # Only the account gate keeps it
 
 
@@ -222,7 +253,7 @@ def _gate_named(name: str) -> gates.DecisionRequired:
         ),
     ],
 )
-def test_no_other_stop_keeps_the_mix(cfg, library, fetcher_fake, raised):
+def test_another_gate_or_a_refusal_not_waiting_does_not_keep_the_mix(cfg, library, fetcher_fake, raised):
     with pytest.raises(CratekitError):
         with cli_identify._recording(
             cfg, URL, None, keep_at=frozenset({intake_cli.ACCOUNT_GATE})
@@ -284,7 +315,10 @@ def test_the_bound_runs_from_the_download(cfg, library):
 
 
 def _same_size_other_bytes(folder: Path) -> None:
-    (folder / "fetched.mp3").write_bytes(b"ID3 a different mx")
+    # The fake lands seventeen bytes; these are seventeen others.
+    replaced = b"ID3 a fetched mux"
+    assert len(replaced) == (folder / "fetched.mp3").stat().st_size
+    (folder / "fetched.mp3").write_bytes(replaced)
 
 
 def _longer(folder: Path) -> None:

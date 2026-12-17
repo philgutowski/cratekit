@@ -396,7 +396,8 @@ def _plan(items: list[dict[str, str]], *, kind: str) -> dict:
 #: A verb that takes an address has to say so on the screen read first (SEAM P6).
 _SOURCE_HELP = (
     "set recording on this machine, or a mix URL, which is fetched with yt-dlp, "
-    "identified and then removed"
+    "identified and then removed; a set stopped at its account gate keeps it for "
+    "the run that answers the gate"
 )
 #: One ``--out`` help, because ``intake set`` writes the tracklist ``intake identify`` does.
 _OUT_HELP = (

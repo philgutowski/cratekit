@@ -464,7 +464,10 @@ def _sweep_kept(root: Path, *, own: Path, now: float) -> None:
     except OSError:
         return
     for one in children:
-        if one == own or one.is_symlink() or not one.is_dir():
+        try:
+            if one == own or one.is_symlink() or not one.is_dir():
+                continue
+        except OSError:
             continue
         record = _kept_record(one)
         if record is not None and not _within_bound(record, now):
