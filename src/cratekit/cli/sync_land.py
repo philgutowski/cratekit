@@ -644,7 +644,8 @@ def _owned_at_landing(report: _Pass, stop: _Attend) -> None:
 
     The landing claims every playlist of its pass, an owned whole one too, and
     plans its twin; its gate screen's twin line names each made. Only a row of
-    the pass that landing lands, and named there, is left out, so the
+    the pass that landing lands, unpaired, since the landing plans no twin of a
+    paired one, and named there, is left out, so the
     list is true when the report is read; the mark is still offered. Any doubt
     leaves it listed.
     """
@@ -658,7 +659,7 @@ def _owned_at_landing(report: _Pass, stop: _Attend) -> None:
         return
     twinned = [
         row for row in rows
-        if row["pass"] == landing
+        if row["pass"] == landing and not row["paired"]
         and land_native.twin_planned(fact, str(row["name"]))
     ]
     if not twinned:

@@ -297,3 +297,22 @@ def test_no_pass_key_lists_everything_and_keeps_nothing(machine):
     for _ in range(5):
         assert owned_left.split(rows, library="v", pass_key="").left == ()
     assert not owned_left.path_for().exists()
+
+
+def test_a_paired_row_is_never_read_as_twinned_by_the_landing():
+    from types import SimpleNamespace
+
+    report = sync_land._report(None)
+    rows = [
+        {"playlist": "pl-p", "name": "DOWNLOADED Foo", "job": "j1", "pass": "P1",
+         "tracks": 2, "marked": False, "paired": True,
+         "commands": ["crate sync mark --job j1"]},
+    ]
+    report.summary[sync_land.OWNED_KEY] = rows
+    stop = SimpleNamespace(
+        argv=["intake", "land", "f", "--pass", "P1"],
+        cause=SimpleNamespace(detail={"shown": {"custom playlist twins": "2026 / Foo"}}),
+    )
+    sync_land._owned_at_landing(report, stop)
+    assert report.summary[sync_land.OWNED_KEY] == rows
+    assert sync_land.LANDING_KEY not in report.summary

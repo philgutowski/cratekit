@@ -112,7 +112,8 @@ def _named(
     """The playlists ``--job`` names, as ``(year, id, name)``, or the refusal (U1116).
 
     Each job must have found every track already owned (:func:`mark_cli.twin_job`),
-    and its playlist must still be the account's and no label's, set's or mirror's.
+    and its playlist must still be the account's and no label's, set's or mirror's,
+    nor one ``crate export`` made or the set archive took (U1139).
     THE YEAR IS THE ONE FILING READS (``filing.year_of_mark``): a marked
     playlist's stamp in local time, else this year, when its mark will be
     made, so the twin's folder and the account's year folder agree.
@@ -139,7 +140,8 @@ def _named(
         if one.identity in excluded:
             raise mark_cli.blocked_twin(
                 f"playlist {own[one.identity]} of job {one.job.job_id} is kept by a label, "
-                f"a set or the account mirror, which file it themselves, so it gets no twin",
+                f"a set or the account mirror, which file it themselves, or is Cratekit's "
+                f"own, made by crate export or taken by the set archive, so it gets no twin",
                 "name the job of a custom playlist",
                 job_id=one.job.job_id,
                 playlist=one.identity,
