@@ -122,6 +122,29 @@ def test_a_playlist_the_landing_twins_is_left_out_with_why(machine, monkeypatch,
     assert INSTRUMENTAL in said and "this pass's landing" in said
 
 
+def test_with_pairs_a_playlist_the_landing_twins_gets_its_mark_gate_and_no_twin_run(
+    machine, monkeypatch, tail
+):
+    from cratekit.cli import sync_owned_step
+    from tests.test_sync_land_owned_gates import Stand, _dispatched
+
+    cfg, script = machine
+    script.landings["101"] = Landing(kind="lossless")
+    _owned(cfg, "701", "702")
+    bind_playlists(
+        monkeypatch,
+        (_playlist("pl-z", INSTRUMENTAL), _tracks("701", "702")),
+        (_playlist("pl-a", WARMUP), _tracks("101")),
+    )
+    fact = {"shown": {"custom playlist twins": f"2026 / {WARMUP}; 2026 / {INSTRUMENTAL}"}}
+    tail.landing = lambda _argv: _refused(_gate("land-run", **fact), outcome="blocked")
+    Stand(monkeypatch, tail)
+    envelope = exited(drive(["sync", "land", "--pairs"]), ExitCode.PENDING_HUMAN)
+    planned = _summary(envelope)[sync_owned_step.SUMMARY_KEY]
+    assert [one["verb"] for one in planned] == [sync_owned_step.MARK]
+    assert _dispatched(tail, "twins") == []
+
+
 @pytest.mark.parametrize(
     "fact",
     ["", f"2026 / {WARMUP}", f"{INSTRUMENTAL} gets none: the year folder is not one"],

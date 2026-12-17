@@ -686,7 +686,9 @@ def _plan_owned(report: _Pass) -> None:
     With no playlist named, still, since a run an earlier pass left waiting is
     planned again in place there, and withdrawn once it plans nothing (R-2669).
     """
-    sync_owned_step.plan_owned(report, report.summary.get(OWNED_KEY) or [])
+    # U1139. ONE THE LANDING TWINS is planned its mark alone, read as twinned.
+    landing = [{**row, "paired": True} for row in report.summary.get(LANDING_KEY) or ()]
+    sync_owned_step.plan_owned(report, [*(report.summary.get(OWNED_KEY) or ()), *landing])
 
 
 def _open_intake(cfg: config.Config) -> list[jobs.Job]:
