@@ -987,9 +987,10 @@ Then, in order:
 
 1. Read the rehearsal's verdict, then answer and apply the landing with the
    two printed commands.
-2. The rekordbox visit, below.
-3. `crate sync mark --pass PASS` to record the finished account playlists as
+2. `crate sync mark --pass PASS` to record the finished account playlists as
    taken.
+3. The rekordbox visit, below, last, since it is the one step that needs
+   rekordbox's screen (U1137).
 
 **The rekordbox visit.** Cratekit never analyses inside rekordbox and never
 writes a grid. Open rekordbox, select `INBOX / Analyze` and run Analyze Tracks:
@@ -2345,8 +2346,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rows stay, each under `kept, relinked to a new release`; the release is
   linked to the first, and the second is kept as a withdrawn track is, so
   taking that release off Tidal later takes out the first row alone.
-- **A sync keeps the pairs (U1089).** Every pass runs `sync pair` after the
-  rekordbox visit, so a track you add on Tidal to a playlist already
+- **A sync keeps the pairs (U1089).** The `crate-sync` skill runs `sync pair` on every
+  pass, after the landing and before the rekordbox visit (U1137), so a track you add on Tidal to a playlist already
   downloaded reaches its twin with no second verb: added at once when the
   library holds it, otherwise queued once and downloaded and landed by the
   next pass, which takes the downloads `sync pair` queued as it takes the

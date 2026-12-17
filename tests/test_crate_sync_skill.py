@@ -89,8 +89,8 @@ def test_it_runs_the_steps_the_brief_names_in_order(flat):
         "crate --output json sync pair", "review list --queue version-match",
         "organize --only marks", "organize --only file", "crate --output json sync removed",
         "crate --output json swipe unlist", "crate --output json swipe unheart",
-        "Ask whether Phillip is at the Mac first", "`rekordbox-visit` skill",
-        "inbox rotate --rehearse", "One closing report",
+        "Ask whether Phillip is at the Mac** as", "`rekordbox-visit` skill",
+        "inbox rotate --rehearse", "Then the swipe steps once more", "One closing report",
     ]
     places = [flat.index(phrase) for phrase in order]
     assert places == sorted(places), dict(zip(order, places, strict=True))
@@ -285,13 +285,16 @@ def test_the_presence_ask_comes_before_rekordbox_is_asked_for(flat):
     assert "before the visit's first `request_access` for rekordbox" in visit
 
 
-def test_no_doc_still_states_the_old_order():
-    """U1137: the pairs and the account's tail no longer follow the visit anywhere."""
+def test_the_docs_that_stated_the_old_order_state_it_no_more():
+    """U1137: each phrasing of the old order found in these docs is gone from them."""
     old = (
         "runs `sync pair` after the visit",
         "After the visit's clear and before the account's marks",
         "Skip to step 4b",
         "From step 4b",
+        "Every pass runs `sync pair` after the rekordbox visit",
+        "2. The rekordbox visit, below. 3. `crate sync mark --pass PASS`",
+        "through steps 2 to 4",
     )
     docs = [
         SKILL_DIR / "SKILL.md",

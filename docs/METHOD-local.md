@@ -37,7 +37,8 @@ takes a card which is not attended first checks its comments carry no live
 **Opening rekordbox** (CLAUDE.md's standing constraints): a sync pass asks
 for it last, once every step that needs no screen is done, and asks in chat
 whether Phillip is at the Mac before the first `request_access` unless his
-last message is under ten minutes old (U1137, the `crate-sync` and
+last message is under ten minutes old or the sitting already holds that
+access (U1137, the `crate-sync` and
 `rekordbox-visit` skills); before it, no
 Cratekit job is running and `crate doctor` reads both backup ages under five
 days; after quitting it, `rekordbox` and `rekordboxAgent` are both confirmed

@@ -136,7 +136,7 @@ status:
   `cause.detail.waiting` names each download, `cause.detail.unnamed` the
   files no download names. An earlier pass named with tracks in the folder
   (`tracks` above 0) is landed first with the `crate sync land --pass-run`
-  its step names, oldest first, through steps 2 to 4; this is a rule, not a
+  its step names, oldest first, through steps 2 and 3, the one visit at step 6 analysing every pass's rows; this is a rule, not a
   question. Then continue this pass with the `--pass-run` its last step
   names, the run in `cause.detail.sync_land.summary.pass_run`. A label go's download, files
   no download names, and a pass named only as one whose tail may have renamed
@@ -222,16 +222,19 @@ is no second verb to remember: this step is part of every pass.
 
 **Why it may run before the analysis.** This step's rekordbox half and the
 visit both write the database, but neither reads what the other writes. The
-pair half adds and removes memberships of the paired twins and nothing else:
-no analysis file, no title, no key, tempo or vocal level, and never a
-playlist of Cratekit's own trees, so never INBOX / Analyze, which the landing
-fills. The visit writes
+pair half writes playlists and their memberships alone: it adds, removes and
+renumbers the paired twins' memberships, and makes a plain playlist for an
+account playlist made in a synced folder (U202). It writes no analysis file,
+no title, no key, tempo or vocal level, matches titles with their heads
+stripped, and never writes a playlist of Cratekit's own trees, so never
+INBOX / Analyze, which the landing fills. The visit writes
 rekordbox's analysis files, `crate analyze adopt` the titles, vocal levels and
 `vox` My Tag of the rows it read, and `crate inbox analyzed` removes
 memberships of INBOX / Analyze alone. A newly landed row a pair adds to its
 twin is analysed by the visit as any other, so the visit's check and adopt
-read the same rows whichever runs first. Both still run only with
-`rekordbox` and `rekordboxAgent` gone, under their own rehearsal and gate.
+read the same rows whichever runs first. Every verb of both still
+writes only with `rekordbox` and `rekordboxAgent` gone, under its own rehearsal
+and gate.
 
     crate --output json sync pair
 
@@ -306,8 +309,9 @@ as finished and plans past.
 
 Nothing in this step needs a screen, so all of it runs before the visit. A
 row `sync removed` takes out of the collection that still waited in INBOX /
-Analyze leaves no row for the visit to analyse: its check counts it as gone
-from the collection, and its clear names it as removed.
+Analyze takes its membership there with it, so the visit's check and clear
+never read it and its batch is one row smaller; `sync removed`'s own report
+names it.
 
 **First answer every review question the pass raised**, so a playlist does not
 wait at the root on a version nobody chose (U1088). List them:
@@ -480,9 +484,11 @@ and report each heart it took off and each it left, by name.
 ## 6. The rekordbox visit and its check, after every step that needs no screen
 
 Start this step only once steps 4 and 5 are answered, or stopped and
-reported. **Ask whether Phillip is at the Mac first**, as the visit's
-preflight says: before the visit's first `request_access` for rekordbox, unless
-his last message is under ten minutes old, say in chat that every step that
+reported. **Ask whether Phillip is at the Mac** as the visit's preflight
+says, once its items 1 to 5 hold: before the visit's first `request_access`
+for rekordbox, unless his last message is under ten minutes old or this
+sitting already holds that access (an attended orchestrator asks for it at
+the start), say in chat that every step that
 needs no screen is done and the rekordbox visit is next, and ask him to reply
 when he is at the Mac, so his reply is what sends the access request and its
 card is waiting for him when he looks. Asking is not waiting idle: the pass
@@ -516,6 +522,12 @@ INBOX reads newest first), and answer
 `approve --actor session`. A waiting run whose plan was since applied by
 hand needs no answer: the next `--pairs` pass withdraws it (`withdrawn`), and
 so does `crate --run RUN_ID inbox rotate --if-writes`, which then plans nothing.
+
+**Then the swipe steps once more.** The menu bar app runs `crate swipe
+apply` when it sees rekordbox quit with answers waiting (U1012), so the
+visit's quit can remove rows step 5's `swipe unlist` and `swipe unheart` did
+not see. Run both again as step 5 says, under the same gates and rules; a run
+with nothing waiting reads nothing and asks nothing, and the report says so.
 
 **`crate route resort` comes after the visit too**, whenever the pass runs it:
 the rows it files into their genre folder's `with vox` are the ones the adopt
