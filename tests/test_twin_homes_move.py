@@ -1,0 +1,332 @@
+"""U1133: a twin already in ``Custom Playlists <year>`` moves to the rekordbox folder its account folder names.
+
+``crate sync twins`` plans the move beside the twins it makes, on the
+rehearsal rule as a change, and the move keeps the twin's row, its pair, its
+rows and their order. The home rule itself, and the account read that feeds
+it, are driven here on the same disposable database. Nothing here is real (D1).
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from cratekit.core.cause import CratekitError
+from cratekit.core.exit_codes import ExitCode
+from cratekit.modules.outbound import pairs
+from cratekit.sync import twins, twins_cli
+from tests import outbound_fakes
+from tests._sync_builders import exited, failed
+from tests.cli_drive import drive
+from tests.test_sync_twins import (
+    VERB,
+    World,
+    _codes,
+    _decide,
+    _tables,
+    remote,
+    sync_pair,
+)
+from tests.test_sync_twins import _less_work as _less_work  # noqa: PLC0414
+from tests.test_sync_twins import _platform_seams as _platform_seams  # noqa: PLC0414
+from tests.test_sync_twins import _release_process_locks as _release_process_locks  # noqa: PLC0414
+from tests.test_sync_twins import cfg as cfg  # noqa: PLC0414
+from tests.test_sync_twins import db as db  # noqa: PLC0414
+from tests.test_sync_twins import gates_pass as gates_pass  # noqa: PLC0414
+from tests.test_sync_twins import library as library  # noqa: PLC0414
+from tests.test_sync_twins import world as world  # noqa: PLC0414
+
+PEAK = "acc-peak"
+NAME = "Peak Energy House"
+TOOL = "fold-tool"
+YEAR = twins.folder_name(2026)
+#: The twin's rows as it was landed, in the account's order.
+ROWS = ["3", "1", "2"]
+
+
+def _parent(w: World, playlist_id: str) -> str:
+    ((parent,),) = w.sql("SELECT ParentID FROM djmdPlaylist WHERE ID = ?", playlist_id)
+    return str(parent)
+
+
+def _landed(w: World, cfg, *, home: bool = True, twin: bool = True) -> tuple[str, str]:
+    """A twin a landing made in the year folder, paired, whose account playlist is in TOOLBOX.
+
+    Answers the twin's row and rekordbox's TOOLBOX folder (empty when ``home`` is off).
+    """
+    year = w.make(YEAR, folder=True)
+    made = w.make(NAME, parent=year)
+    w.rekordbox_add(made, *ROWS)
+    pairs.PairStore(cfg).mark(PEAK, made, name=NAME, twin=twin, on_hold={} if twin else None)
+    w.account.folder_names[TOOL] = "TOOLBOX"
+    w.playlist(PEAK, NAME, [remote(one) for one in ROWS], folder=TOOL)
+    return made, (w.make("TOOLBOX", folder=True) if home else "")
+
+
+def _moved(w: World) -> dict:
+    """The move driven to its end: refused unrehearsed, rehearsed, then approved and applied."""
+    asked = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    assert failed(_decide(asked))["cause"]["reason"] == "rehearsal-required"
+    exited(drive([*VERB, "--rehearse"]))
+    asked = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    assert asked["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "equal"
+    return exited(_decide(asked))
+
+
+# The brief's scenarios
+
+
+def test_a_landed_twin_moves_to_its_home_keeping_its_pair_its_rows_and_their_order(world, cfg):
+    twin, toolbox = _landed(world, cfg)
+    asked = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    shown = asked["cause"]["detail"]["shown"]
+    assert shown["moves"] == f"{YEAR} / {NAME} to TOOLBOX / {NAME}"
+    # A MOVE IS A CHANGE, so the plan is rehearsed before it applies.
+    assert shown["plan writes"] == {"adds": 0, "changes": 1}
+    refused = failed(_decide(asked))
+    assert refused["cause"]["reason"] == "rehearsal-required"
+    assert _parent(world, twin) == world.folder()[0], "an unrehearsed move was applied"
+
+    rehearsed = exited(drive([*VERB, "--rehearse"]))
+    assert rehearsed["data"]["totals"]["rehearsal"]["moved"] == 1
+    assert _parent(world, twin) == world.folder()[0], "the rehearsal moved the live twin"
+
+    asked = exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    assert asked["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "equal"
+    landed = exited(_decide(asked))
+    assert _parent(world, twin) == toolbox
+    assert world.held(twin) == ROWS
+    held = pairs.PairStore(cfg).get(PEAK)
+    assert held is not None and held.twin and held.rekordbox_id == twin
+    assert twins_cli.MOVED in _codes(landed)
+    assert landed["data"]["totals"]["moved"] == 1
+    assert [str(row[0]) for row in world.sql("SELECT ID FROM djmdPlaylist WHERE Name = ?", NAME)] == [
+        twin
+    ], "the move made a copy beside the twin"
+
+
+def test_a_run_after_the_move_plans_nothing_and_asks_nothing(world, cfg):
+    twin, toolbox = _landed(world, cfg)
+    _moved(world)
+    again = exited(drive(VERB))
+    assert twins_cli.NOTHING in _codes(again)
+    assert _parent(world, twin) == toolbox
+
+
+def test_the_next_sync_pair_reads_the_moved_twin_as_the_same_pair(world, cfg):
+    twin, toolbox = _landed(world, cfg)
+    _moved(world)
+    before = world.sql("SELECT COUNT(*) FROM djmdPlaylist WHERE COALESCE(rb_local_deleted, 0) = 0")
+    exited(sync_pair())
+    held = pairs.PairStore(cfg).all()
+    assert sorted(held) == [PEAK] and held[PEAK].rekordbox_id == twin
+    after = world.sql("SELECT COUNT(*) FROM djmdPlaylist WHERE COALESCE(rb_local_deleted, 0) = 0")
+    assert after == before, "the sync made a playlist beside the moved twin"
+    assert world.held(twin) == ROWS and _parent(world, twin) == toolbox
+    assert world.account.playlists[PEAK] == [remote(one) for one in ROWS]
+    # And the landing's rule reads it as paired, so it plans no second twin.
+    with world.opened() as handle:
+        assert twins.plan_landing(handle, [(PEAK, NAME)], year=2026, paired=held) == ()
+
+
+def test_with_no_rekordbox_folder_of_its_name_the_twin_stays_and_nothing_is_asked(world, cfg):
+    twin, _ = _landed(world, cfg, home=False)
+    world.make("Toolbox", folder=True)  # case counts, as for the keep folders
+    envelope = exited(drive(VERB))
+    assert twins_cli.NOTHING in _codes(envelope)
+    assert _parent(world, twin) == world.folder()[0]
+
+
+def test_a_home_that_holds_the_twins_name_keeps_it_where_it_is_and_says_why(world, cfg):
+    twin, toolbox = _landed(world, cfg)
+    world.make(NAME, parent=toolbox)
+    envelope = exited(drive(VERB))
+    assert twins_cli.UNMOVED in _codes(envelope)
+    said = next(one["message"] for one in envelope["warnings"] if one["code"] == twins_cli.UNMOVED)
+    assert "already holds a playlist named" in said
+    assert _parent(world, twin) == world.folder()[0]
+
+
+def test_two_toolbox_folders_at_the_root_move_nothing_and_name_both(world, cfg):
+    twin, toolbox = _landed(world, cfg)
+    second = world.make("TOOLBOX", folder=True)
+    envelope = exited(drive(VERB))
+    said = next(one["message"] for one in envelope["warnings"] if one["code"] == twins_cli.UNMOVED)
+    assert f"row {toolbox}" in said and f"row {second}" in said
+    assert _parent(world, twin) == world.folder()[0]
+
+
+def test_a_home_taken_after_the_plan_refuses_as_stale_and_moves_nothing(world, cfg):
+    twin, toolbox = _landed(world, cfg)
+    plan = twins_cli.planned(cfg)
+    assert [one.playlist_id for one in plan.moved] == [twin]
+    world.make(NAME, parent=toolbox)
+    with pytest.raises(CratekitError) as refused:
+        twins_cli.written(cfg, plan)
+    assert refused.value.cause.reason == "decision-stale"
+    assert _parent(world, twin) == world.folder()[0]
+
+
+def test_a_twin_whose_rows_changed_after_the_plan_refuses_as_stale(world, cfg):
+    twin, _toolbox = _landed(world, cfg)
+    plan = twins_cli.planned(cfg)
+    world.rekordbox_add(twin, "4")
+    with pytest.raises(CratekitError) as refused:
+        twins_cli.written(cfg, plan)
+    assert refused.value.cause.reason == "decision-stale"
+    assert _parent(world, twin) == world.folder()[0]
+
+
+def test_a_pair_made_by_hand_in_a_year_folder_is_never_moved(world, cfg):
+    twin, _toolbox = _landed(world, cfg, twin=False)
+    assert twins_cli.NOTHING in _codes(exited(drive(VERB)))
+    assert _parent(world, twin) == world.folder()[0]
+
+
+# The home rule, on the same database
+
+
+def _home(w: World, title: str, shut: twins.Shut | None = None):
+    with w.opened() as handle:
+        return twins.home_of(handle, title, shut=shut or twins.Shut(), year=2026)
+
+
+def test_a_folder_named_as_the_account_folder_is_the_home(world):
+    toolbox = world.make("TOOLBOX", folder=True)
+    folder, why = _home(world, "TOOLBOX")
+    assert why == "" and folder is not None
+    assert (folder.name, folder.folder_id, folder.account_folder) == ("TOOLBOX", toolbox, "TOOLBOX")
+    # The spaces around a name do not count, as for the keep folders.
+    assert _home(world, " TOOLBOX ")[0] is not None
+
+
+@pytest.mark.parametrize("title", ["2026", "", "   ", "Nowhere"])
+def test_a_year_an_empty_name_or_a_name_the_root_lacks_is_no_home_and_says_nothing(world, title):
+    world.make("2026", folder=True)
+    assert _home(world, title) == (None, "")
+
+
+def test_a_keep_folder_is_never_a_home_and_says_why(world):
+    world.make("TOOLBOX", folder=True)
+    folder, why = _home(world, "TOOLBOX", twins.Shut(keep=("TOOLBOX ",)))
+    assert folder is None and "keep folder" in why
+
+
+def test_a_cratekit_tree_by_row_or_by_name_is_never_a_home_and_says_why(world):
+    toolbox = world.make("TOOLBOX", folder=True)
+    for shut in (twins.Shut(roots=frozenset({toolbox})), twins.Shut(names=frozenset({"TOOLBOX"}))):
+        folder, why = _home(world, "TOOLBOX", shut)
+        assert folder is None and "Cratekit's trees" in why
+
+
+def test_a_twins_year_folder_is_never_a_home(world):
+    world.make(twins.folder_name(2025), folder=True)
+    folder, why = _home(world, twins.folder_name(2025))
+    assert folder is None and "twins' folder" in why
+
+
+def test_a_root_playlist_of_the_name_is_no_home(world):
+    world.make("TOOLBOX")
+    folder, why = _home(world, "TOOLBOX")
+    assert folder is None and "a playlist, not a folder" in why
+
+
+def test_a_root_name_one_invisible_mark_away_is_not_the_folder(world):
+    world.make("TOOL\u200bBOX", folder=True)
+    folder, why = _home(world, "TOOLBOX")
+    assert folder is None and "invisible mark" in why
+
+
+def test_two_root_nodes_of_the_name_are_no_home_and_both_are_named(world):
+    first = world.make("TOOLBOX", folder=True)
+    second = world.make("TOOLBOX ", folder=True)
+    folder, why = _home(world, "TOOLBOX")
+    assert folder is None and f"row {first}" in why and f"row {second}" in why
+
+
+# The account read
+
+
+class Counting(outbound_fakes.FakeAccount):
+    """The fake account, naming every folder whose playlists were listed."""
+
+    def __init__(self) -> None:
+        super().__init__({})
+        self.listed: list[str] = []
+
+    def folder_playlists(self, folder_id: str) -> dict[str, str]:
+        self.listed.append(folder_id)
+        return super().folder_playlists(folder_id)
+
+
+def test_the_account_read_lists_only_a_root_folder_rekordbox_names_and_never_a_year():
+    account = Counting()
+    account.folder_names.update({"f-tool": "TOOLBOX", "f-year": "2026", "f-else": "Elsewhere"})
+    account.placed.update({"p-a": "f-tool", "p-b": "f-year", "p-c": "f-else"})
+    found = twins.places(account, {"TOOLBOX", "2026", "Mine"}, ["p-a", "p-b", "p-c"])
+    assert dict(found.by_account) == {"p-a": "TOOLBOX"}
+    assert account.listed == ["f-tool"]
+    assert twins.places(account, {"TOOLBOX"}, []) == twins.Places()
+
+
+def test_a_playlist_two_account_folders_list_is_twice_and_has_no_home(world, cfg):
+    account = outbound_fakes.FakeAccount({})
+    account.folder_names.update({"f-a": "TOOLBOX", "f-b": "WORKSHOP"})
+    account.placed.update({"p-a": "f-a"})
+    real = account.folder_playlists
+    account.folder_playlists = lambda folder_id: {**real(folder_id), "p-a": "x"}  # type: ignore[method-assign]
+    found = twins.places(account, {"TOOLBOX", "WORKSHOP"}, ["p-a"])
+    assert dict(found.twice) == {"p-a": ("TOOLBOX", "WORKSHOP")} and not found.by_account
+    world.make("TOOLBOX", folder=True)
+    with world.opened() as handle:
+        (planned,) = twins.plan_landing(handle, [("p-a", "Peak")], year=2026, paired=(), places=found)
+    assert planned.folder.name == YEAR and "2 folders" in planned.home_why
+
+
+# The SQL confinement of a move
+
+
+MOVE_BEFORE = _tables(
+    {
+        "20": ("20", YEAR, "root", 1, 1, 0),
+        "21": ("21", NAME, "20", 0, 1, 0),
+        "22": ("22", "Other twin", "20", 0, 2, 0),
+        "30": ("30", "TOOLBOX", "root", 1, 2, 0),
+        "31": ("31", "Kept By Hand", "30", 0, 1, 0),
+    },
+    {"m1": ("m1", "21", "1", 0)},
+)
+
+
+def _move_after(**rows) -> object:
+    playlists = dict(MOVE_BEFORE.playlists)
+    playlists.update({"21": ("21", NAME, "30", 0, 2, 0), "22": ("22", "Other twin", "20", 0, 1, 0)})
+    playlists.update(rows)
+    return _tables(playlists, dict(MOVE_BEFORE.memberships))
+
+
+def test_the_confinement_admits_a_move_and_its_old_siblings_closing_up():
+    assert twins.addition_violations(
+        MOVE_BEFORE, _move_after(), folders={}, playlists={}, moved={"21": "30"}
+    ) == []
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        {"21": ("21", "Renamed", "30", 0, 2, 0)},
+        {"21": ("21", NAME, "20", 0, 1, 0)},
+        {"21": ("21", NAME, "31", 0, 2, 0)},
+        {"21": ("21", NAME, "30", 0, 2, 1)},
+        {"21": ("21", NAME, "30", 1, 2, 0)},
+        {"30": ("30", "TOOLBOX renamed", "root", 1, 2, 0)},
+        {"31": ("31", "Kept By Hand", "20", 0, 1, 0)},
+    ],
+)
+def test_the_confinement_refuses_what_the_move_does_not_explain(rows):
+    assert twins.addition_violations(
+        MOVE_BEFORE, _move_after(**rows), folders={}, playlists={}, moved={"21": "30"}
+    )
+
+
+def test_a_move_no_plan_names_is_refused():
+    assert twins.addition_violations(MOVE_BEFORE, _move_after(), folders={}, playlists={})
