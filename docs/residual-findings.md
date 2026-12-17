@@ -2065,3 +2065,63 @@ producer is a hand edited non standard spelling.
 **Measured cost.** 82 GB on the volume at the sitting of 2026-12-16, about 50 captures of 0.29 GB in the five days before it; at that rate about 300 captures and 85 GB held at any time, growing with the database. U1127 stopped the files backup sending them (15 GB of that sitting's 66 GB); the disk is still used. Captures older than the rule and made before 2026-12-11 are `crate restore prune`'s to remove at its gate.
 
 **Closes when:** Phillip decides whether thirty days of rollback points per write is what he wants on the volume, or a rule by count or by size; a change to retention is a guard's change and its own card. Ledger only: disk, nothing lost.
+
+---
+
+## R-2722. A marked track given another genre and then a band answer sits in the old folder's Peak playlist and the new one until adopt move runs
+
+**Found:** at the review of #1542, U1125, round two, 2026-12-17.
+
+**The mechanism.** A mark, and a band chosen on the phone for a marked file, act only in the genre folders that file the track now (`organize.mirror_edits._peak_memberships`). After `tag set` gives a marked track another genre, the phone's band answer makes or joins the new folder's Peak playlist and leaves the old folder's, since leaving a genre folder is `adopt move`'s (U339), which takes a marked track out with its genre. A clear, by contrast, leaves every Peak playlist the track holds (round two's fix).
+
+**Measured cost.** Driven by the reviewer: `tag peak`, `tag set "Afro House"`, a phone `high` answer, and the track is in Afro House / Peak and Deep House / Peak. `tag set`'s own closing line names `adopt move` as the next step, which settles it; `tests/test_peak_adopt.py` holds the planner's half. The whole walk through `adopt move`'s worker was not driven here.
+
+**Closes when:** the walk is driven end to end with `adopt move` applied, or the band answer leaves a Peak playlist of a folder the genre no longer files. Ledger only.
+
+---
+
+## R-2723. A track dragged into a Peak playlist in rekordbox without the mark is kept by adopt move, and still moved by a phone's band answer or an account edit and given its level's band by the next resort
+
+**Found:** at the review of #1542, U1125, round one, 2026-12-17.
+
+**The mechanism.** A track is Peak when its file carries the mark. One a person drags into a Peak playlist in rekordbox carries none. `adopt move` lists it as left, `in-peak-without-the-mark`, and never moves it out (`adopt.move.unmarked_in_peak`). Two things a person does still move it: a phone's Low, Med or High answer (`swipe apply`, the general refile) and an edit on the account that puts it in a band, each of which takes it out of the Peak playlist for the band named. And `route resort`, which adds and never removes, adds it to the band its level names, so it then sits in both.
+
+**Measured cost.** Driven by the reviewer on U1024's fixture: a hand made Deep House / Peak holding unmarked row 1, then a phone `high` answer, and row 1 leaves Peak and joins High. The answer is the person's own, so what is lost is a placement they made by hand and then answered over. `docs/GUIDE.md` says so and names `crate tag peak` as how to keep it.
+
+**Closes when:** Phillip says a hand placed, unmarked Peak track should be treated as marked (the phone's answer then asks, or `adopt move` offers to mark it), or confirms the mark is the only thing that makes a track Peak. Ledger only.
+
+---
+
+## R-2724. Every adopt move plan's digest changed once with U1125, an unmarked library's too, by the zero count for the new left reason
+
+**Found:** at the review of #1542, U1125, round one, 2026-12-17.
+
+**The mechanism.** `adopt.move.LEFT_REASONS` gained `in-peak-without-the-mark`, and a move plan counts every reason, zeroes included, inside what it digests. So a plan built on this build differs from the same plan on the build before, whether or not any track is marked.
+
+**Measured cost.** Measured by the reviewer, `origin/main` against the branch over seven unmarked cases: adoption plan digests equal 7 of 7, move plan digests different 7 of 7, empty plans included. A move plan approved or rehearsed on the old build reads stale once on the new one and is planned again; nothing is written wrongly.
+
+**Closes when:** it has happened once on the live library, at the first `adopt move` after this lands. Ledger only.
+
+---
+
+## R-2725. A peak move finds the genre folders and band playlists by their declared names, so a band renamed in rekordbox is not left and a band of the declared name is made beside it
+
+**Found:** at the build of #1542, U1125, 2026-12-17.
+
+**The mechanism.** `organize.mirror_edits._peak_memberships` reads the tree as `read_tree` does, every playlist by its folder's name and its own, as the account mirror's edits and U1024's band move do. `route resort`, `rebuild` and `adopt apply` instead resolve a destination through the node map a write recorded (`rebuild.resolve_destinations`), so they follow a folder or a band a person renamed in rekordbox. A peak move does not: under a renamed genre folder the row is left whole, named `place-unreachable`; under a renamed band playlist the track is not taken out of it (its name is no band's), and a clear makes a playlist of the band's declared name beside the renamed one. A Peak playlist the move makes is not recorded in the node map either, until the next resort files into it.
+
+**Measured cost.** Not driven: read from the two readers. No fixture renames a band playlist, and whether the live library holds one renamed in rekordbox, rather than labelled in the taxonomy copy, was not read. Where it does, a marked track sits in its renamed band and Peak both, and `converge` would say so.
+
+**Closes when:** the peak move resolves its places through `rebuild.resolve_destinations` with the tree's convergence record, and records the node of a playlist it makes; or an attended read of the live tree shows no band or genre folder is renamed. Ledger only until driven.
+
+---
+
+## R-2726. U1125's peak moves were not driven through restore from a backup, adopt move's worker making a Peak playlist, or a phone showing a marked track
+
+**Found:** at the review of #1542, U1125, rounds one and two, 2026-12-17.
+
+**The mechanism.** Three paths were read and not driven. (1) `crate restore run` of a `tag peak` session was driven by the reviewer and puts the memberships and each file's mark back; `restore --from-backup` over such a session was not. (2) `adopt move` moving a marked track into a Peak playlist its folder does not hold yet: the plan is tested (`tests/test_peak_adopt.py`), and the worker's `trees.move_tree_membership` makes a missing target for any band, but the Peak case was not run through the worker. (3) Sift deals a card's band from the file's level (`swipe.deal_cli.energy_of`), so a marked track is shown as its level's band on the phone until U1126 adds the Peak answer.
+
+**Measured cost.** Not driven, each of the three. The third is what a person sees today: a Peak track reads High on the phone.
+
+**Closes when:** U1126 lands for the third; the first two are driven at an attended sitting on a copy, or in a test. Ledger only.
