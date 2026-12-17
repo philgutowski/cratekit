@@ -1,0 +1,238 @@
+name = "u1127"
+pass_kind = "full"
+
+[[rows]]
+id = "T1_quiet_passes_share_no_record"
+description = "keep_steps: read no pass run as a pass in common, so a second quiet pass appends to the first"
+file = "src/cratekit/core/pass_timings.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''                (pass_run is not None and record.get("pass_run") == pass_run)'''
+new = '''                (record.get("pass_run") == pass_run)'''
+
+[[rows]]
+id = "T2_an_invocation_kept_once"
+description = "keep_steps: keep what this invocation kept before as well, so a summary asked twice doubles its rows"
+file = "src/cratekit/core/pass_timings.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''                entry for entry in record["timings"] if entry.get("run") != land_run'''
+new = '''                entry for entry in record["timings"]'''
+
+[[rows]]
+id = "T3_a_dispatched_verb_not_recorded"
+description = "record_verb: record a verb a pass dispatched too, so its step and the verb are both rows"
+file = "src/cratekit/core/pass_timings.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''    if not stretch.outermost or verb not in named:'''
+new = '''    if verb not in named:'''
+
+[[rows]]
+id = "T4_run_decide_hands_on"
+description = "dispatching: read a verb run decide continued as dispatched by another, so the landing's apply leaves no row"
+file = "src/cratekit/core/pass_timings.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''            stretch.outermost = all(outer in hands_on for outer in running)'''
+new = '''            stretch.outermost = not running'''
+
+[[rows]]
+id = "C1_one_row_a_step"
+description = "Chain.timed: append a second row for a step timed twice running, so the pair step is two rows"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''                if timings and timings[-1]["step"] == step:'''
+new = '''                if False:'''
+
+[[rows]]
+id = "C2_the_chain_keeps_its_record"
+description = "Chain.data: never keep the timings, so a continued pass shows its own steps alone"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''        if self.kept_under is not None:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "C4_the_landing_is_timed"
+description = "_timed: run the step with no clock, so the landing and the rehearsal have no row"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''            with chain.timed(step):
+                function(chain, *args, **kwargs)'''
+new = '''            function(chain, *args, **kwargs)'''
+
+[[rows]]
+id = "S1_timings_runs_nothing"
+description = "sync_land: ignore --timings, so the flag runs a whole pass"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''    if getattr(ctx.args, "timings", False):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "S2_the_pass_is_kept_under_its_run"
+description = "_sync_land: build the pass's chain under no run, so no record is kept"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''    report = _report(ctx.progress, pairs=pairs, run_id=ctx.run.run_id)'''
+new = '''    report = _report(ctx.progress, pairs=pairs)'''
+
+[[rows]]
+id = "N1_the_night_keeps_the_timings"
+description = "_pass_fields: drop the timings from the night record"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''        tail.TIMINGS_KEY: _timings(summary),'''
+new = '''        tail.TIMINGS_KEY: None,'''
+
+[[rows]]
+id = "D1_the_dispatcher_records_the_verb"
+description = "_dispatched: hand the record no named verbs, so no attended verb leaves a row"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_sync_land_timings.py", "tests/test_sync_land.py", "tests/test_sync_night.py", "tests/test_sync_land_pairs.py"]
+old = '''        named=PASS_VERBS,'''
+new = '''        named=(),'''
+
+[[rows]]
+id = "M1_changed_is_a_copy_moved_aside"
+description = "sent_by_reason: stop reading a name the log moved aside as changed, so a changed file counts as new"
+file = "src/cratekit/modules/tools/backup_measure.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''                held = name in aside or "replaced existing" in message'''
+new = '''                held = "replaced existing" in message'''
+
+[[rows]]
+id = "M2_a_rename_is_read_off_its_line"
+description = "sent_by_reason: look for another wording, so a file moved on the remote is not counted renamed"
+file = "src/cratekit/modules/tools/backup_measure.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''            if message.startswith("Renamed from"):'''
+new = '''            if message.startswith("Renamed to"):'''
+
+[[rows]]
+id = "M3_no_totals_is_unread"
+description = "sent_by_reason: count a log with no totals as read, so an unread log says zero sent"
+file = "src/cratekit/modules/tools/backup_measure.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''        if totals(stderr) is None:
+            return None
+        entries = logged(stderr)'''
+new = '''        entries = logged(stderr)'''
+
+[[rows]]
+id = "M4_a_rename_moves_by_its_hash"
+description = "TRACK_RENAMES_ARGS: match a rename by modification time, so a file with other content could be moved for it"
+file = "src/cratekit/modules/tools/backup_measure.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''("--track-renames", "--track-renames-strategy", "hash")'''
+new = '''("--track-renames", "--track-renames-strategy", "modtime")'''
+
+[[rows]]
+id = "R1_a_racy_path_is_a_doubt"
+description = "unsettled: compare a hashed path by its time, so a same size same time rewrite after a failed run is skipped"
+file = "src/cratekit/modules/tools/backup_record.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''        steady = was is not None and now is not None and was.agrees(now) and was.sha256 is None'''
+new = '''        steady = was is not None and now is not None and was.agrees(now)'''
+
+[[rows]]
+id = "R2_an_archived_path_is_unknown"
+description = "unsettled: keep the old entry of a path fed to the archive, so one back as it was is never sent again"
+file = "src/cratekit/modules/tools/backup_record.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''    for rel in archived:
+        out[rel] = MAYBE'''
+new = '''    for rel in archived:
+        out[rel] = recorded.get(rel, MAYBE)'''
+
+[[rows]]
+id = "B1_the_fact_is_the_one_struck"
+description = "_keep_unsettled: keep the record though the fact completed at another time, another writer's run"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''            fact is None or fact.completed_at != struck'''
+new = '''            fact is None'''
+
+[[rows]]
+id = "B2_the_fact_carries_no_token"
+description = "_keep_unsettled: keep the record though the fact carries another installation's token"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''            or RECORD_TOKEN in (fact.summary or {})
+        ):
+            return None
+        token = backup_record.new_token()'''
+new = '''        ):
+            return None
+        token = backup_record.new_token()'''
+
+[[rows]]
+id = "B3_no_record_from_a_run_that_publishes_nothing"
+description = "run_backup: keep the record after a failed run asked to publish nothing"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''            if publish and not refused_itself:'''
+new = '''            if not refused_itself:'''
+
+[[rows]]
+id = "B9_a_run_its_own_check_refused_keeps_none"
+description = "run_backup: keep the record after the run's own check refused the archive, so the same refused run is planned every day"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''            if publish and not refused_itself:'''
+new = '''            if publish:'''
+
+[[rows]]
+id = "B10_one_failure_never_two"
+description = "_keep_unsettled: keep the record after a second failure running, so a failure that repeats never meets a full check"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''    if entry.after_failure:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "B4_the_store_is_left_out"
+description = "_mirror_excludes: drop the write snapshot store, so every capture is mirrored again"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''    return (*_library_excludes(cfg), *write_snapshots(cfg), *left_out(cfg))'''
+new = '''    return (*_library_excludes(cfg), *left_out(cfg))'''
+
+[[rows]]
+id = "B5_a_file_sent_is_no_reason"
+description = "_said: keep the info lines, so a failure's reason is pushed out by the files sent after it"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''        elif "stats" not in entry and entry.get("level") not in _CHATTER:'''
+new = '''        elif "stats" not in entry:'''
+
+[[rows]]
+id = "B8_the_mirror_tracks_renames"
+description = "_full_commands: drop the rename tracking from the full mirror"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_measures.py", "tests/test_backup_exclude.py", "tests/modules/test_tools.py"]
+old = '''                *backup_measure.TRACK_RENAMES_ARGS,
+'''
+new = ''''''
