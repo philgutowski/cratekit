@@ -1,10 +1,10 @@
 """The pass's timing record: where one sync pass's minutes went (U1127).
 
-``crate sync land`` times each of its steps and keeps them here, so a pass
-continued under ``--pass-run`` appends to what the earlier invocation
-recorded, and the verbs an attended pass drives after it (:data:`PASS_VERBS`)
-append their own start, end and seconds through one dispatcher seam,
-:func:`record_verb`. ``crate sync land --timings`` prints the record.
+The pass times each of its steps and keeps them here, so a pass continued
+later appends to what the earlier invocation recorded, and the verbs an
+attended pass drives after it append their own start, end and seconds through
+one dispatcher seam, :func:`record_verb`. Which verbs those are is the CLI's
+to say, so the names are handed in, never spelled here.
 
 ONE PASS AT A TIME. The record describes the latest pass alone: a pass under
 another run replaces it, so it never grows past one pass, and
@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -39,15 +39,6 @@ STATE_KEY = "pass_timings"
 SCHEMA = 1
 #: The most entries one pass's record holds; what is past it is counted, not kept.
 MAX_ENTRIES = 400
-
-#: The verbs an attended pass drives after ``sync land``, by registry name:
-#: the landing's apply, the visit's check, adopt and clear, the pairs, the
-#: account's marks and filing, and what left the account.
-PASS_VERBS: frozenset[str] = frozenset({
-    "intake.land", "analyze.check", "analyze.adopt", "inbox.analyzed", "inbox.rotate",
-    "sync.pair", "sync.mark", "sync.twins", "organize", "sync.removed",
-    "swipe.unlist", "swipe.unheart",
-})
 
 #: The stopwatch and the wall clock, module attributes so a suite names both.
 _monotonic = time.monotonic
@@ -86,11 +77,6 @@ class Stretch:
 #: The verbs running now, outermost first.
 _RUNNING: ContextVar[tuple[str, ...]] = ContextVar("cratekit_pass_timings_running", default=())
 
-#: A verb that only hands a run on to the verb that owns it: ``run decide
-#: --continue`` continues a landing or a pair run in its own process, and that
-#: verb's time is the continued verb's.
-HANDS_ON: frozenset[str] = frozenset({"run.decide"})
-
 
 @contextmanager
 def clocked() -> Iterator[Stretch]:
@@ -105,14 +91,15 @@ def clocked() -> Iterator[Stretch]:
 
 
 @contextmanager
-def dispatching(verb: str) -> Iterator[Stretch]:
+def dispatching(verb: str, hands_on: Collection[str] = ()) -> Iterator[Stretch]:
     """Time one dispatched verb. One a pass or another verb dispatched is not
-    outermost, since its step times it; one ``run decide`` continued is."""
+    outermost, since its step times it; one dispatched by a verb of
+    ``hands_on``, which only hands a run on to the verb that owns it, is."""
     running = _RUNNING.get()
     token = _RUNNING.set((*running, verb))
     try:
         with clocked() as stretch:
-            stretch.outermost = all(outer in HANDS_ON for outer in running)
+            stretch.outermost = all(outer in hands_on for outer in running)
             yield stretch
     finally:
         _RUNNING.reset(token)
@@ -201,13 +188,15 @@ def keep_steps(
         return own, f"the pass's timing record could not be kept at {path_for()} ({exc})"
 
 
-def record_verb(stretch: Stretch, *, verb: str, run_id: str, outcome: str) -> None:
+def record_verb(
+    stretch: Stretch, *, verb: str, run_id: str, outcome: str, named: Collection[str]
+) -> None:
     """Append one attended verb's time to the open pass's record. Never raises.
 
-    Only a verb of :data:`PASS_VERBS` run on its own, never one a pass or
-    another verb dispatched, and only while a pass's record exists.
+    Only a verb of ``named`` run on its own, never one a pass or another verb
+    dispatched, and only while a pass's record exists.
     """
-    if not stretch.outermost or verb not in PASS_VERBS:
+    if not stretch.outermost or verb not in named:
         return
     try:
         with _lock():
@@ -224,6 +213,6 @@ def record_verb(stretch: Stretch, *, verb: str, run_id: str, outcome: str) -> No
 
 
 __all__ = [
-    "HANDS_ON", "MAX_ENTRIES", "PASS_VERBS", "SCHEMA", "STATE_KEY", "Stretch", "clocked", "dispatching",
+    "MAX_ENTRIES", "SCHEMA", "STATE_KEY", "Stretch", "clocked", "dispatching",
     "keep_steps", "path_for", "read", "record_verb", "stamp", "step_entry",
 ]

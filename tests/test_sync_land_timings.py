@@ -16,6 +16,7 @@ import json
 
 import pytest
 
+from cratekit import cli
 from cratekit.cli import sync_land, sync_night
 from cratekit.cli import tail as tail_chain
 from cratekit.core import pass_timings
@@ -169,7 +170,7 @@ def test_a_verb_of_the_pass_run_on_its_own_appends_its_time_to_the_record(
     _ready(machine, monkeypatch, "101", "102")
     first = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
     held = len(_summary(first)["timings"])
-    monkeypatch.setattr(pass_timings, "PASS_VERBS", frozenset({"job.list"}))
+    monkeypatch.setattr(cli, "PASS_VERBS", frozenset({"job.list"}))
 
     listed = exited(drive(["job", "list"]), ExitCode.OK)
     exited(drive(["job", "list"]), ExitCode.OK)
@@ -188,12 +189,12 @@ def test_a_verb_outside_the_named_set_and_a_verb_with_no_pass_leave_no_timing(
     machine, monkeypatch, tail
 ):
     _ready(machine, monkeypatch, "101", "102")
-    monkeypatch.setattr(pass_timings, "PASS_VERBS", frozenset({"job.list"}))
+    monkeypatch.setattr(cli, "PASS_VERBS", frozenset({"job.list"}))
     exited(drive(["job", "list"]), ExitCode.OK)
     assert not pass_timings.path_for().exists(), "a verb with no pass before it opened a record"
 
     first = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
-    monkeypatch.setattr(pass_timings, "PASS_VERBS", frozenset({"sync.removed"}))
+    monkeypatch.setattr(cli, "PASS_VERBS", frozenset({"sync.removed"}))
     exited(drive(["job", "list"]), ExitCode.OK)
 
     assert _record()["timings"] == _summary(first)["timings"]
@@ -202,7 +203,7 @@ def test_a_verb_outside_the_named_set_and_a_verb_with_no_pass_leave_no_timing(
 def test_a_verb_the_pass_itself_dispatched_is_timed_by_its_step_alone(machine, monkeypatch, tail):
     _ready(machine, monkeypatch, "101", "102")
     # ``sync all`` runs through the real dispatcher inside the pass's sync step.
-    monkeypatch.setattr(pass_timings, "PASS_VERBS", frozenset({"sync.all", "intake.missing"}))
+    monkeypatch.setattr(cli, "PASS_VERBS", frozenset({"sync.all", "intake.missing"}))
 
     envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
 
@@ -214,13 +215,13 @@ def test_a_verb_the_pass_itself_dispatched_is_timed_by_its_step_alone(machine, m
 def test_the_named_verbs_are_the_ones_the_pass_skill_drives():
     from cratekit.cli import registry
 
-    for name in pass_timings.PASS_VERBS:
+    for name in cli.PASS_VERBS:
         assert registry.entry(name).name == name
     assert {
         "intake.land", "analyze.check", "analyze.adopt", "inbox.analyzed", "sync.pair",
         "organize", "sync.removed",
-    } <= pass_timings.PASS_VERBS
-    assert "sync.land" not in pass_timings.PASS_VERBS, "the pass keeps its own steps"
+    } <= cli.PASS_VERBS
+    assert "sync.land" not in cli.PASS_VERBS, "the pass keeps its own steps"
 
 
 # The record itself
@@ -296,7 +297,9 @@ def test_a_verbs_time_that_cannot_be_kept_never_fails_the_verb(monkeypatch):
     monkeypatch.setattr(pass_timings, "_write", refuse)
     with pass_timings.dispatching("sync.removed") as stretch:
         pass
-    pass_timings.record_verb(stretch, verb="sync.removed", run_id="r", outcome="ok")
+    pass_timings.record_verb(
+            stretch, verb="sync.removed", run_id="r", outcome="ok", named=cli.PASS_VERBS
+        )
     assert _steps(_record()["timings"]) == ["sync"]
 
 
@@ -306,7 +309,9 @@ def test_a_record_holds_one_pass_and_counts_what_is_past_its_bound(monkeypatch):
     for _ in range(3):
         with pass_timings.dispatching("sync.removed") as stretch:
             pass
-        pass_timings.record_verb(stretch, verb="sync.removed", run_id="r", outcome="ok")
+        pass_timings.record_verb(
+            stretch, verb="sync.removed", run_id="r", outcome="ok", named=cli.PASS_VERBS
+        )
 
     record = _record()
     assert len(record["timings"]) == 3 and record["dropped"] == 2
@@ -316,9 +321,9 @@ def test_a_verb_inside_another_is_not_the_outermost_unless_run_decide_continued_
     with pass_timings.dispatching("sync.land") as outer:
         with pass_timings.dispatching("intake.land") as inner:
             pass
-    with pass_timings.dispatching("run.decide") as deciding:
-        with pass_timings.dispatching("intake.land") as continued:
-            with pass_timings.dispatching("tag.folder") as deeper:
+    with pass_timings.dispatching("run.decide", cli.HANDS_ON) as deciding:
+        with pass_timings.dispatching("intake.land", cli.HANDS_ON) as continued:
+            with pass_timings.dispatching("tag.folder", cli.HANDS_ON) as deeper:
                 pass
     with pass_timings.dispatching("sync.removed") as after:
         pass
@@ -329,11 +334,15 @@ def test_a_verb_inside_another_is_not_the_outermost_unless_run_decide_continued_
 
 def test_a_landing_run_decide_continued_leaves_its_time_on_the_record():
     pass_timings.keep_steps("pass-1", "land-1", [_entry("land")])
-    with pass_timings.dispatching("run.decide") as deciding:
-        with pass_timings.dispatching("intake.land") as landing:
+    with pass_timings.dispatching("run.decide", cli.HANDS_ON) as deciding:
+        with pass_timings.dispatching("intake.land", cli.HANDS_ON) as landing:
             pass
-        pass_timings.record_verb(landing, verb="intake.land", run_id="gate-run", outcome="ok")
-    pass_timings.record_verb(deciding, verb="run.decide", run_id="d", outcome="ok")
+        pass_timings.record_verb(
+            landing, verb="intake.land", run_id="gate-run", outcome="ok", named=cli.PASS_VERBS
+        )
+    pass_timings.record_verb(
+        deciding, verb="run.decide", run_id="d", outcome="ok", named=cli.PASS_VERBS
+    )
 
     assert [e.get("verb") for e in _record()["timings"]] == [None, "intake land"]
     assert _record()["timings"][1]["run"] == "gate-run"

@@ -864,6 +864,21 @@ def _with_run_continue(cause: Cause, state: gates.RunState) -> Cause:
     )
 
 
+#: U1127. The verbs an attended pass drives after ``sync land``, whose start,
+#: end and seconds join the pass's timing record: the landing's apply, the
+#: visit's check, adopt and clear, the rotation, the pairs, the account's marks
+#: and filing, and what left the account. ``sync land`` keeps its own steps.
+PASS_VERBS: frozenset[str] = frozenset({
+    "intake.land", "analyze.check", "analyze.adopt", "inbox.analyzed", "inbox.rotate",
+    "sync.pair", "sync.mark", "sync.twins", "organize", "sync.removed",
+    "swipe.unlist", "swipe.unheart",
+})
+#: A verb that only hands a run on to the verb that owns it: ``run decide
+#: --continue`` continues a landing or a pair run in its own process, so the
+#: continued verb is timed as if run on its own.
+HANDS_ON: frozenset[str] = frozenset({"run.decide"})
+
+
 def _dispatched(
     args: argparse.Namespace,
     argv: Sequence[str],
@@ -881,12 +896,13 @@ def _dispatched(
         getattr(args, "calls", None),
         calls_per_hour=getattr(args, "calls_per_hour", None),
         reserve=spends_reserve(entry, args),
-    ) as scope, tag_write_log.verb(entry.name), pass_timings.dispatching(entry.name) as clock:
+    ) as scope, tag_write_log.verb(entry.name), pass_timings.dispatching(entry.name, HANDS_ON) as clock:
         # U1103: every tag write the verb makes is logged under its name.
         envelope = _dispatched_in_scope(args, argv, entry, progress=progress)
     # U1127: a verb an attended pass drives leaves its time on the pass's record.
     pass_timings.record_verb(
-        clock, verb=entry.name, run_id=envelope.run_id, outcome=str(envelope.outcome)
+        clock, verb=entry.name, run_id=envelope.run_id, outcome=str(envelope.outcome),
+        named=PASS_VERBS,
     )
     stopped = scope.stopped
     reported = envelope.cause is not None and envelope.cause.reason == (

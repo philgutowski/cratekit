@@ -288,7 +288,7 @@ in the library volume's scratch folder and called the volume copies folder
 below; an order names it to the worker, and two workers running at once
 each get their own subfolder of it. The files backup mirrors whatever the
 volume holds, so a copy left there is sent by the next backup (0.3 GB at the
-sitting of 2026-12-16, U1127): delete the volume copies folder before the
+sitting of 2026-12-16): delete the volume copies folder before the
 sitting's last backup, and when `crate doctor`'s files age line does not
 name the scratch folder among the folders `backup.exclude` leaves out, ask
 Phillip once, in the closing questions, whether it should.
