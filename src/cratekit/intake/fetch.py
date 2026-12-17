@@ -7,10 +7,21 @@ system, a mix is INPUT and never library material: it lands in a scratch folder
 under the installation state root, is identified, and is removed when the pass
 ends, however it ends (a raise included).
 
+ONE ENDING KEEPS IT (U1129): a pass that stops at the account gate after its
+fetch, since the run that answers the gate identifies the same recording. The
+caller sets :attr:`FetchedMix.keep`, and the folder stays with a record beside
+the recording, :data:`KEPT_NAME`, naming the address, the file, its size and
+digest, the page, and when it was downloaded. The next lend of that address
+reuses it only when every one of those still holds and the download is under
+:data:`KEPT_HOURS` old; it consumes the record first, so the pass that reuses
+it removes the folder when it ends, as every other pass does. Any fetch removes
+another address's kept folder once it is past the bound.
+
 THE SCRATCH FOLDER IS ONE PER ADDRESS, named by a digest of the address and
-cleared before every attempt, so a killed download leaves at most one folder
-and running the address again clears it. Two simultaneous passes over one
-address share it and the second fails loudly in the carver; that is accepted.
+cleared before every attempt that downloads, so a killed download leaves at
+most one folder and running the address again clears it. Two simultaneous
+passes over one address share it and the second fails loudly in the carver;
+that is accepted.
 
 THIS MODULE RAISES NO REFUSAL, only plain exceptions each naming ONE situation,
 which the verb turns into its own vocabulary. They are separate types because
@@ -84,6 +95,20 @@ PAGE_KEYS = (PAGE_TITLE, PAGE_UPLOADER, PAGE_UPLOAD_DATE)
 
 #: What ``yt-dlp`` names the info document, next to the download, by the stem.
 INFO_SUFFIX = ".info.json"
+
+#: The record a kept recording carries beside it (U1129). Written only when a
+#: pass stops at the account gate, and consumed by the lend that reuses it.
+KEPT_NAME = "kept.json"
+
+#: Hours a kept recording waits for its gate's answer, counted from its
+#: download. Past it the recording is fetched again, and any fetch removes it.
+#: Not measured: a day covers an answer later in the sitting or the next one.
+KEPT_HOURS = 24
+
+#: What a download in progress leaves in its folder (``yt-dlp`` writes the
+#: partial as ``<name>.part`` and its fragments as ``<name>.part-Frag<N>``,
+#: with a ``.ytdl`` state file). A folder holding one is never reused.
+PARTIAL_MARKS = (".part", ".ytdl")
 
 
 class SetFetchFailed(Exception):
@@ -256,6 +281,14 @@ class FetchedMix:
     leftover: str | None = None
     #: What the page said, under :data:`PAGE_KEYS`, each only when carried (U121).
     page: dict[str, str] = field(default_factory=dict)
+    #: Set by the caller when the pass stops at the account gate (U1129), so the
+    #: folder is kept for the run that answers it. Read on the way out.
+    keep: bool = False
+    #: Whether this lend reused a kept recording rather than downloading.
+    reused: bool = False
+    #: When the recording was downloaded, seconds since the epoch, so a kept
+    #: recording kept again still ages from its download.
+    fetched_at: float = 0.0
 
 
 def megabytes(size: int) -> str:
@@ -314,6 +347,130 @@ def _watched(directory: Path, progress: Progress | None) -> Iterator[None]:
         watcher.join()
 
 
+def _sha256_of(path: Path) -> str:
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest()
+
+
+def _kept_record(folder: Path) -> dict[str, Any] | None:
+    """The kept record in ``folder``, or None when it has none or it does not read."""
+    try:
+        said = json.loads((folder / KEPT_NAME).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return said if isinstance(said, dict) else None
+
+
+def _within_bound(record: dict[str, Any], now: float) -> bool:
+    """Whether the record's download is under :data:`KEPT_HOURS` old.
+
+    A time that is not a number, or one in the future, is not within it: the
+    clock that wrote it cannot be read against this one.
+    """
+    at = record.get("fetched_at")
+    if isinstance(at, bool) or not isinstance(at, (int, float)):
+        return False
+    return 0 <= now - at <= KEPT_HOURS * 3600
+
+
+def _partial_in(folder: Path) -> bool:
+    return any(
+        mark in one.name.lower() for one in folder.iterdir() for mark in PARTIAL_MARKS
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Kept:
+    path: Path
+    page: dict[str, str]
+    fetched_at: float
+
+
+def _reusable(folder: Path, address: str, now: float) -> tuple[_Kept | None, str]:
+    """The kept recording in ``folder`` for ``address``, or why there is none.
+
+    PROVABLY THE SAME ONE OR NOT AT ALL: the record must name this exact
+    address (the folder is named by a digest of it, which another address can
+    share), a plain file inside the folder with the recorded size and sha256,
+    no partial download beside it, the page the record says, and a download
+    within the bound. An empty reason means there was no record to judge.
+    """
+    record = _kept_record(folder)
+    if record is None:
+        return None, ""
+    if record.get("address") != address:
+        return None, "it was kept for another address"
+    if not _within_bound(record, now):
+        return None, f"it is older than {KEPT_HOURS} hours"
+    name = record.get("file")
+    if not isinstance(name, str) or not name or Path(name).name != name or name == KEPT_NAME:
+        return None, "its record does not name a file in its folder"
+    path = folder / name
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None, "its recording is gone"
+        if _partial_in(folder):
+            return None, "a partial download is beside it"
+        if path.stat().st_size != record.get("size") or _sha256_of(path) != record.get("sha256"):
+            return None, "its recording changed"
+    except OSError:
+        return None, "its recording could not be read"
+    page = page_of(folder)
+    if page != record.get("page"):
+        return None, "its page changed"
+    return _Kept(path=path, page=page, fetched_at=float(record["fetched_at"])), ""
+
+
+def _keep(held: FetchedMix, folder: Path, progress: Progress | None) -> bool:
+    """Write the kept record beside the recording, or say it could not be kept.
+
+    Written to a temporary name and renamed, so a record that reads is a whole one.
+    """
+    path = held.path
+    if path == folder or not path.is_file():
+        return False
+    temp = folder / f"{KEPT_NAME}.new"
+    try:
+        record = {
+            "address": held.url,
+            "file": path.name,
+            "size": path.stat().st_size,
+            "sha256": _sha256_of(path),
+            "page": dict(held.page),
+            "fetched_at": held.fetched_at,
+        }
+        temp.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
+        temp.replace(folder / KEPT_NAME)
+    except OSError:
+        return False
+    if progress is not None:
+        progress(
+            f"kept: {megabytes(record['size'])} for the run that answers the gate, "
+            f"for up to {KEPT_HOURS} hours"
+        )
+    return True
+
+
+def _sweep_kept(root: Path, *, own: Path, now: float) -> None:
+    """Remove every other address's kept folder whose download is past the bound.
+
+    ONLY A FOLDER WITH A KEPT RECORD THAT READS: a folder with none is a pass
+    under way, or one a killed process left (R-543), and neither is judged
+    here. Never through a link. Past the bound nothing reuses it, so nothing
+    a later step needs goes with it.
+    """
+    try:
+        children = list(root.iterdir())
+    except OSError:
+        return
+    for one in children:
+        if one == own or one.is_symlink() or not one.is_dir():
+            continue
+        record = _kept_record(one)
+        if record is not None and not _within_bound(record, now):
+            shutil.rmtree(one, ignore_errors=True)
+
+
 @contextmanager
 def fetched(
     url: str,
@@ -323,6 +480,10 @@ def fetched(
     progress: Progress | None = None,
 ) -> Iterator[FetchedMix]:
     """Fetch ``url`` into its scratch folder, lend the file, and remove the folder.
+
+    A recording kept by an earlier pass at the account gate is lent instead
+    when :func:`_reusable` finds it whole (U1129), with no download. The folder
+    is removed on the way out unless the caller set ``keep``.
 
     THE LANDING IS CHECKED, NOT TRUSTED: a seam can answer with a path
     anywhere, so it must be a file inside the folder it was handed.
@@ -334,6 +495,23 @@ def fetched(
     assert_outside_library(scratch, library_root)
     held = FetchedMix(url=address, path=scratch)
     try:
+        now = time.time()
+        _sweep_kept(scratch.parent, own=scratch, now=now)
+        kept, why = _reusable(scratch, address, now)
+        if kept is not None:
+            try:
+                # Consumed first, so this pass removes the folder when it ends
+                # and no other fetch's sweep reads it as waiting.
+                (scratch / KEPT_NAME).unlink()
+            except OSError:
+                kept, why = None, "its record could not be taken"
+        if kept is not None:
+            held.path, held.page, held.fetched_at = kept.path, dict(kept.page), kept.fetched_at
+            held.reused = True
+            if progress is not None:
+                progress(f"fetched: reused {megabytes(kept.path.stat().st_size)}, kept by an earlier run")
+            yield held
+            return
         try:
             if scratch.exists():
                 shutil.rmtree(scratch)
@@ -344,6 +522,8 @@ def fetched(
                 f"({type(exc).__name__}: {exc.strerror or exc})"
             ) from exc
         if progress is not None:
+            if why:
+                progress(f"fetching: the kept recording is not used, {why}")
             progress(f"fetching: {address}")
         started = time.monotonic()
         with _watched(scratch, progress):
@@ -358,8 +538,10 @@ def fetched(
             progress(f"fetched: {megabytes(landed.stat().st_size)} in {elapsed}s")
         held.path = landed
         held.page = page_of(scratch)
+        held.fetched_at = now
         yield held
     finally:
-        shutil.rmtree(scratch, ignore_errors=True)
-        if scratch.exists():
-            held.leftover = str(scratch)
+        if not (held.keep and _keep(held, scratch, progress)):
+            shutil.rmtree(scratch, ignore_errors=True)
+            if scratch.exists():
+                held.leftover = str(scratch)

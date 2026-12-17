@@ -122,6 +122,8 @@ def _recording(
     source: str,
     local: Path | None,
     progress: fetch.Progress | None = None,
+    *,
+    keep_at: frozenset[str] = frozenset(),
 ) -> Iterator[SetRecording]:
     """Lend the recording for one pass, fetching it first when it is a mix URL.
 
@@ -129,6 +131,10 @@ def _recording(
     when the block ends however it ends, and refused before anything is
     fetched when that folder resolves under the library: a mix never lands
     beside the music. ``progress`` is told the fetch's steps (R-924).
+
+    ONE ENDING KEEPS IT (U1129): a block that stops at an unanswered gate named
+    in ``keep_at``, whose answering run identifies the same recording, which
+    :func:`fetch.fetched` then lends again only if it is provably unchanged.
     """
     if local is not None:
         yield SetRecording.local(local)
@@ -157,6 +163,7 @@ def _recording(
             try:
                 yield held
             except CratekitError as exc:
+                got.keep = _waits_on(exc, keep_at)
                 raise _named_for_the_address(exc, held) from exc.__cause__
         held.leftover = got.leftover
     except fetch.ScratchUnderLibrary as exc:
@@ -206,6 +213,16 @@ def _recording(
             "or download the mix to a file yourself and run it on that file",
             source=address,
         ) from exc
+
+
+def _waits_on(exc: CratekitError, gates: frozenset[str]) -> bool:
+    """Whether ``exc`` is one of ``gates`` waiting for its answer.
+
+    Read by its remedy and the gate it names, since this layer may not import
+    the gate module (the remedy names the condition without the cause name).
+    """
+    cause = exc.declared_cause
+    return cause.remediation.remedy == Remedy.ANSWER_DECISION and cause.detail.get("gate") in gates
 
 
 def _named_for_the_address(exc: CratekitError, held: SetRecording) -> CratekitError:
