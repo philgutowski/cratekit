@@ -184,8 +184,10 @@ def keep_steps(
             ] + own
             _write(_bounded(record))
             return list(record["timings"]), None
-    except OSError as exc:
-        return own, f"the pass's timing record could not be kept at {path_for()} ({exc})"
+    except Exception as exc:  # noqa: BLE001 - the record must never fail a pass
+        # A lock that cannot be taken is a config error to its raiser, and a
+        # pass that reached its gate must still say so.
+        return own, f"the pass's timing record could not be kept ({exc})"
 
 
 def record_verb(

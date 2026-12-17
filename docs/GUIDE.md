@@ -4391,9 +4391,11 @@ A full check that fails leaves no record, so the next run is a full check. A
 quick run that fails keeps its record with every path it was sending or
 archiving marked unknown (U1127), so the next run is quick again and sends or
 archives exactly those, comparing each with the remote, never a skip over
-them; it keeps none when the library cannot be walked again or another
-installation backed the library up meanwhile, and a run killed outright keeps
-none either. Doctor's
+them. It keeps none, so a full check follows, when the run was refused by its
+own check before the archive (a removed file found there again, as one
+replaced by a link is on every run), when the run before it failed too, when
+the library cannot be walked again or another installation backed the library
+up meanwhile, and when the run was killed outright. Doctor's
 `backup.full_check` says when the last full check ran and when the next is
 due, and `backup.age.*` names the kind of run that set each age. With the database outside the library root, the `share` folder beside
 it (rekordbox's analysis files) is mirrored to `analysis-share/` under

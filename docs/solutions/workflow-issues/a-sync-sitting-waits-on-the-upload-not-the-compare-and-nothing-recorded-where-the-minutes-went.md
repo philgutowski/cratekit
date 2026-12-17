@@ -99,12 +99,25 @@ and the mirror sent each new one. Retention is unchanged here.
   whatever its time) where the path was racy, moved under the run, or was a
   resend. The library is walked again first, the record takes a new token, and
   nothing is kept unless the library's fact is still the one the run struck.
-  A full run that fails keeps nothing.
+  A full run that fails keeps nothing, nor does a run its own check refused,
+  nor the second failure running.
 - **`--track-renames --track-renames-strategy hash`** on the full mirror. The
   strategy is spelled, so no rclone default can make it a match by time.
 - **The write snapshot store left out of the files mirror**, on U1124's seam.
 
 ## Watch for
+
+- **A record kept after a failure must not be kept after every failure.** The
+  first build kept it whenever a quick run failed, and the review drove a
+  library file replaced by a symbolic link through six daily backups: the walk
+  reads the link as a removal, the check before the archive finds the name
+  there and refuses, the record is kept, and the next day plans the same
+  refused run, until the weekly full check, with the files age passing five
+  days and every live write refused on the way. Before, the full check the
+  day after mended it. The cause that made a full check follow a failure was
+  not only distrust of the record: the full check was also the retry that
+  takes another road. So the record is kept once, never twice running, and
+  never after the run's own refusal.
 
 - **A new test that needs a real rclone cannot be added from the cloud**: it
   fails there for the machine's reason and reads as the branch's. The rule a

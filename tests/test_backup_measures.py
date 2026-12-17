@@ -383,6 +383,61 @@ def test_a_path_the_failed_run_may_have_sent_is_never_skipped_whatever_became_of
     )
 
 
+def test_a_second_failure_running_keeps_no_record_so_a_full_check_follows(cfg, music):
+    """ONE FAILURE, NEVER TWO: whatever keeps failing a quick run meets the
+    full check on the run after, not the same quick run until the weekly one."""
+    _change(music)
+    _, first = _backup(cfg, Remote(cfg, fail=backup.QUICK_SEND), at=LATER)
+    assert [w["code"] for w in _portion(first).warnings] == [backup.BACKUP_RECORD_KEPT_UNSETTLED]
+
+    plan, second = _backup(
+        cfg, Remote(cfg, fail=backup.QUICK_SEND), at=LATER + timedelta(hours=1)
+    )
+
+    assert plan.portion(FILES).kind == backup_facts.KIND_QUICK
+    assert _portion(second).ran is False and not _portion(second).warnings
+    assert backup.RECORD_TOKEN not in backup_facts.read_facts(cfg)[FILES].summary
+    _next_is_full_after(cfg, LATER + timedelta(hours=2))
+
+
+def test_a_run_its_own_check_refused_keeps_no_record_so_a_full_check_mends_it(cfg, music):
+    """A file replaced by a link is removed to the walk and there to the check
+    before the archive, on every run: kept, the record would plan the same
+    refused quick run each day until the weekly full check."""
+    (music / "moved.flac").unlink()
+    (music / "moved.flac").symlink_to(music / "kept.flac")
+    remote = Remote(cfg)
+
+    plan, outcome = _backup(cfg, remote, at=LATER)
+
+    assert plan.portion(FILES).kind == backup_facts.KIND_QUICK
+    assert backup.QUICK_ARCHIVE not in remote.labels(), "the refused archive ran"
+    files = _portion(outcome)
+    assert files.ran is False and "is there again" in files.detail
+    assert not files.warnings and backup_record.read_manifest()[0] is None
+    again = Remote(cfg)
+    retried, healed = _backup(cfg, again, at=LATER + timedelta(days=1))
+    assert retried.portion(FILES).kind == backup_facts.KIND_FULL
+    assert backup.MIRROR in again.labels() and _portion(healed).ran
+
+
+def test_the_retry_counts_a_path_the_failed_run_left_unknown_by_the_log_alone(cfg, music):
+    _change(music)
+    _backup(cfg, Remote(cfg, fail=backup.QUICK_SEND), at=LATER)
+    # Nothing reached the remote: the added file is still new there, and the
+    # changed one's old copy is moved aside before its new one is sent.
+    log = _log(
+        _line("Copied (new)", "Music/added.flac"),
+        _line("Moved (server-side)", "Music/retagged.flac"),
+        _line("Copied (new)", "Music/retagged.flac"), transfers=2,
+    )
+    _, retried = _backup(
+        cfg, Remote(cfg, logs={backup.QUICK_SEND: log}), at=LATER + timedelta(hours=1)
+    )
+    sent = _portion(retried).measures["sent"]
+    assert (sent["new"]["files"], sent["changed"]["files"]) == (1, 1)
+
+
 def test_a_full_run_that_fails_keeps_no_record_and_the_next_run_is_full(cfg, music):
     _change(music)
     _, outcome = _backup(cfg, Remote(cfg, fail=backup.MIRROR), at=LATER, check=True)
@@ -399,10 +454,14 @@ def test_a_full_run_that_fails_keeps_no_record_and_the_next_run_is_full(cfg, mus
     assert backup.MIRROR in again.labels()
 
 
-def _next_is_full(cfg) -> None:
+def _next_is_full_after(cfg, at) -> None:
     assert backup_record.read_manifest()[0] is None
-    plan, _ = _backup(cfg, Remote(cfg), at=LATER + timedelta(hours=1))
+    plan, _ = _backup(cfg, Remote(cfg), at=at)
     assert plan.portion(FILES).kind == backup_facts.KIND_FULL
+
+
+def _next_is_full(cfg) -> None:
+    _next_is_full_after(cfg, LATER + timedelta(hours=1))
 
 
 def test_a_fact_another_writer_published_under_the_failed_run_keeps_no_record(cfg, music):

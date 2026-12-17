@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import itertools
 import json
+from pathlib import Path
 
 import pytest
 
@@ -212,16 +213,107 @@ def test_a_verb_the_pass_itself_dispatched_is_timed_by_its_step_alone(machine, m
     assert _record()["timings"] == _summary(envelope)["timings"]
 
 
-def test_the_named_verbs_are_the_ones_the_pass_skill_drives():
+#: Every verb the pass's two skills name that leaves no row on the pass's
+#: record, and why. A verb a skill gains fails the test below until it is
+#: timed or listed here with its reason.
+NOT_TIMED = {
+    "sync.land": "the pass itself, which keeps its own steps",
+    "sync.night": "the pass run unattended, whose record keeps the pass's steps",
+    "backup.run": "run before the pass; its own outcome says where its time went",
+    "run.decide": "answers a gate; the verb it continues is timed",
+    "run.show": "reads a gate",
+    "session.ack": "mints the acknowledgment, in a second",
+    "doctor": "a read",
+    "status": "a read",
+    "job.list": "a read",
+    "login": "setup, before a pass",
+    "report.tag-writes": "a read",
+    "sync.leftovers": "a read",
+    "review.show": "a read",
+    "review.list": "a read",
+    "review.resolve": "one answer to one question",
+    "intake.missing": "dispatched by the pass, inside its missing step",
+    "delete.review": "named as what a removal waits for, not driven by the pass",
+    "swipe.apply": "the phone's verb, named and not driven by the pass",
+    "tag.rows": "follows an answer of Phillip's, after the report",
+    "taxonomy.alias": "follows an answer of Phillip's, after the report",
+    "taxonomy.folder": "follows an answer of Phillip's, after the report",
+    "schedule.install": "setup, named beside the night pass",
+}
+
+
+#: The root options a command line in a skill may carry before its verb, each
+#: with a value.
+_ROOT_OPTIONS = ("--output", "--run", "-d", "--progress", "--calls", "--calls-per-hour")
+
+
+def _verbs_the_skills_name() -> set[str]:
+    """Every registered verb a ``crate ...`` in the two skills spells, read past
+    the root options, so ``crate --output json sync removed`` is ``sync.removed``."""
+    import re
+
     from cratekit.cli import registry
 
-    for name in cli.PASS_VERBS:
-        assert registry.entry(name).name == name
-    assert {
-        "intake.land", "analyze.check", "analyze.adopt", "inbox.analyzed", "sync.pair",
-        "organize", "sync.removed",
-    } <= cli.PASS_VERBS
-    assert "sync.land" not in cli.PASS_VERBS, "the pass keeps its own steps"
+    root = Path(__file__).resolve().parent.parent / ".claude" / "skills"
+    text = "".join(
+        (root / skill / "SKILL.md").read_text(encoding="utf-8")
+        for skill in ("crate-sync", "rekordbox-visit")
+    )
+    names = {entry.name for entry in registry.entries()}
+    found = set()
+    for rest in re.findall(r"\bcrate((?:[ \t]+[^\s`]+){1,6})", text):
+        words = rest.split()
+        while words and words[0] in _ROOT_OPTIONS:
+            words = words[2:]
+        first, second = (words + ["", ""])[:2]
+        if f"{first}.{second}" in names:
+            found.add(f"{first}.{second}")
+        elif first in names:
+            found.add(first)
+    return found
+
+
+def test_every_verb_the_pass_skills_name_is_timed_or_listed_with_why_not():
+    found = _verbs_the_skills_name()
+    assert found - cli.PASS_VERBS == set(NOT_TIMED), (
+        "a verb the skills name is neither timed nor listed, or one listed is no longer named"
+    )
+    assert cli.PASS_VERBS <= found, "a timed verb no skill drives"
+    assert not cli.PASS_VERBS & set(NOT_TIMED)
+    assert all(NOT_TIMED.values())
+
+
+def test_a_verb_a_continued_pass_dispatches_adds_no_row_of_its_own(machine, monkeypatch, tail):
+    """The pass's record exists from its first invocation on, so the verbs a
+    continued pass dispatches meet it open, and only their step is a row."""
+    _ready(machine, monkeypatch, "101", "102")
+    first = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    monkeypatch.setattr(cli, "PASS_VERBS", frozenset({"intake.missing"}))
+    tail.calls.clear()
+
+    again = exited(
+        drive(["sync", "land", "--pass-run", _summary(first)["pass_run"]]), ExitCode.PENDING_HUMAN
+    )
+
+    assert ["intake", "missing"] in [argv[:2] for argv in tail.calls]
+    assert all("verb" not in entry for entry in _record()["timings"])
+    assert _record()["timings"] == _summary(again)["timings"]
+
+
+def test_a_lock_that_cannot_be_taken_costs_the_record_and_never_the_pass(
+    machine, monkeypatch, tail
+):
+    _ready(machine, monkeypatch, "101", "102")
+    target = pass_timings.path_for()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.with_name(target.name + ".lock").mkdir()
+
+    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+
+    assert _summary(envelope)["gate_run"] == "land-run", "the pass lost its gate with the record"
+    assert sync_land.LAND in _steps(_summary(envelope)["timings"])
+    assert tail_chain.TIMINGS_WARNING in [w["code"] for w in envelope["warnings"]]
+    assert not target.exists()
 
 
 # The record itself

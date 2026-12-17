@@ -867,10 +867,11 @@ def _with_run_continue(cause: Cause, state: gates.RunState) -> Cause:
 #: U1127. The verbs an attended pass drives after ``sync land``, whose start,
 #: end and seconds join the pass's timing record: the landing's apply, the
 #: visit's check, adopt and clear, the rotation, the pairs, the account's marks
-#: and filing, and what left the account. ``sync land`` keeps its own steps.
+#: and filing, the resort, and what left the account. ``sync land`` keeps its
+#: own steps, and a test reads every verb the pass's skill names against this.
 PASS_VERBS: frozenset[str] = frozenset({
     "intake.land", "analyze.check", "analyze.adopt", "inbox.analyzed", "inbox.rotate",
-    "sync.pair", "sync.mark", "sync.twins", "organize", "sync.removed",
+    "sync.pair", "sync.mark", "sync.twins", "organize", "route.resort", "sync.removed",
     "swipe.unlist", "swipe.unheart",
 })
 #: A verb that only hands a run on to the verb that owns it: ``run decide

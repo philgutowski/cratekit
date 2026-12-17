@@ -1286,7 +1286,8 @@ def run_backup(
             # struck and never in a rehearsal: a first backup cut off part way
             # leaves a destination marked as this library's, so its retry is
             # not refused as another's; one not written stops the portion
-            # here, and the next run is a full one (U977).
+            # here, and the next run is a full one (U977), or, where this run
+            # was a quick one, a quick one over the record kept (U1127).
             unclaimed = _claim(entry, runner, claimed)
             if unclaimed:
                 unsettled = (
@@ -1316,6 +1317,7 @@ def run_backup(
         comparison: Mapping[str, object] | None = None
         quick: list[tuple[Command, CommandResult]] = []
         marker_failed = False
+        refused_itself = False
         # U1102: a database copy is stopped when rekordbox opens during it, and
         # asked again before each command and before its marker.
         watched = entry.portion is backup_facts.Portion.DATABASE and not dry_run
@@ -1357,6 +1359,11 @@ def run_backup(
                 )
                 if stale:
                     failed = CommandResult(returncode=1, stderr=f"nothing was archived: {stale}")
+                    # THE RUN'S OWN REFUSAL, which the same library meets again
+                    # tomorrow (a file replaced by a link is removed to the
+                    # walk and there to this check): no record is kept, so the
+                    # next run is the full check that mends it.
+                    refused_itself = True
                     break
             elif command.label == MIRROR:
                 # The same question of the full sync: the root must still be the
@@ -1447,8 +1454,11 @@ def run_backup(
             # U1127. A QUICK RUN TOUCHES ONLY THE PATHS IT WAS FED, so one that
             # failed part way keeps the last good record with those marked
             # unknown, and the next run is quick, never a skip over them. A
-            # full run that failed keeps none: the next stays full.
-            unsettled = _keep_unsettled(cfg, entry, at=moment, struck=struck) if publish else None
+            # full run that failed keeps none, nor does a run its own check
+            # refused or the second failure running: the next is full.
+            unsettled = None
+            if publish and not refused_itself:
+                unsettled = _keep_unsettled(cfg, entry, at=moment, struck=struck)
             if unsettled is not None:
                 warnings.append(unsettled)
             spent = time.monotonic() - started
@@ -1553,10 +1563,15 @@ def _measures(
         if command.label in sends
     ]
     walked = entry.basis.entries if isinstance(entry.basis, backup_record.Walk) else None
+    # A path a failed run left unknown is not known to be on the mirror: the
+    # log alone says whether its copy replaced one.
+    known = None
+    if entry.recorded is not None:
+        known = {rel for rel, held in entry.recorded.items() if held.size >= 0}
     return backup_measure.measures(
         seconds, logs, by_reason=files,
         sizes=None if walked is None else {rel: e.size for rel, e in walked.items()},
-        known=entry.recorded,
+        known=known,
     )
 
 
@@ -1567,18 +1582,21 @@ def _keep_unsettled(
     the run was fed marked unknown (U1127); the warning saying so, or None when
     no record is kept and the next run is full.
 
-    Only a quick run, whose commands reach the fed paths and no other, and only
-    while the library's files fact is still the one this run struck: a fact
-    another writer published since says the mirror moved under someone else.
-    The library is walked again, as a completed run's record is settled, so a
-    path that moved under the run is a doubt. Anything that cannot be read or
-    written keeps no record.
+    Only a quick run, whose commands reach the fed paths and no other (the one
+    kind whose plan carries ``recorded``), and only while the library's files
+    fact is still the one this run struck: a fact another writer published
+    since says the mirror moved under someone else. ONE FAILURE, NEVER TWO
+    RUNNING: a run planned against a record already kept this way keeps none,
+    so a failure that repeats, whatever its cause, meets a full check on the
+    run after and not a week of the same quick run. The library is walked
+    again, as a completed run's record is settled, so a path that moved under
+    the run is a doubt. Anything that cannot be read or written keeps no
+    record.
     """
     basis = entry.basis
-    if (
-        entry.kind != KIND_QUICK or entry.recorded is None or struck is None
-        or not isinstance(basis, backup_record.Walk)
-    ):
+    if entry.recorded is None or struck is None or not isinstance(basis, backup_record.Walk):
+        return None
+    if any(held == backup_record.MAYBE for held in entry.recorded.values()):
         return None
     fed: dict[str, tuple[str, ...]] = {
         command.label: backup_record.paths_from(command.feed) for command in entry.commands

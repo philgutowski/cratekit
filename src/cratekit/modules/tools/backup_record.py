@@ -2,8 +2,10 @@
 
 The walk (stat only) is compared with the record of what the last completed
 mirror left: no difference is a SKIP, a small one a QUICK run, anything not
-vouched for a FULL run. The record is written only after a mirror completed and
-removed before the first transfer it describes; an entry the walks before and
+vouched for a FULL run. The record is removed before the first transfer it
+describes and written after a mirror completed, or, after a quick run that
+failed, with every path the run was fed marked unknown (:func:`unsettled`,
+U1127), once and never twice running; an entry the walks before and
 after a transfer disagree on is a DOUBT; a file modified within
 :data:`RACY_SECONDS` of the walk is hashed. What the walk cannot read refuses
 it (:class:`WalkRefused`), never reads as absence. The database gets a
