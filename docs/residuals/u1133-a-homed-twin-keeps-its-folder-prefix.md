@@ -5,8 +5,8 @@ issue: no
 ---
 
 **The mechanism.** `twins.twin_name` drops only the old `DOWNLOADED ` prefix,
-so an account playlist titled `TOOLBOX Beatless No Vox` in the account folder
-`TOOLBOX` has its twin at `TOOLBOX / TOOLBOX Beatless No Vox`, while
+so an account playlist titled `TOOLBOX Quiet Tools` in the account folder
+`TOOLBOX` has its twin at `TOOLBOX / TOOLBOX Quiet Tools`, while
 `sync pair`'s discovery names a rekordbox playlist in TOOLBOX by the title
 less its folder (`pair_discover.name_of`). The landing and the move keep the
 name as it was, since the brief asks for a move and no rename, and a rename

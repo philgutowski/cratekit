@@ -49,7 +49,7 @@ def _held(cfg: config.Config, folder_id: str) -> dict[str, list[str]]:
 
 
 def _land_two(cfg, silence) -> tuple[dict, dict]:
-    swept(cfg, {PEAK: ("Peak Energy House", ("One", "Two")), DEEP: ("Deep Cuts", ("Three",))})
+    swept(cfg, {PEAK: ("Warm Up Grooves", ("One", "Two")), DEEP: ("Deep Cuts", ("Three",))})
     for title in ("One", "Two", "Three"):
         _stage(cfg, silence, title)
     return _lands(verb=_land())
@@ -66,12 +66,12 @@ def test_a_twin_of_a_playlist_in_toolbox_lands_in_rekordbox_s_toolbox(
     _make(cfg, "Kept By Hand", parent=toolbox)
     _account(monkeypatch, **{PEAK: "TOOLBOX", DEEP: "2026"})
     acted, refused = _land_two(cfg, silence)
-    assert _held(cfg, toolbox) == {"Kept By Hand": [], "Peak Energy House": ["One", "Two"]}
+    assert _held(cfg, toolbox) == {"Kept By Hand": [], "Warm Up Grooves": ["One", "Two"]}
     assert _twins(cfg) == {"Deep Cuts": ["Three"]}
-    assert _shown(refused) == f"TOOLBOX / Peak Energy House; {FOLDER} / Deep Cuts"
+    assert _shown(refused) == f"TOOLBOX / Warm Up Grooves; {FOLDER} / Deep Cuts"
     made = {item["account_id"]: item for item in acted["data"]["items"]
             if item["action"] == land_cli.TWIN}
-    assert made[PEAK]["playlist"] == "TOOLBOX / Peak Energy House"
+    assert made[PEAK]["playlist"] == "TOOLBOX / Warm Up Grooves"
     held = pairs.PairStore(cfg).get(PEAK)
     assert held is not None and held.twin and held.rekordbox_id == made[PEAK]["id"]
     assert land_cli.TWINS_HOMES_UNREAD not in _codes(acted)
@@ -83,8 +83,8 @@ def test_with_no_rekordbox_folder_of_its_name_the_twin_lands_in_the_year_folder(
     _make(cfg, "Toolbox", folder=True)  # case counts, as for the keep folders
     _account(monkeypatch, **{PEAK: "TOOLBOX", DEEP: "2026"})
     _acted, refused = _land_two(cfg, silence)
-    assert _twins(cfg) == {"Peak Energy House": ["One", "Two"], "Deep Cuts": ["Three"]}
-    assert _shown(refused) == f"{FOLDER} / Peak Energy House; {FOLDER} / Deep Cuts"
+    assert _twins(cfg) == {"Warm Up Grooves": ["One", "Two"], "Deep Cuts": ["Three"]}
+    assert _shown(refused) == f"{FOLDER} / Warm Up Grooves; {FOLDER} / Deep Cuts"
 
 
 def test_an_account_folder_named_as_a_cratekit_tree_lands_in_the_year_folder_and_says_why(
@@ -94,10 +94,10 @@ def test_an_account_folder_named_as_a_cratekit_tree_lands_in_the_year_folder_and
     assert inbox == "INBOX", "the fixture's intake root is named otherwise"
     _account(monkeypatch, **{PEAK: "INBOX", DEEP: "2026"})
     _acted, refused = _land_two(cfg, silence)
-    assert _twins(cfg) == {"Peak Energy House": ["One", "Two"], "Deep Cuts": ["Three"]}
+    assert _twins(cfg) == {"Warm Up Grooves": ["One", "Two"], "Deep Cuts": ["Three"]}
     said = _shown(refused)
-    assert said.startswith(f"{FOLDER} / Peak Energy House (rekordbox's 'INBOX' is one of Cratekit")
-    assert "Peak Energy House" not in _held(cfg, root_id)
+    assert said.startswith(f"{FOLDER} / Warm Up Grooves (rekordbox's 'INBOX' is one of Cratekit")
+    assert "Warm Up Grooves" not in _held(cfg, root_id)
 
 
 def test_two_rekordbox_toolbox_folders_land_it_in_the_year_folder_and_name_both(
@@ -107,7 +107,7 @@ def test_two_rekordbox_toolbox_folders_land_it_in_the_year_folder_and_name_both(
     second = _make(cfg, "TOOLBOX", folder=True)
     _account(monkeypatch, **{PEAK: "TOOLBOX", DEEP: "2026"})
     _acted, refused = _land_two(cfg, silence)
-    assert _twins(cfg) == {"Peak Energy House": ["One", "Two"], "Deep Cuts": ["Three"]}
+    assert _twins(cfg) == {"Warm Up Grooves": ["One", "Two"], "Deep Cuts": ["Three"]}
     said = _shown(refused)
     assert f"row {first}" in said and f"row {second}" in said
     assert _held(cfg, first) == {} and _held(cfg, second) == {}
@@ -118,10 +118,10 @@ def test_an_account_it_cannot_read_lands_every_twin_in_the_year_folder_and_says_
     cfg, _root_id = native_library
     toolbox = _make(cfg, "TOOLBOX", folder=True)
     acted, refused = _land_two(cfg, silence)
-    assert _twins(cfg) == {"Peak Energy House": ["One", "Two"], "Deep Cuts": ["Three"]}
+    assert _twins(cfg) == {"Warm Up Grooves": ["One", "Two"], "Deep Cuts": ["Three"]}
     assert _held(cfg, toolbox) == {}
     assert land_cli.TWINS_HOMES_UNREAD in _codes(acted)
-    assert _shown(refused) == f"{FOLDER} / Peak Energy House; {FOLDER} / Deep Cuts"
+    assert _shown(refused) == f"{FOLDER} / Warm Up Grooves; {FOLDER} / Deep Cuts"
 
 
 def test_a_second_toolbox_made_after_the_gate_refuses_and_writes_nothing(
@@ -129,7 +129,7 @@ def test_a_second_toolbox_made_after_the_gate_refuses_and_writes_nothing(
     cfg, root_id = native_library
     toolbox = _make(cfg, "TOOLBOX", folder=True)
     _account(monkeypatch, **{PEAK: "TOOLBOX"})
-    swept(cfg, {PEAK: ("Peak Energy House", ("One",))})
+    swept(cfg, {PEAK: ("Warm Up Grooves", ("One",))})
     staged = _stage(cfg, silence, "One")
     run_id = _answered(_land())[1]
     _make(cfg, "TOOLBOX", folder=True)
@@ -145,13 +145,13 @@ def test_a_home_already_holding_the_twins_name_lands_it_in_the_year_folder_and_s
         native_library, silence, monkeypatch):
     cfg, _root_id = native_library
     toolbox = _make(cfg, "TOOLBOX", folder=True)
-    _make(cfg, "Peak Energy House", parent=toolbox)
+    _make(cfg, "Warm Up Grooves", parent=toolbox)
     _account(monkeypatch, **{PEAK: "TOOLBOX", DEEP: "2026"})
     _acted, refused = _land_two(cfg, silence)
-    assert _twins(cfg) == {"Peak Energy House": ["One", "Two"], "Deep Cuts": ["Three"]}
-    assert _held(cfg, toolbox) == {"Peak Energy House": []}
+    assert _twins(cfg) == {"Warm Up Grooves": ["One", "Two"], "Deep Cuts": ["Three"]}
+    assert _held(cfg, toolbox) == {"Warm Up Grooves": []}
     assert _shown(refused) == (
-        f"{FOLDER} / Peak Energy House ('TOOLBOX' already holds a playlist named "
-        f"'Peak Energy House'); {FOLDER} / Deep Cuts"
+        f"{FOLDER} / Warm Up Grooves ('TOOLBOX' already holds a playlist named "
+        f"'Warm Up Grooves'); {FOLDER} / Deep Cuts"
     )
     assert pairs.PairStore(cfg).get(PEAK) is not None

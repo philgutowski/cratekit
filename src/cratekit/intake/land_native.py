@@ -479,7 +479,7 @@ def _native_shown(rows: native.NativePlan, *, folder: Path, target: Path) -> dic
 def twin_facts(planned) -> str:
     """The landing's custom playlist twins (U149), one line: each made, each left and why.
 
-    Each made names its home (U1133), ``TOOLBOX / Peak Energy House``, and a
+    Each made names its home (U1133), ``TOOLBOX / Warm Up Grooves``, and a
     year folder twin whose account folder was no home says why.
     """
     said = [one.said() for one in planned if not one.why]

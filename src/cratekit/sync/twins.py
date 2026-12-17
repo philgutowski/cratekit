@@ -19,7 +19,7 @@ nobody pairs. ``crate sync pair`` pairs that one by hand.
 
 **A TWIN'S HOME (U1133).** An account playlist directly in an account root
 folder named as one live rekordbox top level folder (:func:`home_of`, the
-keep folders' match) has its twin there, ``TOOLBOX / Peak Energy House``.
+keep folders' match) has its twin there, ``TOOLBOX / Warm Up Grooves``.
 A Cratekit tree, a twins' folder, another app's folder, a keep folder, a
 root name held twice and a root playlist are never a home, each said; an
 account year folder or a name rekordbox's root does not hold is the year

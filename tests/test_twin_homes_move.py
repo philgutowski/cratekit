@@ -38,7 +38,7 @@ from tests.test_sync_twins import library as library  # noqa: PLC0414
 from tests.test_sync_twins import world as world  # noqa: PLC0414
 
 PEAK = "acc-peak"
-NAME = "Peak Energy House"
+NAME = "Warm Up Grooves"
 TOOL = "fold-tool"
 YEAR = twins.folder_name(2026)
 #: The twin's rows as it was landed, in the account's order.

@@ -2311,7 +2311,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal playlist directly in a Tidal root folder named as one rekordbox top
   level folder, matched as `library.keep_folders` are (case and inner spaces
   count), has its twin there: `custom playlist twins` reads
-  `TOOLBOX / Peak Energy House`. A Cratekit tree, a twins' folder, another
+  `TOOLBOX / Warm Up Grooves`. A Cratekit tree, a twins' folder, another
   app's folder, a keep folder, a name rekordbox's root holds twice and a root
   playlist are never a twin's home, nor a home already holding the twin's
   name: the twin goes to `Custom Playlists <year>` and the screen says why. A landing reads Tidal's folders once; when it
