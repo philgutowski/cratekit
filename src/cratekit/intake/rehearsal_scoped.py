@@ -200,19 +200,35 @@ def copied_sentence(sizes: Mapping[str, Any]) -> str:
     )
 
 
+#: Live library state another process writes while a rehearsal runs, read by
+#: none of these verbs' writes: the locks, and the backup facts the menu bar
+#: app writes when rekordbox quits, as a visit begins (review round one).
+STATE_NOT_WITNESSED = ("backup_facts",)
+
+
+def _not_witnessed(cfg: config.Config) -> frozenset[Path]:
+    return frozenset(config.state_path(key, cfg) for key in STATE_NOT_WITNESSED)
+
+
 def state_listing(cfg: config.Config) -> tuple[tuple[str, int, int], ...]:
     """Every file under the live library state folder, its size and time, the
-    rehearsal areas' own root left out, so a rehearsal that wrote any is named."""
+    rehearsal areas' own root, the locks and the state another process writes
+    left out, so a rehearsal that wrote any other is named."""
     root = config.library_state_dir(cfg)
     areas = rehearsal.volume_root(cfg)
     if not root.is_dir():
         return ()
+    others = _not_witnessed(cfg)
     found = []
     for folder, dirs, files in os.walk(root):
         here = Path(folder)
-        dirs[:] = sorted(one for one in dirs if here / one != areas)
+        dirs[:] = sorted(
+            one for one in dirs if here / one != areas and not one.endswith("locks")
+        )
         for name in sorted(files):
             path = here / name
+            if path in others or name.endswith(".lock"):
+                continue
             try:
                 stat = path.lstat()
             except OSError:
@@ -352,8 +368,12 @@ def rehearse(
     rehearsal.remove(area)
     rehearsal.assert_untouched(before)
     _assert_state_untouched(cfg, state_before)
+    # READ, NEVER ASSUMED: the removal ignores errors (review round one).
+    removed = area_removed(area)
     kept: dict[str, Any] = {
-        "run": area.run_id, **done, "copied": sizes, "area removed": True, **needed.facts(),
+        "run": area.run_id, **done, "copied": sizes, "area removed": removed,
+        **({} if removed else {"area left": [str(path) for path in area.paths]}),
+        **needed.facts(),
     }
     recorded = rehearsal.record(
         run_id, verb=verb.name, key=key, digest=digest, plan=list(plan), facts=kept,
@@ -372,6 +392,13 @@ def _removed_after_failure(
     _assert_state_untouched(cfg, state_before)
 
 
+def removal_said(kept: Mapping[str, Any]) -> str:
+    """What the screen says of the area: removed, or left and where, as read after."""
+    if kept.get("area removed"):
+        return "the area was removed"
+    return f"the area could not be removed and is left at {', '.join(kept.get('area left') or ())}"
+
+
 def area_removed(area: rehearsal.Area) -> bool:
     """Whether both halves of ``area`` are gone, as a test and a record read it."""
     return not any(path.exists() for path in area.paths)
@@ -379,6 +406,6 @@ def area_removed(area: rehearsal.Area) -> bool:
 
 __all__ = [
     "COPY_INCOMPLETE", "LINES_SHOWN", "VERDICT_EQUAL", "VERDICT_NONE", "VERDICT_WRITES",
-    "area_removed", "assert_may_apply", "carry_analysis", "copied", "copied_sentence",
+    "area_removed", "assert_may_apply", "removal_said", "carry_analysis", "copied", "copied_sentence",
     "facts", "megabytes", "rehearse", "state_listing", "verdict",
 ]

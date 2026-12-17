@@ -150,7 +150,8 @@ def _rehearse(ctx) -> Envelope:
     said = (
         f"the resort was rehearsed on a copy of "
         f"{rehearsal_scoped.copied_sentence(kept['copied'])}: {kept['added']} add(s) "
-        f"written across {kept['trees']} tree(s), checked, and the area removed; nothing "
+        f"written across {kept['trees']} tree(s), checked, and "
+        f"{rehearsal_scoped.removal_said(kept)}; nothing "
         f"in the library was written and no job was queued, so run crate route resort "
         f"to apply it"
     )

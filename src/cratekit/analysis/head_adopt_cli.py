@@ -245,8 +245,8 @@ def _rehearse(ctx, cfg: config.Config, plan: ha.AdoptPlan, data, *, declared, te
         f"{kept['rows']} row(s) planned to write, the plan "
         + ("equal to the live one" if kept["live plan"] == "equal" else
            "DIFFERENT FROM THE LIVE ONE, so the live gate will refuse it")
-        + "; it stops short of the apply, which would write the real files' tags, and the "
-        "area was removed; nothing in the library was written, so run "
+        + "; it stops short of the apply, which would write the real files' tags, and "
+        + rehearsal_scoped.removal_said(kept) + "; nothing in the library was written, so run "
         + rehearse_command(args).removesuffix(" --rehearse") + " to apply it"
     )
     return ctx.envelope(

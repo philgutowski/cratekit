@@ -1,6 +1,8 @@
 """The four ``route.*`` verbs: inbox, unplaced, resort, pending (U20).
 
-The registry names this module path; the export path lives in
+The registry names this module path for three of them; the resort's shell, its
+gate, its rehearsal and its queueing, is :mod:`cratekit.cli.verbs.route_resort`
+(U1138), a layer above, and its plan, resume and worker are here. The export path lives in
 :mod:`cratekit.write.routing_export`. It imports :mod:`cratekit.cli.output`
 alone, never ``cratekit.cli.registry``, which would be an upward import.
 EVERY CLOSE GOES THROUGH :func:`cratekit.write.routing_pass.close_run`, never

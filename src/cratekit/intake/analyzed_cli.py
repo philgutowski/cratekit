@@ -176,7 +176,8 @@ def _rehearse(ctx, cfg: config.Config, declared, plan, data, warnings, needed) -
     said = (
         f"the clear was rehearsed on a copy of "
         f"{rehearsal_scoped.copied_sentence(facts_kept['copied'])}: {facts_kept['removed']} "
-        f"row(s) taken out of {plan.name}, read back and checked, and the area removed; "
+        f"row(s) taken out of {plan.name}, read back and checked, and "
+        f"{rehearsal_scoped.removal_said(facts_kept)}; "
         f"nothing in the library was written, so run crate inbox analyzed to apply it"
     )
     return ctx.envelope(
