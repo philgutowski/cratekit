@@ -274,7 +274,17 @@ def _decide(run_id: str, answer: str = "apply") -> None:
     assert decided == int(ExitCode.OK), envelope
 
 
-def _two_acts(argv: list[str] = VERB) -> tuple[int, dict, dict]:
+def _rehearsed(argv: list[str] = VERB) -> dict:
+    """``--rehearse`` over the same scope, as a sitting runs it before the apply (U1138)."""
+    code, envelope = drive([*argv, "--rehearse"])
+    assert code == int(ExitCode.OK), envelope
+    return envelope
+
+
+def _two_acts(argv: list[str] = VERB, *, rehearse: bool = True) -> tuple[int, dict, dict]:
+    """The rehearsal, then R34's two acts, the second applying."""
+    if rehearse:
+        _rehearsed(argv)
     code, refused = drive(argv)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
@@ -508,6 +518,7 @@ def test_a_plan_that_moves_on_the_write_handle_refuses_before_any_file(visited, 
     """The plan taken again on the write handle is the last word: a file gone between
     the gate's check and the write handle's plan refuses, and no file is written."""
     cfg = visited
+    _rehearsed()
     code, refused = drive(VERB)
     _decide(refused["run_id"])
     gone = _file(cfg, "Hotel")

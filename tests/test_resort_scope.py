@@ -217,7 +217,7 @@ GATE = "route.resort.apply"
 
 def _resort() -> tuple[int, dict]:
     """Approve the plan, queue the resort and drive its job, as the engine would."""
-    run_id, job_id = approve_and_queue(["route", "resort"], GATE)
+    run_id, job_id = approve_and_queue(["route", "resort"], GATE, rehearse=True)
     return _drive(["--run", run_id, "route", "resort", "--job", job_id])
 
 
@@ -320,7 +320,7 @@ def test_a_library_that_moved_after_the_gate_refuses_before_writing(
     """The approved adds are what the worker may write, and nothing else."""
     cfg = config.load()
     monkeypatch.setattr(rebuild, "library_truth", _split(*approved_over))
-    run_id, job_id = approve_and_queue(["route", "resort"], GATE)
+    run_id, job_id = approve_and_queue(["route", "resort"], GATE, rehearse=True)
     monkeypatch.setattr(rebuild, "library_truth", _split(*worked_over))
     code, refused = _drive(["--run", run_id, "route", "resort", "--job", job_id])
     assert code != int(ExitCode.OK), refused

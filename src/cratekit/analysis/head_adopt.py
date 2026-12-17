@@ -356,21 +356,24 @@ class AdoptPlan:
     def rows(self) -> int:
         return len(self.items)
 
+    def identity(self) -> dict[str, Any]:
+        """What the digest covers: the scope, the items, the counts, never a time.
+        A rehearsal maps its copy's paths in it back to the live ones (U1138),
+        since a reason may name the analysis file it looked for."""
+        return {
+            "kind": WORKFLOW,
+            "scope": [self.scope.kind, self.scope.name],
+            "items": [item.digested() for item in self.items],
+            "counts": dict(self.counts),
+            "notes": dict(self.notes),
+            "leave_unmatched": list(self.leave_unmatched),
+            "vocal": {"floor": self.vocal_floor, "cut": float(self.vocal_cut)},
+        }
+
     @property
     def digest(self) -> str:
-        """The fingerprint an approval is bound to: the scope, the items, the
-        counts, never a path or a time."""
-        return digest_of(
-            {
-                "kind": WORKFLOW,
-                "scope": [self.scope.kind, self.scope.name],
-                "items": [item.digested() for item in self.items],
-                "counts": dict(self.counts),
-                "notes": dict(self.notes),
-                "leave_unmatched": list(self.leave_unmatched),
-                "vocal": {"floor": self.vocal_floor, "cut": float(self.vocal_cut)},
-            }
-        )
+        """The fingerprint an approval is bound to: :meth:`identity`, digested."""
+        return digest_of(self.identity())
 
     def relations(self) -> dict[str, int]:
         """The key relation of every row whose head was compared with a key."""

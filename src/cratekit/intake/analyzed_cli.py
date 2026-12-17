@@ -5,6 +5,14 @@ is ``inbox rotate``'s, AN EMPTY PLAN STILL ASKS and ends ``no_op``, and only
 ``apply`` over a plan that clears a row opens the database to write. The items
 are every row the playlist holds, cleared or left with why.
 
+ON THE REHEARSAL RULE, ALWAYS REHEARSED (U1138): every row cleared is a
+membership removed, a change to what is there. ``--rehearse`` writes the clear
+on a copy in a scratch area of the run's own, reads it back, records the
+plan's digest under the playlist it clears and removes the area; the gate
+shows ``equal`` or the lines that differ, and an apply is refused
+``rehearsal-required`` for every actor unless an equal rehearsal of today's
+write code was kept.
+
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
 """
@@ -14,10 +22,18 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
-from cratekit.cli.output import Envelope, load_config
+from cratekit.cli.output import Envelope, approving_actor, load_config
 from cratekit.core import active_taxonomy, config, session, tree_registry
 from cratekit.core.cause import Outcome
-from cratekit.intake import analyzed, land_cli, refill_cli
+from cratekit.intake import (
+    analyzed,
+    land_cli,
+    refill_cli,
+    rehearsal,
+    rehearsal_rule,
+    rehearsal_scoped,
+    rehearsal_verbs,
+)
 
 #: The explicit gate the clear is asked behind.
 APPROVE_GATE = "inbox.analyzed.approve"
@@ -31,10 +47,25 @@ CLEARED = "analyzed-cleared"
 #: Rows that stay because rekordbox has not finished with them.
 WAITING = "analyzed-rows-waiting"
 
+#: The clear written on a copy and recorded (U1138).
+REHEARSED = "analyzed-rehearsed"
+
+#: The verb on the rehearsal rule, as its records and refusals name it.
+VERB = rehearsal_verbs.Verb(name="inbox analyzed", rehearse="crate inbox analyzed --rehearse")
+
 
 def build(parser, entry) -> None:
     """Declare the verb. THERE IS NO ``--yes``: the gate is the only answer."""
     del entry
+    parser.add_argument(
+        "--rehearse", action="store_true",
+        help=(
+            "rehearse the clear instead of asking to apply it: write it on a copy of the "
+            "database and the library state in a scratch area of this run's own, read it "
+            "back, record the plan's digest and remove the area; nothing in the library "
+            "is written"
+        ),
+    )
     parser.set_defaults(_handler=inbox_analyzed)
 
 
@@ -99,6 +130,61 @@ def written(cfg: config.Config, declared, plan: analyzed.AnalyzedPlan) -> analyz
     )
 
 
+def classify(plan: analyzed.AnalyzedPlan) -> rehearsal_rule.Classified:
+    """Every row cleared a change, a membership removed; the clear adds nothing."""
+    changed = tuple(
+        f"take {one.title or one.content_id} ({one.content_id}) out of {plan.name}"
+        for one in plan.members
+        if one.action == analyzed.CLEAR
+    )
+    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)
+
+
+def scope_key(plan: analyzed.AnalyzedPlan) -> dict[str, str]:
+    """The scope a rehearsal is kept under: the playlist the clear takes rows out of."""
+    return {"playlist": f"{plan.playlist_id or plan.name}"}
+
+
+def plan_lines(plan: analyzed.AnalyzedPlan) -> list[str]:
+    """The plan as lines, one per value, so a rehearsal of other rows is named by row."""
+    return rehearsal.lines(
+        {"playlist": plan.playlist_id, "rows": {one.content_id: one.identity() for one in plan.members}}
+    )
+
+
+def _rehearse(ctx, cfg: config.Config, declared, plan, data, warnings, needed) -> Envelope:
+    """``--rehearse``: the clear written on a copy, read back and recorded; the library untouched."""
+    if not plan.clears():
+        nothing = f"{plan.name} holds no row rekordbox has analysed, so nothing was rehearsed"
+        return ctx.envelope(
+            data=data, outcome=Outcome.NO_OP, warnings=[*warnings, {"code": NOTHING, "message": nothing}]
+        )
+
+    def body(area: rehearsal.Area) -> tuple[str, list[str], dict[str, Any]]:
+        cleared = written(area.cfg, declared, plan)
+        analyzed.assert_read_back(plan, cleared)
+        rehearsal.assert_copy_sound(
+            area.database, origin=("intake.analyzed_cli",), after="the rehearsal's clear"
+        )
+        return plan.digest, plan_lines(plan), {
+            "removed": len(cleared.removed), "read back": len(cleared.read_back), "integrity": "ok",
+        }
+
+    facts_kept = rehearsal_scoped.rehearse(
+        cfg, ctx.run.run_id, VERB, key=scope_key(plan), body=body, needed=needed, history=True,
+    )
+    said = (
+        f"the clear was rehearsed on a copy of "
+        f"{rehearsal_scoped.copied_sentence(facts_kept['copied'])}: {facts_kept['removed']} "
+        f"row(s) taken out of {plan.name}, read back and checked, and the area removed; "
+        f"nothing in the library was written, so run crate inbox analyzed to apply it"
+    )
+    return ctx.envelope(
+        data={**data, "totals": {**data["totals"], "rehearsal": facts_kept}},
+        warnings=[*warnings, {"code": REHEARSED, "message": said}],
+    )
+
+
 def inbox_analyzed(ctx) -> Envelope:
     """Plan the clear, ask, then remove what rekordbox analysed and read it back."""
     cfg = load_config(("intake.analyzed_cli",))
@@ -110,15 +196,30 @@ def inbox_analyzed(ctx) -> Envelope:
     plan = planned(cfg, declared)
     data = payload(plan)
     warnings = warnings_of(plan)
-    if ctx.gate.require(spec, plan=data, context=facts(plan)) != "apply":
+    needed = rehearsal_verbs.requirement(VERB, classify(plan), cfg) if plan.clears() else None
+    if getattr(ctx.args, "rehearse", False):
+        return _rehearse(ctx, cfg, declared, plan, data, warnings, needed)
+    shown = facts(plan)
+    found = None
+    if needed is not None:
+        found = rehearsal_scoped.verdict(
+            VERB, scope_key(plan), digest=plan.digest, plan=plan_lines(plan), needed=needed
+        )
+        shown.update(rehearsal_scoped.facts(needed, found))
+    if ctx.gate.require(spec, plan=data, context=shown) != "apply":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
-    if not plan.clears():
+    if needed is None or found is None:
         nothing = f"{plan.name} holds no row rekordbox has analysed, so nothing was written"
         warnings.append({"code": NOTHING, "message": nothing})
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
+    # ANY ANSWER ONLY OVER AN EQUAL REHEARSAL: every row cleared is a change.
+    rehearsal_scoped.assert_may_apply(
+        VERB, spec.name, found, needed, actor=approving_actor(ctx, spec)
+    )
 
     cleared = written(cfg, declared, plan)
     analyzed.assert_read_back(plan, cleared)
+    rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
     data["totals"] = {
         **data["totals"],
         "removed": len(cleared.removed),

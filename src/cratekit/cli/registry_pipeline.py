@@ -292,7 +292,7 @@ PIPELINE_VERBS: tuple[Entry, ...] = (
             "add already-routed tracks to their new place after a genre or energy "
             "change, additive, the old membership stays and is named"
         ),
-        module="cratekit.write.routing_cli", builder="build_resort", handler_key="route.resort",
+        module="cratekit.cli.verbs.route_resort", builder="build_resort", handler_key="route.resort",
         feature_rows=(13,), source_scripts=("dj-resort-energy", "dj-resort-genre"),
         argv_builder="resort_argv", long_running=True, emits=frozenset({"job_state"}),
         output_schema="job_state/1", writes=frozenset({"db_tree"}), destructive=True,

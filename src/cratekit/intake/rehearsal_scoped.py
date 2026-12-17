@@ -1,0 +1,384 @@
+"""The visit's verbs rehearse themselves, on the shared area, kept by their scope (U1138).
+
+``analyze adopt``, ``inbox analyzed`` and ``route resort`` each rewrite, remove
+or move what the library holds in every item, so the rehearsal rule requires
+a rehearsal of every plan that writes. Each used to be rehearsed on a copy a
+session built by hand; each now takes ``--rehearse``, which opens the same
+scratch area ``sync pair`` and ``inbox rotate`` use
+(:func:`cratekit.intake.rehearsal.open_area`), runs the verb's own body on
+it, names what was copied and its size, REMOVES THE AREA ON SUCCESS AND ON
+FAILURE, and records the plan's digest under the verb's scope.
+
+A RECORD IS KEPT BY SCOPE, NOT BY DIGEST, so the live gate finds the newest
+rehearsal of the same scope (the adopt's rows, the Analyze playlist, the
+routed trees) and shows ``equal`` or the lines that differ, as the landing
+and ``sync pair`` do. A rehearsal of other rows, or of other write code,
+reads ``differs-in-writes``, and the apply is refused ``rehearsal-required``
+for every actor, naming the command that rehearses this plan.
+
+NOTHING LIVE IS WRITTEN: the live database's file set is hashed, and the live
+library state folder listed to the file, before and after, the area's own
+root left out.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from cratekit.core import analysis_store, config, session
+from cratekit.core.cause import CratekitError, refuse
+from cratekit.core.exit_codes import Remedy
+from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_verbs
+
+_ORIGIN = ("intake", "rehearsal_scoped")
+
+#: The verdicts, the rule's own words.
+VERDICT_EQUAL = rehearsal_verbs.VERDICT_EQUAL
+VERDICT_WRITES = rehearsal_verbs.VERDICT_WRITES
+VERDICT_NONE = rehearsal_verbs.VERDICT_NONE
+
+#: At most this many differing lines are shown; ``more_lines`` counts the rest.
+LINES_SHOWN = 20
+
+#: The refusal of a copy that does not hold what the live library holds for
+#: the plan, so a rehearsal never plans differently over a short copy.
+COPY_INCOMPLETE = "rehearsal-copy-incomplete"
+
+#: The field a differing digest with no differing line is named by.
+DIGEST_FIELD = "plan digest"
+
+
+# The verdict the live gate reads
+
+
+def verdict(
+    verb: rehearsal_verbs.Verb,
+    key: Mapping[str, str],
+    *,
+    digest: str,
+    plan: Sequence[str],
+    needed: rehearsal_rule.Requirement,
+) -> dict[str, Any]:
+    """This plan's verdict on the rehearsals kept of its scope.
+
+    ``equal`` when one was kept of this digest and today's write code, the
+    newest such; else, against the newest of the scope, ``differs-in-writes``
+    with every differing line named (a digest that differs with no line
+    differing is named by its digest); ``none`` when none of this scope was
+    kept. AN EQUAL ONE IS LOOKED FOR AMONG ALL, since two kept in one second
+    carry one time and the newest cannot be told from them.
+    """
+    every = rehearsal.kept(verb=verb.name, key=key)
+    newest = lambda found: str(found.get("at") or "")  # noqa: E731
+    equal = [
+        one for one in every
+        if one.get("digest") == digest and one.get("fingerprint") == needed.fingerprint
+    ]
+    found = max(equal or every, key=newest, default=None)
+    base: dict[str, Any] = {
+        "verdict": VERDICT_NONE, "rehearsal_run": None, "rehearsal_digest": None,
+        "plan_digest": digest, "at": None, "lines": [], "more_lines": 0,
+    }
+    if found is None:
+        return base
+    lines: list[str] = []
+    if found.get("digest") != digest:
+        lines = rehearsal.differing(found.get("plan") or [], plan) or [
+            f"- {DIGEST_FIELD} = {json.dumps(found.get('digest'))}",
+            f"+ {DIGEST_FIELD} = {json.dumps(digest)}",
+        ]
+    if found.get("fingerprint") != needed.fingerprint:
+        # A REHEARSAL OF OTHER WRITE CODE IS NO REHEARSAL OF THIS (U1092).
+        lines += [
+            f"- {rehearsal_verbs.WRITE_CODE_FIELD} = {json.dumps(found.get('fingerprint'))}",
+            f"+ {rehearsal_verbs.WRITE_CODE_FIELD} = {json.dumps(needed.fingerprint)}",
+        ]
+    return {
+        **base,
+        "verdict": VERDICT_WRITES if lines else VERDICT_EQUAL,
+        "rehearsal_run": found.get("run_id"), "rehearsal_digest": found.get("digest"),
+        "at": found.get("at"), "fingerprint": found.get("fingerprint"),
+        "lines": lines[:LINES_SHOWN], "more_lines": max(len(lines) - LINES_SHOWN, 0),
+    }
+
+
+def facts(needed: rehearsal_rule.Requirement, found: dict[str, Any]) -> dict[str, Any]:
+    """What a gate screen shows: the rule's lines, and the lines that differ when they do."""
+    shown = rehearsal_verbs.facts(needed, found)
+    if found["verdict"] == VERDICT_WRITES:
+        shown["rehearsal"] = (
+            f"run {found['rehearsal_run']} at {found['at']}: digest "
+            f"{found['rehearsal_digest']}, which differs from this plan, so it is no "
+            f"rehearsal of it"
+        )
+        more = found.get("more_lines") or 0
+        shown["rehearsal differs"] = [
+            *found["lines"], *([f"and {more} more line(s)"] if more else []),
+        ]
+    return shown
+
+
+def assert_may_apply(
+    verb: rehearsal_verbs.Verb, gate: str, found: dict[str, Any],
+    needed: rehearsal_rule.Requirement, *, actor: str,
+) -> None:
+    """Refuse, for every actor, an apply the rule requires a rehearsal for and none equals."""
+    if not needed.required or found["verdict"] == VERDICT_EQUAL:
+        return
+    kept = (
+        "no rehearsal of this scope was kept"
+        if found["verdict"] == VERDICT_NONE
+        else f"the rehearsal under run {found.get('rehearsal_run')} differs from this plan "
+        f"({'; '.join(found['lines'][:3])})"
+    )
+    raise refuse(
+        rehearsal_verbs.REHEARSAL_REQUIRED,
+        f"{needed.sentence()}; {kept}, so nothing was written; rehearse it with "
+        f"{verb.rehearse}, then plan and answer it again",
+        remedy=Remedy.ANSWER_DECISION,
+        origin=_ORIGIN,
+        detail={
+            "gate": gate, "actor": actor, "verb": verb.name, "rehearsal_verdict": found,
+            "rehearsal_requirement": needed.facts(), "rehearse": verb.rehearse,
+        },
+    )
+
+
+# What the area holds, and the live state around it
+
+
+def _bytes_under(path: Path) -> int:
+    if path.is_file():
+        return path.stat().st_size
+    total = 0
+    for root, _dirs, files in os.walk(path):
+        for name in files:
+            try:
+                total += (Path(root) / name).lstat().st_size
+            except OSError:
+                continue
+    return total
+
+
+def megabytes(count: int) -> str:
+    """A size as a person reads it on the screen."""
+    return f"{count / 1_000_000:.1f} MB"
+
+
+def copied(area: rehearsal.Area) -> dict[str, Any]:
+    """What the area holds, by part, and its size: the database file set, the
+    library state, and the analysis folders in the copy's ``share``."""
+    database = sum(
+        one.stat().st_size for one in area.database.parent.iterdir() if one.is_file()
+    )
+    share = area.database.parent / analysis_store.SHARE_DIRNAME
+    folders = (
+        sum(1 for root, _dirs, files in os.walk(share) if files) if share.is_dir() else 0
+    )
+    analysis = _bytes_under(share) if share.is_dir() else 0
+    state = _bytes_under(area.volume / "state")
+    return {
+        "database bytes": database,
+        "library state bytes": state,
+        "analysis folders": folders,
+        "analysis bytes": analysis,
+        "total bytes": database + state + analysis,
+    }
+
+
+def copied_sentence(sizes: Mapping[str, Any]) -> str:
+    """The copy named on the screen: each part and its size."""
+    return (
+        f"the database ({megabytes(sizes['database bytes'])}), the library state "
+        f"({megabytes(sizes['library state bytes'])}) and {sizes['analysis folders']} "
+        f"analysis folder(s) ({megabytes(sizes['analysis bytes'])}), "
+        f"{megabytes(sizes['total bytes'])} in all"
+    )
+
+
+def state_listing(cfg: config.Config) -> tuple[tuple[str, int, int], ...]:
+    """Every file under the live library state folder, its size and time, the
+    rehearsal areas' own root left out, so a rehearsal that wrote any is named."""
+    root = config.library_state_dir(cfg)
+    areas = rehearsal.volume_root(cfg)
+    if not root.is_dir():
+        return ()
+    found = []
+    for folder, dirs, files in os.walk(root):
+        here = Path(folder)
+        dirs[:] = sorted(one for one in dirs if here / one != areas)
+        for name in sorted(files):
+            path = here / name
+            try:
+                stat = path.lstat()
+            except OSError:
+                continue
+            found.append((path.relative_to(root).as_posix(), stat.st_size, stat.st_mtime_ns))
+    return tuple(found)
+
+
+def _assert_state_untouched(cfg: config.Config, before: tuple[tuple[str, int, int], ...]) -> None:
+    after = state_listing(cfg)
+    if after == before:
+        return
+    moved = sorted({one[0] for one in set(before) ^ set(after)})
+    raise refuse(
+        "internal-error",
+        f"a rehearsal changed the live library state ({', '.join(moved[:5])}), which "
+        f"rehearsal code must never touch; this is a defect, report it",
+        origin=_ORIGIN,
+        detail={"changed": moved},
+    )
+
+
+# The analysis folders an adopt reads
+
+
+def _copy_folder(source: Path, target: Path) -> None:
+    """Clone every file of one analysis folder, never a link."""
+    for one in sorted(source.iterdir()):
+        if one.is_file():
+            rehearsal.clone(one, target / one.name)
+
+
+def _listing(folder: Path) -> tuple[tuple[str, int], ...] | None:
+    if not folder.is_dir():
+        return None
+    return tuple(sorted((one.name, one.stat().st_size) for one in folder.iterdir() if one.is_file()))
+
+
+def carry_analysis(
+    cfg: config.Config, area: rehearsal.Area, stored: Iterable[str]
+) -> dict[str, int]:
+    """Copy each named row's analysis folder from the live ``share`` into the copy's.
+
+    ``stored`` are the rows' ``AnalysisDataPath`` values. A folder the live
+    library does not hold is not made, so the copy reads it missing as live
+    does; one whose stored path climbs out of the share is read unreadable by
+    both. EVERY FOLDER LIVE HOLDS MUST BE ON THE COPY, FILE FOR FILE, OR THE
+    REHEARSAL REFUSES rather than plan differently (U1138).
+    """
+    folders: dict[Path, Path] = {}
+    absent = 0
+    for one in stored:
+        if not str(one or "").strip():
+            continue
+        try:
+            live = analysis_store.analysis_file(cfg, str(one))
+            copy = analysis_store.analysis_file(area.cfg, str(one))
+        except ValueError:
+            continue
+        if live is None or copy is None:
+            continue
+        if not live.parent.is_dir():
+            absent += 1
+            continue
+        folders.setdefault(live.parent, copy.parent)
+    for live, copy in folders.items():
+        _copy_folder(live, copy)
+    short = sorted(
+        str(live) for live, copy in folders.items() if _listing(copy) != _listing(live)
+    )
+    if short:
+        raise refuse(
+            COPY_INCOMPLETE,
+            f"{len(short)} analysis folder(s) the live library holds are not on the "
+            f"rehearsal's copy file for file, so a plan on it would read rekordbox's "
+            f"analysis differently from the live plan and nothing was planned: "
+            f"{', '.join(short[:5])}",
+            remedy=Remedy.REPORT_DEFECT,
+            origin=_ORIGIN,
+            detail={"folders": short},
+        )
+    return {"analysis folders": len(folders), "analysis folders absent live": absent}
+
+
+# The rehearsal
+
+
+def rehearse(
+    cfg: config.Config,
+    run_id: str,
+    verb: rehearsal_verbs.Verb,
+    *,
+    key: Mapping[str, str],
+    body: Callable[[rehearsal.Area], tuple[str, list[str], dict[str, Any]]],
+    needed: rehearsal_rule.Requirement,
+    history: bool = False,
+) -> dict[str, Any]:
+    """Run ``body`` on a scratch area of this run's own, record it, remove the area.
+
+    ``body`` runs with the installation state redirected into the area and
+    answers the plan's digest, its lines and the facts it read back; the
+    record is kept under ``key``, the verb's scope. ``history`` carries the
+    session log into the area. THE AREA IS REMOVED ON SUCCESS AND ON FAILURE,
+    and a failure says so; NOTHING LIVE IS WRITTEN, witnessed before and after.
+    """
+    before = rehearsal.witness(cfg, ())
+    state_before = state_listing(cfg)
+    area = rehearsal.open_area(cfg, run_id, history=history)
+    try:
+        with rehearsal.redirected(area):
+            session.assert_backup_acknowledged(area.cfg)
+            digest, plan, done = body(area)
+        sizes = copied(area)
+    except CratekitError as exc:
+        _removed_after_failure(cfg, area, before, state_before)
+        inner = exc.cause
+        raise refuse(
+            inner.reason,
+            f"{inner.message}; the rehearsal area was removed and nothing in the "
+            f"library was written",
+            remedy=inner.remediation.remedy,
+            steps=inner.remediation.steps,
+            origin=_ORIGIN,
+            detail={**dict(inner.detail), "rehearsal_area_removed": True},
+            inner=inner,
+        ) from exc
+    except Exception as exc:
+        _removed_after_failure(cfg, area, before, state_before)
+        raise refuse(
+            "internal-error",
+            f"the rehearsal failed ({type(exc).__name__}: {exc}); the rehearsal area was "
+            f"removed and nothing in the library was written",
+            remedy=Remedy.REPORT_DEFECT,
+            origin=_ORIGIN,
+            detail={"rehearsal_area_removed": True},
+        ) from exc
+    rehearsal.remove(area)
+    rehearsal.assert_untouched(before)
+    _assert_state_untouched(cfg, state_before)
+    kept: dict[str, Any] = {
+        "run": area.run_id, **done, "copied": sizes, "area removed": True, **needed.facts(),
+    }
+    recorded = rehearsal.record(
+        run_id, verb=verb.name, key=key, digest=digest, plan=list(plan), facts=kept,
+        fingerprint=needed.fingerprint,
+    )
+    return {**kept, "verdict": "rehearsed", "plan_digest": digest, "record": str(recorded)}
+
+
+def _removed_after_failure(
+    cfg: config.Config, area: rehearsal.Area, before: rehearsal.Witness,
+    state_before: tuple[tuple[str, int, int], ...],
+) -> None:
+    """Remove the area a rehearsal failed in, then prove the live library unmoved."""
+    rehearsal.remove(area)
+    rehearsal.assert_untouched(before)
+    _assert_state_untouched(cfg, state_before)
+
+
+def area_removed(area: rehearsal.Area) -> bool:
+    """Whether both halves of ``area`` are gone, as a test and a record read it."""
+    return not any(path.exists() for path in area.paths)
+
+
+__all__ = [
+    "COPY_INCOMPLETE", "LINES_SHOWN", "VERDICT_EQUAL", "VERDICT_NONE", "VERDICT_WRITES",
+    "area_removed", "assert_may_apply", "carry_analysis", "copied", "copied_sentence",
+    "facts", "megabytes", "rehearse", "state_listing", "verdict",
+]

@@ -112,8 +112,8 @@ def _shown() -> dict:
     return refused["cause"]["detail"]["shown"]
 
 
-def _job(verb: list[str], gate: str) -> dict:
-    _run_id, job_id = approve_and_queue(verb, gate)
+def _job(verb: list[str], gate: str, *, rehearse: bool = False) -> dict:
+    _run_id, job_id = approve_and_queue(verb, gate, rehearse=rehearse)
     code, resumed = drive(_resume(job_id))
     assert code == int(ExitCode.OK), resumed
     collection.reset_cache()
@@ -563,7 +563,7 @@ def test_a_row_filed_in_a_genre_sub_leaves_it_with_the_band(machine, silence):
             (*_place(NEW_BUCKET, LOW), "other"),
         ],
     )
-    _job(["route", "resort"], "route.resort.apply")
+    _job(["route", "resort"], "route.resort.apply", rehearse=True)
     old = {_place(GENRE_SUB_BUCKET, sub) for sub in (HIGH, VOX, FAVORITES, GENRE_SUB)}
     assert _in_tree(machine, "mover") == old
     _tag_set_genre(NEW_GENRE, "mover")

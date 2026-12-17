@@ -74,7 +74,7 @@ def _migrate(cfg: config.Config) -> None:
 
 def _resort_job() -> tuple[str, str]:
     """The gate shown and approved, the job queued: both read opens, so both still run."""
-    return approve_and_queue(["route", "resort"], "route.resort.apply")
+    return approve_and_queue(["route", "resort"], "route.resort.apply", rehearse=True)
 
 
 def _run_resort(run_id: str, job_id: str) -> tuple[int, dict]:

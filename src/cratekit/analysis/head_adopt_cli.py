@@ -16,22 +16,34 @@ many rows were left and why, a partial apply's refusal included. An intake
 tree that cannot be read refuses before the gate with its own reason, over
 INBOX / Analyze, the default scope; ``--library`` reads no intake tree.
 
+ON THE REHEARSAL RULE, ALWAYS REHEARSED (U1138): every row written rewrites a
+title, a tag or a level that was there. ``--rehearse`` plans on a copy of the
+database in a scratch area of the run's own, with each scope row's analysis
+folder copied beside it, a folder the copy does not hold refusing rather than
+planning differently; it STOPS SHORT OF THE APPLY, since an apply on the copy
+would write the real files' tags; it records the copy's plan digest under the
+scope and removes the area. The gate shows ``equal`` or the lines that
+differ, and an apply is refused ``rehearsal-required`` for every actor unless
+an equal rehearsal of today's write code was kept.
+
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
 """
 
 from __future__ import annotations
 
+import shlex
 from dataclasses import replace
 from typing import Any
 
 from cratekit.analysis import head_adopt as ha
 from cratekit.analysis import head_vocal
 from cratekit.cli import output
-from cratekit.cli.output import Envelope, confirm_gate, load_config
+from cratekit.cli.output import Envelope, approving_actor, confirm_gate, digest_of, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome, refuse
 from cratekit.core.naming import NameTemplate
+from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_scoped, rehearsal_verbs
 from cratekit.intake import rekordbox_check as rc
 from cratekit.intake.check_cli import template_of
 from cratekit.tagging import plan_verbs
@@ -69,6 +81,16 @@ ROUTE_RESORT = "crate route resort"
 
 #: The refusal over the files that did not take, after the rest landed.
 UNWRITTEN = "analyze-adopt-unwritten"
+
+#: The plan read on a copy and recorded (U1138).
+REHEARSED = "adopt-rehearsed"
+
+#: The verb on the rehearsal rule, as its records and refusals name it. Its
+#: write code is the analysis package's too, where the adopt's engine lives.
+VERB = rehearsal_verbs.Verb(
+    name="analyze adopt", rehearse="crate analyze adopt --rehearse",
+    sources=(*rehearsal_verbs.WRITE_SOURCES, "analysis"),
+)
 
 #: What the majority refusal says cannot be done until a prefix rule exists.
 _BLOCKED = "no landed row's file can be read to carry rekordbox's key and tempo"
@@ -114,7 +136,123 @@ def build(parser, entry) -> None:
             "the same rows again on the run that applies"
         ),
     )
+    parser.add_argument(
+        "--rehearse", action="store_true",
+        help=(
+            "rehearse the adoption instead of asking to apply it: plan it on a copy of the "
+            "database with each row's analysis folder copied beside it, in a scratch area "
+            "of this run's own, record the plan's digest and remove the area; nothing is "
+            "written, since an apply on the copy would write the real files' tags"
+        ),
+    )
     parser.set_defaults(_handler=analyze_adopt)
+
+
+def classify(plan: ha.AdoptPlan) -> rehearsal_rule.Classified:
+    """Every row the plan writes a change: a title, a tag or a level that was there."""
+    changed = tuple(
+        f"write rekordbox's answer into {_title(item)} ({item.content_id})"
+        for item in plan.writes
+    )
+    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)
+
+
+def scope_key(plan: ha.AdoptPlan) -> dict[str, str]:
+    """The scope a rehearsal is kept under: the scope's kind and name."""
+    return {"scope": plan.scope.kind, "name": plan.scope.name}
+
+
+def identity_lines(identity: dict[str, Any]) -> list[str]:
+    """A plan's identity as lines, its items keyed by row, so a difference is named by row."""
+    rows = {str(item["content_id"]): item for item in identity["items"]}
+    return rehearsal.lines({**{k: v for k, v in identity.items() if k != "items"}, "rows": rows})
+
+
+def plan_lines(plan: ha.AdoptPlan) -> list[str]:
+    """The plan as lines, every value its digest covers."""
+    return identity_lines(plan.identity())
+
+
+def rehearse_command(args) -> str:
+    """The command that rehearses this run's plan: the same scope and rows left."""
+    words = ["crate", "analyze", "adopt"]
+    if getattr(args, "pass_name", None) is not None:
+        words += ["--pass", str(args.pass_name)]
+    if getattr(args, "session_id", None) is not None:
+        words += ["--session", str(args.session_id)]
+    if getattr(args, "library", False):
+        words.append("--library")
+    for one in getattr(args, "leave", None) or ():
+        words += ["--leave", str(one)]
+    return shlex.join([*words, "--rehearse"])
+
+
+def _verb(args) -> rehearsal_verbs.Verb:
+    return replace(VERB, rehearse=rehearse_command(args))
+
+
+def _rehearse(ctx, cfg: config.Config, plan: ha.AdoptPlan, data, *, declared, template, needed):
+    """``--rehearse``: the plan read on a copy beside the rows' analysis folders, recorded."""
+    if not plan.writes:
+        return ctx.envelope(
+            data=data, outcome=Outcome.NO_OP, warnings=[_nothing(plan), *_advisories(plan)]
+        )
+    args = ctx.args
+
+    def body(area: rehearsal.Area) -> tuple[str, list[str], dict[str, Any]]:
+        # THE COPY'S DATABASE AND ITS SHARE, the live library state and files
+        # READ ONLY: an adopt plans, and the plan writes nothing.
+        reading = replace(cfg, library=replace(cfg.library, db_path=area.database))
+        with plan_verbs.reading(reading, _BLOCKED) as db:
+            scope = ha.resolve_scope(
+                reading, db, declared=declared, registry=tree_registry.read(reading),
+                pass_name=getattr(args, "pass_name", None),
+                session_id=getattr(args, "session_id", None),
+                library=bool(getattr(args, "library", False)),
+            )
+            rows = dict(scope.read)
+            rows.update(rc.rows_by_id(db, [one for one in scope.content_ids if one not in rows]))
+            carried = rehearsal_scoped.carry_analysis(
+                cfg, area, (getattr(row, "AnalysisDataPath", "") for row in rows.values())
+            )
+            copy = ha.plan_adopt(
+                reading, db, scope, template=template, leave=list(getattr(args, "leave", None) or ())
+            )
+        # THE COPY'S SHARE SPELLED AS THE LIVE ONE, so a reason naming the analysis
+        # file it looked for digests as the live plan's does.
+        identity = rehearsal.mapped(
+            copy.identity(),
+            ((str(analysis_store.share_root(reading)), str(analysis_store.share_root(cfg))),),
+        )
+        digest = digest_of(identity)
+        lines = identity_lines(identity)
+        return digest, lines, {
+            **carried,
+            "rows": copy.rows,
+            "writes": len(copy.writes),
+            "live plan": "equal" if digest == plan.digest else "differs",
+            "differs from the live plan": rehearsal.differing(plan_lines(plan), lines)[
+                : rehearsal_scoped.LINES_SHOWN
+            ],
+        }
+
+    kept = rehearsal_scoped.rehearse(
+        cfg, ctx.run.run_id, _verb(args), key=scope_key(plan), body=body, needed=needed,
+    )
+    said = (
+        f"the adoption was rehearsed on a copy of "
+        f"{rehearsal_scoped.copied_sentence(kept['copied'])}: {kept['writes']} of "
+        f"{kept['rows']} row(s) planned to write, the plan "
+        + ("equal to the live one" if kept["live plan"] == "equal" else
+           "DIFFERENT FROM THE LIVE ONE, so the live gate will refuse it")
+        + "; it stops short of the apply, which would write the real files' tags, and the "
+        "area was removed; nothing in the library was written, so run "
+        + rehearse_command(args).removesuffix(" --rehearse") + " to apply it"
+    )
+    return ctx.envelope(
+        data={**data, "totals": {**data["totals"], "rehearsal": kept}},
+        warnings=[{"code": REHEARSED, "message": said}, *_advisories(plan)],
+    )
 
 
 def _payload(plan: ha.AdoptPlan) -> dict[str, Any]:
@@ -454,8 +592,25 @@ def analyze_adopt(ctx) -> Envelope:
 
     plan = read_plan(cfg, ctx.args, declared=declared, template=template)
     data = _payload(plan)
-    if ctx.gate.require(spec, plan=data, context=_facts(plan)) != "apply":
+    needed = rehearsal_verbs.requirement(VERB, classify(plan), cfg) if plan.writes else None
+    if getattr(ctx.args, "rehearse", False):
+        return _rehearse(
+            ctx, cfg, plan, data, declared=declared, template=template, needed=needed
+        )
+    shown = _facts(plan)
+    found = None
+    if needed is not None:
+        found = rehearsal_scoped.verdict(
+            VERB, scope_key(plan), digest=plan.digest, plan=plan_lines(plan), needed=needed
+        )
+        shown.update(rehearsal_scoped.facts(needed, found))
+    if ctx.gate.require(spec, plan=data, context=shown) != "apply":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=_advisories(plan))
+    if needed is not None and found is not None:
+        # ANY ANSWER ONLY OVER AN EQUAL REHEARSAL: every row written is a change.
+        rehearsal_scoped.assert_may_apply(
+            _verb(ctx.args), spec.name, found, needed, actor=approving_actor(ctx, spec)
+        )
     held: dict[str, ha.Written] = {}
 
     def apply() -> ha.Written:
@@ -472,6 +627,8 @@ def analyze_adopt(ctx) -> Envelope:
         said=lambda written: _written(plan, written),
     )
     written = held.get("written")
+    if written is not None and needed is not None and found is not None:
+        rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
     if written is not None and (written.vox_missing or written.vox_unread):
         answered = replace(answered, warnings=[*answered.warnings, *_not_carried(plan, written)])
     if written is None or not (written.files.failed or written.files.wrong):
@@ -491,7 +648,8 @@ def analyze_adopt(ctx) -> Envelope:
 
 
 __all__ = [
-    "CONFIRM_GATE", "HALF_READ", "HEADS_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
+    "CONFIRM_GATE", "HALF_READ", "REHEARSED", "VERB", "classify", "plan_lines",
+    "rehearse_command", "scope_key", "HEADS_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
     "ROUTE_RESORT", "VOCAL_UNREAD", "VOX_NOT_CARRIED", "VOX_NOT_GAINED", "VOX_TO_FILE", "VOX_UNDER_CUT",
     "RECORDS_UNREAD", "ROWS_LEFT", "ROWS_UNREAD", "SCOPE_EMPTY", "UNWRITTEN", "analyze_adopt",
     "apply_plan", "build", "read_plan", "scope_and_plan",

@@ -340,16 +340,6 @@ def build_unplaced(parser, entry) -> None:
     parser.set_defaults(_handler=route_unplaced)
 
 
-def build_resort(parser, entry) -> None:
-    parser.add_argument(
-        "--job",
-        default=None,
-        metavar="JOB_ID",
-        help="continue the resort already queued under this identifier",
-    )
-    parser.set_defaults(_handler=route_resort)
-
-
 def build_pending(parser, entry) -> None:
     parser.add_argument(
         "--session",
@@ -768,18 +758,29 @@ def _resort_facts(adds: list[dict[str, str]], facts: dict[str, Any]) -> dict[str
     }
 
 
-def route_resort(ctx) -> Envelope:
-    """Show every add, ask, then queue the resort. Long work is a job, never an inline sweep.
+@dataclass(frozen=True, slots=True)
+class ResortPlan:
+    """What a resort's gate shows: the routed trees, every add, the facts in front of
+    them, the warnings, and the database file the plan read."""
 
-    THE GATE FIRST (U219): read only, it shows every add the rebuild would make.
-    The answer is pinned to the database file read (U161), the adds are frozen in
-    the job, and the worker refuses if they moved. Only the routed trees (R-789).
-    An empty plan still asks, then queues nothing.
+    entries: Any
+    routed: tuple[str, ...]
+    adds: list[dict[str, str]]
+    facts: dict[str, Any]
+    warnings: list[dict[str, str]]
+    opened: str | None
+
+    @property
+    def payload(self) -> dict[str, Any]:
+        """What the job freezes beside the adds: the database file the answer is pinned to."""
+        return {RESORT_DATABASE_KEY: self.opened} if self.opened else {}
+
+
+def resort_plan(cfg: config.Config) -> ResortPlan:
+    """Every add a resort would make, read only, as its gate shows them (U219).
+
+    Public for the rehearsal (U1138), which writes the same adds on a copy.
     """
-    cfg = load_config(("routing_cli",))
-    if ctx.args.job:
-        with jobs.open_store() as store:
-            return _resume(ctx, store, ctx.args.job)
     declared = active_taxonomy.load(cfg)
     entries = tree_registry.read(cfg)
     routed = _routed_trees(entries, declared)
@@ -809,17 +810,45 @@ def route_resort(ctx) -> Envelope:
     facts["left_alone"] = [row["message"] for row in warnings]
     # And on every envelope after the gate, since each reads as the whole answer.
     warnings = [*warnings, *rebuild.unidentified_warnings(facts.get("unidentified") or ())]
-    payload: dict[str, Any] = {RESORT_DATABASE_KEY: opened} if opened else {}
+    return ResortPlan(
+        entries=entries, routed=tuple(routed), adds=adds, facts=facts, warnings=warnings,
+        opened=opened,
+    )
+
+
+def route_resort(ctx, *, rehearsal: Any = None) -> Envelope:
+    """Show every add, ask, then queue the resort. Long work is a job, never an inline sweep.
+
+    THE GATE FIRST (U219): read only, it shows every add the rebuild would make.
+    The answer is pinned to the database file read (U161), the adds are frozen in
+    the job, and the worker refuses if they moved. Only the routed trees (R-789).
+    An empty plan still asks, then queues nothing.
+
+    ``rehearsal`` is the rule's check (U1138), given by the verb's own module
+    above this layer: its ``facts(planned)`` join the gate's screen, and its
+    ``check(planned, gate)`` refuses an approved plan no equal rehearsal was
+    kept of, before anything is queued.
+    """
+    cfg = load_config(("routing_cli",))
+    if ctx.args.job:
+        with jobs.open_store() as store:
+            return _resume(ctx, store, ctx.args.job)
+    planned = resort_plan(cfg)
+    adds, facts, warnings, payload = planned.adds, planned.facts, planned.warnings, planned.payload
+    gate = _resort_gate(ctx)
+    shown = _resort_facts(adds, facts)
+    if rehearsal is not None and adds:
+        shown.update(rehearsal.facts(planned))
     option = ctx.gate.require(
-        _resort_gate(ctx),
+        gate,
         plan=_plan(adds, kind="resort"),
-        context=_resort_facts(adds, facts),
+        context=shown,
         pinned=_resort_pin(payload),
     )
     if option != "apply":
         return ctx.envelope(data=no_job("declined"), outcome=Outcome.NO_OP, warnings=warnings)
-    if not routed:
-        native = _native_trees(entries)
+    if not planned.routed:
+        native = _native_trees(planned.entries)
         return ctx.envelope(
             # A NATIVE TREE THE TAXONOMY DOES NOT DERIVE IS STILL NATIVE.
             data=no_job("no-derivable-tree" if native else "no-native-tree", native=len(native)),
@@ -828,10 +857,13 @@ def route_resort(ctx) -> Envelope:
         )
     if not adds:
         return ctx.envelope(
-            data=no_job("nothing-to-add", trees=len(routed)),
+            data=no_job("nothing-to-add", trees=len(planned.routed)),
             outcome=Outcome.NO_OP,
             warnings=warnings,
         )
+    if rehearsal is not None:
+        # ANY ANSWER ONLY OVER AN EQUAL REHEARSAL, before anything is queued (U1138).
+        rehearsal.check(planned, gate.name)
     with jobs.open_store() as store:
         job = jobs.enqueue(
             store,

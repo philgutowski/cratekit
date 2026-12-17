@@ -87,6 +87,9 @@ def _analysed(cfg: config.Config, *stems: str, path: str | None = ANALYSIS_PATH)
 
 
 def _clear_acts() -> tuple[int, dict, dict]:
+    """The rehearsal, then R34's two acts, the second applying (U1138)."""
+    rehearsed, envelope = drive([*VERB, "--rehearse"])
+    assert rehearsed == int(ExitCode.OK), envelope
     return _gated(VERB, gate=GATE, answer="apply")
 
 
@@ -441,8 +444,20 @@ def test_a_removal_that_did_not_take_is_refused_after_the_commit(
     _analysed(cfg, *TWO)
     # A writer that answers the ids and marks nothing, so the commit holds no change.
     marks_nothing = lambda db, playlist, ids: list(ids)
+    honest = analyzed.rb_writer.remove_memberships
     monkeypatch.setattr(analyzed.rb_writer, "remove_memberships", marks_nothing)
-    code, acted, _ = _clear_acts()
+    # THE REHEARSAL MEETS IT FIRST, on the copy (U1138), and the live playlist keeps both.
+    code, rehearsed = drive([*VERB, "--rehearse"])
+    assert code != int(ExitCode.OK), rehearsed
+    assert rehearsed["cause"]["reason"] == "session-committed-unverified", rehearsed
+    assert "the rehearsal area was removed" in rehearsed["cause"]["message"], rehearsed
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == list(TWO)
+    # And the live apply holds its answer to the read back, past an honest rehearsal.
+    monkeypatch.setattr(analyzed.rb_writer, "remove_memberships", honest)
+    code, envelope = drive([*VERB, "--rehearse"])
+    assert code == int(ExitCode.OK), envelope
+    monkeypatch.setattr(analyzed.rb_writer, "remove_memberships", marks_nothing)
+    code, acted, _ = _gated(VERB, gate=GATE, answer="apply")
     assert code != int(ExitCode.OK), acted
     assert acted["cause"]["reason"] == "session-committed-unverified", acted
     assert _titles(cfg, _analyze_id(cfg, root_id)) == list(TWO)

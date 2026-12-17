@@ -240,6 +240,10 @@ def _drive(argv: list[str]) -> tuple[int, dict]:
         and "--run" not in argv
     ):
         run_id = document["run_id"]
+        # REHEARSED FIRST, as a sitting does, since every resort that writes is (U1138).
+        if "--job" not in argv:
+            rehearsed, envelope = _drive_once([*argv, "--rehearse"])
+            assert rehearsed == int(ExitCode.OK), envelope
         decided, envelope = _drive_once(
             ["run", "decide", run_id, RESORT_GATE, "apply", "--actor", "a-person"]
         )

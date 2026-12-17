@@ -32,13 +32,17 @@ def drive(argv: list[str]) -> tuple[int, dict]:
     return code, document
 
 
-def approve_and_queue(verb: list[str], gate: str) -> tuple[str, str]:
+def approve_and_queue(verb: list[str], gate: str, *, rehearse: bool = False) -> tuple[str, str]:
     """R34's two acts, then the queueing drive. Returns (gate run, job id).
 
     The gate refuses with nothing recorded, a second invocation records the
     decision with an actor, and only the third, naming that run, queues; never
-    ``-d`` inline, which the contract forbids.
+    ``-d`` inline, which the contract forbids. ``rehearse`` runs the verb's
+    ``--rehearse`` first, for a verb the rehearsal rule always holds (U1138).
     """
+    if rehearse:
+        rehearsed, envelope = drive([*verb, "--rehearse"])
+        assert rehearsed == int(ExitCode.OK), envelope
     code, refused = drive(verb)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
