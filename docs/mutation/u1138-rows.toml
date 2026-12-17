@@ -1,0 +1,226 @@
+name = "u1138"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_verdict_fingerprint"
+description = "verdict: a rehearsal of other write code reads equal, so an upgrade between the rehearsal and the apply is not rehearsed again"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_adopt.py", "tests/test_resort_scope.py", "tests/test_rehearsal_scoped.py"]
+old = '''    if found.get("fingerprint") != needed.fingerprint:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M02_verdict_digest"
+description = "verdict: a rehearsal of another plan of the same scope reads equal, so a rehearsal of other rows approves this one"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_adopt.py", "tests/test_resort_scope.py", "tests/test_rehearsal_scoped.py"]
+old = '''    if found.get("digest") != digest:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M03_equal_needs_todays_code"
+description = "verdict: an equal digest of other write code is taken as the equal rehearsal"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_adopt.py", "tests/test_resort_scope.py", "tests/test_rehearsal_scoped.py"]
+old = '''        if one.get("digest") == digest and one.get("fingerprint") == needed.fingerprint'''
+new = '''        if one.get("digest") == digest'''
+
+[[rows]]
+id = "M04_may_apply_gate"
+description = "assert_may_apply: never refuses, so an apply with no equal rehearsal writes live"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_adopt.py", "tests/test_resort_scope.py", "tests/test_rehearsal_scoped.py"]
+old = '''    if not needed.required or found["verdict"] == VERDICT_EQUAL:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "M05_copy_short_refused"
+description = "carry_analysis: a copy short of an analysis folder is planned rather than refused"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt.py", "tests/test_rehearsal_scoped.py"]
+old = '''    if short:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M06_folders_copied"
+description = "carry_analysis: no analysis folder is copied beside the database copy"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt.py", "tests/test_adopt_vocal_reading.py", "tests/test_rehearsal_scoped.py"]
+old = '''        _copy_folder(live, copy)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M07_area_removed"
+description = "_removed: the area is left on disk after a rehearsal, on success and on failure"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_adopt.py", "tests/test_resort_scope.py", "tests/test_rehearsal_scoped.py"]
+old = '''    rehearsal.remove(area)
+    if area_removed(area):'''
+new = '''    if area_removed(area):'''
+
+[[rows]]
+id = "M08_area_removal_read"
+description = "_removed: the area is said removed without reading it, so one left on disk is called gone"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_adopt.py", "tests/test_resort_scope.py", "tests/test_rehearsal_scoped.py"]
+old = '''    if area_removed(area):
+        return {"area removed": True}'''
+new = '''    if True:
+        return {"area removed": True}'''
+
+[[rows]]
+id = "M09_state_witness"
+description = "rehearse: a rehearsal that wrote the live library state is not refused"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_adopt.py", "tests/test_resort_scope.py", "tests/test_rehearsal_scoped.py"]
+old = '''    after = state_listing(cfg)
+    if after == before:
+        return'''
+new = '''    after = state_listing(cfg)
+    return'''
+
+[[rows]]
+id = "M10_analyzed_classify"
+description = "inbox analyzed: a clear counted as adds only, so a proven verb's apply needs no rehearsal"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py"]
+old = '''    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)'''
+new = '''    return rehearsal_rule.Classified(adds=len(changed), changes=0, changed=())'''
+
+[[rows]]
+id = "M11_analyzed_gate"
+description = "inbox analyzed: the live apply never asks the rehearsal rule"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py"]
+old = '''    rehearsal_scoped.assert_may_apply(
+        VERB, spec.name, found, needed, actor=approving_actor(ctx, spec)
+    )'''
+new = '''    del approving_actor'''
+
+[[rows]]
+id = "M12_analyzed_rehearsal_read_back"
+description = "inbox analyzed --rehearse: the clear on the copy is not read back"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py"]
+old = '''        cleared = written(area.cfg, declared, plan)
+        analyzed.assert_read_back(plan, cleared)'''
+new = '''        cleared = written(area.cfg, declared, plan)'''
+
+[[rows]]
+id = "M13_adopt_classify"
+description = "analyze adopt: a write counted as adds only, so a proven verb's apply needs no rehearsal"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt.py"]
+old = '''    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)'''
+new = '''    return rehearsal_rule.Classified(adds=len(changed), changes=0, changed=())'''
+
+[[rows]]
+id = "M14_adopt_gate"
+description = "analyze adopt: the live apply never asks the rehearsal rule"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt.py"]
+old = '''        rehearsal_scoped.assert_may_apply(
+            _verb(ctx.args), spec.name, found, needed, actor=approving_actor(ctx, spec)
+        )'''
+new = '''        del approving_actor'''
+
+[[rows]]
+id = "M15_adopt_share_mapped"
+description = "analyze adopt --rehearse: the copy's share is not spelled as the live one, so a reason naming a file digests apart"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt.py"]
+old = '''            ((str(analysis_store.share_root(reading)), str(analysis_store.share_root(cfg))),),'''
+new = '''            (),'''
+
+[[rows]]
+id = "M16_adopt_rows_carried"
+description = "analyze adopt --rehearse: no scope row's analysis folder is named to carry"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt.py", "tests/test_adopt_vocal_reading.py"]
+old = '''                cfg, area, (getattr(row, "AnalysisDataPath", "") for row in rows.values())'''
+new = '''                cfg, area, ()'''
+
+[[rows]]
+id = "M17_resort_classify"
+description = "route resort: adds counted as adds only, so a proven verb's apply needs no rehearsal"
+file = "src/cratekit/cli/verbs/route_resort.py"
+surface = "user"
+tests = ["tests/test_resort_scope.py"]
+old = '''    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)'''
+new = '''    return rehearsal_rule.Classified(adds=len(changed), changes=0, changed=())'''
+
+[[rows]]
+id = "M18_resort_gate"
+description = "route resort: the approved plan is queued without asking the rehearsal rule"
+file = "src/cratekit/cli/verbs/route_resort.py"
+surface = "user"
+tests = ["tests/test_resort_scope.py"]
+old = '''    rehearsal_scoped.assert_may_apply(
+        VERB, gate.name, judged[1], judged[0], actor=approving_actor(ctx, gate)
+    )'''
+new = '''    del approving_actor'''
+
+[[rows]]
+id = "M19_resort_live_music"
+description = "route resort --rehearse: the copy derives from the area's own music folder, which holds no file"
+file = "src/cratekit/cli/verbs/route_resort.py"
+surface = "user"
+tests = ["tests/test_resort_scope.py"]
+old = '''        area.cfg, library=dataclasses.replace(area.cfg.library, music_dir=live.library.music_dir)'''
+new = '''        area.cfg, library=area.cfg.library'''
+
+[[rows]]
+id = "M20_history_carried"
+description = "open_area: the session log is never carried, whatever history asks"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "maintainer"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_resort_scope.py", "tests/test_rehearsal_scoped.py"]
+old = '''        carried = history and entry.key == HISTORY'''
+new = '''        carried = False'''
+
+[[rows]]
+id = "M21_sample_open_area_refuses_existing"
+description = "sample of an existing guard, open_area: an area that exists is reused"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "maintainer"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_resort_scope.py", "tests/test_inbox_rotate.py", "tests/test_rehearsal_scoped.py"]
+old = '''        if path.exists():
+            raise refuse(
+                "output-exists",'''
+new = '''        if False:
+            raise refuse(
+                "output-exists",'''
+
+[[rows]]
+id = "M22_backup_facts_left_out"
+description = "state_listing: the backup facts another process writes are witnessed, so a backup at rekordbox quit fails a good rehearsal as a defect"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_inbox_analyzed.py"]
+old = '''STATE_NOT_WITNESSED = ("backup_facts",)'''
+new = '''STATE_NOT_WITNESSED = ()'''
+
+[[rows]]
+id = "M23_writer_temp_left_out"
+description = "state_listing: the backup facts writer's temporary file is witnessed"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py"]
+old = '''            if here in beside and name.endswith(".tmp"):'''
+new = '''            if False:'''
