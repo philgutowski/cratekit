@@ -397,3 +397,78 @@ def test_a_twin_a_job_names_is_made_in_its_home(world, cfg):
     (twin,) = done.twins
     assert _parent(world, twin.playlist_id) == toolbox and world.held(twin.playlist_id) == ROWS
     assert world.folder() == [], "a year folder was made for a twin that has a home"
+
+
+# Round two's finding, and the class one file over
+
+
+def _owned_job(world, cfg, monkeypatch, playlist_id: str, folder: str):
+    from tests.test_owned_whole_twins import _job
+
+    world.playlist(playlist_id, f"Owned {playlist_id}", [remote(one) for one in ROWS], folder=folder)
+    return _job(cfg, playlist_id, {remote(one): "owned" for one in ROWS}, monkeypatch)
+
+
+def _by_jobs(*job_ids: str):
+    from tests.test_owned_whole_twins import _by_twin_job
+
+    return _by_twin_job(*job_ids)
+
+
+def test_a_job_names_a_twin_made_in_its_home_through_the_verb(world, cfg, monkeypatch):
+    toolbox = world.make("TOOLBOX", folder=True)
+    world.account.folder_names[TOOL] = "TOOLBOX"
+    job = _owned_job(world, cfg, monkeypatch, "acc-own", TOOL)
+    done = exited(_by_jobs(job.job_id))
+    assert done["data"]["totals"]["made"] == 1
+    twin = pairs.PairStore(cfg).get("acc-own").rekordbox_id
+    assert _parent(world, twin) == toolbox and world.held(twin) == ROWS
+    assert world.folder() == []
+
+
+def test_a_home_holding_a_jobs_twin_name_makes_it_in_the_year_folder_and_says_why(
+    world, cfg, monkeypatch
+):
+    toolbox = world.make("TOOLBOX", folder=True)
+    world.make("Owned acc-own", parent=toolbox)
+    world.account.folder_names[TOOL] = "TOOLBOX"
+    job = _owned_job(world, cfg, monkeypatch, "acc-own", TOOL)
+    asked = exited(drive(["sync", "twins", "--job", job.job_id]), ExitCode.DECISION_REQUIRED)
+    assert "'TOOLBOX' already holds a playlist named 'Owned acc-own'" in (
+        asked["cause"]["detail"]["shown"]["twins"]
+    )
+    done = exited(_by_jobs(job.job_id))
+    assert done["data"]["totals"]["made"] == 1
+    twin = pairs.PairStore(cfg).get("acc-own").rekordbox_id
+    assert _parent(world, twin) == world.folder()[0] and world.held(twin) == ROWS
+
+
+def test_two_jobs_one_homed_and_one_not_each_land_in_their_own_folder(world, cfg, monkeypatch):
+    toolbox = world.make("TOOLBOX", folder=True)
+    world.account.folder_names[TOOL] = "TOOLBOX"
+    homed = _owned_job(world, cfg, monkeypatch, "acc-home", TOOL)
+    rooted = _owned_job(world, cfg, monkeypatch, "acc-root", "")
+    exited(_by_jobs(homed.job_id, rooted.job_id))
+    held = pairs.PairStore(cfg).all()
+    assert _parent(world, held["acc-home"].rekordbox_id) == toolbox
+    assert _parent(world, held["acc-root"].rekordbox_id) == world.folder()[0]
+
+
+def test_a_made_twin_that_reads_back_in_another_folder_is_refused(world, cfg, monkeypatch):
+    toolbox = world.make("TOOLBOX", folder=True)
+    world.account.folder_names[TOOL] = "TOOLBOX"
+    world.playlist(PEAK, NAME, [remote(one) for one in ROWS], folder=TOOL)
+    from cratekit.label import catalogue
+
+    with world.opened() as handle:
+        plan = twins.plan_backfill(
+            cfg, handle, remote=None, found=catalogue.resolve(cfg), own={PEAK: NAME},
+            excluded=(), paired=(), named=[("2026", PEAK, NAME)],
+            places=twins.Places(by_account={PEAK: "TOOLBOX"}), shut=twins.Shut(),
+        )
+    done = twins_cli.written(cfg, plan)
+    (made,) = done.twins
+    assert made.parent_id == toolbox
+    with pytest.raises(CratekitError) as refused:
+        twins.assert_read_back(plan, replace(done, twins=(replace(made, parent_id="elsewhere"),)))
+    assert refused.value.cause.reason == "session-committed-unverified"

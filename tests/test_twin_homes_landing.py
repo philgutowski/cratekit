@@ -139,3 +139,19 @@ def test_a_second_toolbox_made_after_the_gate_refuses_and_writes_nothing(
     assert staged.exists(), "the file moved under a plan that was stale"
     assert _held(cfg, toolbox) == {}
     assert pairs.PairStore(cfg).all() == {}
+
+
+def test_a_home_already_holding_the_twins_name_lands_it_in_the_year_folder_and_says_why(
+        native_library, silence, monkeypatch):
+    cfg, _root_id = native_library
+    toolbox = _make(cfg, "TOOLBOX", folder=True)
+    _make(cfg, "Peak Energy House", parent=toolbox)
+    _account(monkeypatch, **{PEAK: "TOOLBOX", DEEP: "2026"})
+    _acted, refused = _land_two(cfg, silence)
+    assert _twins(cfg) == {"Peak Energy House": ["One", "Two"], "Deep Cuts": ["Three"]}
+    assert _held(cfg, toolbox) == {"Peak Energy House": []}
+    assert _shown(refused) == (
+        f"{FOLDER} / Peak Energy House ('TOOLBOX' already holds a playlist named "
+        f"'Peak Energy House'); {FOLDER} / Deep Cuts"
+    )
+    assert pairs.PairStore(cfg).get(PEAK) is not None

@@ -36,7 +36,7 @@ Layer: modules.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -320,6 +320,27 @@ def twice_said(titles: Sequence[str]) -> str:
     )
 
 
+def settle(
+    name: str, home: Folder | None, home_why: str, year: Callable[[], Folder],
+    taken: dict[str, set[str]],
+) -> tuple[Folder, str, str]:
+    """Where one twin goes: ``(folder, why it is left, why its home is not it)`` (U1133).
+
+    Its home when it has one that can take its name, else its year folder,
+    so a home already holding the name never costs the twin it would have
+    had before U1133; :func:`place` then decides in the year folder.
+    """
+    if home is not None:
+        names = taken.setdefault(home.key, set())
+        if name and name not in home.held and name not in names:
+            names.add(name)
+            return home, "", ""
+        if name:
+            home_why = f"{home.name!r} already holds a playlist named {name!r}"
+    folder = year()
+    return folder, place(name, folder, taken.setdefault(folder.key, set())), home_why
+
+
 def _refind(db: Any, folder: Folder) -> Folder:
     """The folder as the database holds it now, by the rule that found it."""
     if not folder.account_folder:
@@ -393,6 +414,9 @@ class Twin:
     #: The refusal that left it (U213). The digest carries this, not ``why``,
     #: whose provider words may differ between the asking and writing runs.
     refused: str = ""
+    #: U1133. Why the account folder that lists it is not its home, when the
+    #: screen should say; the twin is in its year folder.
+    home_why: str = ""
 
     def identity(self) -> dict[str, Any]:
         return {
@@ -407,6 +431,7 @@ class Twin:
             "misses": [one.identity() for one in self.misses],
             "whole": self.whole,
             "why": self.refused or self.why,
+            **({"home_why": self.home_why} if self.home_why else {}),
         }
 
 
@@ -773,13 +798,19 @@ def plan_backfill(
     twins: list[Twin] = []
     for year, account_id, account_name in wanted:
         title = where.by_account.get(account_id, "")
-        if (title, year) not in homes and account_id not in where.twice:
-            homes[(title, year)] = home_of(db, title, shut=shut or Shut(), year=year)[0]
-        folder = None if account_id in where.twice else homes[(title, year)]
-        if folder is None:
-            folder = folders.get(year)
-            if folder is None:
-                folder = folders[year] = find_folder(db, year)
+        if (title, year) not in homes:
+            homes[(title, year)] = home_of(db, title, shut=shut or Shut(), year=year)
+        home, home_why = homes[(title, year)]
+        if account_id in where.twice:
+            home, home_why = None, twice_said(where.twice[account_id])
+        elif where.unread and places is not None:
+            home_why = f"the account's folders could not be read ({where.unread})"
+
+        def the_year(year: str = year) -> Folder:
+            if year not in folders:
+                folders[year] = find_folder(db, year)
+            return folders[year]
+
         name = twin_name(account_name)
         # ONE PLAYLIST'S LISTING NEVER STOPS THE OTHERS (U213): a per playlist
         # refusal leaves that twin, named.
@@ -793,14 +824,14 @@ def plan_backfill(
                     account_id=account_id,
                     account_name=account_name,
                     name=name,
-                    folder=folder,
+                    folder=home or the_year(),
                     action=LEFT,
                     why=f"the account playlist could not be read: {exc.cause.message}",
                     refused=exc.cause.reason,
                 )
             )
             continue
-        why = place(name, folder, taken.setdefault(folder.key, set()))
+        folder, why, home_why = settle(name, home, home_why, the_year, taken)
         tracks = {
             ref: listing.tracks[ref] if ref in listing.tracks else listing.unread[ref].said()
             for ref in listing.order
@@ -824,6 +855,7 @@ def plan_backfill(
                 misses=misses,
                 whole=listing.short is None,
                 why=why,
+                home_why=home_why,
             )
         )
     return Backfill(twins=tuple(twins), paired=len(listed) - len(wanted))
@@ -895,6 +927,7 @@ def facts(planned: Backfill) -> dict[str, Any]:
             "; ".join(
                 f"{one.folder.name} / {one.name}: {len(one.rows)} track(s)"
                 + (f", {len(one.misses)} missing" if one.misses else "")
+                + (f" ({one.home_why})" if one.home_why else "")
                 for one in made
             )
             or "none"
@@ -1302,6 +1335,7 @@ def write(
                 folder=one.folder.name,
                 playlist_id=playlist_id,
                 read_back=playlist_pair.members(db, playlist_id),
+                parent_id=_parent_of(db, playlist_id),
             )
             for one, playlist_id in created
         ),
@@ -1330,12 +1364,22 @@ def _parent_of(db: Any, playlist_id: str) -> str:
 def assert_read_back(planned: Backfill, written: Written) -> None:
     """Refuse an answer the database does not hold: each twin's rows, in the account's order."""
     by_account = {one.account_id: one for one in planned.made}
+    # U1133. EACH IN THE FOLDER PLANNED: a folder that was there by its row, a
+    # year folder made by being none of the folders that were.
+    there = {one.folder.folder_id for one in planned.made if one.folder.folder_id}
     wrong: list[str] = []
     for made in written.twins:
-        wanted = list(by_account[made.account_id].rows)
+        one = by_account[made.account_id]
+        wanted = list(one.rows)
         read = list(dict.fromkeys(row.content_id for row in made.read_back))
         if read != wanted:
             wrong.append(f"{made.folder} / {made.name}: {len(read)} read, {len(wanted)} planned")
+        if (
+            made.parent_id != one.folder.folder_id
+            if one.folder.folder_id
+            else not made.parent_id or made.parent_id in there
+        ):
+            wrong.append(f"{made.folder} / {made.name}: read in row {made.parent_id or 'none'}")
     # U1133. A MOVED TWIN READS BACK IN ITS HOME, its rows and order as they were.
     moves = {one.playlist_id: one for one in planned.moved}
     for made in written.moved:
@@ -1463,6 +1507,12 @@ def plan_landing(
     where = places or Places()
     stop = shut or Shut()
     year_folder: list[Folder] = []
+
+    def the_year() -> Folder:
+        if not year_folder:
+            year_folder.append(find_folder(db, year))
+        return year_folder[0]
+
     homes: dict[str, tuple[Folder | None, str]] = {}
     taken: dict[str, set[str]] = {}
     planned: list[LandingTwin] = []
@@ -1471,14 +1521,10 @@ def plan_landing(
         title = where.by_account.get(account_id, "")
         if title not in homes:
             homes[title] = home_of(db, title, shut=stop, year=year)
-        folder, home_why = homes[title]
+        home, home_why = homes[title]
         if account_id in where.twice:
-            folder, home_why = None, twice_said(where.twice[account_id])
-        if folder is None:
-            if not year_folder:
-                year_folder.append(find_folder(db, year))
-            folder = year_folder[0]
-        why = place(name, folder, taken.setdefault(folder.key, set()))
+            home, home_why = None, twice_said(where.twice[account_id])
+        folder, why, home_why = settle(name, home, home_why, the_year, taken)
         planned.append(
             LandingTwin(
                 account_id=account_id,

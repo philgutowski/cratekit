@@ -2303,7 +2303,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist already in a year folder on the account. `sync twins --job`
   (repeatable) makes the twin of the playlist one intake job took, by hand or
   in a pass, when every track it asked for was already owned, filed or not,
-  into the year filing reads (its mark's in local time, else this year); a job one track
+  into its home (below), else the year filing reads (its mark's in local time, else this year); a job one track
   short is refused, and a playlist already paired is counted, never planned.
 - **A twin lands in the rekordbox folder its Tidal folder names (U1133).** A
   Tidal playlist directly in a Tidal root folder named as one rekordbox top
@@ -2311,11 +2311,11 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   count), has its twin there: `custom playlist twins` reads
   `TOOLBOX / Peak Energy House`. A Cratekit tree, a twins' folder, another
   app's folder, a keep folder, a name rekordbox's root holds twice and a root
-  playlist are never a twin's home: the twin goes to `Custom Playlists <year>`
-  and the screen says why. A landing reads Tidal's folders once; when it
+  playlist are never a twin's home, nor a home already holding the twin's
+  name: the twin goes to `Custom Playlists <year>` and the screen says why. A landing reads Tidal's folders once; when it
   cannot (no session, offline), every twin goes to its year folder and the
   landing says so; `sync twins --job` makes the twin in its home too, or in
-  its year folder when Tidal cannot be read. `sync twins` (not with
+  its year folder, saying why, when Tidal cannot be read. `sync twins` (not with
   `--job`) moves each twin already in `Custom Playlists <year>` whose Tidal
   folder now has a home: its gate shows `moves`, and the move keeps the
   twin's row, its pair, its tracks and their order. A home that holds the
