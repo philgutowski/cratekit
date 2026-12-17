@@ -33,7 +33,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from cratekit.cli import output, registry, sync_night
+from cratekit.cli import night_retry, output, registry, sync_night
 from cratekit.cli.output import Envelope
 from cratekit.core import binaries, config, staging_lock
 from cratekit.core.cause import Outcome, refuse
@@ -50,6 +50,12 @@ PLIST_NAME = f"{LABEL}.plist"
 
 #: The words the agent runs after the absolute ``crate``. Exactly these.
 NIGHT_ARGV: tuple[str, ...] = ("sync", "night")
+
+#: The retry agent a firing refused for no internet writes (U1140): its label,
+#: its plist's file name, and the words it runs after the absolute ``crate``.
+RETRY_LABEL = f"{LABEL}-retry"
+RETRY_PLIST_NAME = f"{RETRY_LABEL}.plist"
+RETRY_ARGV: tuple[str, ...] = (*NIGHT_ARGV, "--retry")
 
 #: The one platform with launchd.
 MACOS = "darwin"
@@ -146,6 +152,10 @@ def launch_agents_dir() -> Path:
 
 def plist_path() -> Path:
     return launch_agents_dir() / PLIST_NAME
+
+
+def retry_plist_path() -> Path:
+    return launch_agents_dir() / RETRY_PLIST_NAME
 
 
 def log_path() -> Path:
@@ -310,6 +320,25 @@ def agent(crate: Path, at: tuple[int, int], log: Path, env: Mapping[str, str]) -
         "StartCalendarInterval": {"Hour": hour, "Minute": minute},
         "StandardOutPath": str(log),
         "StandardErrorPath": str(log),
+        "EnvironmentVariables": dict(env),
+        "RunAtLoad": False,
+    }
+
+
+def retry_agent(
+    crate: str, at: Sequence[datetime], log: str, env: Mapping[str, str]
+) -> dict[str, Any]:
+    """The retry agent's plist (U1140): the night's own keys, ``--retry``, and one
+    calendar slot per retry, each a month, day, hour and minute, never at load."""
+    return {
+        "Label": RETRY_LABEL,
+        "ProgramArguments": [crate, *RETRY_ARGV],
+        "StartCalendarInterval": [
+            {"Month": slot.month, "Day": slot.day, "Hour": slot.hour, "Minute": slot.minute}
+            for slot in at
+        ],
+        "StandardOutPath": log,
+        "StandardErrorPath": log,
         "EnvironmentVariables": dict(env),
         "RunAtLoad": False,
     }
@@ -562,16 +591,16 @@ def _row(key: str, title: str, detail: str, status: str = "info") -> dict[str, A
     return {"key": key, "title": title, "status": status, "detail": detail, "remedy": None}
 
 
-def _boot_out(what: str) -> bool:
-    """Boot the agent out if launchd may hold it. True when one was booted out.
+def _boot_out(what: str, label: str = LABEL) -> bool:
+    """Boot the agent ``label`` out if launchd may hold it. True when one was booted out.
 
     Only launchd's not loaded answer afterwards lets a caller go on.
     """
-    state, _answer = loaded()
+    state, _answer = loaded(label)
     if state == NOT_LOADED:
         return False
-    out = launchctl("bootout", _service())
-    after, check = settled()
+    out = launchctl("bootout", _service(label))
+    after, check = settled(label)
     if after != NOT_LOADED:
         if not out.ok:
             said: Answer | None = out
@@ -653,6 +682,80 @@ def _install(crate: Path, at: tuple[int, int]) -> tuple[Path, Path, dict[str, st
     return target, log, env, replaced
 
 
+def _retry_refused(message: str, **detail: Any) -> Exception:
+    return refuse(
+        "schedule-agent-unwritten",
+        message,
+        steps=("nothing to do; the next scheduled run goes ahead as usual",),
+        origin=_ORIGIN,
+        detail=detail,
+    )
+
+
+def install_retry(at: Sequence[datetime], *, run_id: str) -> Path:
+    """Write and load the retry agent at slots ``at`` for a night refused offline (U1140).
+
+    Only on macOS, never as root, and only beside the night's own agent as
+    install writes it, whose crate, log and environment it carries, so a retry
+    reads the installation the night does. Under the staging lock, as install's
+    bootout is, so no retry in progress is ended by its replacement. Refuses
+    with nothing left loaded when it cannot.
+    """
+    if platform() != MACOS:
+        raise _retry_refused(f"launchd is macOS's and this is {platform()}")
+    if uid() == 0:
+        raise _retry_refused("a retry is never written for root")
+    try:
+        found = read_agent()
+    except ValueError as exc:
+        raise _retry_refused(f"the night's agent cannot be read ({exc})") from None
+    if found is None:
+        raise _retry_refused("the night's agent is not installed, so nothing schedules the night")
+    if not found.runs_the_night or found.crate is None or found.log is None:
+        raise _retry_refused("the night's agent is not the one crate schedule install writes")
+    target = retry_plist_path()
+    payload = plistlib.dumps(
+        retry_agent(found.crate, at, found.log, found.environment), sort_keys=True
+    )
+    with staging_lock.held("crate sync night", run_id=run_id):
+        _boot_out("the earlier retry could not be booted out", RETRY_LABEL)
+        try:
+            config.mkdir_mounted(target.parent)
+            config.atomic_write_bytes(payload, target, mode=PLIST_MODE)
+        except OSError as exc:
+            raise _retry_refused(
+                f"the retry agent could not be written to {target} ({exc})", plist=str(target)
+            ) from None
+        answer = launchctl("bootstrap", _domain(), str(target))
+        state, check = loaded(RETRY_LABEL) if answer.ok else (UNKNOWN, answer)
+        if state != LOADED:
+            launchctl("bootout", _service(RETRY_LABEL))
+            after, _after_answer = settled(RETRY_LABEL)
+            if after == NOT_LOADED:
+                _remove_plist(target)
+            raise _launchctl_failed(
+                "the retry agent could not be loaded", answer if not answer.ok else check,
+                plist=str(target), state=after,
+            )
+    return target
+
+
+def clear_retry() -> bool:
+    """Boot out the retry agent and delete its plist, when there is one. True when one was.
+
+    The caller holds the staging lock. Read only by its plist, so a Mac with
+    no retry written is never asked about one.
+    """
+    if platform() != MACOS or uid() == 0:
+        return False
+    target = retry_plist_path()
+    if not target.exists():
+        return False
+    _boot_out("the night's retry could not be booted out, so its plist is kept", RETRY_LABEL)
+    _remove_plist(target)
+    return True
+
+
 def install(ctx: Context) -> Envelope:
     """Write the night pass's agent and load it. See the module docstring."""
     _macos_only("install")
@@ -704,6 +807,24 @@ def _night_line(found: Installed | None) -> tuple[str, str]:
     if record is None:
         return "no night pass has run on this installation", "info"
     return str(record["line"]), "info"
+
+
+def _retry_line(found: Installed | None) -> tuple[str | None, str]:
+    """A retry still to come (U1140), read from the state the agent carries, or None."""
+    path = None
+    if found is not None and found.environment.get(config.ENV_STATE_DIR):
+        relative = config.state_file(night_retry.STATE_KEY).relative
+        path = Path(found.environment[config.ENV_STATE_DIR]) / relative
+    try:
+        state = night_retry.read(path)
+    except ValueError as exc:
+        return f"the night's retry cannot be read: {exc}", "warn"
+    words = night_retry.pending_words(state, now())
+    if words is None:
+        return None, "info"
+    if not retry_plist_path().exists():
+        return f"{words} was kept, but no retry agent is installed to run it", "warn"
+    return f"pending: {words}", "info"
 
 
 def show(ctx: Context) -> Envelope:
@@ -761,6 +882,8 @@ def show(ctx: Context) -> Envelope:
     rows.append(_row("schedule.next", "next run", next_words))
     line, line_status = _night_line(found)
     rows.append(_row("schedule.last", "last run", line, line_status))
+    retry, retry_status = _retry_line(found)
+    rows.append(_row("schedule.retry", "retry", retry or "none pending", retry_status))
     data = {
         "checks": rows,
         "summary": {
@@ -781,6 +904,7 @@ def show(ctx: Context) -> Envelope:
                 },
                 "loaded": state,
                 "last": line,
+                "retry": retry,
                 "next": next_words,
                 "next_run": None if coming is None else coming.isoformat(timespec="minutes"),
             }
@@ -822,7 +946,8 @@ def remove(ctx: Context) -> Envelope:
         booted = _boot_out("the schedule could not be booted out, so its plist is kept")
         if had_plist:
             _remove_plist(target)
-    if not (booted or had_plist):
+        retried = clear_retry()
+    if not (booted or had_plist or retried):
         return ctx.envelope(
             data={
                 "checks": [_row("schedule.agent", "agent", "nothing installed, nothing removed")],
@@ -832,6 +957,8 @@ def remove(ctx: Context) -> Envelope:
         )
     rows = [_row("schedule.agent", "agent", f"removed {target}" if had_plist else "no plist was there", "ok")]
     rows.append(_row("schedule.loaded", "launchd", "booted out" if booted else "was not loaded"))
+    if retried:
+        rows.append(_row("schedule.retry", "retry", f"booted out and removed {retry_plist_path()}"))
     return ctx.envelope(
         data={
             "checks": rows,
@@ -842,6 +969,7 @@ def remove(ctx: Context) -> Envelope:
                     "removed": True,
                     "booted_out": booted,
                     "deleted": had_plist,
+                    "retry_removed": retried,
                 }
             },
         },
@@ -855,17 +983,21 @@ __all__: Sequence[str] = (
     "LABEL",
     "NIGHT_ARGV",
     "PLIST_KEYS",
+    "RETRY_ARGV",
+    "RETRY_LABEL",
     "agent",
     "build_install",
     "build_remove",
     "allowed_names",
     "binary_names",
     "build_show",
+    "clear_retry",
     "carried_names",
     "crate_runs",
     "crate_path",
     "environment",
     "install",
+    "install_retry",
     "launch_agents_dir",
     "launchctl",
     "loaded",
@@ -877,5 +1009,7 @@ __all__: Sequence[str] = (
     "read_agent",
     "remove",
     "resolved_names",
+    "retry_agent",
+    "retry_plist_path",
     "show",
 )
