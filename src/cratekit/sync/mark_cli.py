@@ -637,6 +637,20 @@ def owned_whole(store, cfg: config.Config, *, skip: Collection[str] = ()) -> Own
     return OwnedWhole(tuple(whole), tuple(unread))
 
 
+def set_archived(cfg: config.Config) -> frozenset[str]:
+    """Every playlist the set archive's record took (U1139), held or released.
+
+    A set export, which ``export set`` made and the set archive files, is
+    never owed a twin, whatever the export ledger holds of it. An unreadable
+    record refuses, never read as none.
+    """
+    return frozenset(
+        identity
+        for identity, one in mark_record.MarkRecord(cfg).taken().items()
+        if one.how == mark_record.BY_SET
+    )
+
+
 def _named(job: jobs.Job) -> str:
     """The playlist a job took, by the name the account listed, else its identifier."""
     return str((job.payload or {}).get(intake_cli.PLAYLIST_NAME) or playlists.recorded_as(job))
@@ -1552,5 +1566,5 @@ def sync_mark(ctx) -> Envelope:
 __all__ = [
     "JOB_PREFIX", "NO_TWIN", "HeldBack", "blocked_twin", "Owed", "OwnedWhole", "PassPlan", "Whole", "apply_pass",
     "build_mark", "held_back", "listed", "native_passes", "owned_count", "owned_whole",
-    "plan_job", "plan_pass", "shown", "sync_mark", "twin_job", "WITHDRAWN"
+    "plan_job", "plan_pass", "set_archived", "shown", "sync_mark", "twin_job", "WITHDRAWN"
 ]

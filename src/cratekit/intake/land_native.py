@@ -480,6 +480,21 @@ def twin_facts(planned) -> str:
     return "; ".join(said)
 
 
+def twin_planned(fact: str, account_name: str) -> bool:
+    """Whether :func:`twin_facts`'s line names ``account_name``'s twin as made (U1139).
+
+    Read back beside the line that writes it: a made twin is ``folder / name``,
+    one left is ``account gets none: why``. Anything else reads as not planned.
+    """
+    from cratekit.sync import twins
+
+    name = twins.twin_name(account_name)
+    return any(
+        sep and made == name
+        for _folder, sep, made in (entry.partition(" / ") for entry in str(fact or "").split("; "))
+    )
+
+
 def _twin_notes(cfg: config.Config, rows, collection: native.NativeLanded) -> list[dict[str, str]]:
     """Pair each twin the commit wrote (U149), and name each planned twin it could not make."""
     from cratekit.sync import twins

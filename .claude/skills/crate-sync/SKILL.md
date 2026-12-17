@@ -346,6 +346,14 @@ its plan, and answer `approve --actor session`; when it is refused
 --rehearse` first, then answer. The closing report names each such playlist
 as "every track already owned, twin made", with its folder and track count.
 
+Act on `owned_whole` alone (U1139). A set export the set archive filed is
+never in it. `owned_landing` names a playlist whose twin the pass's own
+landing makes once its gate is answered: answer the landing, and run only
+its mark command. `owned_left` names one three passes in a row listed and
+left, with no command: name it once in the closing report as left, run
+nothing for it, and ask nothing; it returns to `owned_whole` when something
+about it changes.
+
 A night's pass and the menu bar app's Sync (`crate sync land --pairs`) plan
 both themselves and leave them waiting (R-2667): `crate status` lists a run
 of `sync mark --job JOB_ID` at `sync.mark.confirm` and one of `sync twins
