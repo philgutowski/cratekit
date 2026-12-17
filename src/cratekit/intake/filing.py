@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from cratekit.adopt import apply_cli, collection, filing_rule
 from cratekit.adopt import plan as plan_engine
+from cratekit.adopt import scan as adopt_scan
 from cratekit.adopt.scan import Disposition
 from cratekit.core import config, tags, taxonomy
 from cratekit.core.cause import CratekitError, refuse
@@ -80,20 +81,23 @@ def shown_place(place: plan_engine.Predicted) -> str:
 def predict(declared: taxonomy.Taxonomy, rows: Sequence[native.RowPlan]) -> tuple[Prediction, ...]:
     """Where adoption would file each row to be added, read off the plan and its file.
 
-    The genre is the row's (U163), the word adoption reads; the energy the
-    file's, unreadable predicting as none, as the scan records it.
+    The genre is the row's (U163), the word adoption reads; the energy and
+    the peak hand mark (U1125) the file's, through one open, unreadable
+    predicting as none and unmarked, as the scan records it.
     """
     predicted: list[Prediction] = []
     for row in rows:
         genre = row.genre.name if row.genre is not None else ""
         try:
-            energy = tags.read_energy_checked(row.source)
+            energy, peak = adopt_scan.read_level_and_mark(row.source)
         except (tags.TagReadFailed, OSError):
-            energy = None
+            energy, peak = None, False
         predicted.append(
             Prediction(
                 target=row.target,
-                place=plan_engine.predicted_place(declared, genre, energy, vox=row.vox),
+                place=plan_engine.predicted_place(
+                    declared, genre, energy, vox=row.vox, peak=peak
+                ),
             )
         )
     return tuple(predicted)

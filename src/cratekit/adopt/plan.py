@@ -298,6 +298,9 @@ class PlanEntry:
     #: from the same level.
     energy: int | None = None
     energy_unreadable: bool = False
+    #: Whether the census read the peak hand mark off the file (U1125), so a
+    #: genre answered later, and a move, file it by the same mark.
+    peak: bool = False
     #: The competing subs of this bucket the track holds, when that is why it is
     #: withheld, sorted. Empty otherwise.
     holds: tuple[str, ...] = ()
@@ -489,15 +492,21 @@ def covers(plan: AdoptionPlan, scanned: Sequence[ScannedTrack]) -> frozenset[str
 
 
 def _sub_for(
-    declared: taxonomy.Taxonomy, bucket_id: str, genre: str, level: int | None
+    declared: taxonomy.Taxonomy,
+    bucket_id: str,
+    genre: str,
+    level: int | None,
+    peak: bool = False,
 ) -> str | None:
-    """The sub-playlist a track lands in, from its file's energy level.
+    """The sub-playlist a track lands in, from its file's energy level and peak mark.
 
-    Through :func:`cratekit.core.routing.energy_sub` with the level the census
-    read, so adoption files a track where routing would. None is a real answer:
-    the taxonomy declares no place for this track below the bucket.
+    Through :func:`cratekit.core.routing.energy_sub` with the level and the
+    peak hand mark (U1125) the census read, so adoption files a track where
+    routing would, a marked one into its bucket's Peak band and never its
+    level's. None is a real answer: the taxonomy declares no place for this
+    track below the bucket.
     """
-    sub = routing.energy_sub(declared, bucket_id, level, source_genre=genre)
+    sub = routing.energy_sub(declared, bucket_id, level, source_genre=genre, peak=peak)
     return None if sub is None else sub.id
 
 
@@ -525,17 +534,23 @@ class Predicted:
 
 
 def predicted_place(
-    declared: taxonomy.Taxonomy, genre: str, energy: int | None, *, vox: bool
+    declared: taxonomy.Taxonomy,
+    genre: str,
+    energy: int | None,
+    *,
+    vox: bool,
+    peak: bool = False,
 ) -> Predicted:
     """Where :func:`build_adoption_plan` would file a new track, by its own rule (U165).
 
     A new track holds no place yet, so nothing withholds it; a later plan that
-    reads one answers differently and the caller says so.
+    reads one answers differently and the caller says so. ``peak`` is whether
+    its file carries the peak hand mark (U1125), read as the census reads it.
     """
     disposition, bucket, _match = classify_genre(declared, genre)
     if disposition is not Disposition.ROUTE:
         return Predicted(disposition=disposition)
-    sub = _sub_for(declared, bucket, genre, energy)
+    sub = _sub_for(declared, bucket, genre, energy, peak)
     if sub is None:
         return Predicted(disposition=Disposition.UNDECLARED)
     vocal = (vocal_sub(declared, bucket) or "") if vox else ""
@@ -558,6 +573,8 @@ def review_row(entry: PlanEntry) -> dict[str, Any]:
         "planned": entry.sub,
         "energy": entry.energy,
         "energy_unreadable": entry.energy_unreadable,
+        # Only on a marked track (U1125), so an unmarked row reads as before.
+        **({"peak": True} if entry.peak else {}),
         # Only on a second genre's entry (U340), so a one genre row reads as before.
         **({"second_genre": entry.genre} if entry.second else {}),
     }
@@ -784,10 +801,11 @@ def build_adoption_plan(
             path=track.path,
             energy=track.energy,
             energy_unreadable=track.energy_unreadable,
+            peak=track.peak,
         )
         bucket, sub = track.bucket, ""
         if track.disposition is Disposition.ROUTE:
-            sub = _sub_for(declared, bucket, track.genre, track.energy)
+            sub = _sub_for(declared, bucket, track.genre, track.energy, track.peak)
         elif track.disposition is not Disposition.WITHHELD:
             bucket = ""
         second_sub = _second_sub(declared, track)
@@ -811,8 +829,9 @@ def _second_sub(declared: taxonomy.Taxonomy, track: ScannedTrack) -> str | None:
     """The sub of a routed track's second genre folder, or nothing (U340).
 
     By the same rules as its first entry, with the second genre's word: its
-    own band from the one energy reading. EMPTY when the census named no
-    second bucket or the track does not route by its first genre, and None
+    own band from the one energy reading and the one peak mark (U1125). EMPTY
+    when the census named no second bucket or the track does not route by its
+    first genre, and None
     when the second bucket declares no place for the reading; the one caller
     reads both as no second entry, since such an entry would file nothing
     (R-1950 removed an ``or ""`` that changed nothing any input reaches). The
@@ -822,7 +841,9 @@ def _second_sub(declared: taxonomy.Taxonomy, track: ScannedTrack) -> str | None:
     """
     if track.disposition is not Disposition.ROUTE or not track.second_bucket:
         return ""
-    return _sub_for(declared, track.second_bucket, track.second_genre, track.energy)
+    return _sub_for(
+        declared, track.second_bucket, track.second_genre, track.energy, track.peak
+    )
 
 
 def _destined(
@@ -991,7 +1012,7 @@ def with_verdicts(
         if entry.disposition is not Disposition.NEEDS_GENRE or chosen not in declared_ids:
             updated.append(entry)
             continue
-        sub = _sub_for(declared, chosen, entry.genre, entry.energy)
+        sub = _sub_for(declared, chosen, entry.genre, entry.energy, entry.peak)
         if sub is None:
             updated.append(replace(entry, disposition=Disposition.UNDECLARED))
             continue
@@ -1058,6 +1079,8 @@ def to_json(plan: AdoptionPlan) -> dict[str, Any]:
                 "sub": entry.sub,
                 "energy": entry.energy,
                 "energy_unreadable": entry.energy_unreadable,
+                # Only on a marked track (U1125), so an unmarked entry reads as before.
+                **({"peak": True} if entry.peak else {}),
                 "withheld_by": entry.withheld_by,
                 "holds": list(entry.holds),
                 "holds_under_another_name": list(entry.holds_unnamed),

@@ -1,0 +1,41 @@
+name = "u1125-zeros"
+pass_kind = "light"
+
+[[rows]]
+id = "M16_stale_file"
+description = "mirror_edits._write_peak: a file whose mark moved since the plan is written all the same"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''    if hand_marks.read_mark(path, "peak") != change.peak_was:
+        return False
+'''
+new = '''    if False:
+        return False
+'''
+
+[[rows]]
+id = "M21_made_read_back"
+description = "mirror_edits.assert_read_back: a track missing from the playlist the write made is vouched for"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''            if (made or {}).get((folder_id, playlist), "") not in found
+'''
+new = '''            if False
+'''
+
+[[rows]]
+id = "M25_stale_plan"
+description = "tagging.peak_cli.assert_unchanged: a plan that moved between the gate and the write is written"
+file = "src/cratekit/tagging/peak_cli.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''    if again.digest == approved.digest:
+        return
+    from cratekit.intake import rehearsal  # noqa: PLC0415 - only to name the lines that differ
+'''
+new = '''    if True:
+        return
+    from cratekit.intake import rehearsal  # noqa: PLC0415 - only to name the lines that differ
+'''

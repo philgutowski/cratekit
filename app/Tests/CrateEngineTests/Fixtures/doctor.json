@@ -52,7 +52,7 @@
         "title": "active taxonomy template"
       },
       {
-        "detail": "the active copy states schema_version 5 and the shipped 'default' template states 5, and the copy declares every class, bucket and vocabulary table it ships",
+        "detail": "the active copy states schema_version 6 and the shipped 'default' template states 6, and the copy declares every class, bucket, vocabulary table and Peak band it ships",
         "key": "taxonomy.schema",
         "remedy": null,
         "status": "ok",

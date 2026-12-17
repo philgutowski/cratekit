@@ -172,7 +172,8 @@ def test_a_split_place_competes_in_soul_and_nowhere_else():
             assert not split_ids & routing.competing_subs(DECLARED, bucket.id)[1], bucket.id
     # R&B competes on its bands and on its own former place, as before U118.
     _kind, rnb = routing.competing_subs(DECLARED, RNB.id)
-    assert rnb == set(SPLIT) | {place.id for place in RNB.formerly}
+    # And on the Peak band (U1125), which is no band a genre was split out of.
+    assert rnb == set(SPLIT) | {place.id for place in RNB.formerly} | {DECLARED.energy.peak.id}
     for place in SPLIT.values():
         assert routing.split_place(DECLARED, SOUL.id, place.id) is place
         assert routing.split_place(DECLARED, RNB.id, place.id) is None

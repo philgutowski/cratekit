@@ -396,12 +396,15 @@ def _one_move(**changed) -> adopt_move.MovePlan:
         {"holds": (MED, LOW)},
         {"energy": 9},
         {"genre": "Another"},
+        {"peak": True},
     ],
     ids=lambda changed: next(iter(changed)),
 )
 def test_the_digest_covers_every_field_a_move_shows(changed):
+    # ``peak`` is shown only on a move into the Peak band (U1125), so a row no
+    # mark decided reads as it did; the case above holds the digest to it.
     assert set(adopt_move.move_row(_one_move().moves[0])) - {"decided_by", "id"} == {
-        name for name in adopt_move.Move.__slots__ if name != "move_id"
+        name for name in adopt_move.Move.__slots__ if name not in ("move_id", "peak")
     }
     assert _one_move(**changed).digest() != _one_move().digest()
 

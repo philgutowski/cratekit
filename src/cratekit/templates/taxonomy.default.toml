@@ -61,7 +61,11 @@
 # 5 SINCE U155, the version a template states before it may declare a genre
 # sub, see the Minimal / Deep Tech bucket below. A template with no genre sub
 # may stay at 4.
-schema_version = 5
+#
+# 6 SINCE U1125, the version a template states before it may declare the Peak
+# band, the [energy.peak] table below. A template with no
+# Peak band may stay at 5.
+schema_version = 6
 
 # KTD14 pins the tree at three levels: a child of ROOT, a folder, a sub-playlist.
 # The XML bridge's indentation constants encode exactly that, so a template
@@ -135,6 +139,8 @@ bands = [
 # Where a track with no energy reading parks. A bucket may omit it, which means
 # leave the track where it is rather than move it to a sink.
 no_energy_sub = { id = "unsorted", display = "Unsorted" }
+# The Peak band, above the last of these, is not a row here: see [energy.peak]
+# below, a band no energy level files a track into.
 
 # The star curve is deliberately DECOUPLED from the band cuts above. Energy is
 # decile-calibrated, so an even five-way split lands tracks evenly across five
@@ -155,6 +161,26 @@ cuts = [
   { max = 8,  rating = 204 },
   { max = 10, rating = 255 },
 ]
+
+# THE PEAK BAND (U1125): a band above the last one in every bucket that splits
+# by energy, which NO ENERGY LEVEL FILES A TRACK INTO. The energy measure
+# saturates at the top of its scale, so it cannot tell a peak time track from a
+# high one, and that call is a person's. A track is Peak when its file carries
+# the peak hand mark, which `crate tag peak` sets and clears; its energy level
+# is kept as it is, so a track whose mark is taken off goes back to the band its
+# level names, and a marked track files Peak whatever its level. No automatic
+# pass sets or clears the mark. The playlist is made in a genre folder the first
+# time a track there is marked, so a folder with no peak track shows none.
+#
+# A table of its own and never a row of `bands`, whose `max` cuts order the
+# scale: a `max` here is refused. `display_labelled` is its name in a bucket
+# whose `band_display` labels its other bands, as Minimal / Deep Tech's does
+# ("High Energy" there, so "Peak Energy"); a bucket may also name it outright
+# in its own `band_display`, by this id. Needs schema_version 6.
+[energy.peak]
+id = "peak"
+display = "Peak"
+display_labelled = "Peak Energy"
 
 # Two policies, not one 'excluded' flag. Collapsing them loses the reason:
 #   manual  -> automation never writes it and never moves a track out of it.

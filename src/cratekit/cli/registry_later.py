@@ -345,6 +345,34 @@ LATER_VERBS: tuple[Entry, ...] = (
             ),
         ),
     ),
+    # ── The Peak band's hand mark (U1125) ───────────────────────────────────
+    Entry(
+        name="tag.peak",
+        summary=(
+            "mark chosen rows Peak by hand, or clear the mark, on each file, and move "
+            "each track between its energy band and its genre's Peak playlist; writes "
+            "file and tree, never an energy level"
+        ),
+        module="cratekit.tagging.peak_cli", builder="build", handler_key="tag.peak",
+        # No feature row or source script. Core, as ``tag.set``: routing files by
+        # the mark wherever a tree is routed.
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: The file's mark, then the tree memberships in the same guarded session.
+        writes=frozenset({"files", "db_tree"}), destructive=True,
+        taxonomy_terms=("genre_energy",),
+        doctor_checks=(
+            "library.mounted", "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
+        ),
+        gates=(
+            GateSpec(
+                name="tag.peak.confirm", options=("apply", "abort"),
+                prompt="Mark these tracks Peak, or clear the mark, on their files and in rekordbox?",
+                #: Explicit (R34), for ``tag.rows.confirm``'s reason.
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
     # ── The needs genre backlog (U292) ──────────────────────────────────────
     Entry(
         name="tag.backlog",
@@ -751,7 +779,7 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="taxonomy.upgrade",
         summary=(
-            "add the classes, buckets and vocabulary tables the shipped taxonomy "
+            "add the classes, buckets, vocabulary tables and Peak band the shipped taxonomy "
             "template declares and this library's copy lacks, and state the shipped "
             "schema version"
         ),
@@ -767,7 +795,7 @@ LATER_VERBS: tuple[Entry, ...] = (
             GateSpec(
                 name="taxonomy.upgrade.apply", options=("approve", "abort"),
                 prompt=(
-                    "Add these classes, buckets and vocabulary tables to this "
+                    "Add these classes, buckets, vocabulary tables and the Peak band to this "
                     "library's taxonomy copy and state the shipped schema version?"
                 ),
                 #: Explicit (R34): every verb routes by the copy.

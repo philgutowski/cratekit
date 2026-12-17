@@ -57,15 +57,22 @@ def _problems(raw: dict, mutate) -> tuple[str, ...]:
     return caught.value.problems
 
 
+def _strip(data) -> None:
+    """Take the genre sub and its Rominimal alias out, as before U155."""
+    bucket = _bucket(data, BUCKET)
+    del bucket["genre_sub"]
+    bucket["aliases"] = [alias for alias in bucket["aliases"] if alias != GENRE]
+
+
 @pytest.fixture(scope="module")
 def without(default_raw):
-    """The shipped template as it was before U155: no genre sub, no Rominimal alias."""
-    def strip(data):
-        bucket = _bucket(data, BUCKET)
-        del bucket["genre_sub"]
-        bucket["aliases"] = [alias for alias in bucket["aliases"] if alias != GENRE]
-        data["schema_version"] = 4
-    return build_taxonomy(_mutated(default_raw, strip))
+    """The shipped template with no genre sub and no Rominimal alias, and nothing else moved.
+
+    Its version stays the shipped one since U1125, whose Peak band every bucket
+    here competes on and which needs version 6, so the comparisons below differ
+    in the genre sub alone.
+    """
+    return build_taxonomy(_mutated(default_raw, _strip))
 
 
 def _truth(genre: str | None, energy: int | None, name: str = "a.flac") -> rebuild.Truth:
@@ -345,6 +352,13 @@ def test_a_genre_sub_in_the_wrong_shape_is_a_problem_and_not_a_crash(default_raw
     assert any("genre_sub must be an array of tables" in p for p in _problems(default_raw, mutate))
 
 
-def test_a_template_with_no_genre_sub_still_loads_at_version_4(without):
-    assert without.schema_version == 4
-    assert routing.genre_sub(without, BUCKET, GENRE) is None
+def test_a_template_with_no_genre_sub_still_loads_at_version_4(default_raw):
+    def older(data):
+        _strip(data)
+        data["schema_version"] = 4
+        # And no Peak band, which needs version 6 (U1125).
+        del data["energy"]["peak"]
+
+    loaded = build_taxonomy(_mutated(default_raw, older))
+    assert loaded.schema_version == 4
+    assert routing.genre_sub(loaded, BUCKET, GENRE) is None

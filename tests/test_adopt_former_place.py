@@ -124,7 +124,10 @@ def test_the_promoted_bucket_writes_no_rating_as_the_folder_it_left_wrote_none()
 def test_a_former_place_competes_where_it_is_declared_and_where_it_sits_and_nowhere_else():
     kind, subs = routing.competing_subs(DECLARED, PROMOTED.id)
     assert kind is routing.Competing.BAND
-    assert subs == {band.id for band in DECLARED.energy.bands} | {SINK, FORMER.id}
+    # The level bands, the Peak band (U1125), the no reading sub and the former place.
+    assert subs == {band.id for band in DECLARED.energy.bands} | {
+        DECLARED.energy.peak.id, SINK, FORMER.id,
+    }
     # In the folder that holds it too, with that folder's own kind.
     kind, subs = routing.competing_subs(DECLARED, HOLDER.id)
     assert kind is routing.Competing.STYLE

@@ -27,6 +27,13 @@ of, in the declaring bucket alone. A track leaves either like any other place;
 nothing is ever moved INTO one, and a track sitting in one that no entry moves
 it out of is listed, so the old playlist is never read as empty.
 
+THE PEAK BAND (U1125) is a place only a person fills, and it competes with the
+level bands of its bucket. A track whose file carries the peak hand mark and
+sits in its level's band is moved into Peak like any band move, decided by the
+mark and never by energy. A TRACK IN A PEAK PLACE WHOSE FILE CARRIES NO MARK IS
+NEVER MOVED OUT OF IT: a person may have put it there in rekordbox, so it is
+listed, on every path a move is planned by (:func:`unmarked_in_peak`).
+
 A GENRE A PERSON MOVED (U339) is the one move across buckets. ``tag set``,
 ``tag rows`` and ``tag suggest`` record (U1117), and ``adopt backfill`` offers,
 in :mod:`cratekit.adopt.genre_moves`, the bucket a row's old genre filed it in, and that bucket is asked for that row even when the track holds
@@ -78,6 +85,13 @@ LEFT_DOUBLED_ROWS = "one-sub-held-by-two-rows"
 #: bucket that took the place over nor the one whose folder holds it (R-797).
 LEFT_FORMER = "former-place-not-named-by-genre"
 
+#: The track sits in its bucket's Peak place and its file carries no peak hand
+#: mark (U1125). Peak is a band only a person fills, so the membership may be
+#: one a person made in rekordbox, and no reading moves a track out of it: run
+#: ``crate tag peak`` on the row to mark it, or take it out of the playlist in
+#: rekordbox, and the next plan moves or drops it.
+LEFT_PEAK_UNMARKED = "in-peak-without-the-mark"
+
 #: Every reason, in the order a report lists them.
 LEFT_REASONS: tuple[str, ...] = (
     LEFT_NO_READING,
@@ -87,11 +101,15 @@ LEFT_REASONS: tuple[str, ...] = (
     LEFT_VERDICT,
     LEFT_DOUBLED_ROWS,
     LEFT_FORMER,
+    LEFT_PEAK_UNMARKED,
 )
 
 #: What decided a move, as the gate names it.
 DECIDED_BY_ENERGY = "energy"
 DECIDED_BY_GENRE = "genre"
+#: The file's peak hand mark sent the track into its bucket's Peak band (U1125),
+#: whatever its energy level says.
+DECIDED_BY_PEAK = "peak-mark"
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +138,9 @@ class Move:
     #: person moved (U339), whose ``remove`` and ``holds`` are the old bucket's.
     #: Empty for every other move.
     target_bucket: str = ""
+    #: Whether ``target`` is the bucket's Peak band, which the file's peak hand
+    #: mark files the track into (U1125). False for every other move.
+    peak: bool = False
 
     @property
     def into(self) -> str:
@@ -132,10 +153,14 @@ class Move:
 
         A move with no reading leaves a former place for the no reading sub,
         and what sent it there is its genre, never energy (R-797), as a move
-        across buckets is decided by the genre a person gave (U339).
+        across buckets is decided by the genre a person gave (U339). A move
+        into the Peak band is decided by the mark a person set, never by the
+        level beside it (U1125).
         """
         if self.target_bucket:
             return DECIDED_BY_GENRE
+        if self.peak:
+            return DECIDED_BY_PEAK
         if self.kind == routing.Competing.BAND.value and self.energy is not None:
             return DECIDED_BY_ENERGY
         return DECIDED_BY_GENRE
@@ -186,8 +211,13 @@ def _plain(value: Any) -> Any:
 
 
 def move_row(move: Move) -> dict[str, Any]:
-    """One move as the gate shows it and the digest covers it. ONE BODY for both."""
-    return {"id": move.move_id, **{name: _plain(getattr(move, name)) for name in _MOVE_ROW}}
+    """One move as the gate shows it and the digest covers it. ONE BODY for both.
+
+    ``peak`` only on a move into the Peak band (U1125), so every other row
+    reads, and digests, as it did before.
+    """
+    row = {"id": move.move_id, **{name: _plain(getattr(move, name)) for name in _MOVE_ROW}}
+    return {**row, "peak": True} if move.peak else row
 
 
 def left_row(left: Left) -> dict[str, Any]:
@@ -262,9 +292,11 @@ def _left_reason(
     if unnamed:
         return LEFT_UNNAMED
     if kind is routing.Competing.BAND:
-        if entry.energy is not None:
-            return ""
-        return "" if set(stale) <= routing.left_only(declared, entry.bucket) else LEFT_NO_READING
+        if entry.energy is None:
+            if set(stale) <= routing.left_only(declared, entry.bucket):
+                return ""
+            return LEFT_NO_READING
+        return LEFT_PEAK_UNMARKED if unmarked_in_peak(declared, entry, entry.bucket, stale) else ""
     by_source = declared.bucket(entry.bucket).sub_by_source
     if by_source is None:
         return LEFT_NO_READING
@@ -312,7 +344,44 @@ def standing(
     reason = _left_reason(declared, entry, kind, unnamed, stale)
     if reason:
         return _left(entry, entry.bucket, kind, reason, entry.sub, held, unnamed)
-    return _move(entry, entry.bucket, kind, entry.sub, held, tree=tree)
+    return _move(
+        entry, entry.bucket, kind, entry.sub, held, tree=tree,
+        peak=into_peak(declared, entry, entry.bucket, entry.sub),
+    )
+
+
+def unmarked_in_peak(
+    declared: taxonomy.Taxonomy, entry: PlanEntry, bucket: str, held: Sequence[str]
+) -> bool:
+    """Whether a track sits in ``bucket``'s Peak place and its file carries no mark (U1125).
+
+    PEAK IS A BAND ONLY A PERSON FILLS, so a membership there with no mark on
+    the file may be one a person made in rekordbox, and no automatic pass takes
+    it out. ONE PREDICATE for every path that plans a move out of a bucket: the
+    bucket the entry claims, the tree path, and a genre a person moved.
+    """
+    marked = peak_of(declared, bucket)
+    return bool(marked) and not entry.peak and marked in held
+
+
+def into_peak(declared: taxonomy.Taxonomy, entry: PlanEntry, bucket: str, target: str) -> bool:
+    """Whether ``target`` is ``bucket``'s Peak band, reached by the file's mark (U1125)."""
+    marked = peak_of(declared, bucket)
+    return entry.peak and bool(marked) and marked == target
+
+
+def peak_of(declared: taxonomy.Taxonomy, bucket: str) -> str:
+    """The identifier of ``bucket``'s Peak band, or nothing where it holds none (U1125).
+
+    Asked of :func:`cratekit.core.routing.competing_subs`, the one answer for
+    what competes: the Peak band competes in exactly the buckets that split by
+    energy, under a taxonomy that declares it.
+    """
+    marked = declared.energy.peak
+    if marked is None:
+        return ""
+    kind, competing = routing.competing_subs(declared, bucket)
+    return marked.id if kind is routing.Competing.BAND and marked.id in competing else ""
 
 
 def held_in(
@@ -392,9 +461,11 @@ def _move(
     held: tuple[str, ...],
     *,
     tree: str,
+    peak: bool = False,
 ) -> Move:
     """One move. ONE BUILDER for both paths: ``add`` is empty when the target
-    is held, and ``remove`` is every other held sub."""
+    is held, and ``remove`` is every other held sub. ``peak`` is
+    :func:`into_peak`'s answer for the target."""
     stale = tuple(sub for sub in held if sub != target)
     return Move(
         move_id=move_id_for(tree, entry.content_id, bucket, target, stale),
@@ -408,6 +479,7 @@ def _move(
         holds=held,
         energy=entry.energy,
         genre=entry.genre,
+        peak=peak,
     )
 
 
@@ -426,12 +498,15 @@ def reading_target(entry: PlanEntry, bucket: str, declared: taxonomy.Taxonomy) -
 
     ONE READING, TWO WAYS OF ASKING FOR IT: in the bucket the entry claims, the
     sub adoption resolved; in any other, the same resolver asked directly with
-    the same reading. A bucket the taxonomy no longer declares names nothing.
+    the same reading, the peak hand mark with the level (U1125). A bucket the
+    taxonomy no longer declares names nothing.
     """
     if claims(entry, bucket):
         return entry.sub
     try:
-        sub = routing.energy_sub(declared, bucket, entry.energy, source_genre=entry.genre)
+        sub = routing.energy_sub(
+            declared, bucket, entry.energy, source_genre=entry.genre, peak=entry.peak
+        )
     except KeyError:
         return ""
     return "" if sub is None else sub.id
@@ -492,13 +567,18 @@ def _standing_in_tree(
         reason = LEFT_VERDICT
     elif entry.disposition is Disposition.EXCLUDED or entry.energy is None or not target:
         reason = LEFT_NO_READING
+    elif unmarked_in_peak(declared, entry, bucket, held):
+        reason = LEFT_PEAK_UNMARKED
     elif target not in held:
         reason = LEFT_NAMES_NEITHER
     else:
         reason = ""
     if reason:
         return _left(entry, bucket, kind, reason, target, held, unnamed)
-    return _move(entry, bucket, kind, target, held, tree=tree)
+    return _move(
+        entry, bucket, kind, target, held, tree=tree,
+        peak=into_peak(declared, entry, bucket, target),
+    )
 
 
 def in_former_place_only(declared: taxonomy.Taxonomy, bucket: str, held: Sequence[str]) -> bool:
@@ -733,6 +813,8 @@ def moved_out_of(
         reason = LEFT_VERDICT
     elif not target:
         reason = LEFT_NO_READING
+    elif unmarked_in_peak(declared, entry, bucket, held):
+        reason = LEFT_PEAK_UNMARKED
     else:
         reason = ""
     if reason:
@@ -993,7 +1075,8 @@ def from_rows(rows: Sequence[Mapping[str, Any]]) -> tuple[Move, ...]:
     Every field is read by name and none is defaulted, so a payload short of
     one raises here rather than moving a track on half a row, BUT
     ``target_bucket``, which a job frozen before U339 does not carry and which
-    is empty for every move within one bucket.
+    is empty for every move within one bucket, and ``peak``, which only a move
+    into the Peak band carries (U1125).
     """
     return tuple(
         Move(
@@ -1006,6 +1089,7 @@ def from_rows(rows: Sequence[Mapping[str, Any]]) -> tuple[Move, ...]:
             energy=None if row["energy"] is None else int(row["energy"]),
             genre=str(row["genre"]),
             target_bucket=str(row.get("target_bucket") or ""),
+            peak=bool(row.get("peak", False)),
         )
         for row in rows
     )

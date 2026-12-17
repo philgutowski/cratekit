@@ -1,4 +1,4 @@
-"""``crate taxonomy upgrade``: the shipped classes, buckets and vocabulary tables a library's copy lacks, added (U132, U244).
+"""``crate taxonomy upgrade``: the shipped classes, buckets, vocabulary tables and Peak band a library's copy lacks, added (U132, U244, U1125).
 
 Plans what the copy lacks, asks at an explicit gate, plans again and refuses
 a stale answer, keeps a dated backup, writes atomically and reads the copy
@@ -68,6 +68,7 @@ def items(found: taxonomy_upgrade.Plan) -> list[dict[str, Any]]:
         {"kind": taxonomy_upgrade.VOCABULARY, "id": i, "change": "add"}
         for i in found.vocabularies
     ]
+    out += [{"kind": taxonomy_upgrade.TABLE, "id": i, "change": "add"} for i in found.tables]
     out += [
         {"kind": one.kind, "id": one.id, "change": "held", "reasons": list(one.reasons)}
         for one in found.held
@@ -95,10 +96,18 @@ def payload(found: taxonomy_upgrade.Plan) -> dict[str, Any]:
             "classes": len(found.classes),
             "buckets": len(found.buckets),
             "vocabularies": len(found.vocabularies),
+            "tables": len(found.tables),
             "held": len(found.held),
         },
         "chunk": None,
     }
+
+
+def _held_name(one: taxonomy_upgrade.Held) -> str:
+    """A held entry as the warning opens: its kind and id, or a table as a person reads it."""
+    if one.kind == taxonomy_upgrade.TABLE:
+        return taxonomy_upgrade.held_words(one)
+    return f"{one.kind} {one.id}"
 
 
 def _held(found: taxonomy_upgrade.Plan) -> list[dict[str, str]]:
@@ -106,7 +115,7 @@ def _held(found: taxonomy_upgrade.Plan) -> list[dict[str, str]]:
         {
             "code": HELD,
             "message": (
-                f"{one.kind} {one.id} from the shipped {found.template!r} template was not "
+                f"{_held_name(one)} from the shipped {found.template!r} template was not "
                 f"added: {'; '.join(one.reasons)}; then run {taxonomy_upgrade.VERB} again"
             ),
         }
@@ -269,6 +278,7 @@ def taxonomy_upgrade_verb(ctx: "Context") -> Envelope:
         *fresh.classes,
         *fresh.buckets,
         *(f"[{taxonomy_upgrade.VOCABULARY}.{source}]" for source in fresh.vocabularies),
+        *taxonomy_upgrade.table_words(fresh.tables),
     ]
     return ctx.envelope(
         data=data,

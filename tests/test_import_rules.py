@@ -171,7 +171,15 @@ TOGGLE_HOMES = {
 #: rb_writer.reorder_children, the one writer that renumbers a folder's live children 1
 #: to N, which ``inbox rotate`` and the native landing call so INBOX reads newest first.
 #: No trade was open: it replaces no name a feature package used.
-CORE_NAMES_CEILING = 438
+#:
+#: 2026-12-17, U1125, approved by the orchestrator for #1542, raised by one for
+#: tags.read_energy_and_peak_checked, the one container open that reads a file's energy
+#: level and its Peak hand mark together, which the adopt census takes for every file
+#: so a track a person marked Peak is never filed into its level's band. No trade was
+#: open: the other names the band needed were kept out by asking routing.energy_sub,
+#: and the alternatives here were a second open per file on every census or a copy of
+#: the level's conversion in adopt.
+CORE_NAMES_CEILING = 439
 
 
 # ── Fixtures: a package of synthetic modules ─────────────────────────────────

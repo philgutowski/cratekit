@@ -19,6 +19,12 @@ A later hand set field joins :data:`MARKS` and nothing else changes here. The
 energy level joined it with U1024: a phone's band answer applied by ``swipe
 apply``, which a landing's analysis and ``analyze restamp`` then leave.
 
+``peak`` joined it with U1125, and it is a field that is nothing but its mark:
+the Peak band is one no energy level files a track into, so a track is Peak
+exactly when a person marked it (``tag peak``), and the mark's presence is
+the value. No automatic pass writes or clears it, and routing files a marked
+track Peak whatever its energy level, which the mark never changes.
+
 Layer: write. It reads one file's tags and writes none.
 """
 
@@ -32,7 +38,9 @@ from types import MappingProxyType
 from cratekit.core import tags
 
 #: Each field a person can set by hand, and the tag that marks it so.
-MARKS: Mapping[str, str] = MappingProxyType({"genre": "genrehand", "energylevel": "energyhand"})
+MARKS: Mapping[str, str] = MappingProxyType(
+    {"genre": "genrehand", "energylevel": "energyhand", "peak": "peakhand"}
+)
 
 #: The reason an automatic writer gives for a marked file it leaves.
 SET_BY_HAND = "set-by-hand"

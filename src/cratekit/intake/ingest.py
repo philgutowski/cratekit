@@ -288,16 +288,28 @@ def file_meta(path: Path, *, cfg: config.Config, lossy: bool = False) -> dict:
         "location": locations.location_url(path.resolve()),
         "tonality": key or "",
         "energy": energy,
+        # U1125, whether the file carries the peak hand mark, which files it into
+        # its genre's Peak band whatever its level; a mark, never a tempo.
+        "peak": bool(tags.read_tag(path, "peakhand")),
         "inizio": tags.read_tag(path, "inizio"),
         "lossy": spec.lossy,
     }
 
 
 def decide_placement(meta: dict, declared: taxonomy.Taxonomy) -> tuple[str, str, str] | None:
-    """(tree, bucket, sub) ids, or None when the active taxonomy (R-685) declares no sub."""
+    """(tree, bucket, sub) ids, or None when the active taxonomy (R-685) declares no sub.
+
+    A file that arrives carrying the peak hand mark (U1125) is filed into its
+    bucket's Peak band, as the resort and adoption after it file it, so the
+    landing never puts a track a person marked into its level's band.
+    """
     resolved = routing.resolve_bucket(declared, meta.get("genre"))
     sub = routing.energy_sub(
-        declared, resolved.bucket_id, meta.get("energy"), source_genre=str(meta.get("genre") or "")
+        declared,
+        resolved.bucket_id,
+        meta.get("energy"),
+        source_genre=str(meta.get("genre") or ""),
+        peak=bool(meta.get("peak")),
     )
     if sub is None:
         return None

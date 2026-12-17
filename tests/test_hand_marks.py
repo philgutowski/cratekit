@@ -47,7 +47,27 @@ def test_a_field_nobody_marks_is_refused_rather_than_read_as_unmarked(silence, t
         hand_marks.is_hand_set(_copy(silence, tmp_path), "title")
 
 
+#: The marked fields that are nothing but their mark (U1125): a track is Peak exactly when a
+#: person marked it, so there is no value beside the mark for the tag table to declare.
+MARK_ONLY = frozenset({"peak"})
+
+
 def test_every_marked_field_and_its_mark_are_fields_the_tag_table_declares():
     for field, mark in hand_marks.MARKS.items():
-        assert field in tags.FIELDS and mark in tags.FIELDS
+        assert mark in tags.FIELDS
+        assert (field in tags.FIELDS) is (field not in MARK_ONLY)
         assert hand_marks.mark_of(field) == mark
+    assert MARK_ONLY <= set(hand_marks.MARKS)
+
+
+def test_the_peak_mark_is_read_as_every_mark_is(silence, tmp_path):
+    path = _copy(silence, tmp_path)
+    assert hand_marks.read_mark(path, "peak") == "" and not hand_marks.is_hand_set(path, "peak")
+    assert tags.write_tags(path, {"peakhand": hand_marks.stamp(date(2026, 12, 16))})
+    assert hand_marks.read_mark(path, "peak") == "2026-12-16"
+    assert hand_marks.is_hand_set(path, "peak")
+    assert not hand_marks.is_hand_set(path, "energylevel"), "one field's mark marks no other"
+    broken = tmp_path / "broken.flac"
+    broken.write_bytes(b"fLaC not audio")
+    assert hand_marks.read_mark(broken, "peak") is None
+    assert hand_marks.is_hand_set(broken, "peak"), "an unreadable mark is read as a mark"

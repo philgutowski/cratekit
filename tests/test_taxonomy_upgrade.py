@@ -67,9 +67,21 @@ def before_genre_subs(text: str) -> str:
     return _without(text, GENRE_SUB_START, GENRE_SUB_END)
 
 
+PEAK_START = "# THE PEAK BAND (U1125)"
+PEAK_END = "# Two policies, not one 'excluded' flag."
+
+
+def before_peak(text: str) -> str:
+    """``text`` as a copy made before U1125 has it: no ``[energy.peak]`` table."""
+    cut = _without(text, PEAK_START, PEAK_END)
+    assert "peak" not in tomllib.loads(cut)["energy"]
+    return cut
+
+
 def behind() -> str:
-    """A version 2 copy before Favorites, Soul and Rominimal (U155), tagging soul as R&B."""
-    text = _without(before_genre_subs(_shipped()), FAVORITES_START, FAVORITES_END)
+    """A version 2 copy before Favorites, Soul, Rominimal (U155) and the Peak band (U1125),
+    tagging soul as R&B."""
+    text = _without(before_peak(before_genre_subs(_shipped())), FAVORITES_START, FAVORITES_END)
     text = _without(text, SOUL_START, SOUL_END)
     return _version(_retag(text, "Soul & Funk", "Soul", "R&B"), 2)
 
@@ -108,24 +120,26 @@ def test_a_version_2_copy_gains_favorites_and_soul_in_place_and_keeps_every_line
     copy = behind()
     assert taxonomy.load_taxonomy(copy).schema_version == 2
     found = _plan(copy)
-    assert (found.from_version, found.to_version, found.shipped_version) == (2, 5, 5)
+    assert (found.from_version, found.to_version, found.shipped_version) == (2, 6, 6)
     assert found.classes == ("favorites",)
     assert found.buckets == ("soul",)
+    assert found.tables == ("energy.peak",)
     assert found.held == ()
     after = taxonomy.load_taxonomy(found.after)
-    assert after.schema_version == 5
+    assert after.schema_version == 6
     assert [c.id for c in after.sub_classes if c.signal == taxonomy.SIGNAL_PLAYLIST] == ["favorites"]
     shipped = taxonomy.load_taxonomy(_shipped())
     assert _bucket(found.after, "soul") == _bucket(_shipped(), "soul")
     (fav,) = [c for c in after.sub_classes if c.id == "favorites"]
     assert fav == [c for c in shipped.sub_classes if c.id == "favorites"][0]
     # Every line and entry the copy held is kept, in its order.
-    raised = copy.replace("schema_version = 2\n", "schema_version = 5\n", 1)
+    raised = copy.replace("schema_version = 2\n", "schema_version = 6\n", 1)
     assert _subsequence(raised.splitlines(), found.after.splitlines())
     by_id = {b.id: b for b in after.buckets}
     for bucket in taxonomy.load_taxonomy(copy).buckets:
         assert by_id[bucket.id] == bucket
-    assert found.after.count("# Added by crate taxonomy upgrade") == 2
+    # One marker each for Favorites, Soul and the Peak band's table (U1125).
+    assert found.after.count("# Added by crate taxonomy upgrade") == 3
     # An added entry sits where the shipped template puts it.
     assert [b.id for b in after.buckets] == [b.id for b in shipped.buckets]
     assert [c.id for c in after.sub_classes] == [c.id for c in shipped.sub_classes]
@@ -175,7 +189,10 @@ def test_headers_that_cannot_be_matched_to_entries_put_the_block_at_the_end():
     quoted = text.replace("[[sub_class]]\n", '[["sub_class"]]\n', 1)
     found = _plan(quoted)
     assert found.classes == ("favorites",)
-    assert found.after.rstrip("\n").endswith(
+    # Only the Peak band's table (U1125), appended after every entry, follows it.
+    entries, _marker, table = found.after.rpartition("# Added by crate taxonomy upgrade")
+    assert "[energy.peak]" in table and found.tables == ("energy.peak",)
+    assert entries.rstrip("\n").endswith(
         upgrade.cut(_shipped(), upgrade.SUB_CLASS, "favorites").rstrip("\n")
     )
     before = [c.id for c in taxonomy.load_taxonomy(quoted).sub_classes]
@@ -388,8 +405,12 @@ def test_a_version_line_the_planner_cannot_find_holds_the_raise_and_what_needs_i
     found = _plan(copy)
     assert found.to_version == 2
     kinds = {(h.kind, h.id) for h in found.held}
-    assert ("schema_version", "5") in kinds
+    assert ("schema_version", "6") in kinds
     assert ("sub_class", "favorites") in kinds
+    # The Peak band needs the version too (U1125), so it is held with it, by the loader's words.
+    (peak,) = [h for h in found.held if (h.kind, h.id) == (upgrade.TABLE, "energy.peak")]
+    assert any("write schema_version = 6" in reason for reason in peak.reasons)
+    assert found.tables == () and "energy.peak" in found.missing_tables
     taxonomy.load_taxonomy(found.after)
 
 
@@ -423,9 +444,13 @@ def test_a_cut_that_parses_to_something_else_refuses():
 @pytest.mark.parametrize(
     ("say", "needles"),
     [
-        (upgrade.gap, ("schema_version 2", "states 5", "favorites", "soul")),
+        (upgrade.gap, (
+            "schema_version 2", "states 6", "favorites", "soul",
+            "it lacks the Peak band [energy.peak]",
+        )),
         (upgrade.remedy, (
-            "crate taxonomy upgrade raises schema_version to 5 and adds favorites",
+            "crate taxonomy upgrade raises schema_version to 6 and adds favorites, "
+            "the Peak band [energy.peak], never changing an entry the copy holds",
             "soul is held",
             "run crate taxonomy upgrade again",
         )),
@@ -493,9 +518,10 @@ def test_the_verb_asks_then_writes_the_upgraded_copy_and_keeps_the_old_one(confi
     shown = refused["cause"]["detail"]["shown"]
     changes = {(i["kind"], i["id"], i["change"]) for i in shown["items"]}
     assert changes == {
-        ("schema_version", "5", "raise"),
+        ("schema_version", "6", "raise"),
         ("sub_class", "favorites", "add"),
         ("bucket", "soul", "add"),
+        ("table", "energy.peak", "add"),
     }
     assert path.read_text(encoding="utf-8") == behind()
     _decided(run_id, "approve")
@@ -847,3 +873,235 @@ def test_a_copy_made_before_u133_takes_the_discogs_table_and_loads_after_the_hol
     second = _plan(by_hand)
     assert second.buckets == ("jazz",) and second.held == ()
     assert taxonomy.load_taxonomy(second.after).vocabulary("discogs") is not None
+
+
+# U1125: the Peak band's own table, [energy.peak], added whole and never over one the copy holds.
+
+PEAK = ("energy", "peak")
+
+
+def before_u1125() -> str:
+    """The shipped text as a copy made before U1125 has it: version 5 and no Peak band."""
+    return _version(before_peak(_shipped()), 5)
+
+
+def _shipped_peak() -> dict:
+    return tomllib.loads(_shipped())["energy"]["peak"]
+
+
+def test_a_version_5_copy_gains_the_peak_band_and_version_6_and_keeps_every_line():
+    copy = before_u1125()
+    loaded = taxonomy.load_taxonomy(copy)
+    assert loaded.schema_version == 5 and loaded.energy.peak is None
+    found = _plan(copy)
+    assert (found.from_version, found.to_version, found.shipped_version) == (5, 6, 6)
+    assert found.tables == ("energy.peak",)
+    assert found.missing_tables == ("energy.peak",)
+    assert (found.classes, found.buckets, found.vocabularies, found.held) == ((), (), (), ())
+    assert found.behind and found.writes
+    after = taxonomy.load_taxonomy(found.after)
+    assert after.schema_version == 6
+    assert after.energy.peak == taxonomy.load_taxonomy(_shipped()).energy.peak
+    # Every line the copy held is kept byte for byte, only its version line raised.
+    raised = copy.replace("schema_version = 5\n", "schema_version = 6\n", 1)
+    assert raised != copy and found.after.startswith(raised)
+    assert found.after.count("# Added by crate taxonomy upgrade") == 1
+    # The table alone joined [energy]; every other key reads as it did.
+    old, new = tomllib.loads(raised), tomllib.loads(found.after)
+    assert {k: v for k, v in old.items() if k != "energy"} == {
+        k: v for k, v in new.items() if k != "energy"
+    }
+    assert new["energy"] == {**old["energy"], "peak": _shipped_peak()}
+    # A rerun plans nothing.
+    again = _plan(found.after)
+    assert not again.writes and not again.behind and again.after == found.after
+
+
+def test_the_peak_bands_cut_carries_its_comment_paragraph_and_a_missing_table_refuses():
+    cut = upgrade.cut_child(_shipped(), *PEAK)
+    assert cut.startswith(PEAK_START)
+    assert "NO ENERGY LEVEL FILES A TRACK INTO" in cut and "Needs schema_version 6." in cut
+    assert cut.rstrip("\n").endswith('display_labelled = "Peak Energy"')
+    assert tomllib.loads(cut) == {"energy": {"peak": _shipped_peak()}}
+    assert _plan(before_u1125()).after.endswith(cut), "the copy takes the cut as it is"
+    with pytest.raises(ValueError, match=r"declares no \[energy.summit\] table"):
+        upgrade.cut_child(_shipped(), "energy", "summit")
+
+
+def test_the_words_for_a_copy_that_lacks_only_the_peak_band():
+    found = _plan(before_u1125())
+    assert upgrade.gap(found) == (
+        "the active copy states schema_version 5 and the shipped 'default' template "
+        "states 6; it lacks the Peak band [energy.peak]"
+    )
+    assert upgrade.remedy(found) == (
+        "crate taxonomy upgrade raises schema_version to 6 and adds the Peak band "
+        "[energy.peak], never changing an entry the copy holds"
+    )
+
+
+def test_a_peak_band_the_copy_declares_is_never_touched_whatever_it_says():
+    old = 'id = "peak"\ndisplay = "Peak"\ndisplay_labelled = "Peak Energy"\n'
+    assert _shipped().count(old) == 1
+    edited = _shipped().replace(old, 'id = "summit"\ndisplay = "Summit"\n')
+    assert taxonomy.load_taxonomy(edited).energy.peak == taxonomy.PeakBand("summit", "Summit")
+    found = _plan(edited)
+    assert found.tables == () and found.missing_tables == ()
+    assert not found.behind and not found.writes
+    assert found.after == edited
+
+
+def test_a_copy_with_the_peak_band_plans_the_items_and_totals_it_always_did():
+    """The new kind adds no item to a plan that adds no table, so its digest is as it was."""
+    current = upgrade_cli.payload(_plan(_shipped()))
+    assert current["items"] == [] and current["totals"]["tables"] == 0
+    listed = upgrade_cli.payload(_plan(without_discogs(_shipped())))["items"]
+    assert listed == [{"kind": "vocabulary", "id": "discogs", "change": "add"}]
+
+
+def test_a_version_line_that_cannot_be_raised_holds_the_peak_band_with_the_loaders_words():
+    copy = before_u1125().replace("schema_version = 5\n", '"schema_version" = 5\n', 1)
+    assert taxonomy.load_taxonomy(copy).schema_version == 5
+    found = _plan(copy)
+    assert found.tables == () and found.to_version == 5
+    assert [(h.kind, h.id) for h in found.held] == [
+        ("schema_version", "6"), (upgrade.TABLE, "energy.peak"),
+    ]
+    assert any("write schema_version = 6" in reason for reason in found.held[1].reasons)
+    assert found.after == copy, "nothing is written around what is held"
+    assert found.missing_tables == ("energy.peak",) and found.behind
+    assert "the Peak band [energy.peak] is held" in upgrade.remedy(found)
+    assert "it lacks the Peak band [energy.peak]" in upgrade.gap(found)
+
+
+INLINE_ENERGY = (
+    'energy = { enabled = true, scale_max = 10, bands = [{ id = "low", display = "Low", max = 3 }, '
+    '{ id = "med", display = "Med", max = 6 }, { id = "high", display = "High", max = 10 }], '
+    'no_energy_sub = { id = "unsorted", display = "Unsorted" }, rating = { cuts = ['
+    "{ max = 2, rating = 51 }, { max = 4, rating = 102 }, { max = 6, rating = 153 }, "
+    "{ max = 8, rating = 204 }, { max = 10, rating = 255 }] } }\n"
+)
+
+
+def inline_energy() -> str:
+    """``before_u1125`` with its energy written inline, a table no header can add to."""
+    copy = before_u1125()
+    text = _without(copy, "[energy]\n", PEAK_END)
+    line = "schema_version = 5\n"
+    assert text.count(line) == 1
+    text = text.replace(line, line + INLINE_ENERGY)
+    assert tomllib.loads(text)["energy"] == tomllib.loads(copy)["energy"]
+    return text
+
+
+def test_a_copy_that_declares_its_energy_inline_is_held_not_forced():
+    copy = inline_energy()
+    assert taxonomy.load_taxonomy(copy).energy == taxonomy.load_taxonomy(before_u1125()).energy
+    found = _plan(copy)
+    (held,) = found.held
+    assert (held.kind, held.id) == (upgrade.TABLE, "energy.peak")
+    assert "could not take [energy.peak]" in held.reasons[0]
+    assert "add it by hand from the shipped template" in held.reasons[0]
+    assert found.tables == ()
+    # The version is raised all the same, and nothing else is written.
+    assert found.after == copy.replace("schema_version = 5\n", "schema_version = 6\n", 1)
+    assert taxonomy.load_taxonomy(found.after).energy.peak is None
+
+
+def test_a_folder_that_already_holds_a_playlist_of_the_bands_name_holds_it():
+    """The copy named a class Peak, so the band would be that playlist in every energy folder."""
+    old = 'id = "candy"\ndisplay = "Candy"\n'
+    assert before_u1125().count(old) == 1
+    copy = before_u1125().replace(old, 'id = "candy"\ndisplay = "Peak"\n')
+    taxonomy.load_taxonomy(copy)
+    found = _plan(copy)
+    (held,) = found.held
+    assert (held.kind, held.id) == (upgrade.TABLE, "energy.peak")
+    assert any(
+        "its name 'Peak' in [[bucket]] deep_house is already the name" in reason
+        for reason in held.reasons
+    )
+    assert found.tables == ()
+    assert taxonomy.load_taxonomy(found.after).energy.peak is None
+    assert "the Peak band [energy.peak] is held" in upgrade.remedy(found)
+
+
+def test_a_text_with_no_energy_table_holds_the_band_rather_than_declare_one():
+    """The loader refuses such a copy before the planner runs; the step is held to it alone."""
+    held: list[upgrade.Held] = []
+    text = "schema_version = 6\n"
+    after, added = upgrade._child_tables(text, _shipped(), tomllib.loads(_shipped()), "# m", held)
+    assert (after, added) == (text, ())
+    (one,) = held
+    assert (one.kind, one.id) == (upgrade.TABLE, "energy.peak")
+    assert "declares no [energy] table" in one.reasons[0]
+
+
+LABELS = (
+    'energy = { enabled = true, band_display = { low = "Low Energy", med = "Med Energy", '
+    'high = "High Energy" } }\n'
+)
+
+
+def test_a_bucket_the_copy_labels_reads_peak_energy_after_the_upgrade_with_no_hand_edit():
+    """The live copy labels its House folder's bands, which the shipped template does not."""
+    line = 'id = "house_funky_disco"\ndisplay = "House / Funky House / Disco"\n'
+    assert before_u1125().count(line) == 1
+    copy = before_u1125().replace(line, line + LABELS)
+    labelled = _bucket(copy, "house_funky_disco")
+    assert labelled.energy.band_display["high"] == "High Energy"
+    found = _plan(copy)
+    assert found.tables == ("energy.peak",) and found.held == ()
+    after = taxonomy.load_taxonomy(found.after)
+    assert _bucket(found.after, "house_funky_disco") == labelled, "the bucket is as the copy had it"
+    place = taxonomy.peak_place(after.bucket("house_funky_disco"), after.energy)
+    assert place == taxonomy.Sub("peak", "Peak Energy")
+    plain = taxonomy.peak_place(after.bucket("deep_house"), after.energy)
+    assert plain == taxonomy.Sub("peak", "Peak")
+    assert taxonomy.band_places(after.bucket("house_funky_disco"), after.energy) == {
+        "low": "Low Energy", "med": "Med Energy", "high": "High Energy",
+        "unsorted": "Unsorted", "peak": "Peak Energy",
+    }
+
+
+def test_the_verb_asks_then_adds_the_peak_band(configured):
+    copy = before_u1125()
+    path = write_active(configured, copy)
+    run_id, refused = _asked()
+    shown = refused["cause"]["detail"]["shown"]
+    assert {(i["kind"], i["id"], i["change"]) for i in shown["items"]} == {
+        ("schema_version", "6", "raise"), ("table", "energy.peak", "add"),
+    }
+    assert path.read_text(encoding="utf-8") == copy, "the gate wrote nothing"
+    _decided(run_id, "approve")
+    acted = _acted(run_id)
+    assert acted["data"]["totals"]["tables"] == 1
+    assert [w["code"] for w in acted["warnings"]] == [upgrade_cli.UPGRADED]
+    assert "declares the Peak band [energy.peak]" in acted["warnings"][0]["message"]
+    assert path.read_text(encoding="utf-8") == _plan(copy).after
+    assert active_taxonomy.load(configured).energy.peak is not None
+    code, again = drive(VERB)
+    assert again["outcome"] == "no_op"
+    assert [w["code"] for w in again["warnings"]] == [upgrade_cli.NOTHING_TO_UPGRADE]
+
+
+def test_the_verb_says_a_held_peak_band_by_its_name_and_writes_around_it(configured):
+    path, run_id = _resumed(configured, inline_energy())
+    acted = _acted(run_id)
+    assert [w["code"] for w in acted["warnings"]] == [upgrade_cli.HELD, upgrade_cli.UPGRADED]
+    said = acted["warnings"][0]["message"]
+    assert said.startswith("the Peak band [energy.peak] from the shipped 'default' template was not added")
+    assert "Peak band" not in acted["warnings"][1]["message"]
+    assert taxonomy.load_taxonomy(path.read_text(encoding="utf-8")).energy.peak is None
+
+
+def test_a_crlf_copy_gains_the_peak_band_in_its_own_line_ending(configured):
+    crlf = before_u1125().replace("\n", "\r\n")
+    path, run_id = _resumed(configured, crlf)
+    _acted(run_id)
+    (kept,) = _backups(path)
+    assert kept.read_bytes() == crlf.encode("utf-8")
+    written = path.read_bytes()
+    assert written.count(b"\n") == written.count(b"\r\n")
+    assert upgrade_cli.as_read(written) == _plan(before_u1125()).after
+    assert b"[energy.peak]\r\n" in written
