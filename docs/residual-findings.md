@@ -2129,3 +2129,27 @@ producer is a hand edited non standard spelling.
 **Closes when:** U1126 lands for the third; the first two are driven at an attended sitting on a copy, or in a test. Ledger only.
 
 **The third closed 2026-12-17, U1126 (#1543).** The deal carries `hand_energy` `peak` for a track whose file carries the mark and no answer waits, and Sift shows it chosen by hand on its Peak button. The first two stay open.
+
+---
+
+## R-2727. A band answer on a marked track filed in two genre folders leaves the second folder's Peak playlist where that folder lacks the band chosen
+
+**Found:** at the review of #1543, U1126, round two, 2026-12-17.
+
+**The mechanism.** A Low, Med or High answer on a track that carries the Peak mark takes the mark off and refiles the track by `route resort`'s rule (`organize.mirror_edits._refile`), which leaves every routed playlist routing does not name. `swipe.energies._unreached` makes the answer wait only where the band chosen in the genre's own folder is missing, so where a second genre's folder holds the Peak playlist and not the band, the track leaves that folder's Peak playlist and joins nothing there; the gate says it, "not in the tree yet: Afro House / Med". `crate tag peak --clear` from the same state makes the missing band (`_peak_memberships`) and files the track in it, so the two ways of taking the mark off disagree on that folder.
+
+**Measured cost.** Driven by the reviewer on a fixture: Deep House and Afro House both file the track, Afro House holding only High; `tag peak`, then a phone Med answer, and the track ends in Deep House / Med alone. An unmarked track does the same since U1024. The session record keeps the mark for a restore, and the next `route resort` making the band was not driven.
+
+**Closes when:** the band answer makes a missing band place in a folder that already exists, as the peak move does, or leaves that folder's Peak playlist alone. Ledger only.
+
+---
+
+## R-2728. U1126's Peak answer was not driven from a real phone, through restore from a backup, or in the Mac app's gate summary
+
+**Found:** at the build of #1543, U1126, 2026-12-17.
+
+**The mechanism.** Three paths were not run in the cloud container. (1) Peak answered from a real phone and applied with `crate swipe apply` on the live library, read in rekordbox. (2) `restore --from-backup` over a `swipe apply` session that set or took off a Peak mark; `crate restore run` of one was driven by the reviewer and puts the memberships and each mark back. (3) The Mac app's gate summary (`app/Sources/CrateEngine/GateSummary.swift`) reading a Peak row, which by its text says "peak energy, moves from ... to ...", read and not compiled here.
+
+**Measured cost.** Not driven, each of the three. The first is the card's own verification, owed at an attended sitting.
+
+**Closes when:** an attended sitting answers Peak on two tracks from the phone, runs `crate swipe apply`, and reads both in their genre's Peak playlist and out of High; the other two are driven in a test or on a copy. Ledger only.
