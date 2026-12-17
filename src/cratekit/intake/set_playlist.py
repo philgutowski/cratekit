@@ -518,8 +518,11 @@ class SetPlaylistPlan:
         """The members the playlist holds, one per row, in set order (U1136).
 
         THE ONE COUNT, read by the gate's ``set tracks`` and by
-        :func:`write_members`, so the two cannot disagree. Derived from the
-        members and kept out of :func:`identity`, which names every member.
+        :func:`write_members`. The write holds fewer only when a landing's
+        ``by_target`` gives two of these one row (two targets one row, or a
+        target a row another member holds), which a plan cannot see; no
+        landing driven reaches it. Derived from the members and kept out of
+        :func:`identity`, which names every member.
         """
         return held_members(self.members)
 

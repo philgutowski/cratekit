@@ -174,3 +174,26 @@ def test_a_landing_with_two_heard_versions_of_one_staged_file_counts_one(native_
     rows = inspiration._row_ids_by_name(cfg)
     item = inspiration._set_item(acted)
     assert inspiration._members(cfg, item["id"]) == [rows["One"], rows["Two"]]
+
+
+def test_both_positions_of_a_version_whose_file_did_not_land_are_named_left_out(
+    native_library, silence
+):
+    """One held row at the gate; when its file is refused at the move, each position is named."""
+    cfg = inspiration._with_folder(native_library)
+    tracks = {"rc_a": inspiration._track("One"), "rc_b": inspiration._track("One", isrc="X1")}
+    job_id = inspiration._run(inspiration._queued(cfg, tracks, **{
+        intake_cli.SOURCE: "x", intake_cli.PAGE: {},
+    }))
+    # A batch landed into again by name goes back to its filed folder (U164).
+    inspiration._stage(cfg, silence, "Zero")
+    inspiration._ok(inspiration._land())
+    inspiration._staged(cfg, silence, "One", "Extra")
+    (inspiration._music(cfg, inspiration.BATCH) / "One.flac").write_bytes(b"taken")
+    acted, shown = inspiration._ok(inspiration._land("--set", job_id, *inspiration.WORDS))
+    assert shown["set tracks"] == 1 and shown[MERGED].startswith("1 heard twice, held once")
+    totals = acted["data"]["totals"]
+    assert totals["set playlist tracks"] == 0 and totals["set playlist left out"] == 2
+    (left,) = inspiration._warned(acted, set_playlist.LEFT_OUT)
+    assert "1. Probe - One (its file did not land)" in left["message"]
+    assert "2. Probe - One (its file did not land)" in left["message"]
