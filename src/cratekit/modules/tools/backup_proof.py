@@ -4,6 +4,8 @@ what the last completed backup held. Re-exported by :mod:`cratekit.modules.tools
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from cratekit.core import backup_facts, config
 from cratekit.modules.tools import backup_record
 
@@ -11,12 +13,14 @@ from cratekit.modules.tools import backup_record
 EMPTIED_FLAG = "--library-emptied"
 
 
-def _history(cfg: config.Config) -> tuple[int | None, str] | None:
+def _history(cfg: config.Config, excludes: Sequence[str]) -> tuple[int | None, str] | None:
     """How many of the library's files the last completed backup held (None if
     unreadable), and which record says so, or None when none says a backup was
-    kept: the census alone if there is one, then the record, then the fact."""
+    kept: the census if it was counted under today's folders left out, then the
+    record counted as today's walk counts (U1124), then a census counted under
+    others, whose count is not today's, then the fact."""
     census = backup_record.read_census(cfg)
-    if census is not None:
+    if census is not None and set(census.left_out) == set(cfg.backup.exclude or ()):
         return census.files, "the last completed backup"
     manifest, _ = backup_record.read_manifest()
     if (
@@ -25,9 +29,13 @@ def _history(cfg: config.Config) -> tuple[int | None, str] | None:
         and manifest.dest == str(cfg.backup.dest)
     ):
         return (
-            backup_record.count_held(manifest.entries, cfg.library.state_dirname),
+            backup_record.count_carried(manifest.entries, excludes, cfg.library.state_dirname),
             "the record of the last completed backup",
         )
+    if census is not None:
+        # Counted while other folders were left out: a backup was kept, but its
+        # count is no floor for a walk that leaves out a different set.
+        return None, "the last completed backup"
     try:
         fact = backup_facts.read_facts(cfg).get(backup_facts.Portion.FILES)
     except backup_facts.BackupFactsUnreadable:
@@ -38,7 +46,7 @@ def _history(cfg: config.Config) -> tuple[int | None, str] | None:
 
 
 def _unproven(
-    cfg: config.Config, *, anything: bool, held: int, emptied: bool
+    cfg: config.Config, *, anything: bool, held: int, emptied: bool, excludes: Sequence[str]
 ) -> tuple[str, bool]:
     """Why what the root holds does not prove it is the library, or an empty
     string, and whether it is a new library's first backup. ``emptied`` passes
@@ -63,7 +71,7 @@ def _unproven(
             f"so nothing was sent or archived. Mount the library's volume and back up again; a "
             f"library emptied before its first completed backup needs no flag"
         ), False
-    history = _history(cfg)
+    history = _history(cfg, excludes)
     if not anything:
         held_before = ""
         if history is not None and history[0]:

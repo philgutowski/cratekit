@@ -565,6 +565,9 @@ class Census:
     read, which still says a backup happened."""
 
     files: int | None
+    #: The folders ``backup.exclude`` named when it was counted (U1124), so a
+    #: count taken under another list is never held against today's walk.
+    left_out: tuple[str, ...] = ()
 
 
 def census_path() -> Path:
@@ -579,6 +582,21 @@ def held(rel: str, state_dirname: str) -> bool:
 def count_held(entries: Iterable[str], state_dirname: str) -> int:
     """How many walked paths lie outside the library's own state folder."""
     return sum(1 for rel in entries if held(rel, state_dirname))
+
+
+def count_carried(entries: Iterable[str], excludes: Sequence[str], state_dirname: str) -> int:
+    """How many recorded paths outside the state folder a walk under ``excludes``
+    would still carry: a record kept under another list of excludes, counted as
+    today's walk counts (U1124). An untranslatable exclude is left out, as
+    :func:`probe` leaves it."""
+    matcher = _excludes([p for p in excludes if not any(c in _UNTRANSLATED for c in p)])
+
+    def carried(rel: str) -> bool:
+        parts = rel.split("/")
+        folders = ("/".join(parts[:end]) for end in range(1, len(parts)))
+        return not matcher.file(rel) and not any(matcher.directory(f) for f in folders)
+
+    return sum(1 for rel in entries if held(rel, state_dirname) and carried(rel))
 
 
 def probe(
@@ -653,9 +671,13 @@ def read_census(cfg: config.Config) -> Census | None:
         files = data["files"]
         if files is not None and (not isinstance(files, int) or isinstance(files, bool) or files < 0):
             raise ValueError("not a count")
+        # A census written before U1124, or with nothing left out, names none.
+        left_out = data.get("left_out", [])
+        if not isinstance(left_out, list) or not all(isinstance(one, str) for one in left_out):
+            raise ValueError("not a list of folders")
     except (ValueError, KeyError, TypeError, UnicodeDecodeError):
         return Census(files=None)
-    return Census(files=files)
+    return Census(files=files, left_out=tuple(left_out))
 
 
 def write_census(cfg: config.Config, files: int, *, at: datetime) -> Path:
@@ -665,6 +687,9 @@ def write_census(cfg: config.Config, files: int, *, at: datetime) -> Path:
         "schema_version": SCHEMA_VERSION, "library_root": str(cfg.library.root),
         "dest": str(cfg.backup.dest), "files": files, "written_at": at.isoformat(),
     }
+    # Written only when a folder is left out, so a census without one is today's.
+    if cfg.backup.exclude:
+        payload["left_out"] = list(cfg.backup.exclude)
     path = census_path()
     config.atomic_write_bytes(
         json.dumps(payload, indent=2, sort_keys=True).encode("utf-8") + b"\n", path
@@ -676,7 +701,7 @@ __all__ = [
     "CENSUS_KEY", "DOUBT", "LIBRARY_FLOOR", "FINGERPRINT_KEY", "MANIFEST_KEY", "MAYBE",
     "QUICK_LIMIT",
     "RACY_SECONDS", "SCHEMA_VERSION", "Census", "Difference", "Entry", "Manifest", "Walk",
-    "WalkRefused", "census_path", "count_held", "database_fingerprint", "difference",
+    "WalkRefused", "census_path", "count_carried", "count_held", "database_fingerprint", "difference",
     "fingerprint_key", "fingerprint_path", "first_uncomposed", "held", "invalidate",
     "manifest_mismatch", "manifest_path", "new_token", "paths_from", "paths_list", "probe",
     "read_census", "read_fingerprint", "read_manifest", "rename_candidates", "root_still_holds",
