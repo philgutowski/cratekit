@@ -2305,11 +2305,26 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   in a pass, when every track it asked for was already owned, filed or not,
   into the year filing reads (its mark's in local time, else this year); a job one track
   short is refused, and a playlist already paired is counted, never planned.
-- `sync twins` is on the rehearsal rule (U1093): every item it writes is an
-  add (a year folder, a twin, each of its tracks), so its gate reads
-  `skipped` and it applies with no copy, unless the plan holds more items
+- **A twin lands in the rekordbox folder its Tidal folder names (U1133).** A
+  Tidal playlist directly in a Tidal root folder named as one rekordbox top
+  level folder, matched as `library.keep_folders` are (case and inner spaces
+  count), has its twin there: `custom playlist twins` reads
+  `TOOLBOX / Peak Energy House`. A Cratekit tree, a twins' folder, another
+  app's folder, a keep folder, a name rekordbox's root holds twice and a root
+  playlist are never a twin's home: the twin goes to `Custom Playlists <year>`
+  and the screen says why. A landing reads Tidal's folders once; when it
+  cannot (no session, offline), every twin goes to its year folder and the
+  landing says so. `sync twins` (not with `--job`) moves each twin already in
+  `Custom Playlists <year>` whose Tidal folder now has a home: its gate shows
+  `moves`, and the move keeps the twin's row, its pair, its tracks and their
+  order. A home that holds the twin's name already, or two of its name, keeps
+  the twin where it is, named under `not moved`. The twin keeps its name.
+- `sync twins` is on the rehearsal rule (U1093): every item it makes is an
+  add (a year folder, a twin, each of its tracks), so a plan of those reads
+  `skipped` and applies with no copy, unless the plan holds more items
   than `gates.rehearsal_threshold` or the backfill is unproven or its write
-  code changed since its last equal rehearsal; then an apply is refused
+  code changed since its last equal rehearsal; a move is a change (U1133), so
+  a plan holding one is always rehearsed first. Until then an apply is refused
   `rehearsal-required` until `crate sync twins --rehearse` writes the plan on
   a copy and records it (`--if-required` rehearses only then). Its gate shows
   `plan writes`, `rehearsal requirement` and `rehearsal_verdict`. A write

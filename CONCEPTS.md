@@ -1486,8 +1486,10 @@ kept under `mirror_plans`, so the answering run applies the approved plan.
 ### Custom playlist twin
 The rekordbox copy of a downloaded custom playlist (`sync/twins.py`,
 `crate sync twins`): named as on the account less any old `DOWNLOADED `, in
-`Custom Playlists <year>` beside INBOX, paired with the account playlist. Never
-rotated. A playlist taken with every track already owned lands nothing, so its
+`Custom Playlists <year>` beside INBOX, paired with the account playlist, or in
+its **home**, the rekordbox top level folder named as the account folder that
+lists the playlist (U1133, `twins.home_of`), where `sync twins` also moves one
+already landed. Never rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667).
 
