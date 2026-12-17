@@ -794,7 +794,6 @@ def _peak_edit(declared: Any, decision: edits.Decision, truth: Any) -> str:
     """Why a MOVE on the account into a Peak band, or of a marked file into another band, is
     not taken, or empty (U1125). No energy level files a track Peak and none files a marked
     one anywhere else, so the retag a MOVE is would leave the track where it sits."""
-    from cratekit.core import routing
     from cratekit.modules.outbound import mirror_edits as edits
 
     if decision.outcome != edits.MOVE or decision.to is None:

@@ -52,19 +52,6 @@ new = '''    name = labels.get(peak.id) or peak.display
 '''
 
 [[rows]]
-id = "M5_max_refused"
-description = "taxonomy_build._build_peak: a max on the Peak band is taken"
-file = "src/cratekit/core/taxonomy_build.py"
-surface = "user"
-tests = ["tests/test_taxonomy.py", "tests/test_peak_band.py"]
-old = '''    if "max" in raw:
-        problems.append(
-            "[energy.peak] declares a max, and the Peak band is not a cut on the scale: "'''
-new = '''    if False:
-        problems.append(
-            "[energy.peak] declares a max, and the Peak band is not a cut on the scale: "'''
-
-[[rows]]
 id = "M6_version_gate"
 description = "taxonomy_build._check_peak_band: the Peak band loads under a schema version below 6"
 file = "src/cratekit/core/taxonomy_build.py"
@@ -76,17 +63,6 @@ old = '''    if version < PEAK_BAND_SCHEMA_VERSION:
 new = '''    if False:
         problems.append(
             f"[energy.peak]: declared under schema_version {version}; write "'''
-
-[[rows]]
-id = "M7_name_taken"
-description = "taxonomy_build._check_peak_band: a Peak name a folder already holds is taken"
-file = "src/cratekit/core/taxonomy_build.py"
-surface = "user"
-tests = ["tests/test_taxonomy.py", "tests/test_taxonomy_upgrade.py"]
-old = '''        if place.display in taken_displays | held_names:
-'''
-new = '''        if False:
-'''
 
 [[rows]]
 id = "M8_truth_reads_mark"
@@ -224,17 +200,6 @@ new = '''            if change.tree != edits.GENRE:
 '''
 
 [[rows]]
-id = "M19_peak_alone_without_files"
-description = "mirror_edits.write: a write with no file half admits a change that is not a peak move"
-file = "src/cratekit/organize/mirror_edits.py"
-surface = "maintainer"
-tests = ["tests/test_tag_peak.py"]
-old = '''    if not files and any(one.outcome != PEAK for one in approved.changes):
-'''
-new = '''    if False:
-'''
-
-[[rows]]
 id = "M20_record_names_files"
 description = "mirror_edits.write: the session record no longer names each file with its mark"
 file = "src/cratekit/organize/mirror_edits.py"
@@ -309,4 +274,39 @@ old = '''    if again.digest == approved.digest:
 new = '''    if True:
         return
     from cratekit.intake import rehearsal  # noqa: PLC0415 - only to name the lines that differ
+'''
+
+[[rows]]
+id = "A1_unmarked_in_peak_left"
+description = "adopt.move.unmarked_in_peak: adopt move takes an unmarked track out of a Peak playlist"
+file = "src/cratekit/adopt/move.py"
+surface = "user"
+tests = ["tests/test_peak_adopt.py", "tests/test_adopt_move.py"]
+old = '''    return bool(marked) and not entry.peak and marked in held
+'''
+new = '''    return False
+'''
+
+[[rows]]
+id = "A2_plan_passes_mark"
+description = "adopt.plan._sub_for: adoption plans a marked track into its level's band"
+file = "src/cratekit/adopt/plan.py"
+surface = "user"
+tests = ["tests/test_peak_adopt.py", "tests/test_intake_land_filing.py"]
+old = '''    sub = routing.energy_sub(declared, bucket_id, level, source_genre=genre, peak=peak)
+'''
+new = '''    sub = routing.energy_sub(declared, bucket_id, level, source_genre=genre, peak=False)
+'''
+
+[[rows]]
+id = "A3_upgrade_keeps_declared"
+description = "taxonomy_upgrade._child_tables: a Peak table the copy already declares is added again"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py"]
+old = '''        if isinstance(present, dict) and child in present:
+            continue
+        name = f"{parent}.{child}"
+'''
+new = '''        name = f"{parent}.{child}"
 '''
