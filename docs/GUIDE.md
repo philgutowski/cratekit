@@ -1714,6 +1714,45 @@ took a number (` 2`) and whose rename was cut short is listed `referenced`
 instead, since a rerun cannot tell its playlist from the one holding the name
 without the number. A second run finds nothing to rename and asks nothing.
 
+**Put named tracks on a playlist you made by hand** (U1142). `crate playlist
+add` takes the playlist by its row id or its path from the top of the tree,
+each folder's name joined by ` / `, and the tracks by content row id, one
+`ROW` or `--rows FILE` with one id per line in playing order:
+
+```bash
+crate playlist add "Sets / Warmup" --rows rows.txt          # after its last track, in this order
+crate playlist add "Sets / Warmup" 1234                     # one track
+crate playlist add --new "Warmup Plus" --beside "Sets / Warmup" --rows rows.txt
+```
+
+An append puts the tracks after the playlist's last track in the order given;
+a track already on it is skipped and said, never moved or doubled. `--new
+NAME --beside PLAYLIST` makes a playlist of that name last in the same
+folder, holding exactly the rows given in their order, so a copy with tracks
+worked in between is one file; the playlist beside it is never changed, and a
+name the folder already holds is refused. A path or id that reaches several
+playlists lists each with its path and id and refuses; so does a folder, a
+smart playlist, a removed playlist, a row of no recorded kind, a row named
+twice, and a playlist inside anything Cratekit writes (the genre tree and the
+other trees the taxonomy names, INBOX, a tree the registry records, a twin
+folder, another app's folder, the favourites), whose next pass would undo the
+add. A row the library does not hold, or holds as removed, refuses the plan
+before the gate, naming every one. A playlist paired with one on the account
+is written, and the answer says the next `crate sync pair` pass carries the
+tracks to the account. The gate, `playlist.add.approve`, shows the playlist's
+path, each track in order with its place, key, tempo and length, as the
+collection holds them and never written, and the playlist's length before and
+after. **A small add is never rehearsed** (decided by Phillip on 2026-12-17):
+a plan that only adds and holds no more items than `gates.rehearsal_threshold`
+goes straight to its gate, read `skipped`, even before the verb's first
+rehearsed apply and after its write code changes. A plan over the threshold,
+or one into a playlist with a gap in its numbering, whose commit would move a
+track already there, is rehearsed first with `--rehearse`; `--if-required`
+works as on `favorites add`. Everything else about a live write stays:
+rekordbox and its agent closed, the backup acknowledgment, the session lock
+and its snapshot, the write marked adds only, the integrity check and the
+order read back. The answer names the session a restore takes.
+
 **On the xml bridge** the landing needs `--export`, takes `intake.land.confirm`,
 and writes an importable file beside the library: `PASS_inboxed.xml` with
 `--pass`, `NAME_inboxed.xml` with only `--name`. Import it into rekordbox,

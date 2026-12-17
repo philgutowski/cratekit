@@ -121,6 +121,10 @@ hunt what a green suite cannot see, as METHOD lists.
   apply after an equal rehearsal, or its write code changed since. A plan that
   only adds goes straight to its gate, read `skipped`, and the guarded writer
   refuses and rolls back any commit of it that would change what was there.
+  `playlist add` (U1142) carries the rule's one exemption, decided by Phillip
+  on 2026-12-17 ("you don't have to run a rehearsal for small changes like
+  these"): its plan that only adds, at or under the threshold, goes straight
+  to its gate though the verb is unproven or its write code changed.
   `intake land`, and so `sync land`, `sync night`, `label sync --go` and the
   app's Sync, are on the rule, with the pass's owned hearts alone, `sync
   twins` (U1093), `favorites add` (U1094), the filing after a landing,
