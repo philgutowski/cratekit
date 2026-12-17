@@ -1392,7 +1392,9 @@ crate intake missing --list PATH      # a text list, searched on the provider
   is written as `NAME-found-DIGEST.list.json`, so a run after a review answer
   writes a new list.
 - A missing track already sitting in download staging (same ISRC) is counted
-  `staged` and not listed.
+  `staged` and not listed. `--staging FOLDER` reads that folder instead, such
+  as a set's own under `intake land-set`, so a file in staging itself is not
+  counted.
 - With `--run`, a track a marked playlist was settled without, whose review
   question a person answered for the other version since (`crate sync
   leftovers`), is listed with the pass's own missing tracks once the library,
@@ -1419,11 +1421,14 @@ Download and audit:
 
 ```bash
 crate acquire download LIST
+crate acquire download LIST --into FOLDER   # into a folder of its own inside download staging
 crate acquire audit                # files that break the lossless policy
 ```
 
 `acquire download` fetches into download staging through the configured
-adapter, paced. A track refused for good is skipped and named in an
+adapter, paced. `--into` names a folder of its own directly inside download
+staging, which the job freezes, so a landing of that folder takes this
+download alone; a folder anywhere else, or with `--job`, is refused. A track refused for good is skipped and named in an
 `acquire-refused` warning. The provider answers a track the account may not
 stream with the same 401 as a session it rejects, so the vendored adapter reads
 a 401 on a track's stream, right after the lookup of that same track succeeded,
@@ -2265,9 +2270,30 @@ continue; nothing fetched is fetched again. It needs a native intake tree.
 
 ```bash
 crate intake set https://example.com/mix --dj NAME --set-name NAME
+crate intake land-set JOB [JOB ...]         # each identified set to its landing gate, in a folder of its own
 crate export set TRACKLIST [--name NAME]    # a set or typed tracklist as a private account playlist
 crate export archive [NAME]                 # file a downloaded set's playlist in Downloaded Sets <year>, recorded as taken
 ```
+
+`intake land-set` takes each finished set job, in the order given, from its
+missing tracks to its landing gate, as `sync land` does for a pass: `intake
+missing --job JOB --staging FOLDER`, `acquire download LIST --into FOLDER`,
+then the tail (`tag folder`, `tag guess`, `analyze run`, `analyze restamp`,
+`name apply`), the rehearsal when the rule requires one, and `intake land
+FOLDER --set JOB`, which stops at `intake.land.native`. Each set has a folder
+of its own, `set-JOB` inside download staging, so a set lands as its own batch
+with its own INSPIRATION playlist and a file another download left in
+staging is never moved or landed by it. A set whose every track is owned
+plans `intake inspiration --job JOB` to its gate instead. A refusal (two
+files `name apply` would give one name, a rehearsal that fails) ends that set
+alone, the files named and left in its folder, and the next set goes on; a
+track refused for good at the download is named and the set still lands. The
+run ends at the first set waiting at its gate, naming the sets after it: once
+that landing is answered and applied, run the same command again, which
+passes over each set already landed, so the next set's missing list and plan
+are read after it. Each set's summary names its folder, batch, playlist and
+member count, the tracks left out and the files left without a genre. It
+refuses while rekordbox or a backup is running and answers no gate.
 
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score; the rest are named on
