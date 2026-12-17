@@ -1,0 +1,239 @@
+name = "u1126"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_peak_a_value"
+description = "answers.ENERGY_VALUES: peak is no longer an energy value, so the Mac refuses every Peak answer"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''ENERGY_VALUES: tuple[str, ...] = (*BAND_VALUES, PEAK)'''
+new = '''ENERGY_VALUES: tuple[str, ...] = (*BAND_VALUES,)'''
+
+[[rows]]
+id = "A2_unknown_refused"
+description = "answers._answer: an energy value outside the four is no longer refused, so it is recorded and guessed at"
+file = "src/cratekit/swipe/answers.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''    if kind is Kind.ENERGY and value not in ENERGY_VALUES:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "D1_split_reads_three"
+description = "deal_cli.energy_of: the three way split is counted against the four values, so no bucket splits"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''if len(declared.energy.bands) != len(answers.BAND_VALUES):'''
+new = '''if len(declared.energy.bands) != len(answers.ENERGY_VALUES):'''
+
+[[rows]]
+id = "D2_waiting_shown"
+description = "deal_cli.hand_energy: an answer still waiting is no longer shown as sent over the mark"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''    if standing is not None and standing.state is answers.State.WAITING:
+        return standing.answer.value'''
+new = '''    if False:
+        return standing.answer.value'''
+
+[[rows]]
+id = "D3_mark_shown"
+description = "deal_cli.hand_energy: a file that carries the Peak mark is no longer shown Peak by hand"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''    if peaked:
+        return answers.PEAK'''
+new = '''    if False:
+        return answers.PEAK'''
+
+[[rows]]
+id = "D4_gone_mark_blank"
+description = "deal_cli.hand_energy: a settled Peak answer whose mark is gone is still shown Peak"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''    if standing is None or standing.answer.value == answers.PEAK:'''
+new = '''    if standing is None:'''
+
+[[rows]]
+id = "D5_deal_reads_mark"
+description = "deal_items: the deal no longer reads the file's Peak mark"
+file = "src/cratekit/swipe/deal_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''        peaked = bool(tags.read_tag(path, "peakhand")) if path and split is not False else False'''
+new = '''        peaked = False'''
+
+[[rows]]
+id = "E1_peak_branch"
+description = "plan_energies: a Peak answer is no longer planned as a peak move"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''            if one.dealt.value == answers.PEAK:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "E2_no_split_peak"
+description = "plan_energies: a Peak answer on a genre with no energy split is no longer kept by name"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                elif peak is None:
+                    planned.append(replace(one, answer=plan.KEPT, why=NO_SPLIT))'''
+new = '''                elif False:
+                    planned.append(replace(one, answer=plan.KEPT, why=NO_SPLIT))'''
+
+[[rows]]
+id = "E3_no_peak_band"
+description = "plan_energies: a Peak answer where the taxonomy has no Peak band is no longer kept"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                elif not peak:'''
+new = '''                elif False:'''
+
+[[rows]]
+id = "E4_already_peak"
+description = "plan_energies: a Peak answer on a file already marked is no longer no effect"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                elif peaked:
+                    planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_PEAK))'''
+new = '''                elif False:
+                    planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_PEAK))'''
+
+[[rows]]
+id = "E5_peak_unreadable"
+description = "plan_energies: a Peak mark that cannot be read no longer leaves the answer waiting"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''            if mark is None or peaked is None:'''
+new = '''            if mark is None:'''
+
+[[rows]]
+id = "E6_in_band_needs_unmarked"
+description = "plan_energies: a band answer on a marked track in that band reads no effect and keeps the mark"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                mark and not peaked
+'''
+new = '''                mark
+'''
+
+[[rows]]
+id = "E7_band_carries_mark"
+description = "plan_energies: the band move is not told the mark the file carries"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                    hand=day, peak_was=peaked,'''
+new = '''                    hand=day,'''
+
+[[rows]]
+id = "E8_peak_writes_day"
+description = "plan_energies: the peak move is given no day, so the file is filed Peak with no mark"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                        mark=True, hand=day, marked=peaked,'''
+new = '''                        mark=True, hand="", marked=peaked,'''
+
+[[rows]]
+id = "E9_unreached_waits"
+description = "plan_energies: a mark set or taken off whose place cannot be reached is written anyway"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''        unreached = _unreached(change, asked.get(one.arrival))
+        if unreached:'''
+new = '''        unreached = _unreached(change, asked.get(one.arrival))
+        if False:'''
+
+[[rows]]
+id = "E10_band_waits_for_its_own"
+description = "_unreached: a band chosen for a marked file waits for any place the refile misses, not only its own band"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''    return (wanted,) if wanted in change.missing else ()'''
+new = '''    return change.missing'''
+
+[[rows]]
+id = "E11_no_tree_covers_peak"
+description = "plan_energies: a routing tree that cannot be read leaves only band answers waiting"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                replace(one, answer=plan.LEFT, why=NO_TREE) if one.arrival in asked or one.arrival in marking'''
+new = '''                replace(one, answer=plan.LEFT, why=NO_TREE) if one.arrival in asked'''
+
+[[rows]]
+id = "E12_named_apart"
+description = "said: a Peak answer is no longer named apart on the gate"
+file = "src/cratekit/swipe/energies.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''        if change.outcome == mirror_edits.PEAK:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M1_moved_unmarked"
+description = "plan_band_moves: the band move refiles the file as still marked"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''            second_genre=truth.second_genre, voxdetector=truth.voxdetector, peak=False,'''
+new = '''            second_genre=truth.second_genre, voxdetector=truth.voxdetector, peak=truth.peak,'''
+
+[[rows]]
+id = "M2_change_clears"
+description = "plan_band_moves: a band chosen for a marked file no longer asks the mark off"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''            **({"peak": False, "peak_was": move.peak_was} if truth.peak else {}),'''
+new = '''            **({}),'''
+
+[[rows]]
+id = "M3_save_clears"
+description = "_write_tags: the band save no longer clears the Peak mark"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                clear=[hand_marks.mark_of("peak")] if clears else [],'''
+new = '''                clear=[],'''
+
+[[rows]]
+id = "M4_stale_mark"
+description = "_write_tags: a Peak mark that moved since the plan is cleared anyway"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''        if clears and hand_marks.read_mark(path, "peak") != change.peak_was:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M5_read_back_clear"
+description = "_write_tags: the cleared mark is not read back"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''            and (not clears or hand_marks.read_mark(path, "peak") == "")'''
+new = '''            and True'''
+
+[[rows]]
+id = "M6_record_band_clear"
+description = "write: a band answer that takes the mark off no longer records the mark for a restore"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_apply_peak.py", "tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py", "tests/test_swipe_energy.py", "tests/test_swipe_web.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''    peaks = [one for one in approved.changes if one.peak is not None]'''
+new = '''    peaks = [one for one in approved.changes if one.outcome == PEAK]'''
