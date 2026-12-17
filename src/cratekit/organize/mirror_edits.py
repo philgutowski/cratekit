@@ -716,7 +716,8 @@ BAND = "band"
 @dataclass(frozen=True, slots=True)
 class BandMove:
     """One track a person put in an energy band (U1024): its row, its file and the file's
-    readings, the genre folder and band playlist chosen, and the day, its hand mark's value."""
+    readings, the genre folder and band playlist chosen, and the day, its hand mark's value.
+    ``peak_was`` is the Peak mark the file carries now (U1126), ``""`` for none."""
 
     content_id: str
     shown: str
@@ -725,6 +726,7 @@ class BandMove:
     folder: str
     playlist: str
     hand: str
+    peak_was: str = ""
 
 
 def plan_band_moves(
@@ -739,6 +741,11 @@ def plan_band_moves(
     the memberships by the rule ``route resort`` writes by. ``voxed`` is each row
     whose vox My Tag the same pass adds (True) or takes off (False) before the
     move. Raises the refusal of the routing tree.
+
+    A BAND CHOSEN FOR A FILE THAT CARRIES THE PEAK MARK TAKES THE MARK OFF (U1126),
+    so one answer always states the track's place: the change clears the mark it
+    carries and its memberships are those of the file as it will be, unmarked, by
+    the resort's own rule, every Peak playlist it holds left.
     """
     from cratekit.write import rebuild, vox_tag
 
@@ -757,26 +764,22 @@ def plan_band_moves(
             found[move.content_id] = None
             continue
         level = target[1]
+        # THE FILE AS IT WILL BE: the level chosen and no Peak mark (U1126), so a
+        # marked file leaves its Peak playlist by the resort's rule, which leaves
+        # every routed playlist routing does not name.
         moved = rebuild.Truth(
             location=str(move.path), genre=truth.genre, energy=level, voxlevel=truth.voxlevel,
-            second_genre=truth.second_genre, voxdetector=truth.voxdetector, peak=truth.peak,
-        )
-        # THE PEAK MARK IS KEPT (U1125): a marked file is given the level and its
-        # memberships are the mark's, by the peak move's own rule, which makes a
-        # Peak playlist its folder lacks and never leaves a band with nowhere to
-        # go. The refile below leaves every routed playlist routing does not
-        # name, and for a marked file that would be its Peak playlist wherever
-        # the one the mark names is not in the tree yet.
-        memberships = (
-            _peak_memberships(db, declared, tree, move.content_id, moved, settled=True)
-            if truth.peak
-            else _refile(db, declared, tree, routed, move.content_id, moved, vocal_threshold, tagged)
+            second_genre=truth.second_genre, voxdetector=truth.voxdetector, peak=False,
         )
         found[move.content_id] = Change(
             move.content_id, move.shown, BAND, move.shown, str(move.path),
             truth.genre, truth.genre, truth.energy, level,
             second_was=truth.second_genre or None, second=truth.second_genre or None,
-            hand=move.hand, genre_row=False, **memberships,
+            hand=move.hand, genre_row=False,
+            # Only for a file that carries the mark, so every other band change
+            # digests and writes as before.
+            **({"peak": False, "peak_was": move.peak_was} if truth.peak else {}),
+            **_refile(db, declared, tree, routed, move.content_id, moved, vocal_threshold, tagged),
         )
     return found
 
@@ -1128,12 +1131,21 @@ def _write_tags(change: Change) -> bool:
     path = Path(change.path)
     if change.outcome == BAND:
         # A BAND A PERSON CHOSE WRITES THE LEVEL AND ITS MARK ALONE (U1024), so a
-        # genre the file holds, one value or several, is never rewritten.
+        # genre the file holds, one value or several, is never rewritten; and on
+        # a file that carries the Peak mark takes the mark off in the same save
+        # (U1126), unless the mark moved since the plan, when nothing is written.
         mark = hand_marks.mark_of("energylevel")
+        clears = change.peak is False
+        if clears and hand_marks.read_mark(path, "peak") != change.peak_was:
+            return False
         return (
-            tags.write_tags(path, {"energylevel": change.energy, mark: change.hand})
+            tags.write_tags(
+                path, {"energylevel": change.energy, mark: change.hand},
+                clear=[hand_marks.mark_of("peak")] if clears else [],
+            )
             and tags.read_energy_from_file(path) == change.energy
             and hand_marks.read_mark(path, "energylevel") == change.hand
+            and (not clears or hand_marks.read_mark(path, "peak") == "")
         )
     if change.outcome == PEAK:
         return _write_peak(path, change)
@@ -1271,7 +1283,9 @@ def write(
             "a write with no file half is a rehearsal of peak moves alone; any other "
             "change's row would be written ahead of its file"
         )
-    peaks = [one for one in approved.changes if one.outcome == PEAK]
+    # Every change that sets or clears a Peak mark: a peak move, and a band chosen
+    # for a marked file (U1126).
+    peaks = [one for one in approved.changes if one.peak is not None]
     made: dict[tuple[str, str], Any] = {}
     if any(one.tree == edits.GENRE for one in approved.changes):
         # A BASELINE THIS WRITE COULD NOT RECORD INTO REFUSES BEFORE ANY WRITE (U1026).

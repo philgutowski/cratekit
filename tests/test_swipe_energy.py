@@ -63,8 +63,9 @@ def test_each_band_is_recorded_and_waits(held, value):
 
 
 @pytest.mark.parametrize(("value", "says"), [
-    ("med", "not low, medium or high"), ("Low", "not low, medium or high"),
-    ("yes", "not low, medium or high"), (None, "no value"),
+    ("med", "not low, medium, high or peak"), ("Low", "not low, medium, high or peak"),
+    ("Peak", "not low, medium, high or peak"),
+    ("yes", "not low, medium, high or peak"), (None, "no value"),
 ])
 def test_any_other_value_refuses_the_whole_batch(held, value, says):
     with pytest.raises(CratekitError, match=says) as caught:
@@ -80,7 +81,7 @@ def test_the_refused_answer_alone_is_refused_and_the_rest_record_one_at_a_time(h
     with pytest.raises(CratekitError):
         _record(held, good, bad)
     assert [r.outcome for r in _record(held, good)] == [store.RECORDED]
-    with pytest.raises(CratekitError, match="not low, medium or high"):
+    with pytest.raises(CratekitError, match="not low, medium, high or peak"):
         _record(held, bad)
     assert [one.answer.answer_id for one in store.history(held)] == ["a1"]
 

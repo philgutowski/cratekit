@@ -259,7 +259,7 @@ def energy_of(
     """
     if declared is None:
         return None, None
-    if len(declared.energy.bands) != len(answers.ENERGY_VALUES):
+    if len(declared.energy.bands) != len(answers.BAND_VALUES):
         return None, False
     bucket_id = routing.resolve_bucket(declared, genre).bucket_id
     bucket = declared.bucket(bucket_id)
@@ -271,7 +271,24 @@ def energy_of(
     bands = [band.id for band in declared.energy.bands]
     if sub is None or sub.id not in bands:
         return None, True
-    return answers.ENERGY_VALUES[bands.index(sub.id)], True
+    return answers.BAND_VALUES[bands.index(sub.id)], True
+
+
+def hand_energy(standing: answers.Recorded | None, *, peaked: bool) -> str | None:
+    """The energy band the phone shows chosen by hand (U1023), with Peak (U1126).
+
+    An answer still waiting is shown as sent. Otherwise a file that carries the
+    Peak mark is shown ``peak``, however the mark was set, since the mark is
+    where the track is filed; a Peak answer whose mark is gone shows nothing,
+    and any other answer shows as before.
+    """
+    if standing is not None and standing.state is answers.State.WAITING:
+        return standing.answer.value
+    if peaked:
+        return answers.PEAK
+    if standing is None or standing.answer.value == answers.PEAK:
+        return None
+    return standing.answer.value
 
 
 def _cut(cfg: config.Config) -> float | None:
@@ -352,13 +369,15 @@ def deal_items(
         path = _track_file(cfg, fact["location"])
         band, split = energy_of(
             declared, fact["genre"], tags.read_energy_from_file(path) if path else None)
+        # The Peak mark is read only where the buttons are live (U1126).
+        peaked = bool(tags.read_tag(path, "peakhand")) if path and split else False
         items.append({
             "content_id": content_id, **fact,
             "vocals": _model_vocals(path, cut),
             "hand_vocals": hand.vocals.answer.value if hand and hand.vocals else None,
             "energy_band": band,
             "energy_split": split,
-            "hand_energy": hand.energy.answer.value if hand and hand.energy else None,
+            "hand_energy": hand_energy(hand.energy if hand else None, peaked=peaked),
             "favorite": content_id in favoured,
         })
     return items, left

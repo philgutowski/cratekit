@@ -8,7 +8,17 @@ memberships moved by the derivation ``route resort`` writes by, in one guarded
 session through :func:`cratekit.organize.mirror_edits.write`. NO SECOND WRITER
 AND NO SECOND GATE: the plan is composed into ``swipe apply``'s, its identity
 into the one digest. The row's genre is never written here, and no beat grid,
-tempo or BPM is: the energy level and its mark are the only file fields.
+tempo or BPM is: the energy level, its mark and the Peak mark are the only file
+fields.
+
+PEAK (U1126) is the fourth answer, after High: the band only a person's mark files
+a track into (U1125). Its apply is ``tag peak``'s own peak move
+(:func:`cratekit.organize.mirror_edits.plan_peak_moves`): the file's Peak mark set
+to the day, the energy level left as it is, the track joining its genre's Peak
+playlist, made where the folder holds none, and leaving the band playlists of that
+folder, composed into the same plan, digest and one write. A Low, Med or High
+answer on a file that carries the mark takes it off and files the track in that
+band, so one answer always states the track's place.
 
 A PERSON'S BAND OUTRANKS THE MODEL. The mark is what every automatic writer of
 the energy level asks (:func:`cratekit.write.hand_marks.is_hand_set`): a
@@ -26,9 +36,16 @@ Each row's standing energy answer still waiting gets the first answer that holds
   calibration cannot be, so it waits for them;
 * ``kept, its file carries no genre``, or ``its genre's bucket has no energy
   split``: no band can be chosen;
+* ``kept, its genre has no Peak band``: a Peak answer where the taxonomy
+  declares no Peak band for the genre (U1125's ``[energy.peak]``);
 * ``kept, no energy level files it into that band``;
-* ``no effect, already in that band, set by hand``;
-* ``energy``: the level and the mark written, the memberships moved. A file
+* ``no effect, already in that band, set by hand``, or for Peak, ``already Peak``:
+  the file carries the Peak mark;
+* ``left, its place is not in the tree``: a Peak answer, or a band chosen for a
+  marked file, whose playlist cannot be reached, so the track is never taken out
+  of the band it is in with nowhere to go;
+* ``energy``: the level and the mark written, or for Peak the Peak mark alone,
+  the memberships moved. A file
   already in the band with no mark is given the mark alone, as a genre the phone
   confirmed is (U1025), so a later restamp cannot move it.
 
@@ -61,6 +78,9 @@ WORKFLOW = "swipe-apply-energy"
 #: The hand marked field.
 FIELD = "energylevel"
 
+#: The Peak mark's field (U1125), a field that is nothing but its mark.
+PEAK_FIELD = "peak"
+
 #: Why, as the screen says it.
 GENRE_TOO = "its genre is written on this pass, so its band waits for the next pass"
 UNREADABLE = "its file cannot be found or read, so the band waits for it"
@@ -69,6 +89,9 @@ NO_SPLIT = "its genre's bucket has no energy split, so no band can be chosen"
 NO_GENRE = "its file carries no genre, so no band can be chosen"
 NO_LEVEL = "no energy level files it into that band by its genre"
 IN_BAND = "it is already in that band, set by hand"
+NO_PEAK = "its genre has no Peak band, so it cannot be filed Peak"
+IN_PEAK = "it is already Peak, set by hand"
+UNREACHED = "its place is not in the tree, so it waits for it"
 REPLACED = "a later energy answer replaced it"
 
 
@@ -135,12 +158,22 @@ def band_place(declared: taxonomy.Taxonomy, genre: str, value: str) -> tuple[str
     if not split:
         return None
     bucket_id = routing.resolve_bucket(declared, genre).bucket_id
-    band = declared.energy.bands[answers.ENERGY_VALUES.index(value)].id
+    band = declared.energy.bands[answers.BAND_VALUES.index(value)].id
     for level in range(1, int(declared.energy.scale_max) + 1):
         sub = routing.energy_sub(declared, bucket_id, level, source_genre=genre)
         if sub is not None and sub.id == band:
             return declared.bucket(bucket_id).display, sub.display
     return None
+
+
+def peak_band(declared: taxonomy.Taxonomy, genre: str) -> str | None:
+    """The name of the Peak playlist the phone's Peak names for a file of ``genre`` (U1126):
+    None where its bucket has no energy split, as for Low, Med and High, and ``""`` where it
+    splits and the taxonomy declares no Peak band."""
+    _band, split = deal_cli.energy_of(declared, genre, None)
+    if not split:
+        return None
+    return mirror_edits.peak_place(declared, routing.resolve_bucket(declared, genre).bucket_id)
 
 
 def plan_energies(
@@ -170,6 +203,7 @@ def plan_energies(
     )
     planned: list[plan.Planned] = []
     asked: dict[int, mirror_edits.BandMove] = {}
+    marking: dict[int, mirror_edits.PeakMove] = {}
     for recorded in waiting(history):
         one = plan.Planned(arrival=recorded.arrival, dealt=recorded.answer, answer=ENERGY)
         row = db.get_content(ID=one.content_id)
@@ -183,44 +217,83 @@ def plan_energies(
             planned.append(replace(one, answer=plan.LEFT, why=GENRE_TOO))
         else:
             path = account_mirror.resolve_path(cfg, str(getattr(row, "FolderPath", "") or ""))
-            mark = hand_marks.read_mark(path, FIELD) if path is not None and path.is_file() else None
-            if mark is None:
+            readable = path is not None and path.is_file()
+            mark = hand_marks.read_mark(path, FIELD) if readable else None
+            peaked = hand_marks.read_mark(path, PEAK_FIELD) if readable else None
+            if mark is None or peaked is None:
                 planned.append(replace(one, answer=plan.LEFT, why=UNREADABLE))
                 continue
             truth = rebuild.read_truth(path)
+            shown = f"{one.dealt.artist} - {one.dealt.title}"
+            day = hand_marks.stamp(today or date.today())
+            if one.dealt.value == answers.PEAK:
+                # PEAK (U1126): the mark alone, by ``tag peak``'s own peak move.
+                peak = peak_band(declared, truth.genre) if truth.genre else None
+                if not truth.genre:
+                    planned.append(replace(one, answer=plan.KEPT, why=NO_GENRE))
+                elif peak is None:
+                    planned.append(replace(one, answer=plan.KEPT, why=NO_SPLIT))
+                elif not peak:
+                    planned.append(replace(one, answer=plan.KEPT, why=NO_PEAK))
+                elif peaked:
+                    planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_PEAK))
+                else:
+                    planned.append(one)
+                    marking[one.arrival] = mirror_edits.PeakMove(
+                        content_id=one.content_id, shown=shown, path=path, truth=truth,
+                        mark=True, hand=day, marked=peaked,
+                    )
+                continue
             place = band_place(declared, truth.genre, one.dealt.value) if truth.genre else None
             if not truth.genre:
                 planned.append(replace(one, answer=plan.KEPT, why=NO_GENRE))
             elif place is None:
                 planned.append(replace(one, answer=plan.KEPT, why=NO_SPLIT))
-            elif mark and deal_cli.energy_of(declared, truth.genre, truth.energy)[0] == one.dealt.value:
+            elif (
+                mark and not peaked
+                and deal_cli.energy_of(declared, truth.genre, truth.energy)[0] == one.dealt.value
+            ):
                 planned.append(replace(one, answer=plan.NO_EFFECT, why=IN_BAND))
             else:
                 planned.append(one)
                 asked[one.arrival] = mirror_edits.BandMove(
-                    content_id=one.content_id, shown=f"{one.dealt.artist} - {one.dealt.title}",
+                    content_id=one.content_id, shown=shown,
                     path=path, truth=truth, folder=place[0], playlist=place[1],
-                    hand=hand_marks.stamp(today or date.today()),
+                    hand=day, peak_was=peaked,
                 )
-    if not asked:
+    if not asked and not marking:
         return EnergyPlan(answers=tuple(planned), replaced=gone)
     try:
-        threshold = metadata_cli.load_vocal_threshold(cfg)
-        changes = mirror_edits.plan_band_moves(
-            db, declared, registry, list(asked.values()), threshold, voxed=_voxed(voiced),
-        )
+        changes: dict[str, mirror_edits.Change | None] = {}
+        if asked:
+            threshold = metadata_cli.load_vocal_threshold(cfg)
+            changes.update(mirror_edits.plan_band_moves(
+                db, declared, registry, list(asked.values()), threshold, voxed=_voxed(voiced),
+            ))
+        if marking:
+            changes.update(mirror_edits.plan_peak_moves(db, declared, registry, list(marking.values())))
     except CratekitError:
         return EnergyPlan(
-            answers=tuple(replace(one, answer=plan.LEFT, why=NO_TREE) if one.arrival in asked else one
-                          for one in planned),
+            answers=tuple(
+                replace(one, answer=plan.LEFT, why=NO_TREE) if one.arrival in asked or one.arrival in marking
+                else one
+                for one in planned
+            ),
             replaced=gone,
         )
     moves: dict[int, mirror_edits.Change] = {}
     answered: list[plan.Planned] = []
     for one in planned:
-        change = changes.get(one.content_id) if one.arrival in asked else None
-        if one.arrival in asked and change is None:
+        moving = one.arrival in asked or one.arrival in marking
+        change = changes.get(one.content_id) if moving else None
+        if moving and change is None:
             answered.append(replace(one, answer=plan.KEPT, why=NO_LEVEL))
+            continue
+        if change is not None and change.peak is not None and change.missing:
+            # A MARK SET OR TAKEN OFF WHOSE PLACE CANNOT BE REACHED WAITS (U1126), as
+            # ``tag peak`` leaves such a row whole: the track is never taken out of
+            # the band it is in with nowhere to go.
+            answered.append(replace(one, answer=plan.LEFT, why=UNREACHED))
             continue
         if change is not None:
             moves[one.arrival] = change
@@ -287,16 +360,21 @@ def said(planned: EnergyPlan) -> Mapping[int, str]:
         moves += [f"joins {folder} / {name}, made for it" for _fid, folder, name in change.make]
         # A place routing files it into that the tree does not hold is said (U1125).
         moves += [f"not in the tree yet: {one}" for one in change.missing]
-        shown[one.arrival] = (
-            f"energy {change.energy_was if change.energy_was is not None else 'none'} to "
-            f"{change.energy}, marked set by hand" + (f", {', '.join(moves)}" if moves else "")
-        )
+        level = change.energy_was if change.energy_was is not None else "none"
+        if change.outcome == mirror_edits.PEAK:
+            # NAMED APART (U1126): a Peak answer writes the mark, never the level.
+            head = f"marked Peak by hand, energy {level} kept"
+        else:
+            head = f"energy {level} to {change.energy}, marked set by hand" + (
+                ", the Peak mark taken off" if change.peak is False else ""
+            )
+        shown[one.arrival] = head + (f", {', '.join(moves)}" if moves else "")
     return shown
 
 
 __all__ = [
-    "ENERGY", "EnergiesWritten", "EnergyPlan", "FIELD", "GENRE_TOO", "IN_BAND", "NO_GENRE", "NO_LEVEL",
-    "NO_SPLIT",
-    "NO_TREE", "REPLACED", "UNREADABLE", "WORKFLOW", "apply_energies", "band_place", "identity",
-    "plan_energies", "replaced", "said", "waiting",
+    "ENERGY", "EnergiesWritten", "EnergyPlan", "FIELD", "GENRE_TOO", "IN_BAND", "IN_PEAK", "NO_GENRE",
+    "NO_LEVEL", "NO_PEAK", "NO_SPLIT", "NO_TREE", "PEAK_FIELD", "REPLACED", "UNREACHED", "UNREADABLE",
+    "WORKFLOW", "apply_energies", "band_place", "identity", "peak_band", "plan_energies", "replaced",
+    "said", "waiting",
 ]

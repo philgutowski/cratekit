@@ -47,9 +47,17 @@ SWIPES: frozenset[Kind] = frozenset({Kind.LIKE, Kind.DISLIKE, Kind.SKIP, Kind.FA
 #: The two vocals answers.
 VOCALS_VALUES: frozenset[str] = frozenset({"yes", "no"})
 
-#: The three energy answers, lowest first: Low, Med and High on the phone, each
-#: the band of that place in the active taxonomy's three way split.
-ENERGY_VALUES: tuple[str, ...] = ("low", "medium", "high")
+#: The three level bands, lowest first: Low, Med and High on the phone, each the
+#: band of that place in the active taxonomy's three way split.
+BAND_VALUES: tuple[str, ...] = ("low", "medium", "high")
+
+#: The fourth energy answer (U1126): Peak, after High, the band only a person's mark
+#: files a track into (U1125). Never a level: ``swipe apply`` writes the mark.
+PEAK = "peak"
+
+#: Every energy answer the phone may send, the three bands and Peak. Anything else
+#: refuses the batch, never guessed at.
+ENERGY_VALUES: tuple[str, ...] = (*BAND_VALUES, PEAK)
 
 #: The answers that carry a value.
 _VALUED: frozenset[Kind] = frozenset({Kind.VOCALS, Kind.GENRE, Kind.ENERGY})
@@ -80,7 +88,7 @@ class Answer:
     location: str
     kind: Kind
     #: ``yes`` or ``no`` for vocals, ``verified`` or a genre for genre, ``low``,
-    #: ``medium`` or ``high`` for energy, else empty.
+    #: ``medium``, ``high`` or ``peak`` for energy, else empty.
     value: str
     #: The phone's time, as a UTC instant in a fixed width that sorts as text.
     phone_time: str
@@ -180,7 +188,7 @@ def _answer(raw: Any, index: int, is_genre: Callable[[str], bool]) -> Answer:
     if kind is Kind.VOCALS and value not in VOCALS_VALUES:
         raise _invalid(f"its vocals answer {value!r} is not yes or no", index, {"value": value})
     if kind is Kind.ENERGY and value not in ENERGY_VALUES:
-        raise _invalid(f"its energy answer {value!r} is not low, medium or high",
+        raise _invalid(f"its energy answer {value!r} is not low, medium, high or peak",
                        index, {"value": value})
     if kind is Kind.GENRE and value != GENRE_VERIFIED and not is_genre(value):
         raise _invalid(
@@ -298,7 +306,7 @@ def reversals(history: Iterable[Recorded]) -> dict[int, Recorded]:
 
 
 __all__ = [
-    "BATCH_VERSION", "ENERGY_VALUES", "GENRE_VERIFIED", "SWIPES", "VOCALS_VALUES", "Answer", "Kind",
-    "Latest", "Recorded", "State", "genres_named", "latest", "parse_batch", "phone_instant",
+    "BAND_VALUES", "BATCH_VERSION", "ENERGY_VALUES", "GENRE_VERIFIED", "PEAK", "SWIPES", "VOCALS_VALUES",
+    "Answer", "Kind", "Latest", "Recorded", "State", "genres_named", "latest", "parse_batch", "phone_instant",
     "reversals",
 ]

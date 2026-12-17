@@ -1,6 +1,7 @@
-"""U1125: a phone's Low, Med or High answer on a track a person marked Peak writes the level
-and leaves the track in Peak, since the mark outranks the level; Sift's own Peak answer is the
-next card's. On U1024's banded library. D1 applies.
+"""U1125 and U1126: a phone's Low, Med or High answer on a track a person marked Peak writes the
+level, takes the mark off and files the track in that band (U1126, replacing U1125's rule that
+kept the mark), so one answer always states the track's place; Sift's own Peak answer is in
+``tests/test_swipe_apply_peak.py``. On U1024's banded library. D1 applies.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ def _in(cfg, row: str) -> set[tuple[str, str]]:
         }
 
 
-def test_a_band_answer_on_a_marked_track_writes_the_level_and_files_it_peak(
+def test_a_band_answer_on_a_marked_track_writes_the_level_and_takes_the_mark_off(
     banded, tmp_path, offline
 ):
     cfg, ids = banded
@@ -52,25 +53,26 @@ def test_a_band_answer_on_a_marked_track_writes_the_level_and_files_it_peak(
 
     refused = _gated()
     (item,) = [one for one in refused["cause"]["detail"]["shown"]["items"] if one["content_id"] == "1"]
-    assert f"joins {DEEP.display} / {PEAK}, made for it" in item["change"]
+    assert "the Peak mark taken off" in item["change"]
+    assert f"joins {DEEP.display} / High" in item["change"]
     code, out = _answer(refused)
 
     assert code == int(ExitCode.OK), out
     assert tags.read_energy_from_file(_file(cfg, "1")) == 7, "the level the person chose is written"
-    assert tags.read_tag(_file(cfg, "1"), "peakhand") == MARKED, "and the mark is kept"
-    assert _in(cfg, "1") == {(DEEP.display, PEAK)}, "in the Peak playlist made for it, never in no band"
-    assert "1" not in _members(cfg, ids["High"]), "a marked track is not filed into its level's band"
-    assert _bands_of(cfg, "1") == {PEAK}, "routing still files it Peak"
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") is None, "and the mark is taken off"
+    assert _in(cfg, "1") == {(DEEP.display, "High")}
+    assert "1" in _members(cfg, ids["High"]) and "1" not in _members(cfg, ids["Med"])
+    assert _bands_of(cfg, "1") == {"High"}, "routing files it in the band chosen"
     assert {"2", "3"} <= _members(cfg, ids["Med"]), "no other row moved"
     assert tags.read_genre_from_file(_file(cfg, "1")) == DEEP.display
 
 
-def test_a_band_answer_never_takes_a_marked_track_out_of_peak_with_nowhere_to_go(
-    banded, tmp_path, offline, tree
+def test_a_band_answer_on_a_marked_track_of_another_genre_leaves_the_old_folders_peak(
+    banded, tmp_path, offline
 ):
-    """Review round one: the mark files the track in a folder with no Peak playlist yet, here
-    because its genre was changed after it was marked; the answer used to leave its Peak
-    playlist and join nothing."""
+    """Review round one of U1125: the mark files the track in a folder with no Peak playlist
+    yet, here because its genre was changed after it was marked. The answer now takes the mark
+    off, so the track leaves the old folder's Peak playlist for its new genre's band."""
     cfg, _ids = banded
     with closing(sqlite3.connect(cfg.library.db_path)) as conn:
         (med,) = conn.execute("SELECT ID, ParentID FROM djmdPlaylist WHERE Name = 'Med'").fetchall()
@@ -78,7 +80,16 @@ def test_a_band_answer_never_takes_a_marked_track_out_of_peak_with_nowhere_to_go
             "UPDATE djmdPlaylist SET Name = ? WHERE ID = ?", (PEAK, med[0])
         )
         conn.execute(f"DELETE FROM {rb_writer.MEMBERSHIP_TABLE} WHERE ContentID IN ('2', '3')")
+        (root_id,) = conn.execute("SELECT ParentID FROM djmdPlaylist WHERE ID = ?", (med[1],)).fetchone()
         conn.commit()
+    handle = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        root = handle.get_playlist(ID=root_id)
+        folder = handle.create_playlist_folder(AFRO.display, parent=root)
+        handle.create_playlist("High", parent=folder)
+        handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
     assert tags.write_tags(_file(cfg, "1"), {"peakhand": MARKED, "genre": AFRO.display})
     assert _in(cfg, "1") == {(DEEP.display, PEAK)}
     _record(tmp_path, cfg, ("1", "energy", "high"))
@@ -86,16 +97,15 @@ def test_a_band_answer_never_takes_a_marked_track_out_of_peak_with_nowhere_to_go
     code, out = _answer(_gated())
 
     assert code == int(ExitCode.OK), out
-    assert _in(cfg, "1"), "the track is never left in no playlist of the tree"
-    assert (DEEP.display, PEAK) in _in(cfg, "1"), "the Peak playlist it held is not emptied"
-    assert tags.read_tag(_file(cfg, "1"), "peakhand") == MARKED
+    assert _in(cfg, "1") == {(AFRO.display, "High")}
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") is None
 
 
-def test_a_band_answer_on_a_marked_track_leaves_the_band_it_holds_beside_a_namesake(
+def test_a_band_answer_on_a_marked_track_leaves_the_peak_it_holds_beside_a_namesake(
     banded, tmp_path, offline
 ):
-    """Review round two: a second Med playlist in the folder must not keep the marked track in
-    the Med it holds, as the general refile would not."""
+    """Review round two of U1125: a second Med playlist in the folder; the answer now files the
+    track in High and takes it out of Peak and the Med it holds."""
     cfg, ids = banded
     with closing(sqlite3.connect(cfg.library.db_path)) as conn:
         (parent,) = conn.execute("SELECT ParentID FROM djmdPlaylist WHERE ID = ?", (ids["Med"],)).fetchone()
@@ -111,7 +121,7 @@ def test_a_band_answer_on_a_marked_track_leaves_the_band_it_holds_beside_a_names
     code, out = _answer(_gated())
 
     assert code == int(ExitCode.OK), out
-    assert _in(cfg, "1") == {(DEEP.display, PEAK)}
+    assert _in(cfg, "1") == {(DEEP.display, "High")}
     assert "1" not in _members(cfg, ids["Med"])
 
 
