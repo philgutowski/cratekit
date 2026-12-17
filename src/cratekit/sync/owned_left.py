@@ -63,30 +63,27 @@ class Split:
 def _read() -> dict[str, Any] | None:
     """The whole record, an empty one when there is none, None when unreadable."""
     try:
-        text = path_for().read_text(encoding="utf-8")
+        record = json.loads(path_for().read_bytes())
     except FileNotFoundError:
         return {"schema": SCHEMA, "libraries": {}}
     except (OSError, ValueError):
         return None
-    try:
-        record = json.loads(text)
-    except ValueError:
-        return None
+    libraries = record.get("libraries") if isinstance(record, dict) else None
     if (
-        not isinstance(record, dict)
+        not isinstance(libraries, dict)
         or record.get("schema") != SCHEMA
-        or not isinstance(record.get("libraries"), dict)
-        or not all(isinstance(one, dict) for one in record["libraries"].values())
+        or not all(isinstance(one, dict) for one in libraries.values())
     ):
         return None
     return record
 
 
-def _write(record: Mapping[str, Any]) -> None:
+def _keep(libraries: Mapping[str, Any]) -> None:
+    """Write the record whole, atomically, beside nothing else."""
     target = path_for()
     config.mkdir_private(target.parent)
-    payload = json.dumps(dict(record), indent=2, sort_keys=True) + "\n"
-    config.atomic_write_bytes(payload.encode("utf-8"), target)
+    document = {"schema": SCHEMA, "libraries": dict(libraries)}
+    config.atomic_write_bytes(json.dumps(document, indent=2, sort_keys=True).encode() + b"\n", target)
 
 
 def _passes(entry: Any, now: list[Any], pass_key: str) -> list[str]:
@@ -132,7 +129,7 @@ def split(rows: Sequence[Mapping[str, Any]], *, library: str, pass_key: str) -> 
     if libraries == record["libraries"]:
         return Split(tuple(listed), tuple(left))
     try:
-        _write({"schema": SCHEMA, "libraries": libraries})
+        _keep(libraries)
     except OSError as exc:
         log.warning("the owned left record could not be written: %s", exc)
         return Split(tuple(listed), tuple(left), trouble=f"{path_for()} could not be written")

@@ -535,7 +535,7 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
     no twin. A pass with none says nothing new, and
     the account is listed only when there is one.
 
-    U1139. Nor one ``crate export`` made or the set archive's record took, a
+    U1139. Nor one ``crate export playlist`` made or the set archive's record took, a
     set export wherever it is filed (``twins_cli.kept``). One three passes in a row listed unchanged and left
     is named under ``owned_left`` with no command (:mod:`cratekit.sync.owned_left`).
     """

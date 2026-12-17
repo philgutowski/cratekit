@@ -1925,7 +1925,7 @@ in its `owned` row and `summary.owned_whole`, until it is both marked and
 twinned, with the commands that finish it: `crate sync mark --job JOB_ID`
 while it is unmarked, and `crate sync twins --job JOB_ID` while it has no
 twin. Each stops at its own gate. One the account no longer lists, or a
-label, a set or the mirror keeps, is not named, nor one `crate export` made
+label, a set or the mirror keeps, is not named, nor one `crate export playlist` made
 or the set archive filed (U1139), and `sync twins` makes no twin of those.
 While the pass's own landing waits at its gate, a playlist of that pass
 whose twin the landing plans is named under `summary.owned_landing` with its
