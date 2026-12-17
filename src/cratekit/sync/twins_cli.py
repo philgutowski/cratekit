@@ -18,11 +18,18 @@ this year's, whether or not it is filed or marked yet, on the same gate and
 rehearsal rule; one already paired is counted, not planned.
 ``crate sync land`` names each such playlist with this command.
 
-ON THE REHEARSAL RULE (U1093): every item the backfill writes is new, a year
-folder, a twin playlist and its memberships, so its plan only adds, and goes
+EXISTING TWINS MOVE TO THEIR HOME (U1133): a twin a landing put in
+``Custom Playlists <year>`` whose account playlist sits in an account folder
+named as a rekordbox top level folder (``twins.home_of``) is moved there, on
+the same gate, keeping its row, its pair, its rows and their order. Not read
+with ``--job``, whose plans name no account folder.
+
+ON THE REHEARSAL RULE (U1093): every item the backfill makes is new, a year
+folder, a twin playlist and its memberships, so a plan of those only adds, and goes
 straight to its gate, read ``skipped``, unless it is larger than
 ``gates.rehearsal_threshold`` or its write is unproven or changed since its
-last equal rehearsal. ``--rehearse`` writes the plan on a copy instead, and
+last equal rehearsal. A move is a change (U1133), so a plan holding one is
+rehearsed first. ``--rehearse`` writes the plan on a copy instead, and
 the write's handle is marked adds only, live and on the copy, so a twin that
 would change a row already there is refused by the guarded writer.
 
@@ -36,6 +43,7 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence, Set
+from dataclasses import replace
 from typing import Any
 
 from cratekit.cli.output import Envelope, approving_actor, declared_gate
@@ -53,6 +61,8 @@ NOTHING = "sync-twins-nothing"
 MADE = "sync-twins-made"
 LEFT = "sync-twins-left"
 MISSING = "sync-twins-missing"
+MOVED = "sync-twins-moved"
+UNMOVED = "sync-twins-not-moved"
 SHORT = "sync-twins-listing-short"
 REHEARSED = "sync-twins-rehearsed"
 
@@ -94,16 +104,17 @@ def build(parser, entry) -> None:
 def classify(plan: twins.Backfill) -> rehearsal_rule.Classified:
     """The backfill's plan split into adds and changes, from its own twins (U1093).
 
-    Every write is an add: a year folder made where none was, a twin playlist
+    A twin made is adds: a year folder made where none was, a twin playlist
     made beside what the folder holds (made last, so no sibling is renumbered),
-    and each membership of a twin. Nothing the backfill writes touches a row
-    that existed; :func:`twins.assert_confined` reads that from SQL, and the
-    guarded writer's adds only mark refuses a commit that would.
+    and each membership of a twin. A twin moved to its home (U1133) is a
+    change, one per move, so a plan holding one is rehearsed and its handle
+    is not marked adds only. :func:`twins.assert_confined` reads from SQL
+    that nothing else changed.
     """
     made = plan.made
     folders = {one.folder.year for one in made if not one.folder.folder_id}
     adds = len(folders) + sum(1 + len(one.rows) for one in made)
-    return rehearsal_rule.Classified(adds=adds, changes=0)
+    return rehearsal_rule.Classified(adds=adds, changes=len(plan.moved))
 
 
 def _named(
@@ -178,19 +189,34 @@ def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
     found = catalogue.resolve(cfg)
     own = {one.playlist_id: str(one.name or "") for one in playlists._listed_or_refuse(found)}
     excluded = kept(cfg)
-    paired = frozenset(pairs.PairStore(cfg).all())
+    held = pairs.PairStore(cfg).all()
+    paired = frozenset(held)
     named = _named(cfg, job_ids, own, excluded) if job_ids else None
     remote = None if job_ids else account.resolve(cfg)
     db = rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
     try:
-        return twins.plan_backfill(
+        plan = twins.plan_backfill(
             cfg, db, remote=remote, found=found, own=own, excluded=excluded, paired=paired,
             named=named,
         )
+        return plan if remote is None else replace(plan, moves=_moves(cfg, db, remote, held))
     finally:
         rb_writer.close_db(db)
+
+
+def _moves(cfg: config.Config, db: Any, remote: Any, held: Mapping[str, Any]):
+    """Every twin a pair marks that its account folder now homes elsewhere (U1133)."""
+    from cratekit.core import active_taxonomy, tree_registry
+    from cratekit.sync import removed
+
+    twinned = {key: one for key, one in held.items() if one.twin}
+    if not twinned:
+        return ()
+    where = twins.places(remote, removed.root_keys(db), twinned)
+    shut = twins.shut_for(cfg, active_taxonomy.load(cfg), tree_registry.read(cfg))
+    return twins.plan_moves(db, twinned, where, shut)
 
 
 def written(
@@ -218,6 +244,7 @@ def _rehearsed_write(approved: twins.Backfill):
         twins.assert_read_back(approved, done)
         return {
             "made": len(done.twins), "folders_made": len(done.folders_made), "added": done.added,
+            "moved": len(done.moved),
         }
 
     return write
@@ -243,7 +270,8 @@ def _rehearse(ctx, cfg: config.Config, plan: twins.Backfill, data: dict[str, Any
                 "code": REHEARSED,
                 "message": (
                     f"the backfill was rehearsed on a copy: {facts['made']} twin(s), "
-                    f"{facts['added']} track(s), read back and checked; nothing in the "
+                    f"{facts['added']} track(s), {facts.get('moved', 0)} moved, read back "
+                    f"and checked; nothing in the "
                     f"library was written and nothing was paired, so run "
                     f"{_again(ctx)} to make them"
                 ),
@@ -282,6 +310,16 @@ def _notes(plan: twins.Backfill) -> list[dict[str, str]]:
                     f"the library, names the rest and queues none of them until crate sync "
                     f"release names its twin's account playlist (U221): "
                     + "; ".join(f"{one.name}: {miss.said()}" for one, miss in missing)
+                ),
+            }
+        )
+    if plan.unmoved:
+        notes.append(
+            {
+                "code": UNMOVED,
+                "message": (
+                    f"{len(plan.unmoved)} twin(s) stay in their year folder this run: "
+                    + "; ".join(f"{one.source} / {one.name}: {one.why}" for one in plan.unmoved)
                 ),
             }
         )
@@ -332,7 +370,8 @@ def sync_twins(ctx) -> Envelope:
                         if job_ids
                         else (
                             f"no downloaded custom playlist in a year folder lacks its twin "
-                            f"({plan.paired} already paired), so nothing was written"
+                            f"({plan.paired} already paired) and no twin is away from its "
+                            f"home, so nothing was written"
                         )
                     )
                     + (
@@ -368,6 +407,18 @@ def sync_twins(ctx) -> Envelope:
         "added": done.added,
         "paired": marked,
     }
+    if done.moved:
+        totals["moved"] = len(done.moved)
+        notes.append(
+            {
+                "code": MOVED,
+                "message": (
+                    f"{len(done.moved)} twin(s) moved to their home, each keeping its pair, "
+                    f"its rows and their order: "
+                    + "; ".join(one.said() for one in plan.moved)
+                ),
+            }
+        )
     return ctx.envelope(
         data={**data, "totals": totals},
         warnings=[
