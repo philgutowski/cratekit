@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.cli import doctor
-from cratekit.core import backup_facts
+from cratekit.core import backup_facts, config
 from cratekit.modules.tools import backup, backup_measure, backup_record
 from tests.test_backup_cli import MOMENT
 from tests.test_backup_cli import _nothing_is_running as _nothing_is_running  # noqa: PLC0414
@@ -516,3 +516,52 @@ def test_spotlights_store_is_left_out_at_any_depth_and_never_entered(cfg):
     walked = set(backup_record.walk(root, backup.mirror_excludes(cfg)).entries)
     assert not [rel for rel in walked if ".Spotlight-V100/" in rel]
     assert {"Music/kept.flac", "Music/Spotlight-V100 notes.txt"} <= walked
+
+
+def test_the_write_snapshot_store_is_left_out_of_the_mirror_the_walk_and_the_record(cfg, music):
+    store = config.state_path("snapshots", cfg)
+    assert store == cfg.library.root / ".cratekit" / "history" / "snapshots"
+    assert backup.write_snapshots(cfg) == ("/.cratekit/history/snapshots/**",)
+    assert backup.write_snapshots(cfg)[0] in backup.mirror_excludes(cfg)
+    assert backup.write_snapshots(cfg)[0] not in backup.library_excludes(cfg), (
+        "a fork and a restore carry what they find of the store"
+    )
+    recorded, _ = backup_record.read_manifest()
+    _write(store / "2026-01-31T235959Z-0011223344556677" / "db" / "master.db", b"a whole copy")
+    _write(cfg.library.root / ".cratekit" / "history" / "sessions.jsonl", b"kept")
+
+    plan = backup.plan_backup(cfg, now=LATER, only=FILES, settings_dirs=(), runner=Remote(cfg))
+
+    files = plan.portion(FILES)
+    assert files.kind == backup_facts.KIND_QUICK, "the history beside the store is still sent"
+    (send,) = [c for c in files.commands if c.label == backup.QUICK_SEND]
+    fed = backup_record.paths_from(send.feed)
+    assert ".cratekit/history/sessions.jsonl" in fed
+    assert not [rel for rel in fed if "/history/snapshots/" in rel], "a write snapshot was sent"
+    assert not [rel for rel in recorded.entries if "/history/snapshots/" in rel]
+    full = backup.plan_backup(
+        cfg, now=LATER, only=FILES, check=True, settings_dirs=(), runner=Remote(cfg)
+    )
+    (mirror,) = [c.argv for c in full.portion(FILES).commands if c.label == backup.MIRROR]
+    assert mirror[mirror.index("/.cratekit/history/snapshots/**") - 1] == "--exclude"
+    assert "--delete-excluded" not in mirror, "the mirror keeps the captures it already holds"
+
+
+def test_a_new_write_snapshot_alone_is_no_change_to_the_backup(cfg, music):
+    store = config.state_path("snapshots", cfg)
+    _write(store / "2026-01-31T235959Z-0011223344556677" / "capture.json", b"{}")
+    plan = backup.plan_backup(cfg, now=LATER, only=FILES, settings_dirs=(), runner=Remote(cfg))
+    assert plan.portion(FILES).kind == backup_facts.KIND_SKIPPED
+
+
+def test_a_store_kept_off_the_library_volume_adds_no_pattern(cfg, monkeypatch, tmp_path):
+    real = config.state_path
+
+    def elsewhere(key, *args, **kwargs):
+        if key == "snapshots":
+            return tmp_path / "another volume" / "snapshots"
+        return real(key, *args, **kwargs)
+
+    monkeypatch.setattr(config, "state_path", elsewhere)
+    assert backup.write_snapshots(cfg) == ()
+    assert not [p for p in backup.mirror_excludes(cfg) if "snapshots" in p]

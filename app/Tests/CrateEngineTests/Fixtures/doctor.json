@@ -262,7 +262,7 @@
         "title": "destructive sessions"
       },
       {
-        "detail": "0 snapshots, 0.0 GB, in /fixture/library/.cratekit/history/snapshots; the rule keeps the newest 5 and every one under 30 days old",
+        "detail": "0 snapshots, 0.0 GB, in /fixture/library/.cratekit/history/snapshots, which the files backup leaves out; the rule keeps the newest 5 and every one under 30 days old",
         "key": "restore.snapshots",
         "remedy": null,
         "status": "ok",

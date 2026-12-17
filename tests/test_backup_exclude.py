@@ -44,6 +44,8 @@ TODAYS = (
     "/db/master.db-wal",
     "/db/master.db-shm",
     "/.cratekit/local/rehearsals/**",
+    # U1127: the write snapshot store, which the dated database snapshots stand in for.
+    "/.cratekit/history/snapshots/**",
 )
 
 

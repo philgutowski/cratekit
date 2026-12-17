@@ -516,13 +516,36 @@ def left_out(cfg: config.Config) -> tuple[str, ...]:
     return tuple("/" + folder + "/**" for folder in cfg.backup.exclude or ())
 
 
+#: The guarded writer's snapshot store in the state inventory (U1127).
+_WRITE_SNAPSHOTS_KEY = "snapshots"
+
+
+def write_snapshots(cfg: config.Config) -> tuple[str, ...]:
+    """The write snapshot store, anchored at the volume root as a whole folder,
+    or nothing where it is kept off the library volume (U1127).
+
+    Every guarded write keeps a whole copy of the database there, for ``crate
+    restore run`` to roll that write back from, and the mirror sent each one:
+    15 GB of 66 GB at the sitting that measured it. The database portion's own
+    dated snapshots are what a lost volume is restored from, so the files
+    backup leaves the store out. A backup rule alone: a fork and a restore
+    carry what they find of it.
+    """
+    try:
+        store = config.state_path(_WRITE_SNAPSHOTS_KEY, cfg).relative_to(cfg.library.root)
+    except ValueError:
+        return ()
+    return ("/" + store.as_posix() + "/**",)
+
+
 def _mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
-    """What the files backup leaves out: the library's own excludes, then the
-    folders ``backup.exclude`` names. The full mirror, the quick run's walk, the
-    record comparison and the settled record all read this one list, so a file
-    left out is never sent and never a change. No command is told to delete what
-    an exclude passes over, so the mirror keeps what it holds of a folder left out."""
-    return (*_library_excludes(cfg), *left_out(cfg))
+    """What the files backup leaves out: the library's own excludes, the write
+    snapshot store (U1127), then the folders ``backup.exclude`` names. The full
+    mirror, the quick run's walk, the record comparison and the settled record
+    all read this one list, so a file left out is never sent and never a change.
+    No command is told to delete what an exclude passes over, so the mirror
+    keeps what it holds of a folder left out."""
+    return (*_library_excludes(cfg), *write_snapshots(cfg), *left_out(cfg))
 
 
 def mirror_excludes(cfg: config.Config) -> tuple[str, ...]:
@@ -1845,6 +1868,7 @@ __all__ = [
     "RestorePlan", "ShareRestore", "absent_analysis_share", "comparison_mode",
     "comparison_report", "database_fileset", "database_target_for", "dry_run_argv",
     "exclude_args", "left_out", "library_excludes", "mirror_excludes", "rclone_path", "stamp_time",
+    "write_snapshots",
     "latest_snapshot", "plan_backup", "snapshot_filenames", "plan_payload", "plan_restore",
     "outcome_payload", "quick_report", "rekordbox_processes_running", "run_backup", "snapshot_report",
     "run_restore", "running_process_names", "share_destination", "share_is_held",
