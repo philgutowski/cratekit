@@ -15,7 +15,6 @@ re-exported here.
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import sys
@@ -36,7 +35,7 @@ from cratekit.core.session import (
     rekordbox_processes_running,
     running_process_names,
 )
-from cratekit.modules.tools import backup_record
+from cratekit.modules.tools import backup_measure, backup_record
 from cratekit.modules.tools.backup_proof import EMPTIED_FLAG, _history, _unproven  # noqa: F401
 
 #: Volume clutter no backup should carry: platform metadata and resource forks.
@@ -107,6 +106,9 @@ TRANSFERRING_LABELS: frozenset[str] = frozenset(
 SNAPSHOT_IDENTITY_NOT_WRITTEN = "snapshot-identity-not-written"
 #: Warning: the record a quick run reads was not kept, so the next run is full.
 BACKUP_RECORD_NOT_KEPT = "backup-record-not-kept"
+#: U1127. A quick run failed part way and the last good record was kept, the
+#: paths the run was fed marked unknown, so the next run stays quick.
+BACKUP_RECORD_KEPT_UNSETTLED = "backup-record-kept-unsettled"
 #: Warning: this library's identity cannot be a marker, so the destinations it
 #: backs up to are not marked as its own (U977).
 DESTINATION_MARKER_NOT_WRITTEN = "destination-marker-not-written"
@@ -279,6 +281,14 @@ class PortionPlan:
     read: tuple[tuple[Command, CommandResult], ...] = field(default_factory=tuple)
     #: The database portion's process scan, which its run asks again (U1102).
     lister: ProcessLister | None = field(default=None, compare=False, repr=False)
+    #: The trusted record a quick run was planned against (U1127), which a run
+    #: that fails part way is kept from; None for every other kind.
+    recorded: Mapping[str, backup_record.Entry] | None = field(
+        default=None, compare=False, repr=False
+    )
+    #: A quick run's added paths that are a removed one's size and time under
+    #: another name, and their bytes (U1127): counted, never moved.
+    rename_candidates: Mapping[str, int] | None = None
 
     @property
     def will_run(self) -> bool:
@@ -337,6 +347,11 @@ class PortionOutcome:
     seconds: float | None = None
     #: Whose each files destination is, as the plan read it (U977).
     destinations: tuple[Mapping[str, str], ...] = field(default_factory=tuple)
+    #: U1127. Where the portion's time went and why each file was sent, read
+    #: off rclone's log (:mod:`backup_measure`), or None for a portion that
+    #: never started; ``rename_candidates`` is the plan's count.
+    measures: Mapping[str, object] | None = None
+    rename_candidates: Mapping[str, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -588,17 +603,20 @@ def _full_reason(cfg: config.Config, *, now: datetime) -> str:
 RECORD_TOKEN = "record"
 
 
-def _strike_token(cfg: config.Config) -> None:
+def _strike_token(cfg: config.Config) -> datetime | None:
     """Strike the record's token from the library's files fact, leaving the rest
-    as it was; a fact with no token is not rewritten."""
+    as it was; a fact with no token is not rewritten. Answers when the fact it
+    struck completed, which a record kept after a failure is held to (U1127),
+    or None when it struck none."""
     fact = backup_facts.read_facts(cfg).get(backup_facts.Portion.FILES)
     if fact is None or fact.summary is None or RECORD_TOKEN not in fact.summary:
-        return
+        return None
     backup_facts.record(
         cfg, backup_facts.Portion.FILES, completed_at=fact.completed_at,
         destination=fact.destination, kind=fact.kind,
         summary={name: value for name, value in fact.summary.items() if name != RECORD_TOKEN},
     )
+    return fact.completed_at
 
 
 def _record_unpublished(cfg: config.Config, manifest: backup_record.Manifest) -> str:
@@ -768,7 +786,11 @@ def _plan_files(
                     cfg, rclone=rclone, stamp=stamp, archive_keep=archive_keep, found=found
                 ),
                 detail=_rotation_detail(archive_keep), changes=found.counts(), basis=before,
-                warnings=unclaimable, **proof,
+                warnings=unclaimable, recorded=trusted,
+                rename_candidates=backup_record.rename_candidates(
+                    trusted, before.entries, found
+                ),
+                **proof,
             )
     return PortionPlan(
         portion=backup_facts.Portion.FILES, kind=KIND_FULL, why=why,
@@ -847,6 +869,7 @@ def _quick_commands(
                 argv=(
                     rclone, "copy", root, dest, *listed, "--backup-dir", archive,
                     "--transfers", "8", "--checkers", "16", *MIRROR_STATS_ARGS,
+                    *backup_measure.SENT_LOG_ARGS,
                 ),
                 feed=backup_record.paths_list(send),
             )
@@ -861,7 +884,7 @@ def _quick_commands(
                 argv=(
                     rclone, "copy", root, dest, *listed, "--ignore-times",
                     "--backup-dir", archive, "--transfers", "8", "--checkers", "16",
-                    *MIRROR_STATS_ARGS,
+                    *MIRROR_STATS_ARGS, *backup_measure.SENT_LOG_ARGS,
                 ),
                 feed=backup_record.paths_list(resend),
             )
@@ -904,6 +927,10 @@ def _full_commands(
                 *(() if full else (FAST_LIST,)),
                 *(MOVE_NOTHING if move_nothing else ()),
                 *MIRROR_STATS_ARGS,
+                # U1127. Each file sent is logged, and a rename whose hash
+                # matches is a move on the remote, never a second upload.
+                *backup_measure.SENT_LOG_ARGS,
+                *backup_measure.TRACK_RENAMES_ARGS,
             ),
         )
     ]
@@ -948,16 +975,8 @@ def comparison_mode(command: Command) -> str:
     return COMPARISON_FAST if FAST_LIST in command.argv else COMPARISON_FULL
 
 
-def _parsed(line: str) -> object:
-    try:
-        return json.loads(line)
-    except ValueError:
-        return None
-
-
-def _logged(stderr: str) -> list[dict]:
-    """The JSON objects one command logged, skipping every line that is not one."""
-    return [entry for entry in map(_parsed, stderr.splitlines()) if isinstance(entry, dict)]
+_parsed = backup_measure.parsed
+_logged = backup_measure.logged
 
 
 def _count(stats: Mapping[str, object], key: str) -> int | float | None:
@@ -995,6 +1014,11 @@ def comparison_report(command: Command, result: CommandResult) -> dict[str, obje
     }
 
 
+#: The log levels :data:`backup_measure.SENT_LOG_ARGS` adds, which say what was
+#: sent and never why a command failed.
+_CHATTER = frozenset({"info", "debug"})
+
+
 def _said(stderr: str) -> str:
     """What a failed command said, line by line: a logged object as its message,
     the totals dropped, and a plain line kept as written."""
@@ -1003,7 +1027,8 @@ def _said(stderr: str) -> str:
         entry = _parsed(line)
         if not isinstance(entry, dict):
             lines.append(line)
-        elif "stats" not in entry:
+        elif "stats" not in entry and entry.get("level") not in _CHATTER:
+            # U1127: a file sent is no part of why a command failed.
             lines.append(str(entry.get("msg", "")))
     said = "\n".join(piece.strip() for piece in lines if piece.strip())
     return said or stderr.strip()
@@ -1011,11 +1036,14 @@ def _said(stderr: str) -> str:
 
 def _summary(
     entry: PortionPlan, comparison: Mapping[str, object] | None, seconds: float, *,
-    token: str = "",
+    token: str = "", measured: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """What a fact records about the run that completed it; ``record`` is the
-    token a later quick run or skip trusts the record by."""
-    out: dict[str, object] = {"seconds": round(seconds, 1)}
+    token a later quick run or skip trusts the record by, and ``measured`` the
+    portion's measures (U1127), kept flat."""
+    out: dict[str, object] = {
+        "seconds": round(seconds, 1), **backup_measure.summary_fields(measured),
+    }
     if token:
         out[RECORD_TOKEN] = token
     if entry.why:
@@ -1133,6 +1161,10 @@ def outcome_payload(outcome: BackupOutcome) -> dict:
                 ],
                 **_kind_fields(entry.kind, entry.why, entry.changes),
                 "seconds": entry.seconds,
+                "measures": dict(entry.measures) if entry.measures is not None else None,
+                "rename_candidates": (
+                    dict(entry.rename_candidates) if entry.rename_candidates is not None else None
+                ),
             }
             for entry in outcome.portions
         ],
@@ -1172,8 +1204,9 @@ def run_backup(
         started = time.monotonic()
         planned = {
             "kind": entry.kind, "why": entry.why, "changes": entry.changes,
-            "destinations": entry.destinations,
+            "destinations": entry.destinations, "rename_candidates": entry.rename_candidates,
         }
+        struck: datetime | None = None
         if not dry_run and entry.commands:
             # THE RECORD GOES BEFORE THE FIRST TRANSFER IT DESCRIBES, and one that
             # cannot be removed stops the portion, so a failed run never leaves a
@@ -1183,7 +1216,7 @@ def run_backup(
                 if entry.portion is backup_facts.Portion.FILES:
                     # The token goes from the fact too, so every installation's
                     # record is untrusted until a completed run publishes again.
-                    _strike_token(cfg)
+                    struck = _strike_token(cfg)
             # An unreadable fact file raises out of here, before anything is sent.
             except OSError as exc:
                 outcomes.append(PortionOutcome(
@@ -1208,13 +1241,17 @@ def run_backup(
             # here, and the next run is a full one (U977).
             unclaimed = _claim(entry, runner, claimed)
             if unclaimed:
+                unsettled = (
+                    _keep_unsettled(cfg, entry, at=moment, struck=struck) if publish else None
+                )
                 outcomes.append(PortionOutcome(
                     portion=entry.portion, ran=False,
                     detail=(
                         f"{entry.portion.value} portion failed before sending anything: "
                         f"{unclaimed}"
                     ),
-                    warnings=entry.warnings, destinations=entry.destinations,
+                    warnings=(*entry.warnings, *((unsettled,) if unsettled else ())),
+                    destinations=entry.destinations,
                     kind=entry.kind, why=entry.why, changes=entry.changes,
                     commands=tuple(c for c, _ in (*entry.read, *claimed)),
                     results=tuple(r for _, r in (*entry.read, *claimed)),
@@ -1359,12 +1396,21 @@ def run_backup(
                     f"back up again; if the library was emptied on purpose, back it up with "
                     f"{EMPTIED_FLAG}"
                 )
+            # U1127. A QUICK RUN TOUCHES ONLY THE PATHS IT WAS FED, so one that
+            # failed part way keeps the last good record with those marked
+            # unknown, and the next run is quick, never a skip over them. A
+            # full run that failed keeps none: the next stays full.
+            unsettled = _keep_unsettled(cfg, entry, at=moment, struck=struck) if publish else None
+            if unsettled is not None:
+                warnings.append(unsettled)
+            spent = time.monotonic() - started
             outcomes.append(PortionOutcome(
                 portion=entry.portion, ran=False,
                 detail=f"{entry.portion.value} portion failed: {said}",
                 results=tuple(results), warnings=tuple(warnings),
                 commands=tuple(executed), comparison=comparison,
-                seconds=time.monotonic() - started, **planned,
+                seconds=spent, measures=_measures(entry, spent, executed, results),
+                **planned,
             ))
             continue
 
@@ -1389,6 +1435,7 @@ def run_backup(
                     f"proves the library against the older count, or the record",
                 ))
         seconds = time.monotonic() - started + _walk_seconds(entry)
+        measured = _measures(entry, seconds, executed, results)
         sent = comparison
         if sent is None and watched:
             sent = snapshot_report(list(zip(executed, results, strict=True)))
@@ -1408,7 +1455,7 @@ def run_backup(
                 ),
                 kind=entry.kind or None,
                 summary={
-                    **_summary(entry, sent, seconds, token=token),
+                    **_summary(entry, sent, seconds, token=token, measured=measured),
                     # Which archive root this files backup archived into, so an
                     # unmarked one is vouched for by its own record (U977).
                     **(
@@ -1432,12 +1479,103 @@ def run_backup(
         outcomes.append(PortionOutcome(
             portion=entry.portion, ran=True, results=tuple(results),
             warnings=tuple(warnings), commands=tuple(executed), comparison=comparison,
-            seconds=seconds, **planned,
+            seconds=seconds, measures=measured, **planned,
         ))
 
     # ``dry_run`` and not ``not publish``: a real run asked to publish nothing
     # still copied the library.
     return BackupOutcome(stamp=plan.stamp, portions=tuple(outcomes), dry_run=dry_run)
+
+
+#: The commands whose log :mod:`backup_measure` reads a portion's sending off:
+#: the files portion's, which log each file, and the database's copies.
+_FILE_SENDS: frozenset[str] = frozenset({MIRROR, QUICK_SEND, QUICK_RESEND})
+
+
+def _measures(
+    entry: PortionPlan, seconds: float, executed: Sequence[Command],
+    results: Sequence[CommandResult],
+) -> dict[str, object]:
+    """Where the portion's time went and why each file was sent (U1127), read
+    off the commands as run: a command stopped before it ran is in neither."""
+    files = entry.portion is backup_facts.Portion.FILES
+    sends = _FILE_SENDS if files else SNAPSHOT_COPIES
+    logs = [
+        result.stderr for command, result in zip(executed, results)
+        if command.label in sends
+    ]
+    walked = entry.basis.entries if isinstance(entry.basis, backup_record.Walk) else None
+    return backup_measure.measures(
+        seconds, logs, by_reason=files,
+        sizes=None if walked is None else {rel: e.size for rel, e in walked.items()},
+        known=entry.recorded,
+    )
+
+
+def _keep_unsettled(
+    cfg: config.Config, entry: PortionPlan, *, at: datetime, struck: datetime | None
+) -> Mapping[str, str] | None:
+    """After a quick run that failed, keep the last good record with every path
+    the run was fed marked unknown (U1127); the warning saying so, or None when
+    no record is kept and the next run is full.
+
+    Only a quick run, whose commands reach the fed paths and no other, and only
+    while the library's files fact is still the one this run struck: a fact
+    another writer published since says the mirror moved under someone else.
+    The library is walked again, as a completed run's record is settled, so a
+    path that moved under the run is a doubt. Anything that cannot be read or
+    written keeps no record.
+    """
+    basis = entry.basis
+    if (
+        entry.kind != KIND_QUICK or entry.recorded is None or struck is None
+        or not isinstance(basis, backup_record.Walk)
+    ):
+        return None
+    fed: dict[str, tuple[str, ...]] = {
+        command.label: backup_record.paths_from(command.feed) for command in entry.commands
+        if command.label in QUICK_LABELS
+    }
+    try:
+        excludes = _mirror_excludes(cfg)
+        after = backup_record.walk(
+            cfg.library.root, excludes,
+            hash_paths=[rel for rel, e in basis.entries.items() if e.sha256 is not None],
+            racy_after_ns=basis.racy_after_ns,
+        )
+        entries = backup_record.unsettled(
+            entry.recorded, basis, after, sent=fed.get(QUICK_SEND, ()),
+            resent=fed.get(QUICK_RESEND, ()), archived=fed.get(QUICK_ARCHIVE, ()),
+        )
+        fact = backup_facts.read_facts(cfg).get(backup_facts.Portion.FILES)
+        if (
+            fact is None or fact.completed_at != struck
+            or RECORD_TOKEN in (fact.summary or {})
+        ):
+            return None
+        token = backup_record.new_token()
+        backup_record.write_manifest(cfg, excludes, entries, at=at, token=token)
+        try:
+            backup_facts.record(
+                cfg, backup_facts.Portion.FILES, completed_at=fact.completed_at,
+                destination=fact.destination, kind=fact.kind,
+                summary={**(fact.summary or {}), RECORD_TOKEN: token},
+            )
+        except (OSError, backup_facts.BackupFactsUnreadable):
+            # A record whose token the fact never took is trusted by no run;
+            # removed all the same, so it cannot be mistaken for one that is.
+            backup_record.invalidate(backup_record.manifest_path())
+            return None
+    except (backup_record.WalkRefused, OSError, backup_facts.BackupFactsUnreadable):
+        return None
+    own = _self_written(cfg)
+    unknown = sum(1 for paths in fed.values() for path in paths if path not in own)
+    return _warning(
+        BACKUP_RECORD_KEPT_UNSETTLED,
+        f"the record of the last completed backup was kept, with the {unknown} path(s) this "
+        f"run was sending or archiving marked unknown, so the next backup sends or archives "
+        f"those again and lists none of the remote's other contents",
+    )
 
 
 def _claim(

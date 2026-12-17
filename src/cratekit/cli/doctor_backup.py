@@ -116,7 +116,7 @@ def _by_kind(answer) -> str:
     summary = answer.summary or {}
     took = backup_facts.took(summary.get("seconds"))
     # The files and bytes the run sent (U1102), or nothing where it kept no count.
-    sent = backup_facts.sent(summary)
+    sent = backup_facts.sent(summary) + backup_facts.where(summary)
     if answer.kind == backup_facts.KIND_QUICK:
         found = ", ".join(
             f"{summary.get(name, 0)} {name}"

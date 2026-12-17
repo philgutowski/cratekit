@@ -71,6 +71,13 @@ class Entry:
 DOUBT = Entry(size=-1, mtime_ns=-1)
 
 
+#: The entry for a path a run that failed part way was sending or archiving
+#: (U1127): the remote holds its old copy, its new one or none. No file has
+#: this size, so the next run reads the path as changed and rclone compares it
+#: with the remote, or as removed and archives what is left of it.
+MAYBE = Entry(size=-2, mtime_ns=-2)
+
+
 @dataclass(frozen=True, slots=True)
 class Walk:
     """One reading of the library: every file the mirror would carry."""
@@ -339,6 +346,54 @@ def settled(before: Walk, after: Walk) -> dict[str, Entry]:
         now = after.entries.get(rel)
         out[rel] = was if now is not None and was.agrees(now) else DOUBT
     return out
+
+
+def unsettled(
+    recorded: Mapping[str, Entry], before: Walk, after: Walk, *,
+    sent: Iterable[str], resent: Iterable[str], archived: Iterable[str],
+) -> dict[str, Entry]:
+    """The last good record after a quick run that failed part way (U1127).
+
+    A quick run touches only the paths it was fed, so every other entry stands.
+    A path fed to the archive, or sent while both walks agree on it with no
+    hash, is a :data:`MAYBE`: the next run sends or archives it again and
+    rclone compares it with the remote. A path resent with its time ignored,
+    one hashed for sitting near a walk, and one that moved under the run is a
+    :data:`DOUBT`, sent again whatever its time. No fed path keeps an entry a
+    file can agree with, so the next run is never a skip over them.
+    """
+    out = dict(recorded)
+    for rel in archived:
+        out[rel] = MAYBE
+    for rel in sent:
+        was, now = before.entries.get(rel), after.entries.get(rel)
+        steady = was is not None and now is not None and was.agrees(now) and was.sha256 is None
+        out[rel] = MAYBE if steady else DOUBT
+    for rel in resent:
+        out[rel] = DOUBT
+    return out
+
+
+def rename_candidates(
+    recorded: Mapping[str, Entry], walked: Mapping[str, Entry], found: Difference
+) -> dict[str, int]:
+    """How many added paths are a removed one's size and time under another
+    name, and their bytes (U1127): what a quick run sends whole that a move on
+    the remote could have carried, were the hashes to match. A count, never a
+    plan: nothing is moved on its word."""
+    pool: dict[tuple[int, int], int] = {}
+    for rel in found.removed:
+        was = recorded.get(rel)
+        if was is not None and was.size >= 0:
+            pool[(was.size, was.mtime_ns)] = pool.get((was.size, was.mtime_ns), 0) + 1
+    files = size = 0
+    for rel in found.added:
+        now = walked[rel]
+        if pool.get((now.size, now.mtime_ns), 0) > 0:
+            pool[(now.size, now.mtime_ns)] -= 1
+            files += 1
+            size += now.size
+    return {"files": files, "bytes": size}
 
 
 def manifest_path() -> Path:
@@ -618,11 +673,12 @@ def write_census(cfg: config.Config, files: int, *, at: datetime) -> Path:
 
 
 __all__ = [
-    "CENSUS_KEY", "DOUBT", "LIBRARY_FLOOR", "FINGERPRINT_KEY", "MANIFEST_KEY", "QUICK_LIMIT",
+    "CENSUS_KEY", "DOUBT", "LIBRARY_FLOOR", "FINGERPRINT_KEY", "MANIFEST_KEY", "MAYBE",
+    "QUICK_LIMIT",
     "RACY_SECONDS", "SCHEMA_VERSION", "Census", "Difference", "Entry", "Manifest", "Walk",
     "WalkRefused", "census_path", "count_held", "database_fingerprint", "difference",
     "fingerprint_key", "fingerprint_path", "first_uncomposed", "held", "invalidate",
     "manifest_mismatch", "manifest_path", "new_token", "paths_from", "paths_list", "probe",
-    "read_census", "read_fingerprint", "read_manifest", "root_still_holds", "settled",
-    "still_removed", "walk", "write_census", "write_fingerprint", "write_manifest",
+    "read_census", "read_fingerprint", "read_manifest", "rename_candidates", "root_still_holds",
+    "settled", "still_removed", "unsettled", "walk", "write_census", "write_fingerprint", "write_manifest",
 ]

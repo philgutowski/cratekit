@@ -267,6 +267,7 @@ KEBAB_LITERALS = {
         'backup-acknowledgment-missing',
         'decision-required',
         'internal-error',
+        'pass-timings-unrecorded',  # 2026-12-17, U1127: a pass whose timing record was not kept.
         # 2026-11-05, U212: the name step's refusal it reads for a second copy.
         'rename-incomplete',
         # 2026-11-23, U344: the restamp's no op when the run scored every staged file.
