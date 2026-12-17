@@ -20,7 +20,7 @@ from cratekit.organize import mirror_edits
 from cratekit.swipe import answers, apply, approve, deal_cli, energies, plan
 from cratekit.write import hand_marks
 from tests.cli_drive import drive
-from tests.test_genre_favorites import DECLARED, DEEP
+from tests.test_genre_favorites import AFRO, DECLARED, DEEP
 from tests.test_peak_swipe import _in
 from tests.test_swipe_apply import _answer, _database, _file, _gated
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
@@ -183,7 +183,8 @@ def test_a_peak_place_the_tree_cannot_reach_leaves_the_answer_waiting(banded, tm
 
     assert code == int(ExitCode.OK), out
     (item,) = out["data"]["items"]
-    assert (item["action"], item["why"]) == (plan.LEFT, energies.UNREACHED)
+    assert item["action"] == plan.LEFT
+    assert item["why"] == f"{energies.UNREACHED}: {DEEP.display} / {PEAK}", "the place is named"
     assert tags.read_tag(_file(cfg, "1"), "peakhand") is None
     assert "1" in _members(cfg, ids["Med"])
     assert _energy_states(cfg) == {"e0": (WAITING, "")}
@@ -261,9 +262,48 @@ def test_a_band_answer_whose_band_the_tree_lacks_leaves_a_marked_track_in_peak(
 
     assert code == int(ExitCode.OK), out
     (item,) = [one for one in out["data"]["items"] if one["chosen"] == "high"]
-    assert (item["action"], item["why"]) == (plan.LEFT, energies.UNREACHED)
+    assert (item["action"], item["why"]) == (plan.LEFT, f"{energies.UNREACHED}: {DEEP.display} / High")
     assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY
     assert _in(cfg, "1") == {(DEEP.display, PEAK)}
+
+
+def test_a_band_answer_on_a_marked_track_waits_only_for_its_own_band(banded, tmp_path, offline):
+    """Review round one: a second genre whose folder the tree lacks is said, as for any band,
+    and the answer is written; only the band chosen being absent makes it wait."""
+    cfg, ids = banded
+    assert tags.write_tags(_file(cfg, "1"), {"peakhand": MARKED, "secondgenre": AFRO.display})
+    _record(tmp_path, cfg, ("1", "energy", "high"))
+
+    refused = _gated()
+    assert f"not in the tree yet: {AFRO.display} / High" in _item(refused, "1")["change"]
+    code, out = _answer(refused)
+
+    assert code == int(ExitCode.OK), out
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") is None
+    assert "1" in _members(cfg, ids["High"])
+    assert _energy_states(cfg) == {"e0": (APPLIED, "")}
+
+
+def test_a_save_that_keeps_the_mark_does_not_take(banded, tmp_path, offline, monkeypatch):
+    """The cleared mark is read back: a save that wrote the level and left the mark is not
+    taken, so the track keeps its band and its answer waits."""
+    cfg, ids = banded
+    path = _file(cfg, "1")
+    assert tags.write_tags(path, {"peakhand": MARKED})
+    real = tags.write_tags
+
+    def keeps_the_mark(target, fields, *args, clear=(), **kwargs):
+        return real(target, fields, *args, clear=[one for one in clear if one != "peakhand"], **kwargs)
+
+    _record(tmp_path, cfg, ("1", "energy", "high"))
+    refused = _gated()
+    monkeypatch.setattr(tags, "write_tags", keeps_the_mark)
+    code, out = _answer(refused)
+
+    assert code == int(ExitCode.OK), out
+    assert tags.read_tag(path, "peakhand") == MARKED
+    assert "1" not in _members(cfg, ids["High"])
+    assert _energy_states(cfg) == {"e0": (WAITING, "")}
 
 
 def test_a_mark_moved_since_the_plan_is_not_taken_off(banded, tmp_path, offline):

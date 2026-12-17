@@ -369,8 +369,9 @@ def deal_items(
         path = _track_file(cfg, fact["location"])
         band, split = energy_of(
             declared, fact["genre"], tags.read_energy_from_file(path) if path else None)
-        # The Peak mark is read only where the buttons are live (U1126).
-        peaked = bool(tags.read_tag(path, "peakhand")) if path and split else False
+        # The Peak mark is read wherever the buttons are live (U1126), the split
+        # unknown included, so a marked track never reads as unmarked there.
+        peaked = bool(tags.read_tag(path, "peakhand")) if path and split is not False else False
         items.append({
             "content_id": content_id, **fact,
             "vocals": _model_vocals(path, cut),

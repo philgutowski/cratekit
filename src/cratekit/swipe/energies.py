@@ -41,9 +41,9 @@ Each row's standing energy answer still waiting gets the first answer that holds
 * ``kept, no energy level files it into that band``;
 * ``no effect, already in that band, set by hand``, or for Peak, ``already Peak``:
   the file carries the Peak mark;
-* ``left, its place is not in the tree``: a Peak answer, or a band chosen for a
-  marked file, whose playlist cannot be reached, so the track is never taken out
-  of the band it is in with nowhere to go;
+* ``left, its place is not in the tree``, the place named: a Peak answer, or a
+  band chosen for a marked file, whose playlist cannot be reached, so the track
+  is never taken out of the band it is in with nowhere to go;
 * ``energy``: the level and the mark written, or for Peak the Peak mark alone,
   the memberships moved. A file
   already in the band with no mark is given the mark alone, as a genre the phone
@@ -289,16 +289,35 @@ def plan_energies(
         if moving and change is None:
             answered.append(replace(one, answer=plan.KEPT, why=NO_LEVEL))
             continue
-        if change is not None and change.peak is not None and change.missing:
+        unreached = _unreached(change, asked.get(one.arrival))
+        if unreached:
             # A MARK SET OR TAKEN OFF WHOSE PLACE CANNOT BE REACHED WAITS (U1126), as
             # ``tag peak`` leaves such a row whole: the track is never taken out of
-            # the band it is in with nowhere to go.
-            answered.append(replace(one, answer=plan.LEFT, why=UNREACHED))
+            # the band it is in with nowhere to go. The place is named.
+            answered.append(replace(one, answer=plan.LEFT, why=f"{UNREACHED}: {', '.join(unreached)}"))
             continue
         if change is not None:
             moves[one.arrival] = change
         answered.append(one)
     return EnergyPlan(answers=tuple(answered), replaced=gone, moves=moves)
+
+
+def _unreached(
+    change: mirror_edits.Change | None, asked: mirror_edits.BandMove | None
+) -> tuple[str, ...]:
+    """The place a change that sets or takes off a Peak mark cannot reach, or none (U1126).
+
+    A peak move names only band places of the folders that file the track, so any
+    it misses is its own. A band chosen for a marked file waits only for the band
+    chosen: another place the refile names and the tree lacks, a second genre's
+    folder say, is said on the screen as for any band, and the answer is written.
+    """
+    if change is None or change.peak is None:
+        return ()
+    if asked is None:
+        return change.missing
+    wanted = f"{asked.folder} / {asked.playlist}"
+    return (wanted,) if wanted in change.missing else ()
 
 
 def _voxed(voiced: vocals.VocalPlan | None) -> dict[str, bool]:

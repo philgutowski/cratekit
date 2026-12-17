@@ -385,8 +385,8 @@ class Change:
             # Only for a band a person chose (U1024), so every other change
             # digests as before; the day is not digested, the mark is.
             *([["hand", self.genre_row]] if self.hand else []),
-            # Only for a peak move, or a band chosen for a marked file that has
-            # its Peak playlist made (U1125): the mark asked, whether the file
+            # Only for a peak move (U1125), or a band chosen for a marked file,
+            # which takes the mark off (U1126): the mark asked, whether the file
             # carried one, and each playlist made, by its folder's row.
             *(
                 [["peak", self.peak, bool(self.peak_was), [list(one) for one in self.make]]]

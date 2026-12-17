@@ -2806,7 +2806,8 @@ crate swipe unheart
   band (`crate taxonomy upgrade` adds it), is no effect on a track already
   marked, and waits where the Peak playlist cannot be reached. The gate names
   a Peak answer apart, "marked Peak by hand", and counts it with the energy
-  bands; `crate restore run` of the session puts each mark back. Nothing
+  bands; `crate restore run` of the session puts the memberships and each
+  Peak mark back, the energy level and its hand mark staying as written. Nothing
   else is written: not the file's genre, not the
   row's genre, and never a tempo, BPM or grid. A row already in that band
   and marked reads `no effect`; one in the band with no mark is given the mark
