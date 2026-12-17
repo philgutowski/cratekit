@@ -210,6 +210,9 @@ class _Firing:
             "pair_state": None,
             "leftovers": None,
             "leftovers_log": None,
+            # U1127. Where the pass's minutes went: each step's start, end and
+            # seconds, the earlier invocations' of a continued pass first.
+            tail.TIMINGS_KEY: None,
             "reason": None,
             "continue_pass": None,
             "next": None,
@@ -587,7 +590,16 @@ def _pass_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
         # The tracks the pass left behind and the log that names them (U1088).
         "leftovers": leftovers if isinstance(leftovers, int) else None,
         "leftovers_log": summary.get("leftovers_log") or None,
+        tail.TIMINGS_KEY: _timings(summary),
     }
+
+
+def _timings(summary: Mapping[str, Any]) -> list[dict[str, Any]] | None:
+    """The pass's step timings as the record keeps them (U1127), None when it gave none."""
+    timings = summary.get(tail.TIMINGS_KEY)
+    if not isinstance(timings, list):
+        return None
+    return [dict(entry) for entry in timings if isinstance(entry, Mapping)]
 
 
 def _pair_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
