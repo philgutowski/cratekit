@@ -425,3 +425,48 @@ def test_the_digest_tells_a_band_that_takes_the_mark_off_from_one_that_does_not(
     plain = mirror_edits.Change("1", "t", mirror_edits.BAND, "t", "p", "g", "g", 5, 7, hand="d")
     clears = dataclasses.replace(plain, peak=False, peak_was="2026-12-10")
     assert plain.identity() != clears.identity()
+
+
+# ── the two guards the mutation table's first pass could not kill ────────────
+
+def test_a_peak_mark_that_cannot_be_read_leaves_the_answer_waiting(banded, tmp_path, offline, monkeypatch):
+    """The mark alone unreadable, the level's mark read: the Peak answer waits, never planned
+    over a file whose mark it could not see."""
+    cfg, _ids = banded
+    real = hand_marks.read_mark
+    monkeypatch.setattr(
+        energies.hand_marks, "read_mark",
+        lambda path, field: None if field == energies.PEAK_FIELD else real(path, field),
+    )
+    _record(tmp_path, cfg, ("1", "energy", "peak"))
+
+    code, out = drive(["swipe", "apply"])
+
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (plan.LEFT, energies.UNREADABLE)
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") is None
+
+
+def test_a_routing_tree_that_cannot_be_read_leaves_a_peak_answer_waiting(
+    banded, tmp_path, offline, monkeypatch
+):
+    """Only a Peak answer in the pass, so no band move reads the vocal calibration first."""
+    from cratekit.core.cause import refuse
+    from cratekit.modules.outbound import mirror
+    from cratekit.organize import account_mirror
+
+    cfg, _ids = banded
+
+    def unreadable(*_args, **_kwargs):
+        raise refuse(mirror.AMBIGUOUS_REASON, "the routing tree's root cannot be told")
+
+    monkeypatch.setattr(account_mirror, "tree_root", unreadable)
+    _record(tmp_path, cfg, ("1", "energy", "peak"))
+
+    code, out = drive(["swipe", "apply"])
+
+    assert code == int(ExitCode.OK), out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (plan.LEFT, energies.NO_TREE)
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") is None

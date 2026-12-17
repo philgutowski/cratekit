@@ -41,9 +41,11 @@ Each row's standing energy answer still waiting gets the first answer that holds
 * ``kept, no energy level files it into that band``;
 * ``no effect, already in that band, set by hand``, or for Peak, ``already Peak``:
   the file carries the Peak mark;
-* ``left, its place is not in the tree``, the place named: a Peak answer, or a
-  band chosen for a marked file, whose playlist cannot be reached, so the track
-  is never taken out of the band it is in with nowhere to go;
+* ``left, its place is not in the tree``, the place named: a Peak answer whose
+  Peak playlist cannot be reached, or a band chosen for a marked file whose band
+  is not in the tree of its own genre's folder, so the track is never taken out
+  of Peak there with nowhere to go. A second genre's folder lacking the band is
+  said on the screen and the answer written, leaving that folder's Peak playlist;
 * ``energy``: the level and the mark written, or for Peak the Peak mark alone,
   the memberships moved. A file
   already in the band with no mark is given the mark alone, as a genre the phone
@@ -293,7 +295,7 @@ def plan_energies(
         if unreached:
             # A MARK SET OR TAKEN OFF WHOSE PLACE CANNOT BE REACHED WAITS (U1126), as
             # ``tag peak`` leaves such a row whole: the track is never taken out of
-            # the band it is in with nowhere to go. The place is named.
+            # Peak in its own genre's folder with nowhere to go. The place is named.
             answered.append(replace(one, answer=plan.LEFT, why=f"{UNREACHED}: {', '.join(unreached)}"))
             continue
         if change is not None:
@@ -310,7 +312,8 @@ def _unreached(
     A peak move names only band places of the folders that file the track, so any
     it misses is its own. A band chosen for a marked file waits only for the band
     chosen: another place the refile names and the tree lacks, a second genre's
-    folder say, is said on the screen as for any band, and the answer is written.
+    folder say, is said on the screen as for any band, and the answer is written,
+    the track leaving that folder's Peak playlist with nowhere there to go.
     """
     if change is None or change.peak is None:
         return ()
