@@ -893,22 +893,30 @@ def _peak_memberships(
     ``join``, ``make`` and ``missing``.
 
     The place routing answers for ``moved`` is joined, or made where its folder
-    holds no playlist of that name, and every other band place of that folder
-    the track holds is left. A place this cannot reach, its genre folder absent
-    or doubled or two playlists there of its name, is named in ``missing`` and
-    nothing of that folder is left. ``settled`` is False for a clear of a file
-    that carries no mark, which acts only in a folder whose Peak playlist the
-    track holds.
+    holds no playlist of that name, and every other band playlist of that folder
+    the track holds is left. WHAT IS LEFT IS READ BY EACH HELD PLAYLIST'S OWN TWO
+    NAMES, never by a name's one playlist, so a band the track holds is left even
+    where a second playlist of its name sits beside it. A place this cannot
+    reach, its genre folder absent or doubled or two playlists there of its
+    name, is named in ``missing`` and nothing of that folder is left.
+
+    A CLEAR LEAVES EVERY PEAK PLAYLIST THE TRACK HOLDS, in a folder its genre no
+    longer files too: a track given another genre after it was marked still sits
+    in the old folder's Peak playlist, and cleared without leaving it would read
+    for ever after as one a person dragged there, which no pass takes out.
+    ``settled`` is False for a clear of a file that carries no mark, which joins
+    a band only in a folder whose Peak playlist the track holds.
     """
     from cratekit.core import routing
     from cratekit.write import rebuild
 
     present = frozenset(tree.names.values())
-    held = _live_in(db, content_id)
-    leave: list[tuple[str, str, str]] = []
+    held = {pid: tree.names[pid] for pid in sorted(_live_in(db, content_id)) if pid in tree.names}
+    leave: dict[str, tuple[str, str, str]] = {}
     join: list[tuple[str, str, str]] = []
     make: list[tuple[str, str, str]] = []
     missing: list[str] = []
+    unreached: set[str] = set()
     for bucket_id, word in rebuild.filed_genres(declared, moved):
         places = band_places(declared, bucket_id)
         target = routing.energy_sub(
@@ -917,24 +925,36 @@ def _peak_memberships(
         if target is None or target.id not in places:
             continue
         folder = declared.bucket(bucket_id).display
-        in_peak = tree.playlists.get((folder, peak_place(declared, bucket_id))) in held
+        wanted_name = places[target.id]
+        in_peak = (folder, peak_place(declared, bucket_id)) in held.values()
         if not settled and not in_peak:
             continue
-        wanted = tree.playlists.get((folder, places[target.id]))
+        wanted = tree.playlists.get((folder, wanted_name))
         if wanted is None:
             folder_id = tree.folders.get(folder, "")
-            if not folder_id or (folder, places[target.id]) in present:
-                missing.append(f"{folder} / {places[target.id]}")
+            if not folder_id or (folder, wanted_name) in present:
+                missing.append(f"{folder} / {wanted_name}")
+                unreached.add(folder)
                 continue
-            make.append((folder_id, folder, places[target.id]))
+            make.append((folder_id, folder, wanted_name))
         elif wanted not in held:
-            join.append((wanted, folder, places[target.id]))
-        for sub_id, name in places.items():
-            pid = tree.playlists.get((folder, name))
-            if sub_id != target.id and pid is not None and pid in held:
-                leave.append((pid, folder, name))
+            join.append((wanted, folder, wanted_name))
+        bands = frozenset(places.values()) - {wanted_name}
+        for pid, (held_folder, name) in held.items():
+            if held_folder == folder and name in bands:
+                leave[pid] = (pid, folder, name)
+    if not moved.peak:
+        for pid, (folder, name) in held.items():
+            bucket_id = declared.bucket_for_display(folder)
+            if (
+                folder not in unreached
+                and bucket_id is not None
+                and name == peak_place(declared, bucket_id)
+            ):
+                leave.setdefault(pid, (pid, folder, name))
     return {
-        "leave": tuple(leave), "join": tuple(join), "make": tuple(make), "missing": tuple(missing),
+        "leave": tuple(leave.values()), "join": tuple(join), "make": tuple(make),
+        "missing": tuple(missing),
     }
 
 

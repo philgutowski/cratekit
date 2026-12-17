@@ -89,3 +89,43 @@ def test_a_band_answer_never_takes_a_marked_track_out_of_peak_with_nowhere_to_go
     assert _in(cfg, "1"), "the track is never left in no playlist of the tree"
     assert (DEEP.display, PEAK) in _in(cfg, "1"), "the Peak playlist it held is not emptied"
     assert tags.read_tag(_file(cfg, "1"), "peakhand") == MARKED
+
+
+def test_a_band_answer_on_a_marked_track_leaves_the_band_it_holds_beside_a_namesake(
+    banded, tmp_path, offline
+):
+    """Review round two: a second Med playlist in the folder must not keep the marked track in
+    the Med it holds, as the general refile would not."""
+    cfg, ids = banded
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        (parent,) = conn.execute("SELECT ParentID FROM djmdPlaylist WHERE ID = ?", (ids["Med"],)).fetchone()
+    handle = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        handle.create_playlist("Med", parent=handle.get_playlist(ID=parent))
+        handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
+    assert tags.write_tags(_file(cfg, "1"), {"peakhand": MARKED})
+    _record(tmp_path, cfg, ("1", "energy", "high"))
+
+    code, out = _answer(_gated())
+
+    assert code == int(ExitCode.OK), out
+    assert _in(cfg, "1") == {(DEEP.display, PEAK)}
+    assert "1" not in _members(cfg, ids["Med"])
+
+
+def test_the_screen_says_a_place_the_tree_does_not_hold():
+    from cratekit.organize import mirror_edits
+    from cratekit.swipe import answers, energies, plan
+
+    dealt = answers.Answer(
+        phone="p", answer_id="e0", content_id="1", artist="", title="t", location="",
+        kind=answers.Kind.ENERGY, value="high", phone_time="",
+    )
+    one = plan.Planned(arrival=1, dealt=dealt, answer=energies.ENERGY)
+    change = mirror_edits.Change(
+        "1", "t", mirror_edits.BAND, "t", energy_was=5, energy=7, missing=("Afro House / Peak",),
+    )
+    said = energies.said(energies.EnergyPlan(answers=(one,), moves={1: change}))
+    assert "not in the tree yet: Afro House / Peak" in said[1]

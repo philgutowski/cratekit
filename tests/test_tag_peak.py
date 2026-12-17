@@ -7,6 +7,7 @@ rows carrying real containers. D1 applies: every name is synthesized.
 
 from __future__ import annotations
 
+import dataclasses
 import shutil
 import sqlite3
 from contextlib import closing
@@ -22,7 +23,7 @@ from cratekit.organize import mirror_edits
 from cratekit.tagging import peak, peak_cli
 from cratekit.write import hand_marks, rebuild, routing_pass
 from tests.cli_drive import drive
-from tests.test_genre_favorites import DECLARED, DEEP, _closed
+from tests.test_genre_favorites import AFRO, DECLARED, DEEP, _closed
 from tests.test_genre_favorites import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_genre_favorites import (
     _release_process_locks as _release_process_locks,  # noqa: PLC0414
@@ -509,6 +510,93 @@ def test_the_mark_is_read_back_as_the_day_written_and_nothing_else(filed, monkey
     assert tags.clear_tags(_file(cfg, "1"), ["peakhand"])
     assert mirror_edits._write_tags(change) is True
     assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY
+
+
+def _afro(cfg, *bands: str) -> dict[str, str]:
+    """An Afro House folder under the tree's root with these band playlists, by name to id."""
+    handle = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        (root,) = [row for row in handle.get_playlist(Name=DECLARED.tree.display) if rb_writer.is_folder(row)]
+        folder = handle.create_playlist_folder(AFRO.display, parent=root)
+        made = {name: str(handle.create_playlist(name, parent=folder).ID) for name in bands}
+        handle.session.commit()
+        return made
+    finally:
+        rb_writer.close_db(handle)
+
+
+def test_a_clear_after_the_genre_changed_leaves_the_old_folders_peak_playlist_too(filed):
+    """Review round two: the track was marked in Deep House and then given Afro House, so the
+    clear files it by its level in Afro House and must not leave it, unmarked, in Deep House's
+    Peak playlist, where no automatic pass would ever take it out."""
+    cfg, ids = filed
+    _applied("1")
+    old_peak = _playlist(cfg, DEEP.display, PEAK)
+    afro = _afro(cfg, "High")
+    assert tags.write_genre(_file(cfg, "1"), AFRO.display)
+
+    out = _applied("1", "--clear")
+
+    (item,) = out["data"]["items"]
+    assert item["leaves"] == [f"{DEEP.display} / {PEAK}"]
+    assert item["joins"] == [f"{AFRO.display} / High"]
+    assert _members(cfg, old_peak) == set(), "cleared, and in no Peak playlist anywhere"
+    assert _members(cfg, afro["High"]) == {"1"}
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") is None
+
+
+def test_a_clear_of_an_unmarked_row_takes_it_out_of_a_peak_playlist_its_genre_no_longer_files(filed):
+    cfg, ids = filed
+    _applied("1")
+    old_peak = _playlist(cfg, DEEP.display, PEAK)
+    _afro(cfg, "High")
+    assert tags.write_genre(_file(cfg, "1"), AFRO.display)
+    assert tags.clear_tags(_file(cfg, "1"), ["peakhand"])
+    held = _file(cfg, "1").read_bytes()
+
+    out = _applied("1", "--clear")
+
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["file"]) == (peak.CLEAR, "as it is"), "not read as not marked"
+    assert item["leaves"] == [f"{DEEP.display} / {PEAK}"] and not item["joins"]
+    assert _members(cfg, old_peak) == set() and _file(cfg, "1").read_bytes() == held
+
+
+def test_a_band_held_beside_a_second_playlist_of_its_name_is_still_left(filed):
+    """Review round two: what is left is read by each held playlist's own names."""
+    cfg, ids = filed
+    _doubled(cfg, ids, "High")
+
+    out = _applied("1")
+
+    (item,) = out["data"]["items"]
+    assert item["leaves"] == [f"{DEEP.display} / High"] and item["makes"] == [f"{DEEP.display} / {PEAK}"]
+    assert _members(cfg, ids["High"]) == {"2"}, "the High it held is left, though another High sits beside it"
+    assert _members(cfg, _playlist(cfg, DEEP.display, PEAK)) == {"1"}
+
+
+def test_a_clear_leaves_the_peak_playlist_it_holds_beside_a_second_one_of_its_name(filed):
+    cfg, ids = filed
+    _applied("1")
+    held_peak = _playlist(cfg, DEEP.display, PEAK)
+    _doubled(cfg, ids, PEAK)
+
+    out = _applied("1", "--clear")
+
+    (item,) = out["data"]["items"]
+    assert item["leaves"] == [f"{DEEP.display} / {PEAK}"] and item["joins"] == [f"{DEEP.display} / High"]
+    assert _members(cfg, held_peak) == set() and _members(cfg, ids["High"]) == {"1", "2"}
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") is None
+
+
+def test_a_change_that_makes_a_playlist_digests_apart_from_one_that_makes_none():
+    plain = mirror_edits.Change("1", "t", mirror_edits.BAND, "t", hand="2026-12-17", genre_row=False)
+    making = dataclasses.replace(plain, make=(("9", DEEP.display, PEAK),))
+    elsewhere = dataclasses.replace(plain, make=(("8", AFRO.display, PEAK),))
+    assert plain.identity() != making.identity() != elsewhere.identity()
+    assert mirror_edits.Change("1", "t", "move", "t").identity() == [
+        "1", "t", "move", "", None, None, [], [], ["", "", False],
+    ], "a change that is no peak move and makes nothing digests as it did"
 
 
 def test_the_change_never_carries_a_new_energy_level_and_its_writer_writes_the_mark_alone(filed):

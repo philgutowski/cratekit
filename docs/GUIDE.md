@@ -2784,7 +2784,10 @@ crate swipe unheart
   the active taxonomy, with a hand mark beside it (`CratekitEnergyHand`, the
   day it was set), then the row's memberships in its genre folder moved by
   the rule `route resort` files by, so it leaves its old band playlist and
-  joins the new one. Nothing else is written: not the file's genre, not the
+  joins the new one. A track you marked Peak (`crate tag peak`) keeps its
+  mark: the level is written and the track is filed in its genre's Peak
+  playlist, made if the folder has none, never in the band chosen. Nothing
+  else is written: not the file's genre, not the
   row's genre, and never a tempo, BPM or grid. A row already in that band
   and marked reads `no effect`; one in the band with no mark is given the mark
   alone. A genre folder with no energy split, or a file with no genre, is
@@ -3773,8 +3776,9 @@ has no energy split (Chill / Ambient, say), which has no Peak band and is
 named, or a place the write cannot reach, because the genre folder is not in
 the tree yet (`route resort` makes it) or two playlists there share the
 place's name (settle that in rekordbox). Such a row is left whole, its file
-unwritten, so no track is ever marked and filed nowhere, or cleared and still
-in Peak. `--leave ID` holds a row out.
+unwritten, so a file is never marked with nowhere to file it. A clear takes
+the track out of every Peak playlist it holds, one in a folder its genre no
+longer names too. `--leave ID` holds a row out.
 
 Every write is rehearsed first. Run the same command with `--rehearse`: it
 takes the plan again on a copy of the database in a scratch area of its own,

@@ -41,14 +41,16 @@ new = '''    if peak is None:
 '''
 
 [[rows]]
-id = "M4_labelled_name"
-description = "taxonomy_build.peak_place: a bucket that labels its bands reads the plain display"
-file = "src/cratekit/core/taxonomy_build.py"
+id = "R2_clear_leaves_every_peak"
+description = "mirror_edits._peak_memberships: a clear leaves the track in a Peak playlist of a folder its genre no longer files (review round two's finding)"
+file = "src/cratekit/organize/mirror_edits.py"
 surface = "user"
-tests = ["tests/test_peak_band.py", "tests/test_taxonomy.py", "tests/test_taxonomy_upgrade.py"]
-old = '''    name = labels.get(peak.id) or (peak.display_labelled if labels else "") or peak.display
+tests = ["tests/test_tag_peak.py", "tests/test_peak_swipe.py"]
+old = '''    if not moved.peak:
+        for pid, (folder, name) in held.items():
 '''
-new = '''    name = labels.get(peak.id) or peak.display
+new = '''    if False:
+        for pid, (folder, name) in held.items():
 '''
 
 [[rows]]
@@ -129,11 +131,11 @@ description = "mirror_edits._peak_memberships: the band the track holds in the f
 file = "src/cratekit/organize/mirror_edits.py"
 surface = "user"
 tests = ["tests/test_tag_peak.py", "tests/test_peak_swipe.py"]
-old = '''            if sub_id != target.id and pid is not None and pid in held:
-                leave.append((pid, folder, name))
+old = '''            if held_folder == folder and name in bands:
+                leave[pid] = (pid, folder, name)
 '''
 new = '''            if False:
-                leave.append((pid, folder, name))
+                leave[pid] = (pid, folder, name)
 '''
 
 [[rows]]
@@ -142,7 +144,7 @@ description = "mirror_edits._peak_memberships: a target two playlists share by n
 file = "src/cratekit/organize/mirror_edits.py"
 surface = "user"
 tests = ["tests/test_tag_peak.py"]
-old = '''            if not folder_id or (folder, places[target.id]) in present:
+old = '''            if not folder_id or (folder, wanted_name) in present:
 '''
 new = '''            if not folder_id:
 '''
