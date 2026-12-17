@@ -159,9 +159,10 @@ def _landed_by_hand(
     for title in titles:
         owned(cfg.library.root, f"Probe - {title}.flac")
     landed.add(job_id)
+    # The set's landing records, which its recorded name and its list's part read.
     monkeypatch.setattr(
-        set_playlist, "recorded_names",
-        lambda _cfg, job: (f"Set {job}",) if job in landed else (),
+        set_playlist, "_landed",
+        lambda _cfg, job: ({"job": job, "name": f"Set {job}"},) if job in landed else (),
     )
 
 
@@ -503,16 +504,24 @@ def test_a_set_job_not_finished_refuses_before_any_download(machine, tail):
     assert not _folder(cfg, good).exists()
 
 
-def test_a_recorded_set_whose_folder_still_holds_files_is_taken_on(machine, monkeypatch, tail):
-    """A set landed in two parts: its playlist is recorded, and its folder holds the
-    second part, so it is not passed over as landed."""
+def test_a_track_refused_for_good_leaves_a_landed_set_landed_on_every_later_run(
+    machine, monkeypatch, tail
+):
+    """Round two's first finding: Two is lossy only, One landed; the runs after read the
+    set landed and end clean, asking the provider for Two once for the new part only."""
     cfg, script = machine
-    job_id = set_job(cfg, script, "One")
+    job_id = set_job(cfg, script, "One", "Two")
+    script.landings["tid-Two"] = Landing(kind="lossy")
     exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
-    monkeypatch.setattr(set_playlist, "recorded_names", lambda _cfg, _job: ("Set earlier",))
+    _landed_by_hand(monkeypatch, cfg, job_id, set(), "One")
 
-    envelope = exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
-    assert _of(envelope, job_id)["state"] == land_set.WAITING
+    envelope = exited(drive(["intake", "land-set", job_id]))
+    assert _of(envelope, job_id)["state"] == land_set.LANDED
+    assert envelope["outcome"] == "no_op"
+    fetched = len(script.fetched)
+    envelope = exited(drive(["intake", "land-set", job_id]))
+    assert _of(envelope, job_id)["state"] == land_set.LANDED
+    assert len(script.fetched) == fetched, "a later run asked the provider again"
 
 
 def test_a_set_with_nothing_missing_whose_folder_holds_files_lands_them(
@@ -554,8 +563,9 @@ def test_a_download_of_the_same_list_into_staging_itself_is_not_the_sets(
 def test_a_set_landed_in_part_whose_answered_question_asks_a_track_again_is_not_landed(
     machine, monkeypatch, tail
 ):
-    """The review's round one finding: Two was offered for review, One landed, and Two's
-    question was answered rejected since; the run never reads the set as landed."""
+    """Round one's finding, and round two's second: Two was offered for review, One landed,
+    and Two's question was answered rejected since; the next run downloads Two as the
+    set's second part and waits at its gate, and a run again reuses that download."""
     cfg, script = machine
     owned(cfg.library.root, "Probe - Two (Some Remix).flac")
     job_id = set_job(cfg, script, "One", "Two")
@@ -563,13 +573,15 @@ def test_a_set_landed_in_part_whose_answered_question_asks_a_track_again_is_not_
     assert _of(first, job_id)["offered"] == 1
     assert _files(_folder(cfg, job_id)) == ["tid-One.wav"]
     _landed_by_hand(monkeypatch, cfg, job_id, set(), "One")
-    monkeypatch.setattr(set_playlist, "recorded_names", lambda _cfg, _job: (f"Set {_job}",))
     with review.open_store(cfg) as store:
         (item,) = review.list_items(store).items
     exited(drive(["review", "resolve", item.item_id, "--verdict", "rejected"]))
 
-    code, envelope = drive(["intake", "land-set", job_id])
-    stopped = _of(envelope, job_id)
-    assert stopped["state"] == land_set.STOPPED and stopped["stopped_at"] == land_set.MISSING
-    assert code == int(ExitCode.PRECONDITION)
-    assert "move the file aside" in " ".join(envelope["cause"]["remediation"]["steps"])
+    envelope = exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
+    assert _of(envelope, job_id)["state"] == land_set.WAITING
+    assert _files(_folder(cfg, job_id)) == ["tid-Two.wav"]
+    assert len(_download_jobs()) == 2
+    fetched = len(script.fetched)
+    envelope = exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN)
+    assert _of(envelope, job_id)["state"] == land_set.WAITING
+    assert len(script.fetched) == fetched and len(_download_jobs()) == 2

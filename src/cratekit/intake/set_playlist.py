@@ -682,6 +682,15 @@ def _landed(cfg: config.Config, job_id: str) -> tuple[Mapping[str, Any], ...]:
     )
 
 
+def landings(cfg: config.Config, job_id: str) -> tuple[Mapping[str, Any], ...]:
+    """Every landing of this job that recorded its playlist, the newest first (U1135).
+
+    ``intake land-set`` numbers a set's missing list by them, so each landing
+    of the set has a list and a download of its own.
+    """
+    return _landed(cfg, job_id)
+
+
 def recorded_names(cfg: config.Config, job_id: str) -> tuple[str, ...]:
     """The names this job's landings wrote its INSPIRATION playlist under, the newest first.
 

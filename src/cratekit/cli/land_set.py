@@ -20,7 +20,8 @@ set's landing (R-1870), and a track two sets miss is downloaded once when
 the earlier set waits at its gate (twice when it stopped on a refusal). Each
 set's missing list is read every run: a set whose playlist a landing
 recorded, with nothing left to download and nothing in its folder, is
-landed; one asking for a track again is taken on. A set with nothing to
+landed; one asking for a track again is taken on, its missing list and its
+download a part of their own, numbered by the landings recorded for the set. A set with nothing to
 download and nothing staged plans ``intake inspiration`` to its gate
 instead, since an empty landing writes no playlist. It refuses while
 rekordbox or a backup is running, holds the staging lock, answers only
@@ -78,9 +79,9 @@ STEPS: tuple[str, ...] = (
 FOLDER_PREFIX = "set-"
 
 #: The flags this verb hands the verbs it runs: the set's folder to ``intake
-#: missing`` and ``acquire download``, the set to ``intake land``.
+#: missing`` (and where its list goes) and the set to ``intake land``.
 STAGING_FLAG = "--staging"
-INTO_FLAG = "--into"
+OUT_FLAG = "--out"
 SET_FLAG = "--set"
 
 #: The backfill and its gate, the one an all owned set stops at.
@@ -211,9 +212,24 @@ def _landed(cfg: config.Config, chain: tail.Chain, folder: Path) -> bool:
     return True
 
 
-def _missing(chain: tail.Chain, job_id: str, folder: Path) -> sync_land.Listed:
+def lists_of(cfg: config.Config, job_id: str) -> Path:
+    """The folder this part of the set's missing list is written in, absolute.
+
+    ONE PER PART, NUMBERED BY THE LANDINGS RECORDED FOR THE SET: a run again
+    over a set still waiting reads the same list and so the same download
+    job, and once a landing is recorded the next part's list is a new file,
+    neither refused over the earlier copy nor read as the earlier download.
+    """
+    from cratekit.intake import missing_cli, set_playlist  # noqa: PLC0415 - one module's words
+
+    part = len(set_playlist.landings(cfg, job_id)) + 1
+    root = cfg.paths.download_staging.expanduser().absolute()
+    return root / missing_cli.LISTS_DIR / f"{FOLDER_PREFIX}{job_id}-{part}"
+
+
+def _missing(chain: tail.Chain, job_id: str, folder: Path, out: Path) -> sync_land.Listed:
     """The set's missing list over its own folder, or :class:`tail.Done` when nothing lands."""
-    argv = ["intake", "missing", "--job", job_id, STAGING_FLAG, str(folder)]
+    argv = ["intake", "missing", "--job", job_id, STAGING_FLAG, str(folder), OUT_FLAG, str(out)]
     summary = tail.summary_of(tail.required(chain, MISSING, argv))
     unnamed = int(summary.get("unlisted") or 0)
     asked = int(summary.get("offered") or 0)
@@ -281,7 +297,7 @@ def _one(cfg: config.Config, chain: tail.Chain) -> tail.Attend | tail.Stop | Non
     try:
         try:
             with chain.timed(MISSING):
-                listed = _missing(chain, job_id, folder)
+                listed = _missing(chain, job_id, folder, lists_of(cfg, job_id))
             with chain.timed(DOWNLOAD):
                 chain.summary["downloaded"] = sync_land.download(
                     chain, listed, cfg, into=folder, refused_code=REFUSED_WARNING

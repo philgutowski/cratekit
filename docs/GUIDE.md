@@ -2278,7 +2278,8 @@ crate export archive [NAME]                 # file a downloaded set's playlist i
 
 `intake land-set` takes each finished set job, in the order given, from its
 missing tracks to its landing gate, as `sync land` does for a pass: `intake
-missing --job JOB --staging FOLDER`, `acquire download LIST --into FOLDER`,
+missing --job JOB --staging FOLDER --out LISTS`, `acquire download LIST
+--into FOLDER`,
 then the tail (`tag folder`, `tag guess`, `analyze run`, `analyze restamp`,
 `name apply`), the rehearsal when the rule requires one, and `intake land
 FOLDER --set JOB`, which stops at `intake.land.native`. Each set has a folder
@@ -2294,7 +2295,12 @@ that landing is answered and applied, run the same command again, so the next
 set's missing list and plan are read after it. Every run reads each set's
 missing list again: a set whose playlist a landing recorded, with nothing
 left to download and nothing in its folder, reads `landed`; one asking for a
-track again (a review question answered since) is taken on. Each set's
+track again (a review question answered since) is taken on. Each landing of a
+set has a missing list and a download of its own, under
+`lists/set-JOB-N` in download staging, N counting the set's recorded
+landings, so a run again over a set still waiting reuses its download, and
+the next part after a landing asks afresh, a track refused for good asked
+once more and the set then read `landed`. Each set's
 summary names its folder, batch, playlist and member count, the tracks left
 out and the files left without a genre. It refuses while rekordbox or a
 backup is running, and answers only `name apply`'s confirm inline, as `sync
