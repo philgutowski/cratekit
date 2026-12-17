@@ -25,6 +25,7 @@ from cratekit.cli import gates, output, registry, render
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.cli.registry import Entry
 from cratekit.core import (
+    client_log,
     config,
     pass_timings,
     processes,
@@ -489,8 +490,16 @@ def _run_state_for(entry: Entry, args: argparse.Namespace) -> gates.RunState:
 PROVIDER_SPEND = "provider-spend"
 
 #: The warning every run that looked an ISRC up carries (U206): lookups the
-#: cache settled and lookups asked of the provider.
+#: cache settled and lookups asked of the provider, and the codes never asked
+#: since they cannot be an ISRC (U1130).
 ISRC_LOOKUPS = "isrc-lookups"
+
+#: The warning a FAILED run carries when the provider client logged an error
+#: during it (U1130): its records never reach the terminal, so they are kept here.
+PROVIDER_CLIENT_LOG = "provider-client-log"
+
+#: How many skipped codes the ISRC line names before it counts the rest.
+SKIPPED_NAMED = 5
 
 
 def _with_sibling_runs(envelope: Envelope, state: gates.RunState) -> Envelope:
@@ -548,31 +557,44 @@ def _with_provider_spend(envelope: Envelope, before: provider_gate.Spend) -> Env
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry))
 
 
-def _isrc_lookups() -> tuple[int, int]:
-    """Lookups the ISRC cache settled and lookups asked of the provider, so far (U206).
+def _isrc_lookups() -> tuple[int, int, tuple[str, ...]]:
+    """Lookups the ISRC cache settled, lookups asked of the provider, and codes
+    skipped as no ISRC, so far (U206, U1130).
 
     Read off the module only when something loaded it, so the dispatcher
     imports nothing a verb does not need; unloaded means nothing looked up.
     """
     module = sys.modules.get("cratekit.acquire.isrc_cache")
     if module is None:
-        return (0, 0)
+        return (0, 0, ())
     done = module.process_lookups()
-    return (done.remembered, done.asked)
+    return (done.remembered, done.asked, done.skipped)
 
 
-def _with_isrc_lookups(envelope: Envelope, before: tuple[int, int]) -> Envelope:
-    """The envelope with one line added when this run looked any ISRC up (U206)."""
+def _with_isrc_lookups(
+    envelope: Envelope, before: tuple[int, int, tuple[str, ...]]
+) -> Envelope:
+    """The envelope with one line added when this run looked any ISRC up (U206).
+
+    A code a lookup never asked, since it cannot be an ISRC, is named on the
+    same line (U1130), so a skip is reported rather than lost.
+    """
     now = _isrc_lookups()
     remembered = max(0, now[0] - before[0])
     asked = max(0, now[1] - before[1])
-    if remembered == 0 and asked == 0:
+    skipped = now[2][len(before[2]):]
+    if remembered == 0 and asked == 0 and not skipped:
         return envelope
     lookups = "1 ISRC lookup" if remembered == 1 else f"{remembered} ISRC lookups"
-    entry = {
-        "code": ISRC_LOOKUPS,
-        "message": f"{lookups} answered from the cache, {asked} asked of the streaming provider",
-    }
+    message = f"{lookups} answered from the cache, {asked} asked of the streaming provider"
+    if skipped:
+        distinct = tuple(dict.fromkeys(skipped))
+        named = ", ".join(repr(code) for code in distinct[:SKIPPED_NAMED])
+        more = len(distinct) - SKIPPED_NAMED
+        named += f" and {more} more" if more > 0 else ""
+        codes = "1 code" if len(skipped) == 1 else f"{len(skipped)} codes"
+        message += f", {codes} not asked since they cannot be an ISRC ({named})"
+    entry = {"code": ISRC_LOOKUPS, "message": message}
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry))
 
 
@@ -1097,6 +1119,9 @@ def run(argv: list[str], *, stdout, stderr) -> int:
     if entry is None:
         parser.print_help(file=stdout)
         return int(ExitCode.OK)
+    # U1130: the provider client's own records never reach the terminal.
+    client_log.quiet()
+    logged_before = client_log.mark()
 
     as_json = args.output == "json"
     from cratekit.cli import progress as progress_writer  # noqa: PLC0415 - see PROGRESS_JSON
@@ -1104,11 +1129,32 @@ def run(argv: list[str], *, stdout, stderr) -> int:
     progress = progress_writer.writer_for(
         args.progress_format, stderr, verb=entry.name, as_json=as_json
     )
-    envelope = _dispatched(args, argv, entry, progress=progress)
+    envelope = _with_client_log(
+        _dispatched(args, argv, entry, progress=progress), logged_before
+    )
     if progress is not None:
         progress.end(run_id=envelope.run_id, exit_code=int(envelope.exit_code))
     _emit(envelope, as_json=as_json, stdout=stdout, stderr=stderr)
     return int(envelope.exit_code)
+
+
+def _with_client_log(envelope: Envelope, before: int) -> Envelope:
+    """A failed run's envelope with what the provider client logged as an error (U1130).
+
+    The client's records never reach the terminal (``client_log.quiet``); one
+    at error level or above, met during a run that did not exit OK, is named
+    here so nothing diagnostic is lost. A run that exits OK is unchanged.
+    """
+    if int(envelope.exit_code) == int(ExitCode.OK):
+        return envelope
+    texts, beyond = client_log.kept(before)
+    if not texts:
+        return envelope
+    message = "the streaming provider's client logged: " + "; ".join(texts)
+    if beyond:
+        message += f"; and {beyond} more record(s)"
+    entry = {"code": PROVIDER_CLIENT_LOG, "message": message}
+    return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry))
 
 
 if __name__ == "__main__":  # pragma: no cover - exercised by the console script

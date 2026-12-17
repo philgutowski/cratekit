@@ -596,8 +596,9 @@ def test_an_isrc_the_provider_will_not_accept_is_no_match_and_is_not_retried():
         raise InvalidISRC(isrc)
 
     client.get_tracks_by_isrc = refuse_isrc
-    assert adapter(client).match_track(identity="1", isrc="bad") is None
-    assert asked == ["bad"]
+    # A code of the ISRC's shape, since one that cannot be an ISRC is never asked (U1130).
+    assert adapter(client).match_track(identity="1", isrc="AA0000000009") is None
+    assert asked == ["AA0000000009"]
 
 
 def test_a_row_with_neither_an_isrc_nor_a_reference_asks_the_provider_nothing():
@@ -1505,3 +1506,79 @@ def test_two_hearts_and_an_album_naming_one_of_them_is_a_broken_tie():
     assert any_release(found, album="Tidal Lines") == "202"
     assert found.tie_broken("7") is True
     assert match_row(found, "Sun Path") is None
+
+
+# ── U1130: the client's own log never reaches the terminal, a non ISRC is never asked ──
+
+NOT_AN_ISRC = "ZZQX1701111209602998"
+
+
+class LoggingClient(FakeClient):
+    """Logs through the client library's loggers as tidalapi 0.8.11 does around a lookup."""
+
+    def get_tracks_by_isrc(self, isrc: str) -> list[Track]:
+        import logging  # noqa: PLC0415 - the one test class that logs as the library
+
+        if isrc not in self.isrcs:
+            logging.getLogger("tidalapi.session").warning(
+                "No matching tracks found for ISRC '%s'", isrc)
+        return super().get_tracks_by_isrc(isrc)
+
+
+def _rows_with(monkeypatch, codes: dict[str, str]) -> None:
+    """Each row the ISRC ``codes`` names for it, as a recognition service might answer."""
+    for name, key in (("local_tracks", "identity"), ("heart_candidates", "row_id")):
+
+        def given(library, track_ids, *, cfg, real=getattr(source, name), key=key):
+            rows = real(library, track_ids, cfg=cfg)
+            return tuple(replace(row, isrc=codes[str(getattr(row, key))]) for row in rows)
+
+        monkeypatch.setattr(source, name, given)
+
+
+def _client_records(caplog) -> list[str]:
+    return [record.getMessage() for record in caplog.records if record.name.startswith("tidalapi")]
+
+
+def test_a_sweep_prints_no_client_line_and_never_asks_a_code_that_cannot_be_an_isrc(
+    installed, monkeypatch, capsys, caplog
+):
+    exported = write_export(installed, favorites=(1, 2, 3))
+    client = LoggingClient(isrcs={isrc_for("3"): ["503"]})
+    _rows_with(monkeypatch, {"1": NOT_AN_ISRC, "2": isrc_for("2"), "3": isrc_for("3").lower()})
+    with caplog.at_level("DEBUG"):
+        resumed, _job = run_job(monkeypatch, client, exported, sweep=True)
+    # Never asked the twenty character code; asked the lowercase one upper cased.
+    assert client.isrc_asked == [isrc_for("2"), isrc_for("3")]
+    assert client.user.favorites.added == ["503"]
+    # The not found the client logged reached neither the terminal nor the root logger.
+    assert "No matching tracks" not in capsys.readouterr().err
+    assert _client_records(caplog) == []
+    said = [w["message"] for w in resumed["warnings"] if w["code"] == "isrc-lookups"]
+    assert said == [
+        "0 ISRC lookups answered from the cache, 2 asked of the streaming provider, "
+        f"1 code not asked since they cannot be an ISRC ('{NOT_AN_ISRC}')"
+    ]
+    assert not [w for w in resumed["warnings"] if w["code"] == "provider-client-log"]
+
+
+def test_a_failed_run_keeps_what_the_client_logged_as_an_error(installed, monkeypatch, capsys):
+    exported = write_export(installed, favorites=(1,))
+    client = FakeClient(isrcs=numbered(500, (1,)))
+    monkeypatch.setattr(tidal_account.time, "sleep", no_sleep)
+
+    def add_track(track_id: str) -> bool:
+        import logging  # noqa: PLC0415 - the client logging as the library does
+
+        logging.getLogger("tidalapi.request").error("API Response: '%s'", "Service unavailable")
+        logging.getLogger("tidalapi.request").warning("a warning is never kept")
+        raise HTTPFailure(503)
+
+    client.user.favorites.add_track = add_track
+    give_rows_an_isrc(monkeypatch)
+    resumed, _job = run_job(monkeypatch, client, exported, sweep=True, ok=False)
+    assert "API Response" not in capsys.readouterr().err
+    kept = [w["message"] for w in resumed["warnings"] if w["code"] == "provider-client-log"]
+    assert len(kept) == 1
+    assert "tidalapi.request: API Response: 'Service unavailable'" in kept[0]
+    assert "never kept" not in kept[0]
