@@ -178,6 +178,8 @@
                     "/db/master.db-shm",
                     "--exclude",
                     "/.cratekit/local/rehearsals/**",
+                    "--exclude",
+                    "/.cratekit/history/snapshots/**",
                     "--backup-dir",
                     "remote:mirror-archive/2026-01-01T000000Z",
                     "--transfers",
