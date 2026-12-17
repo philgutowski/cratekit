@@ -105,9 +105,10 @@ class SetWords:
 #: The flags that stand in for the page, each with its metavar and help.
 _WORD_FLAGS = (
     ("--dj", "NAME", "who played the set, as the playlist names them (default: the uploader "
-        "the fetched page named)"),
+        "the fetched page named, less its symbols and emoji)"),
     ("--set-name", "NAME", "the set's name, abbreviated as you want it in the playlist "
-        "(default: the fetched page's title, less the uploader's name in front of it)"),
+        "(default: the fetched page's title, less the uploader's name in front of it "
+        "and its symbols and emoji)"),
     ("--set-date", "YYYY-MM", "the month the set is from, YYYY-MM or YYYY-MM-DD (default: "
         "the day the fetched page says the recording went up)"),
     ("--posted", "YYYY-MM-DD", "the day the set went up on its service, as the playlist opens "
