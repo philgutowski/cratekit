@@ -198,9 +198,11 @@ def words_from_page(
     wanted. ``job_id`` rides only in the refusal's detail, so a call before
     the job is queued names the set as a call after it does (U129).
     """
+    from cratekit.export.set_common import plain_words
+
     page = page if isinstance(page, Mapping) else {}
-    who = (dj if dj is not None else str(page.get(fetch.PAGE_UPLOADER) or "")).strip()
-    title = str(page.get(fetch.PAGE_TITLE) or "").strip()
+    who = (dj if dj is not None else plain_words(page.get(fetch.PAGE_UPLOADER) or "")).strip()
+    title = plain_words(page.get(fetch.PAGE_TITLE) or "")
     what = (set_name if set_name is not None else _without_leading(title, who)).strip()
     when = _month_of(set_date, str(page.get(fetch.PAGE_UPLOAD_DATE) or ""))
     missing = [

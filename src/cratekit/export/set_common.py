@@ -5,6 +5,7 @@ Layer: modules.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -29,6 +30,52 @@ def set_name(given: str) -> str:
     A slash becomes a dash, since a downloader reads one as a folder.
     """
     return str(given).replace("/", "-").strip()
+
+
+#: Scripts drawn in pictures, which Unicode files as letters but no living name
+#: is written in, so a page's word drops them as it drops an emoji (U1128).
+_PICTURE_SCRIPTS = (
+    "EGYPTIAN HIEROGLYPH",
+    "ANATOLIAN HIEROGLYPH",
+    "CUNEIFORM",
+    "LINEAR A",
+    "LINEAR B",
+)
+
+
+def _plain(ch: str, after_letter: bool) -> bool:
+    """Whether ``ch`` stays in a page's word: see :func:`plain_words`."""
+    if " " <= ch <= "~":
+        return True
+    kind = unicodedata.category(ch)
+    if kind[0] == "L" and unicodedata.name(ch, "").startswith(_PICTURE_SCRIPTS):
+        return False
+    if kind[0] in "LNP" or kind == "Zs":
+        return True
+    return kind[0] == "M" and after_letter
+
+
+def plain_words(text: str) -> str:
+    """A word drawn from a page, in plain words: the set's default name and DJ (U1128).
+
+    Keeps letters in any script, digits, punctuation, spaces, every printable
+    ASCII character, and a mark only when it rides on a kept letter; drops
+    pictographs, emoji, box drawing, joiners and the rest, then collapses the
+    spaces they leave. Never run on a word a person typed: a flag's word is
+    used exactly as given.
+    """
+    kept: list[str] = []
+    after_letter = False
+    for ch in str(text):
+        keep = _plain(ch, after_letter)
+        if keep:
+            kept.append(ch)
+        major = unicodedata.category(ch)[0]
+        if major != "M":
+            after_letter = keep and major == "L"
+        elif not keep:
+            after_letter = False
+    return " ".join("".join(kept).split())
 
 
 def _unnamed(given: str) -> CratekitError:
