@@ -4717,7 +4717,10 @@ Without `--actor` the answer is recorded as `cli` at a terminal and `session`
 without one; the menu bar app answers as `app`, from its gate window, over the
 digest the window showed and with `--continue` (see The menu bar app), and a
 paired phone's Approve (U1010) as the phone's own id, `phone-` and twelve hex
-digits.
+digits. With `--continue` the answer is the continued verb's envelope with
+`decision-recorded` first, and each of that verb's lines is said once: its
+`provider-spend` line counts its own calls, and a keychain line or a call
+ceiling stop it met is named once (U1131).
 
 - `crate run show RUN_ID` shows the gate the run waits at as its refusal
   showed it, the question, the options, the plan and its digest, from any

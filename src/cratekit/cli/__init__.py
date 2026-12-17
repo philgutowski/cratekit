@@ -13,6 +13,7 @@ unanswered gate exits with a code and leaves the run resumable (R33).
 from __future__ import annotations
 
 import argparse
+import contextvars
 import dataclasses
 import importlib
 import shlex
@@ -530,9 +531,17 @@ def _provider_spend() -> provider_gate.Spend:
     return provider_gate.process_spend()
 
 
-def _with_provider_spend(envelope: Envelope, before: provider_gate.Spend) -> Envelope:
-    """The envelope with one spend line added when this run reached the provider."""
-    spent = _provider_spend().since(before)
+def _with_provider_spend(
+    envelope: Envelope,
+    before: provider_gate.Spend,
+    said: provider_gate.Spend = provider_gate.Spend(),
+) -> Envelope:
+    """The envelope with one spend line added when this run reached the provider.
+
+    ``said`` is what a boundary nested inside this one already reported, a
+    continued verb's spend (U1131), so a call is counted on one line only.
+    """
+    spent = _provider_spend().since(before).since(said)
     if spent.calls == 0:
         return envelope
     calls = "1 call" if spent.calls == 1 else f"{spent.calls} calls"
@@ -561,11 +570,14 @@ def _isrc_lookups() -> tuple[int, int]:
     return (done.remembered, done.asked)
 
 
-def _with_isrc_lookups(envelope: Envelope, before: tuple[int, int]) -> Envelope:
-    """The envelope with one line added when this run looked any ISRC up (U206)."""
+def _with_isrc_lookups(
+    envelope: Envelope, before: tuple[int, int], said: tuple[int, int] = (0, 0)
+) -> Envelope:
+    """The envelope with one line added when this run looked any ISRC up (U206),
+    leaving out what a nested boundary already reported (U1131)."""
     now = _isrc_lookups()
-    remembered = max(0, now[0] - before[0])
-    asked = max(0, now[1] - before[1])
+    remembered = max(0, now[0] - before[0] - said[0])
+    asked = max(0, now[1] - before[1] - said[1])
     if remembered == 0 and asked == 0:
         return envelope
     lookups = "1 ISRC lookup" if remembered == 1 else f"{remembered} ISRC lookups"
@@ -591,7 +603,7 @@ def _access_lost_count() -> int:
     return 0 if module is None else len(module.access_not_kept())
 
 
-def _with_access_lost(envelope: Envelope, before: int) -> Envelope:
+def _with_access_lost(envelope: Envelope, before: int, said: _Spans = ()) -> Envelope:
     """The envelope with one line naming each item a save in this run stored
     without its approved interpreters, so a locked item is never silent (U1054).
 
@@ -600,7 +612,7 @@ def _with_access_lost(envelope: Envelope, before: int) -> Envelope:
     module = sys.modules.get("cratekit.core.secrets")
     if module is None:
         return envelope
-    met = module.access_not_kept()[before:]
+    met = _unsaid(module.access_not_kept(), before, said)
     if not met:
         return envelope
     entry = {
@@ -624,20 +636,20 @@ def _bound_count() -> int:
     return 0 if module is None else len(module.bound_notes())
 
 
-def _with_bound(envelope: Envelope, before: int) -> Envelope:
+def _with_bound(envelope: Envelope, before: int, said: _Spans = ()) -> Envelope:
     """The envelope with one line for each library this run bound to the
     account the stored session signed in as (U976)."""
     module = sys.modules.get("cratekit.acquire.account_binding")
     if module is None:
         return envelope
-    said = module.bound_notes()[before:]
-    if not said:
+    bound = _unsaid(module.bound_notes(), before, said)
+    if not bound:
         return envelope
-    entries = tuple({"code": module.BOUND, "message": message} for message in said)
+    entries = tuple({"code": module.BOUND, "message": message} for message in bound)
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, *entries))
 
 
-def _with_unstored(envelope: Envelope, before: int) -> Envelope:
+def _with_unstored(envelope: Envelope, before: int, said: _Spans = ()) -> Envelope:
     """The envelope with one line added when this run's login refreshed a
     session the keychain could not take (R-1694).
 
@@ -648,7 +660,7 @@ def _with_unstored(envelope: Envelope, before: int) -> Envelope:
     module = sys.modules.get("cratekit.acquire.provider_session")
     if module is None:
         return envelope
-    met = module.unstored()[before:]
+    met = _unsaid(module.unstored(), before, said)
     if not met:
         return envelope
     entry = {
@@ -880,6 +892,90 @@ PASS_VERBS: frozenset[str] = frozenset({
 HANDS_ON: frozenset[str] = frozenset({"run.decide"})
 
 
+#: Index spans of a process list a nested boundary already reported (U1131).
+_Spans = tuple[range, ...]
+
+
+def _unsaid(items: Sequence[str], before: int, said: _Spans) -> list[str]:
+    """The entries from ``before`` on that no nested boundary already reported."""
+    return [
+        item
+        for index, item in enumerate(items)
+        if index >= before and not any(index in span for span in said)
+    ]
+
+
+@dataclass(frozen=True, slots=True)
+class _Marks:
+    """Where each process count a boundary line reads stood, at one moment."""
+
+    spend: provider_gate.Spend
+    looked: tuple[int, int]
+    unstored: int
+    access_lost: int
+    bound: int
+
+    @classmethod
+    def taken(cls) -> _Marks:
+        return cls(
+            spend=_provider_spend(),
+            looked=_isrc_lookups(),
+            unstored=_unstored(),
+            access_lost=_access_lost_count(),
+            bound=_bound_count(),
+        )
+
+
+@dataclass
+class _Inside:
+    """What the boundaries nested inside one dispatch already reported (U1131).
+
+    ``run decide --continue`` dispatches the continued verb inside its own
+    dispatch, in this process, and both read the same process counts. The
+    inner boundary says the continued verb's spend, lookups and keychain lines;
+    the outer one says only what happened outside the inner's span, so each is
+    said once and a line is never dropped for reading like another.
+    """
+
+    spend: provider_gate.Spend = provider_gate.Spend()
+    looked: tuple[int, int] = (0, 0)
+    unstored: _Spans = ()
+    access_lost: _Spans = ()
+    bound: _Spans = ()
+    stop_said: bool = False
+
+    def took(self, before: _Marks, after: _Marks, *, stop_said: bool) -> None:
+        """A nested boundary ran from ``before`` to ``after`` and reported it all."""
+        spent = after.spend.since(before.spend)
+        self.spend = provider_gate.Spend(
+            calls=self.spend.calls + spent.calls,
+            rate_limited=self.spend.rate_limited + spent.rate_limited,
+        )
+        self.looked = (
+            self.looked[0] + max(0, after.looked[0] - before.looked[0]),
+            self.looked[1] + max(0, after.looked[1] - before.looked[1]),
+        )
+        self.unstored = (*self.unstored, range(before.unstored, after.unstored))
+        self.access_lost = (*self.access_lost, range(before.access_lost, after.access_lost))
+        self.bound = (*self.bound, range(before.bound, after.bound))
+        self.stop_said = self.stop_said or stop_said
+
+
+#: The open dispatch's record of what nested dispatches reported, or None.
+_INSIDE: contextvars.ContextVar[_Inside | None] = contextvars.ContextVar(
+    "cratekit_cli_inside", default=None
+)
+
+
+def _with_boundary_lines(envelope: Envelope, before: _Marks, inside: _Inside) -> Envelope:
+    """The boundary's process lines, each counting what no nested dispatch said."""
+    envelope = _with_provider_spend(envelope, before.spend, inside.spend)
+    envelope = _with_isrc_lookups(envelope, before.looked, inside.looked)
+    envelope = _with_unstored(envelope, before.unstored, inside.unstored)
+    envelope = _with_access_lost(envelope, before.access_lost, inside.access_lost)
+    return _with_bound(envelope, before.bound, inside.bound)
+
+
 def _dispatched(
     args: argparse.Namespace,
     argv: Sequence[str],
@@ -893,13 +989,24 @@ def _dispatched(
     verb that caught the park and answered normally gets a warning, since its
     report covers reads never made.
     """
-    with provider_gate.command(
-        getattr(args, "calls", None),
-        calls_per_hour=getattr(args, "calls_per_hour", None),
-        reserve=spends_reserve(entry, args),
-    ) as scope, tag_write_log.verb(entry.name), pass_timings.dispatching(entry.name, HANDS_ON) as clock:
-        # U1103: every tag write the verb makes is logged under its name.
-        envelope = _dispatched_in_scope(args, argv, entry, progress=progress)
+    before = _Marks.taken()
+    inside = _Inside()
+    token = _INSIDE.set(inside)
+    try:
+        with provider_gate.command(
+            getattr(args, "calls", None),
+            calls_per_hour=getattr(args, "calls_per_hour", None),
+            reserve=spends_reserve(entry, args),
+        ) as scope, tag_write_log.verb(entry.name), pass_timings.dispatching(
+            entry.name, HANDS_ON
+        ) as clock:
+            # U1103: every tag write the verb makes is logged under its name.
+            envelope = _dispatched_in_scope(args, argv, entry, progress=progress)
+    finally:
+        _INSIDE.reset(token)
+    # After every branch, refusals included, since a failed run spends calls too.
+    envelope = _with_boundary_lines(envelope, before, inside)
+    outer = _INSIDE.get()
     # U1127: a verb an attended pass drives leaves its time on the pass's record.
     pass_timings.record_verb(
         clock, verb=entry.name, run_id=envelope.run_id, outcome=str(envelope.outcome),
@@ -909,7 +1016,7 @@ def _dispatched(
     reported = envelope.cause is not None and envelope.cause.reason == (
         stopped.reason if stopped is not None else None
     )
-    if stopped is not None and not reported:
+    if stopped is not None and not reported and not inside.stop_said:
         if stopped.reason == CALL_CEILING:
             command = continue_command(argv, entry, stopped)
             then = f"Continue with: {command}"
@@ -926,6 +1033,10 @@ def _dispatched(
             ),
         }
         envelope = dataclasses.replace(envelope, warnings=(*envelope.warnings, entry_warning))
+    if outer is not None:
+        # A nested scope is the outer one (``provider_gate.command``), so this
+        # stop is the outer's too, and said here it is said (U1131).
+        outer.took(before, _Marks.taken(), stop_said=stopped is not None)
     return envelope
 
 
@@ -939,11 +1050,6 @@ def _dispatched_in_scope(
     """Run one parsed verb and answer its envelope; every refusal is converted here."""
     started = output.timestamp()
     state: gates.RunState | None = None
-    spent_before = _provider_spend()
-    looked_before = _isrc_lookups()
-    unstored_before = _unstored()
-    access_lost_before = _access_lost_count()
-    bound_before = _bound_count()
 
     try:
         stub = getattr(args, "_stub", None)
@@ -1066,13 +1172,6 @@ def _dispatched_in_scope(
             started=started,
             cause=_unhandled_cause(exc),
         )
-
-    # After every branch, refusals included, since a failed run spends calls too.
-    envelope = _with_provider_spend(envelope, spent_before)
-    envelope = _with_isrc_lookups(envelope, looked_before)
-    envelope = _with_unstored(envelope, unstored_before)
-    envelope = _with_access_lost(envelope, access_lost_before)
-    envelope = _with_bound(envelope, bound_before)
     return envelope
 
 
