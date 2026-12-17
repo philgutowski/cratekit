@@ -1343,7 +1343,20 @@ Written by `tag set`, a `tag suggest --set` pick and a phone genre through
 a phone's energy band through `swipe apply` (U1024), which `analyze run` and
 `analyze restamp` then leave; every automatic writer of the field asks
 `write.hand_marks.is_hand_set` and leaves a marked file as `set-by-hand`. A
-mark that cannot be read counts as a mark.
+mark that cannot be read counts as a mark. The field `peak` is nothing but its
+mark (`peakhand`, `TXXX:CratekitPeakHand`, U1125): see Peak band.
+
+### Peak band
+The band above the last energy band in every bucket that splits by energy
+(U1125), declared in the taxonomy's own `[energy.peak]` table and never a row
+of `[energy] bands`: A HAND BAND, with no `max`, so no energy level files a
+track into it. A track is Peak when its file carries the peak hand mark, which
+`crate tag peak` sets and clears and no automatic pass writes;
+`routing.energy_sub(..., peak=True)` then answers the Peak sub whatever the
+level, which the mark never changes. It competes with the bands
+(`routing.competing_subs`), its playlist is made the first time a track in its
+folder is marked, and its name in a bucket that labels its bands is the
+table's `display_labelled`.
 
 ### Row baseline
 `write.row_baseline`, the COUPLED state file `row_baseline.json` (U1026): each
