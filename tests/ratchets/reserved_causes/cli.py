@@ -274,6 +274,13 @@ KEBAB_LITERALS = {
         'scored-by-run',
         'source-missing',
     ],
+    # 2026-12-17, U1138: route resort's shell, moved above the write layer to rehearse.
+    'cli/verbs/route_resort.py': [
+        'no-derivable-tree',
+        'no-native-tree',
+        'nothing-to-add',
+        'resort-rehearsed',
+    ],
     # 2026-12-12, U1117: adopt backfill's verb.
     'cli/verbs/adopt_backfill.py': [
         'adopt-backfill-left',

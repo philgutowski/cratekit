@@ -775,6 +775,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "adds-only-violated": ExitCode.REFUSED_BY_POLICY,
         # U1092: an apply whose plan requires a rehearsal and has no matching one.
         "rehearsal-required": ExitCode.REFUSED_BY_POLICY,
+        # U1138: a rehearsal's copy that does not hold an analysis folder the
+        # live library holds, refused rather than planned differently.
+        "rehearsal-copy-incomplete": ExitCode.REFUSED_BY_POLICY,
         # U8, R17's runtime surface. A destructive session found an analysis
         # file moved; the whitelist governs rows and cannot see that write.
         "anlz-modified": ExitCode.REFUSED_BY_POLICY,

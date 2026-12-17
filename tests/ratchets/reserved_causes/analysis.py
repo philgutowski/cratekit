@@ -62,6 +62,7 @@ KEBAB_LITERALS = {
         'adopt-leave-unmatched',
         'adopt-nothing-to-write',
         'adopt-records-unread',
+        'adopt-rehearsed',  # 2026-12-17, U1138: the plan read on a copy and recorded.
         'adopt-rows-left',
         'adopt-rows-unread',  # 2026-12-01, U1018: library rows unread, beside rows planned.
         'adopt-scope-empty',

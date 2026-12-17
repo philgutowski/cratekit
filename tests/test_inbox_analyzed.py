@@ -17,6 +17,7 @@ from cratekit.cli import sync_land
 from cratekit.core import config, session, taxonomy, tree_registry
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import analyzed, analyzed_cli, land_cli, native, rotate
+from tests import _rehearse_witness as witness
 from tests.cli_drive import drive
 from tests.test_inbox_refill import offline as offline  # noqa: PLC0414
 from tests.test_inbox_rotate import _handle
@@ -460,4 +461,87 @@ def test_a_removal_that_did_not_take_is_refused_after_the_commit(
     code, acted, _ = _gated(VERB, gate=GATE, answer="apply")
     assert code != int(ExitCode.OK), acted
     assert acted["cause"]["reason"] == "session-committed-unverified", acted
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == list(TWO)
+
+
+# U1138: the clear rehearses itself with --rehearse.
+
+
+def _rehearse_clear() -> tuple[int, dict]:
+    return drive([*VERB, "--rehearse"])
+
+
+def test_the_rehearsal_writes_nothing_live_records_the_live_digest_and_removes_its_area(
+        native_library, silence):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_five", FIVE)
+    _analysed(cfg, "Alpha", "Charlie")
+    before = witness.live(cfg)
+    code, rehearsed = _rehearse_clear()
+    assert code == int(ExitCode.OK), rehearsed
+    assert witness.live(cfg) == before, "the rehearsal wrote the live library"
+    assert witness.areas_left(cfg) == []
+    facts = rehearsed["data"]["totals"]["rehearsal"]
+    assert facts["removed"] == 2 and facts["area removed"] is True
+    assert facts["copied"]["database bytes"] > 0 and facts["copied"]["library state bytes"] > 0
+    # THE SCREEN NAMES WHAT WAS COPIED AND ITS SIZE.
+    (said,) = [w for w in rehearsed["warnings"] if w["code"] == analyzed_cli.REHEARSED]
+    assert "the database (" in said["message"] and " MB in all" in said["message"], said
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == list(FIVE)
+    # The live gate reads it equal, digest for digest.
+    code, refused = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["rehearsal_verdict"]["verdict"] == "equal", shown
+    assert shown["rehearsal_verdict"]["rehearsal_digest"] == shown["digest"], shown
+
+
+def test_a_failed_rehearsal_removes_its_area_and_writes_nothing_live(
+        native_library, silence, monkeypatch):
+    cfg, _root_id = native_library
+    _land(cfg, silence, "2026-10-28_two", TWO)
+    _analysed(cfg, *TWO)
+    before = witness.live(cfg)
+
+    def breaks(*_args, **_kwargs):
+        raise RuntimeError("a fault on the copy")
+
+    monkeypatch.setattr(analyzed, "apply_clear", breaks)
+    code, refused = _rehearse_clear()
+    assert code != int(ExitCode.OK), refused
+    assert refused["cause"]["reason"] == "internal-error", refused
+    assert "the rehearsal area was removed" in refused["cause"]["message"], refused
+    assert witness.areas_left(cfg) == []
+    assert witness.live(cfg) == before
+
+
+def test_a_rehearsal_of_other_rows_is_refused_at_the_live_gate_naming_the_command(
+        native_library, silence):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_five", FIVE)
+    _analysed(cfg, "Alpha")
+    code, rehearsed = _rehearse_clear()
+    assert code == int(ExitCode.OK), rehearsed
+    # rekordbox analyses another row after the rehearsal.
+    _analysed(cfg, "Bravo")
+    code, acted, refused = _gated(VERB, gate=GATE, answer="apply")
+    shown = _screen(refused)
+    assert shown["rehearsal_verdict"]["verdict"] == "differs-in-writes", shown
+    assert any(_content_id(cfg, "Bravo") in line for line in shown["rehearsal differs"]), shown
+    assert code != int(ExitCode.OK), acted
+    assert acted["cause"]["reason"] == "rehearsal-required", acted
+    assert "crate inbox analyzed --rehearse" in acted["cause"]["message"], acted
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == list(FIVE)
+
+
+def test_an_apply_with_no_rehearsal_is_refused_for_every_actor_and_writes_nothing(
+        native_library, silence):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_two", TWO)
+    _analysed(cfg, *TWO)
+    code, acted, refused = _gated(VERB, gate=GATE, answer="apply")
+    assert _screen(refused)["rehearsal_verdict"]["verdict"] == "none"
+    assert code != int(ExitCode.OK), acted
+    assert acted["cause"]["reason"] == "rehearsal-required", acted
+    assert "no rehearsal of this scope was kept" in acted["cause"]["message"], acted
     assert _titles(cfg, _analyze_id(cfg, root_id)) == list(TWO)

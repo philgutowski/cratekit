@@ -608,7 +608,7 @@ def route_unplaced(ctx) -> Envelope:
     )
 
 
-def _resume(ctx, store, job_id: str) -> Envelope:
+def resume_resort(ctx, store, job_id: str) -> Envelope:
     """Reconcile, refuse a foreign or itemless job, drive it, and report how it ended.
 
     Reconcile first, since a dead driver may have left a claim. A job with no
@@ -645,10 +645,10 @@ def _resume(ctx, store, job_id: str) -> Envelope:
         )
     adds = [dict(row) for row in payload.get(RESORT_ADDS_KEY) or ()]
     option = ctx.gate.require(
-        _resort_gate(ctx),
+        resort_gate(ctx),
         plan=_plan(adds, kind="resort"),
-        context=_resort_facts(adds, payload.get(RESORT_FACTS_KEY) or {}),
-        pinned=_resort_pin(payload),
+        context=resort_facts(adds, payload.get(RESORT_FACTS_KEY) or {}),
+        pinned=resort_pin(payload),
     )
     if option != "apply":
         return ctx.envelope(data=no_job("declined"), outcome=Outcome.NO_OP)
@@ -689,7 +689,7 @@ def _resume(ctx, store, job_id: str) -> Envelope:
     return ctx.envelope(data=jobs.reported(store, job), warnings=warnings)
 
 
-def _resort_gate(ctx):
+def resort_gate(ctx):
     """The resort's declared gate over its plan, found by digest source (U219).
 
     Refuses rather than defaulting: a resort whose entry lost its gate would queue
@@ -708,7 +708,7 @@ def _resort_gate(ctx):
     )
 
 
-def _resort_pin(payload: dict[str, Any]) -> dict[str, str] | None:
+def resort_pin(payload: dict[str, Any]) -> dict[str, str] | None:
     """The database file the answer is pinned to, when the plan read one."""
     opened = payload.get(RESORT_DATABASE_KEY)
     return {RESORT_DATABASE_KEY: str(opened)} if opened else None
@@ -731,7 +731,7 @@ UNRECORDED_UNTAGGED = (
 )
 
 
-def _resort_facts(adds: list[dict[str, str]], facts: dict[str, Any]) -> dict[str, Any]:
+def resort_facts(adds: list[dict[str, str]], facts: dict[str, Any]) -> dict[str, Any]:
     """What the gate shows in front of the adds, counted off them (R-691's rule).
 
     The trees, the count, the memberships the additive resort leaves where
@@ -775,6 +775,16 @@ class ResortPlan:
         """What the job freezes beside the adds: the database file the answer is pinned to."""
         return {RESORT_DATABASE_KEY: self.opened} if self.opened else {}
 
+    @property
+    def gate_plan(self) -> dict[str, Any]:
+        """The plan the gate digests: the adds alone."""
+        return _plan(self.adds, kind="resort")
+
+    @property
+    def native(self) -> tuple[str, ...]:
+        """The database native trees, derivable or not, for the screen of a plan that routes none."""
+        return tuple(_native_trees(self.entries))
+
 
 def resort_plan(cfg: config.Config) -> ResortPlan:
     """Every add a resort would make, read only, as its gate shows them (U219).
@@ -814,74 +824,6 @@ def resort_plan(cfg: config.Config) -> ResortPlan:
         entries=entries, routed=tuple(routed), adds=adds, facts=facts, warnings=warnings,
         opened=opened,
     )
-
-
-def route_resort(ctx, *, rehearsal: Any = None) -> Envelope:
-    """Show every add, ask, then queue the resort. Long work is a job, never an inline sweep.
-
-    THE GATE FIRST (U219): read only, it shows every add the rebuild would make.
-    The answer is pinned to the database file read (U161), the adds are frozen in
-    the job, and the worker refuses if they moved. Only the routed trees (R-789).
-    An empty plan still asks, then queues nothing.
-
-    ``rehearsal`` is the rule's check (U1138), given by the verb's own module
-    above this layer: its ``facts(planned)`` join the gate's screen, and its
-    ``check(planned, gate)`` refuses an approved plan no equal rehearsal was
-    kept of, before anything is queued.
-    """
-    cfg = load_config(("routing_cli",))
-    if ctx.args.job:
-        with jobs.open_store() as store:
-            return _resume(ctx, store, ctx.args.job)
-    planned = resort_plan(cfg)
-    adds, facts, warnings, payload = planned.adds, planned.facts, planned.warnings, planned.payload
-    gate = _resort_gate(ctx)
-    shown = _resort_facts(adds, facts)
-    if rehearsal is not None and adds:
-        shown.update(rehearsal.facts(planned))
-    option = ctx.gate.require(
-        gate,
-        plan=_plan(adds, kind="resort"),
-        context=shown,
-        pinned=_resort_pin(payload),
-    )
-    if option != "apply":
-        return ctx.envelope(data=no_job("declined"), outcome=Outcome.NO_OP, warnings=warnings)
-    if not planned.routed:
-        native = _native_trees(planned.entries)
-        return ctx.envelope(
-            # A NATIVE TREE THE TAXONOMY DOES NOT DERIVE IS STILL NATIVE.
-            data=no_job("no-derivable-tree" if native else "no-native-tree", native=len(native)),
-            outcome=Outcome.NO_OP,
-            warnings=warnings,
-        )
-    if not adds:
-        return ctx.envelope(
-            data=no_job("nothing-to-add", trees=len(planned.routed)),
-            outcome=Outcome.NO_OP,
-            warnings=warnings,
-        )
-    if rehearsal is not None:
-        # ANY ANSWER ONLY OVER AN EQUAL REHEARSAL, before anything is queued (U1138).
-        rehearsal.check(planned, gate.name)
-    with jobs.open_store() as store:
-        job = jobs.enqueue(
-            store,
-            handler_key=ctx.entry.handler_key,
-            payload={
-                **payload,
-                # THE APPROVED ADDS, FROZEN, for the resume's gate and the worker.
-                RESORT_ADDS_KEY: adds,
-                # And the facts the screen showed in front of them.
-                RESORT_FACTS_KEY: facts,
-                # THE GATE RUN, so the respawned child names it. See resort_argv.
-                jobs.GATE_RUN_KEY: ctx.run.run_id,
-            },
-            # ONE TREE IS ONE ITEM, and only a tree with something to add.
-            item_ids=tuple(sorted({row["tree"] for row in adds})),
-            cfg=cfg,
-        )
-        return ctx.envelope(data=jobs.reported(store, job), warnings=warnings)
 
 
 def handle_resort(job, item, cfg) -> None:

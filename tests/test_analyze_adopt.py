@@ -25,9 +25,10 @@ from cratekit.core import analysis_store, config, locations, rb_writer, session,
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.core.naming import NameTemplate, parse_head, stamp_head
-from cratekit.intake import check_cli, native
+from cratekit.intake import check_cli, native, rehearsal_scoped
 from cratekit.intake import rekordbox_check as rc
 from cratekit.write import metadata
+from tests import _rehearse_witness as witness
 from tests.cli_drive import drive
 from tests.test_analyze_check import CONSTANT_GRID, PATH_TAG, _key_id, anlz
 from tests.test_inbox_refill import offline as offline  # noqa: PLC0414
@@ -1405,3 +1406,78 @@ def test_the_written_message_counts_only_stamped_files_that_took_it():
     message = head_adopt_cli._written(plan, written)["message"]
     assert "2 file(s) carry rekordbox's key and tempo" in message
     assert "1 of them a title that had no head" in message
+
+
+# U1138: the adopt rehearses itself with --rehearse.
+
+
+def _untouched(cfg: config.Config) -> tuple:
+    """The live library as a rehearsal must leave it: database, state, analysis, files."""
+    return (
+        witness.live(cfg), _analysis_bytes(cfg), {stem: _surfaces(cfg, stem) for stem in LANDED},
+    )
+
+
+def test_the_rehearsal_writes_nothing_live_records_the_live_digest_and_removes_its_area(visited):
+    cfg = visited
+    before = _untouched(cfg)
+    rehearsed = _rehearsed()
+    assert _untouched(cfg) == before, "the rehearsal wrote the live library or a file"
+    assert witness.areas_left(cfg) == []
+    facts = rehearsed["data"]["totals"]["rehearsal"]
+    # EVERY ANALYSED ROW'S FOLDER WENT WITH THE COPY, and the plan on it is the live one.
+    assert facts["analysis folders"] == len(VISITED), facts
+    assert facts["copied"]["analysis folders"] == len(VISITED), facts
+    assert facts["live plan"] == "equal" and facts["differs from the live plan"] == [], facts
+    assert facts["plan_digest"] == rehearsed["data"]["digest"], facts
+    (said,) = [w for w in rehearsed["warnings"] if w["code"] == head_adopt_cli.REHEARSED]
+    assert f"{len(VISITED)} analysis folder(s)" in said["message"], said
+    assert "stops short of the apply" in said["message"], said
+    code, refused = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    assert refused["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "equal"
+
+
+def test_a_copy_without_the_analysis_folders_is_refused_rather_than_planned_differently(
+        visited, monkeypatch):
+    cfg = visited
+    before = _untouched(cfg)
+    monkeypatch.setattr(rehearsal_scoped, "_copy_folder", lambda source, target: None)
+    code, refused = drive([*VERB, "--rehearse"])
+    assert code != int(ExitCode.OK), refused
+    assert refused["cause"]["reason"] == rehearsal_scoped.COPY_INCOMPLETE, refused
+    assert f"{len(VISITED)} analysis folder(s)" in refused["cause"]["message"], refused
+    assert "the rehearsal area was removed" in refused["cause"]["message"], refused
+    assert witness.areas_left(cfg) == []
+    assert _untouched(cfg) == before
+    # Nothing was recorded, so the live gate reads no rehearsal.
+    code, offered = drive(VERB)
+    assert offered["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "none"
+
+
+def test_a_rehearsal_of_other_rows_is_refused_at_the_live_gate_naming_the_command(visited):
+    cfg = visited
+    before = _untouched(cfg)
+    held = _id(cfg, "Alpha")
+    _rehearsed([*VERB, "--leave", held])
+    code, acted, refused = _two_acts(rehearse=False)
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["rehearsal_verdict"]["verdict"] == "differs-in-writes", shown
+    assert any(held in line for line in shown["rehearsal differs"]), shown
+    assert code != int(ExitCode.OK), acted
+    assert acted["cause"]["reason"] == "rehearsal-required", acted
+    assert "crate analyze adopt --rehearse," in acted["cause"]["message"], acted
+    assert _untouched(cfg) == before
+    # The refusal names this run's own scope and rows left.
+    code, acted, _ = _two_acts([*VERB, "--leave", "an-id"], rehearse=False)
+    assert "crate analyze adopt --leave an-id --rehearse" in acted["cause"]["message"], acted
+
+
+def test_an_apply_with_no_rehearsal_is_refused_and_writes_nothing(visited):
+    cfg = visited
+    before = _untouched(cfg)
+    code, acted, refused = _two_acts(rehearse=False)
+    assert refused["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "none"
+    assert code != int(ExitCode.OK), acted
+    assert acted["cause"]["reason"] == "rehearsal-required", acted
+    assert _untouched(cfg) == before

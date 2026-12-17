@@ -1,10 +1,10 @@
 """``crate route resort`` on the rehearsal rule, with ``--rehearse`` (U1138).
 
-The verb is :mod:`cratekit.write.routing_cli`'s: its gate shows every add the
-rebuild would make, and an approved plan is frozen in a job its worker
-drives. That module sits in the write layer, below the rehearsal area
-(:mod:`cratekit.intake.rehearsal`), so the rule is joined here, a layer above,
-and handed down as the check ``routing_cli.route_resort`` calls.
+The shell of the verb: its gate shows every add the rebuild would make, and
+an approved plan is frozen in a job :mod:`cratekit.write.routing_cli`'s worker
+drives. The plan, the resume and the worker are that module's; the shell is
+here, a layer above it, since the write layer sits below the rehearsal area
+(:mod:`cratekit.intake.rehearsal`) the rule reads.
 
 ON THE REHEARSAL RULE, ALWAYS REHEARSED: a resort can move or replace what the
 trees hold with no plan that reads as adds only with certainty, so every add
@@ -27,7 +27,7 @@ import json
 from typing import Any
 
 from cratekit.cli.output import Envelope, approving_actor, digest_of, load_config, no_job
-from cratekit.core import config
+from cratekit.core import config, jobs
 from cratekit.core.cause import Outcome
 from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_scoped, rehearsal_verbs
 from cratekit.write import metadata_cli, rebuild, routing_cli
@@ -91,31 +91,14 @@ def digest(adds: list[dict[str, str]]) -> str:
     return digest_of({"kind": "resort", "items": adds})
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class _Rule:
-    """The rule's half of the gate ``routing_cli.route_resort`` asks."""
-
-    ctx: Any
-    cfg: config.Config
-
-    def _judged(self, planned: routing_cli.ResortPlan) -> tuple[Any, dict[str, Any]]:
-        needed = rehearsal_verbs.requirement(VERB, classify(planned.adds), self.cfg)
-        found = rehearsal_scoped.verdict(
-            VERB, scope_key(planned), digest=digest(planned.adds),
-            plan=plan_lines(planned.adds), needed=needed,
-        )
-        return needed, found
-
-    def facts(self, planned: routing_cli.ResortPlan) -> dict[str, Any]:
-        needed, found = self._judged(planned)
-        return rehearsal_scoped.facts(needed, found)
-
-    def check(self, planned: routing_cli.ResortPlan, gate: str) -> None:
-        needed, found = self._judged(planned)
-        spec = next(one for one in self.ctx.entry.gates if one.name == gate)
-        rehearsal_scoped.assert_may_apply(
-            VERB, gate, found, needed, actor=approving_actor(self.ctx, spec)
-        )
+def _judged(cfg: config.Config, planned: routing_cli.ResortPlan) -> tuple[Any, dict[str, Any]]:
+    """The rule's requirement over ``planned`` and its verdict on the rehearsals kept."""
+    needed = rehearsal_verbs.requirement(VERB, classify(planned.adds), cfg)
+    found = rehearsal_scoped.verdict(
+        VERB, scope_key(planned), digest=digest(planned.adds),
+        plan=plan_lines(planned.adds), needed=needed,
+    )
+    return needed, found
 
 
 def _written_on(area: rehearsal.Area, live: config.Config, planned: routing_cli.ResortPlan):
@@ -178,10 +161,71 @@ def _rehearse(ctx) -> Envelope:
 
 
 def route_resort(ctx) -> Envelope:
-    """The resort, its rehearsal, or the gate with the rule's check handed down."""
+    """Show every add, ask, then queue the resort. Long work is a job, never an inline sweep.
+
+    THE GATE FIRST (U219): read only, it shows every add the rebuild would make,
+    and the rule's verdict on the rehearsals kept. The answer is pinned to the
+    database file read (U161), the adds are frozen in the job, and the worker
+    refuses if they moved. Only the routed trees (R-789). An empty plan still
+    asks, then queues nothing. AN APPROVED PLAN NO EQUAL REHEARSAL COVERS IS
+    REFUSED BEFORE ANYTHING IS QUEUED (U1138).
+    """
     if getattr(ctx.args, "rehearse", False):
         return _rehearse(ctx)
-    return routing_cli.route_resort(ctx, rehearsal=_Rule(ctx, load_config(_ORIGIN)))
+    cfg = load_config(("routing_cli",))
+    if ctx.args.job:
+        with jobs.open_store() as store:
+            return routing_cli.resume_resort(ctx, store, ctx.args.job)
+    planned = routing_cli.resort_plan(cfg)
+    adds, warnings = planned.adds, planned.warnings
+    gate = routing_cli.resort_gate(ctx)
+    shown = routing_cli.resort_facts(adds, planned.facts)
+    judged = _judged(cfg, planned) if adds else None
+    if judged is not None:
+        shown.update(rehearsal_scoped.facts(*judged))
+    option = ctx.gate.require(
+        gate, plan=planned.gate_plan, context=shown, pinned=routing_cli.resort_pin(planned.payload)
+    )
+    if option != "apply":
+        return ctx.envelope(data=no_job("declined"), outcome=Outcome.NO_OP, warnings=warnings)
+    if not planned.routed:
+        return ctx.envelope(
+            # A NATIVE TREE THE TAXONOMY DOES NOT DERIVE IS STILL NATIVE.
+            data=no_job(
+                "no-derivable-tree" if planned.native else "no-native-tree",
+                native=len(planned.native),
+            ),
+            outcome=Outcome.NO_OP,
+            warnings=warnings,
+        )
+    if judged is None:
+        return ctx.envelope(
+            data=no_job("nothing-to-add", trees=len(planned.routed)),
+            outcome=Outcome.NO_OP,
+            warnings=warnings,
+        )
+    # ANY ANSWER ONLY OVER AN EQUAL REHEARSAL, before anything is queued (U1138).
+    rehearsal_scoped.assert_may_apply(
+        VERB, gate.name, judged[1], judged[0], actor=approving_actor(ctx, gate)
+    )
+    with jobs.open_store() as store:
+        job = jobs.enqueue(
+            store,
+            handler_key=ctx.entry.handler_key,
+            payload={
+                **planned.payload,
+                # THE APPROVED ADDS, FROZEN, for the resume's gate and the worker.
+                routing_cli.RESORT_ADDS_KEY: adds,
+                # And the facts the screen showed in front of them.
+                routing_cli.RESORT_FACTS_KEY: planned.facts,
+                # THE GATE RUN, so the respawned child names it. See resort_argv.
+                jobs.GATE_RUN_KEY: ctx.run.run_id,
+            },
+            # ONE TREE IS ONE ITEM, and only a tree with something to add.
+            item_ids=tuple(sorted({row["tree"] for row in adds})),
+            cfg=cfg,
+        )
+        return ctx.envelope(data=jobs.reported(store, job), warnings=warnings)
 
 
 __all__ = [
