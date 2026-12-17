@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import time
 
 import pytest
 
@@ -150,7 +151,45 @@ def test_pass_pages_on_the_filtered_items_not_the_whole_queue(store):
     assert second.next_cursor is None
 
 
+def test_an_item_deleted_and_raised_again_outside_a_pass_does_not_keep_the_old_pass(store):
+    first = _offer(store, "a", raised_in=PASS)
+    store.conn.execute("DELETE FROM review_items WHERE item_id = ?", (first.item_id,))
+    store.conn.commit()
+    again = _offer(store, "a")
+    assert again.item_id == first.item_id
+    assert review.passes_of(store, [again.item_id]) == {}
+    assert _ids("--pass", PASS) == []
+
+
+def test_resolve_and_clear_report_the_pass_rather_than_null(store):
+    held = _offer(store, "a", raised_in=PASS)
+    out = io.StringIO()
+    code = cli.run(["--output", "json", "review", "resolve", held.item_id, "--verdict",
+                    "accepted", "--option", "opt-a", "--actor", "session"],
+                   stdout=out, stderr=io.StringIO())
+    assert code == int(ExitCode.OK)
+    assert [row["pass"] for row in json.loads(out.getvalue())["data"]["items"]] == [PASS]
+    out = io.StringIO()
+    code = cli.run(["--output", "json", "review", "clear", held.item_id],
+                   stdout=out, stderr=io.StringIO())
+    assert code == int(ExitCode.OK)
+    assert [row["pass"] for row in json.loads(out.getvalue())["data"]["items"]] == [PASS]
+
+
 # --since
+
+
+def test_since_with_no_offset_is_utc_whatever_the_machines_zone(store, monkeypatch):
+    held = _offer(store, "a")
+    _created(store, held.item_id, "2026-12-16T12:00:00+00:00")
+    monkeypatch.setenv("TZ", "America/New_York")
+    time.tzset()
+    try:
+        assert review.since_instant("2026-12-16T11:00:00") == "2026-12-16T11:00:00+00:00"
+        assert _ids("--since", "2026-12-16T12:30:00") == []
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 def test_since_keeps_an_item_with_no_pass_and_drops_what_was_raised_before(store):

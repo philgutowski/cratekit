@@ -55,6 +55,16 @@ def _summary(item: review.Item, raised_in: str | None = None) -> dict[str, Any]:
     }
 
 
+def _summaries(store: review.ReviewStore, items: Sequence[review.Item]) -> list[dict[str, Any]]:
+    """Each item's summary with the pass that raised it read from the store.
+
+    Every verb that prints a summary reads the pass, so none says ``null``
+    over a pass it never looked up.
+    """
+    raised = review.passes_of(store, [item.item_id for item in items])
+    return [_summary(item, raised.get(item.item_id)) for item in items]
+
+
 def _payload(
     store: review.ReviewStore,
     *,
@@ -242,12 +252,7 @@ def list_items(ctx: "Context") -> Envelope:
             raised_in=getattr(ctx.args, "raised_in", None),
             since=getattr(ctx.args, "since", None),
         )
-        raised = review.passes_of(store, [item.item_id for item in page.items])
-        data = _payload(
-            store,
-            queue=ctx.args.queue,
-            items=[_summary(item, raised.get(item.item_id)) for item in page.items],
-        )
+        data = _payload(store, queue=ctx.args.queue, items=_summaries(store, page.items))
     return ctx.envelope(data=data, outcome=Outcome.OK if page.items else Outcome.NO_OP)
 
 
@@ -389,7 +394,7 @@ def resolve(ctx: "Context") -> Envelope:
             predicate = _parse_where(ctx.args.where)
             settled = review.resolve_where(store, predicate, verdict, actor=ctx.args.actor)
             queue = predicate.queue
-        data = _payload(store, queue=queue, items=[_summary(item) for item in settled])
+        data = _payload(store, queue=queue, items=_summaries(store, settled))
     return ctx.envelope(data=data, outcome=Outcome.OK if settled else Outcome.NO_OP)
 
 
@@ -410,7 +415,7 @@ def clear(ctx: "Context") -> Envelope:
     cfg = config.load()
     with review.open_store(cfg) as store:
         item = review.clear(store, ctx.args.item_id, actor=ctx.args.actor)
-        data = _payload(store, queue=item.queue, items=[_summary(item)])
+        data = _payload(store, queue=item.queue, items=_summaries(store, [item]))
     return ctx.envelope(data=data)
 
 
@@ -516,7 +521,7 @@ def import_items(ctx: "Context") -> Envelope:
         data = _payload(
             store,
             queue=None,
-            items=[_summary(review.get(store, item_id)) for item_id in result.applied],
+            items=_summaries(store, [review.get(store, item_id) for item_id in result.applied]),
         )
     warnings = [
         {
