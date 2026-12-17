@@ -32,17 +32,23 @@ EVERY_QUEUE = ""
 PAYLOAD_PREFIX = "payload."
 
 
-def _summary(item: review.Item) -> dict[str, Any]:
+def _summary(item: review.Item, raised_in: str | None = None) -> dict[str, Any]:
     """One item projected for a LISTING: what it is and what was decided.
 
     Not the whole record, which ``show`` gives. The actor rides with the verdict
-    because for a superseded item it names the rule that owned its row.
+    because for a superseded item it names the rule that owned its row. When
+    it was raised, by which verb and in which sync pass (None when no pass
+    raised it) ride too (U1141), so a session finds its own pass's questions
+    without showing every item.
     """
     return {
         "id": item.item_id,
         "queue": item.queue,
         "kind": item.kind,
         "ordinal": item.ordinal,
+        "created": item.created,
+        "handler": item.handler_key,
+        "pass": raised_in,
         "verdict": str(item.verdict) if item.verdict is not None else None,
         "option": item.option,
         "actor": item.actor,
@@ -191,6 +197,20 @@ def build_list(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
         help="continue after this ordinal, which is the last one the previous page showed",
     )
     parser.add_argument(
+        "--pass",
+        dest="raised_in",
+        metavar="PASS_NAME",
+        help=(
+            "only the items this sync pass raised, named as its listing's land_name; "
+            "an item no pass raised is left out, and a pass nobody ran lists nothing"
+        ),
+    )
+    parser.add_argument(
+        "--since",
+        metavar="TIME",
+        help="only the items created at or after this ISO-8601 date or time, UTC if no offset",
+    )
+    parser.add_argument(
         "--group-by",
         dest="group_by",
         choices=sorted({name for kinds in review.GROUPINGS.values() for name in kinds}),
@@ -219,9 +239,14 @@ def list_items(ctx: "Context") -> Envelope:
             # ``--group-by`` can tell a typed limit apart.
             limit=ctx.args.limit if ctx.args.limit is not None else review.DEFAULT_PAGE,
             after=ctx.args.after,
+            raised_in=getattr(ctx.args, "raised_in", None),
+            since=getattr(ctx.args, "since", None),
         )
+        raised = review.passes_of(store, [item.item_id for item in page.items])
         data = _payload(
-            store, queue=ctx.args.queue, items=[_summary(item) for item in page.items]
+            store,
+            queue=ctx.args.queue,
+            items=[_summary(item, raised.get(item.item_id)) for item in page.items],
         )
     return ctx.envelope(data=data, outcome=Outcome.OK if page.items else Outcome.NO_OP)
 
@@ -234,6 +259,20 @@ def _list_grouped(ctx: "Context", cfg: config.Config, group_by: str) -> Envelope
     counts a whole selection of one queue and a silently ignored page flag
     would read as a count of the page.
     """
+    raised_in = getattr(ctx.args, "raised_in", None)
+    since = getattr(ctx.args, "since", None)
+    if raised_in is not None or since is not None:
+        # REFUSED, NOT IGNORED: a count of the whole queue under a filter it
+        # dropped would read as the pass's own count.
+        raise refuse(
+            "review-selection-invalid",
+            "--group-by counts one queue's whole selection, and --pass and --since "
+            "are not part of a grouping's selection",
+            steps=("drop --pass and --since to group, or drop --group-by to filter",),
+            scope=Scope.RUN,
+            origin=("cli.review",),
+            detail={"group_by": group_by, "pass": raised_in, "since": since},
+        )
     if not ctx.args.queue or ctx.args.after is not None or ctx.args.limit is not None:
         raise refuse(
             "review-selection-invalid",

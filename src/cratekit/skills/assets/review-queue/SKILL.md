@@ -35,6 +35,23 @@ surface and is repeatable. `--all` adds items that are already settled.
 `--suppressed` adds only the ones a rejection is hiding, which is a different
 question and gets its own flag for that reason.
 
+Each row says when the item was raised (`created`), the verb that raised it
+(`handler`), and the sync pass whose jobs or listing raised it (`pass`, null
+when no pass did). `--pass PASS_NAME` keeps only one pass's items, named as the
+`land_name` its `intake missing --run` listing printed; an item no pass raised
+is left out, and a pass nobody ran lists nothing. `--since TIME` keeps items
+created at or after an ISO-8601 date or time, UTC when no offset is given, and
+a time it cannot read is refused rather than read as an empty queue:
+
+```bash
+crate review list --queue version-match --pass 2026-12-01T090000Z-ab12_synced
+crate review list --since 2026-12-01
+```
+
+A pass is recorded when the item is first raised, so a question an earlier
+pass asked and a later one asks again stays the earlier pass's. `--group-by`
+takes neither filter.
+
 Paging is by ordinal, not by offset:
 
 ```bash

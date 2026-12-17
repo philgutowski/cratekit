@@ -35,6 +35,7 @@ import os
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
@@ -442,6 +443,16 @@ _SCHEMA = (
         ordinal INTEGER NOT NULL
     )
     """,
+    # The sync pass that raised an item (U1141), written once when the item is
+    # first inserted and never moved by a later offer, so a question every pass
+    # leaves open stays the pass's that asked it first. An item raised outside a
+    # pass has no row. Additive, as above.
+    """
+    CREATE TABLE IF NOT EXISTS review_raised (
+        item_id   TEXT PRIMARY KEY,
+        pass_name TEXT NOT NULL
+    )
+    """,
 )
 
 #: The next ordinal, as a scalar subquery: one past the highest any item holds
@@ -639,6 +650,8 @@ def list_items(
     include_suppressed: bool = False,
     limit: int | None = DEFAULT_PAGE,
     after: int | None = None,
+    raised_in: str | None = None,
+    since: str | None = None,
 ) -> Page:
     """One page of the queue, newest LAST, keyed on the insertion order.
 
@@ -646,6 +659,11 @@ def list_items(
     ``include_suppressed`` is separate from ``include_resolved`` so a rejection
     can be reviewed and revoked without listing everything. A non-positive
     limit is refused: SQLite reads a negative LIMIT as unbounded.
+
+    ``raised_in`` keeps the items the named pass raised, so a pass nobody
+    recorded, or an item raised outside every pass, is left out: an unknown
+    pass filters to nothing, never to everything (U1141). ``since`` keeps the
+    items created at or after an instant, read by :func:`since_instant`.
     """
     if limit is not None and int(limit) <= 0:
         raise refuse(
@@ -680,6 +698,15 @@ def list_items(
     if after is not None:
         where.append("ordinal > ?")
         values.append(int(after))
+    if raised_in is not None:
+        where.append("item_id IN (SELECT item_id FROM review_raised WHERE pass_name = ?)")
+        values.append(str(raised_in))
+    if since is not None:
+        # AS INSTANTS, not as text: a stored time without a fraction sorts
+        # before the same second with one. An unreadable stored time is NULL
+        # here and left out.
+        where.append("julianday(created) >= julianday(?)")
+        values.append(since_instant(since))
 
     clause = f" WHERE {' AND '.join(where)}" if where else ""
     query = f"SELECT * FROM review_items{clause} ORDER BY ordinal"
@@ -710,6 +737,46 @@ def count_unresolved(store: ReviewStore, *, queue: str | None = None) -> int:
             (*values, _assert_declared_queue(queue)),
         ).fetchone()
     return int(row["n"])
+
+
+def since_instant(given: str) -> str:
+    """``given`` as an ISO-8601 instant in UTC, or refuse naming what was typed.
+
+    A date alone is its midnight, and a time without an offset is UTC, the zone
+    every item's ``created`` is written in. Refused rather than read as nothing,
+    since a filter matching nothing looks exactly like an empty queue.
+    """
+    text = str(given).strip()
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        raise refuse(
+            "review-selection-invalid",
+            f"{given!r} is not a time a review listing can start from; it is an "
+            f"ISO-8601 date or time, such as 2026-12-17 or 2026-12-17T21:00:00+00:00",
+            steps=("pass --since a date or an ISO-8601 time",),
+            scope=Scope.RUN, origin=("review",),
+            detail={"since": str(given)},
+        ) from None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).isoformat()
+
+
+def passes_of(store: ReviewStore, item_ids: Sequence[str]) -> dict[str, str]:
+    """The pass that raised each item that has one, by item identifier (U1141)."""
+    wanted = [str(one) for one in item_ids]
+    found: dict[str, str] = {}
+    # In slices, under SQLite's bound parameter ceiling.
+    for start in range(0, len(wanted), 500):
+        chunk = wanted[start : start + 500]
+        rows = store.conn.execute(
+            "SELECT item_id, pass_name FROM review_raised "
+            f"WHERE item_id IN ({', '.join('?' for _ in chunk)})",
+            tuple(chunk),
+        ).fetchall()
+        found.update({row["item_id"]: row["pass_name"] for row in rows})
+    return found
 
 
 def iter_items(
@@ -751,6 +818,7 @@ def offer(
     payload: Mapping[str, Any],
     options: Sequence[Option] = (),
     handler_key: str = "",
+    raised_in: str | None = None,
 ) -> Item:
     """Put a candidate in the queue, or return the one that is already there.
 
@@ -759,6 +827,10 @@ def offer(
     on. An open item takes the newest payload. The identity is stored, and a
     candidate hashing onto an item with a DIFFERENT identity is refused rather
     than merged, since a merge could arrive pre-decided.
+
+    ``raised_in`` names the sync pass asking, recorded only when this offer
+    inserts the item (U1141): a pass re-asking an older question does not
+    claim it.
     """
     declared = _assert_declared_queue(queue)
     item_id = item_id_for(declared, kind, identity)
@@ -781,6 +853,13 @@ def offer(
                 (item_id, declared, stored_kind, encoded_identity, encoded_payload,
                  encoded_options, handler_key, now, now),
             )
+            # REPLACE, since a deleted item's row may outlive it under the same id.
+            conn.execute("DELETE FROM review_raised WHERE item_id = ?", (item_id,))
+            if raised_in:
+                conn.execute(
+                    "INSERT INTO review_raised (item_id, pass_name) VALUES (?, ?)",
+                    (item_id, str(raised_in)),
+                )
         else:
             if row["identity"] is not None and row["identity"] != encoded_identity:
                 raise refuse(
@@ -1476,6 +1555,7 @@ __all__ = [
     "normalize_kind",
     "offer",
     "open_store",
+    "passes_of",
     "queue_path",
     "record_round",
     "redescribe",
@@ -1484,6 +1564,7 @@ __all__ = [
     "return_hold",
     "resolve_where",
     "rounds",
+    "since_instant",
     "grouped",
     "GROUPINGS",
     "GROUPED_KINDS",
