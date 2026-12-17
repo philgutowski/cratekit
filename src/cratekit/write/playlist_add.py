@@ -621,43 +621,45 @@ def apply(
             {"approved": approved.digest, "now": again.digest},
         )
     convergence.detect_out_of_band_restore(cfg, db, tree_registry.read(cfg))
-    with session.assert_gates(
-        cfg, workflow=WORKFLOW, analysis_roots=roots, keep=session.Keep.RECORD
-    ) as gates:
+    made: list[str] = []
+    inserted: list[str] = []
+    with (
+        session.assert_gates(
+            cfg, workflow=WORKFLOW, analysis_roots=roots, keep=session.Keep.RECORD
+        ) as gates,
+        rb_writer.commit_witness(db) as witness,
+    ):
         record, _capture = trees.attached_capture(gates, cfg, db)
-        made: list[str] = []
-        inserted: list[str] = []
-
-        def landed() -> None:
-            if inserted or made:
-                change = session.ChangeSummary(
-                    (session.TreeChange(tree=WORKFLOW, created=len(inserted) + len(made)),)
-                )
-                session.record_commit(record, WORKFLOW, change, cfg)
-
         before = rb_writer.node_tables(db)
-        with rb_writer.commit_witness(db) as witness:
-            try:
-                target = _target(db, again, made)
-                inserted.extend(
-                    rb_writer.add_memberships(db, target, [one.content_id for one in again.adds])
-                )
-                _confined(db, before, again, target, inserted, made)
-                rb_writer.commit_guarded(db)
-            except BaseException:
-                trees.rollback_quietly(db)
-                if witness.landed:
-                    landed()
-                raise
-        landed()
+        try:
+            target = _target(db, again, made)
+            inserted.extend(
+                rb_writer.add_memberships(db, target, [one.content_id for one in again.adds])
+            )
+            _confined(db, before, again, target, inserted, made)
+            rb_writer.commit_guarded(db)
+        except BaseException:
+            trees.rollback_quietly(db)
+            # An exception is not proof nothing landed; the witness is.
+            if witness.landed:
+                _record_commit(record, cfg, len(inserted) + len(made))
+            raise
+        _record_commit(record, cfg, len(inserted) + len(made))
         convergence.record_fingerprint(cfg, db)
         written = str(target.ID)
-        return Added(
-            playlist_id=written,
-            added=tuple(inserted),
-            session_id=record.session_id,
-            disagreements=read_back(db, again, written),
-        )
+    return Added(
+        playlist_id=written,
+        added=tuple(inserted),
+        session_id=record.session_id,
+        disagreements=read_back(db, again, written),
+    )
+
+
+def _record_commit(record: session.SessionRecord, cfg: config.Config, created: int) -> None:
+    """Record the commit on the session, so a restore lists what it would take back."""
+    if created:
+        change = session.ChangeSummary((session.TreeChange(tree=WORKFLOW, created=created),))
+        session.record_commit(record, WORKFLOW, change, cfg)
 
 
 def _target(db: Any, planned: AddPlan, made: list[str]) -> Any:

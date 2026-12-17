@@ -3,6 +3,14 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-17, U1142: playlist add's notes.
+    'intake/playlist_add_cli.py': [
+        'playlist-add-already',
+        'playlist-add-nothing',
+        'playlist-add-paired',
+        'playlist-add-rehearsed',
+        'playlist-added',
+    ],
     # 2026-12-10, U1097: playlist redate, its engine and its verb.
     'intake/redate.py': [
         'decision-stale',

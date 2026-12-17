@@ -29,7 +29,6 @@ from typing import Any
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import analysis_store, config, rb_writer, session
 from cratekit.core.cause import Outcome
-from cratekit.favorites import spine
 from cratekit.intake import land_native, rehearsal_rule, rehearsal_verbs
 from cratekit.write import playlist_add
 
@@ -51,6 +50,13 @@ VERB = rehearsal_verbs.Verb(
 )
 
 _ORIGIN = ("intake", "playlist_add_cli")
+
+
+def _spine():
+    """The favourites verbs' shared shape, read where it is called, since a toggle owns that package."""
+    from cratekit.favorites import spine  # noqa: PLC0415 - read at call time, as the seams ask
+
+    return spine
 
 
 def build(parser, entry) -> None:
@@ -184,7 +190,7 @@ def _rehearse(ctx, cfg: config.Config, planned: playlist_add.AddPlan, playlist: 
     return ctx.envelope(
         data={**data, "totals": {**data["totals"], "rehearsal": facts}},
         warnings=[
-            spine.note(
+            _spine().note(
                 REHEARSED,
                 f"the plan was rehearsed on a copy: {facts['added']} track(s) put on "
                 f"{planned.written_path!r}, read back in order and checked; nothing in the "
@@ -195,7 +201,7 @@ def _rehearse(ctx, cfg: config.Config, planned: playlist_add.AddPlan, playlist: 
 
 
 def _idle(planned: playlist_add.AddPlan) -> dict[str, str]:
-    return spine.note(
+    return _spine().note(
         NOTHING,
         f"each of the {len(planned.asked)} row(s) asked for is on {planned.path!r} "
         f"already, so nothing was written",
@@ -204,7 +210,7 @@ def _idle(planned: playlist_add.AddPlan) -> dict[str, str]:
 
 def _told(cfg: config.Config, planned: playlist_add.AddPlan) -> list[dict[str, str]]:
     paired = _paired(cfg, planned)
-    return spine.notes(
+    return _spine().notes(
         (
             planned.already,
             ALREADY,
@@ -226,7 +232,7 @@ def playlist_add_verb(ctx) -> Envelope:
     named, ids, new = _asked(ctx.args)
 
     def planned_by() -> playlist_add.AddPlan:
-        with spine.handle(cfg) as db:
+        with _spine().handle(cfg) as db:
             return playlist_add.plan(cfg, db, playlist=named, ids=ids, new=new)
 
     if getattr(ctx.args, "rehearse", False) or getattr(ctx.args, "if_required", False):
@@ -244,7 +250,7 @@ def playlist_add_verb(ctx) -> Envelope:
 
     def written(planned: playlist_add.AddPlan) -> playlist_add.Added:
         needed, found = judged(planned)
-        with spine.handle(cfg, write=True) as db, rb_writer.adds_only(
+        with _spine().handle(cfg, write=True) as db, rb_writer.adds_only(
             db, needed.classified.adds_only
         ):
             done = playlist_add.apply(
@@ -262,14 +268,14 @@ def playlist_add_verb(ctx) -> Envelope:
             if paired else ""
         )
         made = f"made {planned.written_path!r} and put" if planned.new else "put"
-        return {"added": len(result.added), "playlist": result.playlist_id}, spine.note(
+        return {"added": len(result.added), "playlist": result.playlist_id}, _spine().note(
             ADDED,
             f"{made} {len(result.added)} track(s) on it in the order shown, read back from "
             f"the database: {planned.before} track(s) before, {planned.after} after"
             f"{carried}; undo with a restore of session {result.session_id}",
         )
 
-    return spine.run(
+    return _spine().run(
         ctx, cfg, APPROVE_GATE, playlist_add,
         planned=planned_by,
         written=written,
