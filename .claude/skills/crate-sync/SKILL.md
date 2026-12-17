@@ -1,6 +1,6 @@
 ---
 name: crate-sync
-description: One command from the streaming account's new music to filed and analysed in rekordbox. Runs the whole sync pass in an attended session, preflight, crate sync land, the rehearsed landing, the rekordbox visit and its check, the paired playlists kept the same list, then the account's marks and filing and the tracks taken off a downloaded playlist, and ends on one report, deciding by the standing rules in CLAUDE.md and asking Phillip only what no rule answers, batched at the end. Use when Phillip says /crate-sync, sync, run a pass, or bring in the new music.
+description: One command from the streaming account's new music to filed and analysed in rekordbox. Runs the whole sync pass in an attended session, preflight, crate sync land, the rehearsed landing, the paired playlists kept the same list, the account's marks and filing and the tracks taken off a downloaded playlist, every step that needs no screen, and only then the rekordbox visit and its check, and ends on one report, deciding by the standing rules in CLAUDE.md and asking Phillip only what no rule answers, batched at the end. Use when Phillip says /crate-sync, sync, run a pass, or bring in the new music.
 ---
 
 # One command sync
@@ -22,7 +22,18 @@ the backup rule, the rehearsal rule, the acknowledgment rule, the actor
 `session` on every gate. A question goes to Phillip only when no rule answers
 it, such as a new vocal cut or a genre for a word the taxonomy does not know,
 and every such question waits for the closing report, so the pass never stops
-mid run to ask. The shipped `sync-and-publish` skill
+mid run to ask. The one thing said to Phillip mid run asks no decision: step
+6's presence ask, whether he is at the Mac, before the visit asks for the
+screen.
+
+**Every step that needs no screen runs before the visit** (U1137). At sitting
+131 the visit's desktop control request waited unanswered for about eleven of
+the pass's twelve hours while the pairs, the review questions, the marks, the
+filing, `sync removed` and both swipe steps, none of which opens rekordbox,
+waited behind it. So the order is the landing (steps 2 and 3), the pairs
+(step 4), the account's tail (step 5), and only then the visit (step 6),
+which `crate analyze adopt`, `crate inbox analyzed`, `crate inbox rotate` and
+any `crate route resort` follow. The shipped `sync-and-publish` skill
 (`src/cratekit/skills/assets/sync-and-publish/SKILL.md`) explains the queue,
 the cursors and the gates the pass meets; read it there rather than here.
 
@@ -116,15 +127,16 @@ status:
 - **Several earlier passes hold open intake jobs.** It names each under
   `data.summary.open_passes`. Continue each with `crate sync land --pass-run`
   and the run it names, oldest first; this is a rule, not a question.
-- **It ended with nothing to land.** Nothing new on the account. Skip to step 4b,
+- **It ended with nothing to land.** Nothing new on the account. Skip to step 4,
   since a pair may still have tracks to carry and an earlier pass may still
-  owe its marks.
+  owe its marks; step 6 then makes no visit for this pass, as before, and
+  rotates INBOX alone.
 - **It refused beside another download.** The staging folder holds what is
   not this pass's own, and a landing would take it (R-1499):
   `cause.detail.waiting` names each download, `cause.detail.unnamed` the
   files no download names. An earlier pass named with tracks in the folder
   (`tracks` above 0) is landed first with the `crate sync land --pass-run`
-  its step names, oldest first, through steps 2 to 4; this is a rule, not a
+  its step names, oldest first, through steps 2 and 3, the one visit at step 6 analysing every pass's rows; this is a rule, not a
   question. Then continue this pass with the `--pass-run` its last step
   names, the run in `cause.detail.sync_land.summary.pass_run`. A label go's download, files
   no download names, and a pass named only as one whose tail may have renamed
@@ -200,30 +212,29 @@ the volume, the playlists the batch joined, the rows that got the `vox` My
 Tag (only a file scored by hand carries a level by then), the `vocal levels`
 total saying the rest wait on the visit's adopt, and every warning.
 
-## 4. The rekordbox visit and its check
+## 4. The paired playlists, kept the same list (U1089)
 
-Follow the project's `rekordbox-visit` skill step by step: its preflight, the
-analysis of INBOX / Analyze on Phillip's standard settings, by its Auto
-Analysis path when the launch dialog shows them or else by Analyze Tracks, the
-wait counted in analysis files, the Dynamic run for rows marked `dyn` placed
-so the visit's last run is Normal whenever a row lacks it, the quit, `crate analyze check`, `crate
-analyze adopt` giving every title whose key or tempo differs rekordbox's,
-every title with no head one built from them, and every row rekordbox read
-with Vocal on its vocal level and, at rekordbox's cut, the `vox` My Tag
-(U973), and the clear with `crate inbox
-analyzed`. It is the one procedure for the visit,
-and nothing it says is repeated here. Its verdict is this pass's: a check that
-ends waiting or suspect stops the pass there, and the report says what it
-named. A title that differs from rekordbox's never makes the check suspect;
-the adopt corrects it.
-
-## 4b. The paired playlists, kept the same list (U1089)
-
-After the visit's clear and before the account's marks, the sync keeps every
+After the landing and before the account's marks and the visit, the sync keeps every
 paired custom playlist and its rekordbox twin the same list, so a track
 Phillip added on the account to a playlist already downloaded reaches its
 twin, and a change he made to a twin in rekordbox reaches the account. There
 is no second verb to remember: this step is part of every pass.
+
+**Why it may run before the analysis.** This step's rekordbox half and the
+visit both write the database, but neither reads what the other writes. The
+pair half writes playlists and their memberships alone: it adds, removes and
+renumbers the paired twins' memberships, and makes a plain playlist for an
+account playlist made in a synced folder (U202). It writes no analysis file,
+no title, no key, tempo or vocal level, matches titles with their heads
+stripped, and never writes a playlist of Cratekit's own trees, so never
+INBOX / Analyze, which the landing fills. The visit writes
+rekordbox's analysis files, `crate analyze adopt` the titles, vocal levels and
+`vox` My Tag of the rows it read, and `crate inbox analyzed` removes
+memberships of INBOX / Analyze alone. A newly landed row a pair adds to its
+twin is analysed by the visit as any other, so the visit's check and adopt
+read the same rows whichever runs first. Every verb of both still
+writes only with `rekordbox` and `rekordboxAgent` gone, under its own rehearsal
+and gate.
 
     crate --output json sync pair
 
@@ -296,6 +307,12 @@ as finished and plans past.
 
 ## 5. The account's tail: the pass's questions answered, every finished pass marked, then filed
 
+Nothing in this step needs a screen, so all of it runs before the visit. A
+row `sync removed` takes out of the collection that still waited in INBOX /
+Analyze takes its membership there with it, so the visit's check and clear
+never read it and its batch is one row smaller; `sync removed`'s own report
+names it.
+
 **First answer every review question the pass raised**, so a playlist does not
 wait at the root on a version nobody chose (U1088). List them:
 
@@ -361,19 +378,6 @@ since marked or twinned another way needs no answer: the next `--pairs` pass
 withdraws it (an entry `withdrawn`), and so does running its command again
 under it, `crate --run RUN_ID sync mark --job JOB_ID` or `sync twins --job
 JOB_ID`, which plans nothing and answers nothing (R-2669).
-
-**Rotate INBOX** (U1119) once the landing has landed: a `--pairs` pass that
-ends with no landing waiting leaves `crate inbox rotate --if-writes` waiting
-at `inbox.rotate.approve`, rehearsed, named under `data.summary.rotate`;
-answer that run as above after reading its screen, rather than planning
-another. With no run waiting, after an attended pass, run it yourself: `crate
---output json inbox rotate --rehearse`, then `crate --output json inbox
-rotate`, read its plan (moves into `Archive / <year>` past 30 days, playlists
-filed into their years, nothing ever removed, and the rows repositioned so
-INBOX reads newest first), and answer
-`approve --actor session`. A waiting run whose plan was since applied by
-hand needs no answer: the next `--pairs` pass withdraws it (`withdrawn`), and
-so does `crate --run RUN_ID inbox rotate --if-writes`, which then plans nothing.
 
 **Then file what is marked**, a second run, since filing reads the marks as
 they stood when it was planned:
@@ -477,7 +481,60 @@ as the session once its plan is read,
 
 and report each heart it took off and each it left, by name.
 
-## 6. One closing report
+## 6. The rekordbox visit and its check, after every step that needs no screen
+
+Start this step only once steps 4 and 5 are answered, or stopped and
+reported. **Ask whether Phillip is at the Mac** as the visit's preflight
+says, once its items 1 to 5 hold: before the visit's first `request_access`
+for rekordbox, unless his last message is under ten minutes old or this
+sitting already holds that access (an attended orchestrator asks for it at
+the start), say in chat that every step that
+needs no screen is done and the rekordbox visit is next, and ask him to reply
+when he is at the Mac, so his reply is what sends the access request and its
+card is waiting for him when he looks. Asking is not waiting idle: the pass
+has nothing left to run without the screen.
+
+Follow the project's `rekordbox-visit` skill step by step: its preflight, the
+analysis of INBOX / Analyze on Phillip's standard settings, by its Auto
+Analysis path when the launch dialog shows them or else by Analyze Tracks, the
+wait counted in analysis files, the Dynamic run for rows marked `dyn` placed
+so the visit's last run is Normal whenever a row lacks it, the quit, `crate analyze check`, `crate
+analyze adopt` giving every title whose key or tempo differs rekordbox's,
+every title with no head one built from them, and every row rekordbox read
+with Vocal on its vocal level and, at rekordbox's cut, the `vox` My Tag
+(U973), and the clear with `crate inbox
+analyzed`. It is the one procedure for the visit,
+and nothing it says is repeated here. Its verdict is this pass's: a check that
+ends waiting or suspect stops the pass there, and the report says what it
+named. A title that differs from rekordbox's never makes the check suspect;
+the adopt corrects it.
+
+**Then rotate INBOX** (U1119), after the visit's clear, or in place of the
+visit when the pass made none, once the landing has landed: a `--pairs` pass that
+ends with no landing waiting leaves `crate inbox rotate --if-writes` waiting
+at `inbox.rotate.approve`, rehearsed, named under `data.summary.rotate`;
+answer that run as step 5 answers a waiting run, after reading its screen,
+rather than planning another. With no run waiting, after an attended pass, run it yourself: `crate
+--output json inbox rotate --rehearse`, then `crate --output json inbox
+rotate`, read its plan (moves into `Archive / <year>` past 30 days, playlists
+filed into their years, nothing ever removed, and the rows repositioned so
+INBOX reads newest first), and answer
+`approve --actor session`. A waiting run whose plan was since applied by
+hand needs no answer: the next `--pairs` pass withdraws it (`withdrawn`), and
+so does `crate --run RUN_ID inbox rotate --if-writes`, which then plans nothing.
+
+**Then the swipe steps once more.** The menu bar app runs `crate swipe
+apply` when it sees rekordbox quit with answers waiting (U1012), so the
+visit's quit can remove rows step 5's `swipe unlist` and `swipe unheart` did
+not see. Run both again as step 5 says, under the same gates and rules; a run
+with nothing waiting reads nothing and asks nothing, and the report says so.
+
+**`crate route resort` comes after the visit too**, whenever the pass runs it:
+the rows it files into their genre folder's `with vox` are the ones the adopt
+gave `vox` (`adopt-vox-to-file`), and an answer from the closing report's
+questions that runs it runs it after the report.
+
+## 7. One closing report
 
 One message, in this order, and nothing before it except a stop:
 
@@ -490,7 +547,7 @@ One message, in this order, and nothing before it except a stop:
    (`adopt-vox-to-file`), the rows tagged `vox` it kept under the cut, and the
    rows with no vocal reading and their state, and the rows cleared from
    INBOX / Analyze.
-3. **The pairs.** From step 4b: the pairs synced and what each side gained
+3. **The pairs.** From step 4: the pairs synced and what each side gained
    and lost, each twin with a hold and its count, each pair left for the
    next sync and why, and each track queued for download, saying it waits for
    the next pass, or that this pass took it (`pair_downloads_taken`).
@@ -532,8 +589,9 @@ One message, in this order, and nothing before it except a stop:
    `install.release`), whether the checkout that ran it is clean and current,
    and the attended cards now ready on the board.
 
-Record the pass in `docs/cutover.md` as a sitting: one row per step, with its
-run or job and its result, and the number of messages Phillip sent and the
+Record the pass in `docs/cutover.md` as a sitting: one row per step, in the
+order run, with its run or job and its result, the time the presence ask went
+out and the wall time from the landing's apply to the visit's first click, and the number of messages Phillip sent and the
 wall time from start to report, against sitting 47's 25 messages and about
 three hours. **Each row carries its seconds** (U1127): after the last verb, run
 `crate sync land --timings --output json` and copy each step's and each
