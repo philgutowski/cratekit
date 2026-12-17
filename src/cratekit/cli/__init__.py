@@ -494,8 +494,8 @@ PROVIDER_SPEND = "provider-spend"
 #: since they cannot be an ISRC (U1130).
 ISRC_LOOKUPS = "isrc-lookups"
 
-#: The warning a FAILED run carries when the provider client logged an error
-#: during it (U1130): its records never reach the terminal, so they are kept here.
+#: The warning a run carries when the provider client logged an error during it
+#: (U1130): its records never reach the terminal, so they are kept here.
 PROVIDER_CLIENT_LOG = "provider-client-log"
 
 #: How many skipped codes the ISRC line names before it counts the rest.
@@ -1139,20 +1139,22 @@ def run(argv: list[str], *, stdout, stderr) -> int:
 
 
 def _with_client_log(envelope: Envelope, before: int) -> Envelope:
-    """A failed run's envelope with what the provider client logged as an error (U1130).
+    """The envelope with what the provider client logged as an error during the run (U1130).
 
     The client's records never reach the terminal (``client_log.quiet``); one
-    at error level or above, met during a run that did not exit OK, is named
-    here so nothing diagnostic is lost. A run that exits OK is unchanged.
+    at error level or above is named here so nothing diagnostic is lost, on a
+    run that exits OK too, since the client logs an outage it folds into an
+    answer a verb reads as not found. A run the client logged no error in is
+    unchanged.
     """
-    if int(envelope.exit_code) == int(ExitCode.OK):
-        return envelope
     texts, beyond = client_log.kept(before)
-    if not texts:
+    if not texts and not beyond:
         return envelope
-    message = "the streaming provider's client logged: " + "; ".join(texts)
-    if beyond:
-        message += f"; and {beyond} more record(s)"
+    if texts:
+        message = "the streaming provider's client logged: " + "; ".join(texts)
+        message += f"; and {beyond} more record(s)" if beyond else ""
+    else:
+        message = f"the streaming provider's client logged {beyond} error record(s), too many to keep"
     entry = {"code": PROVIDER_CLIENT_LOG, "message": message}
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry))
 

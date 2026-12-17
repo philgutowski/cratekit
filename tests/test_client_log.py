@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import deque
 
 from cratekit.core import client_log
 
@@ -37,11 +38,14 @@ def test_only_error_records_are_kept_each_text_once_and_the_rest_counted(monkeyp
     assert client_log.kept(client_log.mark()) == ((), 0)
 
 
-def test_a_record_past_the_hold_is_counted_not_kept(monkeypatch):
+def test_a_record_past_the_hold_drops_the_oldest_and_a_late_mark_still_reads(monkeypatch):
+    """The review's driven case: past the hold, a record met after a mark is still named."""
     client_log.quiet()
-    monkeypatch.setattr(client_log, "_RECORDS", [])
+    monkeypatch.setattr(client_log, "_RECORDS", deque(maxlen=2))
     monkeypatch.setattr(client_log, "_SEEN", 0)
-    monkeypatch.setattr(client_log, "HOLD", 1)
-    logging.getLogger("tidalapi").error("first")
-    logging.getLogger("tidalapi").error("second")
-    assert client_log.kept(0) == (("tidalapi: first",), 1)
+    for text in ("first", "second", "third"):
+        logging.getLogger("tidalapi").error(text)
+    assert client_log.kept(0) == (("tidalapi: second", "tidalapi: third"), 1)
+    late = client_log.mark()
+    logging.getLogger("tidalapi").error("Login failed")
+    assert client_log.kept(late) == (("tidalapi: Login failed",), 0)
