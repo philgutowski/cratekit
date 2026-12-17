@@ -1,0 +1,290 @@
+"""``crate playlist add``: named tracks put on a playlist made by hand, or a new one beside it (U1142).
+
+The engine is :mod:`cratekit.write.playlist_add`. The order is
+:func:`cratekit.favorites.spine.run`'s: the backup acknowledgment before
+anything is read (R-733), the plan on a handle opened to read and closed, the
+explicit gate ``playlist.add.approve`` over the digested plan, then the write
+on a handle opened to write, which takes the plan again and refuses a digest
+that moved, and the read back of the exact order.
+
+ON THE REHEARSAL RULE (U1092), WITH ITS ONE EXEMPTION (U1142). Every track
+and the new playlist are adds; each held membership the commit's closing up
+of a gap would move is a change. A SMALL ADD IS NEVER REHEARSED, decided by
+Phillip on 2026-12-17: an adds only plan at or under
+``gates.rehearsal_threshold`` goes straight to its gate, read ``skipped``,
+also when this verb has no recorded live apply and when its write code
+changed since, by :attr:`rehearsal_verbs.Verb.small_adds_unrehearsed`, which
+this verb alone sets. A plan over the threshold, or one that closes a gap,
+still requires a rehearsal, and ``--rehearse`` and ``--if-required`` work as
+on ``favorites add``. The write handle is marked adds only whenever the plan
+is, so a commit that would change what was there is refused and rolled back.
+
+Layer: modules.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from cratekit.cli.output import Envelope, load_config
+from cratekit.core import analysis_store, config, rb_writer, session
+from cratekit.core.cause import Outcome
+from cratekit.favorites import spine
+from cratekit.intake import land_native, rehearsal_rule, rehearsal_verbs
+from cratekit.write import playlist_add
+
+#: The gate, explicit: a write to the live library's playlists.
+APPROVE_GATE = "playlist.add.approve"
+
+#: The notes the verb carries on its warnings channel.
+NOTHING = "playlist-add-nothing"
+ADDED = "playlist-added"
+ALREADY = "playlist-add-already"
+PAIRED = "playlist-add-paired"
+REHEARSED = "playlist-add-rehearsed"
+
+#: The verb on the rehearsal rule, the one verb whose small add is never rehearsed (U1142).
+VERB = rehearsal_verbs.Verb(
+    name="playlist add",
+    rehearse="crate playlist add, the same playlist and rows, with --rehearse",
+    small_adds_unrehearsed=True,
+)
+
+_ORIGIN = ("intake", "playlist_add_cli")
+
+
+def build(parser, entry) -> None:
+    """Declare the surface. ``entry`` is untyped so this layer does not name it."""
+    del entry
+    parser.add_argument(
+        "playlist", nargs="?", default=None, metavar="PLAYLIST",
+        help=(
+            "the playlist to add to, by its row id or its path from the top of the tree, "
+            "each folder's name joined by ' / '; with --new, the one row to put on the new "
+            "playlist instead"
+        ),
+    )
+    parser.add_argument("row", nargs="?", default=None, metavar="ROW", help="one content row id")
+    parser.add_argument(
+        "--rows", default=None, metavar="FILE",
+        help="a file of content row ids, one per line, in playing order",
+    )
+    parser.add_argument(
+        "--new", default=None, metavar="NAME",
+        help=(
+            "make a new playlist of this name holding exactly the rows given, in their "
+            "order, last in the folder of the playlist --beside names, which is left as it is"
+        ),
+    )
+    parser.add_argument(
+        "--beside", default=None, metavar="PLAYLIST",
+        help="with --new, the playlist whose folder the new one is made in, by row id or path",
+    )
+    parser.add_argument(
+        "--rehearse", action="store_true",
+        help=(
+            "rehearse the plan instead of asking to apply it: write it on a copy of the "
+            "database in a scratch area of this run's own, check the copy, record the "
+            "plan's digest and remove the area; nothing in the library is written"
+        ),
+    )
+    parser.add_argument(
+        "--if-required", action="store_true",
+        help=(
+            "rehearse only when the rehearsal rule requires it: the plan closes a gap and "
+            "so moves a track already there, or holds more items than "
+            "gates.rehearsal_threshold; otherwise nothing is copied and the answer says "
+            "skipped, adds only, and why; implies --rehearse"
+        ),
+    )
+    parser.set_defaults(_handler=playlist_add_verb)
+
+
+def _asked(args) -> tuple[str, tuple[str, ...], str | None]:
+    """The playlist named, the rows in order and the new name, as the command line gives them."""
+    new = getattr(args, "new", None)
+    beside = getattr(args, "beside", None)
+    first, row = getattr(args, "playlist", None), getattr(args, "row", None)
+    rows = getattr(args, "rows", None)
+    if new is not None:
+        if not beside or row is not None:
+            raise playlist_add.invalid(
+                "--new takes --beside PLAYLIST and the rows, one ROW or --rows FILE, and no "
+                "playlist of its own"
+            )
+        return beside, playlist_add.row_ids(first, rows), new
+    if beside:
+        raise playlist_add.invalid("--beside is said only with --new NAME")
+    if not first:
+        raise playlist_add.invalid("name the playlist to add to, by its row id or its path")
+    return first, playlist_add.row_ids(row, rows), None
+
+
+def classify(planned: playlist_add.AddPlan) -> rehearsal_rule.Classified:
+    """The plan split into adds and changes (U1142).
+
+    Adds: each track put on the playlist and the new playlist made last in its
+    folder, renumbering no sibling. Changes: each membership already held that
+    the commit's closing up of the playlist's gaps would move.
+    """
+    changed = tuple(land_native.gap_changes(planned.gaps))
+    adds = len(planned.adds) + (1 if planned.new else 0)
+    return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=changed)
+
+
+def _paired(cfg: config.Config, planned: playlist_add.AddPlan) -> str | None:
+    """The account playlist the written playlist is paired with, or None."""
+    if planned.new:
+        return None
+    from cratekit.modules.outbound import pairs
+
+    for account_id, pair in sorted(pairs.PairStore(cfg).all().items()):
+        if str(pair.rekordbox_id) == planned.playlist_id:
+            return str(account_id)
+    return None
+
+
+def _pairing(cfg: config.Config, planned: playlist_add.AddPlan) -> dict[str, str]:
+    """The gate's line for a playlist paired with one on the account, or none."""
+    paired = _paired(cfg, planned)
+    if paired is None:
+        return {}
+    return {"paired": f"with the account playlist {paired}; the next crate sync pair pass "
+                      f"carries the tracks to the account"}
+
+
+def _rehearsed_write(planned: playlist_add.AddPlan, playlist: str):
+    """The plan's write on a rehearsal's copy, on its one marked handle, read back."""
+
+    def write(area_cfg: config.Config, db: Any) -> dict[str, Any]:
+        done = playlist_add.apply(
+            area_cfg, db, planned, analysis_roots=analysis_store.watch_roots(area_cfg),
+            playlist=playlist,
+        )
+        playlist_add.assert_read_back(done)
+        return {"added": len(done.added), "made": planned.new}
+
+    return write
+
+
+def _rehearse(ctx, cfg: config.Config, planned: playlist_add.AddPlan, playlist: str) -> Envelope:
+    """``--rehearse``: the plan written on a copy and recorded, or skipped when not required."""
+    data = playlist_add.payload(planned)
+    if not planned.writes:
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=[_idle(planned)])
+    needed = rehearsal_verbs.requirement(VERB, classify(planned), cfg)
+    if getattr(ctx.args, "if_required", False) and not needed.required:
+        said = rehearsal_verbs.skipped(planned.digest, needed)
+        return ctx.envelope(data={**data, "totals": {**data["totals"], "rehearsal": said}})
+    facts = rehearsal_verbs.rehearse(
+        cfg, ctx.run.run_id, VERB, digest=planned.digest,
+        plan=[str(item) for item in data["items"]], needed=needed,
+        write=_rehearsed_write(planned, playlist),
+    )
+    return ctx.envelope(
+        data={**data, "totals": {**data["totals"], "rehearsal": facts}},
+        warnings=[
+            spine.note(
+                REHEARSED,
+                f"the plan was rehearsed on a copy: {facts['added']} track(s) put on "
+                f"{planned.written_path!r}, read back in order and checked; nothing in the "
+                f"library was written, so run crate playlist add again, without --rehearse",
+            )
+        ],
+    )
+
+
+def _idle(planned: playlist_add.AddPlan) -> dict[str, str]:
+    return spine.note(
+        NOTHING,
+        f"each of the {len(planned.asked)} row(s) asked for is on {planned.path!r} "
+        f"already, so nothing was written",
+    )
+
+
+def _told(cfg: config.Config, planned: playlist_add.AddPlan) -> list[dict[str, str]]:
+    paired = _paired(cfg, planned)
+    return spine.notes(
+        (
+            planned.already,
+            ALREADY,
+            f"{len(planned.already)} row(s) are on {planned.path!r} already and are "
+            f"skipped, neither moved nor doubled: {', '.join(planned.already)}",
+        ),
+        (
+            paired,
+            PAIRED,
+            f"{planned.path!r} is paired with the account playlist {paired}; it is written "
+            f"here, and the next crate sync pair pass carries the tracks to the account",
+        ),
+    )
+
+
+def playlist_add_verb(ctx) -> Envelope:
+    """Plan the named rows on the playlist, ask, then write them and read the order back."""
+    cfg = load_config(_ORIGIN)
+    named, ids, new = _asked(ctx.args)
+
+    def planned_by() -> playlist_add.AddPlan:
+        with spine.handle(cfg) as db:
+            return playlist_add.plan(cfg, db, playlist=named, ids=ids, new=new)
+
+    if getattr(ctx.args, "rehearse", False) or getattr(ctx.args, "if_required", False):
+        # BEFORE THE PLAN IS BUILT (R-733), as the apply asks it.
+        session.assert_backup_acknowledged(cfg)
+        return _rehearse(ctx, cfg, planned_by(), named)
+
+    def judged(planned: playlist_add.AddPlan):
+        needed = rehearsal_verbs.requirement(VERB, classify(planned), cfg)
+        return needed, rehearsal_verbs.verdict(VERB, planned.digest, needed)
+
+    def admit(planned: playlist_add.AddPlan, actor: str) -> None:
+        needed, found = judged(planned)
+        rehearsal_verbs.assert_may_apply(VERB, APPROVE_GATE, found, needed, actor=actor)
+
+    def written(planned: playlist_add.AddPlan) -> playlist_add.Added:
+        needed, found = judged(planned)
+        with spine.handle(cfg, write=True) as db, rb_writer.adds_only(
+            db, needed.classified.adds_only
+        ):
+            done = playlist_add.apply(
+                cfg, db, planned, analysis_roots=analysis_store.watch_roots(cfg), playlist=named,
+            )
+        playlist_add.assert_read_back(done)
+        rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
+        return done
+
+    def done(planned: playlist_add.AddPlan, result: playlist_add.Added):
+        paired = _paired(cfg, planned)
+        carried = (
+            f"; it is paired with the account playlist {paired}, so the next crate sync "
+            f"pair pass carries the tracks to the account"
+            if paired else ""
+        )
+        made = f"made {planned.written_path!r} and put" if planned.new else "put"
+        return {"added": len(result.added), "playlist": result.playlist_id}, spine.note(
+            ADDED,
+            f"{made} {len(result.added)} track(s) on it in the order shown, read back from "
+            f"the database: {planned.before} track(s) before, {planned.after} after"
+            f"{carried}; undo with a restore of session {result.session_id}",
+        )
+
+    return spine.run(
+        ctx, cfg, APPROVE_GATE, playlist_add,
+        planned=planned_by,
+        written=written,
+        idle=_idle,
+        told=lambda planned: _told(cfg, planned),
+        done=done,
+        shown=lambda planned: {
+            **playlist_add.facts(planned), **_pairing(cfg, planned),
+            **rehearsal_verbs.facts(*judged(planned)),
+        },
+        admit=admit,
+    )
+
+
+__all__ = [
+    "ADDED", "ALREADY", "APPROVE_GATE", "NOTHING", "PAIRED", "REHEARSED", "VERB", "build",
+    "classify", "playlist_add_verb",
+]

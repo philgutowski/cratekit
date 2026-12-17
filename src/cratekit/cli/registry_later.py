@@ -1248,6 +1248,31 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    # ── Named tracks put on a playlist made by hand (U1142) ─────────────────
+    Entry(
+        name="playlist.add",
+        summary=(
+            "put named tracks on a playlist made by hand, after its last track and in the "
+            "order given, or make a new playlist of them beside it, leaving that one as it is"
+        ),
+        module="cratekit.intake.playlist_add_cli", builder="build", handler_key="playlist.add",
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: The tree only: memberships added, and a new playlist. It removes nothing.
+        writes=frozenset({"db_tree"}),
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+        gates=(
+            GateSpec(
+                name="playlist.add.approve", options=("approve", "abort"),
+                prompt=(
+                    "Put these tracks on this playlist in this order, adding them and "
+                    "taking nothing out?"
+                ),
+                #: Explicit, as every database write is (R34).
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
     # ── The genre moves the tag verbs never recorded, offered once (U1117) ──
     Entry(
         name="adopt.backfill",
