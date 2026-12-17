@@ -52,17 +52,17 @@ new = '''    name = labels.get(peak.id) or peak.display
 '''
 
 [[rows]]
-id = "M6_version_gate"
-description = "taxonomy_build._check_peak_band: the Peak band loads under a schema version below 6"
-file = "src/cratekit/core/taxonomy_build.py"
+id = "R1_band_answer_marked"
+description = "mirror_edits.plan_band_moves: a band chosen for a marked file refiles it as an unmarked one, leaving its Peak playlist with nowhere to go (review round one's finding)"
+file = "src/cratekit/organize/mirror_edits.py"
 surface = "user"
-tests = ["tests/test_taxonomy.py", "tests/test_taxonomy_upgrade.py"]
-old = '''    if version < PEAK_BAND_SCHEMA_VERSION:
-        problems.append(
-            f"[energy.peak]: declared under schema_version {version}; write "'''
-new = '''    if False:
-        problems.append(
-            f"[energy.peak]: declared under schema_version {version}; write "'''
+tests = ["tests/test_peak_swipe.py", "tests/test_swipe_apply_energy.py"]
+old = '''            if truth.peak
+            else _refile(db, declared, tree, routed, move.content_id, moved, vocal_threshold, tagged)
+'''
+new = '''            if False
+            else _refile(db, declared, tree, routed, move.content_id, moved, vocal_threshold, tagged)
+'''
 
 [[rows]]
 id = "M8_truth_reads_mark"
@@ -105,59 +105,59 @@ description = "mirror_edits._peak_edit: a move into Peak made on the account is 
 file = "src/cratekit/organize/mirror_edits.py"
 surface = "user"
 tests = ["tests/test_organize_mirror_edits_peak.py", "tests/test_organize_mirror_edits.py"]
-old = '''    if marked and decision.to.playlist == marked:
-        return PEAK_NOT_BY_EDIT
-'''
-new = '''    if False:
-        return PEAK_NOT_BY_EDIT
-'''
-
-[[rows]]
-id = "M12_edit_of_marked"
-description = "mirror_edits._peak_edit: a marked file moved to a band on the account is taken"
-file = "src/cratekit/organize/mirror_edits.py"
-surface = "user"
-tests = ["tests/test_organize_mirror_edits_peak.py", "tests/test_organize_mirror_edits.py"]
-old = '''    return PEAK_MARKED if truth.peak else ""
+old = '''    return PEAK_NOT_BY_EDIT if marked and decision.to.playlist == marked else ""
 '''
 new = '''    return ""
 '''
 
 [[rows]]
-id = "M13_leave_only_bands"
-description = "mirror_edits.plan_peak_moves: the band the track holds in the folder is not left"
+id = "M12_edit_of_marked"
+description = "mirror_edits._peak_edit: an edit of a marked file made on the account is taken"
 file = "src/cratekit/organize/mirror_edits.py"
 surface = "user"
-tests = ["tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
-old = '''                if sub_id != target.id and pid is not None and pid in held:
-                    leave.append((pid, folder, name))
+tests = ["tests/test_organize_mirror_edits_peak.py", "tests/test_organize_mirror_edits.py"]
+old = '''    if truth.peak:
+        return PEAK_MARKED
 '''
-new = '''                if False:
-                    leave.append((pid, folder, name))
+new = '''    if False:
+        return PEAK_MARKED
+'''
+
+[[rows]]
+id = "M13_leave_only_bands"
+description = "mirror_edits._peak_memberships: the band the track holds in the folder is not left"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py", "tests/test_peak_swipe.py"]
+old = '''            if sub_id != target.id and pid is not None and pid in held:
+                leave.append((pid, folder, name))
+'''
+new = '''            if False:
+                leave.append((pid, folder, name))
 '''
 
 [[rows]]
 id = "M14_doubled_target"
-description = "mirror_edits.plan_peak_moves: a target two playlists share by name is made a third time"
+description = "mirror_edits._peak_memberships: a target two playlists share by name is made a third time"
 file = "src/cratekit/organize/mirror_edits.py"
 surface = "user"
 tests = ["tests/test_tag_peak.py"]
-old = '''                if not folder_id or (folder, places[target.id]) in present:
+old = '''            if not folder_id or (folder, places[target.id]) in present:
 '''
-new = '''                if not folder_id:
+new = '''            if not folder_id:
 '''
 
 [[rows]]
 id = "M15_unmarked_clear"
-description = "mirror_edits.plan_peak_moves: a clear of an unmarked file in no Peak playlist files it"
+description = "mirror_edits._peak_memberships: a clear of an unmarked file in no Peak playlist files it"
 file = "src/cratekit/organize/mirror_edits.py"
 surface = "user"
 tests = ["tests/test_tag_peak.py"]
-old = '''            if not move.mark and not move.marked and not in_peak:
-                continue
+old = '''        if not settled and not in_peak:
+            continue
 '''
-new = '''            if False:
-                continue
+new = '''        if False:
+            continue
 '''
 
 [[rows]]

@@ -37,12 +37,11 @@ from cratekit.tagging.plan_verbs import counted, named, warning
 #: The explicit gate a write is asked behind.
 CONFIRM_GATE = "tag.peak.confirm"
 
-#: The warnings: nothing to write, what was written and read back, rows left, a
-#: place the tree does not hold yet, and a rehearsal made.
+#: The warnings: nothing to write, what was written and read back, rows left, and
+#: a rehearsal made.
 NOTHING_TO_WRITE = "peak-nothing-to-write"
 PEAK_WRITTEN = "peak-written"
 ROWS_LEFT = "peak-rows-left"
-NOT_IN_TREE = "peak-not-in-tree"
 REHEARSED = "peak-rehearsed"
 
 #: The refusal over the files that did not take, after the rest landed.
@@ -168,22 +167,8 @@ def _left(plan: peak.PeakPlan) -> list[dict[str, str]]:
     )]
 
 
-def _waiting(plan: peak.PeakPlan) -> list[dict[str, str]]:
-    """The warning naming each place routing files a written row into that the tree lacks."""
-    waits = [f"{_title(item)}: {', '.join(item.waits)}" for item in plan.writes if item.waits]
-    if not waits:
-        return []
-    return [warning(
-        NOT_IN_TREE,
-        f"{len(waits)} row(s) file into a place this write cannot reach, a genre folder "
-        f"the tree does not hold yet or a playlist name two playlists there share, so "
-        f"each keeps the memberships it has in that folder and crate route resort files "
-        f"it once the folder is there: " + named(waits),
-    )]
-
-
 def _advisories(plan: peak.PeakPlan) -> list[dict[str, str]]:
-    return [*_left(plan), *_waiting(plan)]
+    return _left(plan)
 
 
 def _nothing(plan: peak.PeakPlan) -> dict[str, str]:
@@ -380,7 +365,7 @@ def tag_peak(ctx) -> Envelope:
 
 
 __all__ = [
-    "CONFIRM_GATE", "NOTHING_TO_WRITE", "NOT_IN_TREE", "PEAK_WRITTEN", "REHEARSED", "ROWS_LEFT",
+    "CONFIRM_GATE", "NOTHING_TO_WRITE", "PEAK_WRITTEN", "REHEARSED", "ROWS_LEFT",
     "UNWRITTEN", "VERB", "apply_plan", "assert_unchanged", "build", "classify", "named_rows",
     "plan_on", "read_plan", "tag_peak",
 ]

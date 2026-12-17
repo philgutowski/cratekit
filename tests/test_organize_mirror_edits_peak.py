@@ -130,8 +130,23 @@ class _Truth:
 
 def test_the_edit_rule_reads_only_a_move(machine):
     assert mirror_edits._peak_edit(DECLARED, _Decision("move", DEEP, PEAK), _Truth(False)) == mirror_edits.PEAK_NOT_BY_EDIT
-    assert mirror_edits._peak_edit(DECLARED, _Decision("move", DEEP, "High"), _Truth(True)) == mirror_edits.PEAK_MARKED
     assert mirror_edits._peak_edit(DECLARED, _Decision("move", DEEP, "High"), _Truth(False)) == ""
-    assert mirror_edits._peak_edit(DECLARED, _Decision("unfile", DEEP, PEAK), _Truth(True)) == ""
-    # A FOLDER edit keeps the energy and the mark moves with the file, so it is taken.
-    assert mirror_edits._peak_edit(DECLARED, _Decision("folder", "Tech House", ""), _Truth(True)) == ""
+    assert mirror_edits._peak_edit(DECLARED, _Decision("unfile", DEEP, PEAK), _Truth(False)) == ""
+    assert mirror_edits._peak_edit(DECLARED, _Decision("folder", "Tech House", ""), _Truth(False)) == ""
+    # ANY EDIT OF A MARKED FILE is the mark's: an unfile would empty a Peak playlist a person
+    # filled, and a folder edit would strand it where the new folder has no Peak playlist.
+    for outcome in ("move", "folder", "unfile"):
+        found = mirror_edits._peak_edit(DECLARED, _Decision(outcome, "Tech House", ""), _Truth(True))
+        assert found == mirror_edits.PEAK_MARKED, outcome
+
+
+def test_taking_a_marked_track_off_its_peak_playlist_on_the_account_never_unfiles_it(machine):
+    machine.take_off(f"{DEEP} {PEAK}", "r1")
+
+    _area, step = machine.run()
+
+    assert [one for one in step.items if one.get("edit")] == []
+    (named,) = [one for one in step.items if one.get("track") == "r1"]
+    assert named["outcome"] == "not taken" and "crate tag peak --clear" in named["why"]
+    _unchanged(machine, "1", {(DEEP, PEAK)})
+    assert tags.read_genre_from_file(machine.files["1"]) == DEEP, "its genre is not cleared"

@@ -385,11 +385,12 @@ class Change:
             # Only for a band a person chose (U1024), so every other change
             # digests as before; the day is not digested, the mark is.
             *([["hand", self.genre_row]] if self.hand else []),
-            # Only for a peak move (U1125): the mark asked, whether the file
+            # Only for a peak move, or a band chosen for a marked file that has
+            # its Peak playlist made (U1125): the mark asked, whether the file
             # carried one, and each playlist made, by its folder's row.
             *(
                 [["peak", self.peak, bool(self.peak_was), [list(one) for one in self.make]]]
-                if self.peak is not None else []
+                if self.peak is not None or self.make else []
             ),
         ]
 
@@ -605,7 +606,9 @@ def _plan_genre(
             skip(decision, "its file could not be found, so neither its tags nor its row is written")
             continue
         truth = rebuild.read_truth(path)
-        # A MOVE INTO OR OUT OF PEAK IS THE MARK'S, NEVER AN EDIT'S (U1125).
+        # PEAK IS THE MARK'S, NEVER AN EDIT'S (U1125): a move into it, and any
+        # edit of a marked file, is named and not taken, so no marked file is
+        # refiled below.
         if not_by_edit := _peak_edit(declared, decision, truth):
             skip(decision, not_by_edit)
             continue
@@ -647,7 +650,7 @@ def _plan_genre(
         else:
             moved = rebuild.Truth(
                 location=str(path), genre=genre, energy=energy, voxlevel=truth.voxlevel,
-                second_genre=second, voxdetector=truth.voxdetector, peak=truth.peak,
+                second_genre=second, voxdetector=truth.voxdetector,
             )
             moves = _refile(
                 db, declared, tree, routed, decision.content_id, moved, vocal_threshold,
@@ -754,18 +757,26 @@ def plan_band_moves(
             found[move.content_id] = None
             continue
         level = target[1]
-        # THE PEAK MARK IS KEPT (U1125): a marked file is given the level and stays
-        # in its Peak band, since a person's mark outranks the level.
         moved = rebuild.Truth(
             location=str(move.path), genre=truth.genre, energy=level, voxlevel=truth.voxlevel,
             second_genre=truth.second_genre, voxdetector=truth.voxdetector, peak=truth.peak,
+        )
+        # THE PEAK MARK IS KEPT (U1125): a marked file is given the level and its
+        # memberships are the mark's, by the peak move's own rule, which makes a
+        # Peak playlist its folder lacks and never leaves a band with nowhere to
+        # go. The refile below leaves every routed playlist routing does not
+        # name, and for a marked file that would be its Peak playlist wherever
+        # the one the mark names is not in the tree yet.
+        memberships = (
+            _peak_memberships(db, declared, tree, move.content_id, moved, settled=True)
+            if truth.peak
+            else _refile(db, declared, tree, routed, move.content_id, moved, vocal_threshold, tagged)
         )
         found[move.content_id] = Change(
             move.content_id, move.shown, BAND, move.shown, str(move.path),
             truth.genre, truth.genre, truth.energy, level,
             second_was=truth.second_genre or None, second=truth.second_genre or None,
-            hand=move.hand, genre_row=False,
-            **_refile(db, declared, tree, routed, move.content_id, moved, vocal_threshold, tagged),
+            hand=move.hand, genre_row=False, **memberships,
         )
     return found
 
@@ -785,24 +796,31 @@ PEAK_NOT_BY_EDIT = (
     "account sets none: crate tag peak marks it, so nothing is written"
 )
 PEAK_MARKED = (
-    "its file carries the Peak mark, which files it Peak whatever its energy level: "
-    "crate tag peak --clear takes the mark off, so nothing is written"
+    "its file carries the Peak mark, which only crate tag peak sets and clears, so an "
+    "edit on the account does not move it: take the mark off with crate tag peak "
+    "--clear first, so nothing is written"
 )
 
 
 def _peak_edit(declared: Any, decision: edits.Decision, truth: Any) -> str:
-    """Why a MOVE on the account into a Peak band, or of a marked file into another band, is
-    not taken, or empty (U1125). No energy level files a track Peak and none files a marked
-    one anywhere else, so the retag a MOVE is would leave the track where it sits."""
+    """Why an edit made on the account is not taken where the Peak band is in it, or empty (U1125).
+
+    A MOVE INTO A PEAK PLAYLIST: no energy level files a track Peak, so the retag
+    a MOVE is has nothing to write. ANY EDIT OF A FILE THAT CARRIES THE MARK, a
+    MOVE into a band, a FOLDER or an UNFILE: the mark files the track Peak
+    whatever the edit writes, and taking its memberships anyway would empty a
+    Peak playlist a person filled, or strand the track where the place the mark
+    names is not in the tree.
+    """
     from cratekit.modules.outbound import mirror_edits as edits
 
+    if truth.peak:
+        return PEAK_MARKED
     if decision.outcome != edits.MOVE or decision.to is None:
         return ""
     bucket_id = declared.bucket_for_display(decision.to.folder)
     marked = peak_place(declared, bucket_id) if bucket_id is not None else ""
-    if marked and decision.to.playlist == marked:
-        return PEAK_NOT_BY_EDIT
-    return PEAK_MARKED if truth.peak else ""
+    return PEAK_NOT_BY_EDIT if marked and decision.to.playlist == marked else ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -842,11 +860,9 @@ def plan_peak_moves(
     none it files nothing, since filing a track nobody marked is the resort's.
     Raises the refusal of the routing tree.
     """
-    from cratekit.core import routing
     from cratekit.write import rebuild
 
     tree = read_tree(db, declared, registry)
-    present = frozenset(tree.names.values())
     found: dict[str, Change] = {}
     for move in moves:
         truth = move.truth
@@ -855,44 +871,71 @@ def plan_peak_moves(
             voxlevel=truth.voxlevel, second_genre=truth.second_genre,
             voxdetector=truth.voxdetector, peak=move.mark,
         )
-        held = _live_in(db, move.content_id)
-        leave: list[tuple[str, str, str]] = []
-        join: list[tuple[str, str, str]] = []
-        make: list[tuple[str, str, str]] = []
-        missing: list[str] = []
-        for bucket_id, word in rebuild.filed_genres(declared, moved):
-            places = band_places(declared, bucket_id)
-            target = routing.energy_sub(
-                declared, bucket_id, moved.energy, source_genre=word or "", peak=moved.peak
-            )
-            if target is None or target.id not in places:
-                continue
-            folder = declared.bucket(bucket_id).display
-            in_peak = tree.playlists.get((folder, peak_place(declared, bucket_id))) in held
-            if not move.mark and not move.marked and not in_peak:
-                continue
-            wanted = tree.playlists.get((folder, places[target.id]))
-            if wanted is None:
-                folder_id = tree.folders.get(folder, "")
-                if not folder_id or (folder, places[target.id]) in present:
-                    missing.append(f"{folder} / {places[target.id]}")
-                    continue
-                make.append((folder_id, folder, places[target.id]))
-            elif wanted not in held:
-                join.append((wanted, folder, places[target.id]))
-            for sub_id, name in places.items():
-                pid = tree.playlists.get((folder, name))
-                if sub_id != target.id and pid is not None and pid in held:
-                    leave.append((pid, folder, name))
         found[move.content_id] = Change(
             move.content_id, move.shown, PEAK, move.shown, str(move.path),
             truth.genre, truth.genre, truth.energy, truth.energy,
             second_was=truth.second_genre or None, second=truth.second_genre or None,
             hand=move.hand, genre_row=False,
             peak=move.mark, peak_was=move.marked,
-            leave=tuple(leave), join=tuple(join), make=tuple(make), missing=tuple(missing),
+            **_peak_memberships(
+                db, declared, tree, move.content_id, moved,
+                settled=move.mark or bool(move.marked),
+            ),
         )
     return found
+
+
+def _peak_memberships(
+    db: Any, declared: Any, tree: Tree, content_id: str, moved: Any, *, settled: bool
+) -> dict[str, Any]:
+    """The band memberships a track with the readings ``moved`` leaves, joins and has made, in
+    each genre folder that files it and splits by energy (U1125): ``Change``'s ``leave``,
+    ``join``, ``make`` and ``missing``.
+
+    The place routing answers for ``moved`` is joined, or made where its folder
+    holds no playlist of that name, and every other band place of that folder
+    the track holds is left. A place this cannot reach, its genre folder absent
+    or doubled or two playlists there of its name, is named in ``missing`` and
+    nothing of that folder is left. ``settled`` is False for a clear of a file
+    that carries no mark, which acts only in a folder whose Peak playlist the
+    track holds.
+    """
+    from cratekit.core import routing
+    from cratekit.write import rebuild
+
+    present = frozenset(tree.names.values())
+    held = _live_in(db, content_id)
+    leave: list[tuple[str, str, str]] = []
+    join: list[tuple[str, str, str]] = []
+    make: list[tuple[str, str, str]] = []
+    missing: list[str] = []
+    for bucket_id, word in rebuild.filed_genres(declared, moved):
+        places = band_places(declared, bucket_id)
+        target = routing.energy_sub(
+            declared, bucket_id, moved.energy, source_genre=word or "", peak=moved.peak
+        )
+        if target is None or target.id not in places:
+            continue
+        folder = declared.bucket(bucket_id).display
+        in_peak = tree.playlists.get((folder, peak_place(declared, bucket_id))) in held
+        if not settled and not in_peak:
+            continue
+        wanted = tree.playlists.get((folder, places[target.id]))
+        if wanted is None:
+            folder_id = tree.folders.get(folder, "")
+            if not folder_id or (folder, places[target.id]) in present:
+                missing.append(f"{folder} / {places[target.id]}")
+                continue
+            make.append((folder_id, folder, places[target.id]))
+        elif wanted not in held:
+            join.append((wanted, folder, places[target.id]))
+        for sub_id, name in places.items():
+            pid = tree.playlists.get((folder, name))
+            if sub_id != target.id and pid is not None and pid in held:
+                leave.append((pid, folder, name))
+    return {
+        "leave": tuple(leave), "join": tuple(join), "make": tuple(make), "missing": tuple(missing),
+    }
 
 
 def _untagged_held(

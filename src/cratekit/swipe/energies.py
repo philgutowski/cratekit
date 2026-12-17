@@ -283,6 +283,8 @@ def said(planned: EnergyPlan) -> Mapping[int, str]:
         change = planned.moves[one.arrival]
         moves = [f"leaves {folder} / {name}" for _pid, folder, name in change.leave]
         moves += [f"joins {folder} / {name}" for _pid, folder, name in change.join]
+        # A marked file's Peak playlist its folder lacked (U1125), made and joined.
+        moves += [f"joins {folder} / {name}, made for it" for _fid, folder, name in change.make]
         shown[one.arrival] = (
             f"energy {change.energy_was if change.energy_was is not None else 'none'} to "
             f"{change.energy}, marked set by hand" + (f", {', '.join(moves)}" if moves else "")

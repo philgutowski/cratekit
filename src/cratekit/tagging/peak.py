@@ -20,8 +20,11 @@ record names each file with the mark it carried before.
 
 Left, each with its reason: a row held out, gone from the collection, with no
 file, with a file whose tags cannot be read (an unreadable mark is never read as
-no mark), with no genre, or whose genre files into a bucket with no energy
-split, which has no Peak band.
+no mark), with no genre, whose genre files into a bucket with no energy split,
+which has no Peak band, or with a place the write cannot reach, its genre folder
+not in the tree or two playlists there of the place's name. SUCH A ROW IS LEFT
+WHOLE, its file unwritten, so no run leaves a file marked and filed nowhere, or
+cleared and still in Peak.
 
 Layer: modules.
 """
@@ -57,14 +60,15 @@ ALREADY = "already-peak"
 NOT_MARKED = "not-marked"
 NO_GENRE = "no-genre"
 NO_SPLIT = "no-energy-split"
+UNREACHABLE = "place-unreachable"
 HELD_OUT = "held-out"
 ROW_GONE = "row-not-in-collection"
 FILE_MISSING = "file-missing"
 FILE_UNREADABLE = "file-unreadable"
 
 OUTCOMES: tuple[str, ...] = (
-    MARK, CLEAR, ALREADY, NOT_MARKED, NO_GENRE, NO_SPLIT, HELD_OUT, ROW_GONE, FILE_MISSING,
-    FILE_UNREADABLE,
+    MARK, CLEAR, ALREADY, NOT_MARKED, NO_GENRE, NO_SPLIT, UNREACHABLE, HELD_OUT, ROW_GONE,
+    FILE_MISSING, FILE_UNREADABLE,
 )
 WRITES: tuple[str, ...] = (MARK, CLEAR)
 LEFT: tuple[str, ...] = OUTCOMES[2:]
@@ -105,7 +109,8 @@ class Item:
     leaves: tuple[str, ...] = ()
     joins: tuple[str, ...] = ()
     makes: tuple[str, ...] = ()
-    #: Places routing files it into that this write cannot reach, each named.
+    #: Places routing files it into that this write cannot reach, each named;
+    #: a row with any is left whole.
     waits: tuple[str, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
@@ -122,7 +127,7 @@ class Item:
             "leaves": list(self.leaves),
             "joins": list(self.joins),
             "makes": list(self.makes),
-            "not in the tree yet": list(self.waits),
+            "cannot be reached": list(self.waits),
         }
 
 
@@ -324,10 +329,19 @@ def _left(item: Item, action: str, reason: str = "") -> Item:
 
 def _moved(item: Item, change: mirror_edits.Change | None, clear: bool) -> Item:
     """The item with its move read off ``change``; one that moves nothing and writes no file is
-    left as already so."""
+    left as already so, and one with a place the write cannot reach is left whole."""
     if item.action not in WRITES:
         return item if item.reason else replace(item, reason=_SAID[item.action])
     assert change is not None
+    if change.missing:
+        return _left(
+            replace(item, waits=tuple(change.missing)),
+            UNREACHABLE,
+            f"routing files it into {', '.join(change.missing)}, which this write cannot "
+            f"reach: the genre folder is not in the tree yet, or two playlists there "
+            f"share the name; crate route resort makes a folder the tree lacks, and a "
+            f"doubled playlist is settled in rekordbox, so nothing is written",
+        )
     file_writes = bool(item.marked) if clear else not item.marked
     named = replace(
         item,
@@ -335,7 +349,6 @@ def _moved(item: Item, change: mirror_edits.Change | None, clear: bool) -> Item:
         leaves=tuple(f"{folder} / {name}" for _pid, folder, name in change.leave),
         joins=tuple(f"{folder} / {name}" for _pid, folder, name in change.join),
         makes=tuple(f"{folder} / {name}" for _pid, folder, name in change.make),
-        waits=tuple(change.missing),
     )
     if file_writes or change.leave or change.join or change.make:
         return named
@@ -388,6 +401,7 @@ def apply(
 __all__ = [
     "ALREADY", "CLEAR", "FIELD", "FILE_MISSING", "FILE_UNREADABLE", "HELD_OUT", "Item", "LEFT",
     "MARK", "NOT_MARKED", "NO_GENRE", "NO_SPLIT", "OUTCOMES", "PeakPlan", "RECORD_KEY", "ROW_GONE",
-    "WORKFLOW", "WRITES", "Written", "apply", "assert_band_declared", "chosen_rows", "identity",
+    "UNREACHABLE", "WORKFLOW", "WRITES", "Written", "apply", "assert_band_declared", "chosen_rows",
+    "identity",
     "no_band_reason", "plan", "playlist_rows",
 ]

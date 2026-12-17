@@ -3422,12 +3422,13 @@ repeatable, plans just those steps; a side with no kind named is not asked.
   again. The first organize after the
   mirror exists reads every difference as rekordbox's.
 - A genre folder's Peak playlist is mirrored like its bands, and an edit on
-  Tidal never fills or empties it: a track moved into `Deep House Peak`, or a
-  track you marked Peak moved out of it into a band, is named on the gate as
-  not taken and nothing is written, since no energy level files a track into
-  Peak and only `crate tag peak` sets or clears the mark. A track with no
-  mark that you dragged into a Peak playlist in rekordbox does move out by an
-  edit that puts it in a band.
+  Tidal never marks a track or moves a marked one: a track moved into
+  `Deep House Peak`, and any edit of a track you marked Peak (moved to a
+  band, to another genre's playlist, or taken off every genre playlist), is
+  named on the gate as not taken and nothing is written, since no energy
+  level files a track into Peak and only `crate tag peak` sets or clears the
+  mark. A track with no mark that you dragged into a Peak playlist in
+  rekordbox does move out by an edit that puts it in a band.
 - A track with a second genre (`tag second`) sits in two genre folders, and
   an edit in one leaves the other: a band move inside either changes the
   energy, which moves it in both, and a move out of one folder into a third
@@ -3767,9 +3768,13 @@ off and moves the track back to the band its level names. The energy level is
 never changed by either, so a Med track you mark is filed Peak and returns to
 Med when you clear it. The gate lists every chosen row with what it leaves,
 joins and makes, and why any is left: a row gone from the collection, a file
-that cannot be found or read, a file with no genre, or a genre whose folder
+that cannot be found or read, a file with no genre, a genre whose folder
 has no energy split (Chill / Ambient, say), which has no Peak band and is
-named. `--leave ID` holds a row out.
+named, or a place the write cannot reach, because the genre folder is not in
+the tree yet (`route resort` makes it) or two playlists there share the
+place's name (settle that in rekordbox). Such a row is left whole, its file
+unwritten, so no track is ever marked and filed nowhere, or cleared and still
+in Peak. `--leave ID` holds a row out.
 
 Every write is rehearsed first. Run the same command with `--rehearse`: it
 takes the plan again on a copy of the database in a scratch area of its own,
@@ -3782,14 +3787,20 @@ memberships and each file's mark back.
 
 No automatic pass sets or clears the mark, and every one files by it: a
 landing's analysis and `analyze restamp` write the energy level and leave the
-mark, `analyze adopt` leaves it, `route resort`, `rebuild`, `adopt apply` and
-the filing after a landing file a marked track Peak, and `adopt move` never
-takes a track out of a Peak playlist. A track you drag into a Peak playlist
-in rekordbox without marking it stays where you put it, and `adopt move`
-names it as left; mark it with `crate tag peak` so the next resort does not
-also add it to its level's band. A phone's Low, Med or High answer on a
-marked track writes the level and leaves it in Peak. A library set up before
-the band shipped gets it with `crate taxonomy upgrade`.
+mark, `analyze adopt` leaves it, and `route resort`, `rebuild`, `adopt apply`
+and the filing after a landing file a marked track Peak. `adopt move` moves a
+marked track from its level's band into Peak, and takes a marked track out of
+a Peak playlist only with its genre, when you gave it another one. A phone's
+Low, Med or High answer on a marked track writes the level and files the
+track in its genre's Peak playlist, making it if the folder has none.
+
+A track you drag into a Peak playlist in rekordbox without marking it is
+never taken out by an automatic pass: `adopt move` names it as left. It is
+not protected from your own answers, though: a phone's band answer or an edit
+on the account that puts it in a band moves it there, and the next `route
+resort` also adds it to its level's band. Mark it with `crate tag peak` to
+keep it Peak. A library set up before the band shipped gets it with
+`crate taxonomy upgrade`.
 
 **A second genre folder.** A track can sit in a second genre folder of BY
 GENRE + ENERGY beside the one its genre names, with its energy band in each.

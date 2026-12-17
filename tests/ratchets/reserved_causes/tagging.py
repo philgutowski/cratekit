@@ -71,6 +71,7 @@ KEBAB_LITERALS = {
         'no-energy-split',
         'no-genre',
         'not-marked',
+        'place-unreachable',
         'row-not-in-collection',
         'tag-peak',
         'tag-peak-no-band',
@@ -78,7 +79,6 @@ KEBAB_LITERALS = {
     ],
     'tagging/peak_cli.py': [
         'decision-stale',
-        'peak-not-in-tree',
         'peak-nothing-to-write',
         'peak-rehearsed',
         'peak-rows-left',
@@ -288,6 +288,8 @@ NAMED_WITHOUT_OWN = {
 }
 
 NAMED_WITH_OWN = {
+    # 2026-12-17, U1125: a file that would not take its Peak mark or its clear.
+    'tagging/peak_cli.py': ['tag-peak-unwritten'],
     # 2026-11-23, U339: a file that would not take its set genre.
     'tagging/genre_set_cli.py': ['tag-set-unwritten'],
     # 2026-11-01, R-1103: a file that would not take its corrected genre.

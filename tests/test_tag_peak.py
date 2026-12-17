@@ -436,23 +436,79 @@ def test_the_plan_moves_only_band_places_of_the_folder_that_files_the_track(file
         assert _members(cfg, playlist_id) == {"1"}, f"{name} is not a band and is not touched"
 
 
-def test_two_peak_playlists_of_one_name_are_joined_by_neither_and_nothing_is_left(filed):
-    cfg, ids = filed
+def _doubled(cfg, ids, name: str) -> None:
+    """Two playlists of ``name`` under Deep House, so the name decides no place."""
     handle = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
     try:
         folder = handle.get_playlist(ID=handle.get_playlist(ID=ids["High"]).ParentID)
-        for _ in range(2):
-            handle.create_playlist(PEAK, parent=folder)
+        have = [row for row in handle.get_playlist(Name=name) if str(row.ParentID) == str(folder.ID)]
+        for _ in range(2 - len(have)):
+            handle.create_playlist(name, parent=folder)
         handle.session.commit()
     finally:
         rb_writer.close_db(handle)
 
+
+def test_two_peak_playlists_of_one_name_leave_the_row_whole_and_its_file_unmarked(filed):
+    cfg, ids = filed
+    _doubled(cfg, ids, PEAK)
+    before = _state(cfg)
+
     refused = _gated("1")
 
     (item,) = refused["cause"]["detail"]["shown"]["items"]
-    assert item["not in the tree yet"] == [f"{DEEP.display} / {PEAK}"]
+    assert (item["action"], item["file"]) == (peak.UNREACHABLE, "as it is")
+    assert item["cannot be reached"] == [f"{DEEP.display} / {PEAK}"]
     assert not item["leaves"] and not item["joins"] and not item["makes"]
-    assert (item["action"], item["file"]) == (peak.MARK, "written"), "the mark is still the person's to set"
+    assert "two playlists there share the name" in item["reason"]
+    code, out = _answer(refused, "1")
+    assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
+    assert _state(cfg) == before, "a file marked and filed nowhere is never left behind"
+
+
+def test_a_clear_whose_level_band_is_doubled_leaves_the_row_marked_and_in_peak(filed):
+    cfg, ids = filed
+    _applied("1")
+    made = _playlist(cfg, DEEP.display, PEAK)
+    _doubled(cfg, ids, "High")
+
+    refused = _gated("1", "--clear")
+
+    (item,) = refused["cause"]["detail"]["shown"]["items"]
+    assert (item["action"], item["file"]) == (peak.UNREACHABLE, "as it is")
+    assert item["cannot be reached"] == [f"{DEEP.display} / High"]
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY, "the mark stays with the membership"
+    assert _members(cfg, made) == {"1"}
+
+
+def test_a_genre_folder_the_tree_does_not_hold_is_named_and_nothing_is_made(filed):
+    cfg, _ids = filed
+    assert tags.write_genre(_file(cfg, "2"), "Tech House")
+    before = _state(cfg)
+
+    refused = _gated("2")
+
+    (item,) = refused["cause"]["detail"]["shown"]["items"]
+    assert item["action"] == peak.UNREACHABLE and not item["makes"]
+    assert item["cannot be reached"] == [f"Tech House / {PEAK}"]
+    assert "crate route resort" in item["reason"]
+    assert _playlist(cfg, "Tech House", PEAK) is None and _state(cfg) == before
+
+
+def test_the_mark_is_read_back_as_the_day_written_and_nothing_else(filed, monkeypatch):
+    cfg, _ids = filed
+    change = mirror_edits.Change(
+        "1", "t", mirror_edits.PEAK, "t", str(_file(cfg, "1")), peak=True, hand=TODAY,
+    )
+    real = tags.write_tags
+    monkeypatch.setattr(
+        tags, "write_tags", lambda path, fields, **kw: real(path, {"peakhand": "2026-01-01"}, **kw)
+    )
+    assert mirror_edits._write_tags(change) is False, "another day on the file is not this write"
+    monkeypatch.setattr(tags, "write_tags", real)
+    assert tags.clear_tags(_file(cfg, "1"), ["peakhand"])
+    assert mirror_edits._write_tags(change) is True
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY
 
 
 def test_the_change_never_carries_a_new_energy_level_and_its_writer_writes_the_mark_alone(filed):

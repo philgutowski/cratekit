@@ -115,6 +115,18 @@ def test_a_marked_track_plans_into_peak_whatever_its_level_and_an_unmarked_one_b
     ]
 
 
+def test_a_marked_tracks_second_genre_entry_plans_into_that_folders_peak_too(cfg, library, silence):
+    second = DECLARED.bucket(THERE).display
+    path = _marked(library, silence, "two folders.flac", energy="10")
+    assert tags.write_tags(path, {"secondgenre": second}) is True
+    plan = adopt_plan.build_adoption_plan(
+        list(_census(cfg, [_row(path, GENRE, "two")]).values()), DECLARED, tree=TREE_ID
+    )
+    assert sorted((entry.bucket, entry.sub) for entry in plan.entries) == sorted(
+        [(HERE, PEAK), (THERE, PEAK)]
+    ), "each folder's entry is filed by the one mark, never by the level"
+
+
 def test_a_file_that_cannot_be_read_is_unreadable_and_never_read_as_unmarked(
     cfg, library, silence
 ):
