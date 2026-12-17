@@ -287,6 +287,11 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'sync-unavailable-record-unusable',  # 2026-11-21, U320: the record of not found answers.
     'sync-watermark-unusable',
     'tag-folder-unwritten',  # 2026-10-31, U178: a file that would not take its genre.
+    # 2026-12-16, U1125: tag peak's refusals, the Peak mark set or cleared on chosen files.
+    'tag-peak-no-band',
+    'tag-peak-no-rows',
+    'tag-peak-playlist-unknown',
+    'tag-peak-unwritten',
     'tag-remap-unwritten',
     'tag-retag-folder-unknown',
     # 2026-11-23, U340: tag second's refusals, a second genre set or cleared on chosen files.

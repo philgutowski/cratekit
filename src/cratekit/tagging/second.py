@@ -170,6 +170,18 @@ def playlist_members(db: Any, path: str) -> tuple[str, ...]:
     a folder, or more than one playlist REFUSES rather than choosing, since a
     choice would write to rows nobody named.
     """
+    node, why = playlist_at(db, path)
+    if node is None:
+        raise _no_playlist(path, why)
+    return members_of(db, node)
+
+
+def playlist_at(db: Any, path: str) -> tuple[Any | None, str]:
+    """The one live playlist at ``path``, or None and why none answers (U1125).
+
+    The match :func:`playlist_members` refuses by, for a verb with its own
+    refusal: nothing at the path, more than one node, or a folder.
+    """
     wanted = PATH_SEPARATOR.join(part.strip() for part in path.split(PATH_SEPARATOR))
     nodes = {str(node.ID): node for node in db.get_playlist() if not rb_writer.node_removed(node)}
 
@@ -186,16 +198,21 @@ def playlist_members(db: Any, path: str) -> tuple[str, ...]:
 
     found = [node for node in nodes.values() if full(node) == wanted]
     if not found:
-        raise _no_playlist(path, "nothing in the tree is at that path")
+        return None, "nothing in the tree is at that path"
     if len(found) > 1:
-        raise _no_playlist(path, f"{len(found)} nodes answer to it")
+        return None, f"{len(found)} nodes answer to it"
     if rb_writer.is_folder(found[0]):
-        raise _no_playlist(path, "it names a folder")
+        return None, "it names a folder"
+    return found[0], ""
+
+
+def members_of(db: Any, node: Any) -> tuple[str, ...]:
+    """The tracks one playlist holds by a live membership, sorted."""
     return tuple(
         sorted(
             {
                 str(song.ContentID)
-                for song in db.get_playlist_songs(PlaylistID=str(found[0].ID))
+                for song in db.get_playlist_songs(PlaylistID=str(node.ID))
                 if not rb_writer.membership_removed(song)
             }
         )
@@ -378,5 +395,5 @@ __all__ = [
     "ALREADY", "FIELD", "FILE_MISSING", "FILE_UNREADABLE", "GENRE_FILES_NOWHERE", "HELD_OUT",
     "Item", "LEAVE", "LEFT", "NONE_TO_CLEAR", "OUTCOMES", "PATH_SEPARATOR", "ROW_GONE",
     "SAME_FOLDER", "SecondPlan", "WORKFLOW", "WRITE", "Written", "apply", "assert_genre_files",
-    "chosen_rows", "plan", "playlist_members",
+    "chosen_rows", "members_of", "plan", "playlist_at", "playlist_members",
 ]

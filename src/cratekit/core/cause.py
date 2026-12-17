@@ -1163,6 +1163,15 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # An approved second genre a file did not take; raised after the others
         # were written, and a second run plans the rest.
         "tag-second-unwritten": ExitCode.PRECONDITION,
+        # ── U1125's refusals, ``tag peak`` ──
+        # No row named, a playlist path that names no one playlist, a taxonomy
+        # that declares no Peak band for a mark to file a track into.
+        "tag-peak-no-rows": ExitCode.PRECONDITION,
+        "tag-peak-playlist-unknown": ExitCode.PRECONDITION,
+        "tag-peak-no-band": ExitCode.PRECONDITION,
+        # An approved mark or clear a file did not take; raised after the others
+        # were written, and a second run plans the rest.
+        "tag-peak-unwritten": ExitCode.PRECONDITION,
         # U327. A title tag or key tag ``analyze adopt`` could not write; the
         # row keeps its old title so title and file agree.
         "analyze-adopt-unwritten": ExitCode.PRECONDITION,

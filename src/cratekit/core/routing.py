@@ -32,7 +32,6 @@ from cratekit.core.taxonomy import (
     Taxonomy,
     peak_place,
 )
-from cratekit.core.taxonomy import band_places as _band_places
 
 
 class Match(str, Enum):
@@ -338,26 +337,6 @@ def energy_sub(
     # never returns None and reads as "no place declared".
     last = taxonomy.energy.bands[-1]
     return Sub(last.id, bucket.energy.band_display.get(last.id, last.display))
-
-
-def peak_sub(taxonomy: Taxonomy, bucket_id: str) -> Sub | None:
-    """The Peak band of one bucket under the bucket's label, or None (U1125).
-
-    None where the taxonomy declares no Peak band or the bucket has no energy
-    split, so a mark there would file the track nowhere new.
-    """
-    return peak_place(taxonomy.bucket(bucket_id), taxonomy.energy)
-
-
-def band_places(taxonomy: Taxonomy, bucket_id: str) -> dict[str, str]:
-    """Every place :func:`energy_sub` answers in a bucket that splits by energy, by id (U1125).
-
-    The level bands, the no reading sub and the Peak band, each under the
-    bucket's label: the playlists a track holds exactly one of there. Empty for
-    a bucket with no energy split. Never a former or split place, which is only
-    left and is not a playlist of this folder by that name.
-    """
-    return _band_places(taxonomy.bucket(bucket_id), taxonomy.energy)
 
 
 def genre_sub(taxonomy: Taxonomy, bucket_id: str, source_genre: str | None) -> Sub | None:

@@ -1131,6 +1131,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "tag.set": ["Deep House", "--row", "no-such-row"],  # U339. Listed gone, gated, a no op.
         "adopt.backfill": [],  # U1117. No row in the fallback folder: an empty plan, asked.
         "tag.second": ["Deep House", "--row", "999999"],  # U340. Left, gated, a no op.
+        "tag.peak": ["999999"],  # U1125. A row gone: left, gated, a no op.
         "tag.backlog": [],  # U292. It reads the collection and writes nothing.
         "tag.campaign": [],  # U294. An empty backlog: NO_OP after the acknowledgment and gate.
         "tag.guess": [str(library)],  # U172. The library root holds no audio, so NO_OP.
@@ -1747,6 +1748,8 @@ ACKNOWLEDGED_BEFORE_THE_GATE = {
         "playlist.redate",
         # U1117. Its suite names the verb.
         "adopt.backfill",
+        # U1125. Its suite names the verb.
+        "tag.peak",
     )
 }
 
