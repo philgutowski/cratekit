@@ -1191,7 +1191,9 @@ unattended run needs, each a refusal before any provider call:
   than six, with the night's own `crate`, log and environment, written under
   the staging lock; its line ends `retry 1 of 3 at 04:17`, or `no retry,
   since ...` when none could be written (no hour left in the window, not
-  macOS, no night agent installed, launchd refusing it). Each retry is a
+  macOS, no night agent installed, launchd refusing it, another pass holding
+  the staging lock, or a retry of the same night still pending or spent, so a
+  firing by hand never adds tries). Each retry is a
   firing of its own with its own line (`night of ..., run at 04:17, retry 1
   of 3: ...`) through the same checks in the same order. One that finds the
   internet runs the pass as any firing does; one that finds none takes one of
@@ -1202,8 +1204,8 @@ unattended run needs, each a refusal before any provider call:
   the agent's firings run nothing and write nothing. No other refusal
   schedules a retry. The next firing of the schedule boots the retry agent
   out, and `crate schedule remove` removes it too. A retry is not a wake: a
-  Mac asleep at its hour runs it on waking, if that is still inside the
-  window. The retry is kept in `night_retry.json` in the installation's
+  Mac asleep at its hour runs it on waking, if that is still before the
+  window's last hour. The retry is kept in `night_retry.json` in the installation's
   state.
 - It refuses while rekordbox or `rekordboxAgent` is up, while any job has a
   live driver, and while another pass holds the staging lock.

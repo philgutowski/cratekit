@@ -298,8 +298,9 @@ def schedule(night: str, refused_at: datetime, line: str, *, run_id: str) -> str
         kept = read()
     except ValueError:
         kept = None
-    if kept is not None and kept.get("night") == night:
-        # One retry a night, so a firing by hand never adds tries to it.
+    if kept is not None and kept.get("night") == night and kept["status"] in (PENDING, SPENT):
+        # One retry at a time a night, so a firing by hand never adds tries to it;
+        # one that ran or was superseded leaves the night free to retry again.
         return f"no retry, since the night's retry was scheduled already ({kept['status']})"
     at = slots(refused_at)
     if not at:

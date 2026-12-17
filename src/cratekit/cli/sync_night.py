@@ -801,6 +801,13 @@ def _retry_words(firing: _Firing, cause: Cause, line: str) -> str:
     """
     offline = (cause.detail or {}).get(REFUSAL_KEY) == OFFLINE
     if firing.retry is not None:
+        try:
+            now_kept = night_retry.read()
+        except ValueError:
+            now_kept = None
+        if now_kept != firing.retry:
+            # Ended or changed meanwhile, by remove or a firing by hand: left as it is.
+            return "; the retry changed while this firing ran, so it is left as it is"
         kept, words = night_retry.after_refusal(
             firing.retry, _clock(), offline=offline, reason=cause.reason, line=line
         )

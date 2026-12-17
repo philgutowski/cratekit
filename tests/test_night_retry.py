@@ -470,3 +470,42 @@ def test_show_warns_over_a_retry_kept_with_no_agent_to_run_it(
     shown = exited(drive(["schedule", "show"]))
     row = next(r for r in shown["data"]["checks"] if r["key"] == "schedule.retry")
     assert row["status"] == "warn" and "no retry agent is installed" in row["detail"]
+
+
+# Review round two
+
+
+def test_a_retry_changed_while_it_probed_is_left_as_it_is(
+    scheduled, one_pass, net, monkeypatch  # noqa: F811
+):
+    _refused_offline(net)
+    _at(monkeypatch, night_retry.slots(NIGHT_AT)[0])
+    real_online = sync_night._online
+
+    def removed_meanwhile():
+        exited(drive(["schedule", "remove"]))
+        real_online()
+
+    monkeypatch.setattr(sync_night, "_online", removed_meanwhile)
+
+    exited(drive(["sync", "night", "--retry"]), ExitCode.REFUSED_BY_POLICY)
+
+    assert night_retry.read()["status"] == night_retry.SUPERSEDED
+    assert "the retry changed while this firing ran" in _status()["line"]
+
+
+def test_a_night_whose_retry_ran_may_retry_again(
+    scheduled, agents, one_pass, net, monkeypatch  # noqa: F811
+):
+    offline = _refused_offline(net)
+    offline.down = set()
+    _at(monkeypatch, night_retry.slots(NIGHT_AT)[0])
+    exited(drive(["sync", "night", "--retry"]))
+    offline.down = set(sync_night.provider_hosts())
+    _at(monkeypatch, night_retry.slots(NIGHT_AT)[1])
+
+    exited(drive(["sync", "night"]), ExitCode.REFUSED_BY_POLICY)
+
+    state = night_retry.read()
+    assert state["status"] == night_retry.PENDING and state["left"] == night_retry.TRIES
+    assert "; retry 1 of 3 at " in _status()["line"]
