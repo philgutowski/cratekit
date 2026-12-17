@@ -211,7 +211,8 @@ analyze adopt` giving every title whose key or tempo differs rekordbox's,
 every title with no head one built from them, and every row rekordbox read
 with Vocal on its vocal level and, at rekordbox's cut, the `vox` My Tag
 (U973), and the clear with `crate inbox
-analyzed`. It is the one procedure for the visit,
+analyzed`, each rehearsed by its own `--rehearse` before its live gate
+(U1138), with no copy built by hand. It is the one procedure for the visit,
 and nothing it says is repeated here. Its verdict is this pass's: a check that
 ends waiting or suspect stops the pass there, and the report says what it
 named. A title that differs from rekordbox's never makes the check suspect;
@@ -527,7 +528,11 @@ One message, in this order, and nothing before it except a stop:
    of a row changed by hand in rekordbox, U1026, and a copy's library root is
    the live one, so its rehearsal stops at the gate and reads the plan's
    `copy-to-file` items rather than applying them on the copy); or `crate taxonomy folder WORD` for a folder of its
-   own, then `crate route resort`.
+   own, then `crate route resort`. `crate route resort` rehearses itself:
+   `crate route resort --rehearse` writes the adds on a copy of the database
+   and the library state, records the digest and removes the area, queueing
+   nothing (U1138), and its live gate refuses an apply no equal rehearsal
+   covers, before anything is queued.
 8. **State.** The installed copy against the latest release (`crate doctor`'s
    `install.release`), whether the checkout that ran it is clean and current,
    and the attended cards now ready on the board.

@@ -413,11 +413,25 @@ file's `voxlevel` and a `voxdetector` of `rekordbox`, and the `vox` My Tag
 where the level reaches rekordbox's cut, 10 by default; never the Key or BPM
 columns, a grid, a vocal gender or a file name. A sync pass scores no vocals
 (U974), so this is where a newly landed row first gets a level and `vox`. That gate is a database write, so it is answered by CLAUDE.md's
-rehearsal rule as the clear's is, with one difference: **the rehearsal stops
-at the gate and never goes past it**, since the copy's rows name the real
-files and an apply on the copy would write their tags. The rehearsed digest
-names no path, so it equals the live plan's when the rows are the same; then
-answer the live gate as the session:
+rehearsal rule, and every row it writes rewrites what was there, so it is
+rehearsed every time, by the verb itself (U1138), before the live gate is
+answered, with the same scope and `--leave` rows:
+
+    crate --output json analyze adopt --rehearse
+
+It copies the database, the library state and each scope row's analysis
+folder (`share/PIONEER/USBANLZ`) into a scratch area of its own run, plans on
+the copy, records the plan's digest, removes the area and writes nothing; the
+screen names what it copied and its size. **The rehearsal stops short of the
+apply**, since the copy's rows name the real files and an apply on the copy
+would write their tags. A copy short of an analysis folder the live library
+holds is refused `rehearsal-copy-incomplete` rather than planned differently:
+stop and report it. `data.totals.rehearsal` says whether the copy's plan
+equals the live one. The live gate then shows `rehearsal_verdict`, `equal` or
+`differs-in-writes` with the differing lines under `rehearsal differs`, and
+an apply over anything but `equal` is refused `rehearsal-required` naming the
+command to run; when the verdict is `equal`, answer the live gate as the
+session:
 
     crate run decide --actor session --continue RUN_ID analyze.adopt.confirm apply
 
@@ -446,10 +460,10 @@ reading and their state, `adopt-vox-under-cut` the rows tagged `vox` that
 keep it under the cut, `adopt-vox-not-gained` the rows that clear it and why
 none gained it, and `adopt-vox-to-file` the rows that gained `vox` and wait on
 `crate route resort` for their genre folder's `with vox`, which the sync
-pass's closing report names. **The clear's
-rehearsal copy is taken after the live adopt**, since the clear's digest covers
-each row's title and a copy taken before it rehearses the old titles. Then
-take the analysed rows out of the playlist:
+pass's closing report names. **The clear is
+rehearsed after the live adopt**, since the clear's digest covers each row's
+title and a rehearsal before it rehearses the old titles. Then take the
+analysed rows out of the playlist:
 
     crate inbox analyzed
 
@@ -458,10 +472,17 @@ session ack --as session` as CLAUDE.md's backup acknowledgment rule says, and
 it stops at its own gate,
 `inbox.analyzed.approve`. That gate is a database write, so it is answered by
 CLAUDE.md's rehearsal rule, and since every item it writes removes a
-membership, it is rehearsed every time: the same verb driven on a disposable copy with
-library state redirected, as `docs/solutions/workflow-issues/a-disposable-database-copy-does-not-make-library-state-disposable.md`
-sets out, its digest compared with the live plan's, then the live gate
-answered as the session:
+membership, it is rehearsed every time, by the verb itself (U1138):
+
+    crate --output json inbox analyzed --rehearse
+
+It writes the clear on a copy of the database and the library state in a
+scratch area of its own run, reads it back, checks the copy, records the
+digest and removes the area, on success and on failure, writing nothing live;
+the screen names what it copied and its size. No copy is built by hand. The
+live gate shows `rehearsal_verdict`, `equal` or the differing lines, and an
+apply over anything but `equal` is refused `rehearsal-required`; when it is
+`equal`, answer the live gate as the session:
 
     crate run decide --actor session --continue RUN_ID inbox.analyzed.approve apply
 
