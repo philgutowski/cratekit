@@ -78,11 +78,19 @@ def test_the_lint_reads_the_skills_commands_at_all(text):
 
 
 def test_it_runs_the_steps_the_brief_names_in_order(flat):
-    """Preflight, the pass, the rehearsal and gate, the visit, the account, the report."""
+    """Preflight, the pass, the rehearsal and gate, the pairs, the account, the visit, the report.
+
+    U1137: every step that needs no screen comes before the visit, and the
+    presence ask heads the visit, before rekordbox is opened.
+    """
     order = [
         "crate job list --state running", "crate --output json sync land",
-        "`data.summary.rehearsal.verdict`", "intake.land.native apply --actor session --continue", "`rekordbox-visit` skill",
-        "organize --only marks", "organize --only file", "One closing report",
+        "`data.summary.rehearsal.verdict`", "intake.land.native apply --actor session --continue",
+        "crate --output json sync pair", "review list --queue version-match",
+        "organize --only marks", "organize --only file", "crate --output json sync removed",
+        "crate --output json swipe unlist", "crate --output json swipe unheart",
+        "Ask whether Phillip is at the Mac first", "`rekordbox-visit` skill",
+        "inbox rotate --rehearse", "One closing report",
     ]
     places = [flat.index(phrase) for phrase in order]
     assert places == sorted(places), dict(zip(order, places, strict=True))
@@ -266,3 +274,32 @@ def test_the_night_fields_and_outcomes_it_reads_are_the_night_passs_own(flat):
     branched = set(re.findall(r"\*\*`(waiting-[a-z-]+)`\.\*\*", flat))
     assert branched == {sync_night.WAITING_GATE, sync_night.WAITING_ACK}
     assert "crate --output json sync night --last" in flat
+
+
+def test_the_presence_ask_comes_before_rekordbox_is_asked_for(flat):
+    """U1137: asked once the screenless steps are done, and in the visit's own preflight."""
+    assert "unless his last message is under ten minutes old" in flat
+    visit = re.sub(r"\s+", " ", (REPO_ROOT / ".claude" / "skills" / "rekordbox-visit" / "SKILL.md").read_text())
+    ask = visit.index("**Phillip is at the Mac** (U1137)")
+    assert visit.index("## 1. Before rekordbox opens") < ask < visit.index("## 2. Open rekordbox")
+    assert "before the visit's first `request_access` for rekordbox" in visit
+
+
+def test_no_doc_still_states_the_old_order():
+    """U1137: the pairs and the account's tail no longer follow the visit anywhere."""
+    old = (
+        "runs `sync pair` after the visit",
+        "After the visit's clear and before the account's marks",
+        "Skip to step 4b",
+        "From step 4b",
+    )
+    docs = [
+        SKILL_DIR / "SKILL.md",
+        REPO_ROOT / ".claude" / "skills" / "rekordbox-visit" / "SKILL.md",
+        REPO_ROOT / "docs" / "GUIDE.md",
+        REPO_ROOT / "docs" / "METHOD-local.md",
+        REPO_ROOT / "src" / "cratekit" / "skills" / "assets" / "sync-and-publish" / "SKILL.md",
+    ]
+    for path in docs:
+        text = re.sub(r"\s+", " ", path.read_text())
+        assert not [phrase for phrase in old if phrase in text], path

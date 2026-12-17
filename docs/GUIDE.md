@@ -829,8 +829,9 @@ pass's pair run that has waited at a pair gate for more than a week with no
 gate open. It never changes how the pass ends, but one: a pass with nothing to
 land whose pairs need the backup acknowledgment stops there, minting none, as
 a landing does, so the menu bar app's Confirm continues it. Without `--pairs`
-the pass plans no pairs, and the `crate-sync` skill runs `sync pair` after the
-visit.
+the pass plans no pairs, and the `crate-sync` skill runs `sync pair` before the
+visit, with the account's marks, filing, `sync removed` and both swipe steps,
+since none of them needs rekordbox's screen (U1137).
 
 With `--pairs` the pass then plans each playlist it names under
 `summary.owned_whole` (every track already owned, so nothing of it lands,
