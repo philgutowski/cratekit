@@ -13,6 +13,7 @@ unanswered gate exits with a code and leaves the run resumable (R33).
 from __future__ import annotations
 
 import argparse
+import contextlib
 import contextvars
 import dataclasses
 import importlib
@@ -928,13 +929,16 @@ class _Marks:
 
 @dataclass
 class _Inside:
-    """What the boundaries nested inside one dispatch already reported (U1131).
+    """What a continuation nested inside one dispatch already reported (U1131).
 
     ``run decide --continue`` dispatches the continued verb inside its own
     dispatch, in this process, and both read the same process counts. The
-    inner boundary says the continued verb's spend, lookups and keychain lines;
-    the outer one says only what happened outside the inner's span, so each is
-    said once and a line is never dropped for reading like another.
+    inner boundary says the continued verb's spend, lookups and keychain lines,
+    and its envelope is the decide's answer; the outer one says only what
+    happened outside the inner's span, so each is said once and a line is
+    never dropped for reading like another. Only a dispatch opened under
+    :func:`continuation` reports here: any other verb run inside a verb, whose
+    answer the outer may keep or drop, leaves the outer's totals as they were.
     """
 
     spend: provider_gate.Spend = provider_gate.Spend()
@@ -961,10 +965,30 @@ class _Inside:
         self.stop_said = self.stop_said or stop_said
 
 
-#: The open dispatch's record of what nested dispatches reported, or None.
+#: The open dispatch's record of what a continuation inside it reported, or None.
 _INSIDE: contextvars.ContextVar[_Inside | None] = contextvars.ContextVar(
     "cratekit_cli_inside", default=None
 )
+
+#: Whether the next dispatch is a continuation whose envelope is its caller's answer.
+_CONTINUING: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "cratekit_cli_continuing", default=False
+)
+
+
+@contextlib.contextmanager
+def continuation():
+    """Mark a dispatch made in the body as a continuation (U1131).
+
+    For a caller that answers with the dispatched verb's envelope, warnings
+    and all, as ``run decide --continue`` does: that verb's boundary lines are
+    then said by it alone, and the caller's own boundary leaves them out.
+    """
+    token = _CONTINUING.set(True)
+    try:
+        yield
+    finally:
+        _CONTINUING.reset(token)
 
 
 def _with_boundary_lines(envelope: Envelope, before: _Marks, inside: _Inside) -> Envelope:
@@ -991,7 +1015,10 @@ def _dispatched(
     """
     before = _Marks.taken()
     inside = _Inside()
+    continued = _CONTINUING.get()
     token = _INSIDE.set(inside)
+    # A verb this one runs is a continuation only when it opens one itself.
+    not_continuing = _CONTINUING.set(False)
     try:
         with provider_gate.command(
             getattr(args, "calls", None),
@@ -1003,6 +1030,7 @@ def _dispatched(
             # U1103: every tag write the verb makes is logged under its name.
             envelope = _dispatched_in_scope(args, argv, entry, progress=progress)
     finally:
+        _CONTINUING.reset(not_continuing)
         _INSIDE.reset(token)
     # After every branch, refusals included, since a failed run spends calls too.
     envelope = _with_boundary_lines(envelope, before, inside)
@@ -1033,7 +1061,7 @@ def _dispatched(
             ),
         }
         envelope = dataclasses.replace(envelope, warnings=(*envelope.warnings, entry_warning))
-    if outer is not None:
+    if continued and outer is not None:
         # A nested scope is the outer one (``provider_gate.command``), so this
         # stop is the outer's too, and said here it is said (U1131).
         outer.took(before, _Marks.taken(), stop_said=stopped is not None)

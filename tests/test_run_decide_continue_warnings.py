@@ -16,6 +16,7 @@ import pytest
 
 from cratekit import cli
 from cratekit.acquire import account_binding, isrc_cache, provider_session
+from cratekit.cli import tail
 from cratekit.cli.verbs import runs
 from cratekit.core import provider_gate, secrets, session
 from cratekit.core.cause import Cause, Remediation
@@ -202,15 +203,7 @@ def test_a_call_ceiling_stop_in_the_continued_verb_is_said_once(unattended, coun
     """The nested scope is the outer's, so the stop the inner said is the outer's too."""
     run_id = _asked()
 
-    def stop() -> None:
-        provider_gate._COMMAND.stopped = Cause(
-            reason=provider_gate.CEILING,
-            message="the command reached its call ceiling",
-            remediation=Remediation(remedy=Remedy.RETRY_LATER),
-            origin=("tests",),
-        )
-
-    _verbs_do(monkeypatch, **{CONTINUED: stop})
+    _verbs_do(monkeypatch, **{CONTINUED: _stop_at_the_ceiling})
     envelope = exited(_decide(run_id, "--continue"))
     (said,) = _coded(envelope, provider_gate.CEILING)
     assert "--run" in said and "session ack" in said
@@ -239,3 +232,63 @@ def test_a_verb_run_on_its_own_says_its_lines_as_before(unattended, counts, monk
         "2 calls to the streaming provider this run, none answered with a rate limit"
     ]
     assert len(_coded(envelope, provider_session.SESSION_NOT_STORED)) == 1
+
+
+def test_a_line_an_earlier_command_said_is_not_said_again_by_the_continue(
+    unattended, counts, monkeypatch
+):
+    """The asking run held a save and said so; the continue that follows met none."""
+    held: list[bool] = []
+
+    def once() -> None:
+        if not held:
+            held.append(True)
+            _held_save()
+
+    _verbs_do(monkeypatch, **{CONTINUED: once})
+    run_id = _asked()
+    assert held, "the asking run met the held save"
+    envelope = exited(_decide(run_id, "--continue"))
+    assert _coded(envelope, provider_session.SESSION_NOT_STORED) == []
+
+
+# ── A verb run inside a verb, not continued, keeps its outer's totals ─────
+
+
+def _runs_another_and_drops_it() -> None:
+    """As a pass's pair step reads its verb: the inner answer is not the outer's."""
+    tail.dispatch(["run", "show", "a-run-nobody-made"])
+
+
+def _stop_at_the_ceiling() -> None:
+    provider_gate._COMMAND.stopped = Cause(
+        reason=provider_gate.CEILING,
+        message="the command reached its call ceiling",
+        remediation=Remediation(remedy=Remedy.RETRY_LATER),
+        origin=("tests",),
+    )
+
+
+def test_a_verb_whose_inner_verb_spends_still_counts_it_when_not_a_continuation(
+    unattended, counts, monkeypatch
+):
+    _verbs_do(
+        monkeypatch,
+        **{CONTINUED: _runs_another_and_drops_it, "run.show": lambda: (_spend(3), _held_save())},
+    )
+    _, envelope = _drive(["session", "ack"])
+    assert _coded(envelope, cli.PROVIDER_SPEND) == [
+        "3 calls to the streaming provider this run, none answered with a rate limit"
+    ]
+    assert len(_coded(envelope, provider_session.SESSION_NOT_STORED)) == 1
+
+
+def test_a_verb_whose_inner_verb_stops_at_the_ceiling_still_says_the_stop(
+    unattended, counts, monkeypatch
+):
+    _verbs_do(
+        monkeypatch, **{CONTINUED: _runs_another_and_drops_it, "run.show": _stop_at_the_ceiling}
+    )
+    _, envelope = _drive(["session", "ack"])
+    (said,) = _coded(envelope, provider_gate.CEILING)
+    assert "session ack" in said
