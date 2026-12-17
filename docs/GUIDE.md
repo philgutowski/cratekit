@@ -2271,9 +2271,11 @@ crate export archive [NAME]                 # file a downloaded set's playlist i
 
 `intake set` names the set from its page when `--dj` and `--set-name` are
 not given: the uploader, and the title less the uploader in front of it, each
-with its pictographs, emoji and box drawing dropped and the spaces they leave
-closed (U1128). Letters in any script stay. A word you type is used exactly as
-typed, and a title of symbols alone asks for `--set-name`.
+with its pictographs, emoji, box drawing and other symbols (a degree sign
+among them) read as a space, joiners dropped and the spaces closed (U1128).
+Letters in any script, punctuation, math and currency signs stay. A word you
+type is used exactly as typed, and a title of symbols alone asks for
+`--set-name`.
 
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score; the rest are named on

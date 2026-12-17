@@ -43,7 +43,13 @@ def test_the_hieroglyph_title_loses_the_glyph_and_keeps_every_word():
 
 def test_an_emoji_between_two_words_leaves_one_space():
     assert _words(_page("Sunrise \U0001f3a7 Session")).name == "Sunrise Session"
-    assert plain_words("Deep\u2500\u2500Cuts \U0001f525\U0001f525 Live") == "DeepCuts Live"
+    assert plain_words("Deep\u2500\u2500Cuts \U0001f525\U0001f525 Live") == "Deep Cuts Live"
+    assert _words(_page("Night\u2728Drive\U0001f3a7Session")).name == "Night Drive Session"
+    assert plain_words("x\U0001315by") == "x y"
+
+
+def test_every_space_and_line_break_reads_as_one_space():
+    assert plain_words("Live\u00a0at\u3000Harbour\nHall\tB\u2028C") == "Live at Harbour Hall B C"
 
 
 @pytest.mark.parametrize(
@@ -55,6 +61,8 @@ def test_an_emoji_between_two_words_leaves_one_space():
         "\u041d\u043e\u0447\u043d\u043e\u0439 \u0441\u0435\u0442",
         "\u6771\u4eac \u30df\u30c3\u30af\u30b9",
         "A+B $5 | c~d & e_f (g) [h] #2: 'i' \"j\"",
+        "Ivo Marrow \u00d7 Lantern House",  # a math sign, a collaboration
+        "Night in C\u266f \u20ac5",
     ],
 )
 def test_letters_in_any_script_and_ascii_punctuation_are_kept(word):
