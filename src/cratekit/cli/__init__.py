@@ -881,7 +881,7 @@ def _dispatched(
         getattr(args, "calls", None),
         calls_per_hour=getattr(args, "calls_per_hour", None),
         reserve=spends_reserve(entry, args),
-    ) as scope, tag_write_log.verb(entry.name), pass_timings.dispatching() as clock:
+    ) as scope, tag_write_log.verb(entry.name), pass_timings.dispatching(entry.name) as clock:
         # U1103: every tag write the verb makes is logged under its name.
         envelope = _dispatched_in_scope(args, argv, entry, progress=progress)
     # U1127: a verb an attended pass drives leaves its time on the pass's record.

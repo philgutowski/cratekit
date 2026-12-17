@@ -294,7 +294,7 @@ def test_a_verbs_time_that_cannot_be_kept_never_fails_the_verb(monkeypatch):
         raise RuntimeError("anything at all")
 
     monkeypatch.setattr(pass_timings, "_write", refuse)
-    with pass_timings.dispatching() as stretch:
+    with pass_timings.dispatching("sync.removed") as stretch:
         pass
     pass_timings.record_verb(stretch, verb="sync.removed", run_id="r", outcome="ok")
     assert _steps(_record()["timings"]) == ["sync"]
@@ -304,7 +304,7 @@ def test_a_record_holds_one_pass_and_counts_what_is_past_its_bound(monkeypatch):
     monkeypatch.setattr(pass_timings, "MAX_ENTRIES", 3)
     pass_timings.keep_steps("pass-1", "land-1", [_entry("sync"), _entry("intake")])
     for _ in range(3):
-        with pass_timings.dispatching() as stretch:
+        with pass_timings.dispatching("sync.removed") as stretch:
             pass
         pass_timings.record_verb(stretch, verb="sync.removed", run_id="r", outcome="ok")
 
@@ -312,13 +312,31 @@ def test_a_record_holds_one_pass_and_counts_what_is_past_its_bound(monkeypatch):
     assert len(record["timings"]) == 3 and record["dropped"] == 2
 
 
-def test_a_block_inside_a_dispatched_verb_is_not_the_outermost():
-    with pass_timings.dispatching() as outer:
-        with pass_timings.dispatching() as inner:
+def test_a_verb_inside_another_is_not_the_outermost_unless_run_decide_continued_it():
+    with pass_timings.dispatching("sync.land") as outer:
+        with pass_timings.dispatching("intake.land") as inner:
             pass
-    with pass_timings.dispatching() as after:
+    with pass_timings.dispatching("run.decide") as deciding:
+        with pass_timings.dispatching("intake.land") as continued:
+            with pass_timings.dispatching("tag.folder") as deeper:
+                pass
+    with pass_timings.dispatching("sync.removed") as after:
         pass
-    assert (outer.outermost, inner.outermost, after.outermost) == (True, False, True)
+    assert (outer.outermost, inner.outermost) == (True, False)
+    assert (deciding.outermost, continued.outermost, deeper.outermost) == (True, True, False)
+    assert after.outermost, "the verbs running were not put back"
+
+
+def test_a_landing_run_decide_continued_leaves_its_time_on_the_record():
+    pass_timings.keep_steps("pass-1", "land-1", [_entry("land")])
+    with pass_timings.dispatching("run.decide") as deciding:
+        with pass_timings.dispatching("intake.land") as landing:
+            pass
+        pass_timings.record_verb(landing, verb="intake.land", run_id="gate-run", outcome="ok")
+    pass_timings.record_verb(deciding, verb="run.decide", run_id="d", outcome="ok")
+
+    assert [e.get("verb") for e in _record()["timings"]] == [None, "intake land"]
+    assert _record()["timings"][1]["run"] == "gate-run"
 
 
 # The night pass's record

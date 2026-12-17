@@ -83,7 +83,13 @@ class Stretch:
     outermost: bool = True
 
 
-_DEPTH: ContextVar[int] = ContextVar("cratekit_pass_timings_depth", default=0)
+#: The verbs running now, outermost first.
+_RUNNING: ContextVar[tuple[str, ...]] = ContextVar("cratekit_pass_timings_running", default=())
+
+#: A verb that only hands a run on to the verb that owns it: ``run decide
+#: --continue`` continues a landing or a pair run in its own process, and that
+#: verb's time is the continued verb's.
+HANDS_ON: frozenset[str] = frozenset({"run.decide"})
 
 
 @contextmanager
@@ -99,16 +105,17 @@ def clocked() -> Iterator[Stretch]:
 
 
 @contextmanager
-def dispatching() -> Iterator[Stretch]:
-    """Time one dispatched verb. One dispatched inside another is not outermost."""
-    depth = _DEPTH.get()
-    token = _DEPTH.set(depth + 1)
+def dispatching(verb: str) -> Iterator[Stretch]:
+    """Time one dispatched verb. One a pass or another verb dispatched is not
+    outermost, since its step times it; one ``run decide`` continued is."""
+    running = _RUNNING.get()
+    token = _RUNNING.set((*running, verb))
     try:
         with clocked() as stretch:
-            stretch.outermost = depth == 0
+            stretch.outermost = all(outer in HANDS_ON for outer in running)
             yield stretch
     finally:
-        _DEPTH.reset(token)
+        _RUNNING.reset(token)
 
 
 def step_entry(step: str, stretch: Stretch) -> dict[str, Any]:
@@ -217,6 +224,6 @@ def record_verb(stretch: Stretch, *, verb: str, run_id: str, outcome: str) -> No
 
 
 __all__ = [
-    "MAX_ENTRIES", "PASS_VERBS", "SCHEMA", "STATE_KEY", "Stretch", "clocked", "dispatching",
+    "HANDS_ON", "MAX_ENTRIES", "PASS_VERBS", "SCHEMA", "STATE_KEY", "Stretch", "clocked", "dispatching",
     "keep_steps", "path_for", "read", "record_verb", "stamp", "step_entry",
 ]
