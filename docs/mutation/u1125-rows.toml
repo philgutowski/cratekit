@@ -1,0 +1,312 @@
+name = "u1125"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_mark_tier"
+description = "routing.energy_sub: the mark no longer files a track into the Peak band"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_peak_band.py", "tests/test_taxonomy.py", "tests/test_tag_peak.py", "tests/test_peak_adopt.py"]
+old = '''    if peak:
+        marked = peak_place(bucket, taxonomy.energy)
+'''
+new = '''    if False:
+        marked = peak_place(bucket, taxonomy.energy)
+'''
+
+[[rows]]
+id = "M2_peak_competes"
+description = "routing.competing_subs: the Peak band no longer competes with the level bands"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_peak_band.py", "tests/test_taxonomy.py", "tests/test_tag_peak.py", "tests/test_peak_adopt.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''    if taxonomy.energy.peak is not None:
+        found.add(taxonomy.energy.peak.id)
+'''
+new = '''    if False:
+        found.add(taxonomy.energy.peak.id)
+'''
+
+[[rows]]
+id = "M3_no_split_no_peak"
+description = "taxonomy_build.peak_place: a bucket with no energy split is given a Peak band"
+file = "src/cratekit/core/taxonomy_build.py"
+surface = "user"
+tests = ["tests/test_peak_band.py", "tests/test_taxonomy.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''    if peak is None or not _band_names(bucket, energy):
+        return None
+'''
+new = '''    if peak is None:
+        return None
+'''
+
+[[rows]]
+id = "M4_labelled_name"
+description = "taxonomy_build.peak_place: a bucket that labels its bands reads the plain display"
+file = "src/cratekit/core/taxonomy_build.py"
+surface = "user"
+tests = ["tests/test_peak_band.py", "tests/test_taxonomy.py", "tests/test_taxonomy_upgrade.py"]
+old = '''    name = labels.get(peak.id) or (peak.display_labelled if labels else "") or peak.display
+'''
+new = '''    name = labels.get(peak.id) or peak.display
+'''
+
+[[rows]]
+id = "M5_max_refused"
+description = "taxonomy_build._build_peak: a max on the Peak band is taken"
+file = "src/cratekit/core/taxonomy_build.py"
+surface = "user"
+tests = ["tests/test_taxonomy.py", "tests/test_peak_band.py"]
+old = '''    if "max" in raw:
+        problems.append(
+            "[energy.peak] declares a max, and the Peak band is not a cut on the scale: "'''
+new = '''    if False:
+        problems.append(
+            "[energy.peak] declares a max, and the Peak band is not a cut on the scale: "'''
+
+[[rows]]
+id = "M6_version_gate"
+description = "taxonomy_build._check_peak_band: the Peak band loads under a schema version below 6"
+file = "src/cratekit/core/taxonomy_build.py"
+surface = "user"
+tests = ["tests/test_taxonomy.py", "tests/test_taxonomy_upgrade.py"]
+old = '''    if version < PEAK_BAND_SCHEMA_VERSION:
+        problems.append(
+            f"[energy.peak]: declared under schema_version {version}; write "'''
+new = '''    if False:
+        problems.append(
+            f"[energy.peak]: declared under schema_version {version}; write "'''
+
+[[rows]]
+id = "M7_name_taken"
+description = "taxonomy_build._check_peak_band: a Peak name a folder already holds is taken"
+file = "src/cratekit/core/taxonomy_build.py"
+surface = "user"
+tests = ["tests/test_taxonomy.py", "tests/test_taxonomy_upgrade.py"]
+old = '''        if place.display in taken_displays | held_names:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "M8_truth_reads_mark"
+description = "rebuild.read_truth: the mark is not read off the file"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_peak_band.py", "tests/test_tag_peak.py", "tests/test_peak_swipe.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''        peak=bool(values["peakhand"]),
+'''
+new = '''        peak=False,
+'''
+
+[[rows]]
+id = "M9_derive_passes_mark"
+description = "rebuild.derive_from_taxonomy: the resort's derivation files a marked track by its level"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_peak_band.py", "tests/test_tag_peak.py", "tests/test_peak_swipe.py"]
+old = '''                declared, bucket_id, entry.energy, source_genre=word or "", peak=entry.peak
+'''
+new = '''                declared, bucket_id, entry.energy, source_genre=word or "", peak=False
+'''
+
+[[rows]]
+id = "M10_one_open_fails"
+description = "tags.read_energy_and_peak_checked: a level that is not a number reads as none"
+file = "src/cratekit/core/tags.py"
+surface = "user"
+tests = ["tests/test_peak_band.py", "tests/test_peak_adopt.py", "tests/test_tags.py"]
+old = '''    if value is not None and number is None:
+        raise TagReadFailed(f"energylevel is not a number: {value!r}")
+    return number, bool(values["peakhand"])
+'''
+new = '''    return number, bool(values["peakhand"])
+'''
+
+[[rows]]
+id = "M11_edit_into_peak"
+description = "mirror_edits._peak_edit: a move into Peak made on the account is taken as any band move"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits_peak.py", "tests/test_organize_mirror_edits.py"]
+old = '''    if marked and decision.to.playlist == marked:
+        return PEAK_NOT_BY_EDIT
+'''
+new = '''    if False:
+        return PEAK_NOT_BY_EDIT
+'''
+
+[[rows]]
+id = "M12_edit_of_marked"
+description = "mirror_edits._peak_edit: a marked file moved to a band on the account is taken"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits_peak.py", "tests/test_organize_mirror_edits.py"]
+old = '''    return PEAK_MARKED if truth.peak else ""
+'''
+new = '''    return ""
+'''
+
+[[rows]]
+id = "M13_leave_only_bands"
+description = "mirror_edits.plan_peak_moves: the band the track holds in the folder is not left"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py", "tests/test_organize_mirror_edits_peak.py"]
+old = '''                if sub_id != target.id and pid is not None and pid in held:
+                    leave.append((pid, folder, name))
+'''
+new = '''                if False:
+                    leave.append((pid, folder, name))
+'''
+
+[[rows]]
+id = "M14_doubled_target"
+description = "mirror_edits.plan_peak_moves: a target two playlists share by name is made a third time"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''                if not folder_id or (folder, places[target.id]) in present:
+'''
+new = '''                if not folder_id:
+'''
+
+[[rows]]
+id = "M15_unmarked_clear"
+description = "mirror_edits.plan_peak_moves: a clear of an unmarked file in no Peak playlist files it"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''            if not move.mark and not move.marked and not in_peak:
+                continue
+'''
+new = '''            if False:
+                continue
+'''
+
+[[rows]]
+id = "M16_stale_file"
+description = "mirror_edits._write_peak: a file whose mark moved since the plan is written all the same"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''    if hand_marks.read_mark(path, "peak") != change.peak_was:
+        return False
+'''
+new = '''    if False:
+        return False
+'''
+
+[[rows]]
+id = "M17_clear_writes"
+description = "mirror_edits._write_peak: a clear leaves the mark on the file"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''    if change.peak_was and not tags.clear_tags(path, [mark]):
+        return False
+    return hand_marks.read_mark(path, "peak") == ""
+'''
+new = '''    return True
+'''
+
+[[rows]]
+id = "M18_rehearsal_touches_no_file"
+description = "mirror_edits.write: a write with no file half writes the files all the same"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''            if change.tree != edits.GENRE or not files:
+                taken.append(change)
+'''
+new = '''            if change.tree != edits.GENRE:
+                taken.append(change)
+'''
+
+[[rows]]
+id = "M19_peak_alone_without_files"
+description = "mirror_edits.write: a write with no file half admits a change that is not a peak move"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "maintainer"
+tests = ["tests/test_tag_peak.py"]
+old = '''    if not files and any(one.outcome != PEAK for one in approved.changes):
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "M20_record_names_files"
+description = "mirror_edits.write: the session record no longer names each file with its mark"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py", "tests/test_restore_tags.py"]
+old = '''        if peaks and files:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "M21_made_read_back"
+description = "mirror_edits.assert_read_back: a track missing from the playlist the write made is vouched for"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''            if (made or {}).get((folder_id, playlist), "") not in found
+'''
+new = '''            if False
+'''
+
+[[rows]]
+id = "M22_no_split_refused"
+description = "tagging.peak.plan: a genre whose bucket has no energy split is marked all the same"
+file = "src/cratekit/tagging/peak.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''        elif not clear and (why := no_band_reason(declared, truth.genre or "")):
+            read = _left(read, NO_SPLIT, why)
+'''
+new = '''        elif False:
+            read = _left(read, NO_SPLIT, why)
+'''
+
+[[rows]]
+id = "M23_unreadable_left"
+description = "tagging.peak.plan: a file whose tags cannot be read is planned as unmarked"
+file = "src/cratekit/tagging/peak.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''        if mark is None:
+            found.append(Item(content_id, FILE_UNREADABLE, title=shown, path=str(path)))
+            continue
+'''
+new = '''        if mark is None:
+            mark = ""
+'''
+
+[[rows]]
+id = "M24_rehearsal_required"
+description = "tagging.peak_cli.tag_peak: an apply with no equal rehearsal is admitted"
+file = "src/cratekit/tagging/peak_cli.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''    rehearsal_verbs.assert_may_apply(
+        VERB, CONFIRM_GATE, found, needed, actor=approving_actor(ctx, spec)
+    )
+'''
+new = '''    approving_actor(ctx, spec)
+'''
+
+[[rows]]
+id = "M25_stale_plan"
+description = "tagging.peak_cli.assert_unchanged: a plan that moved between the gate and the write is written"
+file = "src/cratekit/tagging/peak_cli.py"
+surface = "user"
+tests = ["tests/test_tag_peak.py"]
+old = '''    if again.digest == approved.digest:
+        return
+    from cratekit.intake import rehearsal  # noqa: PLC0415 - only to name the lines that differ
+'''
+new = '''    if True:
+        return
+    from cratekit.intake import rehearsal  # noqa: PLC0415 - only to name the lines that differ
+'''
