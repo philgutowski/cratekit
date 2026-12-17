@@ -5,7 +5,7 @@ mirror left: no difference is a SKIP, a small one a QUICK run, anything not
 vouched for a FULL run. The record is removed before the first transfer it
 describes and written after a mirror completed, or, after a quick run that
 failed, with every path the run was fed marked unknown (:func:`unsettled`,
-U1127), once and never twice running; an entry the walks before and
+U1127) and the record itself marked, so the failure after it keeps none; an entry the walks before and
 after a transfer disagree on is a DOUBT; a file modified within
 :data:`RACY_SECONDS` of the walk is hashed. What the walk cannot read refuses
 it (:class:`WalkRefused`), never reads as absence. The database gets a
@@ -108,6 +108,10 @@ class Manifest:
     #: record is trusted only while the library's fact still carries it, since
     #: other writers of the mirror publish a fact without it.
     token: str = ""
+    #: True for the record a quick run that failed was kept as, its fed paths
+    #: unknown (U1127). A run planned against one keeps no record if it fails
+    #: too, whatever its entries read as.
+    unsettled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -444,6 +448,8 @@ def read_manifest() -> tuple[Manifest | None, str]:
             dest=str(data["dest"]), archive_root=str(data["archive_root"]),
             excludes=tuple(str(p) for p in data["excludes"]),
             written_at=str(data["written_at"]), entries=entries, token=str(data["token"]),
+            # Absent from a record a completed run wrote, and from every build before U1127.
+            unsettled=data.get("unsettled", False) is True,
         )
     except (OSError, EOFError, ValueError, KeyError, TypeError, IndexError, AttributeError,
             zlib.error) as exc:
@@ -472,9 +478,12 @@ def new_token() -> str:
 
 def write_manifest(
     cfg: config.Config, excludes: Sequence[str], entries: Mapping[str, Entry], *,
-    at: datetime, token: str,
+    at: datetime, token: str, unsettled: bool = False,
 ) -> Path:
+    """Write the record. ``unsettled`` marks the one kept after a quick run that
+    failed, written only then, so a completed run's record reads as before."""
     payload = {
+        **({"unsettled": True} if unsettled else {}),
         "token": token, "schema_version": SCHEMA_VERSION,
         "library_root": str(cfg.library.root), "volume_id": cfg.library.volume_id,
         "dest": str(cfg.backup.dest), "archive_root": str(cfg.backup.archive_root),

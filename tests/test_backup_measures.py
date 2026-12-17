@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -398,6 +398,40 @@ def test_a_second_failure_running_keeps_no_record_so_a_full_check_follows(cfg, m
     assert _portion(second).ran is False and not _portion(second).warnings
     assert backup.RECORD_TOKEN not in backup_facts.read_facts(cfg)[FILES].summary
     _next_is_full_after(cfg, LATER + timedelta(hours=2))
+
+
+def test_a_second_failure_keeps_no_record_though_every_path_it_fed_is_a_doubt(cfg, music):
+    """A file written within the racy window is hashed, so the failed run
+    leaves it a doubt and no path a maybe: the record's own mark, never what
+    its entries read as, is what the second failure is known by."""
+    _write(music / "fresh.flac", b"just written", at=datetime.now(timezone.utc))
+    _, first = _backup(cfg, Remote(cfg, fail=backup.QUICK_SEND), at=LATER)
+    kept, why = backup_record.read_manifest()
+    assert kept is not None and kept.unsettled, why
+    assert kept.entries["Music/fresh.flac"] == backup_record.DOUBT
+    assert backup_record.MAYBE not in kept.entries.values()
+
+    plan, second = _backup(
+        cfg, Remote(cfg, fail=backup.QUICK_RESEND), at=LATER + timedelta(hours=1)
+    )
+
+    assert plan.portion(FILES).kind == backup_facts.KIND_QUICK
+    assert _portion(second).ran is False and not _portion(second).warnings
+    _next_is_full_after(cfg, LATER + timedelta(hours=2))
+
+
+def test_a_completed_run_after_a_failure_writes_a_record_marked_settled_again(cfg, music):
+    _change(music)
+    _backup(cfg, Remote(cfg, fail=backup.QUICK_SEND), at=LATER)
+    assert backup_record.read_manifest()[0].unsettled
+    _, retried = _backup(cfg, Remote(cfg), at=LATER + timedelta(hours=1))
+    assert _portion(retried).ran
+    settled, _ = backup_record.read_manifest()
+    assert settled.unsettled is False and backup_record.MAYBE not in settled.entries.values()
+    # So the failure after that is the first again, and keeps its record.
+    _write(music / "later.flac", b"later")
+    _, failed = _backup(cfg, Remote(cfg, fail=backup.QUICK_SEND), at=LATER + timedelta(hours=2))
+    assert [w["code"] for w in _portion(failed).warnings] == [backup.BACKUP_RECORD_KEPT_UNSETTLED]
 
 
 def test_a_run_its_own_check_refused_keeps_no_record_so_a_full_check_mends_it(cfg, music):

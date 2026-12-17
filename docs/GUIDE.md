@@ -958,8 +958,8 @@ them under `pair_downloads_taken`.
   the earlier invocation's, and each of the verbs run after it on their own,
   or continued by `crate run decide --continue`
   (`intake land`, `analyze check`, `analyze adopt`, `inbox analyzed`, `inbox
-  rotate`, `sync pair`, `sync mark`, `sync twins`, `organize`, `sync removed`,
-  `swipe unlist`, `swipe unheart`) adds a row, `verb`, its run, outcome and
+  rotate`, `sync pair`, `sync mark`, `sync twins`, `organize`, `route resort`,
+  `sync removed`, `swipe unlist`, `swipe unheart`) adds a row, `verb`, its run, outcome and
   seconds. `crate sync land --timings` prints the latest pass's rows and runs
   nothing; the record is `pass_timings.json` in the installation's state
   folder and holds one pass.

@@ -231,6 +231,10 @@ NOT_TIMED = {
     "sync.leftovers": "a read",
     "review.show": "a read",
     "review.list": "a read",
+    "audit.vocals": "a read, named in the visit for a level that reads wrong",
+    "schedule.show": "a read, named beside the night pass",
+    "schedule.remove": "setup, named beside the night pass",
+    "sync.release": "named as never run by the pass",
     "review.resolve": "one answer to one question",
     "intake.missing": "dispatched by the pass, inside its missing step",
     "delete.review": "named as what a removal waits for, not driven by the pass",
@@ -243,13 +247,16 @@ NOT_TIMED = {
 
 
 #: The root options a command line in a skill may carry before its verb, each
-#: with a value.
-_ROOT_OPTIONS = ("--output", "--run", "-d", "--progress", "--calls", "--calls-per-hour")
+#: with a value, which ``--option=value`` carries in the same word.
+_ROOT_OPTIONS = (
+    "--output", "--run", "-d", "--decision", "--progress", "--calls", "--calls-per-hour",
+)
 
 
 def _verbs_the_skills_name() -> set[str]:
     """Every registered verb a ``crate ...`` in the two skills spells, read past
-    the root options, so ``crate --output json sync removed`` is ``sync.removed``."""
+    the root options and across a line break, so ``crate --output json sync
+    removed`` is ``sync.removed`` wherever the prose wraps it."""
     import re
 
     from cratekit.cli import registry
@@ -261,10 +268,10 @@ def _verbs_the_skills_name() -> set[str]:
     )
     names = {entry.name for entry in registry.entries()}
     found = set()
-    for rest in re.findall(r"\bcrate((?:[ \t]+[^\s`]+){1,6})", text):
-        words = rest.split()
-        while words and words[0] in _ROOT_OPTIONS:
-            words = words[2:]
+    for rest in re.findall(r"\bcrate((?:\s+[^\s`]+){1,6})", text):
+        words = [word.strip("*") for word in rest.split()]
+        while words and words[0].startswith("-"):
+            words = words[1:] if "=" in words[0] else words[2 if words[0] in _ROOT_OPTIONS else 1:]
         first, second = (words + ["", ""])[:2]
         if f"{first}.{second}" in names:
             found.add(f"{first}.{second}")

@@ -286,6 +286,9 @@ class PortionPlan:
     recorded: Mapping[str, backup_record.Entry] | None = field(
         default=None, compare=False, repr=False
     )
+    #: Whether that record was itself kept after a failed run, so this run
+    #: keeps none if it fails too.
+    after_failure: bool = False
     #: A quick run's added paths that are a removed one's size and time under
     #: another name, and their bytes (U1127): counted, never moved.
     rename_candidates: Mapping[str, int] | None = None
@@ -835,6 +838,7 @@ def _plan_files(
                 ),
                 detail=_rotation_detail(archive_keep), changes=found.counts(), basis=before,
                 warnings=unclaimable, recorded=trusted,
+                after_failure=manifest is not None and manifest.unsettled,
                 rename_candidates=backup_record.rename_candidates(
                     trusted, before.entries, found
                 ),
@@ -1586,9 +1590,10 @@ def _keep_unsettled(
     kind whose plan carries ``recorded``), and only while the library's files
     fact is still the one this run struck: a fact another writer published
     since says the mirror moved under someone else. ONE FAILURE, NEVER TWO
-    RUNNING: a run planned against a record already kept this way keeps none,
-    so a failure that repeats, whatever its cause, meets a full check on the
-    run after and not a week of the same quick run. The library is walked
+    RUNNING: a run planned against a record already kept this way, which the
+    record itself says, keeps none, so a failure that repeats, whatever its
+    cause and whatever its paths were marked, meets a full check on the run
+    after and not a week of the same quick run. The library is walked
     again, as a completed run's record is settled, so a path that moved under
     the run is a doubt. Anything that cannot be read or written keeps no
     record.
@@ -1596,7 +1601,7 @@ def _keep_unsettled(
     basis = entry.basis
     if entry.recorded is None or struck is None or not isinstance(basis, backup_record.Walk):
         return None
-    if any(held == backup_record.MAYBE for held in entry.recorded.values()):
+    if entry.after_failure:
         return None
     fed: dict[str, tuple[str, ...]] = {
         command.label: backup_record.paths_from(command.feed) for command in entry.commands
@@ -1620,7 +1625,9 @@ def _keep_unsettled(
         ):
             return None
         token = backup_record.new_token()
-        backup_record.write_manifest(cfg, excludes, entries, at=at, token=token)
+        backup_record.write_manifest(
+            cfg, excludes, entries, at=at, token=token, unsettled=True
+        )
         try:
             backup_facts.record(
                 cfg, backup_facts.Portion.FILES, completed_at=fact.completed_at,
