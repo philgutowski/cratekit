@@ -115,6 +115,15 @@ Every one of these holds, or the visit does not start.
    analyse again, which Auto Analysis leaves alone, so that visit takes the Analyze
    Tracks path whatever the launch shows.
 
+6. **Phillip is at the Mac** (U1137). Desktop control needs him to grant its
+   access card, so before the visit's first `request_access` for rekordbox,
+   unless his last message is under ten minutes old or this sitting already
+   holds that access, ask in chat whether he is at the Mac: say the visit is
+   next and ask him to reply when he is there, so his reply is what sends the
+   request and its card is waiting when he looks. In a sync pass this ask
+   comes only once every step that needs no screen is done (the `crate-sync`
+   skill's step 6), so nothing waits behind it.
+
 ## 2. Open rekordbox: the Auto Analysis path first
 
 **Auto Analysis is Phillip's standing setting, and the visit never changes
