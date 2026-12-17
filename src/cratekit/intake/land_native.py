@@ -484,14 +484,19 @@ def twin_planned(fact: str, account_name: str) -> bool:
     """Whether :func:`twin_facts`'s line names ``account_name``'s twin as made (U1139).
 
     Read back beside the line that writes it: a made twin is ``folder / name``,
-    one left is ``account gets none: why``. Anything else reads as not planned.
+    one left is ``account gets none: why``. Anything else reads as not planned,
+    and so does a name another account playlist of the line gets none under,
+    since the line cannot say which of the two was made.
     """
     from cratekit.sync import twins
 
     name = twins.twin_name(account_name)
+    entries = str(fact or "").split("; ")
+    if any(twins.twin_name(entry.partition(" gets none: ")[0]) == name for entry in entries):
+        return False
     return any(
         sep and made == name
-        for _folder, sep, made in (entry.partition(" / ") for entry in str(fact or "").split("; "))
+        for _folder, sep, made in (entry.partition(" / ") for entry in entries)
     )
 
 

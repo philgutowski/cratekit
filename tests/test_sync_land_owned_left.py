@@ -70,6 +70,35 @@ def test_a_set_export_with_every_track_owned_is_not_listed(machine, monkeypatch,
     assert sync_land.OWNED_KEY not in _summary(envelope)
 
 
+def test_a_playlist_crate_export_made_is_not_listed(machine, monkeypatch, tail):
+    from cratekit.modules.outbound import ledger
+
+    cfg, _script = machine
+    assert _names(exited(_owned_pass(cfg, monkeypatch))) == ["pl-z"]
+    # A SET COPY IN EXPORTS, recorded by the export ledger and never under sets.
+    monkeypatch.setattr(ledger, "exported_playlist_ids", lambda cfg: frozenset({"pl-z"}))
+    assert sync_land.OWNED_KEY not in _summary(_again(monkeypatch))
+
+
+def test_the_twin_verb_keeps_a_set_export_and_an_export(machine):
+    from cratekit.sync import twins_cli
+
+    cfg, _script = machine
+    assert "pl-s" not in twins_cli.kept(cfg)
+    mark_record.MarkRecord(cfg).take([
+        mark_record.Taken(
+            playlist_id="pl-s", name="A Set", by="a-pass", how=mark_record.BY_SET,
+            at="2026-01-01T00:00:00Z",
+        ),
+        mark_record.Taken(
+            playlist_id="pl-p", name="A Pass", by="a-pass", how=mark_record.BY_PASS,
+            at="2026-01-01T00:00:00Z",
+        ),
+    ])
+    kept = twins_cli.kept(cfg)
+    assert "pl-s" in kept and "pl-p" not in kept
+
+
 def test_a_playlist_another_verb_took_is_still_listed_for_its_twin(machine, monkeypatch, tail):
     cfg, _script = machine
     exited(_owned_pass(cfg, monkeypatch))
@@ -120,6 +149,18 @@ def test_a_playlist_the_landing_twins_is_left_out_with_why(machine, monkeypatch,
     assert row["playlist"] == "pl-z" and row["commands"] == [f"crate sync mark --job {row['job']}"]
     said = _check(envelope, sync_land.OWNED_LANDING)["detail"]
     assert INSTRUMENTAL in said and "this pass's landing" in said
+    # THE EARLIER ROW IS SAID NO MORE, so nothing still offers its twin command.
+    with pytest.raises(ValueError):
+        _check(envelope, sync_land.OWNED)
+
+
+def test_a_row_of_an_earlier_pass_stays_listed_beside_a_later_landing(machine, monkeypatch, tail):
+    cfg, script = machine
+    assert _names(exited(_owned_pass(cfg, monkeypatch))) == ["pl-z"]
+    envelope = _landing_pass(
+        cfg, monkeypatch, tail, script, f"2026 / {WARMUP}; 2026 / {INSTRUMENTAL}")
+    assert _names(envelope) == ["pl-z"]
+    assert sync_land.LANDING_KEY not in _summary(envelope)
 
 
 def test_with_pairs_a_playlist_the_landing_twins_gets_its_mark_gate_and_no_twin_run(
@@ -172,6 +213,12 @@ def test_the_screens_twin_line_reads_back_as_written():
     assert not land_native.twin_planned(fact, "Morning")
     assert not land_native.twin_planned(fact, "Drive")
     assert not land_native.twin_planned("", "Morning")
+    # TWO ACCOUNT PLAYLISTS ONE TWIN NAME, one made and one not: unknown which.
+    both = land_native.twin_facts((
+        twins.LandingTwin("d", "Warmup", "Warmup", folder, twins.CREATE),
+        twins.LandingTwin("e", "DOWNLOADED Warmup", "Warmup", folder, twins.LEFT, why="taken"),
+    ))
+    assert not land_native.twin_planned(both, "Warmup")
 
 
 # ---------------------------------------------------------------------------

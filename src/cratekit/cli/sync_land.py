@@ -535,8 +535,8 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
     no twin. A pass with none says nothing new, and
     the account is listed only when there is one.
 
-    U1139. Nor one the set archive's record took, a set export whatever the
-    export ledger holds. One three passes in a row listed unchanged and left
+    U1139. Nor one ``crate export`` made or the set archive's record took, a
+    set export wherever it is filed (``twins_cli.kept``). One three passes in a row listed unchanged and left
     is named under ``owned_left`` with no command (:mod:`cratekit.sync.owned_left`).
     """
     from cratekit.label import catalogue  # noqa: PLC0415 - one module's path
@@ -546,10 +546,11 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
     try:
         paired = frozenset(pairs.PairStore(cfg).all())
         taken = playlists.taken_ids(cfg)
-        # A SET EXPORT IS NEVER OWED A TWIN (U1139), by the set archive's record too.
-        skip = (paired & taken) | twins_cli.kept(cfg) | mark_cli.set_archived(cfg)
         with jobs.open_store() as store:
-            found = mark_cli.owned_whole(store, cfg, skip=skip)
+            # A SET EXPORT IS NEVER OWED A TWIN (U1139): kept reads the set archive's record too.
+            found = mark_cli.owned_whole(
+                store, cfg, skip=(paired & taken) | twins_cli.kept(cfg)
+            )
         listed = playlists.account_names(catalogue.resolve(cfg)) if found.whole else {}
     except CratekitError as exc:
         # UNREAD IS NOT NONE: said, so a playlist owed its twin is not silently dropped.
@@ -643,7 +644,7 @@ def _owned_at_landing(report: _Pass, stop: _Attend) -> None:
 
     The landing claims every playlist of its pass, an owned whole one too, and
     plans its twin; its gate screen's twin line names each made. Only a row of
-    the pass that landing lands, unpaired, and named there is left out, so the
+    the pass that landing lands, and named there, is left out, so the
     list is true when the report is read; the mark is still offered. Any doubt
     leaves it listed.
     """
@@ -657,7 +658,7 @@ def _owned_at_landing(report: _Pass, stop: _Attend) -> None:
         return
     twinned = [
         row for row in rows
-        if row["pass"] == landing and not row["paired"]
+        if row["pass"] == landing
         and land_native.twin_planned(fact, str(row["name"]))
     ]
     if not twinned:

@@ -1925,15 +1925,16 @@ in its `owned` row and `summary.owned_whole`, until it is both marked and
 twinned, with the commands that finish it: `crate sync mark --job JOB_ID`
 while it is unmarked, and `crate sync twins --job JOB_ID` while it has no
 twin. Each stops at its own gate. One the account no longer lists, or a
-label, a set or the mirror keeps, is not named, nor a set export the set
-archive filed (U1139). While the pass's own landing waits at its gate, a
-playlist of that pass whose twin the landing plans is named under
-`summary.owned_landing` with its mark alone, since the landing writes its
-twin once answered. One that three passes in a row named unchanged and left
-is named once more under `owned_left` and `summary.owned_left` with no
-command, and planned by nothing, until its job, its mark, its twin or its
-track count changes; the record is `owned_left.json` in the installation's
-state folder. A night pass and the menu
+label, a set or the mirror keeps, is not named, nor one `crate export` made
+or the set archive filed (U1139), and `sync twins` makes no twin of those.
+While the pass's own landing waits at its gate, a playlist of that pass
+whose twin the landing plans is named under `summary.owned_landing` with its
+mark alone, since the landing writes its twin once answered. One that three
+passes in a row named unchanged and left is named on every later pass under
+`owned_left` and `summary.owned_left` with no command, and no new run is
+planned for it, until its job, its mark, its twin or its track count
+changes; a run an earlier pass left waiting for it stays waiting. The record
+is `owned_left.json` in the installation's state folder. A night pass and the menu
 bar app's Sync (`sync land --pairs`) run both commands for you and leave
 their gates waiting for your Approve in the app's approval window (R-2667).
 A playlist one track short is not one of them: the pass downloads and lands

@@ -155,14 +155,21 @@ def _named(
 
 
 def kept(cfg: config.Config) -> frozenset[str]:
-    """The account playlists a label, a set or the mirror keeps, which get no twin."""
+    """The account playlists a label, a set or the mirror keeps, which get no twin.
+
+    U1139. Nor one ``crate export`` made, a set copy in Exports among them, nor
+    one the set archive's record took: Cratekit's own, never owed a twin.
+    """
     from cratekit.modules.outbound import ledger
+    from cratekit.sync import mark_record
 
     return frozenset(
         ledger.label_playlist_ids(cfg)
         | ledger.label_dated_ids(cfg)
         | ledger.set_playlist_ids(cfg)
         | ledger.mirror_playlist_ids(cfg)
+        | ledger.exported_playlist_ids(cfg)
+        | mark_record.MarkRecord(cfg).set_ids()
     )
 
 
