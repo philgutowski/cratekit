@@ -153,6 +153,11 @@ class ScannedTrack:
     energy: int | None = None
     #: True when the tags could not be read, which is not holding no energy tag.
     energy_unreadable: bool = False
+    #: Whether the file carries the peak hand mark (U1125), which files the
+    #: track into its bucket's Peak band whatever ``energy`` says. Read with the
+    #: energy level, so a file whose tags could not be read is ``energy_unreadable``
+    #: and never one read as carrying no mark.
+    peak: bool = False
     #: The file's second genre (U340), and the bucket it files the track into
     #: beside ``bucket``, both empty when it names none or was not read.
     second_genre: str = ""
@@ -313,6 +318,7 @@ def scan_rows(
     probe: Callable[[Path], Readability] = probe_readability,
     energy_reader: Callable[[Path], int | None] = tags.read_energy_checked,
     second_reader: Callable[[Path], str | None] | None = None,
+    peak_reader: Callable[[Path], bool] | None = None,
     confine_to_root: bool = True,
 ) -> Iterator[ScannedTrack]:
     """Classify every row, once, in one walk.
@@ -322,7 +328,9 @@ def scan_rows(
     injected probe is not trusted to be total, so the two shapes a filesystem
     raises are named here. The energy reading comes off the file through the
     reader the routing pass uses, and a reader failure is recorded on the track
-    rather than read as absence. The second genre (U340) is read the same way
+    rather than read as absence. The peak hand mark (U1125) is read with the
+    level, through one open of the file (:func:`_readings_of`). The second genre
+    (U340) is read the same way
     for a routed track, by :func:`read_second_genre` unless another reader is
     handed in; :data:`NO_SECOND_GENRE` reads none, for a walk that files nothing.
 
@@ -355,7 +363,7 @@ def scan_rows(
             )
             continue
         disposition, bucket, match = classify_genre(declared, row.genre)
-        energy, unreadable = _energy_of(Path(path or ""), energy_reader)
+        energy, peak, unreadable = _readings_of(Path(path or ""), energy_reader, peak_reader)
         second = (
             _second_of(Path(path or ""), second_reader or read_second_genre)
             if disposition is Disposition.ROUTE and second_reader is not NO_SECOND_GENRE
@@ -372,6 +380,7 @@ def scan_rows(
             match=match,
             energy=energy,
             energy_unreadable=unreadable,
+            peak=peak,
             second_genre=second,
             second_bucket=routing.second_bucket(declared, row.genre, second) or "",
         )
@@ -404,12 +413,51 @@ def _second_of(path: Path, reader: Callable[[Path], str | None]) -> str:
         return ""
 
 
-def _energy_of(path: Path, reader: Callable[[Path], int | None]) -> tuple[int | None, bool]:
-    """The file's energy level and whether reading it failed."""
+def read_level_and_mark(path: Path) -> tuple[int | None, bool]:
+    """The file's energy level and whether it carries the peak hand mark (U1125),
+    through ONE open of the file.
+
+    The level as :func:`cratekit.core.tags.read_energy_checked` answers it, None
+    only when the file holds none. Raises :class:`cratekit.core.tags.TagReadFailed`
+    when the file cannot be read or the stored level is not a number, so a mark
+    that could not be read is never answered as no mark. The landing's
+    prediction reads through it too (:func:`cratekit.intake.filing.predict`).
+    """
+    read = tags.read_tags_checked(path, ("energylevel", "peakhand"))
+    stored = read["energylevel"]
     try:
-        return reader(path), False
+        level = None if stored is None else int(stored)
+    except ValueError:
+        raise tags.TagReadFailed(f"energylevel is not a number: {stored!r}") from None
+    return level, bool(read["peakhand"])
+
+
+def _readings_of(
+    path: Path,
+    energy_reader: Callable[[Path], int | None],
+    peak_reader: Callable[[Path], bool] | None,
+) -> tuple[int | None, bool, bool]:
+    """The file's energy level, whether it carries the peak hand mark (U1125), and
+    whether reading them failed.
+
+    THROUGH ONE OPEN where both readers are the census's own
+    (:func:`read_level_and_mark`), so the mark costs no second read of every
+    file. A caller that hands in its own energy reader
+    and no peak reader reads no mark: its reader is the file, and a mark read
+    off a path that reader made up would fail every track.
+
+    A FAILED READ IS THE WHOLE READING'S: no level, no mark, and unreadable, so
+    a mark that could not be read is never answered as no mark, and nothing
+    files or moves a track by half a reading.
+    """
+    try:
+        if peak_reader is None and energy_reader is tags.read_energy_checked:
+            level, peak = read_level_and_mark(path)
+            return level, peak, False
+        level = energy_reader(path)
+        return level, bool(peak_reader(path)) if peak_reader is not None else False, False
     except (tags.TagReadFailed, OSError):
-        return None, True
+        return None, False, True
 
 
 def _tally(members: Iterable[StrEnum], found: Iterable[StrEnum]) -> dict[str, int]:

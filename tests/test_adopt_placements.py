@@ -52,7 +52,8 @@ def _recorded(bucket: str) -> convergence.TreeConvergence:
 def test_the_bands_and_the_no_reading_sub_compete_in_an_energy_bucket():
     kind, subs = routing.competing_subs(DECLARED, _energy_bucket().id)
     assert kind is routing.Competing.BAND
-    assert subs == {band.id for band in DECLARED.energy.bands} | {SINK}
+    # The level bands, the Peak band only a person fills (U1125), and the no reading sub.
+    assert subs == {band.id for band in DECLARED.energy.bands} | {DECLARED.energy.peak.id, SINK}
 
 
 def test_the_style_subs_compete_where_a_bucket_has_no_energy_dimension():

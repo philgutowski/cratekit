@@ -122,7 +122,10 @@ def test_jazz_is_shaped_as_hip_hop_is():
     assert routing.rates(DECLARED, JAZZ.id) is False
     kind, subs = routing.competing_subs(DECLARED, JAZZ.id)
     assert kind is routing.Competing.BAND
-    assert {band.id for band in DECLARED.energy.bands} | {SINK, FORMER.id} == subs
+    # The level bands, the Peak band (U1125), the no reading sub and the former place.
+    assert {band.id for band in DECLARED.energy.bands} | {
+        DECLARED.energy.peak.id, SINK, FORMER.id,
+    } == subs
     assert VOX.id not in subs
     assert destination(DECLARED, JAZZ.id, VOX.id) == ("Jazz", VOX.display)
     for level, band in ((2, LOW), (5, MED), (9, HIGH)):

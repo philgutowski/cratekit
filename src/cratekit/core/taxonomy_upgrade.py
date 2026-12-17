@@ -4,9 +4,10 @@ Every verb reads the copy setup made (R-685), so a later shipped entry reaches
 no library on its own; doctor and the upgrade verb share this answer.
 
 It only adds. A ``[[sub_class]]``, ``[[bucket]]`` or ``[vocabulary.SOURCE]``
-table (U244) the copy lacks is cut verbatim from the shipped text with its
-comments, and ``schema_version`` is raised. Nothing the copy declares is
-changed, since a person's edit and a stale entry cannot be told apart.
+table (U244) the copy lacks, and the Peak band's ``[energy.peak]`` table
+(U1125), is cut verbatim from the shipped text with its comments, and
+``schema_version`` is raised. Nothing the copy declares is changed, since a
+person's edit and a stale entry cannot be told apart.
 
 An addition the copy cannot take is held with the hand edit that would let it
 in: when the copy would not load, when anything else would move, or, for a
@@ -41,6 +42,15 @@ BUCKET = "bucket"
 
 #: The third kind: a source's own vocabulary table, ``[vocabulary.SOURCE]``.
 VOCABULARY = "vocabulary"
+
+#: The fourth kind (U1125): a table of its own under a table the copy already
+#: declares, named ``PARENT.CHILD``. One is shipped, the Peak band, a hand band
+#: that is no row of ``[energy]``'s ordered bands, so a copy takes it whole.
+TABLE = "table"
+TABLES: tuple[tuple[str, str], ...] = (("energy", "peak"),)
+
+#: What a person reads for each such table.
+_TABLE_WORDS = {"energy.peak": "the Peak band [energy.peak]"}
 
 #: The verb a person runs, as the sentences that tell them to name it.
 VERB = "crate taxonomy upgrade"
@@ -82,6 +92,8 @@ class Plan:
     keywords: tuple[str, ...] = ()
     #: The vocabulary tables appended, by source, in the shipped order (U244).
     vocabularies: tuple[str, ...] = ()
+    #: The tables of :data:`TABLES` appended, each named ``PARENT.CHILD`` (U1125).
+    tables: tuple[str, ...] = ()
 
     @property
     def writes(self) -> bool:
@@ -103,6 +115,11 @@ class Plan:
         return (*self.vocabularies, *(h.id for h in self.held if h.kind == VOCABULARY))
 
     @property
+    def missing_tables(self) -> tuple[str, ...]:
+        """Every shipped table of :data:`TABLES` the copy lacks, added or held."""
+        return (*self.tables, *(h.id for h in self.held if h.kind == TABLE))
+
+    @property
     def behind(self) -> bool:
         """True when the copy states an older schema or lacks any shipped entry."""
         return (
@@ -110,6 +127,7 @@ class Plan:
             or bool(self.missing_classes)
             or bool(self.missing_buckets)
             or bool(self.missing_vocabularies)
+            or bool(self.missing_tables)
         )
 
 
@@ -168,29 +186,34 @@ def cut(shipped_text: str, kind: str, entry_id: str) -> str:
 
 def cut_table(shipped_text: str, source: str) -> str:
     """The shipped ``[vocabulary.SOURCE]`` table's text and comments, checked as :func:`cut` is."""
-    shipped = (tomllib.loads(shipped_text).get(VOCABULARY) or {}).get(source)
+    return cut_child(shipped_text, VOCABULARY, source)
+
+
+def cut_child(shipped_text: str, parent: str, child: str) -> str:
+    """The shipped ``[PARENT.CHILD]`` table's text and comments, checked as :func:`cut` is."""
+    shipped = (tomllib.loads(shipped_text).get(parent) or {}).get(child)
     if not isinstance(shipped, dict):
-        raise ValueError(f"the shipped template declares no [{VOCABULARY}.{source}] table")
+        raise ValueError(f"the shipped template declares no [{parent}.{child}] table")
     lines = shipped_text.splitlines(keepends=True)
     blocks = _blocks(shipped_text)
     for position, (name, start, _header) in enumerate(blocks):
-        if name != f"{VOCABULARY}.{source}":
+        if name != f"{parent}.{child}":
             continue
         end = blocks[position + 1][1] if position + 1 < len(blocks) else len(lines)
         text = "".join(lines[start:end])
-        if (tomllib.loads(text).get(VOCABULARY) or {}).get(source) != shipped:
+        if (tomllib.loads(text).get(parent) or {}).get(child) != shipped:
             raise ValueError(
-                f"the shipped [{VOCABULARY}.{source}] table could not be cut from its "
+                f"the shipped [{parent}.{child}] table could not be cut from its "
                 f"text whole; what was cut parses to something else"
             )
         return text.rstrip("\n") + "\n"
-    raise ValueError(f"the shipped [{VOCABULARY}.{source}] table has no header of its own to cut at")
+    raise ValueError(f"the shipped [{parent}.{child}] table has no header of its own to cut at")
 
 
-def _table_appended(
-    text: str, source: str, table: Mapping[str, Any], block: str, marker: str
+def _child_appended(
+    text: str, parent: str, child: str, table: Mapping[str, Any], block: str, marker: str
 ) -> str | None:
-    """``text`` with the table appended, or None unless the vocabulary gained only this table."""
+    """``text`` with the table appended, or None unless ``parent`` gained only this table."""
     head = text if text.endswith("\n") or not text else text + "\n"
     gap = "" if not head or head.endswith("\n\n") else "\n"
     joined = head + gap + marker + "\n" + block
@@ -199,14 +222,54 @@ def _table_appended(
         new = tomllib.loads(joined)
     except tomllib.TOMLDecodeError:
         return None
-    if {k: v for k, v in old.items() if k != VOCABULARY} != {
-        k: v for k, v in new.items() if k != VOCABULARY
+    if {k: v for k, v in old.items() if k != parent} != {
+        k: v for k, v in new.items() if k != parent
     }:
         return None
-    before = old.get(VOCABULARY) or {}
-    if not isinstance(before, dict) or new.get(VOCABULARY) != {**before, source: table}:
+    before = old.get(parent) or {}
+    if not isinstance(before, dict) or new.get(parent) != {**before, child: table}:
         return None
     return joined
+
+
+def _child_added(
+    text: str,
+    shipped_text: str,
+    kind: str,
+    parent: str,
+    child: str,
+    table: Mapping[str, Any],
+    marker: str,
+    held: list[Held],
+) -> str | None:
+    """``text`` with the shipped ``[PARENT.CHILD]`` table appended and loading, or None.
+
+    None holds the entry, with why and the hand edit: when the copy's text
+    cannot take the table without anything else moving (a parent written
+    inline cannot be added to), and when the loader refuses the result.
+    """
+    entry_id = child if kind == VOCABULARY else f"{parent}.{child}"
+    placed = _child_appended(
+        text, parent, child, table, cut_child(shipped_text, parent, child), marker
+    )
+    if placed is None:
+        held.append(
+            Held(
+                kind=kind,
+                id=entry_id,
+                reasons=(
+                    f"the copy's text could not take [{parent}.{child}] without "
+                    f"moving something it holds; add it by hand from the shipped "
+                    f"template",
+                ),
+            )
+        )
+        return None
+    loaded = _loads(placed)
+    if isinstance(loaded, list):
+        held.append(Held(kind=kind, id=entry_id, reasons=tuple(loaded)))
+        return None
+    return placed
 
 
 def _words(bucket: taxonomy.Bucket) -> dict[str, list[tuple[str, str]]]:
@@ -444,7 +507,7 @@ def plan(active_text: str, shipped_text: str, *, template: str) -> Plan:
             added[kind].append(entry_id)
             current = loaded
     tables = _vocabularies(text, shipped_text, shipped_data, marker, held)
-    text = tables[0]
+    text, children = _child_tables(tables[0], shipped_text, shipped_data, marker, held)
     return Plan(
         template=template,
         from_version=active.schema_version,
@@ -457,6 +520,7 @@ def plan(active_text: str, shipped_text: str, *, template: str) -> Plan:
         after=text,
         keywords=_keyword_rules(tuple(added[BUCKET]), active, shipped),
         vocabularies=tables[1],
+        tables=children,
     )
 
 
@@ -490,27 +554,55 @@ def _vocabularies(
                 )
             )
             continue
-        block = cut_table(shipped_text, source)
-        placed = _table_appended(text, source, table, block, marker)
-        if placed is None:
+        placed = _child_added(
+            text, shipped_text, VOCABULARY, VOCABULARY, source, table, marker, held
+        )
+        if placed is not None:
+            text = placed
+            added.append(source)
+    return text, tuple(added)
+
+
+def _child_tables(
+    text: str,
+    shipped_text: str,
+    shipped_data: Mapping[str, Any],
+    marker: str,
+    held: list[Held],
+) -> tuple[str, tuple[str, ...]]:
+    """``text`` with each shipped table of :data:`TABLES` it lacks appended, and their names.
+
+    After the version is raised, since the loader refuses the Peak band under
+    an older one, and after every other entry, so a bucket added above is one
+    the loader reads the band against. A table the copy already declares,
+    with any values, is never touched. A copy that declares no parent table to
+    add it beside is held.
+    """
+    added: list[str] = []
+    for parent, child in TABLES:
+        table = (shipped_data.get(parent) or {}).get(child)
+        if not isinstance(table, dict):
+            continue
+        present = tomllib.loads(text).get(parent)
+        if isinstance(present, dict) and child in present:
+            continue
+        name = f"{parent}.{child}"
+        if not isinstance(present, dict):
             held.append(
                 Held(
-                    kind=VOCABULARY,
-                    id=source,
+                    kind=TABLE,
+                    id=name,
                     reasons=(
-                        f"the copy's text could not take [{VOCABULARY}.{source}] without "
-                        f"moving something it holds; add it by hand from the shipped "
-                        f"template",
+                        f"the copy declares no [{parent}] table, so [{name}] has nothing "
+                        f"to sit beside; add both by hand from the shipped template",
                     ),
                 )
             )
             continue
-        loaded = _loads(placed)
-        if isinstance(loaded, list):
-            held.append(Held(kind=VOCABULARY, id=source, reasons=tuple(loaded)))
-            continue
-        text = placed
-        added.append(source)
+        placed = _child_added(text, shipped_text, TABLE, parent, child, table, marker, held)
+        if placed is not None:
+            text = placed
+            added.append(name)
     return text, tuple(added)
 
 
@@ -562,6 +654,8 @@ def gap(found: Plan) -> str:
         parts.append(
             f"it lacks the vocabulary table(s) {_named(_tables(found.missing_vocabularies))}"
         )
+    if found.missing_tables:
+        parts.append(f"it lacks {_named(table_words(found.missing_tables))}")
     return "; ".join(parts)
 
 
@@ -569,10 +663,17 @@ def _tables(sources: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(f"[{VOCABULARY}.{source}]" for source in sources)
 
 
+def table_words(names: tuple[str, ...]) -> tuple[str, ...]:
+    """Each table of :data:`TABLES` as a person reads it, by its ``PARENT.CHILD`` name."""
+    return tuple(_TABLE_WORDS.get(name, f"[{name}]") for name in names)
+
+
 def remedy(found: Plan) -> str:
     """What the upgrade would do about the gap, and the hand edit for what it holds."""
     parts = []
-    taken = [*found.classes, *found.buckets, *_tables(found.vocabularies)]
+    taken = [
+        *found.classes, *found.buckets, *_tables(found.vocabularies), *table_words(found.tables)
+    ]
     if found.writes:
         what = []
         if found.to_version != found.from_version:
@@ -581,12 +682,19 @@ def remedy(found: Plan) -> str:
             what.append(f"adds {_named(tuple(taken))}")
         parts.append(f"{VERB} {' and '.join(what)}, never changing an entry the copy holds")
     for one in found.held:
-        named = _tables((one.id,))[0] if one.kind == VOCABULARY else one.id
+        named = held_words(one)
         parts.append(f"{named} is held: {'; '.join(one.reasons)}")
     if found.held:
         parts.append(f"then run {VERB} again")
     parts.extend(found.keywords)
     return "; ".join(parts)
+
+
+def held_words(one: Held) -> str:
+    """A held entry as a sentence names it: a table by its header, any other by its id."""
+    if one.kind == VOCABULARY:
+        return _tables((one.id,))[0]
+    return table_words((one.id,))[0] if one.kind == TABLE else one.id
 
 
 class NoCopy(CratekitError):
@@ -675,6 +783,8 @@ __all__ = [
     "BUCKET",
     "MARKER",
     "SUB_CLASS",
+    "TABLE",
+    "TABLES",
     "VERB",
     "VOCABULARY",
     "Held",
@@ -683,12 +793,15 @@ __all__ = [
     "ShippedUnreadable",
     "blocks",
     "cut",
+    "cut_child",
     "cut_table",
     "gap",
+    "held_words",
     "loads",
     "placed",
     "plan",
     "planned",
     "read",
     "remedy",
+    "table_words",
 ]

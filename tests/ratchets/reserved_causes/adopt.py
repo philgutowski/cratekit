@@ -23,12 +23,15 @@ KEBAB_LITERALS = {
     'adopt/genre_moves.py': ['utf-8'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'adopt/artifacts.py': ['adopt-artifacts', 'adopt-staging'],
+    # 2026-12-17, U1125: an unmarked track left in a Peak place, and a move the peak mark decided.
     'adopt/move.py': [
         'former-place-not-named-by-genre',
         'genre-names-no-style',
         'held-under-another-name',
+        'in-peak-without-the-mark',
         'no-reading',
         'one-sub-held-by-two-rows',
+        'peak-mark',
         'reading-names-neither-held',
         'withheld-by-verdict',
     ],

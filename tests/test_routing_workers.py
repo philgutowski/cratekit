@@ -945,7 +945,7 @@ def test_a_driven_resume_over_no_favorites_class_names_the_skipped_step(
     (warned,) = _favorites_warnings(done)
     assert set(warned) == {"code", "message"}
     assert "genre Favorites step was skipped" in warned["message"]
-    assert "schema_version 5" in warned["message"]
+    assert "schema_version 6" in warned["message"]
     assert "crate taxonomy upgrade" in warned["message"]
     again = exited(_drive([*argv, "--job", job_id]))
     assert _favorites_warnings(again) == [], "a job finished on entry skipped nothing in this run"

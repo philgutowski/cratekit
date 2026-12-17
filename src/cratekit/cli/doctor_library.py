@@ -460,7 +460,8 @@ def _check_taxonomy_schema(inputs: _Inputs) -> Finding:
             detail=(
                 f"the active copy states schema_version {found.from_version} and the "
                 f"shipped {found.template!r} template states {found.shipped_version}, and "
-                f"the copy declares every class, bucket and vocabulary table it ships"
+                f"the copy declares every class, bucket, vocabulary table and Peak band "
+                f"it ships"
             ),
         )
     return Finding(

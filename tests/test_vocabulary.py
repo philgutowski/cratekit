@@ -537,5 +537,7 @@ def test_a_template_at_schema_version_1_may_declare_a_vocabulary(default_raw):
         # And the genre sub, which needs version 5 (U155).
         for bucket in data["bucket"]:
             bucket.pop("genre_sub", None)
+        # And the Peak band, which needs version 6 (U1125).
+        del data["energy"]["peak"]
 
     assert built(default_raw, mutate).vocabulary(CATALOGUE)["pop"].tag == "NonElectronic / Pop"

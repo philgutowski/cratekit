@@ -17,11 +17,16 @@ import pytest
 from cratekit.core import routing
 from cratekit.core.taxonomy import (
     DEFAULT_TEMPLATE_NAME,
+    PEAK_BAND_SCHEMA_VERSION,
+    PeakBand,
+    Sub,
     SubPolicy,
     TaxonomyError,
+    band_places,
     build_taxonomy,
     default_taxonomy,
     load_taxonomy,
+    peak_place,
     shipped_template_text,
 )
 from tests._taxonomy_parses import counted, renamed_in_place, unique
@@ -66,8 +71,9 @@ def problems_from(raw: dict, mutate) -> tuple[str, ...]:
 
 def test_the_shipped_default_loads(default):
     # 2 for a former place (R-797), 3 a split place (U118), 4 a playlist sub
-    # class (U119), 5 a genre sub (U155): a template states the version it needs.
-    assert default.schema_version == 5
+    # class (U119), 5 a genre sub (U155), 6 the Peak band (U1125): a template
+    # states the version it needs.
+    assert default.schema_version == 6
     assert default.buckets
     assert default.fallback.bucket in default.bucket_ids()
 
@@ -622,6 +628,8 @@ def test_a_version_1_template_with_no_former_place_still_loads(default_raw, seco
             # And the genre sub, which needs version 5 (U155).
             bucket.pop("genre_sub", None)
         data["sub_class"] = [c for c in data["sub_class"] if c.get("signal") != "playlist"]
+        # And the Peak band, which needs version 6 (U1125).
+        del data["energy"]["peak"]
 
     assert build_taxonomy(mutated(default_raw, mutate)).schema_version == 1
     assert second.schema_version == 1
@@ -675,6 +683,7 @@ def test_a_version_2_template_with_no_split_place_still_loads(default_raw):
         data["sub_class"] = [c for c in data["sub_class"] if c.get("signal") != "playlist"]
         for bucket in data["bucket"]:
             bucket.pop("genre_sub", None)
+        del data["energy"]["peak"]
 
     assert build_taxonomy(mutated(default_raw, mutate)).schema_version == 2
 
@@ -805,3 +814,238 @@ def test_the_memo_holds_eight_texts_and_parses_the_first_again_after_a_ninth(mon
 
     assert parses.of(texts[-1]) == 1, "the text asked last was not kept"
     assert parses.of(texts[0]) == 2, "the memo kept more texts than its bound"
+
+
+# U1125: the Peak band, a hand band that is a table of its own and never a cut on the scale.
+
+
+def _peak(data: dict) -> dict:
+    return data["energy"]["peak"]
+
+
+def _raw_bucket(data: dict, bucket_id: str) -> dict:
+    return next(bucket for bucket in data["bucket"] if bucket["id"] == bucket_id)
+
+
+def test_the_shipped_peak_band_is_a_table_of_its_own_and_no_row_of_the_bands(default, default_raw):
+    assert PEAK_BAND_SCHEMA_VERSION == 6
+    assert default.energy.peak == PeakBand("peak", "Peak", "Peak Energy")
+    assert "max" not in _peak(default_raw)
+    assert "peak" not in {band.id for band in default.energy.bands}
+    assert default.energy.bands[-1].max == default.energy.scale_max, "the scale ends below it"
+
+
+def test_a_template_with_no_peak_band_loads_and_holds_none(default_raw, second):
+    def mutate(data):
+        del data["energy"]["peak"]
+
+    loaded = build_taxonomy(mutated(default_raw, mutate))
+    assert loaded.energy.peak is None
+    for bucket in loaded.buckets:
+        assert peak_place(bucket, loaded.energy) is None
+        assert "peak" not in band_places(bucket, loaded.energy)
+        assert "peak" not in routing.competing_subs(loaded, bucket.id)[1]
+        for level in (None, 1, loaded.energy.scale_max):
+            assert routing.energy_sub(loaded, bucket.id, level, peak=True) == routing.energy_sub(
+                loaded, bucket.id, level
+            )
+    # A level band may bear the name where no hand band is declared: it is a cut like any other.
+    assert second.energy.peak is None
+    assert [band.id for band in second.energy.bands if band.id == "peak"] == ["peak"]
+
+
+def _former_named_peak(data):
+    _raw_bucket(data, "techno").setdefault("formerly", []).append(
+        {"id": "deep_house_was", "bucket": "deep_house", "sub": "was", "display": "Peak"}
+    )
+
+
+@pytest.mark.parametrize(
+    ("mutate", "said"),
+    [
+        (
+            lambda data: data.update(schema_version=5),
+            "[energy.peak]: declared under schema_version 5; write schema_version = 6, since "
+            "a build that reads version 5 ignores the table",
+        ),
+        (
+            lambda data: _peak(data).update(max=12),
+            "[energy.peak] declares a max, and the Peak band is not a cut on the scale",
+        ),
+        (
+            lambda data: _peak(data).update(id="high"),
+            "[energy.peak] id 'high' is already a band or the no reading sub",
+        ),
+        (
+            lambda data: _peak(data).update(id="unsorted"),
+            "[energy.peak] id 'unsorted' is already a band or the no reading sub",
+        ),
+        (lambda data: _peak(data).update(id="Peak Time"), "[energy.peak] id 'Peak Time' must match"),
+        (lambda data: _peak(data).update(display=""), "[energy.peak] needs a display name"),
+        (
+            lambda data: data["energy"].update(peak="Peak"),
+            "[energy.peak] must be a table with an id and a display",
+        ),
+        (
+            lambda data: _peak(data).update(id="candy"),
+            "[energy.peak]: id 'candy' is already a place of [[bucket]] deep_house",
+        ),
+        (
+            lambda data: _peak(data).update(id="rominimal"),
+            "[energy.peak]: id 'rominimal' is already a place of [[bucket]] minimal_deep_tech",
+        ),
+        (
+            lambda data: _peak(data).update(id="non_electronic_soul_rnb"),
+            "[energy.peak]: id 'non_electronic_soul_rnb' is already a place of [[bucket]] rnb",
+        ),
+        (
+            lambda data: _peak(data).update(id="rnb_low"),
+            "[energy.peak]: id 'rnb_low' is already a place of [[bucket]] soul",
+        ),
+        (
+            lambda data: _peak(data).update(display="Candy"),
+            "[energy.peak]: its name 'Candy' in [[bucket]] deep_house is already the name of "
+            "a band, a sub or a sub class in that folder",
+        ),
+        (
+            lambda data: _peak(data).update(display="High"),
+            "[energy.peak]: its name 'High' in [[bucket]] deep_house is already the name",
+        ),
+        (
+            lambda data: _peak(data).update(display_labelled="High Energy"),
+            "[energy.peak]: its name 'High Energy' in [[bucket]] minimal_deep_tech is already "
+            "the name",
+        ),
+        (
+            _former_named_peak,
+            "[energy.peak]: its name 'Peak' in [[bucket]] deep_house is already the name",
+        ),
+    ],
+    ids=[
+        "an-older-version", "a-max", "a-band-id", "the-no-reading-id", "an-id-that-is-a-name",
+        "no-display", "not-a-table", "a-sub-class-id", "a-genre-sub-id", "a-former-place-id",
+        "a-split-place-id", "a-sub-class-name", "a-band-name", "a-labelled-band-name",
+        "a-former-place-name",
+    ],
+)
+def test_a_peak_band_that_is_not_a_place_of_its_own_is_refused_by_its_words(
+    default_raw, mutate, said
+):
+    problems = problems_from(default_raw, mutate)
+    assert any(said in problem for problem in problems), problems
+
+
+def test_a_labelled_name_taken_only_where_bands_are_labelled_names_only_that_folder(default_raw):
+    problems = problems_from(
+        default_raw, lambda data: _peak(data).update(display_labelled="High Energy")
+    )
+    assert [problem for problem in problems if "deep_house" in problem] == []
+
+
+def test_the_peak_bands_name_is_the_buckets_label_then_the_labelled_name_then_its_own(
+    default, default_raw
+):
+    energy = default.energy
+    assert peak_place(default.bucket("deep_house"), energy) == Sub("peak", "Peak")
+    assert peak_place(default.bucket("minimal_deep_tech"), energy) == Sub("peak", "Peak Energy")
+
+    def named(data):
+        labels = _raw_bucket(data, "minimal_deep_tech")["energy"]["band_display"]
+        labels["peak"] = "Top Of The Night"
+        _raw_bucket(data, "deep_house")["energy"] = {"band_display": {"peak": "Summit"}}
+
+    loaded = build_taxonomy(mutated(default_raw, named))
+    assert peak_place(loaded.bucket("minimal_deep_tech"), loaded.energy).display == "Top Of The Night"
+    # A label for the Peak band alone leaves the level bands their own names.
+    assert band_places(loaded.bucket("deep_house"), loaded.energy) == {
+        "low": "Low", "med": "Med", "high": "High", "unsorted": "Unsorted", "peak": "Summit",
+    }
+
+    plain = build_taxonomy(mutated(default_raw, lambda data: _peak(data).pop("display_labelled")))
+    assert plain.energy.peak == PeakBand("peak", "Peak")
+    assert peak_place(plain.bucket("minimal_deep_tech"), plain.energy) == Sub("peak", "Peak")
+
+
+def test_a_band_label_still_names_a_declared_band_or_the_peak_band_and_nothing_else(default_raw):
+    def unknown(data):
+        _raw_bucket(data, "minimal_deep_tech")["energy"]["band_display"]["summit"] = "Summit"
+
+    assert any(
+        "band_display names 'summit', which is not a declared band" in problem
+        for problem in problems_from(default_raw, unknown)
+    )
+
+    def no_peak_band(data):
+        del data["energy"]["peak"]
+        _raw_bucket(data, "minimal_deep_tech")["energy"]["band_display"]["peak"] = "Peak Energy"
+
+    assert any(
+        "band_display names 'peak', which is not a declared band" in problem
+        for problem in problems_from(default_raw, no_peak_band)
+    )
+
+
+def test_band_places_are_the_level_bands_the_no_reading_sub_and_the_peak_band(default):
+    energy = default.energy
+    assert band_places(default.bucket("deep_house"), energy) == {
+        "low": "Low", "med": "Med", "high": "High", "unsorted": "Unsorted", "peak": "Peak",
+    }
+    assert routing.band_places(default, "minimal_deep_tech") == {
+        "low": "Low Energy", "med": "Med Energy", "high": "High Energy",
+        "unsorted": "Unsorted", "peak": "Peak Energy",
+    }
+    for bucket_id in ("non_electronic", "chill_ambient"):
+        assert band_places(default.bucket(bucket_id), energy) == {}
+        assert routing.band_places(default, bucket_id) == {}
+        assert peak_place(default.bucket(bucket_id), energy) is None
+        assert routing.peak_sub(default, bucket_id) is None
+    assert routing.peak_sub(default, "minimal_deep_tech") == Sub("peak", "Peak Energy")
+
+
+def _sources(bucket) -> list[str]:
+    return ["", *(sorted(bucket.sub_by_source.map) if bucket.sub_by_source is not None else ())]
+
+
+def test_no_energy_level_ever_files_a_track_into_the_peak_band(default):
+    """The band is entered by the mark alone: every level, none and out of range, of every bucket."""
+    levels = [None, *range(-1, default.energy.scale_max + 3), 99]
+    asked = 0
+    for bucket in default.buckets:
+        for source in _sources(bucket):
+            for level in levels:
+                sub = routing.energy_sub(default, bucket.id, level, source_genre=source)
+                assert sub is None or sub.id != default.energy.peak.id, (bucket.id, source, level)
+                asked += 1
+    assert asked >= len(default.buckets) * len(levels)
+
+
+def test_the_mark_files_peak_in_a_bucket_that_splits_by_energy_and_changes_nothing_elsewhere(default):
+    levels = [None, *range(1, default.energy.scale_max + 1)]
+    split = []
+    for bucket in default.buckets:
+        splits = bool(band_places(bucket, default.energy))
+        for source in _sources(bucket):
+            for level in levels:
+                marked = routing.energy_sub(
+                    default, bucket.id, level, source_genre=source, peak=True
+                )
+                if splits:
+                    # A person's band outranks the model: whatever the level, or with none.
+                    assert marked == peak_place(bucket, default.energy), (bucket.id, level)
+                else:
+                    assert marked == routing.energy_sub(
+                        default, bucket.id, level, source_genre=source
+                    ), (bucket.id, source, level)
+        if splits:
+            split.append(bucket.id)
+    assert "deep_house" in split and "minimal_deep_tech" in split
+    assert not {"non_electronic", "chill_ambient"} & set(split)
+
+
+def test_the_peak_band_competes_only_in_a_bucket_whose_places_are_bands(default):
+    kinds = set()
+    for bucket in default.buckets:
+        kind, subs = routing.competing_subs(default, bucket.id)
+        assert (default.energy.peak.id in subs) is (kind is routing.Competing.BAND), bucket.id
+        kinds.add(kind)
+    assert kinds == {routing.Competing.BAND, routing.Competing.STYLE}
