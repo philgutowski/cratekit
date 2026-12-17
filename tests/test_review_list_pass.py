@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import time
 
 import pytest
@@ -179,16 +180,22 @@ def test_resolve_and_clear_report_the_pass_rather_than_null(store):
 # --since
 
 
-def test_since_with_no_offset_is_utc_whatever_the_machines_zone(store, monkeypatch):
+def test_since_with_no_offset_is_utc_whatever_the_machines_zone(store):
     held = _offer(store, "a")
     _created(store, held.item_id, "2026-12-16T12:00:00+00:00")
-    monkeypatch.setenv("TZ", "America/New_York")
+    # The zone is set and put back here, around the clock's own reset, rather
+    # than through a fixture that would leave the process clock in this zone.
+    before = os.environ.get("TZ")
+    os.environ["TZ"] = "America/New_York"
     time.tzset()
     try:
         assert review.since_instant("2026-12-16T11:00:00") == "2026-12-16T11:00:00+00:00"
         assert _ids("--since", "2026-12-16T12:30:00") == []
     finally:
-        monkeypatch.undo()
+        if before is None:
+            os.environ.pop("TZ", None)
+        else:
+            os.environ["TZ"] = before
         time.tzset()
 
 
