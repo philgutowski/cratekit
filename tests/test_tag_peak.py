@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.core import rb_writer, restore_tags, session, tags
+from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import rehearsal_verbs
 from cratekit.organize import mirror_edits
@@ -629,3 +630,71 @@ def test_a_write_with_no_file_half_admits_peak_moves_alone(filed):
             cfg, None, mirror_edits.Planned(changes=(other,)), tree_id=DECLARED.tree.id,
             registry=None, files=False,
         )
+
+
+def test_a_file_whose_mark_moved_since_the_plan_is_not_written_and_does_not_take(filed):
+    """The mutation table's zero M16: the plan taken again on the write handle covers a mark
+    that moved before it, so the writer's own check is driven here, on the file alone."""
+    cfg, _ids = filed
+    path = _file(cfg, "1")
+    marking = mirror_edits.Change("1", "t", mirror_edits.PEAK, "t", str(path), peak=True, hand=TODAY)
+    assert tags.write_tags(path, {"peakhand": "2026-11-11"})
+    assert mirror_edits._write_tags(marking) is False, "the plan read no mark and the file has one"
+    assert tags.read_tag(path, "peakhand") == "2026-11-11", "and it is not written over"
+    clearing = mirror_edits.Change(
+        "1", "t", mirror_edits.PEAK, "t", str(path), peak=False, peak_was="2026-12-01",
+    )
+    assert mirror_edits._write_tags(clearing) is False, "the plan read another day's mark"
+    assert tags.read_tag(path, "peakhand") == "2026-11-11"
+
+
+def test_the_read_back_refuses_a_track_missing_from_the_playlist_the_write_made(filed):
+    """The mutation table's zero M21: nothing a test can stage loses a membership between the
+    commit and the read back, so the read back is driven on a change whose made playlist the
+    track is not in."""
+    cfg, ids = filed
+    handle = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        folder = str(handle.get_playlist(ID=ids["High"]).ParentID)
+        change = mirror_edits.Change(
+            "1", "t", mirror_edits.PEAK, "t", peak=True, make=((folder, DEEP.display, PEAK),),
+        )
+        with pytest.raises(CratekitError) as refused:
+            mirror_edits.assert_read_back(handle, [change], made={(folder, PEAK): ids["Med"]})
+        assert refused.value.cause.reason == "session-committed-unverified"
+        assert refused.value.cause.detail["absent"] == [f"{DEEP.display} / {PEAK} (not made)"]
+        # In the playlist the write made, the same change is vouched for.
+        mirror_edits.assert_read_back(handle, [change], made={(folder, PEAK): ids["High"]})
+    finally:
+        rb_writer.close_db(handle)
+
+
+def test_a_library_that_moves_after_the_gate_read_it_is_refused_on_the_write_handle(filed, monkeypatch):
+    """The mutation table's zero M25: the gate's own digest covers a library that moved before
+    the answering run plans, so the move is made after that plan and before the write handle
+    takes it again."""
+    cfg, ids = filed
+    code, _out = drive(["tag", "peak", "1", "--rehearse"])
+    assert code == int(ExitCode.OK)
+    refused = _gated("1")
+    real = peak_cli.read_plan
+
+    def read_then_moved(*args, **kwargs):
+        planned = real(*args, **kwargs)
+        with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+            conn.execute(
+                f"UPDATE {rb_writer.MEMBERSHIP_TABLE} SET PlaylistID = ? WHERE ContentID = '1'",
+                (ids["Med"],),
+            )
+            conn.commit()
+        return planned
+
+    monkeypatch.setattr(peak_cli, "read_plan", read_then_moved)
+    files = {row: _file(cfg, row).read_bytes() for row in ("1", "2", "3")}
+
+    code, out = _answer(refused, "1")
+
+    assert code != int(ExitCode.OK) and out["cause"]["reason"] == "decision-stale", out
+    assert "the handle opened to write" in out["cause"]["message"]
+    assert {row: _file(cfg, row).read_bytes() for row in ("1", "2", "3")} == files
+    assert _playlist(cfg, DEEP.display, PEAK) is None and _members(cfg, ids["Med"]) == {"1", "3"}
