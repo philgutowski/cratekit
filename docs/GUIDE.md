@@ -2314,7 +2314,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist are never a twin's home: the twin goes to `Custom Playlists <year>`
   and the screen says why. A landing reads Tidal's folders once; when it
   cannot (no session, offline), every twin goes to its year folder and the
-  landing says so, as does `sync twins --job`. `sync twins` (not with
+  landing says so; `sync twins --job` makes the twin in its home too, or in
+  its year folder when Tidal cannot be read. `sync twins` (not with
   `--job`) moves each twin already in `Custom Playlists <year>` whose Tidal
   folder now has a home: its gate shows `moves`, and the move keeps the
   twin's row, its pair, its tracks and their order. A home that holds the
