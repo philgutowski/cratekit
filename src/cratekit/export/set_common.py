@@ -52,7 +52,7 @@ def _plain(ch: str, after_letter: bool) -> str:
     kind = unicodedata.category(ch)
     if kind[0] == "L" and unicodedata.name(ch, "").startswith(_PICTURE_SCRIPTS):
         return " "
-    if kind[0] in "LNP" or kind in ("Zs", "Sm", "Sc"):
+    if kind[0] in "LNP" or kind in ("Sm", "Sc"):
         return ch
     if kind[0] == "M":
         return ch if after_letter else ""
