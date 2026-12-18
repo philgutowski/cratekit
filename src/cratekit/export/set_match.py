@@ -110,6 +110,16 @@ def _searched(found: catalogue.Catalogue, one: match.Wanted) -> candidates.Answe
         ) from exc
 
 
+def search_answer(found: catalogue.Catalogue, one: match.Wanted) -> candidates.Answer:
+    """One row's search answer, every candidate kept, for a caller that offers its own pick.
+
+    ``setbuild --from-sets`` reads it to pick loosely for a person to see at its
+    gate (U1147); :func:`match_rows` itself never lists anything but the one
+    exact candidate.
+    """
+    return _searched(found, one)
+
+
 def _not_chosen(answer: candidates.Answer) -> str:
     """Why a search answer named no track, in words for a person (R-879)."""
     if not answer.hits:
