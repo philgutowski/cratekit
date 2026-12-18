@@ -64,12 +64,18 @@ class Verb:
     #: The command a person runs to rehearse a plan, named by a refusal.
     rehearse: str
     sources: tuple[str, ...] = WRITE_SOURCES
+    #: U1142. A small add is never rehearsed: an adds only plan at or under
+    #: ``gates.rehearsal_threshold`` skips its rehearsal although the verb is
+    #: unproven or its write code changed. Set by ``playlist add`` alone,
+    #: decided by Phillip on 2026-12-17; every other verb keeps the rule whole.
+    small_adds_unrehearsed: bool = False
 
 
 def requirement(verb: Verb, classified: rehearsal_rule.Classified, cfg: config.Config):
     """Whether ``verb``'s plan, classified, must be rehearsed before its apply."""
     return rehearsal_rule.rehearsal_required(
-        classified, verb.name, cfg=cfg, sources=verb.sources
+        classified, verb.name, cfg=cfg, sources=verb.sources,
+        small_adds=verb.small_adds_unrehearsed,
     )
 
 

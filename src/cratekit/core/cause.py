@@ -1214,6 +1214,17 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # ``favorites add`` named a row no live track is, or rows or a date it cannot read.
         "favorites-row-unknown": ExitCode.PRECONDITION,
         "favorites-add-invalid": ExitCode.PRECONDITION,
+        # ── U1142's refusals ──
+        # ``playlist add`` given rows or names it cannot read, or a row named twice.
+        "playlist-add-invalid": ExitCode.PRECONDITION,
+        # No live playlist at the row id or path given.
+        "playlist-add-unknown": ExitCode.PRECONDITION,
+        # The row id or path reaches more than one playlist.
+        "playlist-add-ambiguous": ExitCode.PRECONDITION,
+        # Not a live ordinary playlist a person made, or a new name taken in its folder.
+        "playlist-add-refused": ExitCode.PRECONDITION,
+        # A row the library does not hold, or holds as removed.
+        "playlist-add-row-unknown": ExitCode.PRECONDITION,
         # ── U123's refusals ──
         # ``label heard`` was given a year or date that is not one.
         "label-heard-invalid": ExitCode.PRECONDITION,

@@ -3,6 +3,19 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-17, U1142: playlist add's engine and its refusals.
+    'write/playlist_add.py': [
+        'decision-stale',
+        'playlist-add',
+        'playlist-add-ambiguous',
+        'playlist-add-invalid',
+        'playlist-add-refused',
+        'playlist-add-row-unknown',
+        'playlist-add-unknown',
+        'session-committed-unverified',
+        'utf-8-sig',
+        'whitelist-violation',
+    ],
     'write/collection_export.py': [
         'application-installed',
         'application-pinned',
@@ -163,6 +176,11 @@ KEBAB_LITERALS = {
 }
 
 NAMED_WITHOUT_OWN = {
+    # 2026-12-17, U1142: playlist add's five refusals.
+    'write/playlist_add.py': [
+        'playlist-add-ambiguous', 'playlist-add-invalid', 'playlist-add-refused',
+        'playlist-add-row-unknown', 'playlist-add-unknown',
+    ],
     'write/genre_favorites.py': ['favorites-class-undeclared', 'favorites-source-missing'],
     'write/metadata_cli.py': ['library-paths-majority-unresolved'],
     # 2026-11-01, U169: the --root refusal is named.
@@ -179,6 +197,11 @@ NAMED_WITHOUT_OWN = {
 }
 
 NAMED_WITH_OWN = {
+    # 2026-12-17, U1142: playlist add's five refusals.
+    'write/playlist_add.py': [
+        'playlist-add-ambiguous', 'playlist-add-invalid', 'playlist-add-refused',
+        'playlist-add-row-unknown', 'playlist-add-unknown',
+    ],
     'write/genre_favorites.py': ['favorites-class-undeclared', 'favorites-source-missing'],
     'write/metadata_cli.py': ['library-paths-majority-unresolved'],
     # 2026-11-01, U169: the --root refusal is named.
@@ -200,6 +223,12 @@ NAMED_WITH_INTEGER = frozenset({
 })
 
 LITERAL_HOLDERS = {
+    # 2026-12-17, U1142: playlist add's five refusals, its stale plan, its read back and its confinement.
+    'write/playlist_add.py': [
+        'decision-stale', 'playlist-add-ambiguous', 'playlist-add-invalid',
+        'playlist-add-refused', 'playlist-add-row-unknown', 'playlist-add-unknown',
+        'session-committed-unverified', 'whitelist-violation',
+    ],
     'write/collection_export.py': ['library-export-unusable'],
     # 2026-11-22, U302: the export path and the convergence check left their modules.
     'write/convergence_check.py': [

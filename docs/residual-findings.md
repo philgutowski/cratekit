@@ -2603,3 +2603,69 @@ next backup mirrors it until a person finds it.
 
 **Closes when:** the three read `area_removed` after the removal, as
 `rehearsal_scoped` does, and say where an area was left. Ledger only.
+
+---
+
+## R-2756. A new playlist crate playlist add makes is numbered after its folder's count, not after its last sibling
+
+**Found:** at the review of #1571, U1142, 2026-12-18.
+
+**The mechanism.** `crate playlist add --new NAME --beside PLAYLIST` makes the
+playlist through the binding's `create_playlist` with no sequence given, so no
+sibling is renumbered. The binding numbers it the count of the folder's rows
+plus one, removed rows included. When the siblings' own numbers have a gap
+(one at 5 in a folder of two), the new playlist sorts between them rather than
+last. The gate and the guide say only "in the folder of", since the U1142
+review round one, so nothing it says is false.
+
+**Measured cost.** Driven at review round one with a sibling's `Seq` set to 5
+on a disposable database: the new playlist took 3, between the two. Whether
+rekordbox itself leaves such gaps was not measured; every creator in the
+codebase shares the binding's numbering.
+
+**Closes when:** a creation with no renumbering can be put past the highest
+sibling number (a sequence given that shifts nothing), proven on a disposable
+copy and at an attended sitting that rekordbox shows it last. Ledger only: the
+playlist is made whole and in order, only its place among siblings differs.
+
+---
+
+## R-2757. An answers store this build cannot read refuses every crate playlist add, swipe playlist or not
+
+**Found:** at the review of #1571, U1142, 2026-12-18.
+
+**The mechanism.** `crate playlist add` reads the swipe app's answers store on
+every run (`intake/playlist_add_cli.elsewhere`), to refuse Liked and Disliked
+by the ids it records. A store that exists and cannot be read, such as one a
+later build wrote at another schema, refuses `swipe-store-unusable` before any
+plan, so a hand made playlist nobody's verb keeps cannot be added to either.
+
+**Measured cost.** Driven at review round two with the store's schema version
+set to 999 by hand: `crate playlist add "Sets / Warmup" 4` refused with the
+swipe message and wrote nothing. Nothing real was driven to produce such a
+store; the refusal is the conservative reading, since which playlists swipe
+apply keeps is not known while it cannot be read.
+
+**Closes when:** an unreadable store refuses only a playlist the store could
+name (one at the top named Liked or Disliked, or any if its ids cannot be
+read), and the guide says which. Ledger only: nothing is lost or written.
+
+---
+
+## R-2758. crate playlist add --new beside the swipe app's Liked or Disliked refuses, though the new playlist is no one's
+
+**Found:** at the review of #1571, U1142, 2026-12-18.
+
+**The mechanism.** `assert_writable` walks the chain of the playlist `--beside`
+names, so a playlist another verb keeps by id refuses a sibling made beside
+it, although the new playlist would sit at the top of the tree outside
+anything swipe apply keeps. A copy of Liked with tracks worked in, the card's
+own use applied to Liked, cannot be made in one command.
+
+**Measured cost.** Driven at review round two: `--new "Liked Plus" --beside
+Liked 4` with Liked made by swipe's own writer refused `playlist-add-refused`
+and wrote nothing. The refusal is pinned by a test; nothing is lost.
+
+**Closes when:** a playlist kept by id refuses as the target of an append
+only, and a `--new` beside it checks the folder the new playlist lands in.
+Ledger only.

@@ -44,6 +44,11 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'awaiting-import',
     'favorites-add-invalid',  # 2026-12-01, U989: favorites add given rows or a date it cannot read.
     'favorites-row-unknown',  # 2026-12-01, U989: favorites add given a row no live track is.
+    'playlist-add-ambiguous',  # 2026-12-17, U1142: a playlist add's id or path reached several.
+    'playlist-add-invalid',  # 2026-12-17, U1142: playlist add given rows or names it cannot read.
+    'playlist-add-refused',  # 2026-12-17, U1142: not a playlist a person made, or a name taken.
+    'playlist-add-row-unknown',  # 2026-12-17, U1142: a row no live track is.
+    'playlist-add-unknown',  # 2026-12-17, U1142: no live playlist at the id or path given.
     'row-baseline-unreadable',  # 2026-12-01, U1026: the record a hand change in rekordbox is told by.
     # 2026-10-12, U138: the session's age rule refusal joined.
     'backup-acknowledgment-backup-too-old',
