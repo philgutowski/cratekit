@@ -2262,6 +2262,8 @@ producer is a hand edited non standard spelling.
 
 **Closes when:** a test drives `assert_read_back` with a playlist found and added to (`added` below the members) whose read back lacks a member, and asserts `session-committed-unverified` naming it missing. Earns an issue by the board bar's (d): a guard on a path that writes kills nothing on its own.
 
+**Closed 2026-12-18, R-2737 (#1580).** `tests/test_set_inspiration_playlist.py` drives `assert_read_back` with a playlist found by name and added to whose read back lacks a member, refused and the member named missing, and the same read back whole in rekordbox's own order, not refused; row S2 measured again in `docs/mutation/r2737.md` is killed.
+
 ---
 
 ## R-2738. A set job with no frozen name is looked up by its page's cleaned name, so a playlist made from a symbol title before U1128 is not found by it

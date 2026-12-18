@@ -1229,6 +1229,31 @@ def test_a_filled_playlist_holding_a_row_it_found_still_reads_back_in_set_order(
     assert caught.value.cause.reason == "session-committed-unverified"
 
 
+def test_a_playlist_found_by_name_and_added_to_is_refused_only_for_a_member_not_read_back():
+    """R-2737: the missing arm alone, where the order arm does not hold.
+
+    The playlist was found by name holding one member and this commit added
+    the other two, so `added` is below the members and the order is
+    rekordbox's own: the held row first, the added ones appended. A read back
+    lacking a member is refused by the missing arm and nothing else; the same
+    read back holding every member, out of set order, is not refused.
+    """
+    written = set_playlist.Written(
+        name="A Made Up Set", playlist_id="p", folder_id="f", folder_created=False,
+        playlist_created=False, members=3, added=2, left=(),
+        ids=("set-a", "set-b", "set-c"), read_back=("held-x", "set-b", "set-a", "set-c"),
+    )
+    set_playlist.assert_read_back(written)
+    with pytest.raises(CratekitError) as caught:
+        set_playlist.assert_read_back(
+            replace(written, read_back=("held-x", "held-y", "set-b", "set-c"))
+        )
+    cause = caught.value.cause
+    assert cause.reason == "session-committed-unverified"
+    assert cause.detail["missing"] == ["set-a"]
+    assert "holds 4 live track(s), 1 of the 3 the plan named not among them;" in cause.message
+
+
 def test_a_gap_in_a_set_playlist_found_by_name_is_counted_and_refused_unrehearsed(
     native_library, silence
 ):
