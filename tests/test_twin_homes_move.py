@@ -527,3 +527,15 @@ def test_the_confinement_refuses_a_moved_row_changing_any_column_its_move_does_n
     smart = replace(before, playlists={**before.playlists, "21": ("21", NAME, "30", 0, 1, "x", 0)})
     (said,) = twins.addition_violations(before, smart, folders={}, playlists={}, moved={"21": "30"})
     assert "SmartList" in said and "its move does not explain" in said
+
+
+def test_a_root_folder_of_the_name_in_another_case_is_no_home_by_the_rule_itself(world):
+    """The rule alone, not only the account read before it: case counts, as for the keep folders."""
+    world.make("Toolbox", folder=True)
+    assert _home(world, "TOOLBOX") == (None, "")
+    with world.opened() as handle:
+        (planned,) = twins.plan_landing(
+            handle, [("p-a", "Quiet Tools")], year=2026, paired=(),
+            places=twins.Places(by_account={"p-a": "TOOLBOX"}),
+        )
+    assert planned.folder.name == YEAR and planned.home_why == ""

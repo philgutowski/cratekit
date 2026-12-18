@@ -1,0 +1,42 @@
+name = "u1133-c5"
+pass_kind = "light"
+
+# C1 measured zero: the account read, twins.places, also gathers case sensitively, a third
+# layer, so no test asked the rule itself. C5 is C1 again against the test added for it.
+
+[[rows]]
+id = "C5_case_fold_both_layers_again"
+description = "C1 measured again against the test that asks the rule itself for a home in another case: root_named and same_name fold case"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py", "tests/test_sync_removed.py", "tests/test_swipe_plan.py"]
+old = '''    tree = _read_tree(db)
+    return tuple((node, tree.names[node]) for node in tree.roots.get(key, ()))
+
+
+def root_keys(db: Any) -> frozenset[str]:
+    """The live root nodes' names as :func:`root_named` gathers them (U1133)."""
+    return frozenset(_read_tree(db).roots)
+
+
+def same_name(name: Any, folder: Any) -> bool:
+    """Whether ``name`` is ``folder`` as a keep folder is matched (U1075, U1133)."""
+    return _keep_key(name) == _keep_key(folder)'''
+new = '''    tree = _read_tree(db)
+    return tuple(
+        (node, tree.names[node])
+        for found, held in tree.roots.items()
+        if found.casefold() == key.casefold()
+        for node in held
+    )
+
+
+def root_keys(db: Any) -> frozenset[str]:
+    """The live root nodes' names as :func:`root_named` gathers them (U1133)."""
+    return frozenset(_read_tree(db).roots)
+
+
+def same_name(name: Any, folder: Any) -> bool:
+    """Whether ``name`` is ``folder`` as a keep folder is matched (U1075, U1133)."""
+    return _keep_key(name).casefold() == _keep_key(folder).casefold()'''
+
