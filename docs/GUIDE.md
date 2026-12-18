@@ -1720,7 +1720,10 @@ answered: a pass that stops at its landing gate in the evening and is
 approved the next morning with `crate run decide --continue` on the landing's
 run lands as `2026-10-03 Tidal playlists` in `10_03_26 Tidal playlists` on the
 4th too, so the morning's plan equals the evening's rehearsal and applies on
-it with no second rehearsal. `crate sync land --pass-run` names the same way
+it with no second rehearsal. A custom playlist twin is made in the calendar's
+year, as `crate sync twins` makes it, so a pass that makes one across New
+Year's night plans a new year's folder the next morning and is rehearsed and
+asked again. `crate sync land --pass-run` names the same way
 but rehearses and asks again. Whether the name is still free is asked again
 at the write. A plan made on a later day says so in the gate screen's `names
 dated` line. A landing of no pass, a label run's included, is dated today. A

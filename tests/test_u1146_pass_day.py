@@ -21,6 +21,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import batch_name, missing_cli, shelve
 from tests import test_intake_land_native as land
 from tests.cli_drive import drive
+from tests.test_intake_land_account_playlists_native import _stage, swept
 from tests.test_intake_land_native import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_intake_land_native import _release_process_locks as _release_process_locks
 from tests.test_intake_land_native import acknowledged as acknowledged  # noqa: PLC0414
@@ -202,10 +203,34 @@ def test_a_landing_named_by_no_pass_names_by_today(cfg, calendar):
         assert batch_name.NAMES_DATED not in shown
 
 
-
 def test_an_account_playlist_s_month_word_is_the_pass_s_across_a_month_s_turn(calendar):
     """A pass begun on the last evening of November names its account playlists ``nov 26``."""
     calendar.day = date(2026, 12, 1)
     assert batch_name.inbox_names(["Deep Cuts"], (), batch="b") == ("Deep Cuts dec 26",)
     with batch_name.named_on(date(2026, 11, 30), PASS):
         assert batch_name.inbox_names(["Deep Cuts"], (), batch="b") == ("Deep Cuts nov 26",)
+
+
+def test_a_pass_across_new_year_makes_its_twin_in_the_calendar_s_year_and_reads_stale(
+        native_library, silence, new_york, calendar):
+    """The twins' year is the calendar's, as ``sync twins`` reads it, so the one plan that
+    may still differ the next morning is a twin's across New Year: asked again, never written
+    into the year the account's folder is not in."""
+    cfg, _root = native_library
+    began = missing_cli.synced_name("2027-01-01T01:08:00Z-ab12cd34ef56ab12")
+    swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))}, run_id="2027-01-01T01:08:00Z-ab12cd34ef56ab12")
+    _stage(cfg, silence, "One")
+    calendar.day = date(2026, 12, 31)
+    verb = _verb(began)
+    land._rehearse(verb)
+    asked = land._asked(verb)
+    assert "Custom Playlists 2026" in str(asked["cause"]["detail"]["shown"]["custom playlist twins"])
+    calendar.day = date(2027, 1, 1)
+    morning = land._shown(verb)
+    assert "Custom Playlists 2027" in str(morning["custom playlist twins"])
+    assert morning["lands in"] == asked["cause"]["detail"]["shown"]["lands in"]
+    decided, envelope = drive(
+        ["run", "decide", asked["run_id"], land.GATE, "apply", "--actor", "a-person"])
+    assert decided == int(ExitCode.OK), envelope
+    code, acted = drive(["--run", asked["run_id"], *verb])
+    assert code != int(ExitCode.OK) and acted["cause"]["reason"] == "decision-stale", acted

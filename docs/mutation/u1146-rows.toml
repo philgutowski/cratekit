@@ -134,3 +134,12 @@ surface = "user"
 tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_names.py"]
 old = '''    while taken(cfg, candidate, recorded=recorded):'''
 new = '''    while False:'''
+
+[[rows]]
+id = "T1_twins_year_is_the_calendar_s"
+description = "_land_native plan: make a landing's twins in the pass's year, so across New Year the twin's folder is not the account's"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_twins.py", "tests/test_twin_homes_landing.py"]
+old = '''year=batch_name.calendar_today().year'''
+new = '''year=batch_name.today().year'''
