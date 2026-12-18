@@ -17,6 +17,8 @@ KEBAB_LITERALS = {
         # 2026-11-05, U206: the warning a run that looked an ISRC up carries.
         'isrc-lookups',
         'module-extras-missing',
+        # 2026-12-17, U1130: the warning a run carries when the provider client logged an error.
+        'provider-client-log',
         'provider-spend',
     ],
     'cli/converge.py': ['not-compared'],
