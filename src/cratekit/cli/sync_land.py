@@ -1114,11 +1114,6 @@ def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> 
         raise _Done(MISSING)
     report.summary["staged"] = staged
     report.summary["land_name"] = land_name
-    # THE DAY ITS NAMES CARRY (U1146), the day the pass began, beside its name.
-    from cratekit.intake import batch_name  # noqa: PLC0415 - the landing's own naming
-
-    day = batch_name.pass_day(land_name)
-    report.summary["land_day"] = day.isoformat() if day is not None else None
     # Said here, so fewer downloads than asked for is explained (U212).
     held = (
         "staged already by a download not landed yet, not downloaded again; that "

@@ -180,8 +180,10 @@ that rehearsal is `data.summary.rehearsal.verdict`, beside
 `data.summary.night.rehearsal_verdict`). `GATE_RUN` is
 `data.summary.gate_run` from step 2. A gate left overnight is answered the
 same way the next morning: the pass's names carry the day it began (U1146),
-`data.summary.land_day`, so the plan equals the evening's rehearsal and no
-second rehearsal is run; the gate screen's `names dated` line says that day.
+so the plan the `--continue` makes equals the evening's rehearsal and no
+second rehearsal is run. A fresh plan of the gate's run, the read below,
+says that day in its `names dated` line; the screen kept from the evening
+does not.
 Branch on the verdict:
 
 - **`equal`, or `skipped`.** `skipped` is a plan that only adds, with

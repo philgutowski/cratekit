@@ -125,13 +125,14 @@ def pass_started(pass_name: str | None) -> datetime | None:
     begins with the instant it was minted (``output.new_run_id``), so the name
     carries the pass's start on every record of it. ONLY THAT EXACT FORM READS:
     the run is rebuilt with its colons and named again, and a name that does
-    not come back equal is no pass's, so a typed name keeps today.
+    not come back equal is no pass's, a label run's bare run among them, so
+    its landing keeps today.
     """
     from cratekit.intake import missing_cli
 
     head = (pass_name or "").removesuffix(missing_cli.SYNCED_SUFFIX)
     found = _PASS_RUN.fullmatch(head)
-    if found is None or head == pass_name:
+    if found is None:
         return None
     year, month, day, hour, minute, second, tail = found.groups()
     run_id = f"{year}-{month}-{day}T{hour}:{minute}:{second}Z-{tail}"
@@ -163,9 +164,10 @@ def named_on(day: date | None, pass_name: str | None) -> Iterator[None]:
 
     ``None`` holds nothing, so today is the calendar's. Every name the landing
     takes from today reads it: the batch and its name without the hearts, the
-    filed folder, the account playlists' month word and the twins' year. Whether
-    a name is free is still asked, of that day's name, before the gate and at
-    the write.
+    filed folder and the account playlists' month word. Whether a name is free
+    is still asked, of that day's name, before the gate and at the write. The
+    twins' year is the calendar's, as ``sync twins`` and the account's year
+    folder read it.
     """
     token = _NAMED_ON.set(PassDay(day, pass_name or "") if day is not None else None)
     try:

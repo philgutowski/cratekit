@@ -201,3 +201,11 @@ def test_a_landing_named_by_no_pass_names_by_today(cfg, calendar):
         assert shown["lands in"] == str(_filed(cfg, "2026-12-18 Downloads")), verb
         assert batch_name.NAMES_DATED not in shown
 
+
+
+def test_an_account_playlist_s_month_word_is_the_pass_s_across_a_month_s_turn(calendar):
+    """A pass begun on the last evening of November names its account playlists ``nov 26``."""
+    calendar.day = date(2026, 12, 1)
+    assert batch_name.inbox_names(["Deep Cuts"], (), batch="b") == ("Deep Cuts dec 26",)
+    with batch_name.named_on(date(2026, 11, 30), PASS):
+        assert batch_name.inbox_names(["Deep Cuts"], (), batch="b") == ("Deep Cuts nov 26",)

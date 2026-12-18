@@ -173,18 +173,3 @@ def test_an_adds_only_landing_skips_its_rehearsal_and_goes_to_the_gate(
     assert summary["rehearsal"]["reason"] == reason
     check = _check(envelope, sync_land.REHEARSE)
     assert check["status"] == "info" and reason in check["detail"]
-
-
-def test_the_pass_s_record_keeps_the_day_its_names_carry_beside_its_name(
-    machine, monkeypatch, native, landing
-):
-    """U1146: the day the pass began, which its landing names by, beside ``land_name``."""
-    from cratekit.intake import batch_name
-
-    _ready(machine, monkeypatch, "101")
-    envelope = exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
-    summary = _summary(envelope)
-    day = batch_name.pass_day(summary["land_name"])
-    assert day is not None and summary["land_day"] == day.isoformat()
-    (landed,) = landing.landed
-    assert landed[landed.index("--pass") + 1] == summary["land_name"]

@@ -265,3 +265,18 @@ def test_a_pass_with_jobs_on_another_library_says_nothing_about_this_one(cfg):
     elsewhere = replace(cfg, library=replace(cfg.library, volume_id="another-volume"))
     assert batch_name.source_words(cfg, pass_name=PASS) == "Tidal playlists"
     assert batch_name.source_words(elsewhere, pass_name=PASS) == "Downloads"
+
+
+def test_the_bridge_screen_says_the_day_the_names_carry_when_it_is_not_today(
+        cfg, silence, export, monkeypatch):
+    """U1146: the pass began on the 3rd; asked on the 4th, the screen says so, and on the 3rd not."""
+    _stage(cfg, silence, "One.flac")
+    monkeypatch.setattr(batch_name, "calendar_today", lambda: date(2026, 10, 4))
+    code, refused = _drive(_land(export, "--pass", PASS))
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    said = refused["cause"]["detail"]["shown"][batch_name.NAMES_DATED]
+    assert said.startswith("2026-10-03") and PASS in said and "today is 2026-10-04" in said, said
+    monkeypatch.setattr(batch_name, "calendar_today", lambda: DAY)
+    code, refused = _drive(_land(export, "--pass", PASS))
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    assert batch_name.NAMES_DATED not in refused["cause"]["detail"]["shown"]
