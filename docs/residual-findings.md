@@ -2375,3 +2375,69 @@ tracks, so the shape is reachable.
 **Closes when:** a set's missing list counts a file another set's folder holds
 as staged and names it, or the later landing is shown to refuse or skip a copy
 the library already holds. Ledger only until the landing's cost is measured.
+
+---
+
+## R-2745. A sweep at the 24 hour bound can remove a kept mix a pass in another process has just judged reusable
+
+**Found:** at the review of #1553, U1129, 2026-12-17. Argued from the source, not driven.
+
+**The mechanism.** `fetch.fetched` judges a kept recording with `_reusable`
+and then unlinks its record, so no sweep reads it as waiting. Between the two
+there is a window. A pass over another address in another process, sweeping
+at that same moment with the download just past `fetch.KEPT_HOURS`, removes
+the folder, and the reusing pass meets a missing file in the carver or the
+identifier, a refusal over a recording that is gone.
+
+**Measured cost.** Unmeasured: it needs two passes in two processes within
+the same instant, at the 24 hour boundary. The reusing pass refuses loudly
+and nothing in the library is touched; a rerun fetches again.
+
+**Closes when:** the record is claimed by an atomic rename before it is
+judged, so a sweep and a reuse cannot both hold it. Ledger only.
+
+---
+
+## R-2746. An abort recorded at a set's account gate without continuing leaves its kept mix until the day's bound and another fetch
+
+**Found:** at the build of #1553, U1129, 2026-12-17.
+
+**The mechanism.** `intake set` over a mix URL whose page names the set
+keeps the fetched recording when it stops at `intake.set.account.confirm`
+(U1129), for the run that answers the gate. An `abort` answered with
+`--continue`, or followed by the verb rerun with `--run`, ends a pass that
+removes it. An `abort` recorded by `crate run decide` alone, or by `crate run
+retire`, reaches no code of the intake verb, so the folder stays until a later
+fetch of any mix finds its download past `fetch.KEPT_HOURS` (24) and sweeps
+it, or the same address is fetched again. No verb sweeps it on a schedule.
+
+**Measured cost.** Disk space under the installation state root, a few
+hundred megabytes per abandoned set, never library state. Read from the
+source, not driven: `run decide` without `--continue` runs no intake code.
+
+**Closes when:** `run decide` and `run retire` tell the owning verb an abort
+was recorded (a hook in `cli/verbs/runs.py`, outside U1129's area), or doctor
+reports and offers to clear `mix_scratch`. Ledger only: disk space alone
+meets none of the board bar's four costs.
+
+---
+
+## R-2747. intake identify over the address of a set stopped at its account gate uses up the kept mix, so the set's answer downloads again
+
+**Found:** at the review of #1553, U1129, 2026-12-17.
+
+**The mechanism.** The kept recording is one per address, and
+`fetch.fetched` lends it to whichever pass over that address comes next.
+`intake identify` over the same URL reuses it, consumes its record and
+removes the folder when it ends, so the run that answers the set's gate finds
+nothing kept and fetches again, as it did before U1129. The reuse itself is
+sound: the recording is provably the same one.
+
+**Measured cost.** One more download of the mix. Driven by the round one
+review on fixtures: stop, `intake identify URL` (reused, one download), then
+`run decide ... --continue` (two downloads). `docs/GUIDE.md` says a missing
+kept copy is fetched again.
+
+**Closes when:** a lend that will not keep (identify) leaves a kept folder
+for the verb that kept it, or the record names the verb it waits for. Ledger
+only: a download is none of the board bar's four costs.
