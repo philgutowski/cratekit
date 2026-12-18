@@ -181,10 +181,21 @@ def _unread(answers: Sequence[tracklists.SourceRead]) -> str:
 
 
 def found_or_refuse(
-    anchor: Anchor, answers: Sequence[tracklists.SourceRead]
+    anchor: Anchor, answers: Sequence[tracklists.SourceRead], *, also: Anchor | None = None,
 ) -> tuple[pairings.Found, ...]:
-    """The sets that played the anchor, or the refusal that says why there are none."""
-    found = pairings.found_in((one for a in answers for one in a.sets), anchor.artist, anchor.title)
+    """The sets that played the anchor, or the refusal that says why there are none.
+
+    ``also`` is a second spelling a set may name it by: the full one, when the
+    sites were asked for the short one (U1147), since a saved page was read
+    whatever the spelling and may credit it in full.
+    """
+    found = tuple(
+        hit for one in (s for a in answers for s in a.sets)
+        for hit in (
+            pairings.found_in([one], anchor.artist, anchor.title)
+            or (pairings.found_in([one], also.artist, also.title) if also is not None else ())
+        )
+    )
     if found:
         return found
     # A source that lists no page for the anchor was read: its sets are not there.
@@ -529,15 +540,26 @@ def loosely(
             version = loose.named_version(n.title, n.version)
             short = (loose.first_artist(n.artist), loose.bare_title(n.title))
             asked = wanted_for(*short, version, position)
-            # Review items are keyed by the row alone, so the loose search's own
-            # spelling may be one a person already answered too.
-            spellings = [
+            strict = [
                 wanted_for(n.artist, n.title, n.version or EXTENDED, position),
                 wanted_for(n.artist, n.title, n.version, position),
-                asked, wanted_for(*short, version or EXTENDED, position),
             ]
-            if any(candidates.settled(items, one) is not None for one in spellings):
+            if any(candidates.settled(items, one) is not None for one in strict):
                 said.append(None)
+                continue
+            # Review items are keyed by the row alone, so the loose search's own
+            # spelling may be one a person answered too: a rejection holds, an
+            # acceptance is the pick, an open question leaves the search to run.
+            answered = [
+                candidates.settled(items, one)
+                for one in (asked, wanted_for(*short, version or EXTENDED, position))
+            ]
+            answered = [one for one in answered if one is not None
+                        and one.state != candidates.WAITING]
+            if answered:
+                one = answered[0]
+                said.append(loose.accepted(one.track) if one.state == candidates.ACCEPTED
+                            and one.track is not None else None)
                 continue
             answer = set_match.search_answer(found, asked)
             said.append(loose.pick(n.artist, n.title, version, answer.candidates))
@@ -910,7 +932,7 @@ def from_sets(
                 *tracklists.read_sources(short.artist, short.title, getter, searched),
                 *(a for a in answers if a.source not in searched),
             )
-        found = found_or_refuse(asked, answers)
+        found = found_or_refuse(asked, answers, also=anchor if asked is not anchor else None)
         neighbours, states = marked(cfg, pairings.ranked(found))
         account = account_module.resolve(cfg)
         plan = plan_account(cfg, anchor, neighbours, account)
@@ -923,8 +945,8 @@ def from_sets(
             data["totals"]["anchor"]["asked_as"] = asked.display
             read.append({
                 "code": "setbuild-anchor-shortened",
-                "message": f"no source lists {anchor.display} under that spelling, so its sets "
-                           f"were asked for as {asked.display}",
+                "message": f"neither set79 nor MixesDB lists {anchor.display} under that "
+                           f"spelling, so they were asked for it as {asked.display}",
             })
     else:
         account = account_module.resolve(cfg)

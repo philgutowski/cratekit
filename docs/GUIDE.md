@@ -4360,9 +4360,10 @@ such as `(Extended Mix)` on one side is read by it, and any other set79 name
 is read title first and matched both ways against the library, turned round
 when the other order is matched better there, and, when the account's
 catalogue cannot match it, asked for the other way round. A title with a
-version is also looked for on set79 without it. An owned anchor no source finds
-under its full spelling, every artist and its mix, is asked again under its
-first artist and bare title, said on the gate as `asked as`. A source that cannot be reached, or whose
+version is also looked for on set79 without it. An owned anchor neither set79
+nor MixesDB finds under its full spelling, every artist and its mix, is asked
+of them again under its first artist and bare title, said on the gate as
+`asked as`; a saved page is read under either spelling. A source that cannot be reached, or whose
 page no longer has the shape Cratekit reads, is named in the report while the
 other source's sets still show, and a track set79 has no page for is said as
 not listed there; with no set found at all the verb refuses, saying whether
@@ -4382,11 +4383,12 @@ original. A neighbour the strict match refuses, a featured artist or a title
 on several releases, is searched again under its first artist and bare title
 and picked loosely: the same title, the first artist among the track's, the
 version named or else the Extended Mix or the original, never a VIP, a rework
-or a remix nobody named, nor a title whose bracket names another cut than its
-version, and of two copies of one version the one not on a compilation. Each loose pick and the other
+or a remix nobody named, and of two copies of one version the one not on a
+compilation. A loose spelling you accepted in review is used as it was
+accepted, and one you rejected is never picked. Each loose pick and the other
 copies it chose between are shown on the gate under `loose picks`, and written
-only when that gate is answered `apply`; one you settled in review is never
-picked again. One still unmatched is named on the gate and left out.
+only when that gate is answered `apply`; a row you settled in review under
+its tracklist spelling is never picked loosely. One still unmatched is named on the gate and left out.
 Answered and continued (`crate run decide <run> setbuild.from_sets.confirm
 apply --continue`), the run writes the plan its gate showed: the tracks the
 catalogue matched when it planned are kept on the run, so the continue reads

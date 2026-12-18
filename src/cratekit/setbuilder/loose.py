@@ -59,6 +59,21 @@ def _fold(text: str) -> str:
     return " ".join(str(text or "").lower().split())
 
 
+def _cut(version: str) -> str:
+    """A version folded without a trailing ``mix``, so ``(Extended)`` is the Extended Mix."""
+    folded = _fold(version)
+    return folded[: -len(" mix")] if folded.endswith(" mix") else folded
+
+
+def accepted(track: object) -> Loose:
+    """The track a person accepted in review for the loose search's spelling, as the pick."""
+    option = Option(
+        str(getattr(track, "ref", "")), str(getattr(track, "artist", "")),
+        bare_title(str(getattr(track, "title", ""))), str(getattr(track, "version", "") or ""), "",
+    )
+    return Loose(option, (), by_review=True)
+
+
 def bare_title(title: str) -> str:
     """A title less a featured artist and its bracketed version."""
     return pairings.split_version(_FEATURING.sub("", str(title or "")))[0]
@@ -99,9 +114,13 @@ class Loose:
 
     pick: Option
     others: tuple[Option, ...]
+    #: A person accepted this track in review for the loose spelling.
+    by_review: bool = False
 
     @property
     def said(self) -> str:
+        if self.by_review:
+            return f"accepted in review as {self.pick.display}"
         if not self.others:
             return f"picked {self.pick.display}"
         return f"picked {self.pick.display}; also {'; '.join(o.display for o in self.others)}"
@@ -144,7 +163,7 @@ def pick(artist: str, title: str, version: str, candidates: Sequence[object]) ->
         # A tail in the title that is not the version said (``(VIP)`` beside an
         # Extended Mix) is another cut, never the one asked for.
         tail = named_version(held_title, "")
-        if tail and _fold(tail) != _fold(held_version):
+        if tail and _cut(tail) != _cut(held_version):
             continue
         if setbuilder.match_key("", bare_title(held_title)) != wanted:
             continue
@@ -164,5 +183,6 @@ def pick(artist: str, title: str, version: str, candidates: Sequence[object]) ->
     return Loose(ranked[0][3], tuple(entry[3] for entry in ranked[1:]))
 
 
-__all__ = ["EXTENDED", "OFFERED", "ORIGINAL", "Loose", "Option", "bare_title", "first_artist",
+__all__ = ["EXTENDED", "OFFERED", "ORIGINAL", "Loose", "Option", "accepted", "bare_title",
+           "first_artist",
            "named_version", "pick"]

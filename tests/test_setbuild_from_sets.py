@@ -1506,3 +1506,81 @@ def test_a_short_spelling_still_asks_the_sites_when_saved_pages_found_the_anchor
     assert shown["asked as"] == "Rowan Vale - Night Garden"
     sets = json.dumps(shown["sets"])
     assert "Kestrel" in sets and "Marlow" in sets, "the sites' sets and the saved page's both"
+
+
+# ── U1147, review round two ─────────────────────────────────────────────────
+
+
+def _typed_into_review(saved, tmp_path, line: str = "Thistle - Lantern"):
+    """``intake missing`` over a typed list, so the line is a review item."""
+    from cratekit.core import review
+    from cratekit.intake import candidates
+
+    typed = tmp_path / "typed.txt"
+    typed.write_text(line + "\n", encoding="utf-8")
+    drive(["intake", "missing", "--list", str(typed)])
+    with review.open_store(saved.cfg) as store:
+        (item,) = list(review.list_items(store, queue=candidates.QUEUE, include_resolved=True).items)
+    return item
+
+
+def _loose_lines(argv=SAVED_ARGV) -> list[str]:
+    return [x for x in _asked(argv)["cause"]["detail"]["shown"]["loose picks"]
+            if x.startswith("Thistle")]
+
+
+def test_a_short_spelling_accepted_in_review_is_the_pick_and_written(saved, tmp_path):
+    item = _typed_into_review(saved, tmp_path)
+    code, _ = drive(["review", "resolve", item.item_id, "--verdict", "accepted",
+                     "--option", "t-lantern-ext"])
+    assert code == int(ExitCode.OK)
+    (line,) = _loose_lines()
+    assert "accepted in review as" in line, line
+    _refused, code, done = _saved_acts(SAVED_ARGV)
+    assert code == int(ExitCode.OK), done
+    assert "t-lantern-ext" in world_playlist(saved, "Night Garden related")
+
+
+def test_a_short_spelling_waiting_in_review_still_gets_its_loose_pick(saved, tmp_path):
+    _typed_into_review(saved, tmp_path)
+    (line,) = _loose_lines()
+    assert line.endswith("on Lantern") or "picked Thistle, Ivy Rook - Lantern (Extended Mix)" in line
+
+
+def test_the_short_extended_spelling_rejected_in_review_is_never_picked(saved, tmp_path):
+    saved.catalogue.searches[("Thistle", "Lantern Extended Mix")] = LOOSE_SEARCHES[("Thistle", "Lantern")]
+    item = _typed_into_review(saved, tmp_path, "Thistle - Lantern (Extended Mix)")
+    code, _ = drive(["review", "resolve", item.item_id, "--verdict", "rejected"])
+    assert code == int(ExitCode.OK)
+    assert _loose_lines() == []
+
+
+def test_a_saved_page_crediting_the_full_spelling_counts_after_the_short_re_read(world, tmp_path):
+    own(world.cfg, "Rowan Vale", "Night Garden (feat. Ivy Rook) (Extended Mix)", tmp_path, key="8A")
+    page_file = tmp_path / "full.html"
+    page_file.write_text(SAVED_C.read_text(encoding="utf-8").replace(
+        "Rowan Vale - Night Garden (Dub Mix)", "Rowan Vale - Night Garden (feat. Ivy Rook) (Extended Mix)"
+    ), encoding="utf-8")
+    refused = _asked(["setbuild", "--from-sets", "--named",
+                      "Rowan Vale - Night Garden (feat. Ivy Rook) (Extended Mix)",
+                      "--saved-pages", str(page_file)])
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["asked as"] == "Rowan Vale - Night Garden"
+    sets = json.dumps(shown["sets"])
+    assert "Kestrel" in sets and "Marlow" in sets
+
+
+def test_two_pages_sharing_a_canonical_link_that_is_no_tracklist_stay_two(tmp_path):
+    root = '<link rel="canonical" href="https://www.1001tracklists.com/">'
+    for name, dj in (("a.html", "Marlow"), ("b.html", "Wren")):
+        (tmp_path / name).write_text(
+            f"<html><head>{root}<title>{dj} @ Room 2025-01-01</title></head><body>"
+            '<span class="trackValue">Fennel - Copper Sky</span></body></html>', encoding="utf-8")
+    assert [s.dj for s in tracklists1001.read_saved([tmp_path])] == ["Marlow", "Wren"]
+
+
+def test_a_title_tail_spelling_the_same_cut_short_is_still_picked():
+    track = SimpleNamespace(ref="t-ext", artist="Birch", title="Low Tide (Extended)",
+                            version="Extended Mix")
+    found = loose.pick("Birch", "Low Tide", "", [SimpleNamespace(track=track, album="")])
+    assert found is not None and found.pick.ref == "t-ext"

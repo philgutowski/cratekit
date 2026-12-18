@@ -178,7 +178,7 @@ def read_saved(paths: Sequence[Path]) -> tuple[PlayedSet, ...]:
             raise Unreachable(f"the saved page {path.name} could not be read ({exc})") from exc
         one = read_page(text, path.name)
         # A page saved twice (``Set.html``, ``Set (1).html``) is one set, by its address.
-        if one.url.startswith(SITE) and one.url in seen:
+        if one.url.startswith(SITE + "/tracklist/") and one.url in seen:
             continue
         seen.add(one.url)
         sets.append(one)
