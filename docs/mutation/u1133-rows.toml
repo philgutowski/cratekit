@@ -1,0 +1,282 @@
+name = "u1133"
+pass_kind = "light"
+
+[[rows]]
+id = "H1_year_folder_is_no_home"
+description = "home_of: drop the account year folder's exclusion, so a rekordbox folder named 2026 becomes the home of every twin filing put in the account's 2026"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py", "tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_owned_whole_twins.py"]
+old = '''    if not title.strip() or YEAR.fullmatch(title.strip()):
+        return None, ""'''
+new = '''    if not title.strip():
+        return None, ""'''
+
+[[rows]]
+id = "H2_twice_at_the_root"
+description = "home_of: drop the refusal of a root name held twice, so the first of two TOOLBOX folders is taken as the home"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''    if len(found) > 1:
+        return None, (
+            f"rekordbox's root holds {len(found)} nodes named like {title!r} ("'''
+new = '''    if len(found) > 99:
+        return None, (
+            f"rekordbox's root holds {len(found)} nodes named like {title!r} ("'''
+
+[[rows]]
+id = "H3_invisible_mark"
+description = "home_of: drop the exact name check, so a root folder one invisible mark away from the account folder's title is taken as its home"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''    if not removed.same_name(name, title):
+        return None, ('''
+new = '''    if False:
+        return None, ('''
+
+[[rows]]
+id = "H4_root_playlist"
+description = "home_of: drop the folder check, so a root playlist named TOOLBOX is read as the twin's home"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''    if row is None or not rb_writer.is_folder(row):'''
+new = '''    if row is None:'''
+
+[[rows]]
+id = "H5_tree_by_row"
+description = "home_of: drop the Cratekit tree roots by row, so a registered tree root is a twin's home"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''        node in shut.roots
+        or name in shut.names'''
+new = '''        False
+        or name in shut.names'''
+
+[[rows]]
+id = "H6_tree_by_name"
+description = "home_of: drop the declared top names, so an account folder named INBOX lands its twin inside Cratekit's INBOX tree"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''        or name in shut.names
+        or pair_discover.TWIN_FOLDER.fullmatch(name)'''
+new = '''        or pair_discover.TWIN_FOLDER.fullmatch(name)'''
+
+[[rows]]
+id = "H7_twins_folder"
+description = "home_of: drop the twins' folder exclusion, so an account folder named Custom Playlists 2025 homes a twin in that year's twins folder"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''        or pair_discover.TWIN_FOLDER.fullmatch(name)
+        or node in foreign'''
+new = '''        or node in foreign'''
+
+[[rows]]
+id = "H8_foreign_folder"
+description = "home_of: drop another app's folder, so a twin lands under a foreign root"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''        or node in foreign
+    ):'''
+new = '''    ):'''
+
+[[rows]]
+id = "H9_keep_folder"
+description = "home_of: drop the keep folder refusal, so a twin lands in a keep folder"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''    if any(removed.same_name(name, one) for one in shut.keep):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "H10_case_counts"
+description = "same_name: compare without case, so a rekordbox Toolbox is read as the account's TOOLBOX"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py", "tests/test_sync_removed.py", "tests/test_swipe_plan.py"]
+old = '''    return _keep_key(name) == _keep_key(folder)'''
+new = '''    return _keep_key(name).casefold() == _keep_key(folder).casefold()'''
+
+[[rows]]
+id = "H11_home_holding_the_name"
+description = "settle: make the twin in a home already holding its name, two playlists of one name side by side, where it falls to the year folder"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py", "tests/test_sync_twins.py", "tests/test_owned_whole_twins.py"]
+old = '''        if name and name not in home.held and name not in names:'''
+new = '''        if name and name not in names:'''
+
+[[rows]]
+id = "H12_places_twice"
+description = "places: take the first of two folders that list a playlist, guessing its home"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''        by_account={key: next(iter(titles)) for key, titles in found.items() if len(titles) == 1},'''
+new = '''        by_account={key: sorted(titles)[0] for key, titles in found.items()},'''
+
+[[rows]]
+id = "H13_unread_account"
+description = "read_places: let an account refusal through, so a landing with no session or offline fails instead of landing its twins in the year folder"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_landing.py", "tests/test_intake_land_twins.py"]
+old = '''    except CratekitError as exc:
+        return Places(unread=exc.cause.message)'''
+new = '''    except ZeroDivisionError as exc:
+        return Places(unread=str(exc))'''
+
+[[rows]]
+id = "H14_landing_ignores_homes"
+description = "plan_landing: read no account folder, so every twin lands in its year folder as before U1133"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_landing.py", "tests/test_intake_land_twins.py"]
+old = '''        title = where.by_account.get(account_id, "")
+        if title not in homes:'''
+new = '''        title = ""
+        if title not in homes:'''
+
+[[rows]]
+id = "H15_landing_twice"
+description = "plan_landing: ignore a playlist two account folders list, so it lands in its one placed home"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py"]
+old = '''        home, home_why = homes[title]
+        if account_id in where.twice:
+            home, home_why = None, twice_said(where.twice[account_id])'''
+new = '''        home, home_why = homes[title]'''
+
+[[rows]]
+id = "H16_one_parent_for_all"
+description = "write_landing: put every twin in the first twin's folder, as before U1133"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_landing.py", "tests/test_intake_land_twins.py"]
+old = '''        folder = one.folder
+        parent = parents.get(folder.key)'''
+new = '''        folder = made[0].folder
+        parent = parents.get(folder.key)'''
+
+[[rows]]
+id = "H17_landing_recheck"
+description = "recheck_landing: drop the folder comparison, so a second TOOLBOX made after the gate is written into"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_landing.py", "tests/test_intake_land_twins.py"]
+old = '''        now = _refind(db, folder)
+        if now.folder_id != folder.folder_id or now.why != folder.why:'''
+new = '''        now = _refind(db, folder)
+        if False:'''
+
+[[rows]]
+id = "H18_moves_only_twins"
+description = "plan_moves: move a pair made by hand too, not only a twin the product made"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_sync_twins.py"]
+old = '''        if not getattr(pair, "twin", False):
+            continue'''
+new = ''''''
+
+[[rows]]
+id = "H19_home_holds_the_name"
+description = "plan_moves: move a twin into a home already holding its name, two playlists of one name side by side"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py"]
+old = '''        if found.name in folder.held or found.name in names:'''
+new = '''        if found.name in names:'''
+
+[[rows]]
+id = "H20_moves_recheck_rows"
+description = "recheck_moves: drop the rows comparison, so a twin edited after the plan moves under an approval of other rows"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py"]
+old = '''        if tuple(dict.fromkeys(row.content_id for row in sits[0].rows)) != one.rows:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "H21_moves_recheck_home_taken"
+description = "recheck_moves: drop the name check in the home, so a name taken since the plan is moved beside"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py"]
+old = '''        if now.folder_id != one.folder.folder_id or now.why:
+            raise _stale(
+                f"the folder {one.folder.name!r} is not as the approved plan read it, so "
+                f"nothing was written",
+                folder=one.folder.name,
+            )
+        if one.name in now.held:'''
+new = '''        if now.folder_id != one.folder.folder_id or now.why:
+            raise _stale(
+                f"the folder {one.folder.name!r} is not as the approved plan read it, so "
+                f"nothing was written",
+                folder=one.folder.name,
+            )
+        if False:'''
+
+[[rows]]
+id = "H22_confined_move_parent"
+description = "addition_violations: drop the moved row's check, so a twin moved anywhere but its home commits"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_sync_twins.py"]
+old = '''            or str(row[parent_at]) != str(home)
+            or str(row[name_at]) != str(was[name_at])'''
+new = '''            or str(row[name_at]) != str(was[name_at])'''
+
+[[rows]]
+id = "H23_confined_move_columns"
+description = "addition_violations: let a moved row change any column, its kind or removal marker included"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_sync_twins.py"]
+old = '''        if key in moves:
+            if changed - _MOVED:'''
+new = '''        if key in moves:
+            if False:'''
+
+[[rows]]
+id = "H24_move_is_a_change"
+description = "classify: count a move as no change, so a plan that moves a twin applies unrehearsed on a handle marked adds only"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_sync_twins.py"]
+old = '''    return rehearsal_rule.Classified(adds=adds, changes=len(plan.moved))'''
+new = '''    return rehearsal_rule.Classified(adds=adds, changes=0)'''
+
+[[rows]]
+id = "H25_forgotten_twin_released"
+description = "sync pair: only unmark a twin that lost its account playlist, so a twin in its home is discovered and put back on the account"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_sync_twins.py", "tests/test_sync_pair.py"]
+old = '''        and store_of_pairs.release(one.account_id, one.rekordbox_id, side=ACCOUNT_SIDE)
+        is not None'''
+new = '''        and store_of_pairs.unmark(one.account_id, one.rekordbox_id) is not None'''
+
+[[dropped]]
+id = "H26_move_read_back"
+description = "assert_read_back: drop the moved twin's read back"
+reason = "at the cap; its two refusals are pinned by test_a_move_that_reads_back_elsewhere_or_with_other_rows_is_refused_after_the_commit, round one measured its zero before that test"
+
+[[dropped]]
+id = "H27_in_year_folder_top"
+description = "_in_year_folder: accept a Custom Playlists folder that is not at the top"
+reason = "at the cap; a nested folder of that name is reachable only by hand"
+
+[[dropped]]
+id = "H28_places_reads_years"
+description = "places: read the account's year folders too"
+reason = "at the cap; maintainer facing, a cost in calls only, pinned by test_the_account_read_lists_only_a_root_folder_rekordbox_names_and_never_a_year"

@@ -47,6 +47,9 @@ TWIN = "twin"
 #: A planned twin the landing could not make, named with why (U149).
 TWINS_LEFT = "custom-playlist-twins-left"
 
+#: The account's folders could not be read, so no twin's home was looked for (U1133).
+TWINS_HOMES_UNREAD = "custom-playlist-twins-homes-unread"
+
 #: The item a native write appends for each favourites playlist it placed hearts in (U120).
 FAVORITES = "favorites"
 
@@ -474,8 +477,12 @@ def _native_shown(rows: native.NativePlan, *, folder: Path, target: Path) -> dic
 
 
 def twin_facts(planned) -> str:
-    """The landing's custom playlist twins (U149), one line: each made, each left and why."""
-    said = [f"{one.folder.name} / {one.name}" for one in planned if not one.why]
+    """The landing's custom playlist twins (U149), one line: each made, each left and why.
+
+    Each made names its home (U1133), ``TOOLBOX / Warm Up Grooves``, and a
+    year folder twin whose account folder was no home says why.
+    """
+    said = [one.said() for one in planned if not one.why]
     said.extend(f"{one.account_name} gets none: {one.why}" for one in planned if one.why)
     return "; ".join(said)
 
@@ -505,7 +512,17 @@ def _twin_notes(cfg: config.Config, rows, collection: native.NativeLanded) -> li
     from cratekit.sync import twins
 
     notes = twins.pair_landed(cfg, collection.twins)
-    left = [one for one in (rows.twins if rows is not None else ()) if one.why]
+    planned = rows.twins if rows is not None else ()
+    unread = next((one.unread for one in planned if one.unread), "")
+    if unread and collection.twins:
+        notes.append(
+            _note(
+                TWINS_HOMES_UNREAD,
+                f"the account's folders could not be read ({unread}), so every twin went to "
+                f"its year folder; crate sync twins moves each to its home once they can be",
+            )
+        )
+    left = [one for one in planned if one.why]
     if left:
         notes.append(
             _note(
@@ -892,6 +909,8 @@ def native_planner(
     """
     declared, registry = medium.declared, medium.registry
     tree_id = declared.intake.id
+    #: U1133. The account's folders, read once per set of account playlists.
+    homes: dict[tuple[str, ...], Any] = {}
 
     def planner(
         cfg: config.Config, planned: landing.Plan, *, records: config.Config | None = None
@@ -955,9 +974,16 @@ def native_planner(
             from cratekit.modules.outbound import pairs
             from cratekit.sync import twins
 
+            paired = pairs.PairStore(cfg).all()
+            accounts = [(one.account, one.account_name or one.name) for one in split]
+            # EACH TWIN'S HOME BY THE ONE RULE (U1133), the account's folders
+            # read once for this landing whichever handle plans it.
+            unpaired = tuple(sorted({key for key, _name in accounts if key not in paired}))
+            if unpaired not in homes:
+                homes[unpaired] = twins.read_places(cfg, db, unpaired)
             landing_twins = twins.plan_landing(
-                db, [(one.account, one.account_name or one.name) for one in split],
-                year=batch_name.today().year, paired=pairs.PairStore(cfg).all(),
+                db, accounts, year=batch_name.today().year, paired=paired,
+                places=homes[unpaired], shut=twins.shut_for(cfg, declared, registry),
             )
             made = native.plan_rows(
                 cfg, db, tree_id=tree_id, registry=registry, batch=inbox_name, files=files,

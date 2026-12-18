@@ -809,6 +809,36 @@ def _read_tree(db: Any) -> _Tree:
     return _Tree(children=children, roots=roots, names=names, known=frozenset(known))
 
 
+def root_named(db: Any, folder: str) -> tuple[tuple[str, str], ...]:
+    """Every live node at the root a keep folder named ``folder`` would find, as ``(id, name)``.
+
+    U1133, the keep folders' lookup lent to a twin's home: gathered by
+    :func:`_shadow_key`, so a name one invisible mark away is found beside the
+    folder, never passed over. More than one is a name that decides nothing;
+    one whose name is not :func:`same_name` is the mark's, not the folder.
+    """
+    key = _shadow_key(folder)
+    if not key:
+        return ()
+    tree = _read_tree(db)
+    return tuple((node, tree.names[node]) for node in tree.roots.get(key, ()))
+
+
+def root_keys(db: Any) -> frozenset[str]:
+    """The live root nodes' names as :func:`root_named` gathers them (U1133)."""
+    return frozenset(_read_tree(db).roots)
+
+
+def same_name(name: Any, folder: Any) -> bool:
+    """Whether ``name`` is ``folder`` as a keep folder is matched (U1075, U1133)."""
+    return _keep_key(name) == _keep_key(folder)
+
+
+def shadow_key(name: Any) -> str:
+    """The key :func:`root_named` gathers a root node by (U1133)."""
+    return _shadow_key(name)
+
+
 def _near(tree: _Tree, folder: str) -> str | None:
     """The root name closest to a keep folder found nowhere (U1075), or None.
 
@@ -1482,5 +1512,5 @@ __all__ = [
     "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists", "keep_nodes",
     "keep_refusals",
     "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording", "whole_listing", "withheld_only",
-    "removals", "synced"
+    "removals", "root_keys", "root_named", "same_name", "shadow_key", "synced"
 ]

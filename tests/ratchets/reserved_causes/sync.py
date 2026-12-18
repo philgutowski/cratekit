@@ -179,6 +179,8 @@ KEBAB_LITERALS = {
         'sync-twins-listing-short',
         'sync-twins-made',
         'sync-twins-missing',
+        'sync-twins-moved',  # 2026-12-17, U1133
+        'sync-twins-not-moved',  # 2026-12-17, U1133
         'sync-twins-nothing',
         # 2026-12-09, U1093: the backfill rehearsed on a copy.
         'sync-twins-rehearsed',
