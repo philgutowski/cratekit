@@ -276,6 +276,16 @@ take it as any provider stop, after the hour.
   once so the gate shows `equal`. Then approve. A rehearsal that failed
   stops this step, reported, answering nothing.
 - **`sync.pair.account` as the session**, once its plan is read.
+- **Nothing is written until both gates are answered** (U1145). Approving
+  `sync.pair.rekordbox` writes nothing on its own: the continue stops at
+  `sync.pair.account` with a `sync-pair-unwritten` warning, and that gate's
+  screen carries `rekordbox half`, saying it is not written yet. To hold
+  the account half, answer `skip` on `sync.pair.account`, which writes the
+  rekordbox half alone and leaves the account as it is, the next pass
+  offering the account half again; never leave the gate open, since an open
+  gate writes neither side. A rehearsal's figures are not a write's: report
+  what the `sync-pair-written` warning of the command that wrote says,
+  never `data.totals.rehearsal`.
 - **The call ceiling is passed explicitly**, since a continued run keeps no
   root option: put `calls to continue`'s `--calls` (and its
   `--calls-per-hour` when it names one) before each answer, here a screen
