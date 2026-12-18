@@ -1,0 +1,87 @@
+name = "u1143"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_ceiling"
+description = "order: drop the target plus margin ceiling, so a track that runs the set past it is placed"
+file = "src/cratekit/setbuilder/order.py"
+surface = "user"
+tests = ["tests/test_setbuild_playlists.py"]
+old = '''        fits = [track for track in left if total + track.seconds <= ceiling]'''
+new = '''        fits = list(left)'''
+
+[[rows]]
+id = "M2_vocal_apart"
+description = "order: drop the rule that keeps a strong vocal from following a strong vocal"
+file = "src/cratekit/setbuilder/order.py"
+surface = "user"
+tests = ["tests/test_setbuild_playlists.py"]
+old = '''        clean = [track for track in fits if not (strong and track.strong)] or fits'''
+new = '''        clean = list(fits)'''
+
+[[rows]]
+id = "M3_vocal_lookahead"
+description = "order: drop the lookahead that places a strong vocal while more are left than clean tracks to part them"
+file = "src/cratekit/setbuilder/order.py"
+surface = "user"
+tests = ["tests/test_setbuild_playlists.py"]
+old = '''        if not strong and _tight(left):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M4_key_kept"
+description = "order: drop the narrowing to tracks that keep the key or move one place, so the tempo alone picks"
+file = "src/cratekit/setbuilder/order.py"
+surface = "user"
+tests = ["tests/test_setbuild_playlists.py"]
+old = '''        choices = kept or clean
+'''
+new = '''        choices = clean
+'''
+
+[[rows]]
+id = "M5_broken_cause"
+description = "order: name every broken step as the pool's, the round one finding"
+file = "src/cratekit/setbuilder/order.py"
+surface = "user"
+tests = ["tests/test_setbuild_playlists.py"]
+old = '''    return BROKEN_BY_VOCALS if could_keep else BROKEN_NO_PATH'''
+new = '''    return BROKEN_NO_PATH'''
+
+[[rows]]
+id = "M6_continued_left_out"
+description = "pool: keep a track already on the continued playlist as a candidate"
+file = "src/cratekit/setbuilder/playlists.py"
+surface = "user"
+tests = ["tests/test_setbuild_playlists.py"]
+old = '''    if content in on_continued:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M7_live_playlist_only"
+description = "playlist: take any node a name reaches, a folder, a smart or a removed playlist among them"
+file = "src/cratekit/setbuilder/playlists.py"
+surface = "user"
+tests = ["tests/test_setbuild_playlists.py"]
+old = '''    if not all(link.live for link in nodes.chain(node)):
+        what = "a removed playlist, or one in a removed folder"
+    elif node.kind == 0:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "M8_rows_file_kept"
+description = "rows_target: drop the refusal of a row id file already there"
+file = "src/cratekit/setbuilder/playlists.py"
+surface = "user"
+tests = ["tests/test_setbuild_playlists.py"]
+old = '''    if target.exists() or target.is_symlink():'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M9_unproven_level"
+description = "vocal: read a level with no detector recorded as proven"
+file = "src/cratekit/setbuilder/playlists.py"
+surface = "user"
+tests = ["tests/test_setbuild_playlists.py"]
+old = '''    state = "proven" if detector else "unproven"'''
+new = '''    state = "proven"'''
