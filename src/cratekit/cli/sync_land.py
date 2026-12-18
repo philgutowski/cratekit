@@ -327,6 +327,10 @@ def _closed(cfg: config.Config, verb: str) -> None:
             ) from exc
 
 
+#: U1149. What each step the second check guards reads the library for.
+_NOUNS = {REHEARSE: "rehearsal", LAND: "landing", PAIR: "pair plan"}
+
+
 def _closed_again(report: _Pass, cfg: config.Config, step: str) -> None:
     """U1149. The check again, after the tail over staging and before ``step``,
     the first step since the missing list that reads the library.
@@ -335,11 +339,14 @@ def _closed_again(report: _Pass, cfg: config.Config, step: str) -> None:
     this. rekordbox, its agent or a backup up stops the pass at ``step``,
     continued, every step before it kept, by ``--pass-run`` once they are gone.
     """
-    noun = "rehearsal" if step == REHEARSE else "landing"
+    noun = _NOUNS.get(step, step)
     try:
         _closed(cfg, f"crate {report.title}'s {noun}, which reads the library again,")
     except CratekitError as exc:
         raise _Stop(step, exc) from None
+    # One row, the latest check's, when the pair step checks after the rehearsal.
+    key = f"{report.namespace}.{CLOSED_AGAIN}"
+    report.checks[:] = [row for row in report.checks if row.get("key") != key]
     report.note(
         CLOSED_AGAIN,
         "ok",
@@ -348,15 +355,30 @@ def _closed_again(report: _Pass, cfg: config.Config, step: str) -> None:
     )
 
 
-def _say_rekordbox(report: _Pass, listed: Listed) -> None:
+def _fetched(listed: Path, cfg: config.Config) -> bool:
+    """U1149. Whether the download over ``listed`` already ended, so a continued
+    pass reads it and fetches nothing: succeeded, or failed for good. One
+    cancelled, or failed and retryable, is downloaded again (:func:`download`)."""
+    with jobs.open_store() as store:
+        job = _download_job(store, listed, cfg)
+    if job is None or job.state not in jobs.TERMINAL_STATES:
+        return False
+    return not (
+        job.state is jobs.JobState.FAILED and job.cause is not None and job.cause.retryable
+    )
+
+
+def _say_rekordbox(report: _Pass, listed: Listed, cfg: config.Config) -> None:
     """U1149. Before the download starts, say which kind of pass this is.
 
     Over :data:`OPEN_TRACKS` tracks rekordbox may be opened for the download
     and the tail; at or under it, kept closed, since the wait is short. A pass
-    with nothing to download says nothing. Both name the stop before the
-    rehearsal, the one the pass makes while rekordbox or its agent runs.
+    with nothing to download says nothing, and so does a continued pass whose
+    download over this list already ended, since it fetches nothing and its
+    wait is gone. Both name the stop before the rehearsal, the one the pass
+    makes while rekordbox or its agent runs.
     """
-    if listed.path is None or listed.tracks <= 0:
+    if listed.path is None or listed.tracks <= 0 or _fetched(listed.path, cfg):
         return
     may_open = listed.tracks > OPEN_TRACKS
     report.summary[REKORDBOX_KEY] = {"tracks": listed.tracks, "may_open": may_open}
@@ -1799,7 +1821,7 @@ def _sync_land(ctx: Context) -> Envelope:
         name = listed.land_name
         with report.timed(DOWNLOAD):
             _alone(report, cfg, staging, name, DOWNLOAD)
-            _say_rekordbox(report, listed)
+            _say_rekordbox(report, listed, cfg)
             report.summary["downloaded"] = _download(report, listed, cfg)
             before = _alone(report, cfg, staging, name, TAG)
         try:
@@ -1838,6 +1860,15 @@ def _sync_land(ctx: Context) -> Envelope:
             _keep(report, cfg, staging, name, before)
     except _Done as done:
         report.summary["stopped_at"] = done.step
+        if pairs:
+            # U1149. THE PAIR STEP READS THE LIBRARY, and rekordbox may have been
+            # opened since the preflight, for the download and the tail, so the
+            # pass checks again before it plans a pair, the owned gates or the
+            # rotation, and stops at the pair step, continuable.
+            try:
+                _closed_again(report, cfg, PAIR)
+            except _Stop as stop:
+                raise _ended(report, stop) from None
         if pairs and sync_pair_step.needs_acknowledgment(_pairs_planned(report)):
             # U1089. NOTHING LANDS, AND THE PAIRS NEED THE ACKNOWLEDGMENT: the
             # pass stops there as a landing does, never minting it, so the

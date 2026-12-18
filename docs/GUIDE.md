@@ -802,9 +802,12 @@ while rekordbox, rekordboxAgent or a backup runs (`rekordbox-running` or
 download starts, its `sync.land.rekordbox` row, a progress line and
 `data.summary.rekordbox` (`tracks`, `may_open`) say which kind of pass it is:
 over 30 tracks rekordbox may be opened for the wait, at 30 or fewer it is kept
-closed. A track added to rekordbox by hand meanwhile is in the rehearsal's own
-plan, which reads the library again. Its `sync.land.closed_again` row says the
-second check passed. The gate's verdict on that rehearsal is
+closed. A continued pass whose download already ended says nothing, since it
+fetches nothing. With `--pairs`, a pass that ends before its landing (nothing
+downloaded, or nothing to land) checks the same way before its pair step plans
+anything, and stops at `pair`. A track added to rekordbox by hand meanwhile is
+in the rehearsal's own plan, which reads the library again. Its
+`sync.land.closed_again` row says the second check passed. The gate's verdict on that rehearsal is
 `data.summary.rehearsal`: `verdict` (`equal`, `differs-in-paths`,
 `differs-in-writes`, `none`, or `skipped` when the plan only adds and no
 rehearsal was required, with the rule's `reason`) with `rehearsal_run`,

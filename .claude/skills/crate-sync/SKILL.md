@@ -151,7 +151,7 @@ status:
   file was put there, during the tail, and its `name apply` may have renamed
   it with the pass's own. It is not this skill's to sort: answer no landing,
   stop, and report what it named.
-- **It stopped at `rehearse` or `land` refused `rekordbox-running`.**
+- **It stopped at `rehearse`, `land` or `pair` refused `rekordbox-running`.**
   rekordbox or its agent was open when the tail ended (U1149); everything
   before is kept. Ask Phillip to quit rekordbox, confirm `rekordbox` and
   `rekordboxAgent` are both gone, then continue with the `--pass-run` command

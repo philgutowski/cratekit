@@ -16,12 +16,15 @@ or under it is kept closed. The tail and the landing stand in as in
 from __future__ import annotations
 
 import contextlib
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from cratekit.cli import sync_land
 from cratekit.core import jobs, rb_writer
+from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
 from tests._sync_builders import exited
 from tests.cli_drive import drive
@@ -110,6 +113,55 @@ def test_a_pass_opened_after_its_list_downloads_and_tags_then_stops_at_its_rehea
     assert len(_by_key("acquire.download")) == 1, "the continued pass downloaded again"
     assert len(landing.rehearsed) == 1 and len(landing.landed) == 1
     assert _rows(again)[REHEARSAL_ROW]["status"] == "ok"
+    # ITS DOWNLOAD ENDED, so the continued pass invites no reopening (round one).
+    assert SAID_ROW not in _rows(again)
+    assert sync_land.REKORDBOX_KEY not in _summary(again)
+
+
+def test_a_continued_long_pass_whose_download_ended_says_nothing_of_rekordbox(
+    machine, monkeypatch, tail, native, landing
+):
+    """Over the threshold, the stop and the continuation: the wait is gone, so no row."""
+    _ready(machine, monkeypatch, "101", "102")
+    monkeypatch.setattr(sync_land, "OPEN_TRACKS", 1)
+    host = Host(monkeypatch, tail)
+    first = exited(drive(["sync", "land"]), ExitCode.REKORDBOX_OPEN)
+    assert _summary(first)[sync_land.REKORDBOX_KEY] == {"tracks": 2, "may_open": True}
+    host.open = False
+    again = exited(
+        drive(["sync", "land", "--pass-run", _summary(first)["pass_run"]]),
+        ExitCode.PENDING_HUMAN,
+    )
+    assert SAID_ROW not in _rows(again)
+    assert sync_land.REKORDBOX_KEY not in _summary(again)
+    assert len(_by_key("acquire.download")) == 1
+
+
+@pytest.mark.parametrize(
+    ("state", "retryable", "fetched"),
+    [
+        (None, None, False),
+        (jobs.JobState.RUNNING, None, False),
+        (jobs.JobState.SUCCEEDED, None, True),
+        (jobs.JobState.FAILED, True, False),
+        (jobs.JobState.FAILED, False, True),
+    ],
+    ids=["none", "running", "succeeded", "failed-retryable", "failed-for-good"],
+)
+def test_a_download_a_continued_pass_fetches_again_is_a_wait_said_again(
+    machine, monkeypatch, state, retryable, fetched
+):
+    """Only a download that ended for good is passed over: one it retries is a wait again."""
+    cfg, _script = machine
+    job = None
+    if state is not None:
+        cause = None
+        if retryable is not None:
+            cause = refuse("adapter-broken", "the provider broke", retryable=retryable,
+                           origin=("test",)).cause
+        job = SimpleNamespace(state=state, cause=cause)
+    monkeypatch.setattr(sync_land, "_download_job", lambda _store, _listed, _cfg: job)
+    assert sync_land._fetched(Path("list.json"), cfg) is fetched
 
 
 def test_the_agent_alone_stops_the_pass_before_its_rehearsal(
@@ -197,8 +249,8 @@ def test_the_pass_says_before_its_download_whether_rekordbox_may_be_open(
     captured: dict[str, Any] = {}
     say = sync_land._say_rekordbox
 
-    def saying(report, listed) -> None:
-        say(report, listed)
+    def saying(report, listed, cfg) -> None:
+        say(report, listed, cfg)
         captured[sync_land.REKORDBOX] = True
 
     monkeypatch.setattr(sync_land, "_say_rekordbox", saying)
@@ -228,3 +280,24 @@ def test_a_pass_with_nothing_to_download_says_nothing_of_rekordbox(machine, monk
     envelope = exited(drive(["sync", "land"]))
     assert SAID_ROW not in _rows(envelope)
     assert sync_land.REKORDBOX_KEY not in _summary(envelope)
+
+
+# 3. The pair step reads the library too (round one)
+
+
+def test_a_pairs_pass_ending_before_its_landing_checks_again_before_planning_pairs(
+    machine, monkeypatch, tail
+):
+    """Every track refused by the download: nothing lands, and the pair step is
+    the first since the list to read the library, so it is checked again."""
+    _ready(machine, monkeypatch, "101", "102", lossy=("101", "102"))
+    monkeypatch.setattr(sync_land, "OPEN_TRACKS", 1)
+    Host(monkeypatch, tail)
+
+    envelope = exited(drive(["sync", "land", "--pairs"]), ExitCode.REKORDBOX_OPEN)
+
+    _stopped_naming(envelope, "rekordbox", sync_land.PAIR)
+    summary = _summary(envelope)
+    assert summary["download_job"] and summary[sync_land.REKORDBOX_KEY]["may_open"] is True
+    read = [argv for argv in tail.calls if argv[:2] in (["sync", "pair"], ["inbox", "rotate"])]
+    assert read == [], f"the pass read the library with rekordbox open: {read}"
