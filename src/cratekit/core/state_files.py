@@ -452,7 +452,8 @@ STATE_FILES: tuple[StateFile, ...] = (
     ),
     _installation(
         "mix_scratch", "mix_scratch",
-        "A mix fetched from a web address, one folder per address, removed when the pass ends. "
+        "A mix fetched from a web address, one folder per address, removed when the pass ends, "
+        "or kept for up to a day for the run that answers a set's account gate (U1129). "
         "INPUT and never library material: a file left beside the music is one rekordbox or a "
         "library walk could pick up.",
         medium=Medium.DIRECTORY,

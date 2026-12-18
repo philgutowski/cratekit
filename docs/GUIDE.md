@@ -1398,7 +1398,13 @@ crate match run /path/to/tracklist.txt
   inside the library), and asks `intake.file.native`.
 - `intake set` identifies a recording or a mix URL (fetched with `yt-dlp` to
   scratch, then removed) and resolves its tracks; `intake identify` names the
-  tracks and stops. Both call a paid recognition service and refuse before
+  tracks and stops. A mix whose page names the set stops at
+  `intake.set.account.confirm` after its fetch, and keeps the recording for
+  the run that answers it: `run decide ... --continue`, or the verb rerun
+  with `--run`, says `fetched: reused` and downloads nothing, as long as the
+  kept file, its page and its address are unchanged and it was downloaded
+  under 24 hours ago; otherwise it fetches again. That run removes it when it
+  ends, and any later fetch removes a kept mix past the 24 hours. Both call a paid recognition service and refuse before
   the first call without its keys. A recording over one recognition run's
   bound (about 2h45) is identified in up to three even parts, still one set.
 - `match run` sorts `Artist - Title` lines into matched, needs review and
