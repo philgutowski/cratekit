@@ -420,3 +420,40 @@ def test_an_order_placing_nothing_says_the_rows_file_was_not_written(sets, cfg, 
     assert envelope["data"]["items"] == []
     assert "setbuild-rows-not-written" in _codes(envelope)
     assert not rows_out.exists()
+
+
+def _said(envelope: dict, code: str) -> list[str]:
+    return [one["message"] for one in envelope["warnings"] if one["code"] == code]
+
+
+def test_each_short_answer_and_each_broken_cause_says_its_own_reason(sets, cfg, monkeypatch):
+    stopped = _ordered(
+        ["--from-playlist", DEEP, "--from-playlist", BEGUN, "--minutes", "10", "--margin", "0"],
+        cfg)
+    (said,) = _said(stopped, "setbuild-order-short")
+    assert "cannot fill" not in said and "a wider --margin lets it land" in said
+    small = _ordered(["--from-playlist", DEEP, "--minutes", "120"], cfg)
+    (said,) = _said(small, "setbuild-pool-short")
+    assert "29.0 minutes of music in all" in said and "no order can fill the set" in said
+    # Rows 2 and 3 strong: from Begun's strong 2, 3 keeps the key and is set aside.
+    monkeypatch.setattr(playlists, "vocal", lambda path, cut, reader: ("proven", False))
+    monkeypatch.setattr(
+        playlists, "pool",
+        lambda found, judge, real=playlists.pool: real(
+            found, lambda row: ("proven", row.row in ("2", "3"))))
+    vocals = _ordered(["--from-playlist", PEAK, "--continue", BEGUN, "--minutes", "6",
+                       "--margin", "0"], cfg)
+    (said,) = _said(vocals, "setbuild-key-step-broken")
+    assert "the rule that keeps two strong vocals apart set it aside" in said
+    assert "place 1, 8A to 3B" in said
+    whole = _ordered(["--from-playlist", DEEP, "--from-playlist", PEAK, "--continue", BEGUN,
+                      "--minutes", "30", "--margin", "0"], cfg)
+    said = _said(whole, "setbuild-key-step-broken")
+    assert len(said) == 1 and "no track left that fits keeps the key" in said[0]
+
+
+def test_an_opening_with_no_tempo_says_its_tempo_step_is_not_judged(sets, cfg):
+    _run(cfg, "UPDATE djmdContent SET BPM = 0 WHERE ID = '2'")
+    envelope = _ordered(["--from-playlist", DEEP, "--continue", BEGUN, "--minutes", "12"], cfg)
+    assert "setbuild-opening-untimed" in _codes(envelope)
+    assert envelope["data"]["items"][0]["tempo_step"] is None

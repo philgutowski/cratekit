@@ -36,6 +36,7 @@ KEBAB_LITERALS = {
         'setbuild-key-step-broken',
         'setbuild-opening-unkeyed',
         'setbuild-opening-unread',
+        'setbuild-opening-untimed',
         'setbuild-order-short',
         'setbuild-playlist-refused',
         'setbuild-playlists',

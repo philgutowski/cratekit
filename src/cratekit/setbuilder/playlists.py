@@ -514,8 +514,14 @@ def _warnings(
     if made.opening is not None and not made.opening.key:
         note(
             "setbuild-opening-unkeyed",
-            f"the playlist's last track, {made.opening.display}, carries no Camelot key, so "
-            f"the first step is not judged",
+            f"the playlist's last live track, {made.opening.display}, carries no Camelot key, "
+            f"so the first step's key is not judged",
+        )
+    if made.opening is not None and made.opening.tempo is None:
+        note(
+            "setbuild-opening-untimed",
+            f"the playlist's last live track, {made.opening.display}, carries no tempo, so "
+            f"the first step's tempo change is not judged",
         )
     return said
 

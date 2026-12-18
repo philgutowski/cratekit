@@ -160,7 +160,7 @@ def _playlist_flags(parser) -> None:
     )
     parser.add_argument(
         "--continue", dest="continue_from", default=None, metavar="PLAYLIST",
-        help="continue this playlist from its last track, leaving out every track "
+        help="continue this playlist from its last live track, leaving out every track "
         "already on it",
     )
     parser.add_argument(
