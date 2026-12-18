@@ -134,7 +134,8 @@ hunt what a green suite cannot see, as METHOD lists.
   (U1097) rewrite, rename or remove what is there in every item,
   and `restore`, `route resort`, `adopt move`, `organize` and `tree cutover`
   replace, remove or move what is there with no plan that can be read as adds
-  only with certainty, so they rehearse every write; every other verb rehearses
+  only with certainty, so they rehearse every write, `analyze adopt`, `inbox
+  analyzed` and `route resort` by their own `--rehearse` (U1138); every other verb rehearses
   every write, and `crate swipe apply` always. Never relaxed: `rekordbox`
   and `rekordboxAgent` confirmed gone before any write, the guarded writer and its integrity check after commit,
   both backups under five days old before a live write, the beat grid suites

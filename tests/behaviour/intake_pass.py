@@ -41,6 +41,9 @@ def _two_acts(stage, verb: list[str], gate: str = GATE):
         # REHEARSED WHEN THE RULE REQUIRES, as a pass does: a landing that pushes a
         # playlist already in INBOX down is a change (U1119).
         assert stage.json(*verb, "--rehearse", "--if-required").code == OK
+    if verb[:2] == ["inbox", "analyzed"]:
+        # ALWAYS REHEARSED, as a visit does: every row cleared is a change (U1138).
+        assert stage.json(*verb, "--rehearse").code == OK
     assert stage.crate(*verb).code == ASKED
     refused = stage.json(*verb)
     assert refused.code == ASKED, refused.stdout

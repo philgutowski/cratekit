@@ -212,6 +212,7 @@ KEBAB_LITERALS = {
         'recovery-target-refused',
         'refill-playlist-outside-inbox',
         'refused-by-policy',
+        'rehearsal-copy-incomplete',  # 2026-12-17, U1138
         'rehearsal-required',  # 2026-12-09, U1092
         'rehearsal-verdict-refused',  # 2026-12-01, U964
         'rekordbox-absence-unconfirmed',  # 2026-11-05, U211.

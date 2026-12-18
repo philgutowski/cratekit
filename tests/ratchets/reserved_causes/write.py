@@ -96,9 +96,7 @@ KEBAB_LITERALS = {
         'inbox-vocal-untagged',  # 2026-11-24, R-2062
         'internal-error',
         'job-unknown',
-        'no-derivable-tree',
         'no-native-tree',
-        'nothing-to-add',
         'refused-by-policy',
         'resort-again',
         'resort-artifacts',

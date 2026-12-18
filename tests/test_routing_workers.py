@@ -240,6 +240,10 @@ def _drive(argv: list[str]) -> tuple[int, dict]:
         and "--run" not in argv
     ):
         run_id = document["run_id"]
+        # REHEARSED FIRST, as a sitting does, since every resort that writes is (U1138).
+        if "--job" not in argv:
+            rehearsed, envelope = _drive_once([*argv, "--rehearse"])
+            assert rehearsed == int(ExitCode.OK), envelope
         decided, envelope = _drive_once(
             ["run", "decide", run_id, RESORT_GATE, "apply", "--actor", "a-person"]
         )
@@ -2516,9 +2520,9 @@ def test_a_vox_tag_a_no_vocals_answer_took_off_files_the_track_outside_with_vox(
 
 def test_a_plan_frozen_before_the_untagged_count_says_so_rather_than_zero():
     """R-2056, the R-2020 rule: absence of a count is not a count of nothing."""
-    older = routing_cli._resort_facts([], {"trees": [TREE_ID], "unidentified": []})
+    older = routing_cli.resort_facts([], {"trees": [TREE_ID], "unidentified": []})
     assert older["vocal untagged"] == routing_cli.UNRECORDED_UNTAGGED
-    counted = routing_cli._resort_facts([], {"trees": [TREE_ID], "untagged": 0})
+    counted = routing_cli.resort_facts([], {"trees": [TREE_ID], "untagged": 0})
     assert counted["vocal untagged"] == 0
 
 
