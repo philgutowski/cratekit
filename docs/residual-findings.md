@@ -2927,3 +2927,27 @@ or the floor is held above zero. Ledger only.
 **Measured cost.** Measured on this container: it passed in the baseline at `f0027c5a9` and failed later in the same session, alone, three times, and alone on an export of `origin/main` at `ed55d7afb`, so it moves with the machine, not with any branch. No user facing cost; a cloud battery can read it as a branch's failure.
 
 **Closes when:** the test makes the inode it needs above the bound by construction, or skips the case when the filesystem hands out one below it. Ledger only.
+
+---
+
+## R-2776. A --pairs pass's other ways on, and the duplicate second check row's filter, are unheld
+
+**Found:** at the review of #1598, U1149, round two, 2026-12-18.
+
+**The mechanism.** Round two of U1149 found the stop at `pair` printed `crate sync land --pass-run RUN` without `--pairs`, so continuing it as printed planned no pair; `_ended` now keeps the flag for every stop of a `--pairs` pass. The other ways on `sync_land.py` prints (an intake job that failed, open passes to choose from, a staging folder held by an earlier pass, a refused preflight on `--pass-run`) still call `_continue_command` without it, as before U1149. And `_closed_again` drops an earlier `closed_again` row before adding its own, so a pass whose rehearsal found nothing and then checks again at the pair step carries one row; round two removed that filter and no test failed.
+
+**Measured cost.** Not driven past reading: the menu bar app and `sync night` add `--pairs` themselves, so only a person continuing by hand loses the pair planning, which the next pass with `--pairs` makes. The duplicate row would be a second `sync.land.closed_again` row no reader keys on.
+
+**Closes when:** `_continue_command` takes the pass's own flags at every call, and a test reads one `closed_again` row after a rehearsal that found nothing in a `--pairs` pass. Ledger only: no named cost was driven.
+
+---
+
+## R-2777. A long pass's tag guess and name apply read the live database in place while rekordbox may be open
+
+**Found:** at the build of #1598, U1149, 2026-12-18.
+
+**The mechanism.** Since U1149 a pass over 30 tracks tells the person rekordbox may be opened for the download and the tail over staging. Two tail steps read the live database in place, read only, with `require_closed=False`, as they always allowed: `tag guess` votes by the library's genres by artist (`tagging/guess_cli.py`, `_library`) and `name apply` refuses to rename a path the collection records (`write/naming_cli.py`, `_recorded`). With rekordbox open those reads may miss what rekordbox holds and has not yet written to the file, so a guess may lack a vote, and a staging file imported by hand into rekordbox during the tail could be renamed under it. Nothing is written to the database by either step, and the rehearsal and the landing read the library again behind the second check.
+
+**Measured cost.** Not driven: no container runs rekordbox, and the producer (a person importing a staging file by hand mid tail) was not reproduced. A missed vote leaves a genre for the person, as a guess with no vote does today.
+
+**Closes when:** the next attended pass over 30 tracks with rekordbox open is read for a guess or a rename that differs from a closed run, or the two reads take a copy behind their own check. Ledger only: unmeasured, and it closes at a sitting.
