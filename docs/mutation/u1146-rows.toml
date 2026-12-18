@@ -1,0 +1,136 @@
+name = "u1146"
+pass_kind = "full"
+
+[[rows]]
+id = "D1_today_reads_the_held_day"
+description = "today: ignore the pass's day held for the landing, so every name reads the calendar again"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_names.py", "tests/test_intake_land_rehearse.py"]
+old = '''    return held.day if held is not None else calendar_today()'''
+new = '''    return calendar_today()'''
+
+[[rows]]
+id = "D3_pass_name_round_trip"
+description = "pass_started: drop the rebuild of the name, so a bare run, a label run's pass, reads as a sync pass's"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py"]
+old = '''    if missing_cli.synced_name(run_id) != pass_name:
+        return None'''
+new = '''    if False:
+        return None'''
+
+[[rows]]
+id = "D4_stamp_is_utc"
+description = "pass_started: read the stamp as a local time, not UTC, so an evening pass west of Greenwich is dated the next day"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py"]
+old = '''            tzinfo=timezone.utc,'''
+new = '''            tzinfo=None,'''
+
+[[rows]]
+id = "D5_day_is_the_local_calendar_s"
+description = "pass_day: take the UTC day of the instant, not the local calendar's, the sitting's case"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py"]
+old = '''    return began.astimezone().date() if began is not None else None'''
+new = '''    return began.date() if began is not None else None'''
+
+[[rows]]
+id = "D6_named_on_holds"
+description = "named_on: hold nothing, so the landing names by the calendar"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_names.py"]
+old = '''    token = _NAMED_ON.set(PassDay(day, pass_name or "") if day is not None else None)'''
+new = '''    token = _NAMED_ON.set(None)'''
+
+[[rows]]
+id = "D7_named_on_lets_go"
+description = "named_on: never put back what was held, so one landing's day leaks into what runs after it"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py"]
+old = '''        _NAMED_ON.reset(token)'''
+new = '''        pass'''
+
+[[rows]]
+id = "D8_facts_only_when_not_today"
+description = "named_on_facts: say names dated when the day is today too"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_names.py"]
+old = '''    if held is None or held.day == now:'''
+new = '''    if held is None:'''
+
+[[rows]]
+id = "D9_facts_said"
+description = "named_on_facts: never say the day the names carry"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_names.py"]
+old = '''    if held is None or held.day == now:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "D10_inbox_names_read_the_day"
+description = "inbox_names: date the account playlists by the calendar, so a month's turn renames them in the morning"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1091_month_word.py"]
+old = '''    on = today()
+    taken = {*held, batch}'''
+new = '''    on = calendar_today()
+    taken = {*held, batch}'''
+
+[[rows]]
+id = "L1_landing_holds_the_pass_s_day"
+description = "intake_land: hold no day for the landing, the sitting's defect, so the morning's plan is stale"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_names.py", "tests/test_intake_land_rehearse.py", "tests/test_intake_land_native.py"]
+old = '''    with batch_name.named_on(batch_name.pass_day(pass_name), pass_name):'''
+new = '''    with batch_name.named_on(None, pass_name):'''
+
+[[rows]]
+id = "L2_native_screen_says_the_day"
+description = "_land_native shown_of: leave the names dated line off the native gate screen"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_native.py"]
+old = '''        shown.update(batch_name.named_on_facts())'''
+new = '''        pass'''
+
+[[rows]]
+id = "L3_bridge_screen_says_the_day"
+description = "_shown: leave the names dated line off the bridge's gate screen"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_names.py", "tests/test_intake_land.py"]
+old = '''        **batch_name.named_on_facts(),'''
+new = ''''''
+
+[[rows]]
+id = "L4_free_at_the_write"
+description = "_land_native write: drop the free name check under the batch lock (existing guard, R-432), which the fixed day keeps"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_names.py", "tests/test_intake_land_native.py", "tests/test_u1146_pass_day.py"]
+old = '''            if ctx.args.name is None:
+                _still_free(cfg, planned.batch)
+            landed_native'''
+new = '''            if False:
+                _still_free(cfg, planned.batch)
+            landed_native'''
+
+[[rows]]
+id = "L5_free_name_before_the_gate"
+description = "free: take the day's name though a folder or record keeps it (existing guard, U110), so two passes of one day share a batch"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1146_pass_day.py", "tests/test_intake_land_names.py"]
+old = '''    while taken(cfg, candidate, recorded=recorded):'''
+new = '''    while False:'''
