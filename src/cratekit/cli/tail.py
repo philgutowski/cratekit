@@ -91,6 +91,11 @@ NAME_OPTION = "apply"
 #: The landing's gate, explicit, answered by a separate recorded act.
 LAND_GATE = "intake.land.native"
 LAND_OPTION = "apply"
+#: The set backfill's gate, explicit too, where a set with nothing to land
+#: stops under ``intake land-set`` (U1135). Spelled here, not imported.
+INSPIRATION_GATE = "intake.inspiration.approve"
+#: The gates a chain stops at whose answer that writes is ``apply``.
+APPLY_GATES: frozenset[str] = frozenset({LAND_GATE, INSPIRATION_GATE})
 #: The actor the session answers as (CLAUDE.md, 2026-09-29).
 SESSION_ACTOR = "session"
 
@@ -973,7 +978,7 @@ def attended(chain: Chain, stop: Attend, *, after: Sequence[str]) -> Attended:
     if stop.cause.reason == GATE_STOP:
         run_id = str(detail.get("run_id") or "")
         gate = str(detail.get("gate") or "")
-        option = LAND_OPTION if gate == LAND_GATE else "OPTION"
+        option = LAND_OPTION if gate in APPLY_GATES else "OPTION"
         steps: tuple[str, ...] = (
             f"read the plan, then answer the gate as the session: crate run decide "
             f"{run_id} {gate} {option} --actor {SESSION_ACTOR}",
@@ -1046,11 +1051,13 @@ __all__ = [
     "lift_verdict",
     "ALL_SCORED",
     "ANALYZE",
+    "APPLY_GATES",
     "ANALYZE_PLAYLIST",
     "GATE_STOP",
     "GUESS",
     "GUESS_VERB",
     "GUESS_WORDS",
+    "INSPIRATION_GATE",
     "LAND",
     "LAND_GATE",
     "LAND_OPTION",

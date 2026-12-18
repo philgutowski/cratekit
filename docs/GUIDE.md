@@ -977,8 +977,9 @@ them under `pair_downloads_taken`.
   extracted from its stream, reported under the `.m4a` it guessed for a track
   whose catalogue entry carries no quality tags) lands as the file it saved,
   checked lossless like any other (U1114).
-- One pass stages at a time: `sync land`, `label sync --go` and the night pass
-  below each hold one staging lock for the whole of a run, and a second
+- One pass stages at a time: `sync land`, `label sync --go`, `intake
+  land-set` and the night pass below each hold one staging lock for the whole
+  of a run, and a second
   refuses `staging-held`, naming the holder's verb, process, run and start.
   `crate schedule install` and `remove` hold it too while they boot the night's
   agent out, so they wait for any pass, never ending a night in progress.
@@ -1397,7 +1398,13 @@ crate match run /path/to/tracklist.txt
   inside the library), and asks `intake.file.native`.
 - `intake set` identifies a recording or a mix URL (fetched with `yt-dlp` to
   scratch, then removed) and resolves its tracks; `intake identify` names the
-  tracks and stops. Both call a paid recognition service and refuse before
+  tracks and stops. A mix whose page names the set stops at
+  `intake.set.account.confirm` after its fetch, and keeps the recording for
+  the run that answers it: `run decide ... --continue`, or the verb rerun
+  with `--run`, says `fetched: reused` and downloads nothing, as long as the
+  kept file, its page and its address are unchanged and it was downloaded
+  under 24 hours ago; otherwise it fetches again. That run removes it when it
+  ends, and any later fetch removes a kept mix past the 24 hours. Both call a paid recognition service and refuse before
   the first call without its keys. A recording over one recognition run's
   bound (about 2h45) is identified in up to three even parts, still one set.
 - `match run` sorts `Artist - Title` lines into matched, needs review and
@@ -1424,7 +1431,9 @@ crate intake missing --list PATH      # a text list, searched on the provider
   is written as `NAME-found-DIGEST.list.json`, so a run after a review answer
   writes a new list.
 - A missing track already sitting in download staging (same ISRC) is counted
-  `staged` and not listed.
+  `staged` and not listed. `--staging FOLDER` reads that folder instead, such
+  as a set's own under `intake land-set`, so a file in staging itself is not
+  counted.
 - With `--run`, a track a marked playlist was settled without, whose review
   question a person answered for the other version since (`crate sync
   leftovers`), is listed with the pass's own missing tracks once the library,
@@ -1451,11 +1460,14 @@ Download and audit:
 
 ```bash
 crate acquire download LIST
+crate acquire download LIST --into FOLDER   # into a folder of its own inside download staging
 crate acquire audit                # files that break the lossless policy
 ```
 
 `acquire download` fetches into download staging through the configured
-adapter, paced. A track refused for good is skipped and named in an
+adapter, paced. `--into` names a folder of its own directly inside download
+staging, which the job freezes, so a landing of that folder takes this
+download alone; a folder anywhere else, or with `--job`, is refused. A track refused for good is skipped and named in an
 `acquire-refused` warning. The provider answers a track the account may not
 stream with the same 401 as a session it rejects, so the vendored adapter reads
 a 401 on a track's stream, right after the lookup of that same track succeeded,
@@ -2308,6 +2320,7 @@ continue; nothing fetched is fetched again. It needs a native intake tree.
 
 ```bash
 crate intake set https://example.com/mix --dj NAME --set-name NAME
+crate intake land-set JOB [JOB ...]         # each identified set to its landing gate, in a folder of its own
 crate export set TRACKLIST [--name NAME]    # a set or typed tracklist as a private account playlist
 crate export archive [NAME]                 # file a downloaded set's playlist in Downloaded Sets <year>, recorded as taken
 ```
@@ -2319,6 +2332,36 @@ among them) read as a space, joiners dropped and the spaces closed (U1128).
 Letters in any script, punctuation, math and currency signs stay. A word you
 type is used exactly as typed, and a title of symbols alone asks for
 `--set-name`.
+
+`intake land-set` takes each finished set job, in the order given, from its
+missing tracks to its landing gate, as `sync land` does for a pass: `intake
+missing --job JOB --staging FOLDER --out LISTS`, `acquire download LIST
+--into FOLDER`,
+then the tail (`tag folder`, `tag guess`, `analyze run`, `analyze restamp`,
+`name apply`), the rehearsal when the rule requires one, and `intake land
+FOLDER --set JOB`, which stops at `intake.land.native`. Each set has a folder
+of its own, `set-JOB` inside download staging, so a set lands as its own batch
+with its own INSPIRATION playlist and a file another download left in
+staging is never moved or landed by it. A set whose every track is owned
+plans `intake inspiration --job JOB` to its gate instead. A refusal (two
+files `name apply` would give one name, a rehearsal that fails) ends that set
+alone, the files named and left in its folder, and the next set goes on; a
+track refused for good at the download is named and the set still lands. The
+run ends at the first set waiting at its gate, naming the sets after it: once
+that landing is answered and applied, run the same command again, so the next
+set's missing list and plan are read after it. Every run reads each set's
+missing list again: a set whose playlist a landing recorded, with nothing
+left to download and nothing in its folder, reads `landed`; one asking for a
+track again (a review question answered since) is taken on. Each landing of a
+set has a missing list and a download of its own, under
+`lists/set-JOB-N` in download staging, N counting the set's recorded
+landings, so a run again over a set still waiting reuses its download, and
+the next part after a landing asks afresh, a track refused for good asked
+once more and the set then read `landed`. Each set's
+summary names its folder, batch, playlist and member count, the tracks left
+out and the files left without a genre. It refuses while rekordbox or a
+backup is running, and answers only `name apply`'s confirm inline, as `sync
+land` does, never a landing's gate.
 
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score; the rest are named on
@@ -5001,7 +5044,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `provider-call-ceiling` | The command hit the provider call ceiling (`[provider] calls_per_command`, 500). Run the printed command; `--calls N` raises it for one run, as `crate --calls N job resume JOB_ID`, with `--calls-per-hour` beside it when N is above the hour's budget, 1,500. |
 | `provider-budget` | The account has made as many provider calls in the last hour as this command may (`[provider] calls_per_hour`, 1,500, reads stopping at 1,125), counted across every command and copy. Wait until the time it names, then run it again or `crate job resume JOB_ID`; `crate --calls-per-hour N` raises the hour for one run. A `--calls` above the whole hour is refused the same way: lower it, or raise the hour with it. A `label sync` walk over every label refuses first when its estimate will not fit; ask one label with `--next --label NAME`, or one genre's labels with `--genre GENRE`. |
 | `provider-night-budget` | The night pass has made as many provider calls as its line allows, the lower of what is left of `[provider] night_calls` (1,200, noon to noon, counted across every process) and one command's ceiling (500), or what it spent cannot be read. A stop at the line needs nothing: the night pass's next firing continues it, or continue it at the Mac with `crate sync land --pass-run RUN`. A spend that cannot be read refuses every firing of that night and names the ledger and the gate's state file to look at; the next night starts afresh. |
-| `staging-held` | Another pass is downloading into the staging folder (`sync land`, `label sync --go` or `sync night`), named in the message, or `crate schedule install` or `remove` is changing the night's schedule. Wait for it to end, then run this again. |
+| `staging-held` | Another pass is downloading into the staging folder (`sync land`, `label sync --go`, `intake land-set` or `sync night`), named in the message, or `crate schedule install` or `remove` is changing the night's schedule. Wait for it to end, then run this again. |
 | `schedule-launchctl-failed` | launchctl refused to load or unload the night pass's agent; its own words are in the message. An install that failed at the load leaves nothing installed, unless launchd may still hold the agent, when its plist is kept and the message says so; a bootout of the earlier agent that failed leaves it installed as it was. Read `crate schedule show`, then run the verb again. |
 | `schedule-agent-unusable` | The agent `crate schedule show` read cannot be read, its `crate` is gone, launchd holds it with no plist, or it is anything but the agent install writes; the message names each difference. `crate schedule install` replaces it; `crate schedule remove` takes it away. |
 | `schedule-agent-unwritten` | The night pass's plist could not be written or removed, the reason in the message. On a replace, the earlier schedule is booted out and its plist kept until the next login. Make your `Library/LaunchAgents` writable and install again. |

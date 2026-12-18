@@ -2309,3 +2309,135 @@ producer is a hand edited non standard spelling.
 **Measured cost.** Read, not driven: the app was not changed. The night's line, as `crate sync night --last` and doctor print it, ends with the retry's hour.
 
 **Closes when:** the app shows the retry row, a Swift card. Ledger only.
+
+---
+
+## R-2742. A pass whose tail runs over download staging may walk into a set's own folder waiting at its gate
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` keeps each set's files in `set-JOB`
+inside download staging until its landing is applied. `sync land` and `label
+sync --go` run their tail over staging itself; a real `tag folder
+--queue-only` over staging queued a waiting set's files beside the pass's own,
+and `name apply` walks the folder tree too. The landing of staging takes its
+top level only, so no set file is landed by the pass. Bandcamp batch folders
+inside staging had this shape before this unit.
+
+**Measured cost.** Not driven past the queue (the tag job would search the
+catalogues): a set's files may be tagged or renamed by another pass, which at
+worst moves its waiting gate's digest, read `decision-stale` at its apply and
+planned again by running `intake land-set` again. Unmeasured.
+
+**Closes when:** the tail's walks over staging leave its subfolders out, or a
+pass refuses beside a set folder holding files. Ledger only until a cost is
+driven.
+
+---
+
+## R-2743. A set's track refused for good is asked of the provider again once after each landing of the set
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` gives each landing of a set a missing list
+and a download of its own, numbered by the landings recorded, so the part
+after a landing asks afresh. A track the provider refused for good (lossy only,
+unavailable) is still missing, so it is listed and asked once more in that
+part; refused again, the set reads `landed`, and later runs reuse that part's
+download and ask nothing.
+
+**Measured cost.** Driven in `tests/test_intake_land_set.py`: one provider
+request per such track after each landing, refused again; nothing downloaded
+or misreported.
+
+**Closes when:** a part's missing list leaves out a track an earlier part's
+download refused for good, unless a person asks for it again. Ledger only.
+
+---
+
+## R-2744. A track two sets miss is downloaded twice when the first set stops on a refusal before its landing
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` reads each set's missing list against the
+library and the set's own folder only. When the first set stops on a refusal
+(two files `name apply` would give one name, a failed rehearsal), the run goes
+on to the next, whose missing list still lacks the shared track, so it is
+downloaded again into the second set's folder. A set that waits at its gate
+ends the run, so this does not happen then.
+
+**Measured cost.** Driven at review: the fake adapter fetched the shared track
+twice and both set folders held a copy. Whether the first set's later landing
+files a second copy into the library was not driven (the native landing was
+stood in), so that cost is unmeasured. Two uploads of one mix share most
+tracks, so the shape is reachable.
+
+**Closes when:** a set's missing list counts a file another set's folder holds
+as staged and names it, or the later landing is shown to refuse or skip a copy
+the library already holds. Ledger only until the landing's cost is measured.
+
+---
+
+## R-2745. A sweep at the 24 hour bound can remove a kept mix a pass in another process has just judged reusable
+
+**Found:** at the review of #1553, U1129, 2026-12-17. Argued from the source, not driven.
+
+**The mechanism.** `fetch.fetched` judges a kept recording with `_reusable`
+and then unlinks its record, so no sweep reads it as waiting. Between the two
+there is a window. A pass over another address in another process, sweeping
+at that same moment with the download just past `fetch.KEPT_HOURS`, removes
+the folder, and the reusing pass meets a missing file in the carver or the
+identifier, a refusal over a recording that is gone.
+
+**Measured cost.** Unmeasured: it needs two passes in two processes within
+the same instant, at the 24 hour boundary. The reusing pass refuses loudly
+and nothing in the library is touched; a rerun fetches again.
+
+**Closes when:** the record is claimed by an atomic rename before it is
+judged, so a sweep and a reuse cannot both hold it. Ledger only.
+
+---
+
+## R-2746. An abort recorded at a set's account gate without continuing leaves its kept mix until the day's bound and another fetch
+
+**Found:** at the build of #1553, U1129, 2026-12-17.
+
+**The mechanism.** `intake set` over a mix URL whose page names the set
+keeps the fetched recording when it stops at `intake.set.account.confirm`
+(U1129), for the run that answers the gate. An `abort` answered with
+`--continue`, or followed by the verb rerun with `--run`, ends a pass that
+removes it. An `abort` recorded by `crate run decide` alone, or by `crate run
+retire`, reaches no code of the intake verb, so the folder stays until a later
+fetch of any mix finds its download past `fetch.KEPT_HOURS` (24) and sweeps
+it, or the same address is fetched again. No verb sweeps it on a schedule.
+
+**Measured cost.** Disk space under the installation state root, a few
+hundred megabytes per abandoned set, never library state. Read from the
+source, not driven: `run decide` without `--continue` runs no intake code.
+
+**Closes when:** `run decide` and `run retire` tell the owning verb an abort
+was recorded (a hook in `cli/verbs/runs.py`, outside U1129's area), or doctor
+reports and offers to clear `mix_scratch`. Ledger only: disk space alone
+meets none of the board bar's four costs.
+
+---
+
+## R-2747. intake identify over the address of a set stopped at its account gate uses up the kept mix, so the set's answer downloads again
+
+**Found:** at the review of #1553, U1129, 2026-12-17.
+
+**The mechanism.** The kept recording is one per address, and
+`fetch.fetched` lends it to whichever pass over that address comes next.
+`intake identify` over the same URL reuses it, consumes its record and
+removes the folder when it ends, so the run that answers the set's gate finds
+nothing kept and fetches again, as it did before U1129. The reuse itself is
+sound: the recording is provably the same one.
+
+**Measured cost.** One more download of the mix. Driven by the round one
+review on fixtures: stop, `intake identify URL` (reused, one download), then
+`run decide ... --continue` (two downloads). `docs/GUIDE.md` says a missing
+kept copy is fetched again.
+
+**Closes when:** a lend that will not keep (identify) leaves a kept folder
+for the verb that kept it, or the record names the verb it waits for. Ledger
+only: a download is none of the board bar's four costs.
