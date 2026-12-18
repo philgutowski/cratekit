@@ -43,7 +43,10 @@ account playlist read whole keeps, beside these fields, what a pair plan reads
 (:mod:`cratekit.sync.pair_held`), taken under :data:`MARKED_FOR` as ``swipe
 unlist`` takes its tracks. A read either verb makes under the mark an entry
 was held under keeps the other's fields; under another mark they go with the
-old read, and the pair reads that playlist again.
+old read, and the pair reads that playlist again. A PLAYLIST THE PAIR WRITE'S
+CHECK PROVED MOVED IS LET GO WHOLE (U1144, :meth:`SyncedReads.drop`): a track
+the service relinks to a new release keeps the count and the stamp, so the mark
+alone would vouch for the old read, and every verb reads that playlist again.
 
 Written as it goes, every :data:`FLUSH_EVERY` changes and on the way out, the
 call ceiling's park and the hour's included, so a stopped run keeps what it
@@ -361,6 +364,18 @@ class SyncedReads:
         self.entries[account].update(extra or {})
         self.dropped.pop(account, None)
         self.kept[account] = None
+        self._counted()
+
+    def drop(self, account: str) -> None:
+        """Let go of the held read of ``account``, since a reader proved the playlist moved (U1144).
+
+        RECORDED AS DROPPED NOW, so a flush keeps no read of it made before
+        this moment, from this run or another; a read made after stands.
+        """
+        moment = unavailable.now()
+        self.entries.pop(account, None)
+        self.kept.pop(account, None)
+        self.dropped[account] = moment
         self._counted()
 
     def _counted(self) -> None:

@@ -22,12 +22,20 @@ row set aside, the window agreeing with the unpaged read (U226), and, as the
 store itself asks, as many tracks as the listing counts under a settled stamp.
 A pair whose plan stopped part way keeps no read and no plan.
 
+A READ THE WRITE'S CHECK PROVED MOVED IS LET GO (U1144, :func:`let_go`). The
+service can relink a track to a new release and keep the playlist's count and
+stamp, so the listing vouches for a read that no longer stands; the check
+before the write reads every list afresh and refuses, and a refusal that left
+the read held would make the next plan from it again, to the same digest and
+the same refusal. Only a list the check read and found other than the plan
+read it is let go; one it could not list, or read lagging, keeps its read.
+
 Layer: modules.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Any
 
@@ -188,6 +196,23 @@ class PairReads:
         return tuple(found)
 
 
+def let_go(cfg: config.Config, account_ids: Iterable[str]) -> str:
+    """Let go of the held reads of account playlists the write's check proved moved (U1144).
+
+    The next plan reads each from the account, so its digest names what the
+    account holds now. Answers why the store could not be written, ``""`` when
+    it was or there was nothing to let go.
+    """
+    gone = list(dict.fromkeys(account_ids))
+    if not gone:
+        return ""
+    store = removed_kept.SyncedReads(cfg)
+    for account_id in gone:
+        store.drop(account_id)
+    store.flush()
+    return store.unkept
+
+
 def fresh_needed(reader: Any, target: Any, held: Any, now: datetime | None = None) -> str:
     """Why this pair's account playlist is read now whatever is held, or ``""``."""
     from cratekit.sync import pair_read
@@ -220,5 +245,5 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
 
 __all__ = [
     "FROM_HELD", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "read", "readable_of", "stored",
+    "let_go", "read", "readable_of", "stored",
 ]

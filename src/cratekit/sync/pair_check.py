@@ -201,6 +201,9 @@ class Moved:
     playlist_id: str
     name: str
     why: str
+    #: U1144. The account listing read now holds other tracks than the plan
+    #: read, so the read the plan was made from no longer stands.
+    listed: bool = False
 
     def shown(self) -> dict[str, str]:
         return {
@@ -236,7 +239,9 @@ def check(
     listings with their shortfall, rows to add, a made side's folder or home,
     and where a product paired playlist stands. EVERY PAIR, whichever gate
     applied, since each side's writes were merged from both. It never matches
-    a track. Anything moved refuses ``decision-stale`` naming every list.
+    a track. Anything moved refuses ``decision-stale`` naming every list,
+    and the held read of each account playlist read other than the plan read
+    it is let go (U1144), so the next plan is made from the account.
 
     Answers each account listing as read, every unread track in its place
     (R-1264), so a pair with nothing to write there keeps it as its snapshot.
@@ -323,7 +328,7 @@ def check(
                 # U210. PART WRITTEN BY THIS RUN: only its own write's doing.
                 why = _beyond(one, now, ordering=_ordered_by_this_run(one, of(one)))
                 if why:
-                    moved.append(Moved(ACCOUNT_SIDE, account_id, one.name, why))
+                    moved.append(Moved(ACCOUNT_SIDE, account_id, one.name, why, listed=True))
                 elif not one.target.new and withheld != one.withheld:
                     moved.append(
                         Moved(
@@ -331,16 +336,25 @@ def check(
                             account_id,
                             one.name,
                             "withholds a different number of tracks than the plan read",
+                            listed=True,
                         )
                     )
                 elif unread_moved:
-                    moved.append(Moved(ACCOUNT_SIDE, account_id, one.name, unread_said))
+                    moved.append(
+                        Moved(ACCOUNT_SIDE, account_id, one.name, unread_said, listed=True)
+                    )
                 else:
                     # U220. The listing a refused order is checked against (R-1264).
                     listed[account_id] = tuple(listing.order)
             elif now != tuple(one.account_now):
                 moved.append(
-                    Moved(ACCOUNT_SIDE, account_id, one.name, _differs(one.account_now, now))
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        _differs(one.account_now, now),
+                        listed=True,
+                    )
                 )
             elif withheld != one.withheld:
                 moved.append(
@@ -349,10 +363,13 @@ def check(
                         account_id,
                         one.name,
                         "withholds a different number of tracks than the plan read",
+                        listed=True,
                     )
                 )
             elif unread_moved:
-                moved.append(Moved(ACCOUNT_SIDE, account_id, one.name, unread_said))
+                moved.append(
+                    Moved(ACCOUNT_SIDE, account_id, one.name, unread_said, listed=True)
+                )
             else:
                 # EVERY ID IN ITS PLACE (R-1264), the snapshot a pair with nothing to write keeps.
                 listed[account_id] = tuple(listing.order)
@@ -615,20 +632,62 @@ def check(
     finally:
         rb_writer.close_db(db)
     if moved:
-        raise refuse(
-            "decision-stale",
-            f"{len(moved)} list(s) moved since the plan the gates showed, so nothing "
-            f"{'more ' if begun else ''}was written: "
-            + "; ".join(one.said() for one in moved)
-            # U210. Unreadable steps are why every list was read as the plan read it.
-            + (f"; {unread}, so every list was read as the plan read it" if unread else ""),
-            steps=(
-                "run crate sync pair again and answer both gates over the plan it shows now",
-            ),
-            origin=_ORIGIN,
-            detail={"moved": [one.shown() for one in moved]},
-        )
+        raise _stale(cfg, moved, begun=begun, unread=unread)
     return listed
+
+
+
+#: U1144. The remedy of a stale refusal, true once the moved lists' reads are let go.
+AGAIN = (
+    "run crate sync pair again as a new run, without --run, and answer both gates over "
+    "the plan it shows now; a continue of this run reads its held plan and refuses again"
+)
+
+
+def _stale(cfg: config.Config, moved: Sequence[Moved], *, begun: bool, unread: str) -> CratekitError:
+    """The ``decision-stale`` refusal naming every moved list, their held reads let go (U1144).
+
+    A LIST PROVED MOVED ON THE ACCOUNT loses its held read, so the next plan
+    reads it from the account and digests to what the account holds now.
+    When the store cannot be written that is said, and the remedy names the
+    file to delete, since a plan made from the old read would refuse again.
+    """
+    from cratekit.sync import pair_held, removed_kept
+
+    gone = list(dict.fromkeys(one.playlist_id for one in moved if one.listed and one.playlist_id))
+    refused = pair_held.let_go(cfg, gone)
+    message = (
+        f"{len(moved)} list(s) moved since the plan the gates showed, so nothing "
+        f"{'more ' if begun else ''}was written: "
+        + "; ".join(one.said() for one in moved)
+        # U210. Unreadable steps are why every list was read as the plan read it.
+        + (f"; {unread}, so every list was read as the plan read it" if unread else "")
+    )
+    steps = [AGAIN]
+    if gone and refused:
+        store = config.state_path(removed_kept.STATE_KEY, cfg)
+        message += (
+            f"; the held reads of the {len(gone)} account playlist(s) that moved could "
+            f"not be let go ({refused}), so a plan made now may read them from "
+            f"{store.name} and refuse again"
+        )
+        steps.insert(0, f"delete {store} so every paired playlist is read from the account")
+    elif gone:
+        message += (
+            f"; the held reads of the {len(gone)} account playlist(s) that moved were "
+            f"let go, so the next crate sync pair reads them from the account"
+        )
+    return refuse(
+        "decision-stale",
+        message,
+        steps=tuple(steps),
+        origin=_ORIGIN,
+        detail={
+            "moved": [one.shown() for one in moved],
+            "let_go": gone,
+            **({"let_go_refused": refused} if gone and refused else {}),
+        },
+    )
 
 
 

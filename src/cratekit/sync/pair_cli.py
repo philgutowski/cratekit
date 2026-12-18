@@ -47,7 +47,9 @@ leaves its pair out.
 
 One plan per run (U209), held by the command that plans (``sync/held_plan.py``)
 and read back by digest in its later commands, and :func:`check` refuses
-``decision-stale`` before the first write when a list it read has moved. The
+``decision-stale`` before the first write when a list it read has moved,
+naming the calls the command spent and letting go of the held read of each
+account playlist it proved moved, so the next plan reads it afresh (U1144). The
 write records each step as it lands (U210), so a continue starts each pair at
 its first unfinished step and never makes a side twice. A fresh plan reads
 every run's kept steps (U225, ``sync/pair_stopped.py``), so a write stopped part
@@ -572,6 +574,18 @@ def _unread_stop(planned: Plan) -> Any:
 
 
 
+def _with_spent(exc: CratekitError, calls: dict[str, int]) -> CratekitError:
+    """A stale refusal with the provider calls its command spent, in its message and detail (U1144)."""
+    cause = exc.cause
+    return type(exc)(
+        dataclasses.replace(
+            cause,
+            message=f"{cause.message}; {_calls_said(calls, held=True)}",
+            detail={**cause.detail, "calls": dict(calls)},
+        )
+    )
+
+
 def sync_pair(ctx) -> Envelope:
     """Plan every asked pair once, ask both gates, check the lists, then write each side approved.
 
@@ -856,6 +870,12 @@ def sync_pair(ctx) -> Envelope:
                 before = _spent()
                 try:
                     listed = check(cfg, planned, steps, store=store, unread=steps_unread)
+                except CratekitError as exc:
+                    if exc.cause.reason != "decision-stale":
+                        raise
+                    # U1144. WHAT THE REFUSED WRITE SPENT, said in its refusal.
+                    calls["check"] = _spent() - before
+                    raise _with_spent(exc, calls) from None
                 finally:
                     calls["check"] = _spent() - before
             if steps is not None:
