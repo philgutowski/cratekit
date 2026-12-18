@@ -4321,6 +4321,8 @@ crate setbuild /path/under/the/library/anchor.aiff --count 8 --role after
 crate setbuild --named "Artist Title"
 crate setbuild --unowned "Some Track" --key 8A --bpm 124
 crate setbuild --from-sets --unowned "Artist - Title"
+crate setbuild --from-playlist "Crates / Deep Pool" --from-playlist "Crates / Peak Pool" \
+  --continue "Sets / Begun" --minutes 120 --shape climb --rows-out set.txt
 crate master /path/to/REC001.wav /path/to/REC002.wav --lufs -16 --output-dir /path/to/out
 ```
 
@@ -4380,7 +4382,39 @@ sync's own match keeps an owned track from downloading twice. A second run on
 the same anchor reuses both playlists and adds only what is new, never putting
 back a track you took off; if a playlist was already downloaded and marked
 taken, the gate warns that the new tracks will not download. It never touches
-a set's playlist or an INSPIRATION playlist. `master` joins a split recording's parts in the order given (named
+a set's playlist or an INSPIRATION playlist.
+
+`setbuild --from-playlist` orders a set from playlists you name, to a length,
+and builds around no anchor. Each `--from-playlist` names a playlist by its
+path (each folder's name joined by ` / `) or its row id, as `crate playlist
+add` finds one, and the tracks of those playlists are the only candidates; a
+folder, a smart playlist or a removed playlist is refused. `--continue` names
+a playlist already begun: its tracks are left out and the order starts from
+its last live track. `--minutes` is the music the set runs to, which runs longer
+than the mix it makes, and the order lands within `--margin` minutes of it (5
+by default), or the answer says how many minutes short it is, and whether the
+whole pool holds too little music or the order stopped where no track left
+fit (a wider `--margin` then lets it land). Each step keeps the key or moves
+one place on the Camelot wheel while a track that fits can and the vocal rule
+below allows it, and a step that cannot is named with the wheel's tier it took
+and whether the pool or the vocal rule broke it. The tempo follows `--shape`: `level` at the opening tempo (the
+default), `climb` to the pool's fastest, or `dip` to its slowest over the
+first third and then a climb; each step's tempo change is shown and the
+largest is named. Two strong vocals are kept apart, by each file's stored
+vocal level against the vocal cut tagging uses (`--vox-threshold` sets it), a
+strong vocal following a strong vocal only when nothing else that fits is
+left, and that step is named. A level with no detector recorded, a file with
+no level and a file not read are each said to be unproven, never read as no
+vocal. The key, tempo and length come from the collection, read on a copy of
+the database, and nothing in the library, on the account or in a tag is
+written; `--rows-out FILE` writes the order's row ids, one per line, for
+`crate playlist add --rows`, refuses a file already there, and says so when
+the order places nothing and no file is written. The command
+orders and you choose: it reads nothing from the audio. The anchor forms and
+`--count`, `--role`, `--key`, `--bpm` and `--from-sets` are refused beside it,
+and its own flags without it.
+
+`master` joins a split recording's parts in the order given (named
 for the first part plus `_set`), levels it to `--lufs` (-14 by default) and
 writes `<name>_mastered.flac` beside it or in `--output-dir`. It never touches
 the source and refuses to replace a master without `--overwrite`. Before any

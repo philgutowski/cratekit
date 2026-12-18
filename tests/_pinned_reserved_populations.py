@@ -248,7 +248,11 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'setbuild-no-sets',  # 2026-12-09, U1087: setbuild --from-sets.
     'setbuild-pairings-folder-ambiguous',  # 2026-12-09, U1087: setbuild --from-sets.
     'setbuild-pairings-unusable',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-playlist-refused',  # 2026-12-18, U1143: a folder, smart or removed playlist named.
+    'setbuild-playlists-flag-unused',  # 2026-12-18, U1143: a flag --from-playlist does not read.
+    'setbuild-playlists-minutes-missing',  # 2026-12-18, U1143: --from-playlist with no minutes.
     'setbuild-sources-unread',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-rows-file-exists',  # 2026-12-18, U1143: a row id file already there.
     'setbuild-supplied-needs-unowned',
     'setbuild-unowned-key-missing',
     'smoke-test-failed',

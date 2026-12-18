@@ -264,6 +264,10 @@ KEBAB_LITERALS = {
         'setbuild-no-sets',  # 2026-12-09, U1087
         'setbuild-pairings-folder-ambiguous',  # 2026-12-09, U1087
         'setbuild-pairings-unusable',  # 2026-12-09, U1087
+        'setbuild-playlist-refused',  # 2026-12-18, U1143
+        'setbuild-playlists-flag-unused',  # 2026-12-18, U1143
+        'setbuild-playlists-minutes-missing',  # 2026-12-18, U1143
+        'setbuild-rows-file-exists',  # 2026-12-18, U1143
         'setbuild-sources-unread',  # 2026-12-09, U1087
         'setbuild-supplied-needs-unowned',
         'setbuild-unowned-key-missing',

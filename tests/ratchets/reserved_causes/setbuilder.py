@@ -31,6 +31,24 @@ KEBAB_LITERALS = {
         'setbuild-pairings-unusable',
         'utf-8',
     ],
+    # 2026-12-18, U1143: setbuild --from-playlist.
+    'setbuilder/playlists.py': [
+        'setbuild-key-step-broken',
+        'setbuild-opening-unkeyed',
+        'setbuild-opening-unread',
+        'setbuild-opening-untimed',
+        'setbuild-order-short',
+        'setbuild-playlist-refused',
+        'setbuild-playlists',
+        'setbuild-playlists-flag-unused',
+        'setbuild-playlists-minutes-missing',
+        'setbuild-pool-short',
+        'setbuild-rows-file-exists',
+        'setbuild-rows-not-written',
+        'setbuild-vocal-clash',
+        'setbuild-vocal-unproven',
+        'utf-8',
+    ],
     # 2026-12-10, U1100: set79's markers as recorded live.
     'setbuilder/set79.py': [
         'aria-label',
@@ -58,6 +76,13 @@ LITERAL_HOLDERS = {
         'setbuild-from-sets-flag-unused',
         'setbuild-supplied-needs-unowned',
         'setbuild-unowned-key-missing',
+    ],
+    # 2026-12-18, U1143: setbuild --from-playlist.
+    'setbuilder/playlists.py': [
+        'setbuild-playlist-refused',
+        'setbuild-playlists-flag-unused',
+        'setbuild-playlists-minutes-missing',
+        'setbuild-rows-file-exists',
     ],
     # 2026-12-09, U1087: setbuild --from-sets.
     'setbuilder/from_sets.py': [
