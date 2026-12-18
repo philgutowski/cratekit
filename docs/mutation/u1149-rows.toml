@@ -1,0 +1,99 @@
+name = "u1149"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_second_check_dropped"
+description = "_sync_land: drop the check before the rehearsal or landing, so a pass with rekordbox opened during the download plans over the library"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py", "tests/test_sync_land_rehearsal.py"]
+old = '''            _closed_again(report, cfg, REHEARSE if unrehearsed is None else LAND)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M2_second_check_wrong_step"
+description = "_sync_land: name the rehearsal as the stopped step even where the landing is not rehearsed"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py", "tests/test_sync_land_rehearsal.py"]
+old = '''            _closed_again(report, cfg, REHEARSE if unrehearsed is None else LAND)'''
+new = '''            _closed_again(report, cfg, REHEARSE)'''
+
+[[rows]]
+id = "M3_second_check_swallowed"
+description = "_closed_again: swallow the refusal, so the pass reads the library with rekordbox open and says it was closed"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py", "tests/test_sync_land_rehearsal.py"]
+old = '''        raise _Stop(step, exc) from None
+    # One row, the latest check's'''
+new = '''        pass
+    # One row, the latest check's'''
+
+[[rows]]
+id = "M4_second_stop_not_continued"
+description = "_closed_again: a stop that names no --pass-run, so the person is not told how to continue the pass"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py"]
+old = '''        raise _Stop(step, exc) from None
+    # One row, the latest check's'''
+new = '''        raise _Stop(step, exc, continues=False) from None
+    # One row, the latest check's'''
+
+[[rows]]
+id = "M5_backup_not_held"
+description = "_closed: drop the backup driver lock test, shared by the preflight and the second check"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py"]
+old = '''            jobs.assert_free(job.job_id)'''
+new = '''            pass'''
+
+[[rows]]
+id = "M6_threshold_inclusive"
+description = "_say_rekordbox: a pass of exactly OPEN_TRACKS tracks is told rekordbox may be opened"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py"]
+old = '''    may_open = listed.tracks > OPEN_TRACKS'''
+new = '''    may_open = listed.tracks >= OPEN_TRACKS'''
+
+[[rows]]
+id = "M7_said_dropped"
+description = "_sync_land: the pass starts its download without saying which kind of pass it is"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py"]
+old = '''            _say_rekordbox(report, listed, cfg)
+            report.summary["downloaded"]'''
+new = '''            report.summary["downloaded"]'''
+
+[[rows]]
+id = "M8_tracks_unread"
+description = "_missing: the list's track count is not read, so the pass never says how many it downloads"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py"]
+old = '''        tracks=int(summary.get("written") or 0),'''
+new = '''        tracks=0,'''
+
+[[rows]]
+id = "M9_pair_step_unchecked"
+description = "_sync_land: a pairs pass that ends before its landing plans its pairs with no check again, reading the library with rekordbox open"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land_pairs.py", "tests/test_sync_land.py"]
+old = '''        if pairs:
+            # U1149. THE PAIR STEP READS THE LIBRARY'''
+new = '''        if False:
+            # U1149. THE PAIR STEP READS THE LIBRARY'''
+
+[[rows]]
+id = "M10_ended_download_said_again"
+description = "_say_rekordbox: a continued pass whose download ended invites rekordbox open again, so following it repeats the stop"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py"]
+old = '''    if listed.path is None or listed.tracks <= 0 or _fetched(listed.path, cfg):'''
+new = '''    if listed.path is None or listed.tracks <= 0:'''
