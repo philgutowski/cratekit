@@ -701,3 +701,55 @@ def test_the_sweep_finds_the_standard_it_forbids():
         match = _VOCAL_OFF.search(reading)
         assert match and _AS_A_READING.search(reading[: match.end()]), reading
     assert not _AS_A_READING.search("Phillip's standard, Vocal off")
+
+
+def test_analyze_track_is_clicked_from_a_capture_never_reached_by_keys(text):
+    """U1148: one row's menu opens on Load, so keys miss Analyze Track and a held press lands on the menu."""
+    three = _flat(_step(text, 3))
+    assert "**Analyze Track is clicked from a capture of the row menu, never reached by keys** (U1148)" in three
+    assert "The row menu opened on one selected row starts on `Load`, enabled" in three
+    assert "so Down then Return does not reach Analyze Track" in three
+    assert "**never press and hold until a capture shows the Analysis Setting dialog**" in three
+    assert "Right click the selection, capture the screen from the shell" in three
+    # The Analyze Tracks path's Normal run, the Dynamic run and the closing Normal run each point at it.
+    assert "Click Analyze Track from a capture of the row menu, as step 3 says." in _tracks_steps(text)[3]
+    five = [_flat(part) for part in re.split(r"^\d+\. ", _step(text, 5), flags=re.M)[1:]]
+    for run in (five[1], five[4]):
+        assert "Analyze Track where the capture shows it" in run
+        assert "press and hold only once a capture shows the Analysis Setting dialog, as step 3 says" in run
+    assert "Its row menu, on one row, opens on `Load`, so Down and Return never reach Analyze Track" in five[4]
+
+
+def test_the_capture_scale_is_measured_once_and_the_figure_is_an_example(text):
+    """U1148: which windows only a capture shows, and a scale read off the display, never a constant."""
+    section = _flat(text.split("\n## Reading what a screenshot does not show\n", 1)[1].split("\n## ", 1)[0])
+    assert "shows the Auto Analysis dialog and the Import Track file panel" in section
+    assert "but not the row menu or the Analyze Tracks dialog" in section
+    assert "**The capture's scale is measured once, never assumed.**" in section
+    assert "multiplied by the screenshot's width over the capture's width" in section
+    assert "As an example," in section
+    assert "that figure belongs to that display alone" in section
+    assert "(see Reading what a screenshot does not show, below)" in _flat(_step(text, 3))
+    order = [text.index(h) for h in (
+        "\n## 7.", "\n## Reading what a screenshot does not show\n",
+        "\n## When desktop control cannot take a screenshot\n",
+    )]
+    assert order == sorted(order)
+
+
+def test_a_hand_import_goes_before_the_last_ok_and_is_recorded(text):
+    """U1148: placed where the mode reads Normal, so the visit's last OK stays the closing Normal run."""
+    section = _flat(text.split("\n## A hand import Phillip asks for\n", 1)[1].split("\n## ", 1)[0])
+    assert "Only when Phillip asks, in this sitting, for a file he names imported by hand" in section
+    assert "the visit imports nothing on its own" in section
+    assert "so the visit's last OK stays the closing Normal run" in section
+    assert "on the Auto Analysis path after that path's wait and before the Dynamic run" in section
+    assert "on the Analyze Tracks path after the Normal run's wait and before step 6" in section
+    assert "so it makes no hand import and says why" in section
+    assert "File, Import, Import Track" in section and "Go to Folder" in section
+    assert "is read off its row, never assumed" in section
+    assert "A dialog that appears is answered Cancel, never OK, and recorded." in section
+    assert "before the next run's marker is written, so the next wait counts no file of its" in section
+    assert "**It is recorded**: the file's name, where in the visit it went" in section
+    record = _flat(text.split("\n## What to record\n", 1)[1])
+    assert "a hand import Phillip asked for, as its own section says" in record
