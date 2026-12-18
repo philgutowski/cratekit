@@ -2951,3 +2951,51 @@ or the floor is held above zero. Ledger only.
 **Measured cost.** Not driven: no container runs rekordbox, and the producer (a person importing a staging file by hand mid tail) was not reproduced. A missed vote leaves a genre for the person, as a guess with no vote does today.
 
 **Closes when:** the next attended pass over 30 tracks with rekordbox open is read for a guess or a rename that differs from a closed run, or the two reads take a copy behind their own check. Ledger only: unmeasured, and it closes at a sitting.
+
+---
+
+## R-2778. A loose pick reads the provider's declared version over a title tail naming another cut
+
+**Found:** at the review of #1596, U1147, 2026-12-18.
+
+**The mechanism.** `loose.pick` refuses a candidate whose title tail names another cut than its version field, but `match_list.read_row` strips the bracket from the title before the candidate reaches it, a declared version winning. A hit titled `Low Tide (VIP)` declaring `Extended Mix` is offered as the Extended Mix.
+
+**Measured cost.** Driven only with the fake catalogue's hit shape. The pick is shown on the gate before any write, so a person sees it; whether the real provider returns this shape is unmeasured.
+
+**Closes when:** the candidate's title as the provider listed it is compared, or shown on the gate. Ledger only.
+
+---
+
+## R-2779. One saved page that cannot be read or holds no tracklist leaves every saved page unread
+
+**Found:** at the review of #1596, U1147, 2026-12-18.
+
+**The mechanism.** `tracklists1001.read_saved` reads the files in turn and raises on the first that cannot be read or parsed, so the whole 1001tracklists source is one failure.
+
+**Measured cost.** Driven by the review with a stub in a folder of three: every saved set is missing from the report, and the source is named unread with the failing file, never a clean report.
+
+**Closes when:** each file is read on its own, the good ones kept and each bad one named beside them. Ledger only: the report says what was not read.
+
+---
+
+## R-2780. The 1001tracklists saved page reader is written from the site's markup as known, never read against a real saved page
+
+**Found:** at the review of #1596, U1147, 2026-12-18.
+
+**The mechanism.** `setbuilder/tracklists1001.py` reads a saved page by its schema.org markup (`itemprop="tracks"` and its own `meta itemprop="name"`), else by `span.trackValue`. The fixtures are written by hand in the cloud, since nothing may fetch the site. Its depth count drifts on an unclosed tag (`<p>`, `<li>`) or a void tag outside its list (`<embed>`, `<col>`), after which a later `meta itemprop=name` may be read as a track; a `tracks` element without `itemscope` whose name sits in a nested scope is not read at all.
+
+**Measured cost.** Not driven on a real page. Each drift was driven on hand written markup by the review; a page with no track read raises a layout change, named, never a clean report.
+
+**Closes when:** an attended sitting saves one real tracklist page, runs `crate setbuild --from-sets --saved-pages` on it, and the sets and neighbours match a hand count; the page, its names replaced, then becomes a fixture. Ledger only, since it closes at an attended sitting.
+
+---
+
+## R-2781. Small loose pick misses, an Original Mix row, an artist with x in its name, and a saved page in another format
+
+**Found:** at the review of #1596, U1147, 2026-12-18.
+
+**The mechanism.** A row naming `(Original Mix)` never picks the provider's unversioned original (`loose._tier`); the artist splitter's `x` reads an artist named `X Club` as two; a browser's `.mhtml` passed by name is told it holds no tracklist as the page the site gives a reader that is not a signed in browser; a row with a review item still waiting under its tracklist spelling is given no loose pick.
+
+**Measured cost.** Each is a pick not offered, or a wrong reason given, never a wrong write: the gate shows every loose pick before any write.
+
+**Closes when:** each is handled or said. Ledger only.
