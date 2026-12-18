@@ -487,6 +487,7 @@ def check(
                     released=document.released.rekordbox,
                     mirrored=pair_discover.mirrored_wip(cfg),
                     catalog=catalog,
+                    sift=pair_discover.sift_marks(cfg),
                 ).found
             }
         for one in todo:

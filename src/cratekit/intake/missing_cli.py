@@ -114,6 +114,8 @@ _LIST_SUFFIXES = (listdoc.UNLISTED_SUFFIX, listdoc.LIST_SUFFIX, ".json", ".txt")
 
 #: The folder under download staging a list lands in when ``--out`` is not given.
 LISTS_DIR = "lists"
+#: The flag naming the folder the staged check reads instead of download staging (U1135).
+STAGING_FLAG = "--staging"
 
 #: The four words a committed intake report may carry. Any other is refused: a
 #: state this verb cannot read is a track it cannot say is or is not missing.
@@ -177,6 +179,13 @@ def build_missing(parser, entry) -> None:
     parser.add_argument(
         "--out", metavar="DIR",
         help="folder to write the list into (default: the lists folder under download staging)",
+    )
+    parser.add_argument(
+        STAGING_FLAG, metavar="DIR", dest="staging",
+        help=(
+            "the staging folder whose files count as staged already, such as a set's "
+            "own folder under crate intake land-set (default: download staging)"
+        ),
     )
     parser.set_defaults(_handler=intake_missing)
 
@@ -654,7 +663,8 @@ def _answered(offered: list[dict[str, Any]]) -> list[bool]:
 
 
 def _asked_again(
-    wanted: list[match.Wanted], origins: list[_From], subject: Mapping[str, Any]
+    wanted: list[match.Wanted], origins: list[_From], subject: Mapping[str, Any],
+    raised_in: str | None = None,
 ) -> list[match.TrackMatch]:
     """What each row resolves to now, asked the way the worker asked it.
 
@@ -691,6 +701,7 @@ def _asked_again(
                 answered = match_cli.adjudicate(
                     items, match.MatchResult(matches=tuple(now[n] for n in at)),
                     handler_key=handler_key, suppresses=suppresses, suppression_id=identify,
+                    raised_in=raised_in,
                 )
                 for n, one in zip(at, answered.matches, strict=True):
                     now[n] = one
@@ -730,7 +741,9 @@ def _own_rows(out: Path, name: str) -> tuple[frozenset[str], frozenset[str]]:
     return ids - {""}, isrcs - {""}
 
 
-def _staged(wanted: list[match.Wanted], *, out: Path, name: str) -> _Staged:
+def _staged(
+    wanted: list[match.Wanted], *, out: Path, name: str, folder: Path | None = None
+) -> _Staged:
     """Which of ``wanted`` a file in the download staging folder already carries.
 
     ABSENCE OF A READ IS NOT A MATCH: a row with no ISRC asks nothing, and a file
@@ -739,7 +752,8 @@ def _staged(wanted: list[match.Wanted], *, out: Path, name: str) -> _Staged:
     that is there and cannot be read is said by the caller, never read as empty.
     """
     cfg = intake_cli._load()
-    folder = Path(cfg.paths.download_staging).expanduser().absolute()
+    # THE FOLDER ``--staging`` NAMES (U1135), a set's own, else download staging.
+    folder = (folder or Path(cfg.paths.download_staging)).expanduser().absolute()
     asked = [(n, match.isrc_token(one.isrc)) for n, one in enumerate(wanted)]
     asked = [(n, token) for n, token in asked if token]
     if not asked:
@@ -819,7 +833,7 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
             subject: dict[str, Any], checks: list[dict[str, Any]], after: str = "",
             left_out: tuple[jobs.Job, ...] = (),
             joined: tuple[tuple[_From, Mapping[str, Any]], ...] = (),
-            held: _Held | None = None) -> Envelope:
+            held: _Held | None = None, raised_in: str | None = None) -> Envelope:
     """Write one list from every missing report of ``found``, in order, and report it.
 
     ``subject`` names what was listed, a job or a run, on every refusal and at
@@ -829,6 +843,8 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
     other version since (R-2577): asked again after the jobs' own rows, and
     counted apart from them. ``held`` are the rows taken, unmarked playlists of
     earlier passes still owe (U1113), asked again after those, counted apart.
+    ``raised_in`` is the pass a run's listing is, recorded on a question it
+    first raises (U1141); one job's listing is no pass and names none.
     """
     counts = {word: 0 for word in _WORDS}
     # IN REPORT ORDER, missing and offered together, so a list's bytes do not
@@ -865,7 +881,7 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
         # THE FOLDER BEFORE THE LIBRARY WALK AND THE PROVIDER, so a bad --out
         # spends neither.
         out = _out_dir(ctx, subject)
-        now = _asked_again(missing, origins, subject)
+        now = _asked_again(missing, origins, subject, raised_in=raised_in)
         kept: list[int] = []
         for n, (one, (_job, report)) in enumerate(zip(now, asking, strict=True)):
             if n >= first_held:
@@ -887,7 +903,12 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
         origins = [origins[n] for n in kept]
         # STAGED AFTER THE LIBRARY IS ASKED: a row the library holds now is
         # owned, whatever is staged. Nothing still missing asks nothing.
-        staged = tally.staged = _staged(missing, out=out, name=name) if missing else None
+        given = getattr(ctx.args, "staging", None)
+        staged = tally.staged = (
+            _staged(missing, out=out, name=name, folder=Path(str(given)) if given else None)
+            if missing
+            else None
+        )
         gone = {n for n, _path in staged.found} if staged else set()
         tally.staged_rows = [(missing[n], path) for n, path in staged.found] if staged else []
         missing = [one for n, one in enumerate(missing) if n not in gone]
@@ -1362,7 +1383,7 @@ def _missing_for_run(ctx, run_id: str) -> Envelope:
                "skipped": [job.job_id for job in skipped],
                "sources": [_source_ref(job) for job in kept], "land_name": name}
     return _listed(
-        ctx, found, name=name, subject=subject, checks=checks,
+        ctx, found, name=name, subject=subject, checks=checks, raised_in=name,
         # TRUE ON BOTH MEDIA, AND READS NEITHER (R-770): a hint must not be one
         # more thing that can refuse a listing. ``--pass``, not ``--name``
         # (U110): the pass names the intake file ``sync mark`` finds jobs by.
@@ -1477,7 +1498,8 @@ def intake_missing(ctx) -> Envelope:
 
 
 __all__ = [
-    "LISTS_DIR", "LIST_SOURCE", "MALFORMED", "NO_ISRC", "RUN_ID", "SEVERAL", "SYNCED_SUFFIX",
+    "LISTS_DIR", "LIST_SOURCE", "MALFORMED", "NO_ISRC", "RUN_ID", "SEVERAL", "STAGING_FLAG",
+    "SYNCED_SUFFIX",
     "UNKNOWN", "UNREADABLE", "build_missing", "due", "found_name", "intake_missing", "job_reports",
     "provider_ref", "synced_name",
 ]

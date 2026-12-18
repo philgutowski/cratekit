@@ -30,6 +30,7 @@ from cratekit.sync.pair_model import (
     _lagging,
     _scope_account,
     _scope_rekordbox,
+    _scope_sift,
     _settling,
     remote_key,
     remote_of,
@@ -63,10 +64,13 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             ancestors=(),
         )
     else:
-        rekordbox = _scope_rekordbox(
-            target.rekordbox_id,
-            playlist_pair.read_playlist(reader.db, target.rekordbox_id),
-            reader.tops,
+        rekordbox = _scope_sift(
+            _scope_rekordbox(
+                target.rekordbox_id,
+                playlist_pair.read_playlist(reader.db, target.rekordbox_id),
+                reader.tops,
+            ),
+            reader.sift,
         )
     dates: dict[str, str] = {}
     #: R-1264. Unreadable account tracks by id, and every listed id once, in order.

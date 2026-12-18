@@ -573,6 +573,24 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    Entry(
+        name="intake.land-set",
+        summary=(
+            "take identified sets to their landing gates in one verb, each in a "
+            "staging folder of its own: the missing list, the download and the "
+            "tail, then the landing rehearsed when the rehearsal rule requires it, "
+            "stopping at the landing's gate"
+        ),
+        module="cratekit.cli.land_set", builder="build", handler_key="intake.land-set",
+        # No feature row: the source landed sets by hand (U1135).
+        # Not long running: each job it drives queues under its own verb.
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        # ``sync land``'s files, into each set's own folder. No database write:
+        # the rehearsal writes only a disposable copy, and the landing and the
+        # backfill stop at their own explicit gates.
+        writes=frozenset({"files"}), destructive=True,
+        doctor_checks=("library.mounted", "rekordbox.closed", "credential.provider"),
+    ),
     # ── The genre Favorites (U119) ──────────────────────────────────────────
     # The one path that removes a genre Favorites membership.
     Entry(

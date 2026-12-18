@@ -1036,6 +1036,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "intake.playlist": ["https://example.invalid/playlist"],
         "intake.missing": ["--job", "no-such-job"],  # U69. Refused from the vocabulary.
         "intake.inspiration": _finished_set_job_on_a_native_tree,  # U121. Track missing: NO_OP.
+        # U1135. An absent set job refuses from the vocabulary, before any download.
+        "intake.land-set": ["no-such-job"],
         "intake.file": lambda: [str(_a_file_in_the_library())],  # R-770. Gated, asks nothing.
         "intake.shelve": ["--report", "--all"],  # U154. No batch folder (UNREACHABLE_GATES).
         # U72. A folder with no audio, refused before the gate.

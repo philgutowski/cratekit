@@ -141,6 +141,7 @@ def plan(
         return Plan()
     from cratekit.label import catalogue
     from cratekit.modules.outbound import ledger, pairs
+    from cratekit.sync import pair_discover
 
     store_of_pairs = pairs.PairStore(cfg)
     document = store_of_pairs._document()
@@ -174,6 +175,7 @@ def plan(
             store=store,
             mirrored=ledger.mirror_playlist_ids(cfg),
             misses=dict(document.misses),
+            sift=pair_discover.sift_marks(cfg),
         )
         planned: list[PairPlan] = []
         left_out: dict[str, str] = {}
@@ -418,6 +420,7 @@ def _discovered(cfg: config.Config, reader: _Reader, db: Any, document) -> tuple
         released=document.released.rekordbox,
         mirrored=pair_discover.mirrored_wip(cfg),
         catalog=reader.catalog,
+        sift=reader.sift,
     )
     listed = list(discovery.listed)
     if not discovery.found:
@@ -1065,8 +1068,15 @@ def facts(planned: Plan, unsettled: frozenset[str] = frozenset()) -> dict[str, A
     if planned.listed:
         from cratekit.sync import pair_discover
 
+        # U1132. SIFT'S PLAYLISTS BY NAME, each with why, since nobody expects them gone.
         shown["not paired"] = "; ".join(
-            f"{len(rows)} {kind}" for kind, rows in pair_discover.by_kind(planned.listed).items()
+            f"{len(rows)} {kind}"
+            + (
+                " (" + "; ".join(f"{one.where}: {one.why}" for one in rows) + ")"
+                if kind == pair_discover.SIFT
+                else ""
+            )
+            for kind, rows in pair_discover.by_kind(planned.listed).items()
         )
     if planned.listed_back:
         shown["not made in rekordbox"] = f"{len(planned.listed_back)} account playlist(s)"

@@ -47,6 +47,8 @@ class _Reader:
     catalog: tuple[frozenset[str], str] = (frozenset(), "")
     #: Every playlist ``crate organize`` mirrors (U147).
     mirrored: frozenset[str] = frozenset()
+    #: U1132. Sift's Liked and Disliked playlists (``pair_discover.sift_marks``).
+    sift: Any = None
     #: U198, R-988. Rows the account had no track for, as remembered, and
     #: what this plan asked fresh or matched since.
     misses: Mapping[str, Any] = field(default_factory=dict)

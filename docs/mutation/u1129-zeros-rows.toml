@@ -1,0 +1,25 @@
+name = "u1129-zeros"
+pass_kind = "full"
+
+[[rows]]
+id = "K5_file_name_inside"
+description = "_reusable: drop the checks that the record names a plain name in its folder other than the record"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''    if not isinstance(name, str) or not name or Path(name).name != name or name == KEPT_NAME:
+'''
+new = '''    if not isinstance(name, str) or not name:
+'''
+
+[[rows]]
+id = "K16_sweep_no_link"
+description = "_sweep_kept: follow a link in the scratch root"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''            if one == own or one.is_symlink() or not one.is_dir():
+'''
+new = '''            if one == own or not one.is_dir():
+'''
+
