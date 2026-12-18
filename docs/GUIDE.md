@@ -2476,6 +2476,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   `crate organize`'s account mirror already copies, so the account never
   holds it twice. A WIP playlist a pair already keeps stays paired, and the
   mirror leaves it out.
+- Sift's Liked and Disliked playlists, which `crate swipe apply` keeps of
+  the phones' answers, are never offered to the account, wherever they sit
+  (U1132): each is listed under `not paired` by name with why, and a pair
+  already holding one is named under `left out` and neither side written.
+  They are known by the rows the answers store records for them, as `crate
+  swipe apply` finds them, never by name, so a playlist of your own named
+  Liked or Disliked still pairs; when the answers store cannot be read,
+  every playlist named as one of them is listed with that reason instead.
 - The label catalogue tree (`Record Labels`, the taxonomy's `[catalog]`) is
   never offered to the account, whatever you rename it to in rekordbox
   (U1118): its playlists are listed under `not paired`, since `crate label

@@ -169,6 +169,25 @@ def _resolve(db: Any, role: str, recorded: Sequence[str], *, needed: bool, remak
     return live[0] if live else ""
 
 
+def recorded_playlists(cfg: config.Config) -> dict[str, tuple[str, ...]]:
+    """Each role's playlists the answers store records Cratekit making, through a connection
+    that cannot write, for a verb that must leave them alone (U1132, ``crate sync pair``).
+
+    The rows :func:`plan_marks` resolves, read off the same table; no store file
+    is none recorded. A store this build cannot read raises, as ``status.read`` does.
+    """
+    from cratekit.swipe import status, store
+
+    path = store.store_path(cfg)
+    if not path.exists():
+        return {}
+    conn = status._read_only(path)
+    try:
+        return store.recorded_playlists(conn)
+    finally:
+        conn.close()
+
+
 def plan_marks(
     db: Any,
     *,
@@ -318,5 +337,5 @@ def apply_marks(
 __all__ = [
     "CHANGE_KEY", "DISLIKED", "DOUBLED", "LIKED", "MISSING", "MarkPlan", "Marked", "Mirror",
     "NAMES", "ROLES", "WORKFLOW", "apply_marks", "identity", "marked_before", "plan_marks",
-    "standing_targets",
+    "recorded_playlists", "standing_targets",
 ]
