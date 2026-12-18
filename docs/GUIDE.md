@@ -1845,7 +1845,9 @@ analyze adopt` after the visit. Neither is a warning.
   named before this form came in, ending `2-26`, is still found by it until
   `crate playlist redate` renames it (Land a batch, above).
   `crate intake inspiration --job JOB` does the same for a set landed without
-  it.
+  it. The gate's `set tracks` is the count the playlist will hold: two heard
+  versions resolving to one library row are held once, and a `set merged`
+  line says how many were (`1 heard twice, held once`).
 - A row landed by an older version that will not load to a deck is mended by
   `crate repair rows`.
 
