@@ -165,7 +165,27 @@ def _ok(verb: list[str], acts=_two_acts) -> tuple[dict, dict]:
     """The verb's two acts, applied without a refusal: its envelope and what its gate showed."""
     code, acted, refused = acts(verb)
     assert code == int(ExitCode.OK), acted
-    return acted, refused["cause"]["detail"]["shown"]
+    shown = refused["cause"]["detail"]["shown"]
+    _counts_agree(acted, shown)
+    return acted, shown
+
+
+def _counts_agree(acted: dict, shown: dict) -> None:
+    """U1136: what the write holds is the gate's ``set tracks``, in every scenario here.
+
+    Unless a member's file was refused at the move, which no gate can see:
+    the write then names more left out than the gate did.
+    """
+    if "set tracks" not in shown:
+        return
+    items = [i for i in acted["data"]["items"] if i.get("action") == land_cli.PLAYLIST and "left" in i]
+    for item in items:
+        if len(item["left"]) == shown["set left out"]:
+            assert item["count"] == shown["set tracks"], (item, shown)
+    if not items and "set playlist tracks" in acted["data"]["totals"]:
+        totals = acted["data"]["totals"]
+        if totals["set playlist left out"] == shown["set left out"]:
+            assert totals["set playlist tracks"] == shown["set tracks"] == 0, (totals, shown)
 
 
 def _backfilled(job_id: str, *extra: str) -> tuple[dict, dict]:
@@ -983,7 +1003,9 @@ def test_two_rows_of_the_set_resolving_to_one_track_are_one_member(native_librar
     tracks = {"rc_a": _track("Three"), "rc_b": _track("Three", isrc="X1")}
     job_id = _run(_queued(cfg, tracks, **{intake_cli.SOURCE: "x", intake_cli.PAGE: {}}))
     acted, shown = _backfilled(job_id)
-    assert shown["set tracks"] == 2, "both positions are shown"
+    # U1136: the gate counts the one row the playlist holds, and says why.
+    assert shown["set tracks"] == 1
+    assert shown[set_playlist.MERGED].startswith("1 heard twice, held once")
     item = _set_item(acted)
     assert item["count"] == 1 and item["added"] == 1
     assert acted["data"]["totals"]["read back"] == 1
@@ -1205,6 +1227,31 @@ def test_a_filled_playlist_holding_a_row_it_found_still_reads_back_in_set_order(
     with pytest.raises(CratekitError) as caught:
         set_playlist.assert_read_back(replace(written, read_back=("x", "b", "a")))
     assert caught.value.cause.reason == "session-committed-unverified"
+
+
+def test_a_playlist_found_by_name_and_added_to_is_refused_only_for_a_member_not_read_back():
+    """R-2737: the missing arm alone, where the order arm does not hold.
+
+    The playlist was found by name holding one member and this commit added
+    the other two, so `added` is below the members and the order is
+    rekordbox's own: the held row first, the added ones appended. A read back
+    lacking a member is refused by the missing arm and nothing else; the same
+    read back holding every member, out of set order, is not refused.
+    """
+    written = set_playlist.Written(
+        name="A Made Up Set", playlist_id="p", folder_id="f", folder_created=False,
+        playlist_created=False, members=3, added=2, left=(),
+        ids=("set-a", "set-b", "set-c"), read_back=("held-x", "set-b", "set-a", "set-c"),
+    )
+    set_playlist.assert_read_back(written)
+    with pytest.raises(CratekitError) as caught:
+        set_playlist.assert_read_back(
+            replace(written, read_back=("held-x", "held-y", "set-b", "set-c"))
+        )
+    cause = caught.value.cause
+    assert cause.reason == "session-committed-unverified"
+    assert cause.detail["missing"] == ["set-a"]
+    assert "holds 4 live track(s), 1 of the 3 the plan named not among them;" in cause.message
 
 
 def test_a_gap_in_a_set_playlist_found_by_name_is_counted_and_refused_unrehearsed(

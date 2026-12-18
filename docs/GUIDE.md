@@ -977,8 +977,9 @@ them under `pair_downloads_taken`.
   extracted from its stream, reported under the `.m4a` it guessed for a track
   whose catalogue entry carries no quality tags) lands as the file it saved,
   checked lossless like any other (U1114).
-- One pass stages at a time: `sync land`, `label sync --go` and the night pass
-  below each hold one staging lock for the whole of a run, and a second
+- One pass stages at a time: `sync land`, `label sync --go`, `intake
+  land-set` and the night pass below each hold one staging lock for the whole
+  of a run, and a second
   refuses `staging-held`, naming the holder's verb, process, run and start.
   `crate schedule install` and `remove` hold it too while they boot the night's
   agent out, so they wait for any pass, never ending a night in progress.
@@ -1185,6 +1186,30 @@ unattended run needs, each a refusal before any provider call:
   menu bar app say `no internet at 03:17, no calls`. That is not a failed
   pass: the next firing runs as usual, and a pass waiting or still to
   continue is kept.
+- A firing of the schedule refused for no internet tries again later in the
+  same budget window (U1140). On macOS, with the night's agent installed, it
+  writes a second agent, `cratekit.sync-night-retry.plist`, that runs `crate
+  sync night --retry` an hour later and then each hour, the last at least an
+  hour before the window ends (`budget_window.until`, noon) and never more
+  than six, with the night's own `crate`, log and environment, written under
+  the staging lock; its line ends `retry 1 of 3 at 04:17`, or `no retry,
+  since ...` when none could be written (no hour left in the window, not
+  macOS, no night agent installed, launchd refusing it, another pass holding
+  the staging lock, or a retry of the same night still pending or spent, so a
+  firing by hand never adds tries). Each retry is a
+  firing of its own with its own line (`night of ..., run at 04:17, retry 1
+  of 3: ...`) through the same checks in the same order. One that finds the
+  internet runs the pass as any firing does; one that finds none takes one of
+  its three tries and says how many are left and when the next is; one
+  refused for anything else (rekordbox, another pass, a live job, staging
+  holding a pass) is refused as the firing is and takes no try. After the
+  pass has run, three tries are spent, or the window's last hour has passed,
+  the agent's firings run nothing and write nothing. No other refusal
+  schedules a retry. The next firing of the schedule boots the retry agent
+  out, and `crate schedule remove` removes it too. A retry is not a wake: a
+  Mac asleep at its hour runs it on waking, if that is still before the
+  window's last hour. The retry is kept in `night_retry.json` in the installation's
+  state.
 - It refuses while rekordbox or `rekordboxAgent` is up, while any job has a
   live driver, and while another pass holds the staging lock.
 - A new night pass refuses while the staging folder holds anything a landing
@@ -1232,7 +1257,9 @@ unattended run needs, each a refusal before any provider call:
   `sync.night`, and `crate sync night --last` prints the line and, a row
   each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
   staging folder, what to do next, any track the download refused and how
-  many tracks the pass left behind (`leftovers`), and
+  many tracks the pass left behind (`leftovers`), the night's refusal that
+  scheduled a retry and each retry with its outcome, and a retry still
+  pending (`data.summary.retry`), and
   runs nothing; the record also keeps the pass's `timings` (U1127); where `pmset` answers, the record also says, as
   `on_battery`, whether the Mac drew from its battery when the firing
   started, and `--last`'s power at the start row says it for the latest
@@ -1300,6 +1327,10 @@ The menu bar app).
   away. A replace whose plist cannot be written (`schedule-agent-unwritten`)
   says the earlier schedule is booted out and its plist kept, so it is off
   until the next login or an install that succeeds.
+- `show` says a retry is pending, its number, hour and tries left, when a
+  night refused for no internet scheduled one (`schedule.retry`, `retry` in
+  `--output json`, `none pending` otherwise). `remove` boots out and deletes
+  the retry agent too.
 - `show` writes nothing. It reads whether launchd has the agent loaded, says
   so when launchd cannot be read rather than calling it not loaded, and reads
   the last night's line from the state the agent carries. It says when the
@@ -1367,7 +1398,13 @@ crate match run /path/to/tracklist.txt
   inside the library), and asks `intake.file.native`.
 - `intake set` identifies a recording or a mix URL (fetched with `yt-dlp` to
   scratch, then removed) and resolves its tracks; `intake identify` names the
-  tracks and stops. Both call a paid recognition service and refuse before
+  tracks and stops. A mix whose page names the set stops at
+  `intake.set.account.confirm` after its fetch, and keeps the recording for
+  the run that answers it: `run decide ... --continue`, or the verb rerun
+  with `--run`, says `fetched: reused` and downloads nothing, as long as the
+  kept file, its page and its address are unchanged and it was downloaded
+  under 24 hours ago; otherwise it fetches again. That run removes it when it
+  ends, and any later fetch removes a kept mix past the 24 hours. Both call a paid recognition service and refuse before
   the first call without its keys. A recording over one recognition run's
   bound (about 2h45) is identified in up to three even parts, still one set.
 - `match run` sorts `Artist - Title` lines into matched, needs review and
@@ -1394,7 +1431,9 @@ crate intake missing --list PATH      # a text list, searched on the provider
   is written as `NAME-found-DIGEST.list.json`, so a run after a review answer
   writes a new list.
 - A missing track already sitting in download staging (same ISRC) is counted
-  `staged` and not listed.
+  `staged` and not listed. `--staging FOLDER` reads that folder instead, such
+  as a set's own under `intake land-set`, so a file in staging itself is not
+  counted.
 - With `--run`, a track a marked playlist was settled without, whose review
   question a person answered for the other version since (`crate sync
   leftovers`), is listed with the pass's own missing tracks once the library,
@@ -1421,11 +1460,14 @@ Download and audit:
 
 ```bash
 crate acquire download LIST
+crate acquire download LIST --into FOLDER   # into a folder of its own inside download staging
 crate acquire audit                # files that break the lossless policy
 ```
 
 `acquire download` fetches into download staging through the configured
-adapter, paced. A track refused for good is skipped and named in an
+adapter, paced. `--into` names a folder of its own directly inside download
+staging, which the job freezes, so a landing of that folder takes this
+download alone; a folder anywhere else, or with `--job`, is refused. A track refused for good is skipped and named in an
 `acquire-refused` warning. The provider answers a track the account may not
 stream with the same 401 as a session it rejects, so the vendored adapter reads
 a 401 on a track's stream, right after the lookup of that same track succeeded,
@@ -1839,7 +1881,9 @@ analyze adopt` after the visit. Neither is a warning.
   named before this form came in, ending `2-26`, is still found by it until
   `crate playlist redate` renames it (Land a batch, above).
   `crate intake inspiration --job JOB` does the same for a set landed without
-  it.
+  it. The gate's `set tracks` is the count the playlist will hold: two heard
+  versions resolving to one library row are held once, and a `set merged`
+  line says how many were (`1 heard twice, held once`).
 - A row landed by an older version that will not load to a deck is mended by
   `crate repair rows`.
 
@@ -1927,7 +1971,16 @@ in its `owned` row and `summary.owned_whole`, until it is both marked and
 twinned, with the commands that finish it: `crate sync mark --job JOB_ID`
 while it is unmarked, and `crate sync twins --job JOB_ID` while it has no
 twin. Each stops at its own gate. One the account no longer lists, or a
-label, a set or the mirror keeps, is not named. A night pass and the menu
+label, a set or the mirror keeps, is not named, nor one `crate export playlist` made
+or the set archive filed (U1139), and `sync twins` makes no twin of those.
+While the pass's own landing waits at its gate, a playlist of that pass
+whose twin the landing plans is named under `summary.owned_landing` with its
+mark alone, since the landing writes its twin once answered. One that three
+passes in a row named unchanged and left is named on every later pass under
+`owned_left` and `summary.owned_left` with no command, and no new run is
+planned for it, until its job, its mark, its twin or its track count
+changes; a run an earlier pass left waiting for it stays waiting. The record
+is `owned_left.json` in the installation's state folder. A night pass and the menu
 bar app's Sync (`sync land --pairs`) run both commands for you and leave
 their gates waiting for your Approve in the app's approval window (R-2667).
 A playlist one track short is not one of them: the pass downloads and lands
@@ -2267,9 +2320,48 @@ continue; nothing fetched is fetched again. It needs a native intake tree.
 
 ```bash
 crate intake set https://example.com/mix --dj NAME --set-name NAME
+crate intake land-set JOB [JOB ...]         # each identified set to its landing gate, in a folder of its own
 crate export set TRACKLIST [--name NAME]    # a set or typed tracklist as a private account playlist
 crate export archive [NAME]                 # file a downloaded set's playlist in Downloaded Sets <year>, recorded as taken
 ```
+
+`intake set` names the set from its page when `--dj` and `--set-name` are
+not given: the uploader, and the title less the uploader in front of it, each
+with its pictographs, emoji, box drawing and other symbols (a degree sign
+among them) read as a space, joiners dropped and the spaces closed (U1128).
+Letters in any script, punctuation, math and currency signs stay. A word you
+type is used exactly as typed, and a title of symbols alone asks for
+`--set-name`.
+
+`intake land-set` takes each finished set job, in the order given, from its
+missing tracks to its landing gate, as `sync land` does for a pass: `intake
+missing --job JOB --staging FOLDER --out LISTS`, `acquire download LIST
+--into FOLDER`,
+then the tail (`tag folder`, `tag guess`, `analyze run`, `analyze restamp`,
+`name apply`), the rehearsal when the rule requires one, and `intake land
+FOLDER --set JOB`, which stops at `intake.land.native`. Each set has a folder
+of its own, `set-JOB` inside download staging, so a set lands as its own batch
+with its own INSPIRATION playlist and a file another download left in
+staging is never moved or landed by it. A set whose every track is owned
+plans `intake inspiration --job JOB` to its gate instead. A refusal (two
+files `name apply` would give one name, a rehearsal that fails) ends that set
+alone, the files named and left in its folder, and the next set goes on; a
+track refused for good at the download is named and the set still lands. The
+run ends at the first set waiting at its gate, naming the sets after it: once
+that landing is answered and applied, run the same command again, so the next
+set's missing list and plan are read after it. Every run reads each set's
+missing list again: a set whose playlist a landing recorded, with nothing
+left to download and nothing in its folder, reads `landed`; one asking for a
+track again (a review question answered since) is taken on. Each landing of a
+set has a missing list and a download of its own, under
+`lists/set-JOB-N` in download staging, N counting the set's recorded
+landings, so a run again over a set still waiting reuses its download, and
+the next part after a landing asks afresh, a track refused for good asked
+once more and the set then read `landed`. Each set's
+summary names its folder, batch, playlist and member count, the tracks left
+out and the files left without a genre. It refuses while rekordbox or a
+backup is running, and answers only `name apply`'s confirm inline, as `sync
+land` does, never a landing's gate.
 
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score; the rest are named on
@@ -2403,6 +2495,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   `crate organize`'s account mirror already copies, so the account never
   holds it twice. A WIP playlist a pair already keeps stays paired, and the
   mirror leaves it out.
+- Sift's Liked and Disliked playlists, which `crate swipe apply` keeps of
+  the phones' answers, are never offered to the account, wherever they sit
+  (U1132): each is listed under `not paired` by name with why, and a pair
+  already holding one is named under `left out` and neither side written.
+  They are known by the rows the answers store records for them, as `crate
+  swipe apply` finds them, never by name, so a playlist of your own named
+  Liked or Disliked still pairs; when the answers store cannot be read,
+  every playlist named as one of them is listed with that reason instead.
 - The label catalogue tree (`Record Labels`, the taxonomy's `[catalog]`) is
   never offered to the account, whatever you rename it to in rekordbox
   (U1118): its playlists are listed under `not paired`, since `crate label
@@ -4738,7 +4838,10 @@ Without `--actor` the answer is recorded as `cli` at a terminal and `session`
 without one; the menu bar app answers as `app`, from its gate window, over the
 digest the window showed and with `--continue` (see The menu bar app), and a
 paired phone's Approve (U1010) as the phone's own id, `phone-` and twelve hex
-digits.
+digits. With `--continue` the answer is the continued verb's envelope with
+`decision-recorded` first, and each of that verb's lines is said once: its
+`provider-spend` line counts its own calls, and a keychain line or a call
+ceiling stop it met is named once (U1131).
 
 - `crate run show RUN_ID` shows the gate the run waits at as its refusal
   showed it, the question, the options, the plan and its digest, from any
@@ -4960,7 +5063,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `provider-call-ceiling` | The command hit the provider call ceiling (`[provider] calls_per_command`, 500). Run the printed command; `--calls N` raises it for one run, as `crate --calls N job resume JOB_ID`, with `--calls-per-hour` beside it when N is above the hour's budget, 1,500. |
 | `provider-budget` | The account has made as many provider calls in the last hour as this command may (`[provider] calls_per_hour`, 1,500, reads stopping at 1,125), counted across every command and copy. Wait until the time it names, then run it again or `crate job resume JOB_ID`; `crate --calls-per-hour N` raises the hour for one run. A `--calls` above the whole hour is refused the same way: lower it, or raise the hour with it. A `label sync` walk over every label refuses first when its estimate will not fit; ask one label with `--next --label NAME`, or one genre's labels with `--genre GENRE`. |
 | `provider-night-budget` | The night pass has made as many provider calls as its line allows, the lower of what is left of `[provider] night_calls` (1,200, noon to noon, counted across every process) and one command's ceiling (500), or what it spent cannot be read. A stop at the line needs nothing: the night pass's next firing continues it, or continue it at the Mac with `crate sync land --pass-run RUN`. A spend that cannot be read refuses every firing of that night and names the ledger and the gate's state file to look at; the next night starts afresh. |
-| `staging-held` | Another pass is downloading into the staging folder (`sync land`, `label sync --go` or `sync night`), named in the message, or `crate schedule install` or `remove` is changing the night's schedule. Wait for it to end, then run this again. |
+| `staging-held` | Another pass is downloading into the staging folder (`sync land`, `label sync --go`, `intake land-set` or `sync night`), named in the message, or `crate schedule install` or `remove` is changing the night's schedule. Wait for it to end, then run this again. |
 | `schedule-launchctl-failed` | launchctl refused to load or unload the night pass's agent; its own words are in the message. An install that failed at the load leaves nothing installed, unless launchd may still hold the agent, when its plist is kept and the message says so; a bootout of the earlier agent that failed leaves it installed as it was. Read `crate schedule show`, then run the verb again. |
 | `schedule-agent-unusable` | The agent `crate schedule show` read cannot be read, its `crate` is gone, launchd holds it with no plist, or it is anything but the agent install writes; the message names each difference. `crate schedule install` replaces it; `crate schedule remove` takes it away. |
 | `schedule-agent-unwritten` | The night pass's plist could not be written or removed, the reason in the message. On a replace, the earlier schedule is booted out and its plist kept until the next login. Make your `Library/LaunchAgents` writable and install again. |
@@ -5003,7 +5106,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, the tag write log (`tag_writes.jsonl`), the latest pass's timings (`pass_timings.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, the tag write log (`tag_writes.jsonl`), the latest pass's timings (`pass_timings.json`), the owned whole playlists passes left (`owned_left.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |
@@ -5098,6 +5201,14 @@ for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point
 `CRATEKIT_ISRC_CACHE_DIR` at the live state folder. The provider gate needs no
 such step: it never follows `CRATEKIT_STATE_DIR`, so a copy run's calls are
 counted in, and stopped by, the live hour's budget.
+
+A code is asked of the provider only when it can be an ISRC: twelve
+characters once hyphens and spaces are dropped and it is upper cased, two
+letters, three letters or digits, then seven digits. Any other code, such as
+the longer ones a recognition service sometimes answers, is not found with no
+call and nothing kept, and the run's ISRC lookups line names it. The provider
+client's own log lines never reach the terminal; when it logs an error during
+a run, the envelope names it under `provider-client-log`.
 
 ## Working with an AI assistant
 

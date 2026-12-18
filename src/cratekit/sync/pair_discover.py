@@ -17,7 +17,12 @@ out, and never listed, as another writer's list or no list:
 * a playlist under WIP the account mirror already copies (U959), by the title
   ``mirror.wip_title`` gives it, so the account never holds it twice.
 
-**WHAT IS LISTED, NEVER WRITTEN.** A playlist under a skipped folder
+**WHAT IS LISTED, NEVER WRITTEN.** Sift's Liked and Disliked playlists, which
+``crate swipe apply`` keeps of the phones' answers (U1132), wherever they sit:
+found by the rows the answers store records for each role, as
+``swipe.marks`` finds them and never by name, so a playlist of your own
+named either still pairs; a store that cannot be read lists every playlist
+named as a role is (:func:`sift_marks`). A playlist under a skipped folder
 (``outbound.pair_skip_folders``) or under the label catalogue tree, whatever
 rekordbox calls it (U1118, ``pair_model.catalog_tree``), a smart playlist, one whose account side a
 person deleted, and two that would take one account title, since a name
@@ -43,8 +48,9 @@ Layer: modules.
 from __future__ import annotations
 
 import re
+import sqlite3
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -68,13 +74,16 @@ TAKEN = "taken"
 BEFORE = "before"
 #: U216. An account playlist that is a ``DOWNLOADED `` copy of one a pair holds.
 COPY = "copy"
+#: U1132. Sift's Liked or Disliked playlist, another writer's list.
+SIFT = "sift"
 
 #: Every reason a playlist is listed, in the order the gate shows them.
-LISTED_KINDS = (SKIPPED, SMART, RELEASED, TWICE, TAKEN, BEFORE, COPY)
+LISTED_KINDS = (SKIPPED, SIFT, SMART, RELEASED, TWICE, TAKEN, BEFORE, COPY)
 
 #: How a warning counts each kind.
 SAID = {
     SKIPPED: "skipped",
+    SIFT: "left, a playlist crate swipe apply keeps of Sift's answers",
     SMART: "smart playlist(s) listed and not paired",
     RELEASED: "released, its account playlist deleted",
     TWICE: "refused, two taking one account title",
@@ -135,6 +144,60 @@ class Listed:
         if self.account_id:
             block["account_id"] = self.account_id
         return block
+
+
+@dataclass(frozen=True, slots=True)
+class SiftMarks:
+    """Sift's Liked and Disliked playlists in rekordbox, as the answers store records them (U1132).
+
+    ``ids`` maps each recorded playlist row to its role's name. ``unread`` says
+    why the store could not be read, and then ``names`` holds every role's
+    name, so a playlist named as one is listed rather than offered on a guess.
+    """
+
+    ids: Mapping[str, str] = field(default_factory=dict)
+    unread: str = ""
+    names: frozenset[str] = frozenset()
+
+    def why(self, node_id: str, name: str) -> str:
+        """Why a playlist is Sift's and stays in rekordbox only, or ``""`` when it is not."""
+        role = self.ids.get(node_id)
+        if role is not None:
+            return (
+                f"it is Sift's {role} playlist, which crate swipe apply keeps of the "
+                f"phones' answers and the answers store records by its row, so it stays "
+                f"in rekordbox only"
+            )
+        if self.unread and name in self.names:
+            return (
+                f"it is named as Sift's {name} playlist is, and {self.unread}, so whether "
+                f"crate swipe apply keeps it cannot be told and it stays in rekordbox only"
+            )
+        return ""
+
+
+def sift_marks(cfg: Any) -> SiftMarks:
+    """Sift's playlists as the answers store records them, read and never written (U1132).
+
+    No store file is no Sift playlist, since ``swipe.marks`` records each it
+    makes there; one that cannot be read lists every playlist named as a role.
+    """
+    from cratekit.swipe import marks
+
+    try:
+        recorded = marks.recorded_playlists(cfg)
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        return SiftMarks(
+            unread=f"the answers store could not be read ({exc})",
+            names=frozenset(marks.NAMES.values()),
+        )
+    return SiftMarks(
+        ids={
+            playlist_id: marks.NAMES.get(role, role)
+            for role, ids in recorded.items()
+            for playlist_id in ids
+        }
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +268,7 @@ def discover(
     released: Iterable[str],
     mirrored: Iterable[str] = (),
     catalog: tuple[frozenset[str], str] = (frozenset(), ""),
+    sift: SiftMarks | None = None,
 ) -> Discovery:
     """Walk the live playlist tree once and say what a sync of every pair should make.
 
@@ -213,7 +277,8 @@ def discover(
     write, ``paired`` the rekordbox playlists pairs hold, ``released``
     those whose account side was deleted, and ``mirrored`` the WIP titles the
     account mirror made (:func:`mirrored_wip`), and ``catalog`` the label
-    catalogue tree's roots and declared display (``pair_model.catalog_tree``).
+    catalogue tree's roots and declared display (``pair_model.catalog_tree``),
+    and ``sift`` Sift's Liked and Disliked playlists (:func:`sift_marks`).
     """
     from cratekit.core import active_taxonomy
     from cratekit.modules.outbound import mirror
@@ -224,6 +289,7 @@ def discover(
     held = frozenset(str(one) for one in paired)
     gone = frozenset(str(one) for one in released)
     copied = frozenset(str(one) for one in mirrored)
+    sift = sift if sift is not None else SiftMarks()
     every, live, children = _live_children(db)
 
     foreign = {str(row.ID) for row in active_taxonomy.foreign_roots_in(live)}
@@ -276,6 +342,12 @@ def discover(
                 walk(child, here, skip_why)
             return
         if node_id in held:
+            return
+        # U1132. SIFT'S LIKED AND DISLIKED, another writer's list, by their rows;
+        # one the account mirror already copies is the mirror's, passed over below.
+        sifted = sift.why(node_id, name)
+        if sifted and not (copied and mirror.wip_title(here) in copied):
+            listed.append(Listed(node_id, name, here, SIFT, sifted))
             return
         if skip_why:
             listed.append(Listed(node_id, name, here, SKIPPED, skip_why))
@@ -663,9 +735,10 @@ def by_kind(listed: Iterable[Listed]) -> Mapping[str, tuple[Listed, ...]]:
 
 __all__ = [
     "BEFORE", "BY_HAND", "COPY", "FOLDER", "LISTED_KINDS", "PLAIN", "RELEASED", "ROOT_FOLDER",
-    "SKIPPED", "SAID", "SMART", "TAKEN", "TWICE", "TWIN_FOLDER", "Discovery", "Found", "Home",
-    "Listed", "adoption_moment", "before_adoption", "by_kind", "copy_candidates", "discover",
-    "downloaded_copy", "home_of", "left_behind", "name_of", "title_of"
+    "SIFT", "SKIPPED", "SAID", "SMART", "TAKEN", "TWICE", "TWIN_FOLDER", "Discovery", "Found",
+    "Home", "Listed", "SiftMarks", "adoption_moment", "before_adoption", "by_kind",
+    "copy_candidates", "discover", "downloaded_copy", "home_of", "left_behind", "name_of",
+    "sift_marks", "title_of"
 ]
 
 

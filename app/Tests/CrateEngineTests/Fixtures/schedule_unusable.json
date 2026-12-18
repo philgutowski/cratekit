@@ -80,6 +80,13 @@
         "remedy": null,
         "status": "info",
         "title": "last run"
+      },
+      {
+        "detail": "none pending",
+        "key": "schedule.retry",
+        "remedy": null,
+        "status": "info",
+        "title": "retry"
       }
     ],
     "summary": {
@@ -107,6 +114,7 @@
         "problems": [
           "it runs when it is loaded, not only at night"
         ],
+        "retry": null,
         "runs_the_night": false,
         "unreadable": null
       }
