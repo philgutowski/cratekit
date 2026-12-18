@@ -12,6 +12,7 @@ from dataclasses import replace
 
 import pytest
 
+from cratekit.core import rb_writer
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import pairs
@@ -472,3 +473,57 @@ def test_a_made_twin_that_reads_back_in_another_folder_is_refused(world, cfg, mo
     with pytest.raises(CratekitError) as refused:
         twins.assert_read_back(plan, replace(done, twins=(replace(made, parent_id="elsewhere"),)))
     assert refused.value.cause.reason == "session-committed-unverified"
+
+
+# The second layers, each reached on its own (the table's zeros)
+
+
+def test_the_landings_own_recheck_refuses_a_home_doubled_or_taken_since_its_plan(world):
+    toolbox = world.make("TOOLBOX", folder=True)
+    where = twins.Places(by_account={"p-a": "TOOLBOX"})
+    with world.opened() as handle:
+        planned = twins.plan_landing(handle, [("p-a", "Quiet Tools")], year=2026, paired=(),
+                                     places=where)
+    assert planned[0].folder.folder_id == toolbox
+    second = world.make("TOOLBOX", folder=True)
+    with world.opened() as handle, pytest.raises(CratekitError) as refused:
+        twins.recheck_landing(handle, planned)
+    assert refused.value.cause.reason == "decision-stale"
+    world.write("UPDATE djmdPlaylist SET rb_local_deleted = 1 WHERE ID = ?", second)
+    with world.opened() as handle:
+        twins.recheck_landing(handle, planned)
+    world.make("Quiet Tools", parent=toolbox)
+    with world.opened() as handle, pytest.raises(CratekitError) as refused:
+        twins.recheck_landing(handle, planned)
+    assert refused.value.cause.reason == "decision-stale"
+
+
+def test_the_move_planner_itself_passes_over_a_pair_not_marked_twin(world, cfg):
+    twin, _toolbox = _landed(world, cfg, twin=False)
+    held = pairs.PairStore(cfg).all()
+    assert not held[PEAK].twin
+    with world.opened() as handle:
+        planned = twins.plan_moves(
+            handle, held, twins.Places(by_account={PEAK: "TOOLBOX"}), twins.Shut()
+        )
+    assert planned == ()
+
+
+def test_the_confinement_refuses_a_moved_row_changing_any_column_its_move_does_not_name():
+    columns = ("ID", "Name", "ParentID", "Attribute", "Seq", "SmartList", rb_writer.SOFT_DELETE_COLUMN)
+    before = rb_writer.NodeTables(
+        playlist_columns=columns,
+        playlists={
+            "20": ("20", YEAR, "root", 1, 1, "", 0),
+            "21": ("21", NAME, "20", 0, 1, "", 0),
+            "30": ("30", "TOOLBOX", "root", 1, 2, "", 0),
+        },
+        membership_columns=MOVE_BEFORE.membership_columns,
+        memberships=dict(MOVE_BEFORE.memberships),
+        content=dict(MOVE_BEFORE.content),
+    )
+    after = replace(before, playlists={**before.playlists, "21": ("21", NAME, "30", 0, 1, "", 0)})
+    assert twins.addition_violations(before, after, folders={}, playlists={}, moved={"21": "30"}) == []
+    smart = replace(before, playlists={**before.playlists, "21": ("21", NAME, "30", 0, 1, "x", 0)})
+    (said,) = twins.addition_violations(before, smart, folders={}, playlists={}, moved={"21": "30"})
+    assert "SmartList" in said and "its move does not explain" in said

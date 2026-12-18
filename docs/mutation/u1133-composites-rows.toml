@@ -1,0 +1,75 @@
+name = "u1133-composites"
+pass_kind = "light"
+
+# Four rows of u1133-rows.toml measured zero, each a second layer behind another check.
+# H10, a case fold in same_name, is equivalent while root_named gathers case sensitively;
+# C1 folds both, the thing it guards: a rekordbox Toolbox read as the account's TOOLBOX.
+# H17, H18 and H23 are measured again against the tests added to reach each layer alone.
+
+[[rows]]
+id = "C1_case_fold_both_layers"
+description = "root_named and same_name: fold case in the gathering and the compare, so a rekordbox Toolbox is the home of the account folder TOOLBOX"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_twin_homes_landing.py", "tests/test_sync_removed.py", "tests/test_swipe_plan.py"]
+old = '''    tree = _read_tree(db)
+    return tuple((node, tree.names[node]) for node in tree.roots.get(key, ()))
+
+
+def root_keys(db: Any) -> frozenset[str]:
+    """The live root nodes' names as :func:`root_named` gathers them (U1133)."""
+    return frozenset(_read_tree(db).roots)
+
+
+def same_name(name: Any, folder: Any) -> bool:
+    """Whether ``name`` is ``folder`` as a keep folder is matched (U1075, U1133)."""
+    return _keep_key(name) == _keep_key(folder)'''
+new = '''    tree = _read_tree(db)
+    return tuple(
+        (node, tree.names[node])
+        for found, held in tree.roots.items()
+        if found.casefold() == key.casefold()
+        for node in held
+    )
+
+
+def root_keys(db: Any) -> frozenset[str]:
+    """The live root nodes' names as :func:`root_named` gathers them (U1133)."""
+    return frozenset(_read_tree(db).roots)
+
+
+def same_name(name: Any, folder: Any) -> bool:
+    """Whether ``name`` is ``folder`` as a keep folder is matched (U1075, U1133)."""
+    return _keep_key(name).casefold() == _keep_key(folder).casefold()'''
+
+[[rows]]
+id = "C2_H17_landing_recheck_again"
+description = "recheck_landing: drop the folder comparison, so a second TOOLBOX made after the gate is written into, measured again against the test that reaches it alone"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_landing.py", "tests/test_intake_land_twins.py"]
+old = '''        now = _refind(db, folder)
+        if now.folder_id != folder.folder_id or now.why != folder.why:'''
+new = '''        now = _refind(db, folder)
+        if False:'''
+
+[[rows]]
+id = "C3_H18_moves_only_twins_again"
+description = "plan_moves: move a pair made by hand too, not only a twin the product made, measured again against the test that reaches it alone"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_sync_twins.py"]
+old = '''        if not getattr(pair, "twin", False):
+            continue'''
+new = ''''''
+
+[[rows]]
+id = "C4_H23_confined_move_columns_again"
+description = "addition_violations: let a moved row change any column, its kind or removal marker included, measured again against the test that reaches it alone"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_move.py", "tests/test_sync_twins.py"]
+old = '''        if key in moves:
+            if changed - _MOVED:'''
+new = '''        if key in moves:
+            if False:'''
