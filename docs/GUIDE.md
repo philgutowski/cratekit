@@ -1845,7 +1845,9 @@ analyze adopt` after the visit. Neither is a warning.
   named before this form came in, ending `2-26`, is still found by it until
   `crate playlist redate` renames it (Land a batch, above).
   `crate intake inspiration --job JOB` does the same for a set landed without
-  it.
+  it. The gate's `set tracks` is the count the playlist will hold: two heard
+  versions resolving to one library row are held once, and a `set merged`
+  line says how many were (`1 heard twice, held once`).
 - A row landed by an older version that will not load to a deck is mended by
   `crate repair rows`.
 
@@ -1933,7 +1935,16 @@ in its `owned` row and `summary.owned_whole`, until it is both marked and
 twinned, with the commands that finish it: `crate sync mark --job JOB_ID`
 while it is unmarked, and `crate sync twins --job JOB_ID` while it has no
 twin. Each stops at its own gate. One the account no longer lists, or a
-label, a set or the mirror keeps, is not named. A night pass and the menu
+label, a set or the mirror keeps, is not named, nor one `crate export playlist` made
+or the set archive filed (U1139), and `sync twins` makes no twin of those.
+While the pass's own landing waits at its gate, a playlist of that pass
+whose twin the landing plans is named under `summary.owned_landing` with its
+mark alone, since the landing writes its twin once answered. One that three
+passes in a row named unchanged and left is named on every later pass under
+`owned_left` and `summary.owned_left` with no command, and no new run is
+planned for it, until its job, its mark, its twin or its track count
+changes; a run an earlier pass left waiting for it stays waiting. The record
+is `owned_left.json` in the installation's state folder. A night pass and the menu
 bar app's Sync (`sync land --pairs`) run both commands for you and leave
 their gates waiting for your Approve in the app's approval window (R-2667).
 A playlist one track short is not one of them: the pass downloads and lands
@@ -5024,7 +5035,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, the tag write log (`tag_writes.jsonl`), the latest pass's timings (`pass_timings.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, the tag write log (`tag_writes.jsonl`), the latest pass's timings (`pass_timings.json`), the owned whole playlists passes left (`owned_left.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |

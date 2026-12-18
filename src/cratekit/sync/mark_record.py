@@ -318,6 +318,14 @@ class MarkRecord:
         """Every playlist identifier held as taken now."""
         return frozenset(entry.playlist_id for entry in self._read()[1] if entry.held)
 
+    def set_ids(self) -> frozenset[str]:
+        """Every playlist the set archive took (U1139), held or released.
+
+        A set export is the set archive's whatever an unmark did, so it is never
+        owed a twin. An unreadable record refuses, never read as none.
+        """
+        return frozenset(entry.playlist_id for entry in self._read()[1] if entry.how == BY_SET)
+
     def take(self, entries: Sequence[Taken]) -> tuple[str, ...]:
         """Hold each entry's playlist as taken. Returns the identifiers newly held.
 

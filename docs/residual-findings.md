@@ -2201,3 +2201,63 @@ producer is a hand edited non standard spelling.
 **Measured cost.** Not driven. The verbs the swipe server dispatches make no provider calls that the review knew of, so no spend line is known to be doubled.
 
 **Closes when:** a request thread's dispatch is shown to reach the provider or the keychain, and the serving verb's line is then read against it. Ledger only.
+
+---
+
+## R-2733. A playlist owned whole left by three passes is named under owned_left on every later pass, not once
+
+**Found:** at the build of #1564, U1139, 2026-12-17.
+
+**The mechanism.** The card asks that a playlist listed and left by three passes in a row be named once as left. `owned_left.split` names it, with no command, under `summary.owned_left` and one info row on every pass from the fourth until something about it changes, the conservative reading, so it never drops out of sight.
+
+**Measured cost.** One line per pass in the report for each such playlist. Nothing is offered or planned for it.
+
+**Closes when:** Phillip says whether "named once" means one report only; if so, the record keeps that it was named and the pass says nothing more until it changes. Ledger only.
+
+---
+
+## R-2734. A run an earlier pass left waiting for a playlist now named as left stays waiting and shown
+
+**Found:** at the review of #1564, U1139, 2026-12-17.
+
+**The mechanism.** A playlist three passes in a row listed and left moves to `summary.owned_left` and the pass plans no new mark or twin run for it. A `sync mark --job` or `sync twins --job` run an earlier `--pairs` pass planned for it stays waiting at its gate: `sync_owned_step.plan_owned` plans it again in place (R-2669), so `owned_gates` and the menu bar app's approval window still show it.
+
+**Measured cost.** Driven by the review over five `--pairs` passes: passes four and five named the playlist under `owned_left` while `owned_gates` showed its mark run waiting. One Approve does what the earlier pass offered, which is still a mark or twin the playlist owes; a set export's or an export's twin run is refused by `kept`.
+
+**Closes when:** the owned step withdraws a waiting run whose job the pass names under `owned_left`, or the app hides it. Ledger only.
+
+---
+
+## R-2735. A set copy in Exports that neither ledger records is still listed as owed its twin
+
+**Found:** at the review of #1564, U1139, 2026-12-17.
+
+**The mechanism.** `crate sync land`'s owned in full list (`sync_land._owned`) leaves out what `twins_cli.kept` names: a label's, a set's or the mirror's playlist, one `crate export` recorded in the export ledger, and one the set archive's record took. A set copy filed in the account's Exports folder that neither ledger nor the mark record holds (U1110 found such copies) is swept as intake, and once every track is owned it is listed with `sync mark --job` and `sync twins --job`, as before this unit.
+
+**Measured cost.** Not driven against the real account; whether the two set copies sitting 131 listed are recorded is unread from the cloud. If unrecorded, they stay listed, and after three passes are named under `owned_left` with no command.
+
+**Closes when:** the pass reads the Exports folder by `kinds.decide(cfg, kinds.EXPORTS, ...)` and leaves its playlists out, or the copies are recorded in the export ledger. Ledger only.
+
+---
+
+## R-2736. A set landing whose by_target gives two held members one row writes fewer than its gate counted
+
+**Found:** at the review of #1561, U1136, 2026-12-17.
+
+**The mechanism.** `SetPlaylistPlan.held` keys an owned member by its content id and a landed member by the target the landing makes a row of (`src/cratekit/intake/set_playlist.py`). The gate's `set tracks` and `write_members` both read it, and `write_members` still takes `dict.fromkeys` over the rows it resolves. When the native landing's `by_target` maps a landed member's target to a row an owned member already holds (a PRESENT row), or maps two targets to one row, the write holds one membership where the gate counted two, the symptom U1136 fixed for repeats a plan can see. `label_filing` has the same shape on the same `by_target`: its gate counts distinct targets and its `write` takes `dict.fromkeys` over the ids it resolves (read at the round two review, not driven, older than U1136).
+
+**Measured cost.** Driven at the unit level with the real `facts` and `write_members` and stubbed row helpers: gate 2, written 1, left 0, in both shapes. Not reached through the real landing: three candidates were driven (`intake land --set` with an owned row at the target path the landing would choose, its file kept, its file removed, its file and folder removed) and none produces it, since the landing moved the batch to a fresh folder and nothing read as already present. Reachability is unmeasured.
+
+**Closes when:** the native plan passes the content ids it already knows for PRESENT targets into `plan_for_landing`, so a landed member on a present row is keyed by that row, with a driven landing that reaches it. Ledger only: no driven input reaches it.
+
+---
+
+## R-2737. The missing arm of a set playlist's read back check kills no test on its own
+
+**Found:** at the mutation table of #1561, U1136, 2026-12-18.
+
+**The mechanism.** `assert_read_back` in `src/cratekit/intake/set_playlist.py` refuses a commit whose read back lacks a member the plan named, and, on a playlist this commit filled, one out of set order. Row S2 of `docs/mutation/u1136.md` empties the missing list and kills nothing across the full suite: on a filled playlist the order arm refuses the same read back, and no test reads back a playlist found by name and added to with a member absent. Its composite, C2 in `docs/mutation/u1136-composites.md`, drops both arms and is killed (1).
+
+**Measured cost.** Not driven against a database: with the arm gone, a set playlist found by name and added to whose commit lost a member would be reported written and read back with the member missing, the product saying something false. The arm is in the code today; what is absent is a test that would notice it going.
+
+**Closes when:** a test drives `assert_read_back` with a playlist found and added to (`added` below the members) whose read back lacks a member, and asserts `session-committed-unverified` naming it missing. Earns an issue by the board bar's (d): a guard on a path that writes kills nothing on its own.
