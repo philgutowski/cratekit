@@ -8,7 +8,7 @@ several, and a playlist inside a tree or folder Cratekit writes, since its
 next rebuild or pass would undo the add. Every row is found live, or the plan
 refuses naming each one. An append skips, and says, each track already on
 the playlist; a new playlist holds exactly the rows given, in their order,
-made last in the folder of the playlist it sits beside, which is never
+made in the folder of the playlist it sits beside, which is never
 changed. The digest covers the playlist's held memberships, so a playlist
 changed between the gate and the write refuses as stale.
 
@@ -247,12 +247,26 @@ def find(nodes: Nodes, named: str) -> Node:
     return next(iter(hits.values()))
 
 
-def _owned_tops(cfg: config.Config, nodes: Nodes) -> dict[str, str]:
+@dataclass(frozen=True, slots=True)
+class Elsewhere:
+    """What the verbs above this layer write, named by the command that runs the engine.
+
+    ``favourites`` is the playlist every favourite is in, by the favourites
+    verbs' own chooser; ``playlists`` each playlist another verb keeps by id,
+    with what keeps it, such as the swipe app's Liked and Disliked.
+    """
+
+    favourites: str | None = None
+    playlists: tuple[tuple[str, str], ...] = ()
+
+
+def _owned_tops(cfg: config.Config, nodes: Nodes, elsewhere: Elsewhere) -> dict[str, str]:
     """Each node whose subtree Cratekit writes, by id, to what writes it.
 
     The roots the taxonomy names at the top (the tree, INBOX, the inspiration
     and catalog folders, the long tracks), every root the tree registry
-    recorded, each twin folder, another app's folder, and the favourites home.
+    recorded, each twin folder, another app's folder, the favourites home, and
+    each playlist ``elsewhere`` names.
     """
     declared = active_taxonomy.load(cfg)
     tops = numbers.product_root_names(declared)
@@ -270,9 +284,11 @@ def _owned_tops(cfg: config.Config, nodes: Nodes) -> dict[str, str]:
     for record in registry.trees:
         if record.root_id:
             owned.setdefault(str(record.root_id), f"the tree {record.tree_id!r} Cratekit governs")
-        for root in registry.anchored(record.tree_id):
-            owned.setdefault(str(root), f"the tree {record.tree_id!r} Cratekit governs")
-    source = numbers.favourites_source(declared)
+    # EVERY ANCHOR, a tree with no record among them: a reader found that root for it (U1118).
+    for anchor in registry.anchors:
+        owned.setdefault(str(anchor.root_id), f"the tree {anchor.tree_id!r} Cratekit governs")
+    owned.update((str(key), said) for key, said in elsewhere.playlists)
+    source = elsewhere.favourites or numbers.favourites_source(declared)
     for one in nodes.by_id.values():
         if source is not None and one.live and one.kind == 0 and one.name == source:
             home = nodes.parent(one) or one
@@ -280,7 +296,9 @@ def _owned_tops(cfg: config.Config, nodes: Nodes) -> dict[str, str]:
     return owned
 
 
-def assert_writable(cfg: config.Config, nodes: Nodes, node: Node, *, doing: str) -> None:
+def assert_writable(
+    cfg: config.Config, nodes: Nodes, node: Node, *, doing: str, elsewhere: Elsewhere = Elsewhere()
+) -> None:
     """Refuse, by name, ``node`` as a playlist a person made that ``doing`` may write.
 
     A folder, a smart playlist, a removed playlist, a row of no recorded kind,
@@ -303,7 +321,7 @@ def assert_writable(cfg: config.Config, nodes: Nodes, node: Node, *, doing: str)
             {"playlist": node.playlist_id, "path": nodes.path(node)},
             remedy=Remedy.FIX_COMMAND_LINE,
         )
-    owned = _owned_tops(cfg, nodes)
+    owned = _owned_tops(cfg, nodes, elsewhere)
     for link in nodes.chain(node):
         if link.playlist_id in owned:
             raise _refused(
@@ -485,12 +503,15 @@ class AddPlan:
 
 
 def plan(cfg: config.Config, db: Any, *, playlist: str, ids: Sequence[str],
-         new: str | None = None) -> AddPlan:
+         new: str | None = None, elsewhere: Elsewhere = Elsewhere()) -> AddPlan:
     """The plan over the library as it stands on ``db``: refused, or digested for its gate."""
     nodes = read_nodes(db)
     node = find(nodes, playlist)
     if new is None:
-        assert_writable(cfg, nodes, node, doing="tracks are put only on a playlist a person made")
+        assert_writable(
+            cfg, nodes, node, doing="tracks are put only on a playlist a person made",
+            elsewhere=elsewhere,
+        )
         held = held_rows(db, node.playlist_id)
         present = {one[1] for one in held}
         already = tuple(one for one in ids if one in present)
@@ -500,7 +521,8 @@ def plan(cfg: config.Config, db: Any, *, playlist: str, ids: Sequence[str],
     else:
         name = new.strip()
         assert_writable(
-            cfg, nodes, node, doing="a new playlist is made only beside a playlist a person made"
+            cfg, nodes, node, doing="a new playlist is made only beside a playlist a person made",
+            elsewhere=elsewhere,
         )
         _assert_name_free(nodes, node, name)
         held = held_rows(db, node.playlist_id)
@@ -562,7 +584,7 @@ def facts(planned: AddPlan) -> dict[str, Any]:
     shown: dict[str, Any] = {
         "playlist": planned.written_path,
         "made": (
-            f"new, last in the folder of {planned.path!r}, which is left as it is"
+            f"new, in the folder of {planned.path!r}, which is left as it is"
             if planned.new else "no, the tracks go after its last track"
         ),
         "length": f"{planned.before} track(s) before, {planned.after} after",
@@ -599,6 +621,7 @@ def apply(
     *,
     analysis_roots: Iterable[Path | str],
     playlist: str,
+    elsewhere: Elsewhere = Elsewhere(),
 ) -> Added:
     """Write the approved plan in one guarded commit, then read the order back.
 
@@ -612,7 +635,9 @@ def apply(
             "analysis_roots is empty, so the analysis-file watch would watch nothing; "
             "name the roots this write could touch"
         )
-    again = plan(cfg, db, playlist=playlist, ids=approved.asked, new=approved.new_name)
+    again = plan(
+        cfg, db, playlist=playlist, ids=approved.asked, new=approved.new_name, elsewhere=elsewhere
+    )
     if again.digest != approved.digest:
         raise _refused(
             "decision-stale",
@@ -663,11 +688,12 @@ def _record_commit(record: session.SessionRecord, cfg: config.Config, created: i
 
 
 def _target(db: Any, planned: AddPlan, made: list[str]) -> Any:
-    """The playlist row written: the one named, or the new one made last in its folder."""
+    """The playlist row written: the one named, or the new one made in its folder."""
     if not planned.new:
         return db.get_playlist(ID=planned.playlist_id)
     parent = db.get_playlist(ID=planned.parent_id) if planned.parent_id else None
-    # LAST IN THE FOLDER, NO SEQUENCE GIVEN, so no sibling is renumbered.
+    # NO SEQUENCE GIVEN, so no sibling is renumbered: the binding numbers it
+    # after the folder's count, last unless a sibling's number is past it.
     row = db.create_playlist(str(planned.new_name), parent=parent)
     made.append(str(row.ID))
     return row
@@ -765,7 +791,7 @@ def assert_read_back(done: Added) -> None:
 
 __all__ = [
     "AMBIGUOUS", "INVALID", "PATH_SEPARATOR", "REFUSED", "ROW_UNKNOWN", "UNKNOWN", "WORKFLOW",
-    "AddPlan", "Added", "Node", "Nodes", "Track", "apply", "assert_read_back",
+    "AddPlan", "Added", "Elsewhere", "Node", "Nodes", "Track", "apply", "assert_read_back",
     "assert_writable", "facts", "find", "held_rows", "payload", "plan", "read_back",
     "read_nodes", "row_ids", "tracks",
 ]

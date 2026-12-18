@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import closing
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -515,3 +516,157 @@ def test_an_order_the_database_does_not_hold_is_refused_after_the_commit(
     code, failed = _answered(_asked(verb), verb)
     assert code != int(ExitCode.OK)
     assert failed["cause"]["reason"] == "session-committed-unverified", failed
+
+
+# Round one of the review (U1142)
+
+
+def _liked(cfg) -> str:
+    """A playlist at the top the swipe app's answers store records as its Liked. Answers its id."""
+    from cratekit.swipe import marks, store
+
+    db = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
+    try:
+        liked = db.create_playlist(marks.NAMES[marks.LIKED])
+        db.add_to_playlist(liked, "1")
+        db.session.commit()
+        made = str(liked.ID)
+    finally:
+        rb_writer.close_db(db)
+    with store.open_store(cfg) as held:
+        store.record_playlist(held, marks.LIKED, made, now="2026-12-17T00:00:00+00:00")
+    return made
+
+
+def test_the_swipe_apps_liked_playlist_is_refused_by_the_id_its_store_records(hand, cfg):
+    made = _liked(cfg)
+    for named in ("Liked", made):
+        envelope = _refused([*VERB, named, "4"], playlist_add.REFUSED, cfg)
+        assert "swipe app's Liked playlist" in envelope["cause"]["message"]
+    _refused([*VERB, "--new", "Mine", "--beside", made, "4"], playlist_add.REFUSED, cfg)
+
+
+def test_with_no_answers_store_none_is_made_and_a_playlist_named_liked_is_a_persons(hand, cfg):
+    from cratekit.swipe import store
+
+    assert not store.store_path(cfg).exists()
+    assert playlist_add_cli.elsewhere(cfg).playlists == ()
+    assert not store.store_path(cfg).exists()
+
+
+def test_the_favourites_are_refused_by_the_favourites_verbs_chooser_with_no_class_declared(
+        owned, hand, cfg, monkeypatch):
+    from cratekit.core import active_taxonomy
+    from tests.test_genre_favorites import UNDECLARED
+
+    del owned
+    monkeypatch.setattr(active_taxonomy, "load", lambda *_args, **_kwargs: UNDECLARED)
+    envelope = _refused([*VERB, f"Favorites / {SOURCE}", "4"], playlist_add.REFUSED, cfg)
+    assert "favourites" in envelope["cause"]["message"]
+
+
+def test_a_live_playlist_in_a_removed_folder_named_by_its_id_is_refused(hand, cfg):
+    _run(cfg, "UPDATE djmdPlaylist SET rb_local_deleted = 1 WHERE ID = ?", _id_of(cfg, "Sets"))
+    envelope = _refused([*VERB, hand, "4"], playlist_add.REFUSED, cfg)
+    assert "removed folder" in envelope["cause"]["message"]
+
+
+def test_a_root_the_registry_records_and_one_it_anchors_are_each_refused(hand, cfg):
+    from cratekit.core import tree_registry
+
+    sets = _id_of(cfg, "Sets")
+    tree_registry.record_anchor(cfg, "some_tree", sets)
+    envelope = _refused([*VERB, WARMUP, "4"], playlist_add.REFUSED, cfg)
+    assert "'some_tree' Cratekit governs" in envelope["cause"]["message"]
+    record = tree_registry.TreeRecord(
+        tree_id="other_tree", mode=tree_registry.Mode.DATABASE, cutover_on=date(2026, 12, 1),
+        root_id=sets,
+        source=tree_registry.DerivationSource.TAXONOMY)
+    tree_registry.write(cfg, tree_registry.Registry((record,)))
+    envelope = _refused([*VERB, WARMUP, "4"], playlist_add.REFUSED, cfg)
+    assert "'other_tree' Cratekit governs" in envelope["cause"]["message"]
+
+
+def test_rehearse_with_no_acknowledgment_refuses_before_the_plan_is_built(
+        hand, cfg, monkeypatch):
+    session.ack_path(cfg).unlink()
+    built: list[str] = []
+    real = playlist_add.plan
+    monkeypatch.setattr(
+        playlist_add, "plan", lambda *args, **kwargs: built.append("plan") or real(*args, **kwargs))
+    code, refused = drive([*VERB, WARMUP, "4", "--rehearse"])
+    assert code == int(ExitCode.ACK_REQUIRED), refused
+    assert built == []
+
+
+def _stray(kind: str, cfg):
+    """One thing a write could reach beside its plan, done on the write handle before the commit."""
+    def reach(db, _playlist):
+        from sqlalchemy import text
+
+        if kind == "content":
+            db.session.execute(text("UPDATE djmdContent SET Commnt = 'x' WHERE ID = '5'"))
+        elif kind == "held-membership":
+            db.session.execute(text(
+                "UPDATE djmdSongPlaylist SET TrackNo = 7 WHERE ContentID = '3'"))
+        elif kind == "playlist-row":
+            db.session.execute(text(
+                "UPDATE djmdPlaylist SET Name = 'Peak Two' WHERE Name = 'Peak'"))
+        elif kind == "unplanned-playlist":
+            db.create_playlist("Stray", parent=db.get_playlist(ID=_id_of(cfg, "Sets")))
+        elif kind == "playlist-gone":
+            db.session.execute(text("DELETE FROM djmdPlaylist WHERE Name = 'Peak'"))
+        elif kind == "membership-gone":
+            db.session.execute(text("DELETE FROM djmdSongPlaylist WHERE ContentID = '3'"))
+    return reach
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["content", "held-membership", "playlist-row", "unplanned-playlist", "playlist-gone",
+     "membership-gone"],
+)
+def test_each_reach_beside_the_plan_is_refused_read_from_sql_before_the_commit(
+        hand, cfg, monkeypatch, kind):
+    """On a handle not marked adds only, as a plan with a gap writes, the confinement alone stands."""
+    from cratekit.favorites import spine
+
+    with spine.handle(cfg) as handle:
+        approved = playlist_add.plan(cfg, handle, playlist=WARMUP, ids=("4",))
+    real = rb_writer.add_memberships
+    reach = _stray(kind, cfg)
+
+    def and_strays(db, playlist, content_ids):
+        inserted = real(db, playlist, content_ids)
+        reach(db, playlist)
+        return inserted
+
+    monkeypatch.setattr(rb_writer, "add_memberships", and_strays)
+    before = _everything(cfg)
+    with spine.handle(cfg, write=True) as handle, pytest.raises(Exception) as raised:
+        playlist_add.apply(cfg, handle, approved, analysis_roots=[cfg.library.root],
+                           playlist=WARMUP)
+    assert raised.value.cause.reason == "whitelist-violation"
+    assert "read from SQL before the commit" in raised.value.cause.message
+    assert _everything(cfg) == before
+
+
+def test_the_read_back_names_a_playlist_beside_that_changed_and_places_not_one_to_n(
+        hand, cfg, tmp_path):
+    verb = [*VERB, "--new", "Fresh", "--beside", WARMUP, "--rows", _rows_file(tmp_path, "4", "5")]
+    code, acted = _answered(_asked(verb), verb)
+    assert code == int(ExitCode.OK), acted
+    made = _id_of(cfg, "Fresh")
+    from cratekit.favorites import spine
+
+    with spine.handle(cfg) as handle:
+        planned = playlist_add.plan(cfg, handle, playlist=WARMUP, ids=("4", "5"), new="Other")
+        assert playlist_add.read_back(handle, planned, made) == ()
+    _run(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 3 WHERE PlaylistID = ? AND ContentID = '5'",
+         made)
+    _run(cfg, "UPDATE djmdSongPlaylist SET ContentID = '6' WHERE PlaylistID = ? AND "
+         "ContentID = '2'", hand)
+    with spine.handle(cfg) as handle:
+        said = playlist_add.read_back(handle, planned, made)
+    assert any("places [1, 3]" in one for one in said)
+    assert any("beside it changed" in one for one in said)

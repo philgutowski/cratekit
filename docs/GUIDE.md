@@ -1727,15 +1727,17 @@ crate playlist add --new "Warmup Plus" --beside "Sets / Warmup" --rows rows.txt
 
 An append puts the tracks after the playlist's last track in the order given;
 a track already on it is skipped and said, never moved or doubled. `--new
-NAME --beside PLAYLIST` makes a playlist of that name last in the same
-folder, holding exactly the rows given in their order, so a copy with tracks
-worked in between is one file; the playlist beside it is never changed, and a
+NAME --beside PLAYLIST` makes a playlist of that name in the same folder,
+numbered after the folder's count and renumbering no sibling, holding exactly
+the rows given in their order, so a copy with tracks worked in between is one
+file; the playlist beside it is never changed, and a
 name the folder already holds is refused. A path or id that reaches several
 playlists lists each with its path and id and refuses; so does a folder, a
 smart playlist, a removed playlist, a row of no recorded kind, a row named
 twice, and a playlist inside anything Cratekit writes (the genre tree and the
 other trees the taxonomy names, INBOX, a tree the registry records, a twin
-folder, another app's folder, the favourites), whose next pass would undo the
+folder, another app's folder, the favourites, the swipe app's Liked and Disliked
+by the ids its answers store records), whose next pass would undo the
 add. A row the library does not hold, or holds as removed, refuses the plan
 before the gate, naming every one. A playlist paired with one on the account
 is written, and the answer says the next `crate sync pair` pass carries the
@@ -4847,6 +4849,7 @@ digits.
 | `sync.pair.rekordbox` | apply (or skip) | `sync pair` |
 | `sync.pair.account` | apply (or skip) | `sync pair` |
 | `sync.twins.approve` | approve | `sync twins` |
+| `playlist.add.approve` | approve | `playlist add` |
 | `playlist.redate.approve` | approve | `playlist redate` |
 | `playlist.redate.account` | approve | `playlist redate --account` |
 | `sync.release.approve` | approve | `sync release` |

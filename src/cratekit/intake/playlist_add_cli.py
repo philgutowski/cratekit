@@ -79,7 +79,7 @@ def build(parser, entry) -> None:
         "--new", default=None, metavar="NAME",
         help=(
             "make a new playlist of this name holding exactly the rows given, in their "
-            "order, last in the folder of the playlist --beside names, which is left as it is"
+            "order, in the folder of the playlist --beside names, which is left as it is"
         ),
     )
     parser.add_argument(
@@ -129,7 +129,7 @@ def _asked(args) -> tuple[str, tuple[str, ...], str | None]:
 def classify(planned: playlist_add.AddPlan) -> rehearsal_rule.Classified:
     """The plan split into adds and changes (U1142).
 
-    Adds: each track put on the playlist and the new playlist made last in its
+    Adds: each track put on the playlist and the new playlist made in its
     folder, renumbering no sibling. Changes: each membership already held that
     the commit's closing up of the playlist's gaps would move.
     """
@@ -159,13 +159,41 @@ def _pairing(cfg: config.Config, planned: playlist_add.AddPlan) -> dict[str, str
                       f"carries the tracks to the account"}
 
 
-def _rehearsed_write(planned: playlist_add.AddPlan, playlist: str):
+def elsewhere(cfg: config.Config) -> playlist_add.Elsewhere:
+    """What the verbs above the engine keep: the favourites, and the swipe app's two playlists.
+
+    The favourites playlist by the favourites verbs' own chooser, so the guard
+    and the writers name one playlist; Liked and Disliked by the ids the
+    answers store records, since ``swipe apply`` takes off each track its
+    answers do not hold. With no answers store nothing is recorded and none is
+    made; a store that cannot be read refuses, as ``swipe apply`` would.
+    """
+    from cratekit.core import active_taxonomy  # noqa: PLC0415 - read with the plan
+    from cratekit.favorites import placement  # noqa: PLC0415 - a toggle owns the package
+    from cratekit.swipe import marks, store  # noqa: PLC0415 - a toggle owns the package
+
+    kept: list[tuple[str, str]] = []
+    if store.store_path(cfg).exists():
+        with store.open_store(cfg) as held:
+            recorded = store.read_context(held, cfg).playlists
+        for role in marks.ROLES:
+            kept.extend(
+                (str(one), f"the swipe app's {marks.NAMES[role]} playlist, which swipe apply "
+                           f"keeps to the standing answers")
+                for one in recorded.get(role, ())
+            )
+    return playlist_add.Elsewhere(
+        favourites=placement.source_name(active_taxonomy.load(cfg)), playlists=tuple(kept)
+    )
+
+
+def _rehearsed_write(planned: playlist_add.AddPlan, playlist: str, kept: playlist_add.Elsewhere):
     """The plan's write on a rehearsal's copy, on its one marked handle, read back."""
 
     def write(area_cfg: config.Config, db: Any) -> dict[str, Any]:
         done = playlist_add.apply(
             area_cfg, db, planned, analysis_roots=analysis_store.watch_roots(area_cfg),
-            playlist=playlist,
+            playlist=playlist, elsewhere=kept,
         )
         playlist_add.assert_read_back(done)
         return {"added": len(done.added), "made": planned.new}
@@ -173,7 +201,10 @@ def _rehearsed_write(planned: playlist_add.AddPlan, playlist: str):
     return write
 
 
-def _rehearse(ctx, cfg: config.Config, planned: playlist_add.AddPlan, playlist: str) -> Envelope:
+def _rehearse(
+    ctx, cfg: config.Config, planned: playlist_add.AddPlan, playlist: str,
+    kept: playlist_add.Elsewhere,
+) -> Envelope:
     """``--rehearse``: the plan written on a copy and recorded, or skipped when not required."""
     data = playlist_add.payload(planned)
     if not planned.writes:
@@ -185,7 +216,7 @@ def _rehearse(ctx, cfg: config.Config, planned: playlist_add.AddPlan, playlist: 
     facts = rehearsal_verbs.rehearse(
         cfg, ctx.run.run_id, VERB, digest=planned.digest,
         plan=[str(item) for item in data["items"]], needed=needed,
-        write=_rehearsed_write(planned, playlist),
+        write=_rehearsed_write(planned, playlist, kept),
     )
     return ctx.envelope(
         data={**data, "totals": {**data["totals"], "rehearsal": facts}},
@@ -230,15 +261,16 @@ def playlist_add_verb(ctx) -> Envelope:
     """Plan the named rows on the playlist, ask, then write them and read the order back."""
     cfg = load_config(_ORIGIN)
     named, ids, new = _asked(ctx.args)
+    kept = elsewhere(cfg)
 
     def planned_by() -> playlist_add.AddPlan:
         with _spine().handle(cfg) as db:
-            return playlist_add.plan(cfg, db, playlist=named, ids=ids, new=new)
+            return playlist_add.plan(cfg, db, playlist=named, ids=ids, new=new, elsewhere=kept)
 
     if getattr(ctx.args, "rehearse", False) or getattr(ctx.args, "if_required", False):
         # BEFORE THE PLAN IS BUILT (R-733), as the apply asks it.
         session.assert_backup_acknowledged(cfg)
-        return _rehearse(ctx, cfg, planned_by(), named)
+        return _rehearse(ctx, cfg, planned_by(), named, kept)
 
     def judged(planned: playlist_add.AddPlan):
         needed = rehearsal_verbs.requirement(VERB, classify(planned), cfg)
@@ -255,6 +287,7 @@ def playlist_add_verb(ctx) -> Envelope:
         ):
             done = playlist_add.apply(
                 cfg, db, planned, analysis_roots=analysis_store.watch_roots(cfg), playlist=named,
+                elsewhere=kept,
             )
         playlist_add.assert_read_back(done)
         rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
@@ -292,5 +325,5 @@ def playlist_add_verb(ctx) -> Envelope:
 
 __all__ = [
     "ADDED", "ALREADY", "APPROVE_GATE", "NOTHING", "PAIRED", "REHEARSED", "VERB", "build",
-    "classify", "playlist_add_verb",
+    "classify", "elsewhere", "playlist_add_verb",
 ]
