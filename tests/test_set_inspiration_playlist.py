@@ -1245,11 +1245,13 @@ def test_a_playlist_found_by_name_and_added_to_is_refused_only_for_a_member_not_
     )
     set_playlist.assert_read_back(written)
     with pytest.raises(CratekitError) as caught:
-        set_playlist.assert_read_back(replace(written, read_back=("held-x", "set-b", "set-c")))
+        set_playlist.assert_read_back(
+            replace(written, read_back=("held-x", "held-y", "set-b", "set-c"))
+        )
     cause = caught.value.cause
     assert cause.reason == "session-committed-unverified"
     assert cause.detail["missing"] == ["set-a"]
-    assert "1 of the 3 the plan named not among them;" in cause.message
+    assert "holds 4 live track(s), 1 of the 3 the plan named not among them;" in cause.message
 
 
 def test_a_gap_in_a_set_playlist_found_by_name_is_counted_and_refused_unrehearsed(
