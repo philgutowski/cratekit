@@ -24,6 +24,13 @@
         "title": "sync"
       },
       {
+        "detail": "rekordbox and rekordboxAgent are closed and no backup is running, so the pair plan reads the library",
+        "key": "sync.land.closed_again",
+        "remedy": null,
+        "status": "ok",
+        "title": "closed_again"
+      },
+      {
         "detail": "2 pair(s) wait at sync.pair.rekordbox under run run-pairs, nothing answered; the crate-sync skill's pair step answers it, or Approve it in the menu bar app's approval window; held for your choice and not queued: Peak twin (2); left for the next sync: acc-d: its account playlist's window read lags its unpaged read",
         "key": "sync.land.pair",
         "remedy": null,

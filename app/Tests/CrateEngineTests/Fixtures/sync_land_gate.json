@@ -56,6 +56,13 @@
         "title": "missing"
       },
       {
+        "detail": "2 track(s) to download, 30 or fewer: keep rekordbox closed, since the wait is short and the pass reads the library again before its rehearsal, stopping there while rekordbox or rekordboxAgent runs",
+        "key": "sync.land.rekordbox",
+        "remedy": null,
+        "status": "info",
+        "title": "rekordbox"
+      },
+      {
         "detail": "download job id-fixture-4 landed 2 track(s)",
         "key": "sync.land.download",
         "remedy": null,
@@ -96,6 +103,13 @@
         "remedy": null,
         "status": "ok",
         "title": "name"
+      },
+      {
+        "detail": "rekordbox and rekordboxAgent are closed and no backup is running, so the landing reads the library",
+        "key": "sync.land.closed_again",
+        "remedy": null,
+        "status": "ok",
+        "title": "closed_again"
       },
       {
         "detail": "the landing is not rehearsed: the intake tree is on the xml bridge, where a landing writes no database",
@@ -255,6 +269,10 @@
         "rehearsal_digest": null,
         "rehearsal_run": null,
         "verdict": "none"
+      },
+      "rekordbox": {
+        "may_open": false,
+        "tracks": 2
       },
       "replaced": [],
       "restamp_left_out": 0,

@@ -519,4 +519,9 @@ LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.
     'cli/output.py',
     'cli/tag_writes.py',  # 2026-12-10, U1103: how many files the report names.
+    'cli/sync_land.py',  # 2026-12-18, U1149: the thirty tracks over which rekordbox may be open.
+})
+
+NAMED_WITH_INTEGER = frozenset({
+    'cli/sync_land.py',  # 2026-12-18, U1149: the thirty tracks over which rekordbox may be open.
 })
