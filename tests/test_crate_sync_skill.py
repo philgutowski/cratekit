@@ -306,3 +306,9 @@ def test_the_docs_that_stated_the_old_order_state_it_no_more():
     for path in docs:
         text = re.sub(r"\s+", " ", path.read_text())
         assert not [phrase for phrase in old if phrase in text], path
+
+
+def test_no_access_is_requested_while_a_step_of_the_pass_runs(flat):
+    """U1148: an early request sat unanswered for hours and held the session."""
+    six = flat.split("## 6. The rekordbox visit", 1)[1].split("## 7.", 1)[0]
+    assert "**No access is requested while any step of the pass still runs**, a download among them (U1148)" in six
