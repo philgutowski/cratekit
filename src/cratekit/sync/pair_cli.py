@@ -146,6 +146,7 @@ from cratekit.sync.pair_model import (
     UNMATCHED,
     UNPAIRED,
     UNREAD,
+    UNWRITTEN,
     WITHHELD,
     WRITTEN,
     Named,
@@ -572,6 +573,28 @@ def _unread_stop(planned: Plan) -> Any:
 
 
 
+#: U1145. The account gate's fact when the rekordbox half is approved, and its words.
+UNWRITTEN_FACT = "rekordbox half"
+UNWRITTEN_LINE = (
+    "approved and not written yet: sync pair writes neither side until this gate is "
+    "answered; skip writes the rekordbox half alone and leaves the account as it is, "
+    "and apply writes both"
+)
+
+
+def _unwritten(run_id: str) -> dict[str, str]:
+    """The warning a stop at the account gate carries with the rekordbox half approved (U1145)."""
+    return {
+        "code": UNWRITTEN,
+        "message": (
+            f"nothing has been written: run {run_id} has its rekordbox half approved and "
+            f"waits at {ACCOUNT_GATE}, and sync pair writes neither side until that gate "
+            f"is answered; answer it skip to write the rekordbox half alone and leave the "
+            f"account as it is, or apply to write both"
+        ),
+    }
+
+
 def sync_pair(ctx) -> Envelope:
     """Plan every asked pair once, ask both gates, check the lists, then write each side approved.
 
@@ -804,7 +827,19 @@ def sync_pair(ctx) -> Envelope:
                 verb, REKORDBOX_GATE, found, needed,
                 actor=approving_actor(ctx, gates[REKORDBOX_GATE]),
             )
-        on_account = ctx.gate.require(gates[ACCOUNT_GATE], plan=data, context=shown) == APPLY
+        # U1145. NOTHING IS WRITTEN UNTIL BOTH GATES ARE ANSWERED, said where
+        # the run stops with its rekordbox half approved. Only while the account
+        # gate holds no answer, since only then can no command of the run have
+        # written; words alone, the write and the digest as they were.
+        unwritten = on_rekordbox and ACCOUNT_GATE not in ctx.run.decisions
+        on_account = (
+            ctx.gate.require(
+                gates[ACCOUNT_GATE], plan=data,
+                context={**shown, UNWRITTEN_FACT: UNWRITTEN_LINE} if unwritten else shown,
+                waiting=[_unwritten(run_id)] if unwritten else (),
+            )
+            == APPLY
+        )
         if not planned.pairs and not planned.unpaired:
             _release(run_id)
             if planned.listed or planned.listed_back:
@@ -1038,5 +1073,6 @@ __all__ = [
     "plan", "plan_pair", "sync_pair", "targets", "AMBIGUOUS", "AWAITING", "FINISHING",
     "FOLDER_ADOPT", "FOLDER_CREATE", "LEFT_OUT", "NOTHING", "NO_ISRC", "Named", "OWNED_STATE",
     "QUEUED_HERE", "STOPPED_UNREAD", "UNMATCHED", "UNPAIRED", "UNREAD", "WITHHELD", "WRITTEN",
-    "pair_jobs", "REHEARSED", "VERB", "classify", "requirement",
+    "pair_jobs", "REHEARSED", "VERB", "classify", "requirement", "UNWRITTEN",
+    "UNWRITTEN_FACT", "UNWRITTEN_LINE",
 ]

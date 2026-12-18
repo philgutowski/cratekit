@@ -86,7 +86,8 @@
             }
           ],
           "pairs waiting": 1,
-          "provider calls": "the plan took 0; the command that writes is expected to make about 11, 3 to check the lists and 8 to write; one command may make 500"
+          "provider calls": "the plan took 0; the command that writes is expected to make about 11, 3 to check the lists and 8 to write; one command may make 500",
+          "rekordbox half": "approved and not written yet: sync pair writes neither side until this gate is answered; skip writes the rekordbox half alone and leaves the account as it is, and apply writes both"
         },
         "writes_database": true
       },

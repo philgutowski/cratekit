@@ -62,7 +62,8 @@
           }
         ],
         "pairs waiting": 1,
-        "provider calls": "the plan took 0; the command that writes is expected to make about 11, 3 to check the lists and 8 to write; one command may make 500"
+        "provider calls": "the plan took 0; the command that writes is expected to make about 11, 3 to check the lists and 8 to write; one command may make 500",
+        "rekordbox half": "approved and not written yet: sync pair writes neither side until this gate is answered; skip writes the rekordbox half alone and leaves the account as it is, and apply writes both"
       }
     },
     "inner": null,
@@ -98,6 +99,10 @@
     {
       "code": "decision-recorded",
       "message": "sync.pair.rekordbox answered apply as app on run run-fixture-pair, then sync pair continued"
+    },
+    {
+      "code": "sync-pair-unwritten",
+      "message": "nothing has been written: run run-fixture-pair has its rekordbox half approved and waits at sync.pair.account, and sync pair writes neither side until that gate is answered; answer it skip to write the rekordbox half alone and leave the account as it is, or apply to write both"
     },
     {
       "code": "gate-sibling-run",

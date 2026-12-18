@@ -51,6 +51,7 @@ KEBAB_LITERALS = {
     # 2026-11-22, U304: sync pair's verb split into its modules.
     # 2026-12-11, U1112: a row kept for a release the service swapped or withdrew.
     # 2026-12-11, U1115: a plan stopped part way.
+    # 2026-12-18, U1145: a stop at the account gate with the rekordbox half approved.
     'sync/pair_model.py': [
         'intake-list-unusable',
         'label-playlist-unreadable',
@@ -85,6 +86,7 @@ KEBAB_LITERALS = {
         'sync-pair-unknown',
         'sync-pair-unmatched',
         'sync-pair-unread',
+        'sync-pair-unwritten',
         'sync-pair-withdrawn',
         'sync-pair-withheld',
         'sync-pair-written',
