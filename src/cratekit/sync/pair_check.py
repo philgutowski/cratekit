@@ -644,6 +644,12 @@ AGAIN = (
 )
 
 
+def refused_stale(exc: CratekitError) -> bool:
+    """Whether ``exc`` is the check's refusal of a moved list, so its command adds its calls (U1144)."""
+    return exc.cause.reason == "decision-stale"
+
+
+
 def _stale(cfg: config.Config, moved: Sequence[Moved], *, begun: bool, unread: str) -> CratekitError:
     """The ``decision-stale`` refusal naming every moved list, their held reads let go (U1144).
 

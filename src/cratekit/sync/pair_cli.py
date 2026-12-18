@@ -100,6 +100,7 @@ from cratekit.sync.pair_check import (
     _steps_of,
     _with_calls,
     check,
+    refused_stale,
 )
 from cratekit.sync.pair_model import (
     ACCOUNT_GATE,
@@ -871,7 +872,7 @@ def sync_pair(ctx) -> Envelope:
                 try:
                     listed = check(cfg, planned, steps, store=store, unread=steps_unread)
                 except CratekitError as exc:
-                    if exc.cause.reason != "decision-stale":
+                    if not refused_stale(exc):
                         raise
                     # U1144. WHAT THE REFUSED WRITE SPENT, said in its refusal.
                     calls["check"] = _spent() - before
