@@ -341,7 +341,9 @@ def _record_for_another(folder: Path) -> None:
 
 
 def _record_escapes(folder: Path) -> None:
-    _rewrite(file="../fetched.mp3")
+    # The same bytes beside the folder, so only the name check refuses it.
+    (folder.parent / "elsewhere.mp3").write_bytes((folder / "fetched.mp3").read_bytes())
+    _rewrite(file="../elsewhere.mp3")
 
 
 def _record_names_itself(folder: Path) -> None:
