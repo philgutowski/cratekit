@@ -1016,6 +1016,7 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # a wait rather than an answer; the pairing record unreadable or
         # unlockable; two Pairings folders on the account.
         "setbuild-from-sets-flag-unused": ExitCode.PRECONDITION,
+        "setbuild-saved-pages-unused": ExitCode.PRECONDITION,
         "setbuild-no-sets": ExitCode.PRECONDITION,
         "setbuild-sources-unread": ExitCode.UPSTREAM_UNAVAILABLE,
         "setbuild-pairings-unusable": ExitCode.PRECONDITION,

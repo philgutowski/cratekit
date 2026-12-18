@@ -1,8 +1,9 @@
 """What DJs played around a track, read from the tracklist sites (U1087).
 
-Two sources and no other: set79, whose tracklists are identified by machine,
-and MixesDB, whose tracklists people write. 1001tracklists is never read, since
-it puts automated readers behind a CAPTCHA. Each source's reader lives in its
+Three sources and no other: set79, whose tracklists are identified by machine,
+and MixesDB and 1001tracklists, whose tracklists people write. 1001tracklists
+is never fetched, since it answers only a signed in browser: it is read from
+pages a person saved at an attended sitting (U1147). Each source's reader lives in its
 own module and answers :class:`PlayedSet` records, the DJ, the set's title and
 date, its address and its tracks in order.
 
@@ -40,13 +41,20 @@ from typing import Any
 
 from cratekit.core import config
 
-#: The two sources, in the order they are asked and reported.
+#: The three sources, in the order they are asked and reported.
 SET79 = "set79"
 MIXESDB = "mixesdb"
-SOURCES = (SET79, MIXESDB)
+ONE001 = "1001tracklists"
+SOURCES = (SET79, MIXESDB, ONE001)
 
 #: How each source's tracklists come to be, said beside every neighbour.
-IDENTIFIED_BY = {SET79: "automatic identification", MIXESDB: "edited by people"}
+IDENTIFIED_BY = {
+    SET79: "automatic identification", MIXESDB: "edited by people",
+    ONE001: "edited by people, read from saved pages",
+}
+
+#: Each source as a person writes it.
+NAMES = {SET79: "set79", MIXESDB: "MixesDB", ONE001: "1001tracklists"}
 
 #: Why a source gave no sets, beside its sets being absent.
 UNREACHABLE = "unreachable"
@@ -253,7 +261,8 @@ def unique(urls: Sequence[str]) -> tuple[str, ...]:
 
 
 __all__ = [
-    "CACHE_DAYS", "IDENTIFIED_BY", "LAYOUT", "MIXESDB", "NOT_LISTED", "SET79", "SOURCES",
+    "CACHE_DAYS", "IDENTIFIED_BY", "LAYOUT", "MIXESDB", "NAMES", "NOT_LISTED", "ONE001", "SET79",
+    "SOURCES",
     "UNKNOWN_WORDS", "UNREACHABLE", "UNREAD", "Get", "LayoutChanged", "NotFound", "NotListed",
     "PageCache", "Played", "PlayedSet", "Reader",
     "SourceRead", "Unreachable", "cached_get", "date_of", "played", "read_sources", "unique",

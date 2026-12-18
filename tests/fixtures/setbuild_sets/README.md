@@ -27,3 +27,14 @@ key are blanked; nothing else was changed.
 set79's search is a POST with a form token and answers 405 to a GET, so no
 live search page is recorded, and the reader asks for the track page by its
 name instead (U1100).
+
+## 1001tracklists, saved pages written by hand (U1147)
+
+1001tracklists is never fetched; a person saves its pages from a signed in
+browser and the verb reads the files. These are written by hand in the cloud
+from the site's schema.org markup, not saved from the site, so an attended
+sitting checks the reader against a real saved page. Every name is invented.
+
+- `tl1001_set_c.html`: schema markup, `itemprop="tracks"` with `meta itemprop="name"`; the anchor's Dub Mix third of six, a featured artist row two after it, an `ID - ID` last, and a script whose template is no track.
+- `tl1001_set_d.html`: no schema markup, read by `span.trackValue`; the anchor's Extended Mix second of three, no canonical link.
+- `tl1001_stub.html`: the redirect stub the site gives a plain fetch, no tracklist.

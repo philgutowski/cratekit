@@ -1,6 +1,6 @@
 """U1087: ``crate setbuild --from-sets`` reads what DJs played around an anchor.
 
-The two sources are read from hand written fixture pages in each site's live
+The sources are read from hand written fixture pages in each site's live
 layout and from the pages recorded live on 2026-12-10 (``tests/fixtures/
 setbuild_sets``, whose README says which is which, U1100), the catalogue and
 the account are faked, and the verb runs through the real dispatcher. A live
@@ -23,11 +23,13 @@ from cratekit.label.catalogue import AccountPlaylist
 from cratekit.modules.outbound import ledger
 from cratekit.setbuilder import (
     from_sets,
+    loose,
     mixesdb,
     pairing_record,
     pairings,
     set79,
     tracklists,
+    tracklists1001,
 )
 from cratekit.setbuilder.tracklists import Played, PlayedSet
 from cratekit.sync import playlists as sync_playlists
@@ -1161,9 +1163,11 @@ def test_a_frozen_plan_of_another_shape_is_planned_again_never_trusted(world, da
 
 def test_a_left_out_rows_search_wording_is_not_in_the_digest(world):
     first = _asked(ARGV)["cause"]["detail"]["shown"]
-    # The same row is left out for another reason: two hits in place of none.
+    # The same row is left out for another reason: two hits in place of none,
+    # each a version no tracklist named, so no loose pick takes either (U1147).
     world.catalogue.searches[("Quill", "Paper Moon")] = [
-        Hit("t-quill-a", "Quill", "Paper Moon"), Hit("t-quill-b", "Quill", "Paper Moon"),
+        Hit("t-quill-a", "Quill", "Paper Moon", version="VIP Mix"),
+        Hit("t-quill-b", "Quill", "Paper Moon", version="Rework"),
     ]
     second = _asked(ARGV)["cause"]["detail"]["shown"]
     reasons = [line for line in (first["left out"], second["left out"])]
@@ -1196,3 +1200,243 @@ def test_differences_name_each_playlist_field_and_track_and_nothing_when_equal()
     assert from_sets.differences(before, {**before, "kind": "other"}, picks) == [
         "the write set, in a field this build does not name"
     ]
+
+
+# ── U1147: 1001tracklists from saved pages, loose picks, the shortest spelling ──
+
+SAVED_C = FIXTURES / "tl1001_set_c.html"
+SAVED_D = FIXTURES / "tl1001_set_d.html"
+STUB = FIXTURES / "tl1001_stub.html"
+SAVED_ARGV = [*ARGV, "--saved-pages", str(SAVED_C), "--saved-pages", str(SAVED_D)]
+
+#: The searches the saved sets add: a featured artist row, a title on two releases.
+LOOSE_SEARCHES = {
+    ("Thistle feat. Ivy Rook", "Lantern Extended Mix"): [
+        Hit("t-lantern-ext", "Thistle, Ivy Rook", "Lantern", version="Extended Mix")
+    ],
+    ("Thistle feat. Ivy Rook", "Lantern"): [
+        Hit("t-lantern", "Thistle, Ivy Rook", "Lantern")
+    ],
+    ("Thistle", "Lantern"): [
+        Hit("t-lantern-vip", "Thistle, Ivy Rook", "Lantern", version="VIP Mix"),
+        Hit("t-lantern-comp", "Thistle, Ivy Rook", "Lantern", version="Extended Mix",
+            album="Harbour Essentials Vol. 3"),
+        Hit("t-lantern", "Thistle, Ivy Rook", "Lantern"),
+        Hit("t-lantern-ext", "Thistle, Ivy Rook", "Lantern", version="Extended Mix",
+            album="Lantern"),
+    ],
+    ("Birch", "Low Tide Extended Mix"): [
+        Hit("t-birch-comp", "Birch", "Low Tide", version="Extended Mix",
+            album="Club Essentials Vol. 3"),
+        Hit("t-birch", "Birch", "Low Tide", version="Extended Mix", album="Low Tide"),
+    ],
+    ("Birch", "Low Tide"): [
+        Hit("t-birch-comp", "Birch", "Low Tide", version="Extended Mix",
+            album="Club Essentials Vol. 3"),
+        Hit("t-birch-rework", "Birch", "Low Tide", version="2024 Rework"),
+        Hit("t-birch", "Birch", "Low Tide", version="Extended Mix", album="Low Tide"),
+    ],
+}
+
+
+@pytest.fixture
+def saved(world):
+    """The world with the saved sets' searches answering."""
+    world.catalogue.searches.update(LOOSE_SEARCHES)
+    return world
+
+
+def _saved_acts(argv: list[str], option: str = "apply") -> tuple[dict, int, dict]:
+    refused = _asked(argv)
+    run_id = refused["run_id"]
+    code, decided = drive(["run", "decide", run_id, GATE, option, "--actor", "a-person"])
+    assert code == int(ExitCode.OK), decided
+    code, done = drive(["--run", run_id, *argv])
+    return refused, code, done
+
+
+def test_a_saved_page_with_schema_markup_is_read_in_order_and_a_script_is_not():
+    (one_set,) = tracklists1001.read_saved([SAVED_C])
+    assert one_set.source == tracklists.ONE001
+    assert one_set.dj == "Marlow"
+    assert one_set.date == "2025-11-02"
+    assert one_set.title == "Marlow @ Quay Session, Harbour Hall 2025-11-02"
+    assert one_set.url.startswith(tracklists1001.SITE + "/tracklist/")
+    assert [t.display for t in one_set.tracks[:5]] == [
+        "Alder Bloom - Salt Road", "Fennel - Copper Sky", "Rowan Vale - Night Garden (Dub Mix)",
+        "Birch - Low Tide", "Thistle feat. Ivy Rook - Lantern",
+    ]
+    assert not one_set.tracks[5].identified, "ID - ID is unidentified"
+    assert len(one_set.tracks) == 6, "a script's template is no track"
+
+
+def test_a_saved_page_without_schema_markup_is_read_by_its_track_values():
+    (one_set,) = tracklists1001.read_saved([SAVED_D])
+    assert one_set.dj == "Wren" and one_set.date == "2025-12-01"
+    assert one_set.url == "saved page tl1001_set_d.html"
+    assert [t.display for t in one_set.tracks] == [
+        "Fennel - Copper Sky", "Rowan Vale - Night Garden (Extended Mix)",
+        "Cedar Line - Glass Harbour",
+    ]
+
+
+def test_a_folder_of_saved_pages_is_read_in_name_order(tmp_path):
+    for fixture in (SAVED_D, SAVED_C):
+        (tmp_path / fixture.name).write_text(fixture.read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "notes.txt").write_text("not a page", encoding="utf-8")
+    sets = tracklists1001.read_saved([tmp_path])
+    assert [s.dj for s in sets] == ["Marlow", "Wren"]
+
+
+@pytest.mark.parametrize("bad", ["stub", "missing", "empty folder"])
+def test_a_stub_an_unreadable_file_or_no_page_is_named_never_no_sets(bad, tmp_path):
+    paths = {"stub": [STUB], "missing": [tmp_path / "gone.html"], "empty folder": [tmp_path]}[bad]
+    reader = tracklists1001.reader(paths)
+    (answer,) = tracklists.read_sources(*ANCHOR, getter({}), {tracklists.ONE001: reader})
+    assert answer.failure in tracklists.UNREAD
+    assert answer.failure == (tracklists.LAYOUT if bad == "stub" else tracklists.UNREACHABLE)
+    assert answer.sets == ()
+    if bad == "stub":
+        assert "signed in browser" in answer.why and STUB.name in answer.why
+
+
+def test_the_saved_source_never_asks_the_page_getter_for_anything():
+    asked: list[str] = []
+    anchor = from_sets.Anchor(*ANCHOR, owned=False)
+    readers = from_sets.readers(anchor, saved=(SAVED_C,))
+    assert list(readers) == [tracklists.SET79, tracklists.MIXESDB, tracklists.ONE001]
+    answers = tracklists.read_sources(
+        *ANCHOR, getter({}, asked), {tracklists.ONE001: readers[tracklists.ONE001]}
+    )
+    assert answers[0].sets and asked == []
+    assert tracklists.ONE001 not in from_sets.readers(anchor), "asked only with saved pages"
+
+
+def test_saved_pages_without_from_sets_are_refused(world):
+    code, document = drive(["setbuild", "--unowned", LABEL, "--key", "8A",
+                            "--saved-pages", str(SAVED_C)])
+    assert code == int(ExitCode.PRECONDITION), document
+    assert document["cause"]["reason"] == "setbuild-saved-pages-unused"
+
+
+def test_a_track_beside_the_anchor_in_every_source_ranks_first_with_its_count(saved):
+    refused = _asked(SAVED_ARGV)
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["ranking"][0].startswith("Fennel - Copper Sky (4 set(s)"), shown["ranking"]
+    sets = json.dumps(shown["sets"])
+    assert "Marlow" in sets and "Wren" in sets and "1001tracklists" in sets
+
+
+def test_every_mix_of_the_anchors_release_finds_its_set():
+    sets = tracklists1001.read_saved([SAVED_C, SAVED_D])
+    found = pairings.found_in(sets, *ANCHOR)
+    assert [f.position for f in found] == [3, 2], "the Dub Mix and the Extended Mix both count"
+
+
+def test_a_featured_artist_row_is_picked_loosely_and_shown_on_the_gate(saved):
+    refused, code, done = _saved_acts(SAVED_ARGV)
+    loose = refused["cause"]["detail"]["shown"]["loose picks"]
+    lantern = next(line for line in loose if line.startswith("Thistle feat. Ivy Rook - Lantern"))
+    assert "picked Thistle, Ivy Rook - Lantern (Extended Mix), on Lantern" in lantern
+    assert "Harbour Essentials Vol. 3" in lantern, "the compilation copy is shown as the other"
+    assert "VIP" not in lantern, "a VIP is never a loose match"
+    assert code == int(ExitCode.OK), done
+    related = world_playlist(saved, "Night Garden related")
+    assert "t-lantern-ext" in related and "t-lantern-vip" not in related
+    item = next(i for i in done["data"]["items"] if i["track"].startswith("Thistle"))
+    assert item["matched"] == "loose" and item["picked"].startswith("picked Thistle")
+
+
+def test_a_title_on_two_releases_is_picked_off_the_compilation_and_shown(saved):
+    refused, code, done = _saved_acts(SAVED_ARGV)
+    loose = refused["cause"]["detail"]["shown"]["loose picks"]
+    birch = next(line for line in loose if line.startswith("Birch - Low Tide"))
+    assert "picked Birch - Low Tide (Extended Mix), on Low Tide" in birch
+    assert "Rework" not in birch
+    assert "t-birch" in world_playlist(saved, "Night Garden")
+    assert "t-birch-comp" not in world_playlist(saved, "Night Garden")
+
+
+def test_an_aborted_gate_writes_no_loose_pick(saved):
+    _refused, code, done = _saved_acts(SAVED_ARGV, "abort")
+    assert code == int(ExitCode.OK), done
+    assert saved.account.created == [] and saved.account.chunks == []
+
+
+def test_a_loose_pick_is_in_the_digest_so_a_changed_one_is_named(saved):
+    first = _asked(SAVED_ARGV)
+    saved.catalogue.searches[("Thistle", "Lantern")] = []
+    second = _asked(SAVED_ARGV)
+    assert first["cause"]["detail"]["shown"]["digest"] != second["cause"]["detail"]["shown"]["digest"]
+
+
+def test_a_row_a_person_rejected_in_review_is_never_picked_loosely(saved, monkeypatch):
+    from cratekit.intake import candidates
+
+    real = candidates.settled
+
+    def settled(items, wanted):
+        if wanted.artist.startswith("Thistle"):
+            return candidates.Proposal(wanted, candidates.REJECTED, "a person rejected it")
+        return real(items, wanted)
+
+    monkeypatch.setattr(candidates, "settled", settled)
+    refused = _asked(SAVED_ARGV)
+    loose = refused["cause"]["detail"]["shown"]["loose picks"]
+    assert not any(line.startswith("Thistle") for line in loose)
+
+
+def test_an_owned_anchor_no_source_finds_in_full_is_asked_by_its_first_artist(world, tmp_path):
+    own(world.cfg, "Rowan Vale & Cove", "Night Garden (Extended Mix)", tmp_path, key="8A")
+    full = ["setbuild", "--from-sets", "--named", "Rowan Vale & Cove - Night Garden"]
+    refused = _asked(full)
+    said = json.dumps(refused)
+    assert "Kestrel" in said and "Sable" in said
+    detail = refused["cause"]["detail"]
+    assert detail["shown"]["asked as"] == "Rowan Vale - Night Garden"
+
+
+@pytest.mark.parametrize(("artist", "title", "short"), [
+    ("Rowan Vale & Cove", "Night Garden (Extended Mix)", ("Rowan Vale", "Night Garden")),
+    ("Rowan Vale feat. Ivy Rook", "Night Garden", ("Rowan Vale", "Night Garden")),
+    ("Rowan Vale", "Night Garden (feat. Ivy Rook)", ("Rowan Vale", "Night Garden")),
+    ("Rowan Vale", "Night Garden", None),
+])
+def test_the_shortest_spelling_is_the_first_artist_and_the_bare_title(artist, title, short):
+    got = from_sets.shortest(from_sets.Anchor(artist, title, owned=True))
+    assert (None if got is None else (got.artist, got.title)) == short
+
+
+def test_an_unowned_anchor_is_never_asked_by_a_shorter_spelling():
+    assert from_sets.shortest(from_sets.Anchor("A & B", "T (Dub)", owned=False)) is None
+
+
+@pytest.mark.parametrize(("version", "expected"), [("", "t-ext"), ("Dub", "t-dub")])
+def test_a_loose_pick_takes_the_named_version_else_the_extended_mix(version, expected):
+    def cand(ref, version, album=""):
+        track = SimpleNamespace(ref=ref, artist="Fennel", title="Copper Sky", version=version)
+        return SimpleNamespace(track=track, album=album)
+
+    found = loose.pick("Fennel", "Copper Sky", version, [
+        cand("t-orig", ""), cand("t-vip", "VIP"), cand("t-dub", "Dub"), cand("t-ext", "Extended Mix"),
+    ])
+    assert found is not None and found.pick.ref == expected
+    assert "t-vip" not in [o.ref for o in found.others]
+
+
+def test_a_loose_pick_needs_the_title_and_the_first_artist():
+    def cand(ref, artist, title):
+        return SimpleNamespace(track=SimpleNamespace(ref=ref, artist=artist, title=title,
+                                                     version=""), album="")
+
+    assert loose.pick("Fennel", "Copper Sky", "", [cand("x", "Fennel", "Copper Skyline")]) is None
+    assert loose.pick("Fennel", "Copper Sky", "", [cand("x", "Other", "Copper Sky")]) is None
+    assert loose.pick("Fennel feat. Ivy", "Copper Sky", "", [
+        cand("x", "Ivy & Fennel", "Copper Sky (feat. Ivy)")
+    ]).pick.ref == "x"
+
+
+def world_playlist(world, name: str) -> list[str]:
+    """The tracks the fake account's playlist named ``name`` holds."""
+    at = world.account.created.index(name)
+    return world.account.playlists[f"pl-{at + 1}"]

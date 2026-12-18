@@ -11,6 +11,12 @@ round, and turned round when the other order is matched better in the
 library, or, still unmatched on the account, when only the other order is
 matched in the catalogue (U1100).
 
+1001TRACKLISTS FROM SAVED PAGES ONLY (U1147): ``--saved-pages PATH`` adds the
+pages a person saved through the browser at an attended sitting as a third
+source (:mod:`.tracklists1001`); nothing here fetches that site. AN OWNED
+ANCHOR NO SOURCE FINDS under its full spelling is asked again under its first
+artist and bare title (:func:`shortest`), said on the gate.
+
 THE REPORT IS COMPLETE; THE PLAYLISTS ARE THE CURATED PART. Behind one
 explicit gate, two private playlists in the account's ``Pairings`` folder:
 ``<anchor title>``, the anchor first and then every track played one position
@@ -20,7 +26,12 @@ other tracks on the anchor's own release. Owned and missing alike go in.
 THE VERSION RULE: the version a tracklist names, when it names one; else the
 Extended Mix when the catalogue has it; else the original. Each is matched by
 ``export set``'s own row match (ISRC, a person's accepted answer, the search's
-one exact candidate), and a neighbour with no match is named and left out.
+one exact candidate). A NEIGHBOUR IT LEAVES OUT is searched once more under its
+first artist and bare title and picked loosely (:mod:`.loose`, U1147), the pick
+and its alternates SHOWN ON THE GATE under ``loose picks``, so a featured
+artist or a title on several releases is offered rather than dropped; one a
+person settled in review is never picked again. Anything still unmatched is
+named and left out.
 
 QUEUED BY THE NEXT SYNC LIKE A HAND MADE PLAYLIST: the playlists are recorded in
 :mod:`.pairing_record`, never the outbound ledger's set map, whose playlists
@@ -44,7 +55,15 @@ from cratekit.cli.output import Envelope, digest_of
 from cratekit.core import config
 from cratekit.core.cause import Outcome, Scope, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.setbuilder import mixesdb, pairing_record, pairings, set79, tracklists
+from cratekit.setbuilder import (
+    loose,
+    mixesdb,
+    pairing_record,
+    pairings,
+    set79,
+    tracklists,
+    tracklists1001,
+)
 
 _ORIGIN = ("setbuilder", "from_sets")
 
@@ -117,9 +136,41 @@ def page_getter(cfg: config.Config) -> tracklists.Get:
     return tracklists.cached_get(searchers.default_fetch(), catalogues.Pacer().wait, cache)
 
 
-def readers(anchor: Anchor) -> dict[str, tracklists.Reader]:
-    """The two sources, in the order they are asked and reported."""
-    return {tracklists.SET79: set79.read, tracklists.MIXESDB: mixesdb.read}
+def readers(anchor: Anchor, saved: Sequence[Path] = ()) -> dict[str, tracklists.Reader]:
+    """The sources, in the order they are asked and reported.
+
+    1001tracklists only when a person passed the pages they saved, and read
+    only from those files (U1147).
+    """
+    found: dict[str, tracklists.Reader] = {
+        tracklists.SET79: set79.read, tracklists.MIXESDB: mixesdb.read,
+    }
+    if saved:
+        found[tracklists.ONE001] = tracklists1001.reader(saved)
+    return found
+
+
+def shortest(anchor: Anchor) -> Anchor | None:
+    """An owned anchor under its first artist and bare title, or None when that is no shorter.
+
+    A library row names every artist and its mix, which a tracklist rarely
+    spells; an unowned label is spelled by the person, so it is asked as given.
+    """
+    if not anchor.owned:
+        return None
+    short = Anchor(loose.first_artist(anchor.artist), loose.bare_title(anchor.title), owned=True)
+    if not short.artist or not short.title:
+        return None
+    if (short.artist, short.title) == (anchor.artist, anchor.title):
+        return None
+    return short
+
+
+def _sources_named(answers: Sequence[tracklists.SourceRead]) -> str:
+    names = [tracklists.NAMES.get(one.source, one.source) for one in answers]
+    if len(names) == 2:
+        return f"neither {names[0]} nor {names[1]}"
+    return f"none of {', '.join(names[:-1])} and {names[-1]}" if len(names) > 2 else names[0]
 
 
 def _unread(answers: Sequence[tracklists.SourceRead]) -> str:
@@ -150,7 +201,7 @@ def found_or_refuse(
         )
     raise refuse(
         "setbuild-no-sets",
-        f"neither set79 nor MixesDB lists a set that played {anchor.display}, so there is "
+        f"{_sources_named(answers)} lists a set that played {anchor.display}, so there is "
         f"nothing played around it to read",
         steps=("check the artist and title are spelled as the tracklists spell them",),
         origin=_ORIGIN,
@@ -246,6 +297,8 @@ class Pick:
     #: The version asked for when it was matched.
     version: str = ""
     reason: str = ""
+    #: A loose pick's choice and its alternates, as the gate shows them (U1147).
+    chosen: str = ""
 
 
 def matched(cfg: config.Config, account, asks: Sequence[tuple[str, str, str]]) -> list[Any]:
@@ -434,6 +487,13 @@ def resolved(
         Pick(shown, place, row.remote_id, row.how, version if row.matched else "", row.reason)
         for shown, place, row, version in zip(displays, places, rows, versions, strict=True)
     ]
+    left = [n for n in range(1, len(picks)) if not picks[n].remote_id]
+    for n, found in zip(left, loosely(cfg, [listed[n - 1] for n in left]), strict=True):
+        if found is not None:
+            picks[n] = replace(
+                picks[n], remote_id=found.pick.ref, how=loose.OFFERED,
+                version=found.pick.version or "original", reason="", chosen=found.said,
+            )
     mates, note = release_mates(cfg, anchor, rows[0].remote_id)
     for position, one in enumerate(mates, start=1):
         try:
@@ -444,6 +504,41 @@ def resolved(
             shown = f"release track {one.id}"
         picks.append(Pick(shown, pairings.RELATED, str(one.id), "release"))
     return picks, note, flipped
+
+
+def loosely(
+    cfg: config.Config, neighbours: Sequence[pairings.Neighbour]
+) -> list[loose.Loose | None]:
+    """Each neighbour the strict match left out, picked loosely for the gate, or None.
+
+    ONE MORE SEARCH, under the first artist and the bare title, the version
+    named only when the tracklist named one. A neighbour a person answered in
+    review, under any spelling the strict match asked, is never picked again.
+    """
+    if not neighbours:
+        return []
+    from cratekit.core import review
+    from cratekit.export import set_match
+    from cratekit.intake import candidates
+    from cratekit.label import catalogue
+
+    found = catalogue.resolve(cfg)
+    said: list[loose.Loose | None] = []
+    with review.open_store(cfg) as items:
+        for position, n in enumerate(neighbours, start=1):
+            spellings = [
+                wanted_for(n.artist, n.title, n.version or EXTENDED, position),
+                wanted_for(n.artist, n.title, n.version, position),
+            ]
+            if any(candidates.settled(items, one) is not None for one in spellings):
+                said.append(None)
+                continue
+            version = loose.named_version(n.title, n.version)
+            asked = wanted_for(loose.first_artist(n.artist), loose.bare_title(n.title), version,
+                               position)
+            answer = set_match.search_answer(found, asked)
+            said.append(loose.pick(n.artist, n.title, version, answer.candidates))
+    return said
 
 
 def plan_picks(
@@ -584,6 +679,8 @@ def payload(
             "remote_id": by_display[n.display].remote_id if n.display in by_display else "",
             "asked_as": by_display[n.display].version if n.display in by_display else "",
             "left_out": by_display[n.display].reason if n.display in by_display else "",
+            "matched": by_display[n.display].how if n.display in by_display else "",
+            "picked": by_display[n.display].chosen if n.display in by_display else "",
         }
         for n in neighbours
     ]
@@ -598,6 +695,10 @@ def payload(
             "release": plan.release_note or "read",
             "left_out": [
                 {"track": p.display, "reason": p.reason} for p in plan.picks if not p.remote_id
+            ],
+            "loose": [
+                {"track": p.display, "picked": p.chosen} for p in plan.picks
+                if p.how == loose.OFFERED and p.remote_id
             ],
         },
         "chunk": None,
@@ -647,6 +748,9 @@ def shown(data: Mapping[str, Any]) -> dict[str, Any]:
             for p in (totals["playlists"][pairings.CLOSE], totals["playlists"][pairings.RELATED])
         ],
         "left out": [f"{x['track']}: {x['reason']}" for x in totals["left_out"]],
+        # A pick the strict match refused, written only by this gate's answer (U1147).
+        "loose picks": [f"{x['track']}: {x['picked']}" for x in totals["loose"]],
+        **({"asked as": totals["anchor"]["asked_as"]} if totals["anchor"].get("asked_as") else {}),
     }
 
 
@@ -655,7 +759,7 @@ def shown(data: Mapping[str, Any]) -> dict[str, Any]:
 #: The shape of what the gate freezes on its run (U1111). A record of another
 #: shape is planned afresh: the answer still binds the digest, so nothing
 #: unseen is written, it only costs the searches again.
-FROZEN_VERSION = 1
+FROZEN_VERSION = 2
 
 #: The screen's line naming what the write set changed since the answer, or
 #: with none yet, since it was last shown.
@@ -677,10 +781,10 @@ class Frozen:
 
 
 #: The pick fields frozen, every one a string.
-_PICK_FIELDS = ("display", "playlist", "remote_id", "how", "version", "reason")
+_PICK_FIELDS = ("display", "playlist", "remote_id", "how", "version", "reason", "chosen")
 
 #: The report totals :func:`shown` reads, so a report missing one is not thawed.
-_TOTALS_READ = ("anchor", "sources", "sets", "left_out")
+_TOTALS_READ = ("anchor", "sources", "sets", "left_out", "loose")
 
 
 def freeze(plan: Plan, data: Mapping[str, Any], warnings: Sequence[Mapping[str, str]],
@@ -766,7 +870,10 @@ def _read_warnings(anchor: Anchor, answers: Sequence[tracklists.SourceRead]) -> 
     ]
 
 
-def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None = None) -> Envelope:
+def from_sets(
+    ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None = None,
+    saved: Sequence[Path] = (),
+) -> Envelope:
     """The whole run: read, rank, mark, plan, ask, and write what was approved.
 
     A CONTINUE APPLIES THE PLAN ITS GATE SHOWED (U1111): the planning run freezes
@@ -782,10 +889,20 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
     held = ctx.run.frozen.get(spec.name)
     frozen = thawed(held, anchor) if held is not None else None
     if frozen is None:
+        getter = get or page_getter(cfg)
         answers = tracklists.read_sources(
-            anchor.artist, anchor.title, get or page_getter(cfg), readers(anchor)
+            anchor.artist, anchor.title, getter, readers(anchor, saved)
         )
-        found = found_or_refuse(anchor, answers)
+        asked = anchor
+        short = shortest(anchor)
+        if short is not None and not pairings.found_in(
+            (one for a in answers for one in a.sets), anchor.artist, anchor.title
+        ):
+            asked = short
+            answers = tracklists.read_sources(
+                short.artist, short.title, getter, readers(anchor, saved)
+            )
+        found = found_or_refuse(asked, answers)
         neighbours, states = marked(cfg, pairings.ranked(found))
         account = account_module.resolve(cfg)
         plan = plan_account(cfg, anchor, neighbours, account)
@@ -793,7 +910,14 @@ def from_sets(ctx, cfg: config.Config, anchor: Anchor, *, get: Callable | None =
             states[other.key] = states.get(key, MISSING)
         neighbours = tuple(plan.turned.get(n.key, n) for n in neighbours)
         data = payload(anchor, answers, found, neighbours, states, plan)
-        read = _read_warnings(anchor, answers)
+        read = _read_warnings(asked, answers)
+        if asked is not anchor:
+            data["totals"]["anchor"]["asked_as"] = asked.display
+            read.append({
+                "code": "setbuild-anchor-shortened",
+                "message": f"no source lists {anchor.display} under that spelling, so its sets "
+                           f"were asked for as {asked.display}",
+            })
     else:
         account = account_module.resolve(cfg)
         plan = plan_picks(cfg, anchor, account, frozen.picks)
@@ -826,6 +950,6 @@ __all__ = [
     "CHANGED", "CREATE", "EXTENDED", "FROZEN_VERSION", "MISSING", "NOWHERE", "OWNED", "RELATED_SUFFIX",
     "REUSE", "UNSURE", "Anchor", "Frozen", "Pick", "Plan", "Playlist", "apply", "decide", "differences",
     "found_or_refuse", "freeze", "from_sets", "matched", "marked", "owned_states", "page_getter",
-    "payload", "plan_account", "plan_picks", "readers", "release_mates", "resolved", "restated",
-    "shown", "thawed", "turned", "unowned", "wanted_for",
+    "loosely", "payload", "plan_account", "plan_picks", "readers", "release_mates", "resolved",
+    "restated", "shortest", "shown", "thawed", "turned", "unowned", "wanted_for",
 ]

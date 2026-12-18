@@ -4321,6 +4321,7 @@ crate setbuild /path/under/the/library/anchor.aiff --count 8 --role after
 crate setbuild --named "Artist Title"
 crate setbuild --unowned "Some Track" --key 8A --bpm 124
 crate setbuild --from-sets --unowned "Artist - Title"
+crate setbuild --from-sets --named "Artist Title" --saved-pages saved-tracklists/
 crate setbuild --from-playlist "Crates / Deep Pool" --from-playlist "Crates / Peak Pool" \
   --continue "Sets / Begun" --minutes 120 --shape climb --rows-out set.txt
 crate master /path/to/REC001.wav /path/to/REC002.wav --lufs -16 --output-dir /path/to/out
@@ -4336,7 +4337,14 @@ it sits under the library, is refused saying which.
 around the anchor. It takes the anchor the same three ways (a path,
 `--named`, or `--unowned "Artist - Title"`, which needs no `--key` here) and
 reads two tracklist sources, set79, whose tracklists are identified by machine,
-and MixesDB, whose tracklists people edit; 1001tracklists is never read. For
+and MixesDB, whose tracklists people edit. 1001tracklists, whose tracklists
+people edit too, answers only a signed in browser, so Cratekit never fetches
+it: at an attended sitting a person opens each tracklist page that played the
+anchor, every mix of its release, in the browser, saves it, and passes the
+files or their folder with `--saved-pages PATH` (repeatable), read as a third
+source. A saved page holding no tracklist, as the page the site gives anything
+but a signed in browser, or a file that cannot be read, is named beside the
+other sources' sets. For
 every set that played the anchor it reports the DJ, the set's title and date,
 the source and address, the anchor's position, and the tracks up to two
 positions either side, an entry listed as `ID`, `?` or unknown shown as
@@ -4352,7 +4360,9 @@ such as `(Extended Mix)` on one side is read by it, and any other set79 name
 is read title first and matched both ways against the library, turned round
 when the other order is matched better there, and, when the account's
 catalogue cannot match it, asked for the other way round. A title with a
-version is also looked for on set79 without it. A source that cannot be reached, or whose
+version is also looked for on set79 without it. An owned anchor no source finds
+under its full spelling, every artist and its mix, is asked again under its
+first artist and bare title, said on the gate as `asked as`. A source that cannot be reached, or whose
 page no longer has the shape Cratekit reads, is named in the report while the
 other source's sets still show, and a track set79 has no page for is said as
 not listed there; with no set found at all the verb refuses, saying whether
@@ -4368,7 +4378,14 @@ the anchor first and then every track played one position from it, and
 tracks on the anchor's own release. A track is in one of the two, never both,
 owned and missing alike. Each neighbour takes the version its tracklist names;
 with none named, the Extended Mix when the catalogue has one, else the
-original; one the catalogue does not match is named on the gate and left out.
+original. A neighbour the strict match refuses, a featured artist or a title
+on several releases, is searched again under its first artist and bare title
+and picked loosely: the same title, the first artist among the track's, the
+version named or else the Extended Mix or the original, never a VIP, a rework
+or a remix nobody named, a compilation copy last. Each loose pick and the other
+copies it chose between are shown on the gate under `loose picks`, and written
+only when that gate is answered `apply`; one you settled in review is never
+picked again. One still unmatched is named on the gate and left out.
 Answered and continued (`crate run decide <run> setbuild.from_sets.confirm
 apply --continue`), the run writes the plan its gate showed: the tracks the
 catalogue matched when it planned are kept on the run, so the continue reads

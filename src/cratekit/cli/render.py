@@ -794,6 +794,8 @@ def render_pairings(envelope: Envelope) -> list[str]:
         )
     for left in totals.get("left_out", ()):
         lines.append(f"  left out of the playlists: {left['track']} ({left['reason']})")
+    for one in totals.get("loose", ()):
+        lines.append(f"  picked loosely, shown on the gate: {one['track']}, {one['picked']}")
     return lines
 
 
