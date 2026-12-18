@@ -4742,7 +4742,10 @@ Without `--actor` the answer is recorded as `cli` at a terminal and `session`
 without one; the menu bar app answers as `app`, from its gate window, over the
 digest the window showed and with `--continue` (see The menu bar app), and a
 paired phone's Approve (U1010) as the phone's own id, `phone-` and twelve hex
-digits.
+digits. With `--continue` the answer is the continued verb's envelope with
+`decision-recorded` first, and each of that verb's lines is said once: its
+`provider-spend` line counts its own calls, and a keychain line or a call
+ceiling stop it met is named once (U1131).
 
 - `crate run show RUN_ID` shows the gate the run waits at as its refusal
   showed it, the question, the options, the plan and its digest, from any
@@ -5102,6 +5105,14 @@ for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point
 `CRATEKIT_ISRC_CACHE_DIR` at the live state folder. The provider gate needs no
 such step: it never follows `CRATEKIT_STATE_DIR`, so a copy run's calls are
 counted in, and stopped by, the live hour's budget.
+
+A code is asked of the provider only when it can be an ISRC: twelve
+characters once hyphens and spaces are dropped and it is upper cased, two
+letters, three letters or digits, then seven digits. Any other code, such as
+the longer ones a recognition service sometimes answers, is not found with no
+call and nothing kept, and the run's ISRC lookups line names it. The provider
+client's own log lines never reach the terminal; when it logs an error during
+a run, the envelope names it under `provider-client-log`.
 
 ## Working with an AI assistant
 

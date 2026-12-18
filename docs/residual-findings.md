@@ -2165,3 +2165,39 @@ producer is a hand edited non standard spelling.
 **Measured cost.** None today: with the fact on the volume, as on the machine, no input reaches a plan that reads an unsettled record over an empty root. A later change letting a kept record bypass the root proof would pass this test.
 
 **Closes when:** a case drives a plan that reads an unsettled record over a root it cannot prove and asserts the refusal. Ledger only.
+
+---
+
+## R-2730. A shared ISRC's reason names the code as given, not the folded code the provider was asked
+
+**Found:** at the review of #1554, U1130, 2026-12-17.
+
+**The mechanism.** `Reads.match_track` passes the row's code as given (hyphens and case kept) to `_among`, which uses it only in the reason line "the ISRC X names N provider tracks", while `_isrc_tracks` now asks the provider the folded code (U1130).
+
+**Measured cost.** Cosmetic: the reason names a spelling the provider was not asked in. Driven by reading the one use; no decision reads it.
+
+**Closes when:** `match_track` folds the code once and passes the fold to both. Ledger only.
+
+---
+
+## R-2731. The provider client's warnings no longer reach the terminal, and only its errors are named on the envelope
+
+**Found:** at the review of #1554, U1130, 2026-12-17.
+
+**The mechanism.** U1130 gives the `tidalapi` logger one handler of Cratekit's with propagation off (`core/client_log.py`, installed in `cli.run`). It keeps records at error level or above, which the envelope names as `provider-client-log`; a warning is dropped. The client logs a few warnings that are not about a lookup, an expired refresh token among them (its `session.py`, near line 746), which used to reach the terminal through the last resort handler.
+
+**Measured cost.** Not driven. Whether Cratekit's own cause for a session that cannot be refreshed says as much as the dropped warning did was not measured; the login path raises its own refusal when the session is unusable.
+
+**Closes when:** a run that meets such a warning is driven against a fake that logs it and the envelope is read; if it says less than the warning did, warnings naming the session are kept too. Ledger only.
+
+---
+
+## R-2732. A verb a request thread dispatches inside swipe serve is read outside any record of the serving dispatch
+
+**Found:** at the review of #1555, U1131, 2026-12-17.
+
+**The mechanism.** U1131 keeps, in a context variable, what a continued verb's dispatch already reported, so `run decide --continue` says each boundary line once. A new thread starts with that variable empty, so a dispatch made on another thread, such as `swipe serve`'s request threads calling the dispatcher, is never a continuation of the serving dispatch, and the serving verb's own boundary still counts the process totals those requests moved. This is origin/main's behaviour unchanged, and only a continuation subtracts.
+
+**Measured cost.** Not driven. The verbs the swipe server dispatches make no provider calls that the review knew of, so no spend line is known to be doubled.
+
+**Closes when:** a request thread's dispatch is shown to reach the provider or the keychain, and the serving verb's line is then read against it. Ledger only.
