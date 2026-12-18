@@ -521,28 +521,32 @@ def test_an_order_the_database_does_not_hold_is_refused_after_the_commit(
 # Round one of the review (U1142)
 
 
-def _liked(cfg) -> str:
-    """A playlist at the top the swipe app's answers store records as its Liked. Answers its id."""
+def _liked(cfg, role: str = "liked") -> str:
+    """A playlist at the top the swipe app's answers store records for ``role``. Answers its id."""
     from cratekit.swipe import marks, store
 
     db = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
     try:
-        liked = db.create_playlist(marks.NAMES[marks.LIKED])
+        liked = db.create_playlist(marks.NAMES[role])
         db.add_to_playlist(liked, "1")
         db.session.commit()
         made = str(liked.ID)
     finally:
         rb_writer.close_db(db)
     with store.open_store(cfg) as held:
-        store.record_playlist(held, marks.LIKED, made, now="2026-12-17T00:00:00+00:00")
+        store.record_playlist(held, role, made, now="2026-12-17T00:00:00+00:00")
     return made
 
 
-def test_the_swipe_apps_liked_playlist_is_refused_by_the_id_its_store_records(hand, cfg):
-    made = _liked(cfg)
-    for named in ("Liked", made):
+@pytest.mark.parametrize(("role", "name"), [("liked", "Liked"), ("disliked", "Disliked")])
+def test_the_swipe_apps_two_playlists_are_refused_by_the_id_its_store_records(
+        hand, cfg, role, name):
+    made = _liked(cfg, role)
+    for named in (name, made):
         envelope = _refused([*VERB, named, "4"], playlist_add.REFUSED, cfg)
-        assert "swipe app's Liked playlist" in envelope["cause"]["message"]
+        message = envelope["cause"]["message"]
+        assert f"is the swipe app's {name} playlist" in message
+        assert message.count("a person made") == 1
     _refused([*VERB, "--new", "Mine", "--beside", made, "4"], playlist_add.REFUSED, cfg)
 
 

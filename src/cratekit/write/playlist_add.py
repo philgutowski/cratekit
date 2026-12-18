@@ -326,9 +326,9 @@ def assert_writable(
         if link.playlist_id in owned:
             raise _refused(
                 REFUSED,
-                f"{where} is inside {owned[link.playlist_id]}, whose next pass would undo "
-                f"tracks put there by hand; {doing} only on a playlist a person made, so "
-                f"nothing was written",
+                f"{where} is {'' if link is node else 'inside '}{owned[link.playlist_id]}, "
+                f"whose next pass would undo tracks put there by hand; {doing}, so nothing "
+                f"was written",
                 {"playlist": node.playlist_id, "path": nodes.path(node), "owned_by": link.playlist_id},
                 remedy=Remedy.FIX_COMMAND_LINE,
             )
