@@ -20,6 +20,7 @@ from cratekit.cli import output
 from cratekit.core import (
     config,
     convergence,
+    jobs,
     preflight,
     rb_writer,
     session,
@@ -29,6 +30,7 @@ from cratekit.core import (
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.write import rebuild, routing_cli
+from tests import _rehearse_witness as witness
 from tests.cli_drive import approve_and_queue
 from tests.test_config import valid_data
 from tests.test_rb_writer_db import RECORDED_APP_VERSION, _build_disposable_database
@@ -217,7 +219,7 @@ GATE = "route.resort.apply"
 
 def _resort() -> tuple[int, dict]:
     """Approve the plan, queue the resort and drive its job, as the engine would."""
-    run_id, job_id = approve_and_queue(["route", "resort"], GATE)
+    run_id, job_id = approve_and_queue(["route", "resort"], GATE, rehearse=True)
     return _drive(["--run", run_id, "route", "resort", "--job", job_id])
 
 
@@ -320,7 +322,7 @@ def test_a_library_that_moved_after_the_gate_refuses_before_writing(
     """The approved adds are what the worker may write, and nothing else."""
     cfg = config.load()
     monkeypatch.setattr(rebuild, "library_truth", _split(*approved_over))
-    run_id, job_id = approve_and_queue(["route", "resort"], GATE)
+    run_id, job_id = approve_and_queue(["route", "resort"], GATE, rehearse=True)
     monkeypatch.setattr(rebuild, "library_truth", _split(*worked_over))
     code, refused = _drive(["--run", run_id, "route", "resort", "--job", job_id])
     assert code != int(ExitCode.OK), refused
@@ -591,3 +593,69 @@ def test_a_resort_that_left_a_favourite_for_later_says_so(with_favourite):
     again = _exited(_resort())
     assert [w for w in again["warnings"] if w["code"] == "resort-again"] == []
     assert not convergence.read(cfg).tree(taxonomy.default_taxonomy().tree.id).blocking
+
+
+# U1138: the resort rehearses itself with --rehearse.
+
+
+def _queued_jobs() -> list:
+    with jobs.open_store() as store:
+        return list(jobs.list_jobs(store))
+
+
+def test_the_rehearsal_writes_nothing_live_records_the_live_digest_and_removes_its_area(
+        both_native):
+    cfg = config.load()
+    before = witness.live(cfg)
+    rehearsed = _exited(_drive(["route", "resort", "--rehearse"]))
+    assert witness.live(cfg) == before, "the rehearsal wrote the live library"
+    assert witness.areas_left(cfg) == []
+    assert _queued_jobs() == [], "a rehearsal queued a job"
+    assert rehearsed["data"]["state"] == "rehearsed", rehearsed
+    facts = rehearsed["data"]["progress"]["rehearsal"]
+    assert facts["added"] == 4 and facts["area removed"] is True, facts
+    (said,) = [w for w in rehearsed["warnings"] if w["code"] == "resort-rehearsed"]
+    assert "the database (" in said["message"] and "no job was queued" in said["message"]
+    shown = _offered()["cause"]["detail"]["shown"]
+    assert shown["rehearsal_verdict"]["verdict"] == "equal", shown
+    assert facts["plan_digest"] == shown["digest"], (facts, shown)
+
+
+def test_a_rehearsal_of_other_adds_is_refused_before_anything_is_queued(both_native, monkeypatch):
+    cfg = config.load()
+    _exited(_drive(["route", "resort", "--rehearse"]))
+    # The files read at another energy after the rehearsal: other adds.
+    monkeypatch.setattr(rebuild, "library_truth", lambda music: [
+        rebuild.Truth(location=str(music / name), genre=GENRE_SUB, energy=9)
+        for name in (FIRST, SECOND)
+    ])
+    refused = _offered()
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["rehearsal_verdict"]["verdict"] == "differs-in-writes", shown
+    assert shown["rehearsal differs"], shown
+    _decide(refused["run_id"], "apply")
+    code, acted = _drive(["--run", refused["run_id"], "route", "resort"])
+    assert code != int(ExitCode.OK), acted
+    assert acted["cause"]["reason"] == "rehearsal-required", acted
+    assert "crate route resort --rehearse" in acted["cause"]["message"], acted
+    assert _queued_jobs() == []
+    assert _below(cfg, both_native["genre"]) == {}
+
+
+def test_an_apply_with_no_rehearsal_is_refused_and_queues_nothing(both_native):
+    cfg = config.load()
+    refused = _offered()
+    assert refused["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "none"
+    _decide(refused["run_id"], "apply")
+    code, acted = _drive(["--run", refused["run_id"], "route", "resort"])
+    assert code != int(ExitCode.OK), acted
+    assert acted["cause"]["reason"] == "rehearsal-required", acted
+    assert _queued_jobs() == [] and _below(cfg, both_native["genre"]) == {}
+
+
+def test_a_queued_job_is_never_rehearsed(both_native, capsys):
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.run(["route", "resort", "--job", "job-1", "--rehearse"], stdout=out, stderr=err)
+    assert code != int(ExitCode.OK)
+    said = capsys.readouterr().err + err.getvalue()
+    assert "not allowed with argument --job" in said, said

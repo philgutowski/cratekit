@@ -104,6 +104,23 @@ digit. Sitting 118's adopt rehearsal matched without them only because its
 rows carried no vocal reading. Copy the analysed rows' folders in before an
 adopt or check rehearsal on any batch analysed with Vocal on.
 
+## When a hand copy is still needed (U1138)
+
+`crate analyze adopt`, `crate inbox analyzed` and `crate route resort` no
+longer need one: each takes `--rehearse`, which builds the copy this entry
+describes in the shared rehearsal area (`intake/rehearsal.py`, the one `sync
+pair` and `inbox rotate` use), with the library state, the session log for
+the clear and the resort, and the adopt's rows' analysis folders, records the
+digest, removes the area, and names what it copied and its size; its live
+gate shows `equal` or the lines that differ. The adopt refuses a copy short of
+an analysis folder rather than planning differently, and maps the copy's
+share back to the live one in its digest, since a reason may name the file it
+looked for. A copy is still built by hand, by the rules above, only for a
+verb that takes no `--rehearse` of its own: `crate sync removed`, a
+`crate analyze check` read on a copy, and any other verb CLAUDE.md's
+rehearsal rule holds without one. Look for the flag in the verb's `--help`
+first.
+
 ## Related
 
 `docs/cutover.md` sitting 13, which also leaves open whether an approved

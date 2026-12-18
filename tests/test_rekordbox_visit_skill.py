@@ -202,7 +202,11 @@ def test_the_adopt_runs_after_the_check_and_before_the_clear(text, flat):
     assert "`data.summary.differs`" in flat
     assert "differs" in rc.Check(scope=rc.Scope(kind=rc.SCOPE_ANALYZE, name="x", content_ids=()),
                                  rows=()).summary()
-    assert "the rehearsal stops at the gate and never goes past it" in flat
+    # THE ADOPT'S REHEARSAL NEVER APPLIES (U1138): it is the verb's own flag.
+    assert "rehearsal stops short of the apply" in flat
+    assert "    crate --output json analyze adopt --rehearse" in text
+    assert "    crate --output json inbox analyzed --rehearse" in text
+    assert text.index("analyze adopt --rehearse") < text.index("analyze.adopt.confirm apply")
 
 
 def test_every_repository_file_it_cites_exists(flat):
