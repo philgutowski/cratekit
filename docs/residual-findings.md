@@ -2237,3 +2237,75 @@ producer is a hand edited non standard spelling.
 **Measured cost.** Not driven against the real account; whether the two set copies sitting 131 listed are recorded is unread from the cloud. If unrecorded, they stay listed, and after three passes are named under `owned_left` with no command.
 
 **Closes when:** the pass reads the Exports folder by `kinds.decide(cfg, kinds.EXPORTS, ...)` and leaves its playlists out, or the copies are recorded in the export ledger. Ledger only.
+
+---
+
+## R-2736. A set landing whose by_target gives two held members one row writes fewer than its gate counted
+
+**Found:** at the review of #1561, U1136, 2026-12-17.
+
+**The mechanism.** `SetPlaylistPlan.held` keys an owned member by its content id and a landed member by the target the landing makes a row of (`src/cratekit/intake/set_playlist.py`). The gate's `set tracks` and `write_members` both read it, and `write_members` still takes `dict.fromkeys` over the rows it resolves. When the native landing's `by_target` maps a landed member's target to a row an owned member already holds (a PRESENT row), or maps two targets to one row, the write holds one membership where the gate counted two, the symptom U1136 fixed for repeats a plan can see. `label_filing` has the same shape on the same `by_target`: its gate counts distinct targets and its `write` takes `dict.fromkeys` over the ids it resolves (read at the round two review, not driven, older than U1136).
+
+**Measured cost.** Driven at the unit level with the real `facts` and `write_members` and stubbed row helpers: gate 2, written 1, left 0, in both shapes. Not reached through the real landing: three candidates were driven (`intake land --set` with an owned row at the target path the landing would choose, its file kept, its file removed, its file and folder removed) and none produces it, since the landing moved the batch to a fresh folder and nothing read as already present. Reachability is unmeasured.
+
+**Closes when:** the native plan passes the content ids it already knows for PRESENT targets into `plan_for_landing`, so a landed member on a present row is keyed by that row, with a driven landing that reaches it. Ledger only: no driven input reaches it.
+
+---
+
+## R-2737. The missing arm of a set playlist's read back check kills no test on its own
+
+**Found:** at the mutation table of #1561, U1136, 2026-12-18.
+
+**The mechanism.** `assert_read_back` in `src/cratekit/intake/set_playlist.py` refuses a commit whose read back lacks a member the plan named, and, on a playlist this commit filled, one out of set order. Row S2 of `docs/mutation/u1136.md` empties the missing list and kills nothing across the full suite: on a filled playlist the order arm refuses the same read back, and no test reads back a playlist found by name and added to with a member absent. Its composite, C2 in `docs/mutation/u1136-composites.md`, drops both arms and is killed (1).
+
+**Measured cost.** Not driven against a database: with the arm gone, a set playlist found by name and added to whose commit lost a member would be reported written and read back with the member missing, the product saying something false. The arm is in the code today; what is absent is a test that would notice it going.
+
+**Closes when:** a test drives `assert_read_back` with a playlist found and added to (`added` below the members) whose read back lacks a member, and asserts `session-committed-unverified` naming it missing. Earns an issue by the board bar's (d): a guard on a path that writes kills nothing on its own.
+
+---
+
+## R-2738. A set job with no frozen name is looked up by its page's cleaned name, so a playlist made from a symbol title before U1128 is not found by it
+
+**Found:** at the review of the branch for #1552, U1128, 2026-12-17.
+
+**The mechanism.** U1128 cleans a page's title and uploader before they name a set (`set_common.plain_words`, called by `set_playlist.words_from_page`). A job carries a frozen name since U129, and the frozen name wins everywhere. A job queued before that freeze, or one whose set could not be named when it was queued, has none, so `names_for_job`, `set_playlist.name_found` and the redate readers recompute its name from the page. For a page whose title or uploader holds a pictograph, emoji or box drawing character, that name now differs from the one a playlist made before U1128 carries. `playlist_names` keeps the form made before U1091 as a second spelling; nothing keeps the form made before U1128.
+
+**Measured cost.** Not driven: no job queued before this unit was read. A miss would show as a backfill planning a playlist already made, or a rename or redate not finding one, each at its own gate.
+
+**Closes when:** a reader that recomputes a set's name tries the uncleaned spelling after the cleaned one, as `playlist_names` tries the form made before U1091, or a read of a real job store shows no unfrozen set job whose page carries a symbol. Ledger only: it needs a job older than U129 and a symbol in its page.
+
+---
+
+## R-2739. A night retry started before its window's last hour is not cut at the window's end
+
+**Found:** at the plan of #1565, U1140, 2026-12-17.
+
+**The mechanism.** A retry starts only at or before an hour before its budget window ends (`night_retry.MARGIN`), and a firing of the agent after that runs nothing. A pass that starts in time runs to its gate however long it takes, as every firing of the night does, and nothing stops it at noon.
+
+**Measured cost.** Not driven. A pass longer than an hour started at the last slot spends past noon from the night that began the day before, within that night's call budget.
+
+**Closes when:** the night's provider line stops a pass at its window's end, for every firing. Ledger only.
+
+---
+
+## R-2740. A night retry that finds the internet but cannot record its run runs no pass and says so only on its own output
+
+**Found:** at the review of #1565, U1140, 2026-12-17.
+
+**The mechanism.** `crate sync night --retry` writes the retry as `ran` under the staging lock before its pass, and runs no pass when that write fails (`cli/sync_night.py`), so a later slot never runs a second pass. It then answers a no op with the write's reason and writes nothing else, so `crate sync night --last` and `crate schedule show` still name the same retry as pending at its next slot.
+
+**Measured cost.** Driven with the write stood in to fail: no pass, a no op, and `--last` unchanged. The producer, a state file that reads but cannot be written, was not driven. Each later slot repeats the same no op until the window's last hour, and the night's pass waits for the next night.
+
+**Closes when:** the record line says the slot found the internet and could not record its run. Ledger only.
+
+---
+
+## R-2741. The menu bar app does not show a night retry pending
+
+**Found:** at the plan of #1565, U1140, 2026-12-17.
+
+**The mechanism.** `crate schedule show` gained a `schedule.retry` row and `retry` in its summary (U1140), and the app's schedule fixtures carry them, but the app's Sync and night pass section reads only the rows it already knew, so a retry pending at 04:17 shows nowhere in the menu.
+
+**Measured cost.** Read, not driven: the app was not changed. The night's line, as `crate sync night --last` and doctor print it, ends with the retry's hour.
+
+**Closes when:** the app shows the retry row, a Swift card. Ledger only.

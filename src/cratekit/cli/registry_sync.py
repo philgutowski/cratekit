@@ -61,19 +61,22 @@ SYNC_VERBS: tuple[Entry, ...] = (
         summary=(
             "run the sync pass unattended, for a schedule at any hour: refuses beside "
             "rekordbox, a running job or another pass, holds the night's provider "
-            "budget, answers no gate and stops at the landing's gate"
+            "budget, answers no gate and stops at the landing's gate; refused for no "
+            "internet, it retries hourly in its own window, --retry running the retry"
         ),
         module="cratekit.cli.sync_night", builder="build", handler_key="sync.night",
         feature_rows=(25,),
         # Not long running, for ``sync.land``'s reason (U293).
         emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
-        # ``sync land``'s files. No gate: the landing waits at its own gate.
+        # ``sync land``'s files, and the retry agent's plist in the person's own
+        # LaunchAgents, written and booted out through ``crate schedule``'s
+        # writer (U1140). No gate: the landing waits at its own gate.
         writes=frozenset({"files"}), destructive=True,
         doctor_checks=("library.mounted", "rekordbox.closed", "credential.provider"),
     ),
     # The night pass as a launchd agent (U295), core and macOS only by refusal.
     # No write surface and not destructive: only the agent's plist and log are
-    # touched, or with --swipe-serve the swipe service's login item (U1008), which
+    # touched, the night's retry agent among them (U1140), or with --swipe-serve the swipe service's login item (U1008), which
     # is why show and remove stay core. No gate: every limit is the night verb's.
     Entry(
         name="schedule.install",
@@ -89,7 +92,7 @@ SYNC_VERBS: tuple[Entry, ...] = (
         summary=(
             "show the daily run's schedule: installed or not, its time, the crate "
             "it runs, whether launchd has it loaded, when it next runs and the last "
-            "run's line; or, with "
+            "run's line and a retry pending; or, with "
             "--swipe-serve, the swipe service's login item"
         ),
         module="cratekit.cli.schedule", builder="build_show", handler_key="schedule.show",
@@ -98,7 +101,8 @@ SYNC_VERBS: tuple[Entry, ...] = (
     Entry(
         name="schedule.remove",
         summary=(
-            "unload the daily run's launchd agent and delete it, or with --swipe-serve "
+            "unload the daily run's launchd agent and its retry and delete them, or with "
+            "--swipe-serve "
             "the swipe service's login item; nothing installed is a no op"
         ),
         module="cratekit.cli.schedule", builder="build_remove", handler_key="schedule.remove",

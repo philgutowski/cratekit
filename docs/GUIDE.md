@@ -1185,6 +1185,30 @@ unattended run needs, each a refusal before any provider call:
   menu bar app say `no internet at 03:17, no calls`. That is not a failed
   pass: the next firing runs as usual, and a pass waiting or still to
   continue is kept.
+- A firing of the schedule refused for no internet tries again later in the
+  same budget window (U1140). On macOS, with the night's agent installed, it
+  writes a second agent, `cratekit.sync-night-retry.plist`, that runs `crate
+  sync night --retry` an hour later and then each hour, the last at least an
+  hour before the window ends (`budget_window.until`, noon) and never more
+  than six, with the night's own `crate`, log and environment, written under
+  the staging lock; its line ends `retry 1 of 3 at 04:17`, or `no retry,
+  since ...` when none could be written (no hour left in the window, not
+  macOS, no night agent installed, launchd refusing it, another pass holding
+  the staging lock, or a retry of the same night still pending or spent, so a
+  firing by hand never adds tries). Each retry is a
+  firing of its own with its own line (`night of ..., run at 04:17, retry 1
+  of 3: ...`) through the same checks in the same order. One that finds the
+  internet runs the pass as any firing does; one that finds none takes one of
+  its three tries and says how many are left and when the next is; one
+  refused for anything else (rekordbox, another pass, a live job, staging
+  holding a pass) is refused as the firing is and takes no try. After the
+  pass has run, three tries are spent, or the window's last hour has passed,
+  the agent's firings run nothing and write nothing. No other refusal
+  schedules a retry. The next firing of the schedule boots the retry agent
+  out, and `crate schedule remove` removes it too. A retry is not a wake: a
+  Mac asleep at its hour runs it on waking, if that is still before the
+  window's last hour. The retry is kept in `night_retry.json` in the installation's
+  state.
 - It refuses while rekordbox or `rekordboxAgent` is up, while any job has a
   live driver, and while another pass holds the staging lock.
 - A new night pass refuses while the staging folder holds anything a landing
@@ -1232,7 +1256,9 @@ unattended run needs, each a refusal before any provider call:
   `sync.night`, and `crate sync night --last` prints the line and, a row
   each, the outcome, the gate's run, its rehearsal verdict, the pass run, the pass name, the
   staging folder, what to do next, any track the download refused and how
-  many tracks the pass left behind (`leftovers`), and
+  many tracks the pass left behind (`leftovers`), the night's refusal that
+  scheduled a retry and each retry with its outcome, and a retry still
+  pending (`data.summary.retry`), and
   runs nothing; the record also keeps the pass's `timings` (U1127); where `pmset` answers, the record also says, as
   `on_battery`, whether the Mac drew from its battery when the firing
   started, and `--last`'s power at the start row says it for the latest
@@ -1300,6 +1326,10 @@ The menu bar app).
   away. A replace whose plist cannot be written (`schedule-agent-unwritten`)
   says the earlier schedule is booted out and its plist kept, so it is off
   until the next login or an install that succeeds.
+- `show` says a retry is pending, its number, hour and tries left, when a
+  night refused for no internet scheduled one (`schedule.retry`, `retry` in
+  `--output json`, `none pending` otherwise). `remove` boots out and deletes
+  the retry agent too.
 - `show` writes nothing. It reads whether launchd has the agent loaded, says
   so when launchd cannot be read rather than calling it not loaded, and reads
   the last night's line from the state the agent carries. It says when the
@@ -1839,7 +1869,9 @@ analyze adopt` after the visit. Neither is a warning.
   named before this form came in, ending `2-26`, is still found by it until
   `crate playlist redate` renames it (Land a batch, above).
   `crate intake inspiration --job JOB` does the same for a set landed without
-  it.
+  it. The gate's `set tracks` is the count the playlist will hold: two heard
+  versions resolving to one library row are held once, and a `set merged`
+  line says how many were (`1 heard twice, held once`).
 - A row landed by an older version that will not load to a deck is mended by
   `crate repair rows`.
 
@@ -2279,6 +2311,14 @@ crate intake set https://example.com/mix --dj NAME --set-name NAME
 crate export set TRACKLIST [--name NAME]    # a set or typed tracklist as a private account playlist
 crate export archive [NAME]                 # file a downloaded set's playlist in Downloaded Sets <year>, recorded as taken
 ```
+
+`intake set` names the set from its page when `--dj` and `--set-name` are
+not given: the uploader, and the title less the uploader in front of it, each
+with its pictographs, emoji, box drawing and other symbols (a degree sign
+among them) read as a space, joiners dropped and the spaces closed (U1128).
+Letters in any script, punctuation, math and currency signs stay. A word you
+type is used exactly as typed, and a title of symbols alone asks for
+`--set-name`.
 
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score; the rest are named on
