@@ -520,7 +520,8 @@ the start), say in chat that every step that
 needs no screen is done and the rekordbox visit is next, and ask him to reply
 when he is at the Mac, so his reply is what sends the access request and its
 card is waiting for him when he looks. Asking is not waiting idle: the pass
-has nothing left to run without the screen.
+has nothing left to run without the screen. **No access is requested while
+any step of the pass still runs**, a download among them (U1148).
 
 Follow the project's `rekordbox-visit` skill step by step: its preflight, the
 analysis of INBOX / Analyze on Phillip's standard settings, by its Auto
