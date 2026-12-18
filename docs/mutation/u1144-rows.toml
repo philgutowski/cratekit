@@ -1,0 +1,225 @@
+name = "u1144"
+pass_kind = "light"
+
+[[rows]]
+id = "K1_drop_records_no_moment"
+description = "SyncedReads.drop: record no drop moment, so a flush keeps the older read the document holds"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''        self.dropped[account] = moment
+        self._counted()
+
+    def _counted'''
+new = '''        self._counted()
+
+    def _counted'''
+
+[[rows]]
+id = "K2_drop_leaves_the_entry"
+description = "SyncedReads.drop: leave the entry in place, so the let go read is written back"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''        moment = unavailable.now()
+        self.entries.pop(account, None)
+        self.kept.pop(account, None)'''
+new = '''        moment = unavailable.now()
+        self.kept.pop(account, None)'''
+
+[[rows]]
+id = "H1_let_go_never_flushes"
+description = "pair_held.let_go: drop in memory and never write the store"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''        store.drop(account_id)
+    store.flush()
+'''
+new = '''        store.drop(account_id)
+'''
+
+[[rows]]
+id = "H2_let_go_hides_refusal"
+description = "pair_held.let_go: answer nothing when the store refused its write"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''    store.flush()
+    return store.unkept
+'''
+new = '''    store.flush()
+    return ""
+'''
+
+[[rows]]
+id = "H3_let_go_nothing_opens_store"
+description = "pair_held.let_go: open and write the store with nothing to let go"
+file = "src/cratekit/sync/pair_held.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''    if not gone:
+        return ""
+    store = removed_kept'''
+new = '''    if False:
+        return ""
+    store = removed_kept'''
+
+[[rows]]
+id = "C1_filter_listed"
+description = "pair_check._stale: let go of every moved list, rekordbox side and lists never proved moved included"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''for one in moved if one.listed and one.playlist_id)'''
+new = '''for one in moved if one.playlist_id)'''
+
+[[rows]]
+id = "C2_refused_branch"
+description = "pair_check._stale: say nothing when the store refused the let go, so the remedy is false"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''    if gone and refused:
+        store = config'''
+new = '''    if False:
+        store = config'''
+
+[[rows]]
+id = "C3_delete_remedy"
+description = "pair_check._stale: drop the remedy step naming the store to delete"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''        steps.insert(0, f"delete {store} so every paired playlist is read from the account")
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "C4_let_go_said"
+description = "pair_check._stale: no longer say the moved lists' reads were let go"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''    elif gone:
+        message += ('''
+new = '''    elif False:
+        message += ('''
+
+[[rows]]
+id = "C5_remedy_new_run"
+description = "pair_check._stale: the remedy no longer names a new run"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''    steps = [AGAIN]
+'''
+new = '''    steps = ["run crate sync pair again and answer both gates over the plan it shows now"]
+'''
+
+[[rows]]
+id = "C6_listed_differs"
+description = "pair_check.check: a list read with other tracks than the plan is not flagged proved moved"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''                        _differs(one.account_now, now),
+                        listed=True,'''
+new = '''                        _differs(one.account_now, now),
+                        listed=False,'''
+
+[[rows]]
+id = "C7_listed_withheld_plain"
+description = "pair_check.check: a list withholding another count is not flagged proved moved"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''            elif withheld != one.withheld:
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        "withholds a different number of tracks than the plan read",
+                        listed=True,'''
+new = '''            elif withheld != one.withheld:
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        "withholds a different number of tracks than the plan read",
+                        listed=False,'''
+
+[[rows]]
+id = "C8_listed_unread_plain"
+description = "pair_check.check: a list with other unreadable tracks is not flagged proved moved"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''            elif unread_moved:
+                moved.append(
+                    Moved(ACCOUNT_SIDE, account_id, one.name, unread_said, listed=True)'''
+new = '''            elif unread_moved:
+                moved.append(
+                    Moved(ACCOUNT_SIDE, account_id, one.name, unread_said, listed=False)'''
+
+[[rows]]
+id = "C9_listed_beyond"
+description = "pair_check.check: a part written list holding more than this run wrote is not flagged proved moved"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''moved.append(Moved(ACCOUNT_SIDE, account_id, one.name, why, listed=True))'''
+new = '''moved.append(Moved(ACCOUNT_SIDE, account_id, one.name, why, listed=False))'''
+
+[[rows]]
+id = "P1_spent_not_said"
+description = "pair_cli.sync_pair: a stale refusal is raised without the calls its command spent"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''                    raise _with_spent(exc, calls) from None
+'''
+new = '''                    raise
+'''
+
+[[rows]]
+id = "P2_check_calls_unset"
+description = "pair_cli.sync_pair: the check's calls are not counted before the refusal is built"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''                    calls["check"] = _spent() - before
+                    raise _with_spent'''
+new = '''                    raise _with_spent'''
+
+[[rows]]
+id = "P3_calls_sentence"
+description = "pair_cli._with_spent: the message drops the calls sentence, the detail keeps it"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''            message=f"{cause.message}; {_calls_said(calls, held=True)}",'''
+new = '''            message=cause.message,'''
+
+[[rows]]
+id = "S1_sample_account_differs"
+description = "sample, existing: the check no longer refuses an account list read with other tracks"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''            elif now != tuple(one.account_now):'''
+new = '''            elif False:'''
+
+[[rows]]
+id = "S2_sample_refuse"
+description = "sample, existing: the check refuses nothing it found moved"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_hold.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_removed_kept.py", "tests/test_swipe_unlist.py"]
+old = '''    if moved:
+        raise _stale('''
+new = '''    if False:
+        raise _stale('''
