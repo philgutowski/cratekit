@@ -2455,3 +2455,25 @@ only: a download is none of the board bar's four costs.
 **Measured cost.** Driven by the review on a copy with the store's schema set to 0 and with a file that is not a database: `Playlists Nope` (a renamed recorded Disliked) was made on the account, and a person's own paired Liked was named under `left out`. No producer of an unreadable store in ordinary use was found: two candidates were driven (a writer holding the store's lock, which a read through WAL passes at once, and a schema change, which has never moved off 1), and neither produces it. The conservative reading of the card (leave out only Sift's playlists by their role) was kept, so the fallback guesses by name rather than holding every new playlist.
 
 **Closes when:** a producer of an unreadable store is found and the fallback is chosen for it, by name, every new playlist held, or the plan refused; and the check reuses the plan's reading. Ledger only: no producer reached.
+
+---
+
+## R-2749. A review export does not carry the pass that raised an item, so an imported item lists with no pass
+
+**Found:** at the review of #1566, U1141, 2026-12-17.
+
+**The mechanism.** U1141 records the sync pass that first raised a review
+item in the additive `review_raised` table. `review export` writes the
+`review_set/1` item fields and `core/review_exchange.py` inserts an imported
+item directly, so neither carries that row. An item exported from one machine
+and imported on another lists as `pass: null`, and `review list --pass` on
+the second machine leaves it out.
+
+**Measured cost.** Not driven. Export and import move queues between
+machines rarely, and an imported item is still listed by `--since` and by a
+plain `review list`; the sync pass's step 5 still answers it as a question no
+pass raised.
+
+**Closes when:** the export carries the pass and the import writes it only
+when it inserts the item, or a pass is never needed across machines. Ledger
+only.

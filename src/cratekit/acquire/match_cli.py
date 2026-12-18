@@ -357,12 +357,14 @@ def retire_questions(items: review.ReviewStore, found: match.TrackMatch) -> tupl
 def adjudicate(
     items: review.ReviewStore, result: match.MatchResult, *, handler_key: str,
     suppresses: Callable[[str, Mapping[str, Any]], bool], suppression_id: Callable[..., str],
+    raised_in: str | None = None,
 ) -> match.MatchResult:
     """Turn the needs-review state into queue items, and read back the answers.
 
     Matched and missing pass through as results (R12). The match's own tombstone
     snapshot is passed in, since a rejection reaches missing here and must see
-    the same world.
+    the same world. ``raised_in`` is the sync pass asking, recorded on an item
+    this call first raises (U1141).
     """
     settled: list[match.TrackMatch] = []
     for found in result.matches:
@@ -391,6 +393,7 @@ def adjudicate(
             held = review.offer(
                 items, queue=QUEUE, kind=match.QUESTION_KIND, identity=identity,
                 payload=found.to_json(), options=_options(found), handler_key=handler_key,
+                raised_in=raised_in,
             )
         settled.append(
             _answered(found, held, suppresses=suppresses, suppression_id=suppression_id)

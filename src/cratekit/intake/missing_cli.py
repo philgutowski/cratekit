@@ -663,7 +663,8 @@ def _answered(offered: list[dict[str, Any]]) -> list[bool]:
 
 
 def _asked_again(
-    wanted: list[match.Wanted], origins: list[_From], subject: Mapping[str, Any]
+    wanted: list[match.Wanted], origins: list[_From], subject: Mapping[str, Any],
+    raised_in: str | None = None,
 ) -> list[match.TrackMatch]:
     """What each row resolves to now, asked the way the worker asked it.
 
@@ -700,6 +701,7 @@ def _asked_again(
                 answered = match_cli.adjudicate(
                     items, match.MatchResult(matches=tuple(now[n] for n in at)),
                     handler_key=handler_key, suppresses=suppresses, suppression_id=identify,
+                    raised_in=raised_in,
                 )
                 for n, one in zip(at, answered.matches, strict=True):
                     now[n] = one
@@ -831,7 +833,7 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
             subject: dict[str, Any], checks: list[dict[str, Any]], after: str = "",
             left_out: tuple[jobs.Job, ...] = (),
             joined: tuple[tuple[_From, Mapping[str, Any]], ...] = (),
-            held: _Held | None = None) -> Envelope:
+            held: _Held | None = None, raised_in: str | None = None) -> Envelope:
     """Write one list from every missing report of ``found``, in order, and report it.
 
     ``subject`` names what was listed, a job or a run, on every refusal and at
@@ -841,6 +843,8 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
     other version since (R-2577): asked again after the jobs' own rows, and
     counted apart from them. ``held`` are the rows taken, unmarked playlists of
     earlier passes still owe (U1113), asked again after those, counted apart.
+    ``raised_in`` is the pass a run's listing is, recorded on a question it
+    first raises (U1141); one job's listing is no pass and names none.
     """
     counts = {word: 0 for word in _WORDS}
     # IN REPORT ORDER, missing and offered together, so a list's bytes do not
@@ -877,7 +881,7 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
         # THE FOLDER BEFORE THE LIBRARY WALK AND THE PROVIDER, so a bad --out
         # spends neither.
         out = _out_dir(ctx, subject)
-        now = _asked_again(missing, origins, subject)
+        now = _asked_again(missing, origins, subject, raised_in=raised_in)
         kept: list[int] = []
         for n, (one, (_job, report)) in enumerate(zip(now, asking, strict=True)):
             if n >= first_held:
@@ -1379,7 +1383,7 @@ def _missing_for_run(ctx, run_id: str) -> Envelope:
                "skipped": [job.job_id for job in skipped],
                "sources": [_source_ref(job) for job in kept], "land_name": name}
     return _listed(
-        ctx, found, name=name, subject=subject, checks=checks,
+        ctx, found, name=name, subject=subject, checks=checks, raised_in=name,
         # TRUE ON BOTH MEDIA, AND READS NEITHER (R-770): a hint must not be one
         # more thing that can refuse a listing. ``--pass``, not ``--name``
         # (U110): the pass names the intake file ``sync mark`` finds jobs by.
