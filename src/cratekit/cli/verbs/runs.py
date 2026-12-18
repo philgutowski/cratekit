@@ -313,9 +313,11 @@ def _continued(
         )
     from cratekit import cli
 
-    envelope = cli.dispatch(
-        ["--run", state.run_id, *state.argv], stderr=sys.stderr, progress=ctx.progress
-    )
+    # Its lines are said by it once, the decide's boundary leaving them out (U1131).
+    with cli.continuation():
+        envelope = cli.dispatch(
+            ["--run", state.run_id, *state.argv], stderr=sys.stderr, progress=ctx.progress
+        )
     note = {
         "code": DECISION_RECORDED,
         "message": (

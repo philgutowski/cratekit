@@ -2153,3 +2153,87 @@ producer is a hand edited non standard spelling.
 **Measured cost.** Not driven, each of the three. The first is the card's own verification, owed at an attended sitting.
 
 **Closes when:** an attended sitting answers Peak on two tracks from the phone, runs `crate swipe apply`, and reads both in their genre's Peak playlist and out of High; the other two are driven in a test or on a copy. Ledger only.
+
+---
+
+## R-2729. The unproven root test after a failed quick run never plans over the record it kept, so a kept record relaxing the root proof would go unseen
+
+**Found:** at the review of #1558, U1134, 2026-12-17.
+
+**The mechanism.** `test_an_empty_root_after_a_failed_quick_run_kept_its_record_unsettled_still_refuses` in `tests/test_backup_unproven_root.py` unmounts the library after the failed run. The files fact lives in the library's state folder, so it leaves with the volume, and the plan at the empty root is a full check that never reads the kept record: the census alone refuses it. The review made the refusal skip any plan holding an unsettled record and the test still passed.
+
+**Measured cost.** None today: with the fact on the volume, as on the machine, no input reaches a plan that reads an unsettled record over an empty root. A later change letting a kept record bypass the root proof would pass this test.
+
+**Closes when:** a case drives a plan that reads an unsettled record over a root it cannot prove and asserts the refusal. Ledger only.
+
+---
+
+## R-2730. A shared ISRC's reason names the code as given, not the folded code the provider was asked
+
+**Found:** at the review of #1554, U1130, 2026-12-17.
+
+**The mechanism.** `Reads.match_track` passes the row's code as given (hyphens and case kept) to `_among`, which uses it only in the reason line "the ISRC X names N provider tracks", while `_isrc_tracks` now asks the provider the folded code (U1130).
+
+**Measured cost.** Cosmetic: the reason names a spelling the provider was not asked in. Driven by reading the one use; no decision reads it.
+
+**Closes when:** `match_track` folds the code once and passes the fold to both. Ledger only.
+
+---
+
+## R-2731. The provider client's warnings no longer reach the terminal, and only its errors are named on the envelope
+
+**Found:** at the review of #1554, U1130, 2026-12-17.
+
+**The mechanism.** U1130 gives the `tidalapi` logger one handler of Cratekit's with propagation off (`core/client_log.py`, installed in `cli.run`). It keeps records at error level or above, which the envelope names as `provider-client-log`; a warning is dropped. The client logs a few warnings that are not about a lookup, an expired refresh token among them (its `session.py`, near line 746), which used to reach the terminal through the last resort handler.
+
+**Measured cost.** Not driven. Whether Cratekit's own cause for a session that cannot be refreshed says as much as the dropped warning did was not measured; the login path raises its own refusal when the session is unusable.
+
+**Closes when:** a run that meets such a warning is driven against a fake that logs it and the envelope is read; if it says less than the warning did, warnings naming the session are kept too. Ledger only.
+
+---
+
+## R-2732. A verb a request thread dispatches inside swipe serve is read outside any record of the serving dispatch
+
+**Found:** at the review of #1555, U1131, 2026-12-17.
+
+**The mechanism.** U1131 keeps, in a context variable, what a continued verb's dispatch already reported, so `run decide --continue` says each boundary line once. A new thread starts with that variable empty, so a dispatch made on another thread, such as `swipe serve`'s request threads calling the dispatcher, is never a continuation of the serving dispatch, and the serving verb's own boundary still counts the process totals those requests moved. This is origin/main's behaviour unchanged, and only a continuation subtracts.
+
+**Measured cost.** Not driven. The verbs the swipe server dispatches make no provider calls that the review knew of, so no spend line is known to be doubled.
+
+**Closes when:** a request thread's dispatch is shown to reach the provider or the keychain, and the serving verb's line is then read against it. Ledger only.
+
+---
+
+## R-2733. A playlist owned whole left by three passes is named under owned_left on every later pass, not once
+
+**Found:** at the build of #1564, U1139, 2026-12-17.
+
+**The mechanism.** The card asks that a playlist listed and left by three passes in a row be named once as left. `owned_left.split` names it, with no command, under `summary.owned_left` and one info row on every pass from the fourth until something about it changes, the conservative reading, so it never drops out of sight.
+
+**Measured cost.** One line per pass in the report for each such playlist. Nothing is offered or planned for it.
+
+**Closes when:** Phillip says whether "named once" means one report only; if so, the record keeps that it was named and the pass says nothing more until it changes. Ledger only.
+
+---
+
+## R-2734. A run an earlier pass left waiting for a playlist now named as left stays waiting and shown
+
+**Found:** at the review of #1564, U1139, 2026-12-17.
+
+**The mechanism.** A playlist three passes in a row listed and left moves to `summary.owned_left` and the pass plans no new mark or twin run for it. A `sync mark --job` or `sync twins --job` run an earlier `--pairs` pass planned for it stays waiting at its gate: `sync_owned_step.plan_owned` plans it again in place (R-2669), so `owned_gates` and the menu bar app's approval window still show it.
+
+**Measured cost.** Driven by the review over five `--pairs` passes: passes four and five named the playlist under `owned_left` while `owned_gates` showed its mark run waiting. One Approve does what the earlier pass offered, which is still a mark or twin the playlist owes; a set export's or an export's twin run is refused by `kept`.
+
+**Closes when:** the owned step withdraws a waiting run whose job the pass names under `owned_left`, or the app hides it. Ledger only.
+
+---
+
+## R-2735. A set copy in Exports that neither ledger records is still listed as owed its twin
+
+**Found:** at the review of #1564, U1139, 2026-12-17.
+
+**The mechanism.** `crate sync land`'s owned in full list (`sync_land._owned`) leaves out what `twins_cli.kept` names: a label's, a set's or the mirror's playlist, one `crate export` recorded in the export ledger, and one the set archive's record took. A set copy filed in the account's Exports folder that neither ledger nor the mark record holds (U1110 found such copies) is swept as intake, and once every track is owned it is listed with `sync mark --job` and `sync twins --job`, as before this unit.
+
+**Measured cost.** Not driven against the real account; whether the two set copies sitting 131 listed are recorded is unread from the cloud. If unrecorded, they stay listed, and after three passes are named under `owned_left` with no command.
+
+**Closes when:** the pass reads the Exports folder by `kinds.decide(cfg, kinds.EXPORTS, ...)` and leaves its playlists out, or the copies are recorded in the export ledger. Ledger only.

@@ -212,14 +212,15 @@ def test_a_different_country_is_a_different_key(clock):
     assert sorted(stored()["entries"]) == [f"{ONE}|GB", f"{ONE}|US"]
 
 
-def test_a_spelling_that_is_not_its_own_fold_is_asked_and_never_kept(clock):
+def test_a_spelling_that_is_not_its_own_fold_is_asked_folded_once_and_kept_folded(clock):
+    """U1130 replaced asking the spelling as given: the provider is asked the fold."""
     lower = ONE.lower()
-    client = Client({lower: single()})
+    client = Client({ONE: single()})
     made = cache(clock)
-    account(client, made).match_track(identity="1", isrc=lower)
-    account(client, made).match_track(identity="1", isrc=lower)
-    assert client.asked == [lower, lower]
-    assert not config.state_path(isrc_cache.STATE_KEY).exists()
+    assert account(client, made).match_track(identity="1", isrc=lower) == "9001"
+    assert account(client, made).match_track(identity="1", isrc=lower) == "9001"
+    assert client.asked == [ONE]
+    assert sorted(stored()["entries"]) == [f"{ONE}|GB"]
 
 
 @pytest.mark.parametrize(
@@ -623,3 +624,57 @@ def test_doctor_tells_a_file_that_does_not_parse_from_one_that_cannot_be_read(mo
         scoped.setattr(Path, "read_text", _refusing(path))
         unreadable = _doctor_note()
     assert "could not be read" in unreadable.detail
+
+
+# U1130: a code that cannot be an ISRC is never asked, and a valid one is asked folded
+
+NOT_AN_ISRC = "ZZQX1701111209602998"  # twenty characters, as a recognition service can answer
+HYPHENATED = "QZ-AAA-26-00001"
+
+
+def _skipped_since(before: isrc_cache.Lookups) -> tuple[str, ...]:
+    return isrc_cache.process_lookups().skipped[len(before.skipped):]
+
+
+@pytest.mark.parametrize("code", [NOT_AN_ISRC, "QZAAA260001", "1ZAAA2600001", "QZAAA26A0001", "QZ_AA2600001"])
+def test_a_code_that_cannot_be_an_isrc_is_no_match_with_no_call_and_nothing_kept(clock, code):
+    client = Client({code: single()})
+    before = isrc_cache.process_lookups()
+    assert account(client, cache(clock)).match_track(identity="1", isrc=code) is None
+    assert client.asked == []
+    assert isrc_cache.process_lookups().asked == before.asked
+    assert _skipped_since(before) == (code,)
+    assert not config.state_path(isrc_cache.STATE_KEY).exists()
+
+
+def test_the_catalogue_answers_a_code_that_cannot_be_an_isrc_as_not_found_with_no_call(clock, monkeypatch):
+    client = Client({NOT_AN_ISRC: single()})
+    before = isrc_cache.process_lookups()
+    assert catalogue(client, cache(clock), monkeypatch).tracks_for_isrc(NOT_AN_ISRC) == ()
+    assert account(client, cache(clock)).match_track(identity="1", isrc=NOT_AN_ISRC) is None
+    assert client.asked == []
+    assert isrc_cache.process_lookups().asked == before.asked
+    assert _skipped_since(before) == (NOT_AN_ISRC, NOT_AN_ISRC)
+    assert not config.state_path(isrc_cache.STATE_KEY).exists()
+
+
+@pytest.mark.parametrize("given", [HYPHENATED, ONE.lower(), f" {ONE[:2]} {ONE[2:]} "])
+def test_a_valid_code_is_asked_once_in_its_folded_form_at_both_lookups(clock, monkeypatch, given):
+    client = Client({ONE: single()})
+    made = cache(clock)
+    before = isrc_cache.process_lookups()
+    assert account(client, made).match_track(identity="1", isrc=given) == "9001"
+    found = catalogue(client, made, monkeypatch).tracks_for_isrc(given)
+    assert [track.id for track in found] == ["9001"]
+    assert client.asked == [ONE]
+    assert isrc_cache.process_lookups().asked == before.asked + 1
+    assert _skipped_since(before) == ()
+
+
+def test_the_shape_is_the_standards_and_an_unusual_code_still_passes():
+    assert isrc_cache.shaped("US-RC1-76-07839") == "USRC17607839"
+    assert isrc_cache.shaped("usrc17607839") == "USRC17607839"
+    # Letters in the registrant field and a year of 00 are unusual, never malformed.
+    assert isrc_cache.shaped("QMZZZ0000000") == "QMZZZ0000000"
+    for malformed in ("", "USRC1760783", "USRC176078390", "U1RC17607839", "USRC1A607839", "USRC17607839X"):
+        assert isrc_cache.shaped(malformed) == "", malformed

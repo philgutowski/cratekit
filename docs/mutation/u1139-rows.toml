@@ -1,0 +1,134 @@
+name = "u1139"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_kept_set_archive"
+description = "twins_cli.kept: drop the set archive's record, so a set export is listed and twinned"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_owned_whole.py", "tests/test_owned_whole_twins.py", "tests/test_sync_land_owned_gates.py"]
+old = '''        | mark_record.MarkRecord(cfg).set_ids()'''
+new = '''        | frozenset()'''
+
+[[rows]]
+id = "M2_kept_exports"
+description = "twins_cli.kept: drop the export ledger's playlists, so a set copy in Exports is listed"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_owned_whole.py", "tests/test_owned_whole_twins.py", "tests/test_sync_land_owned_gates.py"]
+old = '''        | ledger.exported_playlist_ids(cfg)'''
+new = '''        | frozenset()'''
+
+[[rows]]
+id = "M3_set_ids_by_set"
+description = "MarkRecord.set_ids: read every taken entry, not only the set archive's"
+file = "src/cratekit/sync/mark_record.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_sync_mark.py"]
+old = '''        return frozenset(entry.playlist_id for entry in self._read()[1] if entry.how == BY_SET)'''
+new = '''        return frozenset(entry.playlist_id for entry in self._read()[1])'''
+
+[[rows]]
+id = "M4_left_after"
+description = "owned_left.split: a playlist is left after its third pass, not its fourth"
+file = "src/cratekit/sync/owned_left.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_owned_whole.py"]
+old = '''        if len(passes) > LEFT_AFTER:'''
+new = '''        if len(passes) >= LEFT_AFTER:'''
+
+[[rows]]
+id = "M5_same_pass_once"
+description = "owned_left._passes: the same pass read again counts again"
+file = "src/cratekit/sync/owned_left.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_owned_whole.py"]
+old = '''    if pass_key in before:
+        return before'''
+new = '''    if False:
+        return before'''
+
+[[rows]]
+id = "M6_changed_starts_over"
+description = "owned_left._passes: a changed fingerprint keeps its count"
+file = "src/cratekit/sync/owned_left.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_owned_whole.py"]
+old = '''    if not isinstance(entry, dict) or entry.get("fingerprint") != now:'''
+new = '''    if not isinstance(entry, dict):'''
+
+[[rows]]
+id = "M7_unread_lists_all"
+description = "owned_left.split: an unreadable record is read as empty and overwritten"
+file = "src/cratekit/sync/owned_left.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py"]
+old = '''    if record is None:
+        return Split(every, (), trouble=f"{path_for()} could not be read")'''
+new = '''    if record is None:
+        record = {"schema": SCHEMA, "libraries": {}}'''
+
+[[rows]]
+id = "M8_not_listed_starts_over"
+description = "owned_left.split: a playlist no pass lists keeps its count"
+file = "src/cratekit/sync/owned_left.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py"]
+old = '''    libraries = {**record["libraries"], library: fresh}'''
+new = '''    libraries = {**record["libraries"], library: {**kept, **fresh}}'''
+
+[[rows]]
+id = "M9_landing_pass_guard"
+description = "_owned_at_landing: a row of an earlier pass is moved out beside a later landing"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_sync_land_owned_gates.py", "tests/test_owned_whole.py"]
+old = '''        if row["pass"] == landing and not row["paired"]'''
+new = '''        if not row["paired"]'''
+
+[[rows]]
+id = "M10_landing_reads_screen"
+description = "_owned_at_landing: every row of the landing's pass is moved out, the screen unread"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_sync_land_owned_gates.py", "tests/test_owned_whole.py"]
+old = '''        and land_native.twin_planned(fact, str(row["name"]))'''
+new = '''        and True'''
+
+[[rows]]
+id = "M11_landing_mark_planned"
+description = "_plan_owned: a row the landing twins is not planned its mark"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_sync_land_owned_gates.py"]
+old = '''    sync_owned_step.plan_owned(report, [*(report.summary.get(OWNED_KEY) or ()), *landing])'''
+new = '''    sync_owned_step.plan_owned(report, [*(report.summary.get(OWNED_KEY) or ())])'''
+
+[[rows]]
+id = "M12_stale_note_dropped"
+description = "_say_owned: the earlier owned info row stays beside owned_landing"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_owned_whole.py"]
+old = '''        if not (c["key"] == f"{report.namespace}.{OWNED}" and c["status"] == "info")'''
+new = '''        if True'''
+
+[[rows]]
+id = "M13_twin_line_ambiguous"
+description = "twin_planned: a name another entry gets none under still reads as planned"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py"]
+old = '''    if any(twins.twin_name(entry.partition(" gets none: ")[0]) == name for entry in entries):
+        return False'''
+new = '''    if False:
+        return False'''
+
+[[rows]]
+id = "M14_landing_paired_guard"
+description = "_owned_at_landing: a paired row is read as twinned by the landing"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_owned_left.py", "tests/test_sync_land_owned_gates.py", "tests/test_owned_whole.py"]
+old = '''        if row["pass"] == landing and not row["paired"]'''
+new = '''        if row["pass"] == landing'''

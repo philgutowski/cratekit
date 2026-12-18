@@ -721,16 +721,22 @@ class TidalCatalogue:
         Only a not found is an answer, the empty tuple, never retried. Everything
         else, ``InvalidISRC`` included (the client folds most HTTP errors into it),
         climbs the ladder and is re-raised. An answer is kept in the ISRC cache
-        (U206), a not found only when ``isrc_cache.said_not_found``.
+        (U206), a not found only when ``isrc_cache.said_not_found``. A code that
+        cannot be an ISRC is the empty tuple with no call and nothing kept, and a
+        valid one is asked in its folded form (U1130).
         """
-        wanted = str(isrc or "").strip()
-        if not wanted:
+        given = str(isrc or "").strip()
+        if not given:
             raise ValueError("no ISRC was given to look up")
+        wanted = isrc_cache.shaped(given)
         lookup = getattr(self._lookups, "get_tracks_by_isrc", None)
         if not callable(lookup):
             # A client without the method cannot be asked, and waiting on the
             # ladder cannot grow one.
             raise LookupError("the provider client exposes no ISRC lookup")
+        if not wanted:
+            isrc_cache.skipped(given)
+            return ()
         country = isrc_cache.country_of(self._lookups)
         held = self._cache.recall(wanted, country)
         if held is not None:
