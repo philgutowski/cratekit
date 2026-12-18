@@ -236,3 +236,16 @@ def test_nothing_to_let_go_opens_no_store(cfg, monkeypatch):
 
 def test_only_a_list_read_other_than_the_plan_read_it_is_flagged_moved():
     assert pair_cli.Moved("account", "a", "n", "why").listed is False
+
+
+def test_a_rekordbox_side_move_refuses_and_lets_no_account_read_go(stamped, pinned, two, cfg):
+    first, second, second_rb = two
+    _asked_first, envelope = _planned(stamped)
+    run_id = _to_the_write(envelope)
+    stamped.rekordbox_add(second_rb, "3")
+    refused = exited(drive(["--run", run_id, *VERB]), STALE)
+    cause = refused["cause"]
+    assert [one["side"] for one in cause["detail"]["moved"]] == ["rekordbox"]
+    assert cause["detail"]["let_go"] == []
+    assert "let go" not in cause["message"]
+    assert set(_held_doc(cfg)) == {first, second}
