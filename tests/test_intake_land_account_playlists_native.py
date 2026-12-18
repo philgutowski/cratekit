@@ -41,6 +41,8 @@ BATCH = "2026-10-03 Tidal playlists"
 @pytest.fixture(autouse=True)
 def pinned_day(monkeypatch):
     monkeypatch.setattr(batch_name, "today", lambda: DAY)
+    # THE CALENDAR TOO (U1146), which a landing's twins read their year from.
+    monkeypatch.setattr(batch_name, "calendar_today", lambda: DAY)
 
 
 # The native landing suite's machine, its database built once and copied after

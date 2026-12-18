@@ -2807,3 +2807,51 @@ for a request they likely meant otherwise.
 
 **Closes when:** a margin at or over the minutes is refused at the parser,
 or the floor is held above zero. Ledger only.
+
+---
+
+## R-2766. The gate screen kept from the evening does not say the day a waiting landing's names carry
+
+**Found:** at the review of #1595, U1146, 2026-12-18.
+
+**The mechanism.** U1146 adds the `names dated` line to `intake land`'s gate screen when the pass's day is not today, but the screen a person or the app reads before answering is the one kept on the run when the gate refused (`gates.py`, read by `run show` and `waiting()`), made on the evening, when the day was today. The line shows only on a fresh plan of the run or the pass the next morning.
+
+**Measured cost.** Driven by the round one review: asked on the evening, the calendar turned, `run show RUN` holds no `names dated`. The names shown are true, so nobody is told anything false; only the note that they are yesterday's is missing.
+
+**Closes when:** `run show` and the waiting read add the line when the run's arguments carry a pass whose day is not today. Ledger only.
+
+---
+
+## R-2767. A label run's landing left at its gate overnight is still named by the day it is answered
+
+**Found:** at U1146's build, #1595, 2026-12-18.
+
+**The mechanism.** U1146 dates a landing by its pass's day only for a sync pass, whose `--pass` is `<run>_synced`. `label sync --go` hands `intake land` its bare run as `--pass` (`label/go.py`), which `batch_name.pass_started` reads as no pass, so its batch `<date> <Label>` is named by today.
+
+**Measured cost.** Not driven. A label landing asked on the evening and answered the next morning plans another name, reads `decision-stale` and is rehearsed and asked again, as before U1146.
+
+**Closes when:** a label run's landing reads the day its run began too, or the card says it should not. Ledger only.
+
+---
+
+## R-2768. A pass's day is read in the zone the machine has when its landing plans, not the zone it began in
+
+**Found:** at the review of #1595, U1146, 2026-12-18.
+
+**The mechanism.** `batch_name.pass_day` turns the UTC instant a pass's name carries into a local day with `astimezone()` when the landing plans, so a machine whose zone changes between the pass's start and its gate's answer (travel) reads another day for the same pass.
+
+**Measured cost.** Driven by the round one review: a pass begun at 01:08Z reads the 17th in New York and the 18th in Berlin. The landing then plans other names, its gate reads `decision-stale` and the pass rehearses again, as before U1146. Nothing is lost or written wrongly.
+
+**Closes when:** the pass's local day is recorded once when the pass begins and read back by its landing. Ledger only.
+
+---
+
+## R-2769. Two twin home tests hard code 2026 and fail on the real clock from New Year's Day 2027
+
+**Found:** at the review of #1595, U1146, 2026-12-18.
+
+**The mechanism.** `tests/test_twin_homes_move.py` holds `YEAR` at 2026 while the landing it drives makes its twins in the calendar's year, which no fixture of that file pins, so from 2027-01-01 the suite reads another year than it asserts.
+
+**Measured cost.** Driven by U1146's round two review and again by its author, with the date `batch_name` reads moved to 2027-01-02: `test_a_home_holding_a_jobs_twin_name_makes_it_in_the_year_folder_and_says_why` and `test_two_jobs_one_homed_and_one_not_each_land_in_their_own_folder` fail, on origin/main's code as on the branch. No verb's user pays; every battery reads two new failures from New Year.
+
+**Closes when:** the file pins `batch_name.calendar_today` and `batch_name.today` to its year, as U1146 did for the account playlist landing fixture. Ledger only.

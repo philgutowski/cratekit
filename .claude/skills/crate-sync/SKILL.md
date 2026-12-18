@@ -178,7 +178,15 @@ that rehearsal is `data.summary.rehearsal.verdict`, beside
 `data.summary.rehearsal.rehearsal_digest` and
 `data.summary.rehearsal.plan_digest` (a night's pass keeps it as
 `data.summary.night.rehearsal_verdict`). `GATE_RUN` is
-`data.summary.gate_run` from step 2. Branch on the verdict:
+`data.summary.gate_run` from step 2. A gate left overnight is answered the
+same way the next morning: the pass's names carry the day it began (U1146),
+so the plan the `--continue` makes equals the evening's rehearsal and no
+second rehearsal is run, except across New Year's night for a pass that makes
+a custom playlist twin, whose year is the calendar's: that plan reads
+`decision-stale` and the pass is rehearsed again. A fresh plan of the gate's run, the read below,
+says that day in its `names dated` line; the screen kept from the evening
+does not.
+Branch on the verdict:
 
 - **`equal`, or `skipped`.** `skipped` is a plan that only adds, with
   nothing else requiring a rehearsal, its reason in
