@@ -1,0 +1,198 @@
+name = "u1138-composites"
+pass_kind = "light"
+
+# The two rows u1138-rows.toml measured zero, each paired with the guard that covers it.
+
+[[rows]]
+id = "C1_equal_search_and_write_code"
+description = "verdict: composite of M03 and M01, an equal digest of other write code taken as equal and its write code lines dropped, so an upgrade between the rehearsal and the apply is not rehearsed again"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_inbox_analyzed.py", "tests/test_analyze_adopt.py", "tests/test_resort_scope.py"]
+old = '''        one for one in every
+        if one.get("digest") == digest and one.get("fingerprint") == needed.fingerprint
+    ]
+    found = max(equal or every, key=newest, default=None)
+    base: dict[str, Any] = {
+        "verdict": VERDICT_NONE, "rehearsal_run": None, "rehearsal_digest": None,
+        "plan_digest": digest, "at": None, "lines": [], "more_lines": 0,
+    }
+    if found is None:
+        return base
+    lines: list[str] = []
+    if found.get("digest") != digest:
+        lines = rehearsal.differing(found.get("plan") or [], plan) or [
+            f"- {DIGEST_FIELD} = {json.dumps(found.get('digest'))}",
+            f"+ {DIGEST_FIELD} = {json.dumps(digest)}",
+        ]
+    if found.get("fingerprint") != needed.fingerprint:
+        # A REHEARSAL OF OTHER WRITE CODE IS NO REHEARSAL OF THIS (U1092).
+        lines += [
+            f"- {rehearsal_verbs.WRITE_CODE_FIELD} = {json.dumps(found.get('fingerprint'))}",
+            f"+ {rehearsal_verbs.WRITE_CODE_FIELD} = {json.dumps(needed.fingerprint)}",
+        ]'''
+new = '''        one for one in every
+        if one.get("digest") == digest
+    ]
+    found = max(equal or every, key=newest, default=None)
+    base: dict[str, Any] = {
+        "verdict": VERDICT_NONE, "rehearsal_run": None, "rehearsal_digest": None,
+        "plan_digest": digest, "at": None, "lines": [], "more_lines": 0,
+    }
+    if found is None:
+        return base
+    lines: list[str] = []
+    if found.get("digest") != digest:
+        lines = rehearsal.differing(found.get("plan") or [], plan) or [
+            f"- {DIGEST_FIELD} = {json.dumps(found.get('digest'))}",
+            f"+ {DIGEST_FIELD} = {json.dumps(digest)}",
+        ]
+    if False:
+        # A REHEARSAL OF OTHER WRITE CODE IS NO REHEARSAL OF THIS (U1092).
+        lines += [
+            f"- {rehearsal_verbs.WRITE_CODE_FIELD} = {json.dumps(found.get('fingerprint'))}",
+            f"+ {rehearsal_verbs.WRITE_CODE_FIELD} = {json.dumps(needed.fingerprint)}",
+        ]'''
+
+[[rows]]
+id = "C2_adopt_adds_only_and_proven"
+description = "analyze adopt: composite of M13 and the adopt's write code net narrowed to the landing's, so a proven verb reads an adds only plan and applies it with no rehearsal"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt.py"]
+old = '''VERB = rehearsal_verbs.Verb(
+    name="analyze adopt", rehearse="crate analyze adopt --rehearse",
+    sources=(*rehearsal_verbs.WRITE_SOURCES, "analysis"),
+)
+
+#: What the majority refusal says cannot be done until a prefix rule exists.
+_BLOCKED = "no landed row's file can be read to carry rekordbox's key and tempo"
+
+_ORIGIN = ("analysis", "head_adopt_cli")
+
+
+def build(parser, entry) -> None:
+    """Declare the verb: a pass, a landing's session or the whole library may name the
+    rows, never two of them."""
+    del entry
+    named_scope = parser.add_mutually_exclusive_group()
+    named_scope.add_argument(
+        "--pass",
+        dest="pass_name",
+        default=None,
+        help="adopt rekordbox's key and tempo on the rows the closed landings of this pass filed",
+    )
+    named_scope.add_argument(
+        "--session",
+        dest="session_id",
+        default=None,
+        help="adopt rekordbox's key and tempo on the rows one closed landing filed",
+    )
+    named_scope.add_argument(
+        "--library",
+        action="store_true",
+        default=False,
+        help=(
+            "adopt rekordbox's key and tempo on every analysed row of the collection, "
+            "for a title audit of the whole library, and rekordbox's vocal level on a "
+            "row whose file, inside the library root, carries none"
+        ),
+    )
+    parser.add_argument(
+        "--leave",
+        action="append",
+        default=[],
+        metavar="CONTENT_ID",
+        help=(
+            "leave this row's title, title tag, key tag, vocal level and vox My Tag "
+            "as they are whatever rekordbox found; repeat it for each row, and give "
+            "the same rows again on the run that applies"
+        ),
+    )
+    parser.add_argument(
+        "--rehearse", action="store_true",
+        help=(
+            "rehearse the adoption instead of asking to apply it: plan it on a copy of the "
+            "database with each row's analysis folder copied beside it, in a scratch area "
+            "of this run's own, record the plan's digest and remove the area; nothing is "
+            "written, since an apply on the copy would write the real files' tags"
+        ),
+    )
+    parser.set_defaults(_handler=analyze_adopt)
+
+
+def classify(plan: ha.AdoptPlan) -> rehearsal_rule.Classified:
+    """Every row the plan writes a change: a title, a tag or a level that was there."""
+    changed = tuple(
+        f"write rekordbox's answer into {_title(item)} ({item.content_id})"
+        for item in plan.writes
+    )
+    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)'''
+new = '''VERB = rehearsal_verbs.Verb(
+    name="analyze adopt", rehearse="crate analyze adopt --rehearse",
+    sources=rehearsal_verbs.WRITE_SOURCES,
+)
+
+#: What the majority refusal says cannot be done until a prefix rule exists.
+_BLOCKED = "no landed row's file can be read to carry rekordbox's key and tempo"
+
+_ORIGIN = ("analysis", "head_adopt_cli")
+
+
+def build(parser, entry) -> None:
+    """Declare the verb: a pass, a landing's session or the whole library may name the
+    rows, never two of them."""
+    del entry
+    named_scope = parser.add_mutually_exclusive_group()
+    named_scope.add_argument(
+        "--pass",
+        dest="pass_name",
+        default=None,
+        help="adopt rekordbox's key and tempo on the rows the closed landings of this pass filed",
+    )
+    named_scope.add_argument(
+        "--session",
+        dest="session_id",
+        default=None,
+        help="adopt rekordbox's key and tempo on the rows one closed landing filed",
+    )
+    named_scope.add_argument(
+        "--library",
+        action="store_true",
+        default=False,
+        help=(
+            "adopt rekordbox's key and tempo on every analysed row of the collection, "
+            "for a title audit of the whole library, and rekordbox's vocal level on a "
+            "row whose file, inside the library root, carries none"
+        ),
+    )
+    parser.add_argument(
+        "--leave",
+        action="append",
+        default=[],
+        metavar="CONTENT_ID",
+        help=(
+            "leave this row's title, title tag, key tag, vocal level and vox My Tag "
+            "as they are whatever rekordbox found; repeat it for each row, and give "
+            "the same rows again on the run that applies"
+        ),
+    )
+    parser.add_argument(
+        "--rehearse", action="store_true",
+        help=(
+            "rehearse the adoption instead of asking to apply it: plan it on a copy of the "
+            "database with each row's analysis folder copied beside it, in a scratch area "
+            "of this run's own, record the plan's digest and remove the area; nothing is "
+            "written, since an apply on the copy would write the real files' tags"
+        ),
+    )
+    parser.set_defaults(_handler=analyze_adopt)
+
+
+def classify(plan: ha.AdoptPlan) -> rehearsal_rule.Classified:
+    """Every row the plan writes a change: a title, a tag or a level that was there."""
+    changed = tuple(
+        f"write rekordbox's answer into {_title(item)} ({item.content_id})"
+        for item in plan.writes
+    )
+    return rehearsal_rule.Classified(adds=len(changed), changes=0, changed=())'''
