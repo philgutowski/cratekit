@@ -1,0 +1,107 @@
+name = "u1132"
+pass_kind = "light"
+
+[[rows]]
+id = "S1_by_the_recorded_row"
+description = "SiftMarks.why: never match a playlist by the row the answers store records for a role, so Liked and Disliked are offered to the account again"
+file = "src/cratekit/sync/pair_discover.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_discover_wip.py"]
+old = '''        role = self.ids.get(node_id)'''
+new = '''        role = None'''
+
+[[rows]]
+id = "S2_unread_store_by_name"
+description = "SiftMarks.why: drop the by name fallback when the answers store cannot be read, so a Sift playlist is offered on a guess"
+file = "src/cratekit/sync/pair_discover.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_discover_wip.py"]
+old = '''        if self.unread and name in self.names:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S3_unread_store_names_the_roles"
+description = "sift_marks: an unreadable store carries no role names, so the fallback lists nothing"
+file = "src/cratekit/sync/pair_discover.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_discover_wip.py"]
+old = '''            names=frozenset(marks.NAMES.values()),'''
+new = '''            names=frozenset(),'''
+
+[[rows]]
+id = "S4_discovery_lists_sift"
+description = "discover: drop the Sift listing, so a recorded Liked or Disliked falls through to found and is made on the account"
+file = "src/cratekit/sync/pair_discover.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair_discover_wip.py"]
+old = '''        if sifted and not (copied and mirror.wip_title(here) in copied):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S5_paired_sift_out_of_scope"
+description = "_scope_sift: never refuse a pair holding Sift's playlist, so a paired Disliked is synced both ways"
+file = "src/cratekit/sync/pair_model.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_twins.py", "tests/test_sync_pair.py"]
+old = '''    why = sift.why(found.playlist_id, found.name) if sift is not None else ""'''
+new = '''    why = ""'''
+
+[[rows]]
+id = "S6_plan_reads_the_marks"
+description = "plan_pair: pass no marks to the pair's scope check, so a paired Disliked is planned and written"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_pair.py"]
+old = '''            reader.sift,
+        )'''
+new = '''            None,
+        )'''
+
+[[rows]]
+id = "S7_screen_reads_the_marks"
+description = "plan: build the reader with no Sift marks, so discovery and the pairs read none"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_pair_discover.py"]
+old = '''            sift=pair_discover.sift_marks(cfg),'''
+new = '''            sift=None,'''
+
+[[rows]]
+id = "S8_check_reads_the_marks"
+description = "the pair check before the write discovers with no Sift marks, so a playlist recorded as Sift's since the plan is still made"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_pair_discover_wip.py"]
+old = '''                    sift=pair_discover.sift_marks(cfg),'''
+new = '''                    sift=None,'''
+
+[[rows]]
+id = "S9_gate_names_each"
+description = "the gate's not paired fact: count Sift's playlists without naming each and why"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_pair_discover.py"]
+old = '''                if kind == pair_discover.SIFT'''
+new = '''                if False'''
+
+[[rows]]
+id = "S10_no_store_is_none_recorded"
+description = "marks.recorded_playlists: open the store through open_store when it is missing, so a read makes the store file"
+file = "src/cratekit/swipe/marks.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_swipe_settings.py", "tests/test_swipe_apply_people.py"]
+old = '''    if not path.exists():
+        return {}
+    conn = status._read_only(path)'''
+new = '''    if not path.exists():
+        store.open_store(path=path).close()
+    conn = status._read_only(path)'''
+
+[[rows]]
+id = "S11_mirror_copy_is_the_mirrors"
+description = "discover: list a Sift playlist the account mirror already copies under WIP, so the gate says it stays in rekordbox only"
+file = "src/cratekit/sync/pair_discover.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover_sift.py", "tests/test_sync_pair_discover_wip.py"]
+old = '''        if sifted and not (copied and mirror.wip_title(here) in copied):'''
+new = '''        if sifted:'''

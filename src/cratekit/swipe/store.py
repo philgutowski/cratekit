@@ -661,6 +661,17 @@ def record_playlist(store: AnswerStore, role: str, playlist_id: str, *, now: str
         )
 
 
+def recorded_playlists(conn: sqlite3.Connection) -> dict[str, tuple[str, ...]]:
+    """Each role's playlists Cratekit recorded making (U1003), in the order made, off any
+    connection to the store, one that cannot write included (U1132)."""
+    found: dict[str, list[str]] = {}
+    for row in conn.execute(
+        "SELECT role, playlist_id FROM swipe_playlists ORDER BY role, made_at, playlist_id"
+    ):
+        found.setdefault(str(row[0]), []).append(str(row[1]))
+    return {role: tuple(ids) for role, ids in found.items()}
+
+
 def read_context(store: AnswerStore, cfg: config.Config) -> rules.Context:
     """What the rule reads besides the answers, as it stands now (U1003): the library's
     settings, every paired phone's cap, a phone paired before caps read as ``mark``, the
@@ -670,11 +681,6 @@ def read_context(store: AnswerStore, cfg: config.Config) -> rules.Context:
         row["phone"]: row["cap"] if row["cap"] in rules.CAPS else rules.UNRECORDED_CAP
         for row in store.conn.execute("SELECT phone, cap FROM phones")
     }
-    playlists: dict[str, list[str]] = {}
-    for row in store.conn.execute(
-        "SELECT role, playlist_id FROM swipe_playlists ORDER BY role, made_at, playlist_id"
-    ):
-        playlists.setdefault(row["role"], []).append(row["playlist_id"])
     people = {
         row["phone"]: row["person"]
         for row in store.conn.execute("SELECT phone, person FROM phones")
@@ -688,7 +694,7 @@ def read_context(store: AnswerStore, cfg: config.Config) -> rules.Context:
     return rules.Context(
         settings=rules.settings_of(cfg),
         caps=caps,
-        playlists={role: tuple(ids) for role, ids in playlists.items()},
+        playlists=recorded_playlists(store.conn),
         people=people,
         favoured={row: tuple(kinds) for row, kinds in favoured.items()},
     )
@@ -763,5 +769,6 @@ __all__ = [
     "STORE_FILENAME", "UNDONE", "UNDONE_BEFORE_ARRIVAL", "UNDONE_ON_PHONE", "AnswerStore",
     "AppliedBy", "Reply", "UnattendedRun", "applied_by", "deal", "dealt", "history", "holding",
     "keep_waiting_of", "last_run", "phone_history", "open_store", "read_context", "record",
-    "record_playlist", "record_run", "revoked_phones", "settle", "standing", "store_path",
+    "record_playlist", "record_run", "recorded_playlists", "revoked_phones", "settle",
+    "standing", "store_path",
 ]
