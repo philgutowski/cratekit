@@ -1,0 +1,233 @@
+name = "u1142"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_row_named_twice"
+description = "row_ids: drop the refusal of a row named twice, so its place is guessed"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    if twice:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M2_ambiguous_name"
+description = "find: drop the refusal of an id or path reaching several playlists, so one is chosen"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    if len(hits) > 1:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M3_removed_playlist"
+description = "assert_writable: drop the refusal of a removed playlist, or one in a removed folder"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    if not node.live or not all(link.live for link in nodes.chain(node)):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M6_smart_playlist"
+description = "assert_writable: let a smart playlist through to the write"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    elif node.kind != 0:'''
+new = '''    elif False:'''
+
+[[rows]]
+id = "M7_owned_refusal"
+description = "assert_writable: drop the refusal of a playlist inside anything Cratekit writes"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''        if link.playlist_id in owned:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M8_product_roots"
+description = "_owned_tops: forget the roots the taxonomy names at the top (the tree, INBOX)"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''        if one.name in tops:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M9_registry_roots"
+description = "_owned_tops: forget the roots the tree registry recorded"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''        if record.root_id:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M10_favourites_home"
+description = "_owned_tops: forget the favourites home"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''        if source is not None and one.live and one.kind == 0 and one.name == source:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M11_twin_folder"
+description = "_owned_tops: forget the twin folders sync twins keeps"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''        elif numbers.TWIN_FOLDER.fullmatch(one.name):'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "M12_removed_rows"
+description = "tracks: refuse only rows the library does not hold, so a removed track is put on the playlist"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''        if trees.soft_delete_marker(row):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M13_unknown_rows"
+description = "tracks: drop the refusal of rows the library does not hold or holds as removed"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    if unknown or removed:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M14_already_there"
+description = "plan: plan a track already on the playlist as an add too"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''        fresh = [one for one in ids if one not in present]'''
+new = '''        fresh = list(ids)'''
+
+[[rows]]
+id = "M15_gaps_read"
+description = "plan: read no gap, so a commit that moves a held track is classified adds only"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''        gaps = numbers.held_moves(db, [node.playlist_id]) if tracked else ()'''
+new = '''        gaps = ()'''
+
+[[rows]]
+id = "M16_name_taken"
+description = "_assert_name_free: drop the refusal of a name the folder already holds"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    if taken:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M17_held_in_digest"
+description = "identity: leave the held memberships out of the digest, so a playlist changed after the gate is written"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''            "held": [list(one) for one in self.held],'''
+new = '''            "held": [],'''
+
+[[rows]]
+id = "M18_stale_refusal"
+description = "apply: drop the refusal of a digest that moved since the gate"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    if again.digest != approved.digest:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M19_confinement"
+description = "_confined: drop the refusal of a write that reached what the plan does not name"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    if wrong:
+        db.rollback()'''
+new = '''    if False:
+        db.rollback()'''
+
+[[rows]]
+id = "M20_read_back_order"
+description = "read_back: drop the check of the exact order, so a wrong order is answered as written"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    if live != wanted:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M21_exemption_only_without_reasons"
+description = "rehearsal_required: exempt a small add even when it holds a change or is over the threshold"
+file = "src/cratekit/intake/rehearsal_rule.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_playlist_add.py"]
+old = '''    if small_adds and not reasons:'''
+new = '''    if small_adds:'''
+
+[[rows]]
+id = "M22_exemption_absent"
+description = "rehearsal_required: never apply the exemption, so a small add of an unproven verb is rehearsed"
+file = "src/cratekit/intake/rehearsal_rule.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_playlist_add.py"]
+old = '''    if small_adds and not reasons:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M23_exemption_for_every_verb"
+description = "requirement: pass the exemption for every verb on the rule, so no verb's small add is rehearsed"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_rehearsal_rule.py", "tests/test_playlist_add.py", "tests/test_favorites_add_rehearsal.py"]
+old = '''        small_adds=verb.small_adds_unrehearsed,'''
+new = '''        small_adds=True,'''
+
+[[rows]]
+id = "M24_gaps_classified"
+description = "classify: read no gap as a change, so a commit that closes one goes unrehearsed"
+file = "src/cratekit/intake/playlist_add_cli.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    changed = tuple(land_native.gap_changes(planned.gaps))'''
+new = '''    changed = ()'''
+
+[[rows]]
+id = "M25_adds_only_mark"
+description = "written: never mark the live handle adds only, so the backstop is gone"
+file = "src/cratekit/intake/playlist_add_cli.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''        with _spine().handle(cfg, write=True) as db, rb_writer.adds_only(
+            db, needed.classified.adds_only
+        ):'''
+new = '''        with _spine().handle(cfg, write=True) as db, rb_writer.adds_only(
+            db, False
+        ):'''
+
+[[rows]]
+id = "M26_registry_anchors"
+description = "_owned_tops: forget every root the registry anchored, so a tree a reader found is written by hand"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    for anchor in registry.anchors:'''
+new = '''    for anchor in ():'''
+
+[[rows]]
+id = "M27_swipe_playlists"
+description = "_owned_tops: forget the playlists another verb keeps by id, so the swipe app's Liked takes a hand add"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add.py"]
+old = '''    owned.update((str(key), said) for key, said in elsewhere.playlists)'''
+new = '''    pass'''
