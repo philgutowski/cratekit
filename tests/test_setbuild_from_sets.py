@@ -1376,7 +1376,8 @@ def test_a_row_a_person_rejected_in_review_is_never_picked_loosely(saved, monkey
     real = candidates.settled
 
     def settled(items, wanted):
-        if wanted.artist.startswith("Thistle"):
+        # Only the tracklist's own spelling is answered, never the loose one.
+        if wanted.artist == "Thistle feat. Ivy Rook":
             return candidates.Proposal(wanted, candidates.REJECTED, "a person rejected it")
         return real(items, wanted)
 
@@ -1472,6 +1473,16 @@ def test_a_title_tail_naming_another_cut_than_its_version_is_never_picked():
         cand("t-ext", "Low Tide (Extended Mix)", "Extended Mix"),
     ])
     assert found is not None and found.pick.ref == "t-ext" and found.others == ()
+
+
+def test_a_candidate_with_no_identifier_is_never_picked_loosely():
+    def cand(ref, title):
+        track = SimpleNamespace(ref=ref, artist="Birch", title=title, version="Extended Mix")
+        return SimpleNamespace(track=track, album="")
+
+    found = loose.pick("Birch", "Low Tide", "", [cand("", "Low Tide"), cand("t-ext", "Low Tide")])
+    assert found is not None and found.pick.ref == "t-ext" and found.others == ()
+    assert loose.pick("Birch", "Low Tide", "", [cand("", "Low Tide")]) is None
 
 
 def test_a_featured_artist_written_as_a_version_is_no_version():
