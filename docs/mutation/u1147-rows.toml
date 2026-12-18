@@ -1,0 +1,236 @@
+name = "u1147"
+pass_kind = "full"
+
+[[rows]]
+id = "L1_featuring_kept_in_title"
+description = "bare_title: keep a featured artist in the title, so a feat. row never matches"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    return pairings.split_version(_FEATURING.sub("", str(title or "")))[0]'''
+new = '''    return pairings.split_version(str(title or ""))[0]'''
+
+[[rows]]
+id = "L2_first_artist_whole"
+description = "first_artist: the whole artist field, so a featured row searches and matches on every name"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    return next((one.strip() for one in _ARTISTS.split(str(artist or "")) if one.strip()), "")'''
+new = '''    return str(artist or "").strip()'''
+
+[[rows]]
+id = "L3_featuring_version_kept"
+description = "named_version: a featured artist written as a version is kept as the version"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        return "" if _FEATURING.fullmatch(f"({version})") else version'''
+new = '''        return version'''
+
+[[rows]]
+id = "L4_named_version_any"
+description = "_tier: a named version accepts any cut"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        return 0 if have == _fold(asked) else None'''
+new = '''        return 0'''
+
+[[rows]]
+id = "L5_unnamed_version_any"
+description = "_tier: with no version named, a VIP or rework is accepted as the original"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    return 1 if have in ORIGINAL else None'''
+new = '''    return 1'''
+
+[[rows]]
+id = "L6_no_ref_allowed"
+description = "pick: a candidate with no identifier may be picked"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        if not ref or ref in seen:'''
+new = '''        if ref in seen:'''
+
+[[rows]]
+id = "L7_tail_rule_gone"
+description = "pick: a title tail naming another cut than its version is picked"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        if tail and _cut(tail) != _cut(held_version):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "L8_title_unchecked"
+description = "pick: any title is a loose match"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        if setbuilder.match_key("", bare_title(held_title)) != wanted:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "L9_artist_unchecked"
+description = "pick: any artist is a loose match"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        if not _artist_among(artist, str(getattr(track, "artist", "") or "")):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "L10_compilation_equal"
+description = "pick: a compilation copy ranks with any other release"
+file = "src/cratekit/setbuilder/loose.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        ranked.append((tier, 1 if _COMPILATION.search(album) else 0, position, option))'''
+new = '''        ranked.append((tier, 0, position, option))'''
+
+[[rows]]
+id = "F1_review_unchecked"
+description = "loosely: a row a person settled in review under its tracklist spelling is picked loosely"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''            if any(candidates.settled(items, one) is not None for one in strict):'''
+new = '''            if False:'''
+
+[[rows]]
+id = "F2_loose_spelling_unchecked"
+description = "loosely: an answer on the loose search's own spelling is ignored, so a rejection is re-picked (round one B2)"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''            if answered:
+                one = answered[0]'''
+new = '''            if False:
+                one = answered[0]'''
+
+[[rows]]
+id = "F3_loose_not_marked"
+description = "resolved: a loose pick is marked as a search match, so the gate does not list it under loose picks"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''picks[n], remote_id=found.pick.ref, how=loose.OFFERED,'''
+new = '''picks[n], remote_id=found.pick.ref, how="search",'''
+
+[[rows]]
+id = "F4_gate_hides_loose"
+description = "shown: the gate's screen lists no loose pick"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        "loose picks": [f"{x['track']}: {x['picked']}" for x in totals["loose"]],'''
+new = '''        "loose picks": [],'''
+
+[[rows]]
+id = "F5_unowned_shortened"
+description = "shortest: an unowned label is shortened too"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    if not anchor.owned:
+        return None
+    short'''
+new = '''    short'''
+
+[[rows]]
+id = "F6_short_never_asked"
+description = "from_sets: the short spelling is never asked"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        if short is not None and not pairings.found_in('''
+new = '''        if False and not pairings.found_in('''
+
+[[rows]]
+id = "F7_short_drops_saved"
+description = "from_sets: the short re-read drops the saved pages' answer"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''                *(a for a in answers if a.source not in searched),
+'''
+new = ''''''
+
+[[rows]]
+id = "F8_saved_never_read"
+description = "readers: saved pages never become a source"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    if saved:
+        found[tracklists.ONE001]'''
+new = '''    if False:
+        found[tracklists.ONE001]'''
+
+[[rows]]
+id = "F9_chosen_not_frozen"
+description = "freeze: a pick's loose choice is not frozen, so a continue shows none"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''_PICK_FIELDS = ("display", "playlist", "remote_id", "how", "version", "reason", "chosen")'''
+new = '''_PICK_FIELDS = ("display", "playlist", "remote_id", "how", "version", "reason")'''
+
+[[rows]]
+id = "C1_saved_refusal_gone"
+description = "set_build: --saved-pages without --from-sets is silently ignored"
+file = "src/cratekit/setbuilder/cli.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    if getattr(ctx.args, "saved_pages", None) and not getattr(ctx.args, "from_sets", False):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "C2_saved_not_passed"
+description = "_from_sets: the saved pages are not handed to the verb"
+file = "src/cratekit/setbuilder/cli.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    return from_sets.from_sets(ctx, cfg, anchor, saved=tuple(ctx.args.saved_pages or ()))'''
+new = '''    return from_sets.from_sets(ctx, cfg, anchor, saved=())'''
+
+[[rows]]
+id = "T1_stub_read_as_empty"
+description = "read_page: a page with no tracklist is a set with no tracks, not a layout change"
+file = "src/cratekit/setbuilder/tracklists1001.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    if not lines:
+        raise LayoutChanged('''
+new = '''    if False:
+        raise LayoutChanged('''
+
+[[rows]]
+id = "T2_no_value_fallback"
+description = "read_page: a page without schema markup is not read by its track values"
+file = "src/cratekit/setbuilder/tracklists1001.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''    lines = [line for line in (page.marked or page.valued) if line.strip()]'''
+new = '''    lines = [line for line in page.marked if line.strip()]'''
+
+[[rows]]
+id = "T3_nested_name_read"
+description = "_Page: a nested item's name is read as the track's"
+file = "src/cratekit/setbuilder/tracklists1001.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''            own = bool(self._tracks) and not any(d > self._tracks[-1] for d in self._scopes)'''
+new = '''            own = bool(self._tracks)'''
+
+[[rows]]
+id = "T4_duplicate_counted"
+description = "read_saved: a page saved twice counts twice"
+file = "src/cratekit/setbuilder/tracklists1001.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py", "tests/test_setbuilder_cli.py"]
+old = '''        if one.url.startswith(SITE + "/tracklist/") and one.url in seen:'''
+new = '''        if False:'''
