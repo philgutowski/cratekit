@@ -2669,3 +2669,79 @@ and wrote nothing. The refusal is pinned by a test; nothing is lost.
 **Closes when:** a playlist kept by id refuses as the target of an append
 only, and a `--new` beside it checks the folder the new playlist lands in.
 Ledger only.
+
+---
+
+## R-2759. A twin in its home keeps the account playlist's whole name, its folder's prefix included
+
+**Found:** at the build of #1557, U1133, 2026-12-17.
+
+**The mechanism.** `twins.twin_name` drops only the old `DOWNLOADED ` prefix,
+so an account playlist titled `TOOLBOX Quiet Tools` in the account folder
+`TOOLBOX` has its twin at `TOOLBOX / TOOLBOX Quiet Tools`, while
+`sync pair`'s discovery names a rekordbox playlist in TOOLBOX by the title
+less its folder (`pair_discover.name_of`). The landing and the move keep the
+name as it was, since the brief asks for a move and no rename, and a rename
+of a twin already landed would be a second change on the rehearsal rule.
+
+**Measured cost.** Not driven against a library: the name reads twice in
+rekordbox's tree. Nothing is lost and the pair holds.
+
+**Closes when:** Phillip says whether a homed twin drops its folder's prefix;
+if so, the landing names it by `name_of` and `sync twins` renames those
+already homed, gated as a change. Ledger only.
+
+---
+
+## R-2760. A twin moved to its home leaves the numbers repair's default scope
+
+**Found:** at the build of #1557, U1133, 2026-12-17.
+
+**The mechanism.** `write/numbers.py` renumbers every playlist under each
+`Custom Playlists <year>` folder among the product's nodes (U958). A twin a
+landing puts in its home, or `sync twins` moves there, sits under a person's
+folder, so `crate repair numbers` with no names passes it over.
+
+**Measured cost.** Not driven: a removal the product makes closes its
+playlist up at the commit, so only gaps left by another writer remain, and
+naming the playlist repairs it.
+
+**Closes when:** the numbers repair also reads every playlist a pair store
+marks as a twin, wherever it sits. Ledger only.
+
+---
+
+## R-2761. An offline landing reads the account's folders before it plans its twins, through the provider's retries
+
+**Found:** at the build of #1557, U1133, 2026-12-17.
+
+**The mechanism.** `twins.read_places` resolves the account and lists its
+root folders inside the landing's plan, whenever an unpaired account
+playlist will get a twin. A refusal lands every twin in its year folder and
+says so (`custom-playlist-twins-homes-unread`), but a provider not reached
+is first retried on the adapter's own ladder.
+
+**Measured cost.** Not measured: the container has no provider. A night pass
+landing with no internet would wait through those retries before landing.
+
+**Closes when:** the landing reads the folders once before it opens the
+write handle and skips the read when the pass already knows the account is
+not reached (beside #1565's retry window). Ledger only.
+
+---
+
+## R-2762. An account playlist in a folder nested inside an account root folder gets no home
+
+**Found:** at the build of #1557, U1133, 2026-12-17.
+
+**The mechanism.** `twins.places` lists only the playlists a root folder
+holds directly (`folder_playlists` of each root folder), so a playlist in
+`TOOLBOX / Sub` on the account has no account folder read and its twin goes
+to `Custom Playlists <year>`, said nowhere.
+
+**Measured cost.** Not driven: the brief names root folders only. The twin
+lands where it did before U1133.
+
+**Closes when:** a card decides whether a nested folder homes in the root
+folder of its name or in a matching subfolder (`pair_discover.home_of`'s
+descent), and reads `folder_folders`. Ledger only.
