@@ -2999,3 +2999,39 @@ or the floor is held above zero. Ledger only.
 **Measured cost.** Each is a pick not offered, or a wrong reason given, never a wrong write: the gate shows every loose pick before any write.
 
 **Closes when:** each is handled or said. Ledger only.
+
+---
+
+## R-2782. A held pair read whose track the service relinked is trusted until a write refuses it
+
+**Found:** at the review of #1593, U1144, 2026-12-18.
+
+**The mechanism.** A held read in `sync_removed_reads.json` is taken while the account lists the playlist with the count and last updated stamp it was read under (`sync/pair_held.py::PairReads.take`). The service relinks a track to a new release without moving either, so the plan is made from the old read, and only the check before the write, which reads every list afresh, finds it. U1144 lets that read go on the refusal, so the next plan is right; it does not find the swap before the gates, and the plan does not say which pairs it could not vouch for. Nothing the listing serves tells a relink apart at no read.
+
+**Measured cost.** One refused write per pass in which a held list was relinked since its read: in sitting 133, a check of 852 calls and a second plan of about 100, against the hour's line of 3,375. Driven by `tests/test_sync_pair_let_go.py`, which refuses once and then writes.
+
+**Closes when:** a signal of a relink at no read is found on the provider's listing, or a sampled reread before the gates is measured worth its calls at an attended pass. Ledger only.
+
+---
+
+## R-2783. Four of the six proved moved flags on the pair check kill no test
+
+**Found:** at the review of #1593, U1144, 2026-12-18.
+
+**The mechanism.** `sync/pair_check.py::check` flags a moved account list `listed=True` on six branches so its held read is let go. The branch for a list read with other tracks, and the branch for a part written list holding more than its own write, are driven by a test (rows C6 and C9 of `docs/mutation/u1144.md` killed). The withheld and unread branches, on a plain pair (rows C7 and C8, zero) and on one part written by this run (the review's mutants, which survived), are not: the fixture world (`tests/test_sync_pair_discover.py::LivePlaylist`) has no knob for a shortfall or unread tracks at an unchanged stamp, and no test stops a write part way between the gates in the held reads world.
+
+**Measured cost.** None today; the branches behave as designed. A later change that dropped one would leave that list's held read trusted, so the next plan would refuse again at about 850 calls a check.
+
+**Closes when:** the fixture world serves a shortfall and unread tracks at a pinned stamp, and a test drives each branch to a let go. Ledger only.
+
+---
+
+## R-2784. The pair write's check reads every list before a stale refusal, though the card asked it to stop at the first moved one
+
+**Found:** at the build of #1593, U1144, 2026-12-18.
+
+**The mechanism.** `sync/pair_check.py::check` reads every paired account list before it refuses `decision-stale`, as it did before U1144. The card asked it to stop at the first moved list a write cannot survive. U1144 kept the full read: a refusal that named only the first moved list would let go of that list's held read alone, so the next plan would take the other moved lists from their held reads again and refuse again, one refusal, plan, rehearsal and pair of gates per moved list. Stopping early and letting go of every list the check did not reach instead costs the next plan and `sync removed` about what the full check costs (sitting 133: 852 check calls against about 750 to read the unreached lists afresh).
+
+**Measured cost.** A refused write spends the whole check, about 850 calls on the measured account, where an early stop would spend a share of that on the refusal and the rest on the next plan. Not driven against the hour's line; the totals over the two commands are about equal.
+
+**Closes when:** a design that stops the check early and still leaves the next plan reading every list it could not vouch for, with the calls measured at an attended pass, is built, or Phillip decides the full read stands. Ledger only.
