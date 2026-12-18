@@ -129,7 +129,12 @@ def threshold(cfg: config.Config) -> int:
 
 
 def rehearsal_required(
-    classified: Classified, verb: str, *, cfg: config.Config, sources: Sequence[str]
+    classified: Classified,
+    verb: str,
+    *,
+    cfg: config.Config,
+    sources: Sequence[str],
+    small_adds: bool = False,
 ) -> Requirement:
     """Whether ``verb``'s plan, classified, must be rehearsed before its apply.
 
@@ -138,6 +143,14 @@ def rehearsal_required(
     the verb has no recorded live apply that followed an equal rehearsal; or
     the code that writes for the verb has changed since that rehearsal.
     Skipped otherwise.
+
+    ``small_adds`` is the one exemption (U1142, decided by Phillip on
+    2026-12-17, "you don't have to run a rehearsal for small changes like
+    these"): for a verb that sets it, a plan that only adds and holds no more
+    items than the threshold is skipped although the verb is unproven or its
+    write code changed. It moves nothing else: a change or a plan over the
+    threshold still names both proof reasons beside its own. Only
+    ``playlist add`` sets it (:attr:`rehearsal_verbs.Verb.small_adds_unrehearsed`).
     """
     now = fingerprint(sources)
     reasons: list[str] = []
@@ -150,6 +163,9 @@ def rehearsal_required(
         reasons.append(
             f"the plan holds {classified.items} items, more than gates.rehearsal_threshold, {most}"
         )
+    # THE EXEMPTION READS ONLY A PLAN WITH NO OTHER REASON: adds only, at or under the threshold.
+    if small_adds and not reasons:
+        return Requirement(verb=verb, classified=classified, fingerprint=now, reasons=())
     proven = last_proven(verb)
     if proven is None:
         reasons.append(f"{verb} has no recorded live apply that followed an equal rehearsal")

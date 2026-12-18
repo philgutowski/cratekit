@@ -149,6 +149,83 @@ def test_write_code_changed_since_its_last_equal_rehearsal_requires_one(monkeypa
     assert needed.reasons[0].startswith(f"the code that writes for {VERB} has changed")
 
 
+# The small add exemption (U1142)
+
+
+def _small(adds: int, changes: int = 0, *, small_adds: bool = True, threshold: int = 300):
+    return rehearsal_rule.rehearsal_required(
+        rehearsal_rule.Classified(adds=adds, changes=changes, changed=("x",) * changes),
+        "playlist add", cfg=_cfg(threshold), sources=land_cli.WRITE_SOURCES,
+        small_adds=small_adds,
+    )
+
+
+@pytest.mark.rehearsal_unproven
+@pytest.mark.parametrize("adds", [1, 300])
+def test_a_small_adds_only_plan_of_an_exempt_verb_with_no_proof_is_skipped(adds):
+    needed = _small(adds)
+    assert not needed.required and needed.reasons == ()
+    assert needed.sentence().startswith("adds only, not rehearsed")
+
+
+def test_a_small_adds_only_plan_of_an_exempt_verb_whose_code_changed_is_skipped(monkeypatch):
+    _proven(monkeypatch, fingerprint="an older write")
+    assert not _small(3).required
+
+
+@pytest.mark.rehearsal_unproven
+def test_the_exemption_moves_nothing_over_the_threshold_or_for_a_change():
+    over = _small(301)
+    assert over.reasons[0] == "the plan holds 301 items, more than gates.rehearsal_threshold, 300"
+    assert any("no recorded live apply" in one for one in over.reasons)
+    changed = _small(2, 1)
+    assert changed.reasons[0].startswith("the plan holds 1 change(s)")
+    assert any("no recorded live apply" in one for one in changed.reasons)
+    assert _small(2, threshold=1).required
+
+
+@pytest.mark.rehearsal_unproven
+def test_without_the_exemption_the_same_small_plan_still_requires_a_rehearsal():
+    assert _small(3, small_adds=False).required
+
+
+def _every_verb() -> list:
+    """Every :class:`rehearsal_verbs.Verb` a module of the package declares at its top."""
+    import importlib
+
+    from cratekit.intake import rehearsal_verbs
+
+    root = Path(rehearsal_rule.__file__).resolve().parents[1]
+    found = []
+    for path in sorted(root.rglob("*.py")):
+        if "rehearsal_verbs.Verb(" not in path.read_text(encoding="utf-8"):
+            continue
+        dotted = ".".join(("cratekit", *path.relative_to(root).with_suffix("").parts))
+        module = importlib.import_module(dotted)
+        found.extend(
+            (dotted, name, value) for name, value in vars(module).items()
+            if isinstance(value, rehearsal_verbs.Verb)
+        )
+    return found
+
+
+def test_playlist_add_alone_sets_the_small_add_exemption():
+    verbs = _every_verb()
+    assert len(verbs) >= 10
+    exempt = [(module, name) for module, name, verb in verbs if verb.small_adds_unrehearsed]
+    assert exempt == [("cratekit.intake.playlist_add_cli", "VERB")]
+
+
+@pytest.mark.rehearsal_unproven
+def test_every_other_verb_with_no_proof_still_requires_a_rehearsal_of_a_small_add():
+    from cratekit.intake import rehearsal_verbs
+
+    small = rehearsal_rule.Classified(adds=1, changes=0)
+    for module, name, verb in _every_verb():
+        needed = rehearsal_verbs.requirement(verb, small, _cfg())
+        assert needed.required is (not verb.small_adds_unrehearsed), (module, name)
+
+
 def test_the_fingerprint_reads_every_file_under_a_named_folder(tmp_path, monkeypatch):
     root = tmp_path / "pkg"
     (root / "core" / "deep").mkdir(parents=True)

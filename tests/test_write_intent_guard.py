@@ -67,6 +67,16 @@ DECLARED_UNFOLLOWED = {
     ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
     "with require_closed=True (U1125); the live write opens through peak_cli.apply_plan",
     (
+        "cratekit.intake.playlist_add_cli:_rehearsed_write.write",
+        "cratekit.write.playlist_add:apply",
+    ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
+    "with require_closed=True (U1142); the live write opens through playlist_add_cli.written",
+    (
+        "cratekit.intake.playlist_add_cli:playlist_add_verb.written",
+        "cratekit.write.playlist_add:apply",
+    ): "opens through favorites.spine's handle(write=True), read at call time through "
+    "playlist_add_cli._spine, which the trace cannot follow (U1142)",
+    (
         "cratekit.favorites.add_cli:_rehearsed_write.write",
         "cratekit.favorites.backfill:apply",
     ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "

@@ -185,6 +185,11 @@ KEBAB_LITERALS = {
         'path-locked',
         'path-permission-denied',
         'path-read-only',
+        'playlist-add-ambiguous',  # 2026-12-17, U1142
+        'playlist-add-invalid',  # 2026-12-17, U1142
+        'playlist-add-refused',  # 2026-12-17, U1142
+        'playlist-add-row-unknown',  # 2026-12-17, U1142
+        'playlist-add-unknown',  # 2026-12-17, U1142
         'provider-account-mismatch',
         'provider-account-rebind-held',
         'provider-account-rebind-no-terminal',
