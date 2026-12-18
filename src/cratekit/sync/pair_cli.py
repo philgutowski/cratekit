@@ -578,7 +578,8 @@ UNWRITTEN_FACT = "rekordbox half"
 UNWRITTEN_LINE = (
     "approved and not written yet: sync pair writes neither side until this gate is "
     "answered; skip writes the rekordbox half alone and leaves the account as it is, "
-    "and apply writes both"
+    "and apply writes both, either refused stale with nothing written if a list moved "
+    "since the plan"
 )
 
 
@@ -590,7 +591,8 @@ def _unwritten(run_id: str) -> dict[str, str]:
             f"nothing has been written: run {run_id} has its rekordbox half approved and "
             f"waits at {ACCOUNT_GATE}, and sync pair writes neither side until that gate "
             f"is answered; answer it skip to write the rekordbox half alone and leave the "
-            f"account as it is, or apply to write both"
+            f"account as it is, or apply to write both, either refused stale with nothing "
+            f"written if a list moved since the plan"
         ),
     }
 

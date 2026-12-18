@@ -15,7 +15,7 @@ from cratekit.modules.outbound import pairs
 from cratekit.sync import pair_cli, pair_model
 from tests._sync_builders import exited, pair_decide
 from tests.cli_drive import drive
-from tests.test_sync_pair import ACCOUNT, _codes, sync
+from tests.test_sync_pair import ACCOUNT, VERB, _codes, paired, sync
 from tests.test_sync_pair import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_sync_pair import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_sync_pair import cfg as cfg  # noqa: PLC0414
@@ -27,13 +27,13 @@ from tests.test_sync_pair import world as world  # noqa: PLC0414
 PERSON = ("--actor", "a-person")
 
 
-def _at_account(w, rekordbox: str = "apply") -> tuple[str, dict]:
-    """A run of ``w`` stopped at the account gate, its rekordbox gate answered ``rekordbox``.
+def _at_account(w, rekordbox: str = "apply", argv=None) -> tuple[str, dict]:
+    """A run of ``w`` (or of ``argv``) stopped at the account gate, its rekordbox gate answered ``rekordbox``.
 
     Answered as a sitting answers it, by ``run decide --continue``, so the
     envelope is the one that answer prints.
     """
-    first = exited(drive(w.args()), ExitCode.DECISION_REQUIRED)
+    first = exited(drive(argv or w.args()), ExitCode.DECISION_REQUIRED)
     run_id = first["run_id"]
     stopped = exited(
         pair_decide([run_id, pair_cli.REKORDBOX_GATE, rekordbox, *PERSON, "--continue"]),
@@ -160,3 +160,35 @@ def test_status_spells_the_pair_names_as_the_pair_verb_does():
     assert status.PAIR_REKORDBOX_GATE == pair_model.REKORDBOX_GATE
     assert status.PAIR_ACCOUNT_GATE == pair_model.ACCOUNT_GATE
     assert status.PAIR_APPLY == pair_model.APPLY
+
+
+def test_an_inline_answer_at_the_open_account_gate_still_says_nothing_is_written(world):
+    """R34 refuses the inline flag at an explicit gate; the stop is the same stop, unwritten."""
+    w = world(account=("1",), rekordbox=("2",))
+    run_id, _ = _at_account(w)
+    refused = exited(
+        drive(["--run", run_id, "-d", f"{pair_cli.ACCOUNT_GATE}=skip", *w.args()]),
+        ExitCode.DECISION_REQUIRED,
+    )
+    assert len(_said(refused, pair_model.UNWRITTEN)) == 1
+    assert w.held() == ["2"] and w.on_account() == ["t1"]
+
+
+def test_status_says_nothing_of_an_approval_a_replanned_run_has_made_stale(world):
+    """Round one's producer: the rekordbox answer binds a plan since replaced, so it approves nothing."""
+    w = paired(world)
+    w.rekordbox_add("3")
+    run_id, stopped = _at_account(w, argv=VERB)
+    assert len(_said(stopped, pair_model.UNWRITTEN)) == 1
+    assert "rekordbox half is approved" in _status_line(run_id)
+    w.rekordbox_add("4")
+    # The same run asked for one pair by name: its held plan was for every
+    # pair, so it is planned again and the rekordbox answer refused stale.
+    again = exited(drive(["--run", run_id, *VERB, ACCOUNT]), ExitCode.DECISION_STALE)
+    assert again["cause"]["detail"]["gate"] == pair_cli.REKORDBOX_GATE
+    state = gates.load(run_id)
+    assert state.open_gate == pair_cli.ACCOUNT_GATE
+    assert gates.answer_moved(state, pair_cli.REKORDBOX_GATE)
+    line = _status_line(run_id)
+    assert line.startswith(f"open gate {pair_cli.ACCOUNT_GATE}, started ")
+    assert "rekordbox half" not in line

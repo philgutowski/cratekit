@@ -51,17 +51,23 @@ def _pair_unwritten(state: gates.RunState) -> str:
 
     Nothing: ``sync pair`` writes neither side until both gates are
     answered, and an open account gate holds no answer. Said on its run
-    line, so a run left open never reads as a rekordbox half written.
+    line, so a run left open never reads as a rekordbox half written, and
+    only while the approval binds the run's current offer.
     """
     if state.verb != PAIR_VERB or state.open_gate != PAIR_ACCOUNT_GATE:
         return ""
     approved = state.decisions.get(PAIR_REKORDBOX_GATE)
     if approved is None or approved.option != PAIR_APPLY:
         return ""
+    if gates.answer_moved(state, PAIR_REKORDBOX_GATE):
+        # The approval binds a plan since replaced, so the next resume refuses
+        # it stale: it approves nothing, and skip on the account writes nothing.
+        return ""
     return (
         f"; its rekordbox half is approved and not written yet, since sync pair writes "
         f"neither side until both gates are answered: answer skip on {PAIR_ACCOUNT_GATE} "
-        f"to write the rekordbox half alone and leave the account as it is"
+        f"to write the rekordbox half alone and leave the account as it is, refused "
+        f"stale with nothing written if a list moved since the plan"
     )
 
 
