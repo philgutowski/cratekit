@@ -1714,8 +1714,17 @@ The batch name, unless `--name` gives one:
 | a Bandcamp batch | `2026-10-03 Bandcamp Some Label`, or `2026-10-03 Bandcamp` |
 | none | `2026-10-03 Downloads` |
 
-A second batch of the same name the same day gets ` 2`, then ` 3`. A pass
-that swept your own account playlists also gives each its own INBOX
+A second batch of the same name the same day gets ` 2`, then ` 3`. **A sync
+pass's landing is dated by the day the pass began**, not the day it is
+answered: a pass that stops at its landing gate in the evening and is
+approved the next morning, by `crate run decide --continue` on the landing's
+run or by `crate sync land --pass-run`, lands as `2026-10-03 Tidal playlists`
+in `10_03_26 Tidal playlists` on the 4th too, so the morning's plan equals the
+evening's rehearsal and applies on it. Whether the name is still free is
+asked again at the write. The gate screen's `names dated` line says so when
+that day is not today, and `crate sync land` keeps it as `land_day` beside
+`land_name`. A landing of no pass, a label run's included, is dated today. A
+pass that swept your own account playlists also gives each its own INBOX
 playlist, named as on the account with the landing's month and year at the
 end, lower case: `Melodic and Deep dec 26`. A second landing of it in the same
 month gets `Melodic and Deep dec 26 2`. A playlist named before this form came

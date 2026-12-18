@@ -33,6 +33,12 @@ reused name would merge two batches silently. A Bandcamp batch is named by
 :func:`bandcamp` (U179). An account playlist keeps its own name, dated at the
 end (U113, U175), :func:`inbox_names`.
 
+A PASS'S LANDING IS NAMED BY THE DAY THE PASS BEGAN (U1146), read off the
+pass's name by :func:`pass_day` and held by :func:`named_on` for the whole
+landing, so a landing left at its gate overnight plans the next morning to the
+names, and the digest, it was rehearsed and asked by. A landing of no pass
+names by the calendar's day.
+
 Layer: modules.
 """
 
@@ -40,9 +46,11 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 
 from cratekit.acquire import listdoc
 from cratekit.core import config, jobs
@@ -80,9 +88,102 @@ def is_default_shape(name: str) -> bool:
     return bool(_DEFAULT_SHAPE.match(name))
 
 
-def today() -> date:
-    """The landing's date, the local calendar's. A seam for the suite."""
+def calendar_today() -> date:
+    """The local calendar's day now. A seam for the suite."""
     return date.today()
+
+
+def today() -> date:
+    """The landing's date: its pass's day while :func:`named_on` holds one (U1146), else the
+    local calendar's. A seam for the suite."""
+    held = _NAMED_ON.get()
+    return held.day if held is not None else calendar_today()
+
+
+@dataclass(frozen=True, slots=True)
+class PassDay:
+    """The day a landing of the pass ``pass_name`` names by, the day the pass began (U1146)."""
+
+    day: date
+    pass_name: str
+
+
+#: The pass's day while one landing of it plans and writes (U1146), else unset.
+_NAMED_ON: ContextVar[PassDay | None] = ContextVar("cratekit_batch_named_on", default=None)
+
+#: The gate screen's line saying the names carry a day that is not today (U1146).
+NAMES_DATED = "names dated"
+
+#: A pass's run as its name spells it, colons removed (:func:`pass_started`).
+_PASS_RUN = re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2})(\d{2})(\d{2})Z-([0-9a-f]+)")
+
+
+def pass_started(pass_name: str | None) -> datetime | None:
+    """The instant the pass ``pass_name`` began, read off its name, or None for no pass's name.
+
+    A pass is named for its run, ``<run without colons>_synced``, and a run
+    begins with the instant it was minted (``output.new_run_id``), so the name
+    carries the pass's start on every record of it. ONLY THAT EXACT FORM READS:
+    the run is rebuilt with its colons and named again, and a name that does
+    not come back equal is no pass's, so a typed name keeps today.
+    """
+    from cratekit.intake import missing_cli
+
+    head = (pass_name or "").removesuffix(missing_cli.SYNCED_SUFFIX)
+    found = _PASS_RUN.fullmatch(head)
+    if found is None or head == pass_name:
+        return None
+    year, month, day, hour, minute, second, tail = found.groups()
+    run_id = f"{year}-{month}-{day}T{hour}:{minute}:{second}Z-{tail}"
+    if missing_cli.synced_name(run_id) != pass_name:
+        return None
+    try:
+        return datetime(
+            int(year), int(month), int(day), int(hour), int(minute), int(second),
+            tzinfo=timezone.utc,
+        )
+    except ValueError:
+        return None
+
+
+def pass_day(pass_name: str | None) -> date | None:
+    """The day the pass ``pass_name`` began on the local calendar, or None for no pass's name (U1146).
+
+    FIXED WHEN THE PASS BEGAN, so a landing planned on the evening and one
+    planned or answered the next morning name the same batch, the same filed
+    folder and the same INBOX playlists, and digest alike.
+    """
+    began = pass_started(pass_name)
+    return began.astimezone().date() if began is not None else None
+
+
+@contextmanager
+def named_on(day: date | None, pass_name: str | None) -> Iterator[None]:
+    """Hold ``day`` as :func:`today` while one landing of ``pass_name`` runs (U1146).
+
+    ``None`` holds nothing, so today is the calendar's. Every name the landing
+    takes from today reads it: the batch and its name without the hearts, the
+    filed folder, the account playlists' month word and the twins' year. Whether
+    a name is free is still asked, of that day's name, before the gate and at
+    the write.
+    """
+    token = _NAMED_ON.set(PassDay(day, pass_name or "") if day is not None else None)
+    try:
+        yield
+    finally:
+        _NAMED_ON.reset(token)
+
+
+def named_on_facts() -> dict[str, str]:
+    """The gate screen's line when the names carry a day that is not today, else nothing (U1146)."""
+    held = _NAMED_ON.get()
+    now = calendar_today()
+    if held is None or held.day == now:
+        return {}
+    return {
+        NAMES_DATED: f"{held.day.isoformat()}, the day pass {held.pass_name} began; "
+        f"today is {now.isoformat()}"
+    }
 
 
 def _folder_safe(text: str) -> str:
