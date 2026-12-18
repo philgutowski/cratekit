@@ -1020,6 +1020,13 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "setbuild-sources-unread": ExitCode.UPSTREAM_UNAVAILABLE,
         "setbuild-pairings-unusable": ExitCode.PRECONDITION,
         "setbuild-pairings-folder-ambiguous": ExitCode.PRECONDITION,
+        # U1143, ``--from-playlist``. A flag of another form beside it, or one of its
+        # own without it; no minutes asked; a folder, smart or removed playlist named;
+        # a row id file that is there already, or in no folder.
+        "setbuild-playlists-flag-unused": ExitCode.PRECONDITION,
+        "setbuild-playlists-minutes-missing": ExitCode.PRECONDITION,
+        "setbuild-playlist-refused": ExitCode.PRECONDITION,
+        "setbuild-rows-file-exists": ExitCode.PRECONDITION,
         # ── U44's refusals ──
         # The mastering refusals ``cli/exit_codes.py`` has reserved since U35.
         # ``restore-transfer-failed`` sits among them there and is declared

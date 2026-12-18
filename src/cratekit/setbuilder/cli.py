@@ -11,6 +11,9 @@ index so it cannot fuzzily become an owned title, and the envelope says
 ``owned`` false and ``key_needs_confirming`` true. ``--key`` and ``--bpm`` beside
 a path or a name are refused rather than silently ignored.
 
+``--from-playlist`` orders a set from named playlists to a length, continuing
+one already begun (U1143), in :mod:`cratekit.setbuilder.playlists`.
+
 The verb writes nothing of the library's own. Its index cache is the declared
 state file ``setbuilder_index_cache``, not a ``writes`` surface, which would make
 a read-only recommender destructive (R-188).
@@ -141,7 +144,45 @@ def build(parser, entry) -> None:
         "related playlists in the account's Pairings folder for the next sync; "
         "--unowned then needs no --key",
     )
+    _playlist_flags(parser)
     parser.set_defaults(_handler=set_build)
+
+
+def _playlist_flags(parser) -> None:
+    """``--from-playlist`` and the flags only it reads (U1143)."""
+    from cratekit.setbuilder import order, playlists
+
+    parser.add_argument(
+        "--from-playlist", action="append", default=None, metavar="PLAYLIST",
+        help="order a set from the tracks of this playlist, by its path (each folder's "
+        "name joined by ' / ') or its row id; repeat it to draw from several, and "
+        "nothing outside them is placed",
+    )
+    parser.add_argument(
+        "--continue", dest="continue_from", default=None, metavar="PLAYLIST",
+        help="continue this playlist from its last track, leaving out every track "
+        "already on it",
+    )
+    parser.add_argument(
+        "--minutes", type=playlists.positive_minutes, default=None, metavar="N",
+        help="the minutes of music the set runs to; music runs longer than the mix it makes",
+    )
+    parser.add_argument(
+        "--margin", type=playlists.margin_minutes, default=None, metavar="N",
+        help=f"the minutes either side of --minutes the music may land in "
+        f"({playlists.DEFAULT_MARGIN} by default)",
+    )
+    parser.add_argument(
+        "--shape", choices=order.SHAPES, default=None,
+        help=f"the tempo across the set: climb to the pool's fastest, level at the "
+        f"opening tempo, or dip to the slowest over the first third then climb "
+        f"({playlists.DEFAULT_SHAPE} by default)",
+    )
+    parser.add_argument(
+        "--rows-out", default=None, metavar="FILE",
+        help="write the order's row ids, one per line, for crate playlist add --rows; "
+        "a file already there is refused, never replaced",
+    )
 
 
 def anchor_path(anchor: str, root: Path) -> Path:
@@ -381,6 +422,11 @@ def set_build(ctx) -> Envelope:
             origin=_ORIGIN,
             detail={"root": str(root)},
         )
+    from cratekit.setbuilder import playlists
+
+    playlists.refuse_flags(ctx.args)
+    if playlists.asked(ctx.args):
+        return _from_playlists(ctx, cfg)
     if getattr(ctx.args, "from_sets", False):
         return _from_sets(ctx, cfg, root)
     # The declaration before the walk, so an unreadable copy refuses first (R-685).
@@ -466,6 +512,16 @@ def _from_sets(ctx, cfg: config.Config, root: Path) -> Envelope:
             "name the track with --unowned 'Artist - Title'",
         )
     return from_sets.from_sets(ctx, cfg, anchor)
+
+
+def _from_playlists(ctx, cfg: config.Config) -> Envelope:
+    """``--from-playlist``: the pool ordered, the vocal cut the one tagging uses (U1143)."""
+    from cratekit.setbuilder import playlists
+    from cratekit.write import metadata_cli
+
+    given = ctx.args.vox_threshold
+    cut = metadata_cli.vocal_cut(cfg) if given is None else metadata_cli.with_rekordbox(cfg, given)
+    return playlists.from_playlists(ctx, cfg, cut=cut, reader=metadata_cli.read_vocal_level)
 
 
 def excluded_folders(cfg: config.Config) -> tuple[Path, Path]:
