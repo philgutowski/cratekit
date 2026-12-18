@@ -1,0 +1,198 @@
+name = "u1136"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_held_not_deduped"
+description = "held: answer every member, so a repeat counts twice at the gate"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''        return held_members(self.members)'''
+new = '''        return self.members'''
+
+[[rows]]
+id = "M2_key_ignores_content_id"
+description = "_row_key: key every member by its target, so every owned member is one row"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    return ("row", member.content_id) if member.content_id else ("target", member.target)'''
+new = '''    return ("target", member.target)'''
+
+[[rows]]
+id = "M3_key_untagged"
+description = "_row_key: drop the row and target tags, so a content id equal to a target merges them"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    return ("row", member.content_id) if member.content_id else ("target", member.target)'''
+new = '''    return ("", member.content_id or member.target)'''
+
+[[rows]]
+id = "M4_landed_key_by_position"
+description = "_row_key: key a landed member by target and position, so two on one staged file count twice"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    return ("row", member.content_id) if member.content_id else ("target", member.target)'''
+new = '''    return ("row", member.content_id) if member.content_id else ("target", f"{member.target}#{member.position}")'''
+
+[[rows]]
+id = "M5_last_position_wins"
+description = "held_members: keep the last position of a repeat, not the first"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''        first.setdefault(_row_key(one), one)'''
+new = '''        first[_row_key(one)] = one'''
+
+[[rows]]
+id = "M6_gate_counts_members"
+description = "facts: set tracks counts every member, the old rule"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''        "set tracks": len(plan.held),'''
+new = '''        "set tracks": len(plan.members),'''
+
+[[rows]]
+id = "M7_merge_line_off_by_one"
+description = "facts: show the merge line only for more than one merge"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    if merged := len(plan.members) - len(plan.held):'''
+new = '''    if (merged := len(plan.members) - len(plan.held)) > 1:'''
+
+[[rows]]
+id = "M8_merge_line_count"
+description = "facts: the merge line names one more than were merged"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''            f"{merged} heard twice, held once: a second version of a track resolves "'''
+new = '''            f"{merged + 1} heard twice, held once: a second version of a track resolves "'''
+
+[[rows]]
+id = "M9_merge_line_reworded"
+description = "facts: reword the merge line so it no longer says heard twice, held once"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''            f"{merged} heard twice, held once: a second version of a track resolves "'''
+new = '''            f"{merged} merged: a second version of a track resolves "'''
+
+[[rows]]
+id = "M10_left_out_counts_merges"
+description = "facts: count the merged positions as left out"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    shown["set left out"] = len(plan.left)'''
+new = '''    shown["set left out"] = len(plan.left) + len(plan.members) - len(plan.held)'''
+
+[[rows]]
+id = "M11_left_from_held"
+description = "write_members: build the left rows from held, so a repeat whose file did not land is named once"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''        for one in plan.members
+        if not row_of(one)'''
+new = '''        for one in plan.held
+        if not row_of(one)'''
+
+[[rows]]
+id = "M12_row_of_ignores_target"
+description = "write_members: resolve only a content id, so every landed member is left"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''        return one.content_id or rows.get(one.target, "")'''
+new = '''        return one.content_id'''
+
+[[rows]]
+id = "M13_no_second_dedupe"
+description = "write_members: drop the dedupe over resolved rows, so two keys one row are asked twice"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    distinct = tuple(dict.fromkeys(held for one in plan.held if (held := row_of(one))))'''
+new = '''    distinct = tuple(held for one in plan.held if (held := row_of(one)))'''
+
+[[rows]]
+id = "M14_empty_check_on_held"
+description = "write_members: test held rather than the rows made, so a set whose files all failed makes an empty playlist"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    if not distinct:
+        return Written('''
+new = '''    if not plan.held:
+        return Written('''
+
+[[rows]]
+id = "M15_written_counts_members"
+description = "write_members: report every member as held, so the note's count is not the gate's"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''        members=len(distinct),
+        added=len(added),'''
+new = '''        members=len(plan.members),
+        added=len(added),'''
+
+[[rows]]
+id = "S1_read_back_order"
+description = "assert_read_back (sample): drop the order check on a playlist this commit filled"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    if missing or (filled and not in_order):'''
+new = '''    if missing:'''
+
+[[rows]]
+id = "S2_read_back_missing"
+description = "assert_read_back (sample): find nothing missing"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    missing = [one for one in wanted if one not in live]'''
+new = '''    missing = []'''
+
+[[rows]]
+id = "S3_recorded_playlist_removed"
+description = "_playlist_row (sample): write into a recorded playlist a person removed"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''        if row is None or rb_writer.is_folder(row) or rb_writer.node_removed(row):
+            raise refuse('''
+new = '''        if row is None or rb_writer.is_folder(row):
+            raise refuse('''
+
+[[rows]]
+id = "S4_folder_removed"
+description = "_folder_row (sample): write under a folder a person removed"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''        if row is None or rb_writer.node_removed(row):
+            raise refuse(
+                "decision-stale",
+                f"the {folder_display!r} folder'''
+new = '''        if row is None:
+            raise refuse(
+                "decision-stale",
+                f"the {folder_display!r} folder'''
+
+[[rows]]
+id = "S5_named_find_removed"
+description = "named_playlist_found (sample): find a removed namesake under the folder"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''        if rb_writer.is_folder(row) or rb_writer.node_removed(row):
+            continue'''
+new = '''        if rb_writer.is_folder(row):
+            continue'''
