@@ -66,6 +66,7 @@ def counts(monkeypatch):
     )
     monkeypatch.setattr(isrc_cache, "_PROCESS_HITS", isrc_cache._PROCESS_HITS)
     monkeypatch.setattr(isrc_cache, "_PROCESS_ASKED", isrc_cache._PROCESS_ASKED)
+    monkeypatch.setattr(isrc_cache, "_PROCESS_SKIPPED", [])
     monkeypatch.setattr(provider_session, "_UNSTORED", [])
     monkeypatch.setattr(secrets, "_ACCESS_NOT_KEPT", [])
     monkeypatch.setattr(account_binding, "_BOUND", [])
@@ -185,10 +186,11 @@ def test_a_held_save_on_each_side_is_named_once_by_each(unattended, counts, monk
     ("code", "act"),
     [
         (cli.ISRC_LOOKUPS, lambda: setattr(isrc_cache, "_PROCESS_ASKED", isrc_cache._PROCESS_ASKED + 2)),
+        (cli.ISRC_LOOKUPS, lambda: isrc_cache.skipped("not-a-code")),
         (secrets.ACCESS_NOT_KEPT, lambda: secrets._ACCESS_NOT_KEPT.append("crate-test-item")),
         (account_binding.BOUND, lambda: account_binding._BOUND.append("a library bound for the test")),
     ],
-    ids=["isrc-lookups", "access-not-kept", "bound"],
+    ids=["isrc-lookups", "isrc-skipped", "access-not-kept", "bound"],
 )
 def test_every_other_boundary_line_of_the_continued_verb_is_said_once(
     unattended, counts, monkeypatch, code, act

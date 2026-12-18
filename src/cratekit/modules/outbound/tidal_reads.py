@@ -271,8 +271,14 @@ class Reads:
         answer is kept only when it is one: a track list, or a not found the
         client said in so many words on the attempt that settled it
         (``isrc_cache.said_not_found``); never an ``InvalidISRC`` or anything
-        the ladder raised.
+        the ladder raised. A code that cannot be an ISRC is ``_ABSENT`` with no
+        call and nothing kept, and a valid one is asked in its folded form (U1130).
         """
+        code = isrc_cache.shaped(wanted)
+        if not code:
+            isrc_cache.skipped(wanted)
+            return _ABSENT
+        wanted = code
         country = isrc_cache.country_of(self._lookups)
         held = self._cache.recall(wanted, country)
         if held is not None:
