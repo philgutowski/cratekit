@@ -6,13 +6,15 @@ this module orders them and says how the order holds together.
 
 Each step keeps the key or moves one place on the Camelot wheel, the engine's
 ``perfect`` tier (:func:`~cratekit.modules.tools.setbuilder.compatible_keys`),
-and a step that cannot is named with the tier it took. The tempo follows a
+and a step that cannot is named with the tier it took and why: no track
+left that fits kept the key, or one did and the vocal rule set it aside. The tempo follows a
 shape across the set, each place scored toward the shape's tempo by the
 engine's :func:`~cratekit.modules.tools.setbuilder.bpm_score`, and the largest
 step between neighbours is shown. A strong vocal follows a strong vocal only
 when no track left that fits the length is free of one, and that step is
-named. The music runs to the target within the margin, or the answer says the
-pool could not fill it and by how much.
+named. The music runs to the target within the margin, or the answer says
+how short it is, and whether the whole pool holds too little music or this
+order stopped where no track left fit.
 
 The ordering is greedy, one place at a time, never a search over every order.
 
@@ -39,6 +41,11 @@ DIP_LOW_AT = 1 / 3
 
 #: The tier a step must take to keep the key or move one place on the wheel.
 KEPT_TIER = "perfect"
+
+#: A broken step taken because the vocal rule set aside every track that kept the key.
+BROKEN_BY_VOCALS = "vocals"
+#: A broken step taken because no track left that fits keeps the key.
+BROKEN_NO_PATH = "no_path"
 
 #: What a track's vocal reading is. ``proven``: a level and the detector that
 #: scored it. ``unproven``: a level with no detector recorded, which older files
@@ -97,6 +104,10 @@ class Step:
     vocal_clash: bool
     #: Minutes of music before this track starts.
     starts_at: float
+    #: Why a broken step was taken: :data:`BROKEN_BY_VOCALS` when a track that
+    #: fits kept the key and the vocal rule set it aside, :data:`BROKEN_NO_PATH`
+    #: when no track that fits kept the key; "" for a step that is not broken.
+    broken_by: str = ""
 
     @property
     def broken(self) -> bool:
@@ -113,6 +124,14 @@ class Ordered:
     margin: int
     #: Seconds the order falls short of the target less the margin, 0 when it lands.
     short: int
+    #: Seconds of music in the whole pool, placed or not: under the target less
+    #: the margin, no order could fill the set; at or over it, this one stopped short.
+    pool_seconds: int = 0
+
+    @property
+    def pool_short(self) -> bool:
+        """Whether the whole pool holds less music than the target less the margin."""
+        return self.pool_seconds < self.target - self.margin
 
     @property
     def lands(self) -> bool:
@@ -174,6 +193,13 @@ def opening_tempo(pool: Sequence[Candidate], opening: Opening | None, shape: str
     return min(tempos) if shape == "climb" else float(statistics.median(tempos))
 
 
+def _broken_by(key: str, placed: str, could_keep: bool) -> str:
+    """Why a step from ``key`` to ``placed`` is broken, "" when it is not."""
+    if not key or step_tier(key, placed) == KEPT_TIER:
+        return ""
+    return BROKEN_BY_VOCALS if could_keep else BROKEN_NO_PATH
+
+
 def _tight(left: Sequence[Candidate]) -> bool:
     """Whether more strong vocals are left than clean tracks to part them."""
     strong = sum(1 for track in left if track.strong)
@@ -193,13 +219,14 @@ def order(
     vocal, to the strong ones when more strong vocals are left than clean
     tracks to part them, then to those that keep the key or move one place; each narrowing
     is skipped when it would leave none, and the step it lets through is
-    named. The best of what is left by the engine's harmonic and tempo scores,
+    named, with whether the vocal rule or the pool broke it. The best of what is left by the engine's harmonic and tempo scores,
     toward the shape's tempo at that place, is placed; ties break on the row
     id, so the order is the same on every run. It stops once the music
     reaches the target less the margin, or when nothing left fits.
     """
     if not pool:
-        return Ordered(steps=(), seconds=0, target=target, margin=margin, short=max(target - margin, 0))
+        return Ordered(steps=(), seconds=0, target=target, margin=margin,
+                       short=max(target - margin, 0))
     tempos = [track.tempo for track in pool]
     curve = Shape(shape, opening_tempo(pool, opening, shape), min(tempos), max(tempos))
     left = sorted(pool, key=lambda track: track.row)
@@ -221,6 +248,8 @@ def order(
             clean = [track for track in clean if track.strong] or clean
         kept = [track for track in clean if key and step_tier(key, track.key) == KEPT_TIER]
         choices = kept or clean
+        # Whether any track that fits kept the key before the vocal rule narrowed them.
+        could_keep = any(key and step_tier(key, track.key) == KEPT_TIER for track in fits)
 
         def rank(track: Candidate, key: str = key, wanted: float = wanted) -> tuple[float, str]:
             harmonic = setbuilder.harmonic_score(step_tier(key, track.key)) if key else 1.0
@@ -235,6 +264,7 @@ def order(
                 track=pick,
                 position=len(steps) + 1,
                 tier=step_tier(key, pick.key) if key else "",
+                broken_by=_broken_by(key, pick.key, could_keep),
                 tempo_step=None if tempo is None else round(pick.tempo - tempo, 2),
                 wanted=round(wanted, 2),
                 vocal_clash=strong and pick.strong,
@@ -246,11 +276,11 @@ def order(
         key, tempo, strong = pick.key, pick.tempo, pick.strong
     return Ordered(
         steps=tuple(steps), seconds=total, target=target, margin=margin,
-        short=max(floor - total, 0),
+        short=max(floor - total, 0), pool_seconds=sum(track.seconds for track in pool),
     )
 
 
 __all__ = [
-    "DIP_LOW_AT", "KEPT_TIER", "SHAPES", "VOCAL_STATES", "Candidate", "Opening", "Ordered",
+    "BROKEN_BY_VOCALS", "BROKEN_NO_PATH", "DIP_LOW_AT", "KEPT_TIER", "SHAPES", "VOCAL_STATES", "Candidate", "Opening", "Ordered",
     "Shape", "Step", "opening_tempo", "order", "step_tier",
 ]

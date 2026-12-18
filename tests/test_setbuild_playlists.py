@@ -95,9 +95,30 @@ def test_a_pool_with_no_key_path_names_the_broken_step():
     made = order.order(pool, target=600, margin=0, shape="level", opening=opening)
     assert made.rows == ("1", "2")
     assert [(step.position, step.tier) for step in made.broken] == [(2, "none")]
+    assert made.broken[0].broken_by == order.BROKEN_NO_PATH
     # The engine's own tiers: 10A is the boost from 8A, a step still named broken.
     boost = order.order([_track("1", "10A")], target=300, margin=0, shape="level", opening=opening)
     assert boost.broken[0].tier == "boost"
+
+
+def test_a_step_broken_by_the_vocal_rule_says_so_and_not_that_no_path_was_left():
+    opening = order.Opening(key="8A", tempo=124.0, strong=True, display="Opener")
+    pool = [_track("1", "8A", strong=True), _track("2", "3B")]
+    made = order.order(pool, target=300, margin=0, shape="level", opening=opening)
+    assert made.rows == ("2",)
+    assert made.broken[0].broken_by == order.BROKEN_BY_VOCALS
+    assert made.clashes == ()
+
+
+def test_a_short_order_tells_a_pool_too_small_from_an_order_that_stopped():
+    # 6 then 5 and 5 minutes: the greedy order takes the 6 and nothing else fits 10 exactly.
+    pool = [_track("1", seconds=360), _track("2", seconds=300), _track("3", seconds=300)]
+    stopped = order.order(pool, target=600, margin=0, shape="level")
+    assert stopped.rows == ("1",)
+    assert not stopped.lands and not stopped.pool_short
+    assert stopped.pool_seconds == 960
+    small = order.order(pool, target=1200, margin=0, shape="level")
+    assert small.pool_short and small.short == 240
 
 
 def test_two_strong_vocals_are_never_neighbours_while_another_order_exists():
@@ -355,3 +376,47 @@ def test_an_existing_rows_file_is_refused_and_left_as_it_was(sets, cfg, tmp_path
     _refused(["--from-playlist", DEEP, "--minutes", "12", "--rows-out", str(kept)],
              "setbuild-rows-file-exists", cfg)
     assert kept.read_text() == "held\n"
+
+
+def test_an_order_that_stopped_short_does_not_say_the_pool_cannot_fill_it(sets, cfg):
+    # Begun's 1 and 2 make 10 minutes exactly; the order takes 3's six and stops.
+    envelope = _ordered(
+        ["--from-playlist", DEEP, "--from-playlist", BEGUN, "--minutes", "10", "--margin", "0"],
+        cfg)
+    codes = _codes(envelope)
+    assert "setbuild-order-short" in codes and "setbuild-pool-short" not in codes
+    assert envelope["data"]["totals"]["lands"] is False
+
+
+def test_a_removed_track_is_left_out_and_the_opening_is_the_last_live_one(sets, cfg):
+    _run(cfg, "UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID IN ('2', '4')")
+    envelope = _ordered(
+        ["--from-playlist", DEEP, "--continue", BEGUN, "--minutes", "12"], cfg)
+    totals = envelope["data"]["totals"]
+    assert totals["left_out"]["removed"] == 1
+    assert "4" not in totals["rows"]
+    ((title,),) = _query(cfg, "SELECT Title FROM djmdContent WHERE ID = '1'")
+    assert totals["opening"] == title
+    assert "setbuild-opening-unread" not in _codes(envelope)
+
+
+def test_a_continued_playlist_with_no_live_track_says_the_set_starts_fresh(sets, cfg):
+    _run(cfg, "UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID IN ('1', '2')")
+    envelope = _ordered(["--from-playlist", DEEP, "--continue", BEGUN, "--minutes", "12"], cfg)
+    assert envelope["data"]["totals"]["opening"] is None
+    assert "setbuild-opening-unread" in _codes(envelope)
+
+
+def test_a_rows_file_in_no_folder_is_refused(sets, cfg, tmp_path):
+    _refused(["--from-playlist", DEEP, "--minutes", "12", "--rows-out",
+              str(tmp_path / "nowhere" / "set.txt")], "setbuild-rows-file-exists", cfg)
+    assert not (tmp_path / "nowhere").exists()
+
+
+def test_an_order_placing_nothing_says_the_rows_file_was_not_written(sets, cfg, tmp_path):
+    rows_out = tmp_path / "set.txt"
+    envelope = _ordered(["--from-playlist", DEEP, "--minutes", "5", "--rows-out", str(rows_out)],
+                        cfg)
+    assert envelope["data"]["items"] == []
+    assert "setbuild-rows-not-written" in _codes(envelope)
+    assert not rows_out.exists()

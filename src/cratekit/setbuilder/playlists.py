@@ -12,7 +12,10 @@ written, nor anything on the account or in a tag. Key, tempo and length come
 from the collection, READ ONLY; NOTHING HERE WRITES A TEMPO, A BPM OR A GRID.
 The vocal level comes from each file's own tags, its recorded path mapped
 through the configured prefix map, and a level with no detector recorded is
-said to be unproven, never read as no vocal. The one file written is the row
+said to be unproven, never read as no vocal. An order that falls short says
+whether the whole pool holds too little music or the order stopped where no
+track left fit, and a broken key step says whether the pool or the vocal rule
+broke it. The one file written is the row
 id file ``--rows-out`` names, one id per line for ``crate playlist add
 --rows``, and an existing file is refused rather than replaced.
 
@@ -251,8 +254,8 @@ def read(db: Any, named: Sequence[str], continued: str | None) -> Read:
         found.continued = (nodes.path(node), tuple(content for _id, content, _at in held))
     keys = _scale_names(db)
     wanted = {content for _path, held in found.pools for content in held}
-    if found.continued is not None and found.continued[1]:
-        wanted.add(found.continued[1][-1])
+    if found.continued is not None:
+        wanted.update(found.continued[1])
     for content in sorted(wanted):
         row = db.get_content(ID=content)
         if row is None:
@@ -348,8 +351,10 @@ def pool(found: Read, judge: Callable[[Row], tuple[str, bool]]) -> Pool:
                     vocal=state, strong=strong,
                 )
             )
-    if found.continued and found.continued[1]:
-        last = found.rows.get(found.continued[1][-1])
+    if found.continued:
+        # The last LIVE track: a row the collection holds as removed is not where the set stands.
+        live = [found.rows[one] for one in found.continued[1] if one in found.rows]
+        last = live[-1] if live else None
         if last is not None:
             _state, strong = judge(last)
             display = f"{last.artist} - {last.title}" if last.artist else last.title
@@ -407,7 +412,7 @@ def answer(made: Pool, ordered: order.Ordered, *, found: Read, shape: str) -> tu
     ]
     broken = [
         {"position": step.position, "from": keys_before[step.position - 1],
-         "to": step.track.key, "tier": step.tier}
+         "to": step.track.key, "tier": step.tier, "by": step.broken_by}
         for step in ordered.broken
     ]
     largest = ordered.largest_tempo_step
@@ -421,6 +426,7 @@ def answer(made: Pool, ordered: order.Ordered, *, found: Read, shape: str) -> tu
         "margin_minutes": ordered.margin // 60,
         "lands": ordered.lands,
         "short_minutes": round(ordered.short / 60, 2),
+        "pool_minutes": round(ordered.pool_seconds / 60, 2),
         "shape": shape,
         "pool": len(made.candidates),
         "playlists": [path for path, _held in found.pools],
@@ -442,29 +448,48 @@ def answer(made: Pool, ordered: order.Ordered, *, found: Read, shape: str) -> tu
         "totals": totals,
         "chunk": None,
     }
-    return plan, _warnings(made, ordered, broken, vocals)
+    return plan, _warnings(made, ordered, broken, vocals, found=found)
 
 
-def _warnings(made: Pool, ordered: order.Ordered, broken: list, vocals: dict) -> list:
+def _warnings(
+    made: Pool, ordered: order.Ordered, broken: list, vocals: dict, *, found: Read
+) -> list:
     said: list[dict[str, str]] = []
 
     def note(code: str, message: str) -> None:
         said.append({"code": code, "message": message})
 
-    if not ordered.lands:
+    placed, short = round(ordered.seconds / 60, 1), round(ordered.short / 60, 1)
+    if ordered.pool_short:
         note(
             "setbuild-pool-short",
-            f"the pool holds {round(ordered.seconds / 60, 1)} minutes that fit, "
-            f"{round(ordered.short / 60, 1)} short of the target less its margin, so it "
-            f"cannot fill the set; name another playlist to draw from",
+            f"the pool holds {round(ordered.pool_seconds / 60, 1)} minutes of music in all, "
+            f"less than the target less its margin, so no order can fill the set; the order "
+            f"runs {placed} minutes, {short} short; name another playlist to draw from",
         )
-    if broken:
-        named = "; ".join(f"place {one['position']}, {one['from']} to {one['to']}" for one in broken)
+    elif not ordered.lands:
         note(
-            "setbuild-key-step-broken",
-            f"{len(broken)} step(s) neither keep the key nor move one place on the wheel, "
-            f"since no track left that fits does: {named}",
+            "setbuild-order-short",
+            f"the order runs {placed} minutes, {short} short of the target less its margin, "
+            f"and stopped where no track left fit under the target plus the margin; the pool "
+            f"holds {round(ordered.pool_seconds / 60, 1)} minutes in all, so a wider --margin "
+            f"lets it land",
         )
+    for by, why in (
+        (order.BROKEN_NO_PATH, "no track left that fits keeps the key or moves one place"),
+        (order.BROKEN_BY_VOCALS, "a track that fits kept the key, and the rule that keeps "
+         "two strong vocals apart set it aside"),
+    ):
+        these = [one for one in broken if one["by"] == by]
+        if these:
+            named = "; ".join(
+                f"place {one['position']}, {one['from']} to {one['to']}" for one in these
+            )
+            note(
+                "setbuild-key-step-broken",
+                f"{len(these)} step(s) neither keep the key nor move one place on the wheel, "
+                f"since {why}: {named}",
+            )
     if ordered.clashes:
         places = ", ".join(str(step.position) for step in ordered.clashes)
         note(
@@ -479,6 +504,12 @@ def _warnings(made: Pool, ordered: order.Ordered, broken: list, vocals: dict) ->
             f"the vocal level of {unknown} placed track(s) is unproven ({vocals['unproven']} "
             f"with no detector recorded, {vocals['unmeasured']} with no level, "
             f"{vocals['unread']} whose file was not read), so a vocal there is not ruled out",
+        )
+    if found.continued is not None and made.opening is None:
+        note(
+            "setbuild-opening-unread",
+            f"{found.continued[0]} holds no live track the collection holds, so the set "
+            f"starts fresh rather than from its last track",
         )
     if made.opening is not None and not made.opening.key:
         note(
@@ -513,6 +544,11 @@ def from_playlists(ctx, cfg: config.Config, *, cut: float | None, reader: VocalR
     if target is not None and ordered.rows:
         write_rows(target, ordered.rows)
         plan["totals"]["rows_out"] = str(target)
+    elif target is not None:
+        warnings.append({
+            "code": "setbuild-rows-not-written",
+            "message": f"the order places no track, so {target} was not written",
+        })
     return ctx.envelope(data=plan, outcome=Outcome.OK, warnings=warnings)
 
 

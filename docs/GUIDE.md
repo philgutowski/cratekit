@@ -4371,12 +4371,14 @@ path (each folder's name joined by ` / `) or its row id, as `crate playlist
 add` finds one, and the tracks of those playlists are the only candidates; a
 folder, a smart playlist or a removed playlist is refused. `--continue` names
 a playlist already begun: its tracks are left out and the order starts from
-its last track. `--minutes` is the music the set runs to, which runs longer
+its last live track. `--minutes` is the music the set runs to, which runs longer
 than the mix it makes, and the order lands within `--margin` minutes of it (5
-by default), or the answer says the pool cannot fill it and how many minutes
-short it is. Each step keeps the key or moves one place on the Camelot wheel
-while a track that fits can, and a step that cannot is named with the wheel's
-tier it took. The tempo follows `--shape`: `level` at the opening tempo (the
+by default), or the answer says how many minutes short it is, and whether the
+whole pool holds too little music or the order stopped where no track left
+fit (a wider `--margin` then lets it land). Each step keeps the key or moves
+one place on the Camelot wheel while a track that fits can and the vocal rule
+below allows it, and a step that cannot is named with the wheel's tier it took
+and whether the pool or the vocal rule broke it. The tempo follows `--shape`: `level` at the opening tempo (the
 default), `climb` to the pool's fastest, or `dip` to its slowest over the
 first third and then a climb; each step's tempo change is shown and the
 largest is named. Two strong vocals are kept apart, by each file's stored
@@ -4387,7 +4389,8 @@ no level and a file not read are each said to be unproven, never read as no
 vocal. The key, tempo and length come from the collection, read on a copy of
 the database, and nothing in the library, on the account or in a tag is
 written; `--rows-out FILE` writes the order's row ids, one per line, for
-`crate playlist add --rows`, and refuses a file already there. The command
+`crate playlist add --rows`, refuses a file already there, and says so when
+the order places nothing and no file is written. The command
 orders and you choose: it reads nothing from the audio. The anchor forms and
 `--count`, `--role`, `--key`, `--bpm` and `--from-sets` are refused beside it,
 and its own flags without it.
