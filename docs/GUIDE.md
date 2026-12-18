@@ -792,7 +792,19 @@ rekordbox after the visit, through `analyze adopt`, so a pass needs no
 the landing's own arguments, when the rehearsal rule requires one (U1092, `intake
 land --rehearse --if-required`, below), plans `intake land` and stops at
 `intake.land.native`, printing the two commands that answer and apply it and
-the rekordbox visit after. The gate's verdict on that rehearsal is
+the rekordbox visit after. rekordbox may be open for the download and the tail
+alone (U1149): the sync, the intake jobs and the missing list read the library
+and sit behind the preflight, and once the tail is done the pass checks again,
+before its rehearsal, or its landing where none is rehearsed, and stops there
+while rekordbox, rekordboxAgent or a backup runs (`rekordbox-running` or
+`job-driver-held`), every step before kept, continued with `crate sync land
+--pass-run RUN` once they are gone, without downloading again. Before the
+download starts, its `sync.land.rekordbox` row, a progress line and
+`data.summary.rekordbox` (`tracks`, `may_open`) say which kind of pass it is:
+over 30 tracks rekordbox may be opened for the wait, at 30 or fewer it is kept
+closed. A track added to rekordbox by hand meanwhile is in the rehearsal's own
+plan, which reads the library again. Its `sync.land.closed_again` row says the
+second check passed. The gate's verdict on that rehearsal is
 `data.summary.rehearsal`: `verdict` (`equal`, `differs-in-paths`,
 `differs-in-writes`, `none`, or `skipped` when the plan only adds and no
 rehearsal was required, with the rule's `reason`) with `rehearsal_run`,

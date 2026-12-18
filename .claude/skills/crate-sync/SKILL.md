@@ -64,6 +64,11 @@ Every one of these holds, or the pass does not start.
    library's volume and run it again. Never pass `--library-emptied` unless
    Phillip says he emptied the library on purpose.
 4. **rekordbox is closed.** `crate doctor` reads `rekordbox.closed` as ok.
+   It stays closed through the sync, the intake and the missing list. When the
+   pass's `sync.land.rekordbox` row (a progress line before the download) says
+   rekordbox may be opened, a pass over 30 tracks, tell Phillip he may open it
+   for the download and the tail, and that it must be quit again, the agent
+   gone, before the rehearsal (U1149). At 30 or fewer it stays closed.
 
 ## 2. The pass, to its landing gate
 
@@ -146,6 +151,12 @@ status:
   file was put there, during the tail, and its `name apply` may have renamed
   it with the pass's own. It is not this skill's to sort: answer no landing,
   stop, and report what it named.
+- **It stopped at `rehearse` or `land` refused `rekordbox-running`.**
+  rekordbox or its agent was open when the tail ended (U1149); everything
+  before is kept. Ask Phillip to quit rekordbox, confirm `rekordbox` and
+  `rekordboxAgent` are both gone, then continue with the `--pass-run` command
+  its last step names; it downloads nothing again. A `job-driver-held` refusal
+  there is a backup running: wait for it, then continue the same way.
 - **It failed.** The refusal names the step and its remedy. Act on the remedy
   when a rule covers it, and continue the pass with the `--pass-run` command
   its steps name; otherwise stop, and report the step and its message.
