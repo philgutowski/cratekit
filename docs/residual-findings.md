@@ -2855,3 +2855,75 @@ or the floor is held above zero. Ledger only.
 **Measured cost.** Driven by U1146's round two review and again by its author, with the date `batch_name` reads moved to 2027-01-02: `test_a_home_holding_a_jobs_twin_name_makes_it_in_the_year_folder_and_says_why` and `test_two_jobs_one_homed_and_one_not_each_land_in_their_own_folder` fail, on origin/main's code as on the branch. No verb's user pays; every battery reads two new failures from New Year.
 
 **Closes when:** the file pins `batch_name.calendar_today` and `batch_name.today` to its year, as U1146 did for the account playlist landing fixture. Ledger only.
+
+---
+
+## R-2770. A pair run's account gate answered by run decide without --continue says nothing of the rekordbox half it has not written
+
+**Found:** at the review of #1594, U1145, 2026-12-18.
+
+**The mechanism.** `crate run decide RUN sync.pair.account skip` with no `--continue` records the answer and runs no verb, so nothing is written. Its envelope carries no warning that the approved rekordbox half is still unwritten, the run then has no open gate, and `crate status` and the pass's `sync_pair_step.pair_runs()` no longer list it. The pass's own `OpenRun.clears` command has this form, on purpose, to clear a run.
+
+**Measured cost.** Driven at round one on fixtures: exit 0, no warning, no status line, nothing written. The next pass plans afresh and offers the same adds again, so nothing is lost; a person who expected the half written is told nothing either way. The crate-sync skill and the guide answer with `--continue`.
+
+**Closes when:** `run decide` on `sync.pair.account` without `--continue`, over a run whose rekordbox half is approved, says that nothing was written and names the continue. Ledger only: a wording gap, no false claim.
+
+---
+
+## R-2771. The pass's pair step names a pair run answered in part without saying its approved rekordbox half is unwritten
+
+**Found:** at the review of #1594, U1145, 2026-12-18.
+
+**The mechanism.** `crate sync land --pairs`, which the night pass and the menu bar app's Sync run, finds a pair run waiting at `sync.pair.account` with `sync.pair.rekordbox` answered `apply` and says it waits answered in part and is left as it is (`src/cratekit/cli/sync_pair_step.py`, the `PAIRS_ANSWERED` line). Nothing in that line says the approved half has not been written; U1145 put that on the gate's screen, the stop's warning and `crate status`, and left the pass's step alone since #1593 changes the same file.
+
+**Measured cost.** Driven at round one on fixtures: the pass's summary line reads as a run left for an answer, true, but a reader of the night's report alone is not told the rekordbox half is unwritten.
+
+**Closes when:** the pass's answered in part line names a rekordbox half approved and unwritten, as `crate status` does. Ledger only: a wording gap in a report.
+
+---
+
+## R-2772. The status line's open account gate condition for a pair run's unwritten half kills no test
+
+**Found:** at the review of #1594, U1145, 2026-12-18.
+
+**The mechanism.** `_pair_unwritten` in `src/cratekit/cli/status.py` says the rekordbox half is unwritten only when the run's open gate is `sync.pair.account`. Removed, the suite still passes: the run it keeps out is a pair run listed for a pending action or another gate after both pair answers, which no test drives, and a part way park on the call ceiling was not produced on the fake account at the review.
+
+**Measured cost.** Not driven: no producer of a pair run listed by status with both answers recorded was found among the candidates tried. Maintainer facing.
+
+**Closes when:** a test drives a pair run that status lists after both pair gates are answered and reads no unwritten line on it. Ledger only.
+
+---
+
+## R-2773. A pair plan whose rekordbox half has nothing to write is still said to have it approved and unwritten
+
+**Found:** at the review of #1594, U1145, 2026-12-18.
+
+**The mechanism.** The account gate's `rekordbox half` fact, the `sync-pair-unwritten` warning and the status line are said whenever `sync.pair.rekordbox` is answered `apply` and the account gate waits, whatever the plan holds for rekordbox. A plan with only account changes is told that `skip` writes the rekordbox half alone; skip then writes nothing on rekordbox and ends `sync-pair-nothing`.
+
+**Measured cost.** Driven at round one on fixtures: the words are true of the gate but promise a write of nothing. No row is touched and nothing is lost.
+
+**Closes when:** the line is said only when the approved rekordbox half has something to write, or says when it has none. Ledger only: a wording point.
+
+---
+
+## R-2774. A pair run whose account skip was refused leaves crate status though its approved rekordbox half is unwritten
+
+**Found:** at the review of #1594, U1145, 2026-12-18.
+
+**The mechanism.** When `run decide RUN sync.pair.account skip --continue` is refused, stale because a list moved or `rehearsal-required` because the write code or the threshold changed, the answer is recorded and the run holds rekordbox `apply` and account `skip` with no open gate and nothing written. `crate status` lists only runs with an open gate or a pending action (`src/cratekit/cli/status.py`, `_run_report`), so the run has no line; only the refusal's envelope says nothing was written. Beside it, after a replan makes the rekordbox answer stale, status names `open gate sync.pair.account` while `gates.waiting` names `sync.pair.rekordbox`, which predates U1145 and which `tests/test_sync_pair_unwritten.py` reads as it stands.
+
+**Measured cost.** Driven at round two on fixtures (a moved list, a changed write code, a lowered threshold): nothing written, no status line. The next pass plans afresh and offers the adds again, so nothing is lost.
+
+**Closes when:** status names a pair run whose rekordbox half is approved and whose account answer was refused, and names the gate `gates.waiting` reads. Ledger only.
+
+---
+
+## R-2775. A repair rows test assumes a temporary file's inode is above the renumber bound, which a container does not promise
+
+**Found:** at the battery of #1594, U1145, 2026-12-18.
+
+**The mechanism.** `tests/test_repair_rows.py::test_an_id_above_the_bound_that_is_the_files_inode_is_not_random` writes a file and records its own inode as the row's file id, expecting it above the 2,000,000 bound. On a cloud container whose temporary inodes are low it is within the bound, so the plan counts 3 within bound where the test expects 2.
+
+**Measured cost.** Measured on this container: it passed in the baseline at `f0027c5a9` and failed later in the same session, alone, three times, and alone on an export of `origin/main` at `ed55d7afb`, so it moves with the machine, not with any branch. No user facing cost; a cloud battery can read it as a branch's failure.
+
+**Closes when:** the test makes the inode it needs above the bound by construction, or skips the case when the filesystem hands out one below it. Ledger only.
