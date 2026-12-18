@@ -14,12 +14,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from cratekit.core import rb_writer
+from cratekit.core import rb_writer, session
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import playlist_add_cli, rehearsal_rule
 from cratekit.write import playlist_add
 from tests.cli_drive import drive
-from tests.test_genre_favorites import DECLARED, DEEP, _closed
+from tests.test_genre_favorites import DECLARED, DEEP, SOURCE, _closed
 from tests.test_genre_favorites import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_genre_favorites import (
     _release_process_locks as _release_process_locks,  # noqa: PLC0414
@@ -457,3 +457,61 @@ def test_a_paired_playlist_is_written_and_the_answer_names_the_next_pair_pass(
     assert playlist_add_cli.PAIRED in _codes(acted)
     assert "next crate sync pair pass" in _said(acted, playlist_add_cli.ADDED)
     assert _order(cfg, hand) == ["1", "2", "4"]
+
+
+def test_with_no_acknowledgment_the_verb_refuses_before_the_gate(hand, cfg):
+    session.ack_path(cfg).unlink()
+    before = _everything(cfg)
+    code, refused = drive([*VERB, WARMUP, "4"])
+    assert code == int(ExitCode.ACK_REQUIRED), refused
+    assert "gate" not in (refused.get("cause") or {}).get("detail", {})
+    assert _everything(cfg) == before
+
+
+@pytest.fixture
+def owned(tree, db):
+    """A twin folder, another app's folder and INBOX, each holding Inside, and the favourites."""
+    from cratekit.core import foreign_tree
+
+    for top in ("Custom Playlists 2026", sorted(foreign_tree.FOREIGN_ROOT_NAMES)[0],
+                DECLARED.intake.display):
+        folder = db.create_playlist_folder(top)
+        db.create_playlist("Inside", parent=folder)
+    db.session.commit()
+    tree.source("1")
+    return tree
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "Custom Playlists 2026 / Inside",
+        "{foreign} / Inside",
+        "{inbox} / Inside",
+        "Favorites / {source}",
+    ],
+    ids=["twin-folder", "another-app", "inbox", "favourites"],
+)
+def test_a_playlist_in_a_folder_cratekit_writes_is_refused(owned, hand, cfg, path):
+    from cratekit.core import foreign_tree
+
+    del owned
+    named = path.format(
+        foreign=sorted(foreign_tree.FOREIGN_ROOT_NAMES)[0], inbox=DECLARED.intake.display,
+        source=SOURCE,
+    )
+    envelope = _refused([*VERB, named, "4"], playlist_add.REFUSED, cfg)
+    assert "would undo" in envelope["cause"]["message"]
+
+
+def test_an_order_the_database_does_not_hold_is_refused_after_the_commit(
+        hand, cfg, monkeypatch, tmp_path):
+    real = rb_writer.add_memberships
+    monkeypatch.setattr(
+        rb_writer, "add_memberships",
+        lambda db, playlist, ids: real(db, playlist, list(reversed(list(ids)))),
+    )
+    verb = [*VERB, WARMUP, "--rows", _rows_file(tmp_path, "4", "5")]
+    code, failed = _answered(_asked(verb), verb)
+    assert code != int(ExitCode.OK)
+    assert failed["cause"]["reason"] == "session-committed-unverified", failed

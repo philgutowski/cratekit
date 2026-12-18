@@ -1,4 +1,4 @@
-"""``crate playlist add``'s engine: named tracks put on a playlist made by hand (U1142).
+"""The playlist add engine: named tracks put on a playlist made by hand (U1142).
 
 The plan is read on a handle opened to read. The playlist is found by its row
 id or its path from the top of the tree, and refused by name when it is
@@ -84,7 +84,7 @@ def row_ids(row: str | None, rows_file: str | None) -> tuple[str, ...]:
     row = (row or "").strip() or None
     if bool(row) == bool(rows_file):
         raise _refused(
-            INVALID, "name one row id, or a file of row ids with --rows, and not both",
+            INVALID, "name one row id, or a file of row ids, and not both",
             {"row": row or "", "rows": rows_file or ""}, remedy=Remedy.FIX_COMMAND_LINE,
         )
     if row:

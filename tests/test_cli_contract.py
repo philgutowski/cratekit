@@ -1140,6 +1140,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "inbox.refill": _finished_account_playlist_pass_on_a_native_tree,
         "inbox.analyzed": _intake_cut_over,  # U166. Cut over, no Analyze playlist: NO_OP.
         "playlist.redate": _intake_cut_over,  # U1097. Cut over, nothing dated old: NO_OP.
+        "playlist.add": _a_playlist_made_by_hand,  # U1142. Its one row on it already: NO_OP.
         "analyze.check": [],  # U167. The check reads a copy of the fixture's database.
         "analyze.adopt": _intake_cut_over,  # U327. Cut over, as the bridge refuses: NO_OP.
         "organize": [],  # U112. Its database area reads the acknowledgment first.
@@ -1460,6 +1461,21 @@ def _a_favourite_already() -> list[str]:
     return ["1"]
 
 
+def _a_playlist_made_by_hand() -> list[str]:
+    """Sets / Warmup, a playlist made by hand holding row 1. Answers its path and that row."""
+    from cratekit.core import rb_writer
+    cfg = config.load()
+    handle = rb_writer.open_db(rb_writer.live_db_path(cfg), cfg=cfg)
+    try:
+        if not list(handle.get_playlist(Name="Warmup")):
+            folder = handle.create_playlist_folder("Sets")
+            handle.add_to_playlist(handle.create_playlist("Warmup", parent=folder), "1")
+            handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
+    return ["Sets / Warmup", "1"]
+
+
 def _intake_cut_over() -> list[str]:
     """Record the configured library's intake tree database native. Answers no arguments."""
     from datetime import date
@@ -1699,6 +1715,11 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "for the unpinned rekordbox (S2); nothing to backfill asks nothing (U149), so NO_OP. "
             "Driven in tests/test_sync_twins.py."
         ),
+        "playlist.add.approve": (
+            "asked only when a named row is not on the playlist yet, and approving writes, which "
+            "meets the unreadable cloud sync here; a row on it already asks nothing (U1142), so "
+            "NO_OP. Driven in tests/test_playlist_add.py."
+        ),
         "playlist.redate.approve": (
             "asked only over a plan that renames, and approving writes, refused unrehearsed "
             "(U1092); nothing dated before U1091 asks nothing (U1097), so NO_OP. Driven in "
@@ -1746,6 +1767,8 @@ ACKNOWLEDGED_BEFORE_THE_GATE = {
         "organize", "sync.pair", "sync.twins",
         # U1097. Its suite names the verb.
         "playlist.redate",
+        # U1142. Its suite names the verb.
+        "playlist.add",
         # U1117. Its suite names the verb.
         "adopt.backfill",
         # U1125. Its suite names the verb.
@@ -2391,6 +2414,8 @@ EXPECTED_UNREACHABLE_GATES = frozenset({
     "sync.pair.rekordbox", "sync.pair.account",
     # U1097. Nothing dated before U1091 asks neither redate gate.
     "playlist.redate.approve", "playlist.redate.account",
+    # U1142. A row on the playlist already asks nothing.
+    "playlist.add.approve",
 })
 
 
