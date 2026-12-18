@@ -219,6 +219,14 @@ def test_since_counts_a_stored_whole_second_as_at_the_instant_not_before_it(stor
     assert _ids("--since", "2026-12-16T10:00:00.000000+00:00") == [held.item_id]
 
 
+def test_since_reads_a_created_in_another_offset_as_the_instant_it_names(store):
+    # An import keeps an exported item's created as the document wrote it.
+    held = _offer(store, "a")
+    _created(store, held.item_id, "2026-12-16T09:00:00-05:00")
+    assert _ids("--since", "2026-12-16T12:00:00Z") == [held.item_id]
+    assert _ids("--since", "2026-12-16T14:00:01Z") == []
+
+
 def test_since_that_is_no_time_is_refused_rather_than_read_as_nothing(store):
     _offer(store, "a")
     envelope = _refused("--since", "last tuesday")

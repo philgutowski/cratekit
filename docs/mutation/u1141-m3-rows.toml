@@ -1,0 +1,12 @@
+name = "u1141-m3"
+pass_kind = "light"
+
+[[rows]]
+id = "M3_since_as_text"
+description = "list_items: compare created as text rather than as an instant"
+file = "src/cratekit/core/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_review_queue.py"]
+old = '''        where.append("julianday(created) >= julianday(?)")'''
+new = '''        where.append("created >= ?")'''
+
