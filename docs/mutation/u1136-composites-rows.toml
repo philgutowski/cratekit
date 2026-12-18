@@ -1,0 +1,37 @@
+name = "u1136-composites"
+pass_kind = "light"
+
+# M13 of u1136-rows.toml measured zero: the dedupe over resolved rows guards two
+# held members a landing's by_target gives one row, which no landing driven
+# reaches (the unit's residual). Its composite drops both dedupe layers on the
+# write side, the held members and the resolved rows, the thing M13 guards: a
+# row asked for twice and counted twice.
+#
+# S2 measured zero: the missing arm of assert_read_back is covered, on a playlist
+# this commit filled, by the order arm. Its composite drops both arms.
+
+[[rows]]
+id = "C1_write_dedupes_nothing"
+description = "write_members: ask for the row of every member with no dedupe, so a repeat is asked for and counted twice"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    distinct = tuple(dict.fromkeys(held for one in plan.held if (held := row_of(one))))'''
+new = '''    distinct = tuple(held for one in plan.members if (held := row_of(one)))'''
+
+[[rows]]
+id = "C2_read_back_refuses_nothing"
+description = "assert_read_back: find nothing missing and check no order, so a read back the database does not hold is vouched for"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    missing = [one for one in wanted if one not in live]
+    filled = written.added == len(wanted)
+    named = set(wanted)
+    in_order = [one for one in written.read_back if one in named] == wanted
+    if missing or (filled and not in_order):'''
+new = '''    missing = []
+    filled = written.added == len(wanted)
+    named = set(wanted)
+    in_order = [one for one in written.read_back if one in named] == wanted
+    if missing:'''
