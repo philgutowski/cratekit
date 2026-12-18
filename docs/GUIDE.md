@@ -4107,7 +4107,9 @@ also stays off its label's year playlists: `label playlists` never adds it,
 prune` took off that year), and `label prune` takes it off, a single named for
 its track included.
 
-**Review queue.** `crate review list [--queue Q] [--kind K]`, `review show
+**Review queue.** `crate review list [--queue Q] [--kind K] [--pass PASS]
+[--since TIME]`, each row with when it was raised, the verb that raised it and
+its sync pass, `review show
 ID`, `review resolve ID --verdict accepted|rejected [--option X]` (or
 `--where FIELD=VALUE` for many), `review clear ID` to ask again,
 `review export PATH` and `review import PATH` (never overwrites a local

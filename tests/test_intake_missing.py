@@ -1028,3 +1028,38 @@ def test_only_a_list_that_lost_tracks_keeps_the_copy(cfg, library, monkeypatch):
     manifest = out / f"{name}{listdoc.MANIFEST_SUFFIX}"
     manifest.write_text(json.dumps({"manifest": 1, "list": listed.name, "rows": {"205": {}}}))
     assert missing_cli._earlier_copy_kept(out, name, [row], ()) is None
+
+
+# U1141: a question a pass raises is listed under the pass its listing prints.
+
+def _listed_under(pass_name: str) -> list[str]:
+    code, envelope = drive(["review", "list", "--pass", pass_name])
+    assert code == int(ExitCode.OK), envelope
+    return [row["id"] for row in envelope["data"]["items"]]
+
+
+def test_a_question_a_pass_job_raises_is_listed_under_the_passs_land_name(cfg, library):
+    owned(library, "Nova Reef - Tide (Someone Remix).flac")
+    job_id = finished_in_run(cfg, "pl-a", [Track("202", "Nova Reef", "Tide")])
+    with jobs.open_store() as store:
+        (report,) = missing_cli.job_reports(store, jobs.get(store, job_id))
+    assert report["state"] == "offered"
+    assert _listed_under(RUN_LIST.removesuffix(".list.json")) == [report["review_item"]]
+    assert _listed_under("2026-09-19T100000Z-ef56_synced") == []
+
+
+def test_a_question_a_runs_listing_raises_carries_its_pass_and_a_jobs_listing_none(
+        cfg, library, monkeypatch, tmp_path):
+    finished_in_run(cfg, "pl-a", [Track("204", "Lumen Drift", "Salt Road")])
+    (library / "Music" / "Lumen Drift - Salt Road (Someone Remix).flac").write_bytes(b"")
+    _envelope, summary = run_ok()
+    assert summary["offered_since"] == 1
+    (asked,) = _listed_under(summary["land_name"])
+    job_id = finished(monkeypatch, [Track("205", "Kite Harbor", "Low Tide Signal")])
+    (library / "Music" / "Kite Harbor - Low Tide Signal (Someone Remix).flac").write_bytes(b"")
+    _envelope, summary = ok(job_id, "--out", str(tmp_path / "one"))
+    assert summary["offered_since"] == 1
+    _code, every = drive(["review", "list"])
+    rows = {row["id"]: row["pass"] for row in every["data"]["items"]}
+    assert rows.pop(asked) == RUN_LIST.removesuffix(".list.json")
+    assert list(rows.values()) == [None]

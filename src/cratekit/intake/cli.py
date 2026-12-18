@@ -958,8 +958,24 @@ def resolve_track(wanted: Wanted, job: jobs.Job, cfg: config.Config) -> match.Tr
             handler_key=job.handler_key,
             suppresses=suppresses,
             suppression_id=suppression_id,
+            raised_in=pass_of(job),
         )
     return result.matches[0]
+
+
+def pass_of(job: jobs.Job) -> str | None:
+    """The sync pass a job was queued by, as its listing names it, or None.
+
+    The run ``crate sync all`` stamps on the job, spelled as ``land_name``
+    (U1141), so ``review list --pass`` takes what the pass printed.
+    """
+    run_id = str((job.payload or {}).get("run_id") or "").strip()
+    if not run_id:
+        return None
+    # Imported here: the listing module imports this one.
+    from cratekit.intake.missing_cli import synced_name
+
+    return synced_name(run_id)
 
 
 def handle(job, item, cfg) -> jobs.Produced:
