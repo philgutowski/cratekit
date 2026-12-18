@@ -220,7 +220,8 @@ on, Phrase on, Vocal off, CUE(Manual) off.
    the rows whose `dyn` is false, so the two runs never overlap and no row
    is analysed twice. With every row marked `dyn` there is no Normal run, so
    go to step 6 and record that the visit ended on Dynamic.
-4. Open Analyze Tracks on the selection (right click, Analyze Track). Its
+4. Open Analyze Tracks on the selection (right click, Analyze Track).
+   Click Analyze Track from a capture of the row menu, as step 3 says. Its
    OK, on the table's fields in step 3, is the visit's last, and leaves the
    shared Analysis Mode on Normal.
 
@@ -261,6 +262,20 @@ Normal run included.
 click does nothing. Press and hold on the control, move to the item while
 still holding, and release on it. Read the control back afterwards, since a
 release in the wrong place leaves the old value showing.
+
+**Analyze Track is clicked from a capture of the row menu, never reached by
+keys** (U1148). The row menu opened on one selected row starts on `Load`,
+enabled, so Down then Return does not reach Analyze Track; on several rows
+`Load` is dimmed and it does, so a key press reaches a different item by the
+count of rows selected. The row menu and the Analyze Tracks dialog show only
+to a shell capture (see Reading what a screenshot does not show, below).
+Right click the selection, capture the screen from the shell, read where
+`Analyze Track` is in the capture, and click it there, scaled to the
+screenshot's coordinates. Then capture again, and **never press and hold
+until a capture shows the Analysis Setting dialog**: at sitting 133 Down and
+Return left a single row's menu open, and the held press meant for the
+Analysis Mode control landed on the menu. A menu still open is released over
+an empty part of the window, read again by a capture, and its item clicked.
 
 Just before pressing OK, write the marker the wait counts from:
 
@@ -336,7 +351,9 @@ head of this skill), so the visit's last OK is Normal whenever a row lacks
    count equals the `dyn` count from step 1.5, or stop and report both.
 2. Analyze Tracks with every field as the table in step 3 says, Vocal on
    among them, except Analysis Mode, which is **Dynamic**, set with the same held press and read
-   back.
+   back. Open it from the row menu by a capture, clicking Analyze Track where
+   the capture shows it, and press and hold only once a capture shows the
+   Analysis Setting dialog, as step 3 says.
 3. Write a new marker just before OK and wait as step 4 says, with `expected`
    the `dyn` count.
 4. Click one row to end the selection, so the next run starts from none.
@@ -344,7 +361,10 @@ head of this skill), so the visit's last OK is Normal whenever a row lacks
    that leaves Normal set. Click one row of INBOX / Analyze without the My
    Tag `dyn`, and open Analyze Tracks on it with every
    field as the table in step 3 says, Vocal on among them, Analysis Mode **Normal**, set with the
-   same held press and read back. Write a new marker just before OK and wait
+   same held press and read back. Its row menu, on one row, opens on `Load`,
+   so Down and Return never reach Analyze Track: capture the menu, click
+   Analyze Track where the capture shows it, and press and hold only once a
+   capture shows the Analysis Setting dialog, as step 3 says. Write a new marker just before OK and wait
    as step 4 says, with `expected` 1. That row is analysed again on the
    standard's fields, the ones the Auto Analysis dialog showed equal, and
    this OK, the visit's last, leaves
@@ -499,6 +519,21 @@ It reads INBOX / Analyze back, which then holds only the rows still waiting:
 none, after a visit that ended done. A row that left the collection stays,
 named as removed, and the record says so.
 
+## Reading what a screenshot does not show
+
+Desktop control's full screen screenshot shows the Auto Analysis dialog and
+the Import Track file panel, but not the row menu or the Analyze Tracks
+dialog (sitting 133). Read those two from a shell capture, `screencapture -x
+-C -t png <file>`, after each action that opens or changes them.
+
+**The capture's scale is measured once, never assumed.** A capture holds the
+display's full pixels and the screenshot is smaller, so a point read in the
+capture is multiplied by the screenshot's width over the capture's width
+before it is clicked. Measure both widths at the first capture of the
+session, and measure again on another display. As an example, on the Mac of
+sitting 133 a capture 3024 pixels wide mapped to a screenshot 1372 wide, a
+factor of about 0.4537; that figure belongs to that display alone.
+
 ## When desktop control cannot take a screenshot
 
 The clicks still work, so do not stop with rekordbox open. Take the picture
@@ -509,6 +544,29 @@ downsamples. Check the mapping once per session before the first click: move
 the mouse to a known point, capture with the cursor, and read where the tip
 landed. `docs/solutions/workflow-issues/desktop-controls-screenshot-can-fail-while-its-clicks-work-so-the-shell-capture-is-the-eyes-and-its-pixels-are-the-coordinates.md`
 is the learning and has the measured numbers.
+
+## A hand import Phillip asks for
+
+Only when Phillip asks, in this sitting, for a file he names imported by
+hand; the visit imports nothing on its own. It goes where the shared Analysis
+Mode reads Normal and no run is waiting on it, so the visit's last OK stays
+the closing Normal run: on the Auto Analysis path after that path's wait and
+before the Dynamic run, on the Analyze Tracks path after the Normal run's
+wait and before step 6. An Analyze Tracks visit with no Normal run, every
+row marked `dyn`, leaves the mode on Dynamic, so it makes no hand import and
+says why. Import through the menu bar, File, Import, Import
+Track; in its file panel open Go to Folder (Command Shift G), type the file's
+path and choose the file. Read the collection's count in the status line
+before and after: it rises by one. Whether rekordbox analysed the file on
+import is read off its row, never assumed, since one sitting saw it analysed
+and another did not. A dialog that appears is answered Cancel, never OK, and
+recorded. The file is not one of the batch's rows: let its row settle,
+analysed or not, before the next run's marker is written, so the next wait
+counts no file of its.
+
+**It is recorded**: the file's name, where in the visit it went, the
+collection's count before and after, any dialog, and whether its row reads
+analysed.
 
 ## What to record
 
@@ -525,5 +583,6 @@ agreement and the titles that differ; the rows with no vocal reading, each
 with its state; `crate analyze adopt`'s rehearsed and
 live digests, the rows written, the vocal levels written and the rows that
 gained `vox`, and the rows left; the clear's rehearsed and
-live digests and what it read back. A
+live digests and what it read back; a hand import Phillip asked for, as
+its own section says. A
 visit that stopped records where and what the screen or the verb said.
