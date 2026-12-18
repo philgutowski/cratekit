@@ -97,3 +97,12 @@ surface = "user"
 tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land.py"]
 old = '''    if listed.path is None or listed.tracks <= 0 or _fetched(listed.path, cfg):'''
 new = '''    if listed.path is None or listed.tracks <= 0:'''
+
+[[rows]]
+id = "M11_pair_stop_loses_pairs"
+description = "_ended: a stop in a --pairs pass prints its way on without --pairs, so continuing it plans no pair"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land_pairs.py", "tests/test_sync_land.py"]
+old = '''            f"{_continue_command(resume, pairs=PAIR in report.steps)}",'''
+new = '''            f"{_continue_command(resume)}",'''

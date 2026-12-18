@@ -383,7 +383,11 @@ def _say_rekordbox(report: _Pass, listed: Listed, cfg: config.Config) -> None:
     may_open = listed.tracks > OPEN_TRACKS
     report.summary[REKORDBOX_KEY] = {"tracks": listed.tracks, "may_open": may_open}
     resume = str(report.summary.get("pass_run") or "")
-    again = _continue_command(resume) if resume else "crate sync land --pass-run"
+    again = (
+        _continue_command(resume, pairs=PAIR in report.steps)
+        if resume
+        else "crate sync land --pass-run"
+    )
     if may_open:
         said = (
             f"{listed.tracks} track(s) to download, over {OPEN_TRACKS}: rekordbox may be "
@@ -402,9 +406,11 @@ def _say_rekordbox(report: _Pass, listed: Listed, cfg: config.Config) -> None:
     report.say(DOWNLOAD, said)
 
 
-def _continue_command(pass_run: str) -> str:
-    """The one command that continues ``pass_run``, as every way on prints it."""
-    return f"crate sync land --pass-run {pass_run}"
+def _continue_command(pass_run: str, *, pairs: bool = False) -> str:
+    """The one command that continues ``pass_run``, as every way on prints it;
+    ``pairs`` keeps ``--pairs`` for a pass run with it (U1149), so continuing
+    it still plans the pairs a stop at the pair step left unplanned."""
+    return f"crate sync land --pass-run {pass_run}" + (f" {sync_pair_step.FLAG}" if pairs else "")
 
 
 # ---------------------------------------------------------------------------
@@ -1717,7 +1723,7 @@ def _ended(report: _Pass, stop: _Stop) -> CratekitError:
         steps = (
             *steps,
             f"every step before {stop.step} is kept; continue the pass with: "
-            f"{_continue_command(resume)}",
+            f"{_continue_command(resume, pairs=PAIR in report.steps)}",
         )
     return rebuilt(
         stop.error,

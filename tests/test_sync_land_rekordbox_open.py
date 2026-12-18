@@ -70,13 +70,15 @@ def _rows(envelope: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {row["key"]: row for row in data["checks"]}
 
 
-def _stopped_naming(envelope: dict[str, Any], process: str, step: str) -> None:
+def _stopped_naming(
+    envelope: dict[str, Any], process: str, step: str, *, flags: str = ""
+) -> None:
     assert envelope["cause"]["reason"] == "rekordbox-running", envelope["cause"]
     assert process in envelope["cause"]["message"]
     summary = _summary(envelope)
     assert summary["stopped_at"] == step
     steps = envelope["cause"]["remediation"]["steps"]
-    assert steps[-1].endswith(f"crate sync land --pass-run {summary['pass_run']}"), steps
+    assert steps[-1].endswith(f"crate sync land --pass-run {summary['pass_run']}{flags}"), steps
     assert f"every step before {step} is kept" in steps[-1]
 
 
@@ -296,8 +298,24 @@ def test_a_pairs_pass_ending_before_its_landing_checks_again_before_planning_pai
 
     envelope = exited(drive(["sync", "land", "--pairs"]), ExitCode.REKORDBOX_OPEN)
 
-    _stopped_naming(envelope, "rekordbox", sync_land.PAIR)
+    # THE WAY ON KEEPS --pairs (round two), or continuing it plans no pair.
+    _stopped_naming(envelope, "rekordbox", sync_land.PAIR, flags=" --pairs")
     summary = _summary(envelope)
     assert summary["download_job"] and summary[sync_land.REKORDBOX_KEY]["may_open"] is True
     read = [argv for argv in tail.calls if argv[:2] in (["sync", "pair"], ["inbox", "rotate"])]
     assert read == [], f"the pass read the library with rekordbox open: {read}"
+
+
+def test_the_pair_stop_continued_as_printed_plans_the_pairs(machine, monkeypatch, tail):
+    """Round two: the printed way on, run as printed once rekordbox is closed,
+    reaches the pair step it stopped before."""
+    import shlex
+
+    _ready(machine, monkeypatch, "101", "102", lossy=("101", "102"))
+    host = Host(monkeypatch, tail)
+    first = exited(drive(["sync", "land", "--pairs"]), ExitCode.REKORDBOX_OPEN)
+    printed = first["cause"]["remediation"]["steps"][-1].split("continue the pass with: ")[1]
+    host.open = False
+    tail.calls.clear()
+    drive(shlex.split(printed)[1:])
+    assert any(argv[:2] == ["sync", "pair"] for argv in tail.calls), tail.calls

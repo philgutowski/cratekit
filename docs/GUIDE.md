@@ -805,7 +805,7 @@ over 30 tracks rekordbox may be opened for the wait, at 30 or fewer it is kept
 closed. A continued pass whose download already ended says nothing, since it
 fetches nothing. With `--pairs`, a pass that ends before its landing (nothing
 downloaded, or nothing to land) checks the same way before its pair step plans
-anything, and stops at `pair`. A track added to rekordbox by hand meanwhile is
+anything, and stops at `pair`, its way on carrying `--pairs`. A track added to rekordbox by hand meanwhile is
 in the rehearsal's own plan, which reads the library again. Its
 `sync.land.closed_again` row says the second check passed. The gate's verdict on that rehearsal is
 `data.summary.rehearsal`: `verdict` (`equal`, `differs-in-paths`,
