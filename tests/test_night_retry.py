@@ -509,3 +509,42 @@ def test_a_night_whose_retry_ran_may_retry_again(
     state = night_retry.read()
     assert state["status"] == night_retry.PENDING and state["left"] == night_retry.TRIES
     assert "; retry 1 of 3 at " in _status()["line"]
+
+
+# The mutation table's zeros on a user facing guard
+
+
+def test_a_retry_superseded_by_remove_runs_nothing(scheduled, one_pass, net, monkeypatch):  # noqa: F811
+    offline = _refused_offline(net)
+    exited(drive(["schedule", "remove"]))
+    offline.down = set()
+    _at(monkeypatch, night_retry.slots(NIGHT_AT)[0])
+
+    envelope = exited(drive(["sync", "night", "--retry"]))
+
+    assert envelope["outcome"] == "no_op" and "a later firing ran in place" in (
+        envelope["data"]["checks"][0]["detail"]
+    )
+    assert one_pass.calls == []
+
+
+def test_a_retry_another_firing_ran_while_it_probed_runs_no_second_pass(
+    scheduled, one_pass, net, monkeypatch  # noqa: F811
+):
+    offline = _refused_offline(net)
+    offline.down = set()
+    _at(monkeypatch, night_retry.slots(NIGHT_AT)[0])
+    real_online = sync_night._online
+
+    def ran_meanwhile():
+        real_online()
+        night_retry.write(night_retry.ran(night_retry.read(), NIGHT_AT))
+
+    monkeypatch.setattr(sync_night, "_online", ran_meanwhile)
+
+    envelope = exited(drive(["sync", "night", "--retry"]))
+
+    assert envelope["outcome"] == "no_op" and "has run its pass" in (
+        envelope["data"]["checks"][0]["detail"]
+    )
+    assert one_pass.calls == []
