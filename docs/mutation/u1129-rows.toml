@@ -1,0 +1,251 @@
+name = "u1129"
+pass_kind = "full"
+
+[[rows]]
+id = "K1_address_named"
+description = "_reusable: drop the exact address check, so a folder whose digest another address shares is reused for it"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''    if record.get("address") != address:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "K2_bound_upper"
+description = "_within_bound: drop the upper bound, so a kept mix of any age is reused and never swept"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''    return 0 <= now - at <= KEPT_HOURS * 3600
+'''
+new = '''    return 0 <= now - at
+'''
+
+[[rows]]
+id = "K3_bound_future"
+description = "_within_bound: drop the lower bound, so a record dated in the future reads as fresh"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''    return 0 <= now - at <= KEPT_HOURS * 3600
+'''
+new = '''    return now - at <= KEPT_HOURS * 3600
+'''
+
+[[rows]]
+id = "K4_bound_coefficient"
+description = "_within_bound: count the bound in units of 3700 seconds, about 40 minutes longer a day"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''    return 0 <= now - at <= KEPT_HOURS * 3600
+'''
+new = '''    return 0 <= now - at <= KEPT_HOURS * 3700
+'''
+
+[[rows]]
+id = "K5_file_name_inside"
+description = "_reusable: drop the checks that the record names a plain name in its folder other than the record"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''    if not isinstance(name, str) or not name or Path(name).name != name or name == KEPT_NAME:
+'''
+new = '''    if not isinstance(name, str) or not name:
+'''
+
+[[rows]]
+id = "K6_no_link"
+description = "_reusable: accept a recording that is a link to a file elsewhere"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''        if path.is_symlink() or not path.is_file():
+'''
+new = '''        if not path.is_file():
+'''
+
+[[rows]]
+id = "K7_partial_beside"
+description = "_reusable: drop the partial download check"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''        if _partial_in(folder):
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "K8_partial_marks"
+description = "PARTIAL_MARKS: forget the .ytdl state file"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''PARTIAL_MARKS = (".part", ".ytdl")
+'''
+new = '''PARTIAL_MARKS = (".part",)
+'''
+
+[[rows]]
+id = "K9_bytes_digest"
+description = "_reusable: compare the size only, never the sha256"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''        if path.stat().st_size != record.get("size") or _sha256_of(path) != record.get("sha256"):
+'''
+new = '''        if path.stat().st_size != record.get("size"):
+'''
+
+[[rows]]
+id = "K10_page_same"
+description = "_reusable: drop the page check, so a moved page names the set from the old one"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''    if page != record.get("page"):
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "K11_record_consumed"
+description = "fetched: leave the record in place when it is reused"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''                (scratch / KEPT_NAME).unlink()
+'''
+new = '''                (scratch / KEPT_NAME).exists()
+'''
+
+[[rows]]
+id = "K12_reuse_at_all"
+description = "fetched: never look for a kept recording, so every continued run downloads again"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''        kept, why = _reusable(scratch, address, now)
+'''
+new = '''        kept, why = None, ""
+'''
+
+[[rows]]
+id = "K13_keep_at_end"
+description = "fetched: remove the folder however the lend ends, keep or not"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''        if not (held.keep and _keep(held, scratch, progress)):
+'''
+new = '''        if True:
+'''
+
+[[rows]]
+id = "K14_keep_write_failed"
+description = "_keep: report a kept record that could not be written as kept, so the folder stays with no record"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''        temp.replace(folder / KEPT_NAME)
+    except OSError:
+        return False
+'''
+new = '''        temp.replace(folder / KEPT_NAME)
+    except OSError:
+        return True
+'''
+
+[[rows]]
+id = "K15_sweep_needs_record"
+description = "_sweep_kept: sweep a folder with no record (a pass under way, or R-543's) as past the bound"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''        if record is not None and not _within_bound(record, now):
+'''
+new = '''        if not _within_bound(record or {}, now):
+'''
+
+[[rows]]
+id = "K16_sweep_no_link"
+description = "_sweep_kept: follow a link in the scratch root"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''            if one == own or one.is_symlink() or not one.is_dir():
+'''
+new = '''            if one == own or not one.is_dir():
+'''
+
+[[rows]]
+id = "K17_sweep_bound"
+description = "_sweep_kept: sweep a kept folder inside the bound too"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''        if record is not None and not _within_bound(record, now):
+'''
+new = '''        if record is not None:
+'''
+
+[[rows]]
+id = "K18_aged_from_download"
+description = "fetched: a reused recording ages from this run, not its download, so a gate left asked keeps it forever"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''            held.path, held.page, held.fetched_at = kept.path, dict(kept.page), kept.fetched_at
+'''
+new = '''            held.path, held.page, held.fetched_at = kept.path, dict(kept.page), now
+'''
+
+[[rows]]
+id = "K19_reuse_said"
+description = "fetched: say the reuse in other words"
+file = "src/cratekit/intake/fetch.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''progress(f"fetched: reused '''
+new = '''progress(f"fetched: from kept '''
+
+[[rows]]
+id = "K20_waits_remedy"
+description = "_waits_on: keep on any refusal naming the account gate, waiting or not"
+file = "src/cratekit/intake/cli_identify.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''return cause.remediation.remedy in _WAITING and cause.detail.get("gate") in gates'''
+new = '''return cause.detail.get("gate") in gates'''
+
+[[rows]]
+id = "K21_waits_gate"
+description = "_waits_on: keep on any unanswered gate, not only the account gate"
+file = "src/cratekit/intake/cli_identify.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''return cause.remediation.remedy in _WAITING and cause.detail.get("gate") in gates'''
+new = '''return cause.remediation.remedy in _WAITING'''
+
+[[rows]]
+id = "K23_stale_waits"
+description = "_WAITING: forget the stale answer, so a moved plan at the gate removes the kept mix"
+file = "src/cratekit/intake/cli_identify.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''_WAITING = frozenset({Remedy.ANSWER_DECISION, Remedy.REPLAN_THEN_DECIDE})'''
+new = '''_WAITING = frozenset({Remedy.ANSWER_DECISION})'''
+
+[[rows]]
+id = "K22_set_asks_keep"
+description = "intake_set: ask the lend to keep at no gate"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/intake/test_set_fetch_kept.py", "tests/intake/test_set_fetch.py", "tests/intake/test_set_progress.py", "tests/intake/test_workers.py"]
+old = '''        kept_for = frozenset({ACCOUNT_GATE})
+'''
+new = '''        kept_for = frozenset()
+'''

@@ -396,7 +396,8 @@ def _plan(items: list[dict[str, str]], *, kind: str) -> dict:
 #: A verb that takes an address has to say so on the screen read first (SEAM P6).
 _SOURCE_HELP = (
     "set recording on this machine, or a mix URL, which is fetched with yt-dlp, "
-    "identified and then removed"
+    "identified and then removed; a set stopped at its account gate keeps it for "
+    "the run that answers the gate"
 )
 #: One ``--out`` help, because ``intake set`` writes the tracklist ``intake identify`` does.
 _OUT_HELP = (
@@ -725,7 +726,8 @@ def intake_set(ctx) -> Envelope:
         recognize.assert_recognition_ready()
         out = _tracklist_dir(cfg, ctx.args.out, local if local is not None else source.strip())
         job = None
-        with _recording(cfg, source, local, ctx.progress) as held:
+        kept_for = frozenset({ACCOUNT_GATE})
+        with _recording(cfg, source, local, ctx.progress, keep_at=kept_for) as held:
             playlist = (
                 early if locked else _set_playlist_name(held.page, **words, from_url=local is None)
             )
