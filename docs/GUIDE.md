@@ -2288,6 +2288,14 @@ crate export set TRACKLIST [--name NAME]    # a set or typed tracklist as a priv
 crate export archive [NAME]                 # file a downloaded set's playlist in Downloaded Sets <year>, recorded as taken
 ```
 
+`intake set` names the set from its page when `--dj` and `--set-name` are
+not given: the uploader, and the title less the uploader in front of it, each
+with its pictographs, emoji, box drawing and other symbols (a degree sign
+among them) read as a space, joiners dropped and the spaces closed (U1128).
+Letters in any script, punctuation, math and currency signs stay. A word you
+type is used exactly as typed, and a title of symbols alone asks for
+`--set-name`.
+
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score; the rest are named on
 the gate. With no tracklist it backfills INSPIRATION playlists that have no
