@@ -67,7 +67,8 @@ def _pair_unwritten(state: gates.RunState) -> str:
         f"; its rekordbox half is approved and not written yet, since sync pair writes "
         f"neither side until both gates are answered: answer skip on {PAIR_ACCOUNT_GATE} "
         f"to write the rekordbox half alone and leave the account as it is, refused "
-        f"stale with nothing written if a list moved since the plan"
+        f"with nothing written if a list moved since the plan or the rehearsal rule "
+        f"now asks for a rehearsal"
     )
 
 

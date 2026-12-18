@@ -281,8 +281,9 @@ take it as any provider stop, after the hour.
   `sync.pair.account` with a `sync-pair-unwritten` warning, and that gate's
   screen carries `rekordbox half`, saying it is not written yet. To hold
   the account half, answer `skip` on `sync.pair.account`, which writes the
-  rekordbox half alone and leaves the account as it is (refused stale,
-  writing nothing, if a list moved since the plan; plan again), the next pass
+  rekordbox half alone and leaves the account as it is (refused, writing
+  nothing, if a list moved since the plan or the rehearsal rule now asks
+  for a rehearsal; plan again), the next pass
   offering the account half again; never leave the gate open, since an open
   gate writes neither side. A rehearsal's figures are not a write's: report
   what the `sync-pair-written` warning of the command that wrote says,
