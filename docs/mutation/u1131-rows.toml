@@ -1,0 +1,96 @@
+name = "u1131"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_spend_said_inside"
+description = "_with_provider_spend: count the continued verb's calls again on the outer line"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''    spent = _provider_spend().since(before).since(said)'''
+new = '''    spent = _provider_spend().since(before)'''
+
+[[rows]]
+id = "M2_isrc_said_inside"
+description = "_with_isrc_lookups: count the continued verb's asked lookups again on the outer line"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''    asked = max(0, now[1] - before[1] - said[1])'''
+new = '''    asked = max(0, now[1] - before[1])'''
+
+[[rows]]
+id = "M3_unsaid_span"
+description = "_unsaid: drop the exclusion of what a nested boundary reported, so a keychain line is said twice"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''        if index >= before and not any(index in span for span in said)'''
+new = '''        if index >= before'''
+
+[[rows]]
+id = "M4_unsaid_before"
+description = "_unsaid: read the whole process list, so a line from an earlier command is said again"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''        if index >= before and not any(index in span for span in said)'''
+new = '''        if not any(index in span for span in said)'''
+
+[[rows]]
+id = "M5_stop_said_inside"
+description = "_dispatched: say a call ceiling stop the continued verb already said"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''    if stopped is not None and not reported and not inside.stop_said:'''
+new = '''    if stopped is not None and not reported:'''
+
+[[rows]]
+id = "M6_report_to_outer"
+description = "_dispatched: never tell the enclosing dispatch what this one reported"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''    if continued and outer is not None:
+        # A nested scope'''
+new = '''    if False:
+        # A nested scope'''
+
+[[rows]]
+id = "M7_stop_reported_up"
+description = "_dispatched: never mark the stop as said to the enclosing dispatch"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''        outer.took(before, _Marks.taken(), stop_said=stopped is not None)'''
+new = '''        outer.took(before, _Marks.taken(), stop_said=False)'''
+
+[[rows]]
+id = "M8_bound_span"
+description = "_Inside.took: record an empty span for the bound notes, so the outer says them again"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''        self.bound = (*self.bound, range(before.bound, after.bound))'''
+new = '''        self.bound = (*self.bound, range(after.bound, after.bound))'''
+
+[[rows]]
+id = "M9_only_a_continuation"
+description = "_dispatched: report to the enclosing dispatch whether or not it is a continuation, the review's fix round"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''    if continued and outer is not None:
+        # A nested scope'''
+new = '''    if outer is not None:
+        # A nested scope'''
+
+[[rows]]
+id = "M10_decide_marks_continuation"
+description = "runs._continued: dispatch the continued verb without marking it a continuation"
+file = "src/cratekit/cli/verbs/runs.py"
+surface = "user"
+tests = ["tests/test_run_decide_continue_warnings.py", "tests/test_run_decide_continue.py", "tests/test_provider_gate.py"]
+old = '''    with cli.continuation():'''
+new = '''    if True:'''

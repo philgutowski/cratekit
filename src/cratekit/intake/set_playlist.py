@@ -73,6 +73,10 @@ AMBIGUOUS_ROWS = "two collection rows claim its file"
 SUPPRESSED = "suppressed"
 NOT_LANDED = "its file did not land"
 
+#: The gate's line, beside ``set tracks``, counting the members a held row
+#: already stands for (U1136); absent when the set names no row twice.
+MERGED = "set merged"
+
 #: The report states a landing's files were downloaded for (U113's rule).
 DOWNLOADED_STATES = frozenset({"missing", "offered"})
 
@@ -105,9 +109,10 @@ class SetWords:
 #: The flags that stand in for the page, each with its metavar and help.
 _WORD_FLAGS = (
     ("--dj", "NAME", "who played the set, as the playlist names them (default: the uploader "
-        "the fetched page named)"),
+        "the fetched page named, less its symbols and emoji)"),
     ("--set-name", "NAME", "the set's name, abbreviated as you want it in the playlist "
-        "(default: the fetched page's title, less the uploader's name in front of it)"),
+        "(default: the fetched page's title, less the uploader's name in front of it "
+        "and its symbols and emoji)"),
     ("--set-date", "YYYY-MM", "the month the set is from, YYYY-MM or YYYY-MM-DD (default: "
         "the day the fetched page says the recording went up)"),
     ("--posted", "YYYY-MM-DD", "the day the set went up on its service, as the playlist opens "
@@ -198,9 +203,11 @@ def words_from_page(
     wanted. ``job_id`` rides only in the refusal's detail, so a call before
     the job is queued names the set as a call after it does (U129).
     """
+    from cratekit.export.set_common import plain_words
+
     page = page if isinstance(page, Mapping) else {}
-    who = (dj if dj is not None else str(page.get(fetch.PAGE_UPLOADER) or "")).strip()
-    title = str(page.get(fetch.PAGE_TITLE) or "").strip()
+    who = (dj if dj is not None else plain_words(page.get(fetch.PAGE_UPLOADER) or "")).strip()
+    title = plain_words(page.get(fetch.PAGE_TITLE) or "")
     what = (set_name if set_name is not None else _without_leading(title, who)).strip()
     when = _month_of(set_date, str(page.get(fetch.PAGE_UPLOAD_DATE) or ""))
     missing = [
@@ -508,6 +515,38 @@ class SetPlaylistPlan:
     #: in :func:`identity`: it changes nothing written, so a re-plan keeps the digest.
     posted_ignored: dict[str, str] | None = None
     digest: str = ""
+
+    @property
+    def held(self) -> tuple[Member, ...]:
+        """The members the playlist holds, one per row, in set order (U1136).
+
+        THE ONE COUNT, read by the gate's ``set tracks`` and by
+        :func:`write_members`. A member whose file did not land is named
+        left out; past those, the write holds fewer only when a landing's
+        ``by_target`` gives two of these one row (two targets one row, or a
+        target a row another member holds), which a plan cannot see; no
+        landing driven reaches it. Derived from the members and kept out of
+        :func:`identity`, which names every member.
+        """
+        return held_members(self.members)
+
+
+def _row_key(member: Member) -> tuple[str, str]:
+    """The row a member is written as: its content id, else the target the landing makes a row of."""
+    return ("row", member.content_id) if member.content_id else ("target", member.target)
+
+
+def held_members(members: Sequence[Member]) -> tuple[Member, ...]:
+    """``members`` less every one whose row an earlier position already holds (U1136).
+
+    Two heard versions resolving to one library row, or tied to one staged
+    file the landing makes one row of, are one membership; the first
+    position is kept, as ``dict.fromkeys`` over the written ids keeps it.
+    """
+    first: dict[tuple[str, str], Member] = {}
+    for one in members:
+        first.setdefault(_row_key(one), one)
+    return tuple(first.values())
 
 
 @dataclass(frozen=True, slots=True)
@@ -1019,9 +1058,15 @@ def facts(plan: SetPlaylistPlan) -> dict[str, Any]:
             else "found live by its name under the folder, or made"
         ),
         "set job": plan.job_id,
-        "set tracks": len(plan.members),
-        "set left out": len(plan.left),
+        "set tracks": len(plan.held),
     }
+    # The members a held row already stands for, said beside the count (U1136).
+    if merged := len(plan.members) - len(plan.held):
+        shown[MERGED] = (
+            f"{merged} heard twice, held once: a second version of a track resolves "
+            f"to a row the playlist already holds, and it holds each row once"
+        )
+    shown["set left out"] = len(plan.left)
     # The frozen name winning over --posted is the day said, when both are.
     if note := plan.posted_ignored or plan.posted_fallback:
         shown["posted day"] = note["message"]
@@ -1169,18 +1214,21 @@ def write_members(
     no row is left. ``add_memberships`` adds only what is absent, so a
     backfill run twice adds nothing, and a row two reports resolved to is one
     member. Nothing is written for a set of no members: an empty playlist
-    under a folder kept for good is not the set.
+    under a folder kept for good is not the set. The rows asked for are the
+    plan's :attr:`~SetPlaylistPlan.held`, the count its gate showed (U1136);
+    every member whose row was not made is left, each position named.
     """
     rows = dict(by_target or {})
-    ids: list[str] = []
-    left: list[Left] = []
-    for one in plan.members:
-        held = one.content_id or rows.get(one.target, "")
-        if held:
-            ids.append(held)
-        else:
-            left.append(Left(one.position, one.artist, one.title, one.state, NOT_LANDED))
-    distinct = tuple(dict.fromkeys(ids))
+
+    def row_of(one: Member) -> str:
+        return one.content_id or rows.get(one.target, "")
+
+    left = [
+        Left(one.position, one.artist, one.title, one.state, NOT_LANDED)
+        for one in plan.members
+        if not row_of(one)
+    ]
+    distinct = tuple(dict.fromkeys(held for one in plan.held if (held := row_of(one))))
     if not distinct:
         return Written(
             name=plan.name,

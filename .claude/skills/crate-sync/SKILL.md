@@ -363,12 +363,22 @@ its plan, and answer `approve --actor session`; when it is refused
 --rehearse` first, then answer. The closing report names each such playlist
 as "every track already owned, twin made", with its folder and track count.
 
+Which entries are acted on (U1139): every `owned_whole` entry, by its
+`commands`, and every `owned_landing` entry by its mark command alone, since
+the pass's own landing makes its twin once its gate is answered. A set
+export, or any playlist the export ledger records, is in neither. `owned_left` names
+one three passes in a row listed and left, with no command: name it once in
+the closing report as left, run nothing for it, answer no run waiting for
+its job, and ask nothing; it returns to `owned_whole` when something about
+it changes.
+
 A night's pass and the menu bar app's Sync (`crate sync land --pairs`) plan
 both themselves and leave them waiting (R-2667): `crate status` lists a run
 of `sync mark --job JOB_ID` at `sync.mark.confirm` and one of `sync twins
 --job JOB_ID` at `sync.twins.approve`, and that pass's
 `data.summary.owned_gates` names each `run`. Skip a playlist Phillip already
-finished in the app's approval window. Otherwise answer the waiting run
+finished in the app's approval window, and one the pass names under
+`owned_left`. Otherwise answer the waiting run
 rather than planning another, after reading its screen with `crate run show
 RUN_ID`, by the same rules: `crate run decide RUN_ID GATE OPTION --actor
 session --continue`. A run named under `stale_runs` holds an answer over a
