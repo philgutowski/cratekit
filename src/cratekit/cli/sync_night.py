@@ -11,6 +11,13 @@ alone, refusing beside rekordbox, a live job driver or the staging lock; it refu
 (R-1499); it holds the night's call budget (:mod:`cratekit.core.night_budget`);
 and it continues its own pass when waiting is what mends the stop.
 
+A scheduled firing refused for no internet writes a retry (U1140,
+:mod:`cratekit.cli.night_retry`): an agent that runs ``sync night --retry`` an
+hour later, then hourly, inside the night's budget window, until a retry finds
+the internet or three have not. A retry is a firing like any other, through
+the same checks in the same order; one with no retry pending runs nothing and
+writes nothing.
+
 It never approves a gate, mints the acknowledgment, writes the database or
 opens rekordbox. Each firing writes one record to ``night_status`` that keeps
 whatever is still owed, written before its phone clip cut and again after it,
@@ -22,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import json
 import time
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
@@ -30,7 +36,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from cratekit.cli import gates, registry, sync_pair_step, tail
+from cratekit.cli import gates, night_retry, registry, sync_pair_step, tail
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.core import (
     config,
@@ -111,6 +117,14 @@ def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
             "the run, pass and staging folder a landing needs, and run nothing"
         ),
     )
+    parser.add_argument(
+        "--retry",
+        action="store_true",
+        help=(
+            "run as the retry a night refused for no internet scheduled; with no retry "
+            "pending, or past the window's last hour, it runs nothing"
+        ),
+    )
     parser.set_defaults(_handler=sync_night)
 
 
@@ -135,16 +149,9 @@ def status_path() -> Path:
 def read_status(path: Path | None = None) -> dict[str, Any] | None:
     """The last firing's record, None when none has run, ``ValueError`` when unreadable."""
     target = path if path is not None else status_path()
-    try:
-        text = target.read_text(encoding="utf-8")
-    except FileNotFoundError:
+    record = night_retry.load_json(target)
+    if record is None:
         return None
-    except OSError as exc:
-        raise ValueError(f"{target} could not be read ({exc})") from None
-    try:
-        record = json.loads(text)
-    except ValueError:
-        raise ValueError(f"{target} is not JSON") from None
     if (
         not isinstance(record, dict)
         or record.get("schema") != STATUS_SCHEMA
@@ -157,14 +164,7 @@ def read_status(path: Path | None = None) -> dict[str, Any] | None:
 
 def _write_status(record: Mapping[str, Any]) -> str | None:
     """Write the record; answer why it could not be, or None."""
-    target = status_path()
-    try:
-        config.mkdir_private(target.parent)
-        payload = json.dumps(dict(record), indent=2, sort_keys=True) + "\n"
-        config.atomic_write_bytes(payload.encode("utf-8"), target)
-    except OSError as exc:
-        return f"the night pass's status could not be written to {target} ({exc})"
-    return None
+    return night_retry.save_json(status_path(), record, "the night pass's status")
 
 
 #: The record's field for the noon to noon window the firing counts against (U1074).
@@ -179,11 +179,16 @@ class _Firing:
     started: datetime
     run_id: str
     fields: dict[str, Any] = dataclasses.field(default_factory=dict)
+    #: The retry this firing runs as (U1140), None for a firing of the schedule.
+    retry: dict[str, Any] | None = None
 
     @property
     def head(self) -> str:
         """The line's head: the budget's night and the time it really ran (U1074)."""
-        return f"night of {self.night}, run at {_local_time(self.started)}"
+        head = f"night of {self.night}, run at {_local_time(self.started)}"
+        if self.retry is not None:
+            head += f", retry {night_retry.number(self.retry)} of {night_retry.TRIES}"
+        return head
 
     def record(self, outcome: str, line: str, **more: Any) -> dict[str, Any]:
         record: dict[str, Any] = {
@@ -697,10 +702,27 @@ def _show_last(ctx: Context) -> Envelope:
         rows.append({"key": "sync.night.leftovers", "title": "left behind", "status": "info",
                      "detail": f"{record['leftovers']} track(s), named by crate sync leftovers "
                      f"once the pass is marked ({record.get('leftovers_log')})", "remedy": None})
+    retry = _retry_for(record)
+    rows.extend(night_retry.attempt_rows(retry))
+    pending = night_retry.pending_words(retry, _clock())
+    if pending:
+        rows.append({"key": "sync.night.retry.pending", "title": "retry pending",
+                     "status": "info", "detail": pending, "remedy": None})
     return ctx.envelope(
-        data={"checks": rows, "summary": {"night": record}},
+        data={"checks": rows, "summary": {"night": record, "retry": retry}},
         outcome=Outcome.NO_OP,
     )
+
+
+def _retry_for(record: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The retry of the last record's night (U1140), None for another night or unread."""
+    try:
+        retry = night_retry.read()
+    except ValueError:
+        return None
+    if retry is None or (record and retry.get("night") != record.get("night")):
+        return None
+    return retry
 
 
 def _envelope(
@@ -748,6 +770,7 @@ def _refused(
         )
     else:
         line = f"{firing.head}: {line_head}: {cause.message}"
+    line += _retry_words(firing, cause, line)
     # The firing's own act and power, kept beside an owed record's (U982).
     refusal = {"outcome": REFUSED, "night": firing.night, "run_id": firing.run_id,
                "ended": _iso(_clock()), "reason": cause.reason, "line": line, "next": step,
@@ -769,12 +792,60 @@ def _refused(
     return rebuilt(error, dataclasses.replace(cause.at(VERB), detail=detail))
 
 
+def _retry_words(firing: _Firing, cause: Cause, line: str) -> str:
+    """The refusal's clause on retrying (U1140), and the retry kept or written.
+
+    A retry refused offline takes a try, refused for anything else takes none;
+    a firing of the schedule refused offline schedules the retry. Any other
+    refusal of a firing of the schedule says nothing and schedules nothing.
+    """
+    offline = (cause.detail or {}).get(REFUSAL_KEY) == OFFLINE
+    if firing.retry is not None:
+        try:
+            now_kept = night_retry.read()
+        except ValueError:
+            now_kept = None
+        if now_kept != firing.retry:
+            # Ended or changed meanwhile, by remove or a firing by hand: left as it is.
+            return "; the retry changed while this firing ran, so it is left as it is"
+        kept, words = night_retry.after_refusal(
+            firing.retry, _clock(), offline=offline, reason=cause.reason, line=line
+        )
+        trouble = night_retry.write(kept)
+        return f"; {words}" + (f" ({trouble})" if trouble else "")
+    if not offline:
+        return ""
+    return "; " + night_retry.schedule(firing.night, firing.started, line, run_id=firing.run_id)
+
+
+def _no_retry(ctx: Context, why: str) -> Envelope:
+    """``--retry`` with nothing pending: said, nothing run and nothing written (U1140)."""
+    return ctx.envelope(
+        data={
+            "checks": [
+                {"key": CHECK, "title": "night pass", "status": "info",
+                 "detail": f"no retry ran: {why}", "remedy": None}
+            ],
+            "summary": {"night": None, "retry": None},
+        },
+        outcome=Outcome.NO_OP,
+    )
+
+
 def sync_night(ctx: Context) -> Envelope:
     """Take one sync pass, unattended, to its landing gate. See the module docstring."""
     if getattr(ctx.args, "last", False):
         return _show_last(ctx)
     started = _clock()
-    firing = _Firing(night=night_budget.night_of(started), started=started, run_id=ctx.run.run_id)
+    retry: dict[str, Any] | None = None
+    if getattr(ctx.args, "retry", False):
+        retry, why = night_retry.due(started)
+        if retry is None:
+            return _no_retry(ctx, why)
+    firing = _Firing(
+        night=night_budget.night_of(started), started=started, run_id=ctx.run.run_id,
+        retry=retry,
+    )
     power = preflight.on_battery()
     if power is not None:
         # Absent when unread, never a guess (U982).
@@ -800,6 +871,22 @@ def sync_night(ctx: Context) -> Envelope:
             pass_run = _continued(last)
             if pass_run is None:
                 _nothing_waits(cfg, last)
+            # Past every check: a retry is done, a firing of the schedule ends any
+            # retry left from before (U1140).
+            if retry is not None:
+                # Read again under the lock, so a retry another firing ended
+                # meanwhile never runs a second pass.
+                retry, why = night_retry.due(started)
+                if retry is None:
+                    return _no_retry(ctx, why)
+                firing.retry = retry
+                firing.fields["retry"] = night_retry.number(retry)
+                trouble = night_retry.write(night_retry.ran(retry, started))
+                if trouble:
+                    # Unrecorded, the next slot would run the pass again.
+                    return _no_retry(ctx, trouble)
+            else:
+                night_retry.clear()
             settings = provider_gate.GateSettings.from_config(cfg)
             opened = night_budget.open_night(cfg.provider.night_calls, now=started)
             firing.fields.update(budget=opened.budget, spent_tonight=opened.spent_before)
@@ -827,11 +914,26 @@ def sync_night(ctx: Context) -> Envelope:
             ended = _settled(ctx, firing, code, envelope, continued=pass_run)
             firing.fields[CLIPS_KEY] = _cut_clips(cfg, ctx)
             ended = _settled(ctx, firing, code, envelope, continued=pass_run)
+            if retry is not None:
+                _retry_ended()
     except CratekitError as exc:
         raise _refused(firing, exc, last) from None
     if isinstance(ended, CratekitError):
         raise ended
     return ended
+
+
+def _retry_ended() -> None:
+    """Put the pass's outcome and line on the retry that ran it (U1140)."""
+    try:
+        state, record = night_retry.read(), read_status()
+    except ValueError:
+        return
+    if state is not None and state["status"] == night_retry.RAN:
+        night_retry.write(night_retry.ended(
+            state, record.get("outcome") if record else None,
+            record.get("line") if record else None,
+        ))
 
 
 def _settled(

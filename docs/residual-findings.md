@@ -2263,3 +2263,117 @@ producer is a hand edited non standard spelling.
 **Closes when:** a test drives `assert_read_back` with a playlist found and added to (`added` below the members) whose read back lacks a member, and asserts `session-committed-unverified` naming it missing. Earns an issue by the board bar's (d): a guard on a path that writes kills nothing on its own.
 
 **Closed 2026-12-18, R-2737 (#1580).** `tests/test_set_inspiration_playlist.py` drives `assert_read_back` with a playlist found by name and added to whose read back lacks a member, refused and the member named missing, and the same read back whole in rekordbox's own order, not refused; row S2 measured again in `docs/mutation/r2737.md` is killed.
+
+---
+
+## R-2738. A set job with no frozen name is looked up by its page's cleaned name, so a playlist made from a symbol title before U1128 is not found by it
+
+**Found:** at the review of the branch for #1552, U1128, 2026-12-17.
+
+**The mechanism.** U1128 cleans a page's title and uploader before they name a set (`set_common.plain_words`, called by `set_playlist.words_from_page`). A job carries a frozen name since U129, and the frozen name wins everywhere. A job queued before that freeze, or one whose set could not be named when it was queued, has none, so `names_for_job`, `set_playlist.name_found` and the redate readers recompute its name from the page. For a page whose title or uploader holds a pictograph, emoji or box drawing character, that name now differs from the one a playlist made before U1128 carries. `playlist_names` keeps the form made before U1091 as a second spelling; nothing keeps the form made before U1128.
+
+**Measured cost.** Not driven: no job queued before this unit was read. A miss would show as a backfill planning a playlist already made, or a rename or redate not finding one, each at its own gate.
+
+**Closes when:** a reader that recomputes a set's name tries the uncleaned spelling after the cleaned one, as `playlist_names` tries the form made before U1091, or a read of a real job store shows no unfrozen set job whose page carries a symbol. Ledger only: it needs a job older than U129 and a symbol in its page.
+
+---
+
+## R-2739. A night retry started before its window's last hour is not cut at the window's end
+
+**Found:** at the plan of #1565, U1140, 2026-12-17.
+
+**The mechanism.** A retry starts only at or before an hour before its budget window ends (`night_retry.MARGIN`), and a firing of the agent after that runs nothing. A pass that starts in time runs to its gate however long it takes, as every firing of the night does, and nothing stops it at noon.
+
+**Measured cost.** Not driven. A pass longer than an hour started at the last slot spends past noon from the night that began the day before, within that night's call budget.
+
+**Closes when:** the night's provider line stops a pass at its window's end, for every firing. Ledger only.
+
+---
+
+## R-2740. A night retry that finds the internet but cannot record its run runs no pass and says so only on its own output
+
+**Found:** at the review of #1565, U1140, 2026-12-17.
+
+**The mechanism.** `crate sync night --retry` writes the retry as `ran` under the staging lock before its pass, and runs no pass when that write fails (`cli/sync_night.py`), so a later slot never runs a second pass. It then answers a no op with the write's reason and writes nothing else, so `crate sync night --last` and `crate schedule show` still name the same retry as pending at its next slot.
+
+**Measured cost.** Driven with the write stood in to fail: no pass, a no op, and `--last` unchanged. The producer, a state file that reads but cannot be written, was not driven. Each later slot repeats the same no op until the window's last hour, and the night's pass waits for the next night.
+
+**Closes when:** the record line says the slot found the internet and could not record its run. Ledger only.
+
+---
+
+## R-2741. The menu bar app does not show a night retry pending
+
+**Found:** at the plan of #1565, U1140, 2026-12-17.
+
+**The mechanism.** `crate schedule show` gained a `schedule.retry` row and `retry` in its summary (U1140), and the app's schedule fixtures carry them, but the app's Sync and night pass section reads only the rows it already knew, so a retry pending at 04:17 shows nowhere in the menu.
+
+**Measured cost.** Read, not driven: the app was not changed. The night's line, as `crate sync night --last` and doctor print it, ends with the retry's hour.
+
+**Closes when:** the app shows the retry row, a Swift card. Ledger only.
+
+---
+
+## R-2742. A pass whose tail runs over download staging may walk into a set's own folder waiting at its gate
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` keeps each set's files in `set-JOB`
+inside download staging until its landing is applied. `sync land` and `label
+sync --go` run their tail over staging itself; a real `tag folder
+--queue-only` over staging queued a waiting set's files beside the pass's own,
+and `name apply` walks the folder tree too. The landing of staging takes its
+top level only, so no set file is landed by the pass. Bandcamp batch folders
+inside staging had this shape before this unit.
+
+**Measured cost.** Not driven past the queue (the tag job would search the
+catalogues): a set's files may be tagged or renamed by another pass, which at
+worst moves its waiting gate's digest, read `decision-stale` at its apply and
+planned again by running `intake land-set` again. Unmeasured.
+
+**Closes when:** the tail's walks over staging leave its subfolders out, or a
+pass refuses beside a set folder holding files. Ledger only until a cost is
+driven.
+
+---
+
+## R-2743. A set's track refused for good is asked of the provider again once after each landing of the set
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` gives each landing of a set a missing list
+and a download of its own, numbered by the landings recorded, so the part
+after a landing asks afresh. A track the provider refused for good (lossy only,
+unavailable) is still missing, so it is listed and asked once more in that
+part; refused again, the set reads `landed`, and later runs reuse that part's
+download and ask nothing.
+
+**Measured cost.** Driven in `tests/test_intake_land_set.py`: one provider
+request per such track after each landing, refused again; nothing downloaded
+or misreported.
+
+**Closes when:** a part's missing list leaves out a track an earlier part's
+download refused for good, unless a person asks for it again. Ledger only.
+
+---
+
+## R-2744. A track two sets miss is downloaded twice when the first set stops on a refusal before its landing
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` reads each set's missing list against the
+library and the set's own folder only. When the first set stops on a refusal
+(two files `name apply` would give one name, a failed rehearsal), the run goes
+on to the next, whose missing list still lacks the shared track, so it is
+downloaded again into the second set's folder. A set that waits at its gate
+ends the run, so this does not happen then.
+
+**Measured cost.** Driven at review: the fake adapter fetched the shared track
+twice and both set folders held a copy. Whether the first set's later landing
+files a second copy into the library was not driven (the native landing was
+stood in), so that cost is unmeasured. Two uploads of one mix share most
+tracks, so the shape is reachable.
+
+**Closes when:** a set's missing list counts a file another set's folder holds
+as staged and names it, or the later landing is shown to refuse or skip a copy
+the library already holds. Ledger only until the landing's cost is measured.

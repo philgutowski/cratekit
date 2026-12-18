@@ -109,9 +109,10 @@ class SetWords:
 #: The flags that stand in for the page, each with its metavar and help.
 _WORD_FLAGS = (
     ("--dj", "NAME", "who played the set, as the playlist names them (default: the uploader "
-        "the fetched page named)"),
+        "the fetched page named, less its symbols and emoji)"),
     ("--set-name", "NAME", "the set's name, abbreviated as you want it in the playlist "
-        "(default: the fetched page's title, less the uploader's name in front of it)"),
+        "(default: the fetched page's title, less the uploader's name in front of it "
+        "and its symbols and emoji)"),
     ("--set-date", "YYYY-MM", "the month the set is from, YYYY-MM or YYYY-MM-DD (default: "
         "the day the fetched page says the recording went up)"),
     ("--posted", "YYYY-MM-DD", "the day the set went up on its service, as the playlist opens "
@@ -202,9 +203,11 @@ def words_from_page(
     wanted. ``job_id`` rides only in the refusal's detail, so a call before
     the job is queued names the set as a call after it does (U129).
     """
+    from cratekit.export.set_common import plain_words
+
     page = page if isinstance(page, Mapping) else {}
-    who = (dj if dj is not None else str(page.get(fetch.PAGE_UPLOADER) or "")).strip()
-    title = str(page.get(fetch.PAGE_TITLE) or "").strip()
+    who = (dj if dj is not None else plain_words(page.get(fetch.PAGE_UPLOADER) or "")).strip()
+    title = plain_words(page.get(fetch.PAGE_TITLE) or "")
     what = (set_name if set_name is not None else _without_leading(title, who)).strip()
     when = _month_of(set_date, str(page.get(fetch.PAGE_UPLOAD_DATE) or ""))
     missing = [
@@ -716,6 +719,15 @@ def _landed(cfg: config.Config, job_id: str) -> tuple[Mapping[str, Any], ...]:
         record.detail[RECORD_KEY]
         for record in sorted(found, key=lambda one: one.session_id, reverse=True)
     )
+
+
+def landings(cfg: config.Config, job_id: str) -> tuple[Mapping[str, Any], ...]:
+    """Every landing of this job that recorded its playlist, the newest first (U1135).
+
+    ``intake land-set`` numbers a set's missing list by them, so each landing
+    of the set has a list and a download of its own.
+    """
+    return _landed(cfg, job_id)
 
 
 def recorded_names(cfg: config.Config, job_id: str) -> tuple[str, ...]:

@@ -1216,7 +1216,7 @@ beside a pass holding the staging lock.
 
 ### Staging lock
 `core/staging_lock.py` (U293): one advisory lock, held by `sync land`,
-`label sync --go` and `sync night` for a whole run, and by `schedule install`
+`label sync --go`, `intake land-set` (U1135) and `sync night` for a whole run, and by `schedule install`
 and `schedule remove` around their bootout (U295), so two passes never
 download into the one staging folder; a second refuses `staging-held`. The
 driver lock's rules, and reentrant within one process.

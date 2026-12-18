@@ -82,6 +82,14 @@ def build(parser, entry) -> None:
         "--job", default=None, metavar="JOB_ID",
         help="continue the acquisition already queued under this identifier",
     )
+    parser.add_argument(
+        INTO_FLAG, default=None, metavar="FOLDER", dest="into",
+        help=(
+            "put every downloaded track in this folder of its own, directly inside "
+            "download staging, rather than in download staging itself, so a landing "
+            "of that folder takes this download alone (U1135); frozen on the job"
+        ),
+    )
     parser.set_defaults(_handler=acquire_download)
 
 
@@ -99,6 +107,10 @@ def download_argv(job) -> list[str]:
 #: reads nothing but the job (KTD9).
 LIST = "list"
 TRACKS = "tracks"
+#: The folder of its own a download commits each track into (U1135), absolute, or
+#: absent for download staging itself; and the flag that names it.
+INTO = "into"
+INTO_FLAG = "--into"
 
 #: Where one item's download waits before the engine commits it. A dotfile, so the
 #: folder walks of tagging and analysis skip an unfinished attempt.
@@ -220,7 +232,14 @@ def acquire_download(ctx) -> Envelope:
             "name the list of tracks to acquire",
             "or continue an acquisition already queued with --job JOB_ID",
         )
+    if ctx.args.job and getattr(ctx.args, "into", None) is not None:
+        raise _unusable(
+            f"{INTO_FLAG} names the folder a new acquisition lands in, and job "
+            f"{ctx.args.job} froze its own when it was queued",
+            f"drop {INTO_FLAG} and continue it with --job {ctx.args.job} alone",
+        )
     cfg = load_config(("acquire.cli",))
+    into = own_folder(cfg, ctx.args.into) if getattr(ctx.args, "into", None) is not None else None
     with jobs.open_store() as store:
         if ctx.args.job:
             # Before the sweep and the reconcile, so a refused command changes nothing.
@@ -236,10 +255,35 @@ def acquire_download(ctx) -> Envelope:
             extra = {"quality": said} if said else None
             return ctx.envelope(data=jobs.reported(store, job, extra), warnings=warnings)
         # Read from the path as typed, so ``read_list`` can still refuse a pasted URL.
-        job = queue_list(store, cfg, Path(str(ctx.args.list)), handler_key=ctx.entry.handler_key)
+        job = queue_list(
+            store, cfg, Path(str(ctx.args.list)), handler_key=ctx.entry.handler_key,
+            extra={INTO: str(into)} if into is not None else None,
+        )
         if job is None:
             return ctx.envelope(data=no_job("no-tracks"), outcome=Outcome.NO_OP)
         return ctx.envelope(data=jobs.reported(store, job))
+
+
+def own_folder(cfg: config.Config, given: str) -> Path:
+    """``given`` as the absolute folder of its own a download may land in, or the refusal.
+
+    ONE PLAIN FOLDER DIRECTLY INSIDE DOWNLOAD STAGING (U1135), so the tracks
+    stay where staging is swept and read, never the staging folder itself,
+    a dot folder the walks skip, or anywhere else on the disk.
+    """
+    root = Path(cfg.paths.download_staging).expanduser().absolute()
+    folder = Path(given).expanduser().absolute()
+    # RESOLVED TOO, so a link inside staging to a folder outside it is refused.
+    inside = folder.parent == root and folder.resolve().parent == root.resolve()
+    if not inside or folder.name.startswith(".") or not folder.name.strip():
+        raise _unusable(
+            f"{INTO_FLAG} {given} is not a folder of its own directly inside download "
+            f"staging {root}, so the download would land where no landing of its own "
+            f"reads it; nothing was queued",
+            f"name a folder such as {root / 'set-JOB'}",
+            into=str(folder), staging=str(root),
+        )
+    return folder
 
 
 def queue_list(
@@ -744,7 +788,10 @@ def _acquire(job, item, cfg) -> jobs.Produced:
     required = result.requires_lossy_marker or lossy_landing(
         landed, policy=per_item.lossless_policy
     )
-    final = root / marked_name(landed, cfg.naming.lossy_marker or "", required=required)
+    # A FOLDER OF ITS OWN WHEN THE JOB FROZE ONE (U1135), else staging itself.
+    into = payload.get(INTO)
+    destination = Path(str(into)) if into else root
+    final = destination / marked_name(landed, cfg.naming.lossy_marker or "", required=required)
     if final.exists():
         # Checked after the download, the only point the name is known. Refused rather
         # than replaced, since what is there may have been kept on purpose.
@@ -860,11 +907,13 @@ def acquire_audit(ctx) -> Envelope:
 
 
 __all__ = [
-    "ACQUIRE_STAGING_DIRNAME", "AUDIT_QUEUE", "LIST", "LOSSLESS_EXTS", "LOSSY_EXTS", "TRACKS",
+    "ACQUIRE_STAGING_DIRNAME", "AUDIT_QUEUE", "INTO", "INTO_FLAG", "LIST", "LOSSLESS_EXTS",
+    "LOSSY_EXTS", "TRACKS",
     "UNDECIDED_EXTS", "acquire_audit", "acquire_download", "build", "build_audit",
     "checked_landing", "classify", "download_argv", "drive_queued", "findings", "frozen_tracks",
     "DECLINED_WARNING", "DownloadRead", "declined_warnings", "handle", "refused_for_good",
     "settled_for_good",
-    "marked_name", "queue_list", "read_download", "request_for", "staging_dir", "sweep_staging",
+    "marked_name", "own_folder", "queue_list", "read_download", "request_for", "staging_dir",
+    "sweep_staging",
     "track_name",
 ]

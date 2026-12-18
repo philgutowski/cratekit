@@ -29,6 +29,13 @@ nothing to recognise. One file already on this machine has no remote work at all
 Identification stops after it knows what is in the recording and downloads
 nothing.
 
+Once one or more set jobs have finished, `crate intake land-set JOB [JOB ...]`
+takes each to its landing gate in one command: its missing tracks are
+downloaded into a staging folder of its own, tagged, analysed and named, and
+the landing with its INSPIRATION playlist is planned and stops at its gate,
+one set at a time. Answer that gate, apply it, and run the same command again
+for the next set.
+
 If you already have the tracklist as text, none of the four apply. Resolving a
 list against the library is `match run`, below, and turning its missing lines
 into a download list is `intake missing --list`, which searches the provider

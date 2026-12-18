@@ -224,20 +224,30 @@ def _report(
             "download_refused": [],
             "replaced": [],
             "leftovers": 0,
-            "leftovers_log": None,
+            LEFTOVERS_LOG: None,
             tail.TIMINGS_KEY: [],
         },
     )
 
 
-#: The warning a pass that leaves tracks behind is named under (U1088).
+#: The warning a pass that leaves tracks behind is named under (U1088), and
+#: the summary key of the leftovers log it names.
 LEFTOVERS_WARNING = "sync-land-leftovers"
+LEFTOVERS_LOG = "leftovers_log"
+#: The warning naming the tracks the download refused for good.
+DOWNLOAD_REFUSED_WARNING = "sync-land-download-refused"
 
 
 def _left_behind_count(report: _Pass, more: int) -> None:
     """Add ``more`` tracks the pass leaves behind, refused for good or asked
-    about, and say the total in one warning, none while it is zero (U1088)."""
+    about, and say the total in one warning, none while it is zero (U1088).
+
+    The warning names the leftovers log, so a chain that keeps none, a set's
+    under ``intake land-set`` (U1135), counts them and says nothing of a log.
+    """
     report.summary["leftovers"] = int(report.summary.get("leftovers") or 0) + more
+    if LEFTOVERS_LOG not in report.summary:
+        return
     report.warnings[:] = [w for w in report.warnings if w.get("code") != LEFTOVERS_WARNING]
     count = report.summary["leftovers"]
     if count:
@@ -248,7 +258,7 @@ def _left_behind_count(report: _Pass, more: int) -> None:
                     f"{count} track(s) of this pass were left behind, refused for good by "
                     f"the download or waiting on a review question; they do not hold their "
                     f"playlists, and once the pass is marked crate sync leftovers names "
-                    f"each and why ({report.summary.get('leftovers_log')})"
+                    f"each and why ({report.summary.get(LEFTOVERS_LOG)})"
                 ),
             }
         )
@@ -1070,7 +1080,7 @@ def _intake(report: _Pass, run_id: str, cfg: config.Config) -> bool:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Listed:
+class Listed:
     #: The list to download, or None when every missing track is staged (U212).
     path: Path | None
     land_name: str
@@ -1078,7 +1088,7 @@ class _Listed:
     staged: int = 0
 
 
-def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> _Listed:
+def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> Listed:
     argv = ["intake", "missing", "--run", run_id]
     if without_cancelled:
         # Leaves cancelled jobs out; a failed one already ended the pass.
@@ -1115,7 +1125,7 @@ def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> 
             "ok",
             f"nothing to download: {staged} missing track(s) are {held}",
         )
-        return _Listed(path=None, land_name=land_name, staged=staged)
+        return Listed(path=None, land_name=land_name, staged=staged)
     report.summary["list"] = str(listed)
     report.check(
         MISSING,
@@ -1124,42 +1134,56 @@ def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> 
         f"listed as one at {listed}"
         + (f"; {staged} more {held}" if staged else ""),
     )
-    return _Listed(path=Path(str(listed)), land_name=land_name, staged=staged)
+    return Listed(path=Path(str(listed)), land_name=land_name, staged=staged)
 
 
-def _staged_on(listed: _Listed) -> str:
+def _staged_on(listed: Listed) -> str:
     """The clause a download that landed nothing adds when the pass staged tracks (U212)."""
     if not listed.staged:
         return ""
     return f"; the {listed.staged} staged track(s) are landed without it"
 
 
-def _download_job(store: jobs.JobStore, listed: Path, cfg: config.Config) -> jobs.Job | None:
-    """The newest download job already queued over this list, or None.
+def _download_job(
+    store: jobs.JobStore, listed: Path, cfg: config.Config, into: Path | None = None
+) -> jobs.Job | None:
+    """The newest download job already queued over this list into ``into``, or None.
 
-    So a continued pass does not download twice; a cancelled job is passed over.
+    So a continued pass does not download twice; a cancelled job is passed
+    over, and so is one landing in another folder (U1135), since its tracks
+    are not where this landing reads.
     """
     from cratekit.acquire import cli as acquire_cli  # noqa: PLC0415 - one module's key
 
     key = registry.entry(DOWNLOAD_VERB).handler_key
     wanted = str(listed.expanduser().absolute())
+    folder = str(into) if into is not None else ""
     # ``list_jobs`` is newest first.
     for job in jobs.list_jobs(store):
         if (
             job.handler_key == key
             and job.library_id == cfg.library.volume_id
             and str((job.payload or {}).get(acquire_cli.LIST) or "") == wanted
+            and str((job.payload or {}).get(acquire_cli.INTO) or "") == folder
             and job.state is not jobs.JobState.CANCELLED
         ):
             return job
     return None
 
 
-def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
+def download(
+    report: _Pass,
+    listed: Listed,
+    cfg: config.Config,
+    *,
+    into: Path | None = None,
+    refused_code: str = DOWNLOAD_REFUSED_WARNING,
+) -> int:
     """Download the list, skip what was refused for good, and return how many landed.
 
     A pass whose every missing track is already staged, as its own, has no list
-    (U212, R-1499).
+    (U212, R-1499). ``into`` is the folder of its own a set's download lands
+    in (U1135), and ``refused_code`` the warning its refusals are named under.
     """
     from cratekit.acquire import cli as acquire_cli  # noqa: PLC0415 - one module's reading
 
@@ -1167,7 +1191,7 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         report.check(DOWNLOAD, "info", "nothing downloaded: every missing track is staged already")
         return 0
     with jobs.open_store() as store:
-        job = _download_job(store, listed.path, cfg)
+        job = _download_job(store, listed.path, cfg, into)
         if (
             job is not None
             and job.state is jobs.JobState.FAILED
@@ -1176,7 +1200,10 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         ):
             job = jobs.retry(store, job.job_id)
     if job is None:
-        envelope = tail.required(report, DOWNLOAD, ["acquire", "download", str(listed.path)])
+        argv = ["acquire", "download", str(listed.path)]
+        if into is not None:
+            argv += [acquire_cli.INTO_FLAG, str(into)]
+        envelope = tail.required(report, DOWNLOAD, argv)
         job_id = str((envelope.get("data") or {}).get("job_id") or "")
         if envelope.get("outcome") == str(Outcome.NO_OP) or not job_id:
             report.check(
@@ -1207,7 +1234,7 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         reasons = sorted({str(row["reason"]) for row in refused})
         report.warnings.append(
             {
-                "code": "sync-land-download-refused",
+                "code": refused_code,
                 "message": (
                     f"{len(refused)} track(s) were refused by the download and are "
                     f"skipped ({', '.join(reasons)}): "
@@ -1239,6 +1266,10 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         + (f"; {len(refused)} refused and skipped" if refused else ""),
     )
     return done
+
+
+#: The name the pass calls, a seam its own tests stand in for.
+_download = download
 
 
 def _pairs_acknowledged(ctx: Context, report: _Pass) -> Envelope:
@@ -1643,7 +1674,7 @@ def _sync_land(ctx: Context) -> Envelope:
     cfg = _load()
     pairs = bool(getattr(ctx.args, "pairs", False))
     report = _report(ctx.progress, pairs=pairs, run_id=ctx.run.run_id)
-    report.summary["leftovers_log"] = str(leftovers.path_of(cfg))
+    report.summary[LEFTOVERS_LOG] = str(leftovers.path_of(cfg))
     taken = _resolve(report, cfg, ctx.args.pass_run) if ctx.args.pass_run else None
     try:
         with report.timed(PREFLIGHT):
@@ -1769,14 +1800,18 @@ __all__ = [
     "STEPS",
     "TAG",
     "TAIL",
+    "DOWNLOAD_REFUSED_WARNING",
+    "LEFTOVERS_LOG",
     "LEFTOVERS_WARNING",
     "LANDING_KEY",
     "LEFT_KEY",
+    "Listed",
     "OWNED_KEY",
     "OWNED_LANDING",
     "OWNED_LEFT",
     "UNRECORDED_WARNING",
     "build",
+    "download",
     "preflight",
     "sync_land",
 ]

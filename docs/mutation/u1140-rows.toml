@@ -1,0 +1,260 @@
+name = "u1140"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_slots_end_before_window"
+description = "slots: drop the window's last hour, so a slot is written past it"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        if at > last:
+            break'''
+new = '''        if False:
+            break'''
+
+[[rows]]
+id = "R2_slots_capped"
+description = "slots: carry tries alone, so a held lock leaves no slot for a try"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''MAX_SLOTS = 2 * TRIES'''
+new = '''MAX_SLOTS = 2 * TRIES + 1'''
+
+[[rows]]
+id = "R3_due_window"
+description = "due: drop the window check, so a Mac woken past the last hour runs a pass"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if now > latest_start(state):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R4_due_spent"
+description = "due: run a retry with no try left"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if state["status"] == SPENT or state["left"] <= 0:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R5_due_ran"
+description = "due: run again a retry that ran its pass"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if state["status"] == RAN:
+        return None, f"the retry of the night of {night} has run its pass"'''
+new = '''    if False:
+        return None, f"the retry of the night of {night} has run its pass"'''
+
+[[rows]]
+id = "R6_due_superseded"
+description = "due: run a retry a later firing superseded"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if state["status"] == SUPERSEDED:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R7_only_offline_takes_a_try"
+description = "after_refusal: any refusal takes a try"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if offline:
+        kept["left"] = int(state["left"]) - 1'''
+new = '''    if True:
+        kept["left"] = int(state["left"]) - 1'''
+
+[[rows]]
+id = "R8_no_try_left_spends"
+description = "after_refusal: keep the retry pending with no try left"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if left <= 0:
+        kept["status"] = SPENT'''
+new = '''    if left <= 0:
+        pass'''
+
+[[rows]]
+id = "R9_next_slot_window"
+description = "next_slot: name a slot past the window's last hour"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        if slot > now and slot <= latest_start(state):'''
+new = '''        if slot > now:'''
+
+[[rows]]
+id = "R10_one_retry_a_night"
+description = "schedule: let a hand firing reset the night's tries"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if kept is not None and kept.get("night") == night and kept["status"] in (PENDING, SPENT):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R11_zone_required"
+description = "read: accept a time with no zone"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if any(when.tzinfo is None for when in times):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R12_supersede_pending"
+description = "supersede: leave a pending retry pending"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if state is not None and state["status"] == PENDING:
+        write(superseded(state))'''
+new = '''    if False:
+        write(superseded(state))'''
+
+[[rows]]
+id = "S1_install_retry_macos"
+description = "install_retry: write off macOS"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if platform() != MACOS:
+        raise _retry_refused('''
+new = '''    if False:
+        raise _retry_refused('''
+
+[[rows]]
+id = "S2_install_retry_root"
+description = "install_retry: write for root"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if uid() == 0:
+        raise _retry_refused("a retry is never written for root")'''
+new = '''    if False:
+        raise _retry_refused("a retry is never written for root")'''
+
+[[rows]]
+id = "S3_install_retry_night_agent"
+description = "install_retry: write beside a night agent install did not write"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if not found.runs_the_night or found.crate is None or found.log is None:'''
+new = '''    if found.crate is None or found.log is None:'''
+
+[[rows]]
+id = "S4_install_retry_lock"
+description = "install_retry: write and boot out without the staging lock"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    with staging_lock.held("crate sync night", run_id=run_id):
+        _boot_out("the earlier retry'''
+new = '''    if True:
+        _boot_out("the earlier retry'''
+
+[[rows]]
+id = "S5_retry_never_at_load"
+description = "retry_agent: run at load"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        "Label": RETRY_LABEL,'''
+new = '''        "Label": RETRY_LABEL, "RunAtLoad": True,'''
+
+[[rows]]
+id = "S6_clear_guard"
+description = "clear_retry: ask launchd off the Mac and as root"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if platform() != MACOS or uid() == 0:
+        return False
+    target = retry_plist_path()'''
+new = '''    if False:
+        return False
+    target = retry_plist_path()'''
+
+[[rows]]
+id = "S7_remove_clears_retry"
+description = "remove: leave the retry agent loaded"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        retried = clear_retry()'''
+new = '''        retried = False'''
+
+[[rows]]
+id = "S8_remove_supersedes"
+description = "remove: leave the retry pending"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        night_retry.supersede()'''
+new = '''        pass'''
+
+[[rows]]
+id = "S9_show_warns_no_agent"
+description = "show: say pending over a retry with no agent to run it"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if not retry_plist_path().exists():'''
+new = '''    if False:'''
+
+[[rows]]
+id = "N1_only_offline_schedules"
+description = "_retry_words: schedule a retry for any refusal"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if not offline:
+        return ""
+    return "; " + night_retry.schedule('''
+new = '''    if False:
+        return ""
+    return "; " + night_retry.schedule('''
+
+[[rows]]
+id = "N2_reread_under_lock"
+description = "sync_night: skip the read under the lock"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''                retry, why = night_retry.due(started)
+                if retry is None:
+                    return _no_retry(ctx, why)
+                firing.retry = retry'''
+new = '''                firing.retry = retry'''
+
+[[rows]]
+id = "N3_unrecorded_run_runs_no_pass"
+description = "sync_night: run the pass when its run cannot be recorded"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''                if trouble:
+                    # Unrecorded, the next slot would run the pass again.
+                    return _no_retry(ctx, trouble)'''
+new = '''                if False:
+                    # Unrecorded, the next slot would run the pass again.
+                    return _no_retry(ctx, trouble)'''
+
+[[rows]]
+id = "N4_schedule_clears_retry"
+description = "sync_night: a firing of the schedule leaves a retry from before"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''            else:
+                night_retry.clear()'''
+new = '''            else:
+                pass'''
