@@ -1,0 +1,105 @@
+name = "u1128"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_ascii_kept"
+description = "_plain: drop the printable ASCII shortcut, so a keyboard sign such as + or $ goes"
+file = "src/cratekit/export/set_common.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    if " " <= ch <= "~":
+        return ch'''
+new = '''    if False:
+        return ch'''
+
+[[rows]]
+id = "M2_space_reads_as_space"
+description = "_plain: keep a no break or ideographic space or a line break as itself"
+file = "src/cratekit/export/set_common.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    if ch.isspace():
+        return " "'''
+new = '''    if ch.isspace():
+        return ch'''
+
+[[rows]]
+id = "M3_picture_scripts"
+description = "_plain: keep the hieroglyph scripts Unicode files as letters"
+file = "src/cratekit/export/set_common.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    if kind[0] == "L" and unicodedata.name(ch, "").startswith(_PICTURE_SCRIPTS):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M4_math_and_currency_kept"
+description = "_plain: drop a math or currency sign, a collaboration's times sign among them"
+file = "src/cratekit/export/set_common.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    if kind[0] in "LNP" or kind in ("Sm", "Sc"):'''
+new = '''    if kind[0] in "LNP":'''
+
+[[rows]]
+id = "M5_mark_rides_on_a_letter"
+description = "_plain: keep every mark, so a variation selector left by a dropped emoji stays"
+file = "src/cratekit/export/set_common.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''        return ch if after_letter else ""'''
+new = '''        return ch'''
+
+[[rows]]
+id = "M6_joiner_leaves_nothing"
+description = "_plain: a joiner leaves a space, splitting the word it sat in"
+file = "src/cratekit/export/set_common.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    return "" if kind[0] == "C" else " "'''
+new = '''    return " "'''
+
+[[rows]]
+id = "M7_pictograph_leaves_a_space"
+description = "_plain: a dropped pictograph leaves nothing, joining the two words beside it"
+file = "src/cratekit/export/set_common.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    return "" if kind[0] == "C" else " "'''
+new = '''    return ""'''
+
+[[rows]]
+id = "M8_after_letter_only"
+description = "plain_words: a mark rides on any kept character, a digit's keycap among them"
+file = "src/cratekit/export/set_common.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''            after_letter = left == ch and unicodedata.category(ch)[0] == "L"'''
+new = '''            after_letter = left == ch'''
+
+[[rows]]
+id = "M9_uploader_cleaned"
+description = "words_from_page: take the page's uploader as it stands"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    who = (dj if dj is not None else plain_words(page.get(fetch.PAGE_UPLOADER) or "")).strip()'''
+new = '''    who = (dj if dj is not None else str(page.get(fetch.PAGE_UPLOADER) or "")).strip()'''
+
+[[rows]]
+id = "M10_title_cleaned"
+description = "words_from_page: take the page's title as it stands"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    title = plain_words(page.get(fetch.PAGE_TITLE) or "")'''
+new = '''    title = str(page.get(fetch.PAGE_TITLE) or "").strip()'''
+
+[[rows]]
+id = "M11_flag_word_as_typed"
+description = "words_from_page: clean a --dj word a person typed"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1128_set_name_plain_words.py", "tests/test_u129_set_account_playlist.py", "tests/test_set_inspiration_playlist.py"]
+old = '''    who = (dj if dj is not None else plain_words(page.get(fetch.PAGE_UPLOADER) or "")).strip()'''
+new = '''    who = plain_words(dj if dj is not None else page.get(fetch.PAGE_UPLOADER) or "").strip()'''
