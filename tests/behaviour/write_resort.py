@@ -26,6 +26,9 @@ VERB = ("route", "resort")
 
 
 def test_a_resort_planned_queued_and_run_by_its_worker(stage, both_native):
+    # ALWAYS REHEARSED FIRST, on a copy, queueing nothing (U1138).
+    rehearsed = stage.json(*VERB, "--rehearse")
+    assert rehearsed.code == OK, rehearsed.stdout
     assert stage.crate(*VERB).code == int(ExitCode.DECISION_REQUIRED)
     refused = stage.json(*VERB)
     assert refused.code == int(ExitCode.DECISION_REQUIRED), refused.stdout

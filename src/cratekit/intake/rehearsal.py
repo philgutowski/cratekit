@@ -117,11 +117,15 @@ def open_area(
     *,
     files: Iterable[Path] = (),
     staging: Path | None = None,
+    history: bool = False,
 ) -> Area:
     """Make the run's scratch area and copy into it what a rehearsal reads.
 
-    REFUSES WHILE REKORDBOX OR ITS AGENT IS RUNNING, as the copy would be torn,
-    and REFUSES AN AREA THAT EXISTS, since an area is never shared.
+    ``history`` carries the session log too (U1138), for a verb whose scope a
+    landing's session record names; it is a copy, so what the rehearsal
+    records goes with the area. REFUSES WHILE REKORDBOX OR ITS AGENT IS
+    RUNNING, as the copy would be torn, and REFUSES AN AREA THAT EXISTS, since
+    an area is never shared.
     """
     rb_writer.assert_rekordbox_closed("copying the database for a rehearsal")
     live = rb_writer.live_db_path(cfg)
@@ -158,7 +162,7 @@ def open_area(
             else cfg.paths
         )
         redirected_cfg = dataclasses.replace(cfg, library=library, paths=paths)
-        _copy_library_state(cfg, redirected_cfg)
+        _copy_library_state(cfg, redirected_cfg, history=history)
         (volume / "staging").mkdir()
         for one in files:
             clone(one, volume / "staging" / one.name)
@@ -178,13 +182,20 @@ def open_area(
     return area
 
 
-def _copy_library_state(cfg: config.Config, redirected: config.Config) -> None:
+#: The library state history a rehearsal may carry when asked (U1138).
+HISTORY = "session_log"
+
+
+def _copy_library_state(
+    cfg: config.Config, redirected: config.Config, *, history: bool = False
+) -> None:
     """Copy the library state a rehearsal reads, and none of what it must not share."""
     live_root = config.library_state_dir(cfg)
     for entry in config.STATE_FILES:
         if entry.root is not config.StateRoot.LIBRARY or not entry.relative:
             continue
-        if entry.key in _NOT_COPIED or entry.key.endswith("_lock"):
+        carried = history and entry.key == HISTORY
+        if (entry.key in _NOT_COPIED and not carried) or entry.key.endswith("_lock"):
             continue
         found = config.state_path(entry.key, cfg)
         if not found.is_relative_to(live_root):
@@ -417,9 +428,14 @@ def record(
 
 def latest(*, verb: str, key: Mapping[str, str]) -> dict[str, Any] | None:
     """The newest readable rehearsal of ``verb`` over ``key``, or None when none was kept."""
+    return max(kept(verb=verb, key=key), key=lambda body: str(body.get("at") or ""), default=None)
+
+
+def kept(*, verb: str, key: Mapping[str, str]) -> list[dict[str, Any]]:
+    """Every readable rehearsal of ``verb`` over ``key``, in no order (U1138)."""
     root = local_root()
     if not root.is_dir():
-        return None
+        return []
     found: list[dict[str, Any]] = []
     for path in root.glob("*.json"):
         try:
@@ -433,7 +449,7 @@ def latest(*, verb: str, key: Mapping[str, str]) -> dict[str, Any] | None:
             and isinstance(body.get("plan"), list)
         ):
             found.append(body)
-    return max(found, key=lambda body: str(body.get("at") or ""), default=None)
+    return found
 
 
 def mapped(value: Any, replacements: Iterable[tuple[str, str]]) -> Any:

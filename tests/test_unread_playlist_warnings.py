@@ -125,7 +125,7 @@ def test_the_resumes_gate_shows_the_playlist_the_plan_could_not_read(
     with jobs.open_store() as store:
         facts = jobs.get(store, job_id).payload[routing_cli.RESORT_FACTS_KEY]
     assert facts["unidentified"] == [unread], facts
-    assert routing_cli._resort_facts([], facts)["playlists not compared"] == [
+    assert routing_cli.resort_facts([], facts)["playlists not compared"] == [
         rebuild.unidentified_message([unread])
     ]
 
@@ -153,7 +153,7 @@ def test_a_job_an_older_build_froze_says_its_plan_did_not_record_them(
     shown = refused["cause"]["detail"]["shown"]
     assert shown["playlists not compared"] == [routing_cli.UNRECORDED_UNREAD], shown
     # A plan that recorded the list and found nothing shows nothing.
-    recorded = routing_cli._resort_facts([], {**facts, "unidentified": []})
+    recorded = routing_cli.resort_facts([], {**facts, "unidentified": []})
     assert recorded["playlists not compared"] == []
 
 

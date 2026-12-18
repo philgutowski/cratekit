@@ -317,11 +317,26 @@ never read it and its batch is one row smaller; `sync removed`'s own report
 names it.
 
 **First answer every review question the pass raised**, so a playlist does not
-wait at the root on a version nobody chose (U1088). List them:
+wait at the root on a version nobody chose (U1088). List them by the pass,
+named as the `land_name` the pass's listing printed (U1141):
 
-    crate --output json review list --queue version-match
+    crate --output json review list --queue version-match --pass LAND_NAME
 
-and read each with `crate review show ITEM_ID`: the wanted track (artist,
+Each row carries `created`, `handler` and `pass`, so the session reads the
+queue from the rows and opens only the questions it answers. Then list the
+rest once, `crate --output json review list --queue version-match`, and from
+its rows alone: answer too every open `intake.playlist` or `intake.set`
+question another pass raised (an earlier pass that stopped before this step
+leaves its own, and a pass asking a question again never claims it) or no
+pass raised (a hand run intake, or a question older than U1141), as below.
+The `intake.missing` provider candidates stay Phillip's, and the closing
+report names them once, by count and dates, as older questions, never opened
+one by one. A pass nobody ran lists nothing, so an empty list under a
+mistyped name reads as no questions: check the name against the listing's
+`land_name`. `--since TIME` keeps the items created at or after an ISO date
+or time, whatever pass raised them.
+
+Read each question the session answers with `crate review show ITEM_ID`: the wanted track (artist,
 title, version words, length) against the library's version, and that file's
 own tags. Choose the library's version, `crate review resolve ITEM_ID
 --verdict accepted --option OPTION_ID --actor session`, unless the wanted one is plainly a
@@ -516,7 +531,8 @@ analyze adopt` giving every title whose key or tempo differs rekordbox's,
 every title with no head one built from them, and every row rekordbox read
 with Vocal on its vocal level and, at rekordbox's cut, the `vox` My Tag
 (U973), and the clear with `crate inbox
-analyzed`. It is the one procedure for the visit,
+analyzed`, each rehearsed by its own `--rehearse` before its live gate
+(U1138), with no copy built by hand. It is the one procedure for the visit,
 and nothing it says is repeated here. Its verdict is this pass's: a check that
 ends waiting or suspect stops the pass there, and the report says what it
 named. A title that differs from rekordbox's never makes the check suspect;
@@ -573,7 +589,9 @@ One message, in this order, and nothing before it except a stop:
    warning), every track still with no genre (it waits unfiled in the genre
    tree for a hand tag: in INBOX's batch, or, a placed heart or a filed label
    row, in All Favorites or its label's year alone, U1121),
-   every review question and the answer the session gave it with its reason,
+   every review question the session answered, its pass, the answer and its
+   reason, the `intake.missing` provider candidates named once by count and
+   dates as older questions (U1141),
    every track `crate sync leftovers` names as left behind and why, every
    playlist left unmarked with its reason, and every
    difference the rehearsal showed.
@@ -597,7 +615,11 @@ One message, in this order, and nothing before it except a stop:
    of a row changed by hand in rekordbox, U1026, and a copy's library root is
    the live one, so its rehearsal stops at the gate and reads the plan's
    `copy-to-file` items rather than applying them on the copy); or `crate taxonomy folder WORD` for a folder of its
-   own, then `crate route resort`.
+   own, then `crate route resort`. `crate route resort` rehearses itself:
+   `crate route resort --rehearse` writes the adds on a copy of the database
+   and the library state, records the digest and removes the area, queueing
+   nothing (U1138), and its live gate refuses an apply no equal rehearsal
+   covers, before anything is queued.
 8. **State.** The installed copy against the latest release (`crate doctor`'s
    `install.release`), whether the checkout that ran it is clean and current,
    and the attended cards now ready on the board.

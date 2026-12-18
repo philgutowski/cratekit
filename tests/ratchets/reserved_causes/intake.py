@@ -32,6 +32,8 @@ KEBAB_LITERALS = {
     'intake/rehearsal.py': ['internal-error', 'output-exists', 'snapshot-integrity-failed'],
     # 2026-12-09, U1093: the rehearsal rule's driver for a verb beside the landing.
     'intake/rehearsal_verbs.py': ['differs-in-writes', 'internal-error', 'rehearsal-required'],
+    # 2026-12-17, U1138: the visit's verbs rehearse themselves, kept by their scope.
+    'intake/rehearsal_scoped.py': ['internal-error', 'rehearsal-copy-incomplete'],
     # 2026-11-23, U331: analyze check's engine moved from analysis with its verb.
     'intake/rekordbox_check.py': ['analysis-check-landing-unknown'],
     # Re-pinned on the merge of main at 004cb9d (U128) into grok/290, 2026-10-10:
@@ -231,6 +233,7 @@ KEBAB_LITERALS = {
     'intake/analyzed_cli.py': [
         'analyzed-cleared',
         'analyzed-nothing-planned',
+        'analyzed-rehearsed',  # 2026-12-17, U1138: the clear written on a copy.
         'analyzed-rows-waiting',
     ],
     # U134, 2026-10-12: the INBOX refill, its engine and its verb.
@@ -295,6 +298,8 @@ NAMED_WITHOUT_OWN = {
     'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1092 joined
     # 2026-12-09, U1093: the rehearsal rule's driver names its refusal.
     'intake/rehearsal_verbs.py': ['rehearsal-required'],
+    # 2026-12-17, U1138: a short copy, refused rather than planned differently.
+    'intake/rehearsal_scoped.py': ['rehearsal-copy-incomplete'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -305,6 +310,8 @@ NAMED_WITH_OWN = {
     'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1092 joined
     # 2026-12-09, U1093: the rehearsal rule's driver names its refusal.
     'intake/rehearsal_verbs.py': ['rehearsal-required'],
+    # 2026-12-17, U1138: a short copy, refused rather than planned differently.
+    'intake/rehearsal_scoped.py': ['rehearsal-copy-incomplete'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -321,6 +328,8 @@ LITERAL_HOLDERS = {
     'intake/rehearsal.py': ['internal-error', 'output-exists', 'snapshot-integrity-failed'],
     # 2026-12-09, U1093: the rehearsal rule's driver for a verb beside the landing.
     'intake/rehearsal_verbs.py': ['internal-error', 'rehearsal-required'],
+    # 2026-12-17, U1138: the visit's verbs rehearse themselves, kept by their scope.
+    'intake/rehearsal_scoped.py': ['internal-error', 'rehearsal-copy-incomplete'],
     # 2026-11-23, U331: analyze check's engine moved from analysis with its verb.
     'intake/rekordbox_check.py': ['analysis-check-landing-unknown'],
     'intake/acrcloud.py': [
@@ -449,5 +458,11 @@ LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'intake/imported_cli.py',
     'intake/land_cli.py',  # 2026-10-31, U162: the rehearsal's counts joined.
     'intake/rehearsal.py',  # 2026-11-23, U331: moved from core with the module.
+    'intake/rehearsal_scoped.py',  # 2026-12-17, U1138: the copy's sizes in bytes.
     'intake/rekordbox_check.py',  # 2026-11-23, U331: moved from analysis, the wheel's twelve.
+})
+
+# 2026-12-17, U1138: the copy's sizes are counted in bytes beside its refusal.
+NAMED_WITH_INTEGER = frozenset({
+    'intake/rehearsal_scoped.py',
 })

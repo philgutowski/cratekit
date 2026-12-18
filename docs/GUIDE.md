@@ -1021,9 +1021,28 @@ Quit rekordbox and confirm `rekordbox` and `rekordboxAgent` are gone. Then:
 
 ```bash
 crate analyze check        # exit 0 done, 12 rows still waiting, 27 suspect
+crate analyze adopt --rehearse   # plan it on a copy beside the rows' analysis folders
 crate analyze adopt        # titles take rekordbox's key and tempo, files its vocal level
+crate inbox analyzed --rehearse  # the clear on a copy, read back and recorded
 crate inbox analyzed       # take the analysed rows out of INBOX / Analyze
 ```
+
+`analyze adopt`, `inbox analyzed` and `route resort` rewrite, remove or move
+what the library holds in every item, so each is rehearsed before every apply
+that writes, by its own `--rehearse` (U1138): it copies the database and the
+library state into a scratch area of its own run, beside the session log for
+the clear and the resort, writes the plan on the copy (the clear and the
+resort) or plans on it (the adopt, which copies each scope row's analysis
+folder beside the copy and stops short of the apply, since an apply would
+write the real files' tags), records the plan's digest under its scope, and
+removes the area on success and on failure, naming where it was left if the
+removal fails; the screen names what it copied and its size, and nothing in
+the library is written. An adopt whose copy is
+short of an analysis folder the library holds is refused
+`rehearsal-copy-incomplete` rather than planned differently. The live gate
+shows `rehearsal_verdict`, `equal` or the lines that differ, and an apply over
+anything but an equal rehearsal of today's write code is refused
+`rehearsal-required` for every actor, naming the command that rehearses it.
 
 `analyze check` reads a copy and writes nothing: every row analysed, every
 grid one tempo (or moving on a `dyn` row), Key filled, and how often the
@@ -3618,6 +3637,7 @@ repeatable, plans just those steps; a side with no kind named is not asked.
 ```bash
 crate route inbox                 # file the intake folder into the taxonomy
 crate route unplaced              # tracks no tree places
+crate route resort --rehearse     # the adds on a copy, recorded, no job queued
 crate route resort                # after a genre or energy change, additive
 crate converge                    # does each tree match the database
 crate rebuild --tree TREE_ID --actor YOUR_NAME
@@ -3637,7 +3657,10 @@ crate inbox rotate
   bridge and write `<name>_routed.xml` or `<name>_placed.xml` beside it.
 - `route resort` shows every addition at `route.resort.apply` and files only
   the routing tree; the old membership stays and is named, and so does every
-  playlist its check could not compare. `crate adopt move`
+  playlist its check could not compare. It is rehearsed before every apply:
+  `--rehearse` writes the adds on a copy through the job's own engine, inline,
+  and an approved plan no equal rehearsal covers is refused before anything is
+  queued (U1138, with the visit's verbs above). `crate adopt move`
   moves a track from the sub it holds to the one its file names, adding
   before removing. After `tag set`, `tag rows` or `tag suggest` (and so `tag
   campaign`) it also takes each row that run gave a new genre out of the genre
@@ -4126,7 +4149,9 @@ also stays off its label's year playlists: `label playlists` never adds it,
 prune` took off that year), and `label prune` takes it off, a single named for
 its track included.
 
-**Review queue.** `crate review list [--queue Q] [--kind K]`, `review show
+**Review queue.** `crate review list [--queue Q] [--kind K] [--pass PASS]
+[--since TIME]`, each row with when it was raised, the verb that raised it and
+its sync pass, `review show
 ID`, `review resolve ID --verdict accepted|rejected [--option X]` (or
 `--where FIELD=VALUE` for many), `review clear ID` to ask again,
 `review export PATH` and `review import PATH` (never overwrites a local

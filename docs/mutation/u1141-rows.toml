@@ -1,0 +1,141 @@
+name = "u1141"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_pass_filter"
+description = "list_items: drop the --pass filter, so an unknown pass lists everything"
+file = "src/cratekit/core/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_intake_missing.py", "tests/test_review_queue.py"]
+old = '''    if raised_in is not None:
+        where.append("item_id IN (SELECT item_id FROM review_raised WHERE pass_name = ?)")'''
+new = '''    if False:
+        where.append("item_id IN (SELECT item_id FROM review_raised WHERE pass_name = ?)")'''
+
+[[rows]]
+id = "M2_since_filter"
+description = "list_items: drop the --since filter, so older questions are kept"
+file = "src/cratekit/core/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_review_queue.py"]
+old = '''    if since is not None:
+        # AS INSTANTS'''
+new = '''    if False:
+        # AS INSTANTS'''
+
+[[rows]]
+id = "M3_since_as_text"
+description = "list_items: compare created as text rather than as an instant"
+file = "src/cratekit/core/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_review_queue.py"]
+old = '''        where.append("julianday(created) >= julianday(?)")'''
+new = '''        where.append("created >= ?")'''
+
+[[rows]]
+id = "M4_stamp_written"
+description = "offer: never record the raising pass"
+file = "src/cratekit/core/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_intake_missing.py", "tests/test_review_queue.py"]
+old = '''            if raised_in:
+                conn.execute(
+                    "INSERT INTO review_raised'''
+new = '''            if False:
+                conn.execute(
+                    "INSERT INTO review_raised'''
+
+[[rows]]
+id = "M5_stale_stamp_cleared"
+description = "offer: keep a deleted item's stamp when the same id is inserted again"
+file = "src/cratekit/core/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_review_queue.py"]
+old = '''            conn.execute("DELETE FROM review_raised WHERE item_id = ?", (item_id,))'''
+new = '''            pass'''
+
+[[rows]]
+id = "M6_naive_is_utc"
+description = "since_instant: read a time with no offset in the machine's zone, not UTC"
+file = "src/cratekit/core/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py"]
+old = '''    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).isoformat()'''
+new = '''    return moment.astimezone(timezone.utc).isoformat()'''
+
+[[rows]]
+id = "M7_since_refusal"
+description = "since_instant: read an unreadable time as now rather than refusing"
+file = "src/cratekit/core/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py"]
+old = '''    except ValueError:
+        raise refuse(
+            "review-selection-invalid",
+            f"{given!r} is not a time a review listing can start from; it is an "'''
+new = '''    except ValueError:
+        moment = datetime.now(timezone.utc)
+    if False:
+        raise refuse(
+            "review-selection-invalid",
+            f"{given!r} is not a time a review listing can start from; it is an "'''
+
+[[rows]]
+id = "M8_group_by_refusal"
+description = "_list_grouped: drop the refusal of --pass or --since with --group-by"
+file = "src/cratekit/cli/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_review_queue.py"]
+old = '''    if raised_in is not None or since is not None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M9_row_pass"
+description = "_summary: the listed row carries no pass"
+file = "src/cratekit/cli/review.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_intake_missing.py", "tests/test_review_queue.py"]
+old = '''        "pass": raised_in,'''
+new = '''        "pass": None,'''
+
+[[rows]]
+id = "M10_adjudicate_forwards"
+description = "adjudicate: drop the raising pass on the offer"
+file = "src/cratekit/acquire/match_cli.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_intake_missing.py", "tests/test_match_states.py"]
+old = '''                raised_in=raised_in,
+            )'''
+new = '''            )'''
+
+[[rows]]
+id = "M11_pass_spelling"
+description = "pass_of: name the raw run id, not the listing's land_name"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/test_review_list_pass.py", "tests/test_intake_missing.py"]
+old = '''    return synced_name(run_id)'''
+new = '''    return run_id'''
+
+[[rows]]
+id = "M12_run_listing_names_its_pass"
+description = "_missing_for_run: the run's listing raises questions with no pass"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_missing.py", "tests/test_review_list_pass.py"]
+old = '''checks=checks, raised_in=name,'''
+new = '''checks=checks,'''
+
+[[rows]]
+id = "M13_asked_again_forwards"
+description = "_asked_again: drop the pass on the questions a listing asks again"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_missing.py", "tests/test_review_list_pass.py"]
+old = '''                    raised_in=raised_in,
+                )
+                for n, one in zip(at, answered.matches, strict=True):'''
+new = '''                )
+                for n, one in zip(at, answered.matches, strict=True):'''

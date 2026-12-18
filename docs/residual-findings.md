@@ -2455,3 +2455,151 @@ only: a download is none of the board bar's four costs.
 **Measured cost.** Driven by the review on a copy with the store's schema set to 0 and with a file that is not a database: `Playlists Nope` (a renamed recorded Disliked) was made on the account, and a person's own paired Liked was named under `left out`. No producer of an unreadable store in ordinary use was found: two candidates were driven (a writer holding the store's lock, which a read through WAL passes at once, and a schema change, which has never moved off 1), and neither produces it. The conservative reading of the card (leave out only Sift's playlists by their role) was kept, so the fallback guesses by name rather than holding every new playlist.
 
 **Closes when:** a producer of an unreadable store is found and the fallback is chosen for it, by name, every new playlist held, or the plan refused; and the check reuses the plan's reading. Ledger only: no producer reached.
+
+---
+
+## R-2749. A review export does not carry the pass that raised an item, so an imported item lists with no pass
+
+**Found:** at the review of #1566, U1141, 2026-12-17.
+
+**The mechanism.** U1141 records the sync pass that first raised a review
+item in the additive `review_raised` table. `review export` writes the
+`review_set/1` item fields and `core/review_exchange.py` inserts an imported
+item directly, so neither carries that row. An item exported from one machine
+and imported on another lists as `pass: null`, and `review list --pass` on
+the second machine leaves it out.
+
+**Measured cost.** Not driven. Export and import move queues between
+machines rarely, and an imported item is still listed by `--since` and by a
+plain `review list`; the sync pass's step 5 still answers it as a question no
+pass raised.
+
+**Closes when:** the export carries the pass and the import writes it only
+when it inserts the item, or a pass is never needed across machines. Ledger
+only.
+
+---
+
+## R-2750. A library wide adopt rehearsal copies every analysed row's analysis folder, with its size named but no ceiling
+
+**Found:** at the build of #1563, U1138, 2026-12-17.
+
+**The mechanism.** `crate analyze adopt --library --rehearse` scopes every
+active row of the collection, and `rehearsal_scoped.carry_analysis` copies
+each analysed row's folder under `share/PIONEER/USBANLZ` into the area beside
+the database copy, so the copy grows with the library. The screen names what
+was copied and its size, and the area is removed after, but nothing refuses a
+copy larger than the volume can spare before it is made.
+
+**Measured cost.** Not driven on a real library: the fixtures hold a handful
+of rows. The visit's own adopt scopes INBOX / Analyze, a landing's rows, so
+the cost lands only on the whole library audit Phillip asks for by name.
+
+**Closes when:** the area measures the folders it would copy first and
+refuses, naming the size and the room, when they would not fit, or the
+library scope rehearses on its database alone with a refusal for rows whose
+reading the copy would lack. Ledger only.
+
+---
+
+## R-2751. Rehearsal records are timed to the second, so the newest of two kept in one second is not told apart
+
+**Found:** at the build of #1563, U1138, 2026-12-17.
+
+**The mechanism.** `rehearsal.record` writes `at` to the second, and
+`rehearsal.latest` takes the maximum `at`, so of two rehearsals of one key kept
+in the same second either may be read as the newest. U1138's verdict reads
+every record of its scope and takes an equal one of this digest and today's
+write code first, so the three visit verbs are not affected; the landing's
+`land_cli.rehearsal_verdict` still reads `latest` by its folder and batch key.
+
+**Measured cost.** Driven for `route resort` before the fix: a second
+rehearsal in the same second read as differing and refused the apply. Not
+driven for the landing, whose rehearsals take seconds each; a person would be
+refused and rehearse again, never shown a write that was not rehearsed.
+
+**Closes when:** `at` keeps microseconds, or `latest` breaks a tie by the
+record file's modification time. Ledger only.
+
+---
+
+## R-2752. No test tells the adopt's rehearsal reading its copy from one reading the live database
+
+**Found:** at the review of #1563, U1138, 2026-12-17.
+
+**The mechanism.** `analyze adopt --rehearse` plans with a config whose
+`db_path` names the area's copy, beside the copied analysis folders, and
+records the digest of that plan with the copy's share spelled as the live
+one. On the fixtures the copy and the live library hold the same rows and the
+same files, so a rehearsal that planned on the live database (review round
+one's M13) or recorded the live plan's digest (M15) passes every test.
+
+**Measured cost.** None to a person: both mutations still read nothing but
+the live library, and the short copy refusal and the share mapping are each
+killed. What is unprotected is the claim that the copy was read.
+
+**Closes when:** a test drives a copy whose plan differs from the live one
+(for instance a row's analysis changed between the copy and the plan) and
+reads the rehearsal's own digest and lines. Ledger only.
+
+---
+
+## R-2753. The rehearsal area carries only the rekordbox version record of the installation state, not the rest a hand copy took
+
+**Found:** at the build of #1563, U1138, 2026-12-17.
+
+**The mechanism.** A session's hand copy for the visit took the whole
+installation state less `swipe_clips` and `jobs`. The shared area U1138
+reuses carries only `rekordbox_versions` (U1099) into a fresh installation
+state, since nothing else there is read by a write intent open, and the
+three verbs plan and write with what the area holds. A verb that someday
+reads another installation entry under the area would read it absent.
+
+**Measured cost.** None driven: the three verbs' rehearsals equal their live
+plans on the fixtures, and the adopt's plan reads the live library state read
+only. The next attended visit's rehearsals, compared with the live digests in
+the sitting record, are the live measure.
+
+**Closes when:** a visit rehearsal by flag equals its live plan at a sitting,
+or a verb found reading another installation entry carries it into the area
+as `INSTALLATION_CARRIED` does the version record. Ledger only.
+
+---
+
+## R-2754. The clear's and the resort's rehearsals carry the whole session log, which no test shows either needs
+
+**Found:** at the review of #1563, U1138, 2026-12-17.
+
+**The mechanism.** `inbox analyzed --rehearse` and `route resort --rehearse`
+open the area with `history=True`, copying the library's `sessions` folder,
+since the hand copies a sitting built carried the library state with its
+history (sitting 116). Review round one's M4 and M5, `history=False`, passed
+every test: on the fixtures neither verb reads a session record.
+
+**Measured cost.** A copy of the session log on every such rehearsal, its
+size on the real library unmeasured; the screen names it under the library
+state's size.
+
+**Closes when:** a sitting's rehearsal by flag reads the library state's size,
+and either a verb is shown to read the log (a test then pins it) or the two
+verbs drop `history`. Ledger only.
+
+---
+
+## R-2755. The shared rehearsal engine, the landing and the swipe apply say their area was removed without reading it
+
+**Found:** at the review of #1563, U1138, round two, 2026-12-17.
+
+**The mechanism.** `rehearsal.remove` is `shutil.rmtree(..., ignore_errors=True)`.
+`rehearsal_verbs.rehearse` (behind `sync pair`, `inbox rotate` and the other
+verbs on the rule), `land_cli`'s native rehearsal and `swipe/apply.py`'s
+rehearsal each record `"area removed": True` straight after it, unread. U1138
+reads it for its three verbs (`rehearsal_scoped._removed`) and names where an
+area was left; these three still do not.
+
+**Measured cost.** Found by reading, not driven: a removal that fails on the
+library volume leaves an area on disk that the screen calls removed, and the
+next backup mirrors it until a person finds it.
+
+**Closes when:** the three read `area_removed` after the removal, as
+`rehearsal_scoped` does, and say where an area was left. Ledger only.
