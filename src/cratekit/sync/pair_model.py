@@ -86,6 +86,10 @@ PENDING = "sync-pair-order-pending"
 
 WRITTEN = "sync-pair-written"
 
+#: U1145. A stop at the account gate with the rekordbox half approved: nothing
+#: is written until that gate is answered, and ``skip`` writes rekordbox alone.
+UNWRITTEN = "sync-pair-unwritten"
+
 
 #: A custom playlist twin's pair forgotten because its account playlist is gone (U149).
 UNPAIRED = "sync-pair-twin-unpaired"
