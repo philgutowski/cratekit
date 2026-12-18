@@ -822,6 +822,22 @@ def _scope_rekordbox(
     return found
 
 
+def _scope_sift(found: playlist_pair.Playlist, sift: Any) -> playlist_pair.Playlist:
+    """A pair's rekordbox playlist, refused when it is Sift's Liked or Disliked (U1132).
+
+    Another writer's list: a sync of every pair names it and writes nothing to
+    it, and a pair named alone refuses.
+    """
+    why = sift.why(found.playlist_id, found.name) if sift is not None else ""
+    if why:
+        raise _out_of_scope(
+            f"the rekordbox playlist {found.name!r} ({found.playlist_id}) is paired, and "
+            f"{why}, so the pair is kept as it is and neither side is written",
+            rekordbox_id=found.playlist_id,
+        )
+    return found
+
+
 
 def _now() -> datetime:
     """Now, in UTC, which a pending order's readings are aged against (U231).
