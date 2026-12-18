@@ -1,0 +1,104 @@
+name = "u1145"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_unwritten_never"
+description = "sync_pair: never say the rekordbox half is unwritten, so the account gate's stop says nothing of it"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_sync_pair.py", "tests/test_app_pair_fixtures.py", "tests/test_run_decide_continue.py", "tests/test_run_decide_continue_warnings.py"]
+old = '''        unwritten = on_rekordbox and ACCOUNT_GATE not in ctx.run.decisions'''
+new = '''        unwritten = False'''
+
+[[rows]]
+id = "M2_unwritten_over_a_recorded_account_answer"
+description = "sync_pair: say the half unwritten even when the account gate already holds an answer, after which a command of the run may have written"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_sync_pair.py", "tests/test_app_pair_fixtures.py", "tests/test_run_decide_continue.py", "tests/test_run_decide_continue_warnings.py"]
+old = '''        unwritten = on_rekordbox and ACCOUNT_GATE not in ctx.run.decisions'''
+new = '''        unwritten = on_rekordbox'''
+
+[[rows]]
+id = "M3_unwritten_with_rekordbox_skipped"
+description = "sync_pair: say the half unwritten when the rekordbox gate was answered skip"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_sync_pair.py", "tests/test_app_pair_fixtures.py", "tests/test_run_decide_continue.py", "tests/test_run_decide_continue_warnings.py"]
+old = '''        unwritten = on_rekordbox and ACCOUNT_GATE not in ctx.run.decisions'''
+new = '''        unwritten = ACCOUNT_GATE not in ctx.run.decisions'''
+
+[[rows]]
+id = "M4_screen_fact_dropped"
+description = "sync_pair: leave the rekordbox half fact off the account gate's screen"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_sync_pair.py", "tests/test_app_pair_fixtures.py", "tests/test_run_decide_continue.py", "tests/test_run_decide_continue_warnings.py"]
+old = '''                context={**shown, UNWRITTEN_FACT: UNWRITTEN_LINE} if unwritten else shown,'''
+new = '''                context=shown,'''
+
+[[rows]]
+id = "M5_warning_dropped"
+description = "sync_pair: pass the account gate no waiting warning"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_sync_pair.py", "tests/test_app_pair_fixtures.py", "tests/test_run_decide_continue.py", "tests/test_run_decide_continue_warnings.py"]
+old = '''                waiting=[_unwritten(run_id)] if unwritten else (),'''
+new = '''                waiting=(),'''
+
+[[rows]]
+id = "M6_dispatcher_drops_the_stop_warnings"
+description = "dispatch: never put a gate refusal's own warnings on its envelope"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_sync_pair.py", "tests/test_app_pair_fixtures.py", "tests/test_run_decide_continue.py", "tests/test_run_decide_continue_warnings.py"]
+old = '''        if isinstance(exc, gates.DecisionRequired) and exc.warnings:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M7_inline_refusal_drops_waiting"
+description = "Gates.require: an inline answer refused at an explicit gate carries none of the verb's waiting warnings"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_sync_pair.py", "tests/test_app_pair_fixtures.py", "tests/test_run_decide_continue.py", "tests/test_run_decide_continue_warnings.py"]
+old = '''            if recorded is None:
+                self.state.open_gate = spec.name
+            self._keep(spec, SCREEN_OPEN, digest, context)
+            raise DecisionRequired(spec, self.state.run_id, context, waiting)'''
+new = '''            if recorded is None:
+                self.state.open_gate = spec.name
+            self._keep(spec, SCREEN_OPEN, digest, context)
+            raise DecisionRequired(spec, self.state.run_id, context)'''
+
+[[rows]]
+id = "M8_unanswered_refusal_drops_waiting"
+description = "Gates.require: a gate waiting for an answer carries none of the verb's waiting warnings"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_sync_pair.py", "tests/test_app_pair_fixtures.py", "tests/test_run_decide_continue.py", "tests/test_run_decide_continue_warnings.py"]
+old = '''        if chosen is None:
+            self.state.open_gate = spec.name
+            self._keep(spec, SCREEN_OPEN, digest, context)
+            raise DecisionRequired(spec, self.state.run_id, context, waiting)'''
+new = '''        if chosen is None:
+            self.state.open_gate = spec.name
+            self._keep(spec, SCREEN_OPEN, digest, context)
+            raise DecisionRequired(spec, self.state.run_id, context)'''
+
+[[rows]]
+id = "M9_status_any_rekordbox_answer"
+description = "status: call the rekordbox half approved whatever its answer, skip included"
+file = "src/cratekit/cli/status.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_doctor.py", "tests/test_status_glance.py"]
+old = '''    if approved is None or approved.option != PAIR_APPLY:'''
+new = '''    if approved is None:'''
+
+[[rows]]
+id = "M10_status_stale_approval"
+description = "status: call the rekordbox half approved after its answer went stale, the round one blocking finding"
+file = "src/cratekit/cli/status.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unwritten.py", "tests/test_doctor.py", "tests/test_status_glance.py"]
+old = '''    if gates.answer_moved(state, PAIR_REKORDBOX_GATE):'''
+new = '''    if False:'''
