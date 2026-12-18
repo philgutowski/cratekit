@@ -114,6 +114,8 @@ _LIST_SUFFIXES = (listdoc.UNLISTED_SUFFIX, listdoc.LIST_SUFFIX, ".json", ".txt")
 
 #: The folder under download staging a list lands in when ``--out`` is not given.
 LISTS_DIR = "lists"
+#: The flag naming the folder the staged check reads instead of download staging (U1135).
+STAGING_FLAG = "--staging"
 
 #: The four words a committed intake report may carry. Any other is refused: a
 #: state this verb cannot read is a track it cannot say is or is not missing.
@@ -177,6 +179,13 @@ def build_missing(parser, entry) -> None:
     parser.add_argument(
         "--out", metavar="DIR",
         help="folder to write the list into (default: the lists folder under download staging)",
+    )
+    parser.add_argument(
+        STAGING_FLAG, metavar="DIR", dest="staging",
+        help=(
+            "the staging folder whose files count as staged already, such as a set's "
+            "own folder under crate intake land-set (default: download staging)"
+        ),
     )
     parser.set_defaults(_handler=intake_missing)
 
@@ -732,7 +741,9 @@ def _own_rows(out: Path, name: str) -> tuple[frozenset[str], frozenset[str]]:
     return ids - {""}, isrcs - {""}
 
 
-def _staged(wanted: list[match.Wanted], *, out: Path, name: str) -> _Staged:
+def _staged(
+    wanted: list[match.Wanted], *, out: Path, name: str, folder: Path | None = None
+) -> _Staged:
     """Which of ``wanted`` a file in the download staging folder already carries.
 
     ABSENCE OF A READ IS NOT A MATCH: a row with no ISRC asks nothing, and a file
@@ -741,7 +752,8 @@ def _staged(wanted: list[match.Wanted], *, out: Path, name: str) -> _Staged:
     that is there and cannot be read is said by the caller, never read as empty.
     """
     cfg = intake_cli._load()
-    folder = Path(cfg.paths.download_staging).expanduser().absolute()
+    # THE FOLDER ``--staging`` NAMES (U1135), a set's own, else download staging.
+    folder = (folder or Path(cfg.paths.download_staging)).expanduser().absolute()
     asked = [(n, match.isrc_token(one.isrc)) for n, one in enumerate(wanted)]
     asked = [(n, token) for n, token in asked if token]
     if not asked:
@@ -891,7 +903,12 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
         origins = [origins[n] for n in kept]
         # STAGED AFTER THE LIBRARY IS ASKED: a row the library holds now is
         # owned, whatever is staged. Nothing still missing asks nothing.
-        staged = tally.staged = _staged(missing, out=out, name=name) if missing else None
+        given = getattr(ctx.args, "staging", None)
+        staged = tally.staged = (
+            _staged(missing, out=out, name=name, folder=Path(str(given)) if given else None)
+            if missing
+            else None
+        )
         gone = {n for n, _path in staged.found} if staged else set()
         tally.staged_rows = [(missing[n], path) for n, path in staged.found] if staged else []
         missing = [one for n, one in enumerate(missing) if n not in gone]
@@ -1481,7 +1498,8 @@ def intake_missing(ctx) -> Envelope:
 
 
 __all__ = [
-    "LISTS_DIR", "LIST_SOURCE", "MALFORMED", "NO_ISRC", "RUN_ID", "SEVERAL", "SYNCED_SUFFIX",
+    "LISTS_DIR", "LIST_SOURCE", "MALFORMED", "NO_ISRC", "RUN_ID", "SEVERAL", "STAGING_FLAG",
+    "SYNCED_SUFFIX",
     "UNKNOWN", "UNREADABLE", "build_missing", "due", "found_name", "intake_missing", "job_reports",
     "provider_ref", "synced_name",
 ]

@@ -127,6 +127,14 @@ OWED_KEY = "owed_pass"
 #: reads a quiet night as nothing new keeps doing so.
 OWNED = "owned"
 OWNED_KEY = "owned_whole"
+#: U1139. The pass's row and summary key naming each playlist owned whole
+#: that three passes in a row listed and left, offered no command again.
+OWNED_LEFT = "owned_left"
+LEFT_KEY = "owned_left"
+#: U1139. The row and key naming each one whose twin the pass's own landing
+#: plans, left out of ``owned_whole`` while that landing waits at its gate.
+OWNED_LANDING = "owned_landing"
+LANDING_KEY = "owned_landing"
 
 #: How many of the library's recent passes a refused ``--pass-run`` names.
 RECENT_PASSES = 5
@@ -216,20 +224,30 @@ def _report(
             "download_refused": [],
             "replaced": [],
             "leftovers": 0,
-            "leftovers_log": None,
+            LEFTOVERS_LOG: None,
             tail.TIMINGS_KEY: [],
         },
     )
 
 
-#: The warning a pass that leaves tracks behind is named under (U1088).
+#: The warning a pass that leaves tracks behind is named under (U1088), and
+#: the summary key of the leftovers log it names.
 LEFTOVERS_WARNING = "sync-land-leftovers"
+LEFTOVERS_LOG = "leftovers_log"
+#: The warning naming the tracks the download refused for good.
+DOWNLOAD_REFUSED_WARNING = "sync-land-download-refused"
 
 
 def _left_behind_count(report: _Pass, more: int) -> None:
     """Add ``more`` tracks the pass leaves behind, refused for good or asked
-    about, and say the total in one warning, none while it is zero (U1088)."""
+    about, and say the total in one warning, none while it is zero (U1088).
+
+    The warning names the leftovers log, so a chain that keeps none, a set's
+    under ``intake land-set`` (U1135), counts them and says nothing of a log.
+    """
     report.summary["leftovers"] = int(report.summary.get("leftovers") or 0) + more
+    if LEFTOVERS_LOG not in report.summary:
+        return
     report.warnings[:] = [w for w in report.warnings if w.get("code") != LEFTOVERS_WARNING]
     count = report.summary["leftovers"]
     if count:
@@ -240,7 +258,7 @@ def _left_behind_count(report: _Pass, more: int) -> None:
                     f"{count} track(s) of this pass were left behind, refused for good by "
                     f"the download or waiting on a review question; they do not hold their "
                     f"playlists, and once the pass is marked crate sync leftovers names "
-                    f"each and why ({report.summary.get('leftovers_log')})"
+                    f"each and why ({report.summary.get(LEFTOVERS_LOG)})"
                 ),
             }
         )
@@ -526,6 +544,10 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
     a label, a set or the mirror keeps, which that keeper files and which gets
     no twin. A pass with none says nothing new, and
     the account is listed only when there is one.
+
+    U1139. Nor one ``crate export playlist`` made or the set archive's record took, a
+    set export wherever it is filed (``twins_cli.kept``). One three passes in a row listed unchanged and left
+    is named under ``owned_left`` with no command (:mod:`cratekit.sync.owned_left`).
     """
     from cratekit.label import catalogue  # noqa: PLC0415 - one module's path
     from cratekit.modules.outbound import pairs  # noqa: PLC0415 - one module's path
@@ -535,6 +557,7 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
         paired = frozenset(pairs.PairStore(cfg).all())
         taken = playlists.taken_ids(cfg)
         with jobs.open_store() as store:
+            # A SET EXPORT IS NEVER OWED A TWIN (U1139): kept reads the set archive's record too.
             found = mark_cli.owned_whole(
                 store, cfg, skip=(paired & taken) | twins_cli.kept(cfg)
             )
@@ -573,6 +596,16 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
         # mark it would plan nothing for is never owed.
         for marked in (playlists.is_taken(one.identity, listed[one.identity], taken),)
     ]
+    _say_owned(report, _not_left(report, cfg, rows))
+
+
+def _say_owned(report: _Pass, rows: list[dict[str, Any]]) -> None:
+    """Name ``rows`` under ``owned_whole`` and its info row, replacing any said before."""
+    report.checks[:] = [
+        c for c in report.checks
+        if not (c["key"] == f"{report.namespace}.{OWNED}" and c["status"] == "info")
+    ]
+    report.summary.pop(OWNED_KEY, None)
     if not rows:
         return
     report.summary[OWNED_KEY] = rows
@@ -588,6 +621,76 @@ def _owned(report: _Pass, cfg: config.Config) -> None:
     )
 
 
+def _not_left(report: _Pass, cfg: config.Config, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The rows still offered their commands; those three passes left, named once as left (U1139).
+
+    A pass is its run, so the same pass read again counts once. A record that
+    cannot be read or kept lists every row, said as a warn row.
+    """
+    from cratekit.sync import owned_left  # noqa: PLC0415 - one module's path
+
+    pass_key = str(report.summary.get("pass_run") or report.summary.get("sync_run") or "")
+    found = owned_left.split(rows, library=str(cfg.library.volume_id), pass_key=pass_key)
+    if found.trouble:
+        report.note(
+            OWNED_LEFT, "warn",
+            f"which playlists owned whole earlier passes left is unknown, since "
+            f"{found.trouble}, so each is offered its commands",
+        )
+    if found.left:
+        report.summary[LEFT_KEY] = [dict(row) for row in found.left]
+        report.note(
+            OWNED_LEFT, "info",
+            f"{len(found.left)} playlist(s) had every track already owned and were listed "
+            f"by {owned_left.LEFT_AFTER} passes in a row and left, so no command is offered "
+            f"again until something about them changes: "
+            + "; ".join(f"{row['name']} (job {row['job']})" for row in found.left),
+        )
+    return [dict(row) for row in found.listed]
+
+
+def _owned_at_landing(report: _Pass, stop: _Attend) -> None:
+    """Leave out, with why, each row whose twin this pass's waiting landing plans (U1139).
+
+    The landing claims every playlist of its pass, an owned whole one too, and
+    plans its twin; its gate screen's twin line names each made. Only a row of
+    the pass that landing lands, unpaired, since the landing plans no twin of a
+    paired one, and named there, is left out, so the
+    list is true when the report is read; the mark is still offered. Any doubt
+    leaves it listed.
+    """
+    from cratekit.intake import land_native  # noqa: PLC0415 - one module's path
+
+    rows = report.summary.get(OWNED_KEY) or []
+    shown = (stop.cause.detail or {}).get("shown")
+    fact = shown.get(_TWIN_FACT) if isinstance(shown, dict) else None
+    landing = stop.argv[stop.argv.index("--pass") + 1] if "--pass" in stop.argv[:-1] else ""
+    if not rows or not isinstance(fact, str) or not landing:
+        return
+    twinned = [
+        row for row in rows
+        if row["pass"] == landing and not row["paired"]
+        and land_native.twin_planned(fact, str(row["name"]))
+    ]
+    if not twinned:
+        return
+    _say_owned(report, [row for row in rows if row not in twinned])
+    report.summary[LANDING_KEY] = [
+        {**row, "commands": [one for one in row["commands"] if " twins " not in one]}
+        for row in twinned
+    ]
+    report.note(
+        OWNED_LANDING, "info",
+        f"{len(twinned)} playlist(s) had every track already owned and get their twin "
+        f"from this pass's landing, once its gate is answered, so no twin command is "
+        f"offered: " + "; ".join(str(row["name"]) for row in twinned),
+    )
+
+
+#: The landing gate screen's line naming its twins, :func:`land_native.twin_facts`'s.
+_TWIN_FACT = "custom playlist twins"
+
+
 def _plan_owned(report: _Pass) -> None:
     """R-2667. Each playlist named owned whole gets its mark and twin planned at their gates, answered by nobody.
 
@@ -595,7 +698,9 @@ def _plan_owned(report: _Pass) -> None:
     With no playlist named, still, since a run an earlier pass left waiting is
     planned again in place there, and withdrawn once it plans nothing (R-2669).
     """
-    sync_owned_step.plan_owned(report, report.summary.get(OWNED_KEY) or [])
+    # U1139. ONE THE LANDING TWINS is planned its mark alone, read as twinned.
+    landing = [{**row, "paired": True} for row in report.summary.get(LANDING_KEY) or ()]
+    sync_owned_step.plan_owned(report, [*(report.summary.get(OWNED_KEY) or ()), *landing])
 
 
 def _open_intake(cfg: config.Config) -> list[jobs.Job]:
@@ -975,7 +1080,7 @@ def _intake(report: _Pass, run_id: str, cfg: config.Config) -> bool:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Listed:
+class Listed:
     #: The list to download, or None when every missing track is staged (U212).
     path: Path | None
     land_name: str
@@ -983,7 +1088,7 @@ class _Listed:
     staged: int = 0
 
 
-def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> _Listed:
+def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> Listed:
     argv = ["intake", "missing", "--run", run_id]
     if without_cancelled:
         # Leaves cancelled jobs out; a failed one already ended the pass.
@@ -1020,7 +1125,7 @@ def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> 
             "ok",
             f"nothing to download: {staged} missing track(s) are {held}",
         )
-        return _Listed(path=None, land_name=land_name, staged=staged)
+        return Listed(path=None, land_name=land_name, staged=staged)
     report.summary["list"] = str(listed)
     report.check(
         MISSING,
@@ -1029,42 +1134,56 @@ def _missing(report: _Pass, run_id: str, *, without_cancelled: bool = False) -> 
         f"listed as one at {listed}"
         + (f"; {staged} more {held}" if staged else ""),
     )
-    return _Listed(path=Path(str(listed)), land_name=land_name, staged=staged)
+    return Listed(path=Path(str(listed)), land_name=land_name, staged=staged)
 
 
-def _staged_on(listed: _Listed) -> str:
+def _staged_on(listed: Listed) -> str:
     """The clause a download that landed nothing adds when the pass staged tracks (U212)."""
     if not listed.staged:
         return ""
     return f"; the {listed.staged} staged track(s) are landed without it"
 
 
-def _download_job(store: jobs.JobStore, listed: Path, cfg: config.Config) -> jobs.Job | None:
-    """The newest download job already queued over this list, or None.
+def _download_job(
+    store: jobs.JobStore, listed: Path, cfg: config.Config, into: Path | None = None
+) -> jobs.Job | None:
+    """The newest download job already queued over this list into ``into``, or None.
 
-    So a continued pass does not download twice; a cancelled job is passed over.
+    So a continued pass does not download twice; a cancelled job is passed
+    over, and so is one landing in another folder (U1135), since its tracks
+    are not where this landing reads.
     """
     from cratekit.acquire import cli as acquire_cli  # noqa: PLC0415 - one module's key
 
     key = registry.entry(DOWNLOAD_VERB).handler_key
     wanted = str(listed.expanduser().absolute())
+    folder = str(into) if into is not None else ""
     # ``list_jobs`` is newest first.
     for job in jobs.list_jobs(store):
         if (
             job.handler_key == key
             and job.library_id == cfg.library.volume_id
             and str((job.payload or {}).get(acquire_cli.LIST) or "") == wanted
+            and str((job.payload or {}).get(acquire_cli.INTO) or "") == folder
             and job.state is not jobs.JobState.CANCELLED
         ):
             return job
     return None
 
 
-def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
+def download(
+    report: _Pass,
+    listed: Listed,
+    cfg: config.Config,
+    *,
+    into: Path | None = None,
+    refused_code: str = DOWNLOAD_REFUSED_WARNING,
+) -> int:
     """Download the list, skip what was refused for good, and return how many landed.
 
     A pass whose every missing track is already staged, as its own, has no list
-    (U212, R-1499).
+    (U212, R-1499). ``into`` is the folder of its own a set's download lands
+    in (U1135), and ``refused_code`` the warning its refusals are named under.
     """
     from cratekit.acquire import cli as acquire_cli  # noqa: PLC0415 - one module's reading
 
@@ -1072,7 +1191,7 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         report.check(DOWNLOAD, "info", "nothing downloaded: every missing track is staged already")
         return 0
     with jobs.open_store() as store:
-        job = _download_job(store, listed.path, cfg)
+        job = _download_job(store, listed.path, cfg, into)
         if (
             job is not None
             and job.state is jobs.JobState.FAILED
@@ -1081,7 +1200,10 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         ):
             job = jobs.retry(store, job.job_id)
     if job is None:
-        envelope = tail.required(report, DOWNLOAD, ["acquire", "download", str(listed.path)])
+        argv = ["acquire", "download", str(listed.path)]
+        if into is not None:
+            argv += [acquire_cli.INTO_FLAG, str(into)]
+        envelope = tail.required(report, DOWNLOAD, argv)
         job_id = str((envelope.get("data") or {}).get("job_id") or "")
         if envelope.get("outcome") == str(Outcome.NO_OP) or not job_id:
             report.check(
@@ -1112,7 +1234,7 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         reasons = sorted({str(row["reason"]) for row in refused})
         report.warnings.append(
             {
-                "code": "sync-land-download-refused",
+                "code": refused_code,
                 "message": (
                     f"{len(refused)} track(s) were refused by the download and are "
                     f"skipped ({', '.join(reasons)}): "
@@ -1144,6 +1266,10 @@ def _download(report: _Pass, listed: _Listed, cfg: config.Config) -> int:
         + (f"; {len(refused)} refused and skipped" if refused else ""),
     )
     return done
+
+
+#: The name the pass calls, a seam its own tests stand in for.
+_download = download
 
 
 def _pairs_acknowledged(ctx: Context, report: _Pass) -> Envelope:
@@ -1548,7 +1674,7 @@ def _sync_land(ctx: Context) -> Envelope:
     cfg = _load()
     pairs = bool(getattr(ctx.args, "pairs", False))
     report = _report(ctx.progress, pairs=pairs, run_id=ctx.run.run_id)
-    report.summary["leftovers_log"] = str(leftovers.path_of(cfg))
+    report.summary[LEFTOVERS_LOG] = str(leftovers.path_of(cfg))
     taken = _resolve(report, cfg, ctx.args.pass_run) if ctx.args.pass_run else None
     try:
         with report.timed(PREFLIGHT):
@@ -1636,6 +1762,9 @@ def _sync_land(ctx: Context) -> Envelope:
                 # it stands, and nothing answered later moves it under the plan.
                 sync_owned_step.plan_rotate(report)
     except _Attend as stop:
+        if _at_landing_gate(stop):
+            # U1139. A TWIN THE LANDING PLANS is no twin owed, before any plan.
+            _owned_at_landing(report, stop)
         # U1089. THE PAIRS ARE PLANNED BESIDE THE LANDING'S GATE alone, the
         # pass's end; a stop anywhere else is continued, then planned.
         if pairs and _at_landing_gate(stop):
@@ -1671,10 +1800,18 @@ __all__ = [
     "STEPS",
     "TAG",
     "TAIL",
+    "DOWNLOAD_REFUSED_WARNING",
+    "LEFTOVERS_LOG",
     "LEFTOVERS_WARNING",
+    "LANDING_KEY",
+    "LEFT_KEY",
+    "Listed",
     "OWNED_KEY",
+    "OWNED_LANDING",
+    "OWNED_LEFT",
     "UNRECORDED_WARNING",
     "build",
+    "download",
     "preflight",
     "sync_land",
 ]

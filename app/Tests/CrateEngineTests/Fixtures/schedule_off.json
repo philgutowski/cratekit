@@ -29,6 +29,13 @@
         "remedy": null,
         "status": "info",
         "title": "last run"
+      },
+      {
+        "detail": "none pending",
+        "key": "schedule.retry",
+        "remedy": null,
+        "status": "info",
+        "title": "retry"
       }
     ],
     "summary": {
@@ -45,6 +52,7 @@
         "next_run": null,
         "plist": "/fixture/agents/cratekit.sync-night.plist",
         "problems": [],
+        "retry": null,
         "runs_the_night": null,
         "unreadable": null
       }

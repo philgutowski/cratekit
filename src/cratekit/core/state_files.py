@@ -399,6 +399,13 @@ STATE_FILES: tuple[StateFile, ...] = (
         "only the line.",
     ),
     _installation(
+        "night_retry", "night_retry.json",
+        "The retry a night pass refused for no internet scheduled (U1140): its night, the end "
+        "of its budget window, the slots its agent fires at, the tries left and each attempt's "
+        "line, read by sync night --retry, --last and schedule show. Losing it leaves the "
+        "agent's firings with nothing pending, so they run nothing.",
+    ),
+    _installation(
         "schedule_log", "schedule/sync-night.log",
         "Where launchd appends the scheduled night pass's output (U295), the one place a night "
         "that never reached its own record says why. Installation state; losing it loses only "
@@ -1282,6 +1289,12 @@ STATE_FILES: tuple[StateFile, ...] = (
         "U1127: the latest sync pass's timing record, each step's start, end and seconds and "
         "each verb an attended pass ran after it, shown by sync land --timings. It describes "
         "this installation's last pass alone; losing it loses only where the minutes went.",
+    ),
+    _installation(
+        "owned_left", "owned_left.json",
+        "U1139: per library, each playlist a sync pass listed as owned whole, what it was "
+        "listed as and the passes in a row that listed it so, so one left by three is named "
+        "as left with no command. Losing it lists each with its commands again.",
     ),
     # U975's entries, appended.
     _library(
