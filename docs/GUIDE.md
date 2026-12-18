@@ -829,8 +829,9 @@ pass's pair run that has waited at a pair gate for more than a week with no
 gate open. It never changes how the pass ends, but one: a pass with nothing to
 land whose pairs need the backup acknowledgment stops there, minting none, as
 a landing does, so the menu bar app's Confirm continues it. Without `--pairs`
-the pass plans no pairs, and the `crate-sync` skill runs `sync pair` after the
-visit.
+the pass plans no pairs, and the `crate-sync` skill runs `sync pair` before the
+visit, with the account's marks, filing, `sync removed` and both swipe steps,
+since none of them needs rekordbox's screen (U1137).
 
 With `--pairs` the pass then plans each playlist it names under
 `summary.owned_whole` (every track already owned, so nothing of it lands,
@@ -986,9 +987,10 @@ Then, in order:
 
 1. Read the rehearsal's verdict, then answer and apply the landing with the
    two printed commands.
-2. The rekordbox visit, below.
-3. `crate sync mark --pass PASS` to record the finished account playlists as
+2. `crate sync mark --pass PASS` to record the finished account playlists as
    taken.
+3. The rekordbox visit, below, last, since it is the one step that needs
+   rekordbox's screen (U1137).
 
 **The rekordbox visit.** Cratekit never analyses inside rekordbox and never
 writes a grid. Open rekordbox, select `INBOX / Analyze` and run Analyze Tracks:
@@ -2352,8 +2354,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   rows stay, each under `kept, relinked to a new release`; the release is
   linked to the first, and the second is kept as a withdrawn track is, so
   taking that release off Tidal later takes out the first row alone.
-- **A sync keeps the pairs (U1089).** Every pass runs `sync pair` after the
-  rekordbox visit, so a track you add on Tidal to a playlist already
+- **A sync keeps the pairs (U1089).** The `crate-sync` skill runs `sync pair` on every
+  pass, after the landing and before the rekordbox visit (U1137), so a track you add on Tidal to a playlist already
   downloaded reaches its twin with no second verb: added at once when the
   library holds it, otherwise queued once and downloaded and landed by the
   next pass, which takes the downloads `sync pair` queued as it takes the
@@ -4725,7 +4727,10 @@ Without `--actor` the answer is recorded as `cli` at a terminal and `session`
 without one; the menu bar app answers as `app`, from its gate window, over the
 digest the window showed and with `--continue` (see The menu bar app), and a
 paired phone's Approve (U1010) as the phone's own id, `phone-` and twelve hex
-digits.
+digits. With `--continue` the answer is the continued verb's envelope with
+`decision-recorded` first, and each of that verb's lines is said once: its
+`provider-spend` line counts its own calls, and a keychain line or a call
+ceiling stop it met is named once (U1131).
 
 - `crate run show RUN_ID` shows the gate the run waits at as its refusal
   showed it, the question, the options, the plan and its digest, from any
@@ -5085,6 +5090,14 @@ for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point
 `CRATEKIT_ISRC_CACHE_DIR` at the live state folder. The provider gate needs no
 such step: it never follows `CRATEKIT_STATE_DIR`, so a copy run's calls are
 counted in, and stopped by, the live hour's budget.
+
+A code is asked of the provider only when it can be an ISRC: twelve
+characters once hyphens and spaces are dropped and it is upper cased, two
+letters, three letters or digits, then seven digits. Any other code, such as
+the longer ones a recognition service sometimes answers, is not found with no
+call and nothing kept, and the run's ISRC lookups line names it. The provider
+client's own log lines never reach the terminal; when it logs an error during
+a run, the envelope names it under `provider-client-log`.
 
 ## Working with an AI assistant
 

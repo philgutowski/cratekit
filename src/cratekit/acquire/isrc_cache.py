@@ -56,6 +56,9 @@ UNPARSED = "unparsed"
 _PROCESS_HITS = 0
 _PROCESS_ASKED = 0
 
+#: Codes this process never asked, since they cannot be an ISRC (U1130), in the order met.
+_PROCESS_SKIPPED: list[str] = []
+
 
 @dataclass(frozen=True, slots=True)
 class Lookups:
@@ -63,11 +66,31 @@ class Lookups:
 
     remembered: int = 0
     asked: int = 0
+    skipped: tuple[str, ...] = ()
 
 
 def process_lookups() -> Lookups:
     """What THIS process has looked up so far, across every cache it built."""
-    return Lookups(remembered=_PROCESS_HITS, asked=_PROCESS_ASKED)
+    return Lookups(
+        remembered=_PROCESS_HITS, asked=_PROCESS_ASKED, skipped=tuple(_PROCESS_SKIPPED)
+    )
+
+
+def shaped(code: object) -> str:
+    """The code as the provider is asked it, or ``""`` when it cannot be an ISRC (U1130).
+
+    Folded by THE ONE FOLD (hyphens and spaces gone, upper cased) and held to the
+    standard's shape: two letters, three letters or digits, two digits, five
+    digits. A code that is merely unusual passes; only one that cannot be an ISRC
+    is ``""``, which a lookup answers as not found with no call and nothing kept,
+    calling :func:`skipped` so the run reports it.
+    """
+    return match.isrc_token(code)
+
+
+def skipped(code: object) -> None:
+    """Count one code a lookup never asked, since it cannot be an ISRC (U1130)."""
+    _PROCESS_SKIPPED.append(str(code))
 
 
 def asked() -> None:
@@ -430,5 +453,5 @@ class Cache:
 __all__ = [
     "DAY_S", "LOCK_KEY", "NOT_FOUND_DAYS", "SCHEMA", "SET_ASIDE", "STATE_KEY", "UNPARSED",
     "UNREADABLE", "Cache", "Lookups", "Named", "Remembered", "asked", "country_of",
-    "process_lookups", "said_not_found",
+    "process_lookups", "said_not_found", "shaped", "skipped",
 ]

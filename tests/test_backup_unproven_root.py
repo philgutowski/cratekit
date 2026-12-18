@@ -181,18 +181,62 @@ def test_an_empty_root_with_a_completed_backup_on_record_refuses_and_moves_nothi
     assert not _portion(outcome, FILES).ran
 
 
-def test_an_empty_root_after_a_failed_run_left_no_record_still_refuses(
+def _census_counts_the_library(cfg) -> None:
+    census = backup_record.read_census(cfg)
+    assert census is not None and census.files == len(MUSIC), census
+
+
+def test_an_empty_root_after_a_failed_quick_run_kept_its_record_unsettled_still_refuses(
     cfg, real_rclone, tmp_path
 ):
-    """A failed run leaves no record, so the census, which no run removes, still says
-    the library held files when the volume is then lost."""
+    """U1127: a quick run that fails keeps the last good record once, marked
+    unsettled with the path it was sending unknown, and the census, which no run
+    removes, still says the library held files. The volume then lost, the empty
+    root is refused all the same."""
     _first_backup(cfg, tmp_path)
+    census = backup_record.census_path().read_bytes()
     _write(cfg.library.root / "Music" / "new.flac", b"new")
-    _, failed = _backup(
+    plan, failed = _backup(
         cfg, at=MOMENT + timedelta(hours=1), runner=Counting(fail=backup.QUICK_SEND)
     )
+    assert plan.portion(FILES).kind == backup_facts.KIND_QUICK, plan.portion(FILES)
     assert not _portion(failed, FILES).ran
-    assert not backup_record.manifest_path().exists(), "a failed run kept its record"
+    assert [w["code"] for w in _portion(failed, FILES).warnings] == [
+        backup.BACKUP_RECORD_KEPT_UNSETTLED
+    ]
+    kept, why = backup_record.read_manifest()
+    assert kept is not None and kept.unsettled, why
+    assert kept.entries["Music/new.flac"] in (backup_record.MAYBE, backup_record.DOUBT)
+    assert backup_record.census_path().read_bytes() == census, "a failed run rewrote the census"
+    _census_counts_the_library(cfg)
+    remote = _remote_state(tmp_path)
+    _unmount(cfg, tmp_path)
+
+    runner = Counting()
+    plan, _ = _backup(cfg, at=MOMENT + timedelta(hours=2), runner=runner)
+    assert plan.portion(FILES).refusal is backup.Refusal.LIBRARY_ROOT_UNPROVEN
+    assert runner.ran == [] or all(c.label not in MOVERS for c in runner.ran)
+    assert _remote_state(tmp_path) == remote
+
+
+def test_an_empty_root_after_a_failed_full_run_left_no_record_still_refuses(
+    cfg, real_rclone, tmp_path
+):
+    """A full run that fails keeps no record, U1127's kept record being a quick
+    run's alone, so the census, which no run removes, still says the library held
+    files when the volume is then lost."""
+    _first_backup(cfg, tmp_path)
+    census = backup_record.census_path().read_bytes()
+    _write(cfg.library.root / "Music" / "new.flac", b"new")
+    plan, failed = _backup(
+        cfg, at=MOMENT + timedelta(hours=1), full=True, runner=Counting(fail=backup.MIRROR)
+    )
+    assert plan.portion(FILES).kind == backup_facts.KIND_FULL, plan.portion(FILES)
+    assert not _portion(failed, FILES).ran
+    assert not _portion(failed, FILES).warnings, _portion(failed, FILES).warnings
+    assert not backup_record.manifest_path().exists(), "a failed full run kept its record"
+    assert backup_record.census_path().read_bytes() == census, "a failed run rewrote the census"
+    _census_counts_the_library(cfg)
     remote = _remote_state(tmp_path)
     _unmount(cfg, tmp_path)
 
