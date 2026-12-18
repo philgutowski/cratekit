@@ -2745,3 +2745,65 @@ lands where it did before U1133.
 **Closes when:** a card decides whether a nested folder homes in the root
 folder of its name or in a matching subfolder (`pair_discover.home_of`'s
 descent), and reads `folder_folders`. Ledger only.
+
+---
+
+## R-2763. setbuild --from-playlist orders greedily, so it can name a broken key step or a vocal clash another order of the same pool would avoid
+
+**Found:** at the build of #1572, U1143, 2026-12-18.
+
+**The mechanism.** `setbuilder.order.order` places one track at a time, the
+best that fits by key step and tempo toward the shape, and never searches the
+orders of the pool. A pool whose only unbroken path starts with a track the
+tempo score ranks lower can reach a track with no neighbour one place on the
+wheel, and the step after it is then named broken although another order
+holds none. The vocal lookahead parts strong vocals while more strong vocals
+are left than clean tracks to part them, which covers a pool placed whole,
+but a pool far larger than the set is judged by every track left, not by the
+ones the length will place.
+
+**Measured cost.** Not driven on a real pool. Every broken step and every
+clash is named in the answer, so nothing is hidden, but an order can carry
+one more named step than the pool needs.
+
+**Closes when:** a bounded search over the next few places, or a repair pass
+that swaps two placed tracks to remove a named step, is measured on a pool a
+session built, if Phillip's listening of an order asks for it. Ledger only:
+the answer names every step it could not keep.
+
+---
+
+## R-2764. setbuild --from-playlist reads the database on a copy, so it refuses while rekordbox or its agent is running
+
+**Found:** at the build of #1572, U1143, 2026-12-18.
+
+**The mechanism.** The playlists are read through `rb_writer.read_only_copy`,
+the conservative read that never hands the live path to the binding, and that
+copy refuses while `rekordbox` or `rekordboxAgent` runs, since the copy could
+be torn. A DJ with rekordbox open, building the set they are about to play,
+is told to quit it first.
+
+**Measured cost.** A refusal that names rekordbox, never a wrong order. Not
+driven on the machine.
+
+**Closes when:** a read handle on the live file, as `crate playlist add`
+plans on, is judged safe for this verb at an attended sitting, or left as is.
+Ledger only.
+
+---
+
+## R-2765. setbuild --from-playlist with a margin at or over --minutes answers an empty order as landing
+
+**Found:** at review round two of #1572, U1143, 2026-12-18.
+
+**The mechanism.** The order runs until the music reaches the target less the
+margin. With `--minutes 5` and the default margin of 5, or `--minutes 10
+--margin 10`, that floor is zero, so nothing is placed and the answer says
+`lands: true` with no items; with `--rows-out` it says no file was written.
+
+**Measured cost.** Driven at review round two. Nothing false is said, since
+zero minutes is within the margin asked, but the person gets an empty set
+for a request they likely meant otherwise.
+
+**Closes when:** a margin at or over the minutes is refused at the parser,
+or the floor is held above zero. Ledger only.
