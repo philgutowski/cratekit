@@ -637,6 +637,12 @@ U1095), with the `--calls` the screen's
 not stop at the default ceiling. When the continued run stops at its next
 gate, the window says the answer was recorded and opens on that gate, so the
 pair sync is finished there; Skip on either side writes nothing on it.
+Approving the rekordbox side writes nothing yet (U1145): `sync pair` writes
+neither side until both gates are answered, so the account gate's screen
+then carries a `rekordbox half` line saying it is not written, the stop
+there a `sync-pair-unwritten` warning, and `crate status` the same on the
+run's line. To hold the account side, Skip it, which writes the rekordbox
+side alone; a gate left open writes neither.
 The swipe apply gate's sentences count the phone's five (U1012): remove,
 favourite, genres, vocals and energy, each the length of the lists the gate
 showed, and under Details as lines. A list the run cut short is counted with
