@@ -284,6 +284,12 @@ take it as any provider stop, after the hour.
       crate --calls 600 run decide RUN sync.pair.rekordbox apply --actor session --continue
       crate --calls 600 run decide RUN sync.pair.account apply --actor session --continue
 
+- **A write refused `decision-stale`** names each list that moved since the
+  plan and the calls its command spent; their held reads were let go
+  (U1144), so plan once more as a new run (`crate --output json sync pair`,
+  never `--run` the refused run, which refuses again), rehearse and answer
+  as above. Report each refusal with its calls; a second refusal in a pass
+  stops this step, reported, so the hour is left for the steps after.
 - **Holds stay held.** A twin's missing tracks held for Phillip's choice
   (U221) are never queued here, and this step never runs `crate sync
   release`. Name each twin with a hold and its count in the report.

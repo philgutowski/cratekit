@@ -2597,7 +2597,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   already there is refused `adds-only-violated` and rolled back.
 - It plans once; the rekordbox gate `sync.pair.rekordbox` then the account
   gate `sync.pair.account` (each `apply` or `skip`) reuse the plan. A playlist
-  changed before the write refuses as stale. A write stopped by the call
+  changed before the write refuses as stale, naming each list that moved and
+  the calls the command spent (plan, check and write). The held read of each
+  Tidal playlist it found moved is let go (U1144), so `crate sync pair` run
+  again as a new run, without `--run`, reads those from Tidal and shows a plan
+  the write accepts when nothing else moves; a continue of the refused run
+  refuses again. A write stopped by the call
   ceiling names the `crate --calls N --run RUN sync pair` that finishes it, with
   `--calls-per-hour` beside it when N is above the hour's budget.
 - The gate's screen names, under `calls to continue`, the `--calls` (and
@@ -2612,7 +2617,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist changed on Tidal, changed in the last half hour, synced in the last
   half hour, or with an order pending or stopped on it, is read again, and so
   is one `sync removed` or `swipe unlist` last read under another count or
-  time.
+  time. Tidal keeps the count and the time when it relinks a track to a new
+  release, so such a swap is found only by the check before the write, which
+  refuses and lets that playlist's read go, as above.
 - With no argument, a plan the call ceiling or the hour's budget stops part
   way plans and gates the pairs it read whole, names the rest under `left
   out`, says where it stopped under `plan stopped`, and adds `left_out` and
