@@ -11,12 +11,14 @@ KEBAB_LITERALS = {
         'setbuild-anchor-outside-library',
         'setbuild-anchor-unknown',
         'setbuild-from-sets-flag-unused',
+        'setbuild-saved-pages-unused',
         'setbuild-supplied-needs-unowned',
         'setbuild-unowned-key-missing',
     ],
     # 2026-12-09, U1087: setbuild --from-sets.
     'setbuilder/from_sets.py': [
         'library-root-absent',
+        'setbuild-anchor-shortened',
         'setbuild-anchor-unknown',
         'setbuild-from-sets',
         'setbuild-no-sets',
@@ -63,6 +65,10 @@ KEBAB_LITERALS = {
     'setbuilder/tracklists.py': [
         'utf-8',
     ],
+    # 2026-12-18, U1147: 1001tracklists from saved pages.
+    'setbuilder/tracklists1001.py': [
+        'utf-8',
+    ],
 }
 
 LITERAL_HOLDERS = {
@@ -74,6 +80,7 @@ LITERAL_HOLDERS = {
         'setbuild-anchor-outside-library',
         'setbuild-anchor-unknown',
         'setbuild-from-sets-flag-unused',
+        'setbuild-saved-pages-unused',
         'setbuild-supplied-needs-unowned',
         'setbuild-unowned-key-missing',
     ],

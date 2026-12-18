@@ -4382,7 +4382,8 @@ original. A neighbour the strict match refuses, a featured artist or a title
 on several releases, is searched again under its first artist and bare title
 and picked loosely: the same title, the first artist among the track's, the
 version named or else the Extended Mix or the original, never a VIP, a rework
-or a remix nobody named, a compilation copy last. Each loose pick and the other
+or a remix nobody named, nor a title whose bracket names another cut than its
+version, and of two copies of one version the one not on a compilation. Each loose pick and the other
 copies it chose between are shown on the gate under `loose picks`, and written
 only when that gate is answered `apply`; one you settled in review is never
 picked again. One still unmatched is named on the gate and left out.

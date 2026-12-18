@@ -526,16 +526,19 @@ def loosely(
     said: list[loose.Loose | None] = []
     with review.open_store(cfg) as items:
         for position, n in enumerate(neighbours, start=1):
+            version = loose.named_version(n.title, n.version)
+            short = (loose.first_artist(n.artist), loose.bare_title(n.title))
+            asked = wanted_for(*short, version, position)
+            # Review items are keyed by the row alone, so the loose search's own
+            # spelling may be one a person already answered too.
             spellings = [
                 wanted_for(n.artist, n.title, n.version or EXTENDED, position),
                 wanted_for(n.artist, n.title, n.version, position),
+                asked, wanted_for(*short, version or EXTENDED, position),
             ]
             if any(candidates.settled(items, one) is not None for one in spellings):
                 said.append(None)
                 continue
-            version = loose.named_version(n.title, n.version)
-            asked = wanted_for(loose.first_artist(n.artist), loose.bare_title(n.title), version,
-                               position)
             answer = set_match.search_answer(found, asked)
             said.append(loose.pick(n.artist, n.title, version, answer.candidates))
     return said
@@ -895,12 +898,17 @@ def from_sets(
         )
         asked = anchor
         short = shortest(anchor)
+        # THE SITES SEARCHED BY SPELLING are asked again when none of them found
+        # the anchor; saved pages are read whatever the spelling, so are kept.
+        searched = readers(anchor)
         if short is not None and not pairings.found_in(
-            (one for a in answers for one in a.sets), anchor.artist, anchor.title
+            (one for a in answers if a.source in searched for one in a.sets),
+            anchor.artist, anchor.title,
         ):
             asked = short
-            answers = tracklists.read_sources(
-                short.artist, short.title, getter, readers(anchor, saved)
+            answers = (
+                *tracklists.read_sources(short.artist, short.title, getter, searched),
+                *(a for a in answers if a.source not in searched),
             )
         found = found_or_refuse(asked, answers)
         neighbours, states = marked(cfg, pairings.ranked(found))

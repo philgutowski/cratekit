@@ -16,8 +16,9 @@ A candidate is a loose match when all three hold:
   Extended Mix or else the original. A VIP, a rework or any remix the row did
   not name is never picked.
 
-Among the loose matches the version asked for first wins, then a copy on a
-release that is no compilation, then the provider's order, so a rerun picks the
+A title whose bracketed tail names another cut than its version field is never
+picked. Among the loose matches the version asked for first wins, then, within
+one version, a copy on a release that is no compilation, then the provider's order, so a rerun picks the
 same. The other loose matches are kept as the pick's alternates and shown.
 
 Layer: modules.
@@ -140,6 +141,11 @@ def pick(artist: str, title: str, version: str, candidates: Sequence[object]) ->
             continue
         held_title = str(getattr(track, "title", "") or "")
         held_version = named_version(held_title, str(getattr(track, "version", "") or ""))
+        # A tail in the title that is not the version said (``(VIP)`` beside an
+        # Extended Mix) is another cut, never the one asked for.
+        tail = named_version(held_title, "")
+        if tail and _fold(tail) != _fold(held_version):
+            continue
         if setbuilder.match_key("", bare_title(held_title)) != wanted:
             continue
         if not _artist_among(artist, str(getattr(track, "artist", "") or "")):

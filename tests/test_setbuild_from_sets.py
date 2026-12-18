@@ -1440,3 +1440,69 @@ def world_playlist(world, name: str) -> list[str]:
     """The tracks the fake account's playlist named ``name`` holds."""
     at = world.account.created.index(name)
     return world.account.playlists[f"pl-{at + 1}"]
+
+
+# ── U1147, review round one ─────────────────────────────────────────────────
+
+
+def test_a_loose_pick_a_person_rejected_under_its_short_spelling_is_never_picked(saved):
+    """Driven through the real review store: rejected as ``Thistle - Lantern``."""
+    from cratekit.core import review
+    from cratekit.intake import candidates
+
+    wanted = from_sets.wanted_for("Thistle", "Lantern", "", 1)
+    with review.open_store(config.load()) as items:
+        answer = candidates.read_answer(wanted, tuple(LOOSE_SEARCHES[("Thistle", "Lantern")]))
+        proposal = candidates.propose(items, wanted, answer, handler_key="intake")
+        assert proposal.item_id
+        review.resolve(items, proposal.item_id, review.Verdict.REJECTED, actor="a-person")
+    refused = _asked(SAVED_ARGV)
+    loose_lines = refused["cause"]["detail"]["shown"]["loose picks"]
+    assert not any(line.startswith("Thistle") for line in loose_lines), loose_lines
+
+
+def test_a_title_tail_naming_another_cut_than_its_version_is_never_picked():
+    def cand(ref, title, version):
+        track = SimpleNamespace(ref=ref, artist="Birch", title=title, version=version)
+        return SimpleNamespace(track=track, album="")
+
+    found = loose.pick("Birch", "Low Tide", "", [
+        cand("t-vip", "Low Tide (VIP)", "Extended Mix"),
+        cand("t-rework", "Low Tide (2024 Rework)", "Extended Mix"),
+        cand("t-ext", "Low Tide (Extended Mix)", "Extended Mix"),
+    ])
+    assert found is not None and found.pick.ref == "t-ext" and found.others == ()
+
+
+def test_a_featured_artist_written_as_a_version_is_no_version():
+    assert loose.named_version("Lantern", "feat. Ivy Rook") == ""
+    assert loose.named_version("Lantern (feat. Ivy Rook)", "") == ""
+    assert loose.named_version("Lantern", "Dub") == "Dub"
+
+
+def test_only_a_tracks_own_name_is_read_never_a_nested_items_or_a_second_one():
+    text = (
+        '<div itemprop="tracks" itemscope>'
+        '<span itemprop="byArtist" itemscope><meta itemprop="name" content="Alder"></span>'
+        '<meta itemprop="name" content="Alder - Salt Road">'
+        '<meta itemprop="name" content="Not - This One"></div>'
+    )
+    played_set = tracklists1001.read_page(text, "page.html")
+    assert [t.display for t in played_set.tracks] == ["Alder - Salt Road"]
+
+
+def test_the_same_page_saved_twice_is_one_set(tmp_path):
+    for name in ("Marlow.html", "Marlow (1).html"):
+        (tmp_path / name).write_text(SAVED_C.read_text(encoding="utf-8"), encoding="utf-8")
+    assert len(tracklists1001.read_saved([tmp_path])) == 1
+
+
+def test_a_short_spelling_still_asks_the_sites_when_saved_pages_found_the_anchor(saved, tmp_path):
+    own(saved.cfg, "Rowan Vale & Cove", "Night Garden (Extended Mix)", tmp_path, key="8A")
+    argv = ["setbuild", "--from-sets", "--named", "Rowan Vale & Cove - Night Garden",
+            "--saved-pages", str(SAVED_C)]
+    refused = _asked(argv)
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["asked as"] == "Rowan Vale - Night Garden"
+    sets = json.dumps(shown["sets"])
+    assert "Kestrel" in sets and "Marlow" in sets, "the sites' sets and the saved page's both"

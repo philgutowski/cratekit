@@ -268,6 +268,7 @@ KEBAB_LITERALS = {
         'setbuild-playlists-flag-unused',  # 2026-12-18, U1143
         'setbuild-playlists-minutes-missing',  # 2026-12-18, U1143
         'setbuild-rows-file-exists',  # 2026-12-18, U1143
+        'setbuild-saved-pages-unused',  # 2026-12-18, U1147
         'setbuild-sources-unread',  # 2026-12-09, U1087
         'setbuild-supplied-needs-unowned',
         'setbuild-unowned-key-missing',

@@ -54,6 +54,9 @@ class _Page(HTMLParser):
         self._depth = 0
         #: The depth each open ``itemprop="tracks"`` element opened at.
         self._tracks: list[int] = []
+        #: The depth each open ``itemscope`` element opened at, so a nested item's
+        #: name (a ``byArtist``) is never read as the track's.
+        self._scopes: list[int] = []
         self._named = False
         self._value: list[str] | None = None
         self._value_depth = 0
@@ -63,7 +66,9 @@ class _Page(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         held = {name: value or "" for name, value in attrs}
         if tag == "meta":
-            if self._tracks and not self._named and held.get("itemprop") == "name":
+            # The track's own name: no item nested inside the track is open.
+            own = bool(self._tracks) and not any(d > self._tracks[-1] for d in self._scopes)
+            if own and not self._named and held.get("itemprop") == "name":
                 self.marked.append(held.get("content", ""))
                 self._named = True
             return
@@ -74,6 +79,8 @@ class _Page(HTMLParser):
         if tag in ("br", "img", "input", "hr", "source", "wbr"):
             return
         self._depth += 1
+        if "itemscope" in held:
+            self._scopes.append(self._depth)
         if "tracks" in held.get("itemprop", "").split():
             self._tracks.append(self._depth)
             self._named = False
@@ -90,6 +97,8 @@ class _Page(HTMLParser):
         if self._value is not None and self._depth == self._value_depth:
             self.valued.append(" ".join("".join(self._value).split()))
             self._value = None
+        if self._scopes and self._depth == self._scopes[-1]:
+            self._scopes.pop()
         if self._tracks and self._depth == self._tracks[-1]:
             self._tracks.pop()
             self._named = False
@@ -160,13 +169,19 @@ def read_saved(paths: Sequence[Path]) -> tuple[PlayedSet, ...]:
             "no saved page (.html) was found in "
             + ", ".join(path.name or str(path) for path in paths)
         )
-    sets = []
+    sets: list[PlayedSet] = []
+    seen: set[str] = set()
     for path in files:
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError as exc:
             raise Unreachable(f"the saved page {path.name} could not be read ({exc})") from exc
-        sets.append(read_page(text, path.name))
+        one = read_page(text, path.name)
+        # A page saved twice (``Set.html``, ``Set (1).html``) is one set, by its address.
+        if one.url.startswith(SITE) and one.url in seen:
+            continue
+        seen.add(one.url)
+        sets.append(one)
     return tuple(sets)
 
 
