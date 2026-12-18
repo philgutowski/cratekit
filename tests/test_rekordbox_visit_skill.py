@@ -711,6 +711,13 @@ def test_analyze_track_is_clicked_from_a_capture_never_reached_by_keys(text):
     assert "so Down then Return does not reach Analyze Track" in three
     assert "**never press and hold until a capture shows the Analysis Setting dialog**" in three
     assert "Right click the selection, capture the screen from the shell" in three
+    assert "The row menu and the Analyze Tracks dialog show only to a shell capture" in three
+    assert "Then capture again" in three
+    assert "A held press that finds the menu still open is released over an empty part of the window" in three
+    # The read back and the held press come from a capture too, since the dialog shows to no screenshot.
+    assert "take a shell capture of the dialog, which shows to no screenshot" in three
+    assert "each place read from a capture of the dialog and scaled" in three
+    assert "take a screenshot of the dialog" not in three
     # The Analyze Tracks path's Normal run, the Dynamic run and the closing Normal run each point at it.
     assert "Click Analyze Track from a capture of the row menu, as step 3 says." in _tracks_steps(text)[3]
     five = [_flat(part) for part in re.split(r"^\d+\. ", _step(text, 5), flags=re.M)[1:]]
@@ -727,6 +734,12 @@ def test_the_capture_scale_is_measured_once_and_the_figure_is_an_example(text):
     assert "but not the row menu or the Analyze Tracks dialog" in section
     assert "**The capture's scale is measured once, never assumed.**" in section
     assert "multiplied by the screenshot's width over the capture's width" in section
+    assert "`screencapture -x -C -t png <file>`" in section
+    assert "Measure both widths at the first capture of the session, and measure again on another display" in section
+    assert "when it fails, the next section's mapping applies instead" in section
+    # The figure is an example and nothing else: once, after its frame.
+    assert text.count("0.4537") == 1
+    assert section.index("As an example,") < section.index("0.4537")
     assert "As an example," in section
     assert "that figure belongs to that display alone" in section
     assert "(see Reading what a screenshot does not show, below)" in _flat(_step(text, 3))
@@ -742,14 +755,16 @@ def test_a_hand_import_goes_before_the_last_ok_and_is_recorded(text):
     section = _flat(text.split("\n## A hand import Phillip asks for\n", 1)[1].split("\n## ", 1)[0])
     assert "Only when Phillip asks, in this sitting, for a file he names imported by hand" in section
     assert "the visit imports nothing on its own" in section
-    assert "so the visit's last OK stays the closing Normal run" in section
+    assert "so the visit's last OK stays Normal, the closing Normal run or the Analyze Tracks path's Normal run" in section
     assert "on the Auto Analysis path after that path's wait and before the Dynamic run" in section
+    assert "or before step 6 with no `dyn` row" in section
+    assert "Select Collection in the tree first and read its count in the status line before and after" in section
     assert "on the Analyze Tracks path after the Normal run's wait and before step 6" in section
     assert "so it makes no hand import and says why" in section
     assert "File, Import, Import Track" in section and "Go to Folder" in section
     assert "is read off its row, never assumed" in section
     assert "A dialog that appears is answered Cancel, never OK, and recorded." in section
-    assert "before the next run's marker is written, so the next wait counts no file of its" in section
+    assert "before the next run's marker is written or rekordbox is quit" in section
     assert "**It is recorded**: the file's name, where in the visit it went" in section
     record = _flat(text.split("\n## What to record\n", 1)[1])
     assert "a hand import Phillip asked for, as its own section says" in record

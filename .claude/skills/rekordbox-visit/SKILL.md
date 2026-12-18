@@ -239,8 +239,10 @@ This table is the standard for both paths. The Auto Analysis dialog of step
 opens on whatever the last run used, which at sitting 47 was
 Dynamic, high precision on and KEY off, and that last run's mode is the one
 the next launch's Auto Analysis dialog shows (sitting 104). Never trust it.
-Set each field, then take a screenshot of the dialog and read every field back against this table
-before pressing OK:
+Set each field, then take a shell capture of the dialog, which shows to no
+screenshot (Reading what a screenshot does not show, below), and read every
+field back against this table before pressing OK. The Auto Analysis dialog
+shows to a screenshot:
 
 | Field | Set to |
 |---|---|
@@ -260,7 +262,8 @@ Normal run included.
 
 **The Analysis Mode list opens only while the mouse is held down on it.** A
 click does nothing. Press and hold on the control, move to the item while
-still holding, and release on it. Read the control back afterwards, since a
+still holding, and release on it, each place read from a capture of the
+dialog and scaled. Read the control back afterwards, since a
 release in the wrong place leaves the old value showing.
 
 **Analyze Track is clicked from a capture of the row menu, never reached by
@@ -272,10 +275,12 @@ to a shell capture (see Reading what a screenshot does not show, below).
 Right click the selection, capture the screen from the shell, read where
 `Analyze Track` is in the capture, and click it there, scaled to the
 screenshot's coordinates. Then capture again, and **never press and hold
-until a capture shows the Analysis Setting dialog**: at sitting 133 Down and
-Return left a single row's menu open, and the held press meant for the
-Analysis Mode control landed on the menu. A menu still open is released over
-an empty part of the window, read again by a capture, and its item clicked.
+until a capture shows the Analysis Setting dialog**, the Analyze Tracks
+dialog's title: at sitting 133 Down and Return left a single row's menu
+open, and the held press meant for the Analysis Mode control landed on the
+menu. A held press that finds the menu still open is released over an empty
+part of the window, so nothing is chosen; capture again and click Analyze
+Track where the capture shows it.
 
 Just before pressing OK, write the marker the wait counts from:
 
@@ -526,7 +531,9 @@ the Import Track file panel, but not the row menu or the Analyze Tracks
 dialog (sitting 133). Read those two from a shell capture, `screencapture -x
 -C -t png <file>`, after each action that opens or changes them.
 
-**The capture's scale is measured once, never assumed.** A capture holds the
+**The capture's scale is measured once, never assumed.** While the
+screenshot works, clicks take its coordinates; when it fails, the next
+section's mapping applies instead. A capture holds the
 display's full pixels and the screenshot is smaller, so a point read in the
 capture is multiplied by the screenshot's width over the capture's width
 before it is clicked. Measure both widths at the first capture of the
@@ -550,19 +557,20 @@ is the learning and has the measured numbers.
 Only when Phillip asks, in this sitting, for a file he names imported by
 hand; the visit imports nothing on its own. It goes where the shared Analysis
 Mode reads Normal and no run is waiting on it, so the visit's last OK stays
-the closing Normal run: on the Auto Analysis path after that path's wait and
-before the Dynamic run, on the Analyze Tracks path after the Normal run's
+Normal, the closing Normal run or the Analyze Tracks path's Normal run: on
+the Auto Analysis path after that path's wait and before the Dynamic run, or
+before step 6 with no `dyn` row, on the Analyze Tracks path after the Normal run's
 wait and before step 6. An Analyze Tracks visit with no Normal run, every
 row marked `dyn`, leaves the mode on Dynamic, so it makes no hand import and
 says why. Import through the menu bar, File, Import, Import
 Track; in its file panel open Go to Folder (Command Shift G), type the file's
-path and choose the file. Read the collection's count in the status line
-before and after: it rises by one. Whether rekordbox analysed the file on
+path and choose the file. Select Collection in the tree first and read its count in the
+status line before and after: it rises by one. Whether rekordbox analysed the file on
 import is read off its row, never assumed, since one sitting saw it analysed
 and another did not. A dialog that appears is answered Cancel, never OK, and
 recorded. The file is not one of the batch's rows: let its row settle,
-analysed or not, before the next run's marker is written, so the next wait
-counts no file of its.
+analysed or not, before the next run's marker is written or rekordbox is
+quit, so no wait counts a file of the import's and no analysis is cut off.
 
 **It is recorded**: the file's name, where in the visit it went, the
 collection's count before and after, any dialog, and whether its row reads
