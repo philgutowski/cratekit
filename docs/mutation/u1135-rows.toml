@@ -1,0 +1,264 @@
+name = "u1135"
+pass_kind = "light"
+
+[[rows]]
+id = "L1_own_folder"
+description = "folder_of: a set's folder is download staging itself, so every set and every other download share one folder"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    return cfg.paths.download_staging.expanduser().absolute() / f"{FOLDER_PREFIX}{job_id}"'''
+new = '''    return cfg.paths.download_staging.expanduser().absolute()'''
+
+[[rows]]
+id = "L3_sets_read_first"
+description = "_sets_or_refuse: a job that is not a finished set is no longer refused before the first download"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''            set_playlist.set_job_or_refuse(store, job_id)'''
+new = '''            del job_id'''
+
+[[rows]]
+id = "L4_preflight"
+description = "_land_sets: no preflight, so rekordbox or a backup running does not stop the downloads"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''        sync_land.preflight(head, cfg)'''
+new = '''        pass'''
+
+[[rows]]
+id = "L5_landed_needs_a_record"
+description = "_landed: a set no landing recorded reads landed once nothing is left, so an all owned set never plans its playlist"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    if not names:
+        return False'''
+new = '''    if not names:
+        names = ("unrecorded",)'''
+
+[[rows]]
+id = "L6_landed_read_late"
+description = "_one: the landed reading before the missing list again, round one's BLOCKING shape"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    landing = [SET_FLAG, job_id]
+    try:'''
+new = '''    landing = [SET_FLAG, job_id]
+    if not _staged(folder) and _landed(cfg, chain, folder):
+        chain.summary["state"] = LANDED
+        return None
+    try:'''
+
+[[rows]]
+id = "L7_staging_flag"
+description = "_missing: the set's folder is not handed to intake missing, so its staged check reads download staging"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    argv = ["intake", "missing", "--job", job_id, STAGING_FLAG, str(folder), OUT_FLAG, str(out)]'''
+new = '''    argv = ["intake", "missing", "--job", job_id, OUT_FLAG, str(out)]'''
+
+[[rows]]
+id = "L17_list_part"
+description = "lists_of: every landing of a set shares one list folder, round two's BLOCKING shape"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    part = len(set_playlist.landings(cfg, job_id)) + 1'''
+new = '''    part = 1'''
+
+[[rows]]
+id = "L8_into_folder"
+description = "_one: the download is not given the set's folder, so its tracks land in download staging"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''                    chain, listed, cfg, into=folder, refused_code=REFUSED_WARNING'''
+new = '''                    chain, listed, cfg, into=None, refused_code=REFUSED_WARNING'''
+
+[[rows]]
+id = "L9_files_take_the_tail"
+description = "_one: a set with nothing missing whose folder holds files plans the backfill instead of landing them"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''            if not _staged(folder):
+                if _landed(cfg, chain, folder):'''
+new = '''            if True:
+                if _landed(cfg, chain, folder):'''
+
+[[rows]]
+id = "L10_rehearsal"
+description = "_one: the landing is not rehearsed before it is planned"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''        tail.rehearse(chain, folder, landing)'''
+new = '''        pass'''
+
+[[rows]]
+id = "L11_landing_names_the_set"
+description = "_one: the landing is planned without --set, so no INSPIRATION playlist rides on it"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    landing = [SET_FLAG, job_id]'''
+new = '''    landing = ["--name", job_id]'''
+
+[[rows]]
+id = "L12_gate_ends_the_run"
+description = "_land_sets: a set waiting at its gate no longer ends the run, so the next set is planned before that landing (R-1870)"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''        elif stop is not None:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "L13_refusal_ends_its_set"
+description = "_land_sets: a set's refusal ends the whole run, so the next set never runs"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''            stopped.append(stop)'''
+new = '''            raise _ended(run, stop.error)'''
+
+[[rows]]
+id = "L14_stopped_run_refuses"
+description = "_land_sets: a run whose every set stopped ends no_op rather than on the first refusal"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    if stopped:
+        raise _ended(run, stopped[0].error)'''
+new = '''    if False:
+        raise _ended(run, stopped[0].error)'''
+
+[[rows]]
+id = "L15_inspiration_gate"
+description = "_inspiration: the backfill's gate is read as a refusal, so an all owned set stops rather than waits"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    if cause.reason == ACK_STOP or cause.code in gates.GATE_CODES:
+        _lift_playlist(chain, cause)'''
+new = '''    if False:
+        _lift_playlist(chain, cause)'''
+
+[[rows]]
+id = "A1_into_inside_staging"
+description = "own_folder: a folder outside download staging, or a link out of it, is accepted"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_acquire_cli.py"]
+old = '''    inside = folder.parent == root and folder.resolve().parent == root.resolve()'''
+new = '''    inside = True'''
+
+[[rows]]
+id = "A2_into_resolved"
+description = "own_folder: the resolved folder is not compared, so a link inside staging to a folder outside it is accepted"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_acquire_cli.py"]
+old = '''    inside = folder.parent == root and folder.resolve().parent == root.resolve()'''
+new = '''    inside = folder.parent == root'''
+
+[[rows]]
+id = "A3_into_with_job"
+description = "acquire_download: --into with --job is not refused, so a continued job reads as landing in another folder"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_acquire_cli.py"]
+old = '''    if ctx.args.job and getattr(ctx.args, "into", None) is not None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "A4_worker_destination"
+description = "_acquire: the worker ignores the frozen folder and commits every track into download staging"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_acquire_cli.py", "tests/test_acquire_workers.py"]
+old = '''    destination = Path(str(into)) if into else root'''
+new = '''    destination = root'''
+
+[[rows]]
+id = "M1_staging_folder_read"
+description = "_staged: --staging is ignored, so the staged check reads download staging whatever is named"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_intake_missing.py"]
+old = '''    folder = (folder or Path(cfg.paths.download_staging)).expanduser().absolute()'''
+new = '''    folder = Path(cfg.paths.download_staging).expanduser().absolute()'''
+
+[[rows]]
+id = "S1_download_job_into"
+description = "_download_job: a download of the same list into another folder is reused as the set's own"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_sync_land.py", "tests/test_sync_land_staged.py"]
+old = '''            and str((job.payload or {}).get(acquire_cli.INTO) or "") == folder
+'''
+new = '''
+'''
+
+[[rows]]
+id = "S2_leftovers_log_only_for_a_pass"
+description = "_left_behind_count: a chain with no leftovers log still says the pass's leftovers warning"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_sync_land.py"]
+old = '''    if LEFTOVERS_LOG not in report.summary:
+        return'''
+new = '''    if False:
+        return'''
+
+[[rows]]
+id = "S3_refused_code"
+description = "download: the refusals are named under the pass's warning code whatever the chain asks"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_sync_land.py"]
+old = '''                "code": refused_code,'''
+new = '''                "code": DOWNLOAD_REFUSED_WARNING,'''
+
+[[rows]]
+id = "T1_inspiration_answer"
+description = "attended: the backfill's gate is named with OPTION, not apply, in the steps a person reads"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_sync_land.py"]
+old = '''        option = LAND_OPTION if gate in APPLY_GATES else "OPTION"'''
+new = '''        option = LAND_OPTION if gate == LAND_GATE else "OPTION"'''
+
+[[rows]]
+id = "X1_sample_sync_land_preflight"
+description = "sample of an existing guard the verb reuses: preflight no longer asks whether rekordbox is closed"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py", "tests/test_sync_land.py"]
+old = '''    rb_writer.assert_rekordbox_closed(verb)'''
+new = '''    pass'''
+
+[[dropped]]
+id = "L17_stopped_warning"
+description = "_stopped: the warning naming a stopped set is not appended"
+reason = "at the cap; the name refusal test counts the warning, and the state and check rows carry the stop besides"
+
+[[dropped]]
+id = "S4_into_flag_on_argv"
+description = "download: the --into flag is not put on the download's command line"
+reason = "at the cap; same seam as L8, which drops the folder before the argv is built"
+
+[[dropped]]
+id = "L16_batch_lifted"
+description = "_lift_playlist: the batch is not read off the gate screen onto the set's summary"
+reason = "at the cap; a summary field read off the gate screen, which the two sets test asserts, ranked below the guards on what is downloaded and landed"
+
+[[dropped]]
+id = "L2_blank_job"
+description = "_distinct: a blank job identifier is not refused"
+reason = "at the cap after round two's row L17; a blank identifier also refuses at the set job's own reading, a maintainer facing double"

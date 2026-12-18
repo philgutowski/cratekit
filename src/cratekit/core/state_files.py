@@ -399,6 +399,13 @@ STATE_FILES: tuple[StateFile, ...] = (
         "only the line.",
     ),
     _installation(
+        "night_retry", "night_retry.json",
+        "The retry a night pass refused for no internet scheduled (U1140): its night, the end "
+        "of its budget window, the slots its agent fires at, the tries left and each attempt's "
+        "line, read by sync night --retry, --last and schedule show. Losing it leaves the "
+        "agent's firings with nothing pending, so they run nothing.",
+    ),
+    _installation(
         "schedule_log", "schedule/sync-night.log",
         "Where launchd appends the scheduled night pass's output (U295), the one place a night "
         "that never reached its own record says why. Installation state; losing it loses only "
