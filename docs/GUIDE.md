@@ -1927,7 +1927,16 @@ in its `owned` row and `summary.owned_whole`, until it is both marked and
 twinned, with the commands that finish it: `crate sync mark --job JOB_ID`
 while it is unmarked, and `crate sync twins --job JOB_ID` while it has no
 twin. Each stops at its own gate. One the account no longer lists, or a
-label, a set or the mirror keeps, is not named. A night pass and the menu
+label, a set or the mirror keeps, is not named, nor one `crate export playlist` made
+or the set archive filed (U1139), and `sync twins` makes no twin of those.
+While the pass's own landing waits at its gate, a playlist of that pass
+whose twin the landing plans is named under `summary.owned_landing` with its
+mark alone, since the landing writes its twin once answered. One that three
+passes in a row named unchanged and left is named on every later pass under
+`owned_left` and `summary.owned_left` with no command, and no new run is
+planned for it, until its job, its mark, its twin or its track count
+changes; a run an earlier pass left waiting for it stays waiting. The record
+is `owned_left.json` in the installation's state folder. A night pass and the menu
 bar app's Sync (`sync land --pairs`) run both commands for you and leave
 their gates waiting for your Approve in the app's approval window (R-2667).
 A playlist one track short is not one of them: the pass downloads and lands
@@ -4727,7 +4736,10 @@ Without `--actor` the answer is recorded as `cli` at a terminal and `session`
 without one; the menu bar app answers as `app`, from its gate window, over the
 digest the window showed and with `--continue` (see The menu bar app), and a
 paired phone's Approve (U1010) as the phone's own id, `phone-` and twelve hex
-digits.
+digits. With `--continue` the answer is the continued verb's envelope with
+`decision-recorded` first, and each of that verb's lines is said once: its
+`provider-spend` line counts its own calls, and a keychain line or a call
+ceiling stop it met is named once (U1131).
 
 - `crate run show RUN_ID` shows the gate the run waits at as its refusal
   showed it, the question, the options, the plan and its digest, from any
@@ -4992,7 +5004,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, the tag write log (`tag_writes.jsonl`), the latest pass's timings (`pass_timings.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, the tag write log (`tag_writes.jsonl`), the latest pass's timings (`pass_timings.json`), the owned whole playlists passes left (`owned_left.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |
@@ -5087,6 +5099,14 @@ for a lookup once. A copy run that redirects `CRATEKIT_STATE_DIR` should point
 `CRATEKIT_ISRC_CACHE_DIR` at the live state folder. The provider gate needs no
 such step: it never follows `CRATEKIT_STATE_DIR`, so a copy run's calls are
 counted in, and stopped by, the live hour's budget.
+
+A code is asked of the provider only when it can be an ISRC: twelve
+characters once hyphens and spaces are dropped and it is upper cased, two
+letters, three letters or digits, then seven digits. Any other code, such as
+the longer ones a recognition service sometimes answers, is not found with no
+call and nothing kept, and the run's ISRC lookups line names it. The provider
+client's own log lines never reach the terminal; when it logs an error during
+a run, the envelope names it under `provider-client-log`.
 
 ## Working with an AI assistant
 
