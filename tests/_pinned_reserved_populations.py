@@ -245,6 +245,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'setbuild-anchor-outside-library',
     'setbuild-anchor-unknown',
     'setbuild-from-sets-flag-unused',  # 2026-12-09, U1087: setbuild --from-sets.
+    'setbuild-saved-pages-unused',  # 2026-12-18, U1147: --saved-pages without --from-sets.
     'setbuild-no-sets',  # 2026-12-09, U1087: setbuild --from-sets.
     'setbuild-pairings-folder-ambiguous',  # 2026-12-09, U1087: setbuild --from-sets.
     'setbuild-pairings-unusable',  # 2026-12-09, U1087: setbuild --from-sets.

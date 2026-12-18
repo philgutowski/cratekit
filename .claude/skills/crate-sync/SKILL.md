@@ -64,6 +64,11 @@ Every one of these holds, or the pass does not start.
    library's volume and run it again. Never pass `--library-emptied` unless
    Phillip says he emptied the library on purpose.
 4. **rekordbox is closed.** `crate doctor` reads `rekordbox.closed` as ok.
+   It stays closed through the sync, the intake and the missing list. When the
+   pass's `sync.land.rekordbox` row (a progress line before the download) says
+   rekordbox may be opened, a pass over 30 tracks, tell Phillip he may open it
+   for the download and the tail, and that it must be quit again, the agent
+   gone, before the rehearsal (U1149). At 30 or fewer it stays closed.
 
 ## 2. The pass, to its landing gate
 
@@ -146,6 +151,12 @@ status:
   file was put there, during the tail, and its `name apply` may have renamed
   it with the pass's own. It is not this skill's to sort: answer no landing,
   stop, and report what it named.
+- **It stopped at `rehearse`, `land` or `pair` refused `rekordbox-running`.**
+  rekordbox or its agent was open when the tail ended (U1149); everything
+  before is kept. Ask Phillip to quit rekordbox, confirm `rekordbox` and
+  `rekordboxAgent` are both gone, then continue with the `--pass-run` command
+  its last step names; it downloads nothing again. A `job-driver-held` refusal
+  there is a backup running: wait for it, then continue the same way.
 - **It failed.** The refusal names the step and its remedy. Act on the remedy
   when a rule covers it, and continue the pass with the `--pass-run` command
   its steps name; otherwise stop, and report the step and its message.
@@ -178,7 +189,15 @@ that rehearsal is `data.summary.rehearsal.verdict`, beside
 `data.summary.rehearsal.rehearsal_digest` and
 `data.summary.rehearsal.plan_digest` (a night's pass keeps it as
 `data.summary.night.rehearsal_verdict`). `GATE_RUN` is
-`data.summary.gate_run` from step 2. Branch on the verdict:
+`data.summary.gate_run` from step 2. A gate left overnight is answered the
+same way the next morning: the pass's names carry the day it began (U1146),
+so the plan the `--continue` makes equals the evening's rehearsal and no
+second rehearsal is run, except across New Year's night for a pass that makes
+a custom playlist twin, whose year is the calendar's: that plan reads
+`decision-stale` and the pass is rehearsed again. A fresh plan of the gate's run, the read below,
+says that day in its `names dated` line; the screen kept from the evening
+does not.
+Branch on the verdict:
 
 - **`equal`, or `skipped`.** `skipped` is a plan that only adds, with
   nothing else requiring a rehearsal, its reason in
@@ -276,6 +295,18 @@ take it as any provider stop, after the hour.
   once so the gate shows `equal`. Then approve. A rehearsal that failed
   stops this step, reported, answering nothing.
 - **`sync.pair.account` as the session**, once its plan is read.
+- **Nothing is written until both gates are answered** (U1145). Approving
+  `sync.pair.rekordbox` writes nothing on its own: the continue stops at
+  `sync.pair.account` with a `sync-pair-unwritten` warning, and that gate's
+  screen carries `rekordbox half`, saying it is not written yet. To hold
+  the account half, answer `skip` on `sync.pair.account`, which writes the
+  rekordbox half alone and leaves the account as it is (refused, writing
+  nothing, if a list moved since the plan or the rehearsal rule now asks
+  for a rehearsal; plan again), the next pass
+  offering the account half again; never leave the gate open, since an open
+  gate writes neither side. A rehearsal's figures are not a write's: report
+  what the `sync-pair-written` warning of the command that wrote says,
+  never `data.totals.rehearsal`.
 - **The call ceiling is passed explicitly**, since a continued run keeps no
   root option: put `calls to continue`'s `--calls` (and its
   `--calls-per-hour` when it names one) before each answer, here a screen

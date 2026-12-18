@@ -637,6 +637,14 @@ U1095), with the `--calls` the screen's
 not stop at the default ceiling. When the continued run stops at its next
 gate, the window says the answer was recorded and opens on that gate, so the
 pair sync is finished there; Skip on either side writes nothing on it.
+Approving the rekordbox side writes nothing yet (U1145): `sync pair` writes
+neither side until both gates are answered, so the account gate's screen
+then carries a "rekordbox half" line saying it is not written, the stop
+there a `sync-pair-unwritten` warning, and `crate status` the same on the
+run's line while that approval still binds the plan. To hold the account
+side, Skip it, which writes the rekordbox side alone unless it is refused, writing
+nothing, because a list moved since the plan or the rehearsal rule now asks
+for a rehearsal; a gate left open writes neither.
 The swipe apply gate's sentences count the phone's five (U1012): remove,
 favourite, genres, vocals and energy, each the length of the lists the gate
 showed, and under Details as lines. A list the run cut short is counted with
@@ -792,7 +800,22 @@ rekordbox after the visit, through `analyze adopt`, so a pass needs no
 the landing's own arguments, when the rehearsal rule requires one (U1092, `intake
 land --rehearse --if-required`, below), plans `intake land` and stops at
 `intake.land.native`, printing the two commands that answer and apply it and
-the rekordbox visit after. The gate's verdict on that rehearsal is
+the rekordbox visit after. rekordbox may be open for the download and the tail
+alone (U1149): the sync, the intake jobs and the missing list read the library
+and sit behind the preflight, and once the tail is done the pass checks again,
+before its rehearsal, or its landing where none is rehearsed, and stops there
+while rekordbox, rekordboxAgent or a backup runs (`rekordbox-running` or
+`job-driver-held`), every step before kept, continued with `crate sync land
+--pass-run RUN` once they are gone, without downloading again. Before the
+download starts, its `sync.land.rekordbox` row, a progress line and
+`data.summary.rekordbox` (`tracks`, `may_open`) say which kind of pass it is:
+over 30 tracks rekordbox may be opened for the wait, at 30 or fewer it is kept
+closed. A continued pass whose download already ended says nothing, since it
+fetches nothing. With `--pairs`, a pass that ends before its landing (nothing
+downloaded, or nothing to land) checks the same way before its pair step plans
+anything, and stops at `pair`, its way on carrying `--pairs`. A track added to rekordbox by hand meanwhile is
+in the rehearsal's own plan, which reads the library again. Its
+`sync.land.closed_again` row says the second check passed. The gate's verdict on that rehearsal is
 `data.summary.rehearsal`: `verdict` (`equal`, `differs-in-paths`,
 `differs-in-writes`, `none`, or `skipped` when the plan only adds and no
 rehearsal was required, with the rule's `reason`) with `rehearsal_run`,
@@ -1714,8 +1737,20 @@ The batch name, unless `--name` gives one:
 | a Bandcamp batch | `2026-10-03 Bandcamp Some Label`, or `2026-10-03 Bandcamp` |
 | none | `2026-10-03 Downloads` |
 
-A second batch of the same name the same day gets ` 2`, then ` 3`. A pass
-that swept your own account playlists also gives each its own INBOX
+A second batch of the same name the same day gets ` 2`, then ` 3`. **A sync
+pass's landing is dated by the day the pass began**, not the day it is
+answered: a pass that stops at its landing gate in the evening and is
+approved the next morning with `crate run decide --continue` on the landing's
+run lands as `2026-10-03 Tidal playlists` in `10_03_26 Tidal playlists` on the
+4th too, so the morning's plan equals the evening's rehearsal and applies on
+it with no second rehearsal. A custom playlist twin is made in the calendar's
+year, as `crate sync twins` makes it, so a pass that makes one across New
+Year's night plans a new year's folder the next morning and is rehearsed and
+asked again. `crate sync land --pass-run` names the same way
+but rehearses and asks again. Whether the name is still free is asked again
+at the write. A plan made on a later day says so in the gate screen's `names
+dated` line. A landing of no pass, a label run's included, is dated today. A
+pass that swept your own account playlists also gives each its own INBOX
 playlist, named as on the account with the landing's month and year at the
 end, lower case: `Melodic and Deep dec 26`. A second landing of it in the same
 month gets `Melodic and Deep dec 26 2`. A playlist named before this form came
@@ -4328,6 +4363,7 @@ crate setbuild /path/under/the/library/anchor.aiff --count 8 --role after
 crate setbuild --named "Artist Title"
 crate setbuild --unowned "Some Track" --key 8A --bpm 124
 crate setbuild --from-sets --unowned "Artist - Title"
+crate setbuild --from-sets --named "Artist Title" --saved-pages saved-tracklists/
 crate setbuild --from-playlist "Crates / Deep Pool" --from-playlist "Crates / Peak Pool" \
   --continue "Sets / Begun" --minutes 120 --shape climb --rows-out set.txt
 crate master /path/to/REC001.wav /path/to/REC002.wav --lufs -16 --output-dir /path/to/out
@@ -4343,7 +4379,14 @@ it sits under the library, is refused saying which.
 around the anchor. It takes the anchor the same three ways (a path,
 `--named`, or `--unowned "Artist - Title"`, which needs no `--key` here) and
 reads two tracklist sources, set79, whose tracklists are identified by machine,
-and MixesDB, whose tracklists people edit; 1001tracklists is never read. For
+and MixesDB, whose tracklists people edit. 1001tracklists, whose tracklists
+people edit too, answers only a signed in browser, so Cratekit never fetches
+it: at an attended sitting a person opens each tracklist page that played the
+anchor, every mix of its release, in the browser, saves it, and passes the
+files or their folder with `--saved-pages PATH` (repeatable), read as a third
+source. A saved page holding no tracklist, as the page the site gives anything
+but a signed in browser, or a file that cannot be read, is named beside the
+other sources' sets. For
 every set that played the anchor it reports the DJ, the set's title and date,
 the source and address, the anchor's position, and the tracks up to two
 positions either side, an entry listed as `ID`, `?` or unknown shown as
@@ -4359,7 +4402,10 @@ such as `(Extended Mix)` on one side is read by it, and any other set79 name
 is read title first and matched both ways against the library, turned round
 when the other order is matched better there, and, when the account's
 catalogue cannot match it, asked for the other way round. A title with a
-version is also looked for on set79 without it. A source that cannot be reached, or whose
+version is also looked for on set79 without it. An owned anchor neither set79
+nor MixesDB finds under its full spelling, every artist and its mix, is asked
+of them again under its first artist and bare title, said on the gate as
+`asked as`; a saved page is read under either spelling. A source that cannot be reached, or whose
 page no longer has the shape Cratekit reads, is named in the report while the
 other source's sets still show, and a track set79 has no page for is said as
 not listed there; with no set found at all the verb refuses, saying whether
@@ -4375,7 +4421,16 @@ the anchor first and then every track played one position from it, and
 tracks on the anchor's own release. A track is in one of the two, never both,
 owned and missing alike. Each neighbour takes the version its tracklist names;
 with none named, the Extended Mix when the catalogue has one, else the
-original; one the catalogue does not match is named on the gate and left out.
+original. A neighbour the strict match refuses, a featured artist or a title
+on several releases, is searched again under its first artist and bare title
+and picked loosely: the same title, the first artist among the track's, the
+version named or else the Extended Mix or the original, never a VIP, a rework
+or a remix nobody named, and of two copies of one version the one not on a
+compilation. A loose spelling you accepted in review is used as it was
+accepted, and one you rejected is never picked. Each loose pick and the other
+copies it chose between are shown on the gate under `loose picks`, and written
+only when that gate is answered `apply`; a row you settled in review under
+its tracklist spelling is never picked loosely. One still unmatched is named on the gate and left out.
 Answered and continued (`crate run decide <run> setbuild.from_sets.confirm
 apply --continue`), the run writes the plan its gate showed: the tracks the
 catalogue matched when it planned are kept on the run, so the continue reads

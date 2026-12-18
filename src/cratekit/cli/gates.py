@@ -16,7 +16,7 @@ import shlex
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from cratekit.cli import output
 from cratekit.cli.registry import DB_WRITE_SURFACES, Entry, GateSpec
@@ -44,10 +44,15 @@ class DecisionRequired(CratekitError):
         spec: GateSpec,
         run_id: str,
         context: Mapping[str, Any] | None = None,
+        warnings: Sequence[Mapping[str, str]] = (),
     ) -> None:
         self.spec = spec
         self.run_id = run_id
         self.context = context
+        #: What the verb says of its own state at this stop (U1145), carried
+        #: onto the refusal's envelope by the dispatcher, since a cause
+        #: carries no warning.
+        self.warnings = tuple(dict(one) for one in warnings)
         detail: dict[str, Any] = {
             "gate": spec.name,
             "options": list(spec.options),
@@ -799,8 +804,12 @@ class Gates:
         context: Mapping[str, Any] | None = None,
         plan: Mapping[str, Any] | None = None,
         pinned: Mapping[str, str] | None = None,
+        waiting: Sequence[Mapping[str, str]] = (),
     ) -> str:
         """Return the chosen option, or raise so the CLI can exit resumably.
+
+        ``waiting`` is the verb's warnings for a stop at this gate for want of
+        an answer (U1145), said on that refusal's envelope and on no other.
 
         ``pinned`` is what the answer binds to outside the digest (U161),
         recorded while the gate is open; a recorded answer whose run pinned
@@ -839,13 +848,13 @@ class Gates:
             if recorded is None:
                 self.state.open_gate = spec.name
             self._keep(spec, SCREEN_OPEN, digest, context)
-            raise DecisionRequired(spec, self.state.run_id, context)
+            raise DecisionRequired(spec, self.state.run_id, context, waiting)
 
         chosen = inline if inline is not None else (recorded.option if recorded else None)
         if chosen is None:
             self.state.open_gate = spec.name
             self._keep(spec, SCREEN_OPEN, digest, context)
-            raise DecisionRequired(spec, self.state.run_id, context)
+            raise DecisionRequired(spec, self.state.run_id, context, waiting)
         if chosen not in spec.options:
             self._keep(spec, SCREEN_UNKNOWN_OPTION, digest, context)
             raise UnknownOption(spec, chosen, context)

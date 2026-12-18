@@ -139,10 +139,17 @@ def build(parser, entry) -> None:
     )
     parser.add_argument(
         "--from-sets", action="store_true",
-        help="read what DJs played around the anchor on set79 and MixesDB, mark each "
-        "neighbour owned or missing, and, behind a gate, make the anchor's close and "
-        "related playlists in the account's Pairings folder for the next sync; "
-        "--unowned then needs no --key",
+        help="read what DJs played around the anchor on set79 and MixesDB, and on "
+        "1001tracklists from --saved-pages, mark each neighbour owned or missing, and, "
+        "behind a gate, make the anchor's close and related playlists in the account's "
+        "Pairings folder for the next sync, a neighbour the strict match refuses picked "
+        "loosely and shown on that gate; --unowned then needs no --key",
+    )
+    parser.add_argument(
+        "--saved-pages", dest="saved_pages", action="append", type=Path, default=None,
+        metavar="PATH",
+        help="with --from-sets, a 1001tracklists tracklist page saved from a signed in "
+        "browser, or a folder of them; repeatable. The site is never fetched",
     )
     _playlist_flags(parser)
     parser.set_defaults(_handler=set_build)
@@ -425,6 +432,13 @@ def set_build(ctx) -> Envelope:
     from cratekit.setbuilder import playlists
 
     playlists.refuse_flags(ctx.args)
+    if getattr(ctx.args, "saved_pages", None) and not getattr(ctx.args, "from_sets", False):
+        raise _refuse(
+            "setbuild-saved-pages-unused",
+            "--saved-pages names tracklists for --from-sets to read, and this run reads none, "
+            "so the pages would be ignored",
+            "add --from-sets, or drop --saved-pages",
+        )
     if playlists.asked(ctx.args):
         return _from_playlists(ctx, cfg)
     if getattr(ctx.args, "from_sets", False):
@@ -511,7 +525,7 @@ def _from_sets(ctx, cfg: config.Config, root: Path) -> Envelope:
             f"{anchor.title} carries no artist, and a tracklist is searched by artist and title",
             "name the track with --unowned 'Artist - Title'",
         )
-    return from_sets.from_sets(ctx, cfg, anchor)
+    return from_sets.from_sets(ctx, cfg, anchor, saved=tuple(ctx.args.saved_pages or ()))
 
 
 def _from_playlists(ctx, cfg: config.Config) -> Envelope:

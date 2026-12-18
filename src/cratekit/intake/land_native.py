@@ -982,7 +982,9 @@ def native_planner(
             if unpaired not in homes:
                 homes[unpaired] = twins.read_places(cfg, db, unpaired)
             landing_twins = twins.plan_landing(
-                db, accounts, year=batch_name.today().year, paired=paired,
+                # THE CALENDAR'S YEAR, NEVER THE PASS'S DAY (U1146), so a twin
+                # lands in the year folder ``sync twins`` and the account read.
+                db, accounts, year=batch_name.calendar_today().year, paired=paired,
                 places=homes[unpaired], shut=twins.shut_for(cfg, declared, registry),
             )
             made = native.plan_rows(

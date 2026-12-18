@@ -1185,6 +1185,11 @@ def _dispatched_in_scope(
             resumable=resumable,
             outcome=outcome,
         )
+        if isinstance(exc, gates.DecisionRequired) and exc.warnings:
+            # What the verb said of its own state at the stop (U1145), first.
+            envelope = dataclasses.replace(
+                envelope, warnings=(*exc.warnings, *envelope.warnings)
+            )
         if state is not None and resumable:
             envelope = _with_sibling_runs(envelope, state)
     except config.ConfigError as exc:

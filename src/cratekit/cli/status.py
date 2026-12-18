@@ -37,6 +37,41 @@ def build_status(parser: argparse.ArgumentParser, entry: registry.Entry) -> None
 OLD_GATES_KEY = "runs.old"
 
 
+#: U1145. ``pair_model``'s verb, gate and option names, spelled here so a status
+#: read loads no part of the pair verb; ``tests/test_sync_pair_unwritten.py``
+#: holds them equal.
+PAIR_VERB = "sync.pair"
+PAIR_REKORDBOX_GATE = "sync.pair.rekordbox"
+PAIR_ACCOUNT_GATE = "sync.pair.account"
+PAIR_APPLY = "apply"
+
+
+def _pair_unwritten(state: gates.RunState) -> str:
+    """What a pair run open at its account gate with its rekordbox half approved has written (U1145).
+
+    Nothing: ``sync pair`` writes neither side until both gates are
+    answered, and an open account gate holds no answer. Said on its run
+    line, so a run left open never reads as a rekordbox half written, and
+    only while the approval binds the run's current offer.
+    """
+    if state.verb != PAIR_VERB or state.open_gate != PAIR_ACCOUNT_GATE:
+        return ""
+    approved = state.decisions.get(PAIR_REKORDBOX_GATE)
+    if approved is None or approved.option != PAIR_APPLY:
+        return ""
+    if gates.answer_moved(state, PAIR_REKORDBOX_GATE):
+        # The approval binds a plan since replaced, so the next resume refuses
+        # it stale: it approves nothing, and skip on the account writes nothing.
+        return ""
+    return (
+        f"; its rekordbox half is approved and not written yet, since sync pair writes "
+        f"neither side until both gates are answered: answer skip on {PAIR_ACCOUNT_GATE} "
+        f"to write the rekordbox half alone and leave the account as it is, refused "
+        f"with nothing written if a list moved since the plan or the rehearsal rule "
+        f"now asks for a rehearsal"
+    )
+
+
 def _run_findings(
     older_than: timedelta | None = None, now: datetime | None = None
 ) -> list[Finding]:
@@ -112,7 +147,7 @@ def _run_report(
                 key=f"run.{state.run_id}",
                 title=state.verb,
                 status=Status.INFO,
-                detail=f"{waiting}, started {state.created}",
+                detail=f"{waiting}, started {state.created}{_pair_unwritten(state)}",
                 remedy=Remedy.ANSWER_DECISION
                 if state.open_gate is not None
                 else Remedy.COMPLETE_PENDING_ACTION,
@@ -280,4 +315,7 @@ def status(ctx: "Context") -> Envelope:
     return ctx.envelope(data=data, outcome=Outcome.OK if findings else Outcome.NO_OP)
 
 
-__all__ = ["OLD_GATES_KEY", "build_status", "status"]
+__all__ = [
+    "OLD_GATES_KEY", "PAIR_ACCOUNT_GATE", "PAIR_APPLY", "PAIR_REKORDBOX_GATE", "PAIR_VERB",
+    "build_status", "status",
+]
