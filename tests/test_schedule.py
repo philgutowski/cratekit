@@ -31,6 +31,8 @@ SOURCE = Path(schedule.__file__)
 UID = 501
 DOMAIN = f"gui/{UID}"
 SERVICE = f"{DOMAIN}/{schedule.LABEL}"
+#: The retry agent a night refused for no internet writes (U1140).
+RETRY_SERVICE = f"{DOMAIN}/{schedule.RETRY_LABEL}"
 
 
 class Launchd:
@@ -48,7 +50,9 @@ class Launchd:
         if verb in self.fail:
             return self.fail[verb]
         if verb in ("print", "bootout"):
-            assert args[1] == SERVICE, f"launchctl {verb} asked {args[1]}, not the person's agent"
+            assert args[1] in (SERVICE, RETRY_SERVICE), (
+                f"launchctl {verb} asked {args[1]}, not the person's agent"
+            )
         if verb == "print":
             label = args[1].rsplit("/", 1)[-1]
             if label in self.loaded:

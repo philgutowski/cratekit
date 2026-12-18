@@ -5,6 +5,7 @@ Layer: modules.
 
 from __future__ import annotations
 
+import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -29,6 +30,55 @@ def set_name(given: str) -> str:
     A slash becomes a dash, since a downloader reads one as a folder.
     """
     return str(given).replace("/", "-").strip()
+
+
+#: Scripts drawn in pictures, which Unicode files as letters but no living name
+#: is written in, so a page's word drops them as it drops an emoji (U1128).
+_PICTURE_SCRIPTS = (
+    "EGYPTIAN HIEROGLYPH",
+    "ANATOLIAN HIEROGLYPH",
+    "CUNEIFORM",
+    "LINEAR A",
+    "LINEAR B",
+)
+
+
+def _plain(ch: str, after_letter: bool) -> str:
+    """What ``ch`` leaves in a page's word: itself, a space, or nothing (U1128)."""
+    if " " <= ch <= "~":
+        return ch
+    if ch.isspace():
+        return " "
+    kind = unicodedata.category(ch)
+    if kind[0] == "L" and unicodedata.name(ch, "").startswith(_PICTURE_SCRIPTS):
+        return " "
+    if kind[0] in "LNP" or kind in ("Sm", "Sc"):
+        return ch
+    if kind[0] == "M":
+        return ch if after_letter else ""
+    # A joiner or other format character sits inside a word; a pictograph
+    # stands between two, so its place keeps a space.
+    return "" if kind[0] == "C" else " "
+
+
+def plain_words(text: str) -> str:
+    """A word drawn from a page, in plain words: the set's default name and DJ (U1128).
+
+    Keeps letters in any script, digits, punctuation, spaces, math and
+    currency signs, every printable ASCII character, and a mark only when it
+    rides on a kept letter. A pictograph, emoji or box drawing character
+    leaves a space in its place, a joiner or other control character
+    nothing, and the spaces left are collapsed. Never run on a word a person
+    typed: a flag's word is used exactly as given.
+    """
+    kept: list[str] = []
+    after_letter = False
+    for ch in str(text):
+        left = _plain(ch, after_letter)
+        kept.append(left)
+        if unicodedata.category(ch)[0] != "M":
+            after_letter = left == ch and unicodedata.category(ch)[0] == "L"
+    return " ".join("".join(kept).split())
 
 
 def _unnamed(given: str) -> CratekitError:

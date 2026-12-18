@@ -246,7 +246,10 @@ Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
 `cause.detail.shown` carries `pairs to sync` (each twin and account
 playlist with its adds, removes, queues and holds), `left out` (a pair the
 account read stale, its paged read lagging a write, is named there and left
-for the next sync, never merged over) and `calls to continue`, and, when any,
+for the next sync, never merged over; and a pair holding Sift's Liked or
+Disliked, named and never written, U1132), `not paired` (each playlist
+discovery left out, Sift's Liked and Disliked named with why, never offered
+to the account) and `calls to continue`, and, when any,
 `kept, relinked to a new release` and `kept, withdrawn by the service`: twin
 rows kept though the Tidal playlist no longer lists their track, since Tidal
 swapped or withdrew it rather than a person taking it off (U1112). Name them
@@ -363,12 +366,22 @@ its plan, and answer `approve --actor session`; when it is refused
 --rehearse` first, then answer. The closing report names each such playlist
 as "every track already owned, twin made", with its folder and track count.
 
+Which entries are acted on (U1139): every `owned_whole` entry, by its
+`commands`, and every `owned_landing` entry by its mark command alone, since
+the pass's own landing makes its twin once its gate is answered. A set
+export, or any playlist the export ledger records, is in neither. `owned_left` names
+one three passes in a row listed and left, with no command: name it once in
+the closing report as left, run nothing for it, answer no run waiting for
+its job, and ask nothing; it returns to `owned_whole` when something about
+it changes.
+
 A night's pass and the menu bar app's Sync (`crate sync land --pairs`) plan
 both themselves and leave them waiting (R-2667): `crate status` lists a run
 of `sync mark --job JOB_ID` at `sync.mark.confirm` and one of `sync twins
 --job JOB_ID` at `sync.twins.approve`, and that pass's
 `data.summary.owned_gates` names each `run`. Skip a playlist Phillip already
-finished in the app's approval window. Otherwise answer the waiting run
+finished in the app's approval window, and one the pass names under
+`owned_left`. Otherwise answer the waiting run
 rather than planning another, after reading its screen with `crate run show
 RUN_ID`, by the same rules: `crate run decide RUN_ID GATE OPTION --actor
 session --continue`. A run named under `stale_runs` holds an answer over a

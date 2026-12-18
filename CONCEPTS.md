@@ -1216,7 +1216,7 @@ beside a pass holding the staging lock.
 
 ### Staging lock
 `core/staging_lock.py` (U293): one advisory lock, held by `sync land`,
-`label sync --go` and `sync night` for a whole run, and by `schedule install`
+`label sync --go`, `intake land-set` (U1135) and `sync night` for a whole run, and by `schedule install`
 and `schedule remove` around their bootout (U295), so two passes never
 download into the one staging folder; a second refuses `staging-held`. The
 driver lock's rules, and reentrant within one process.
@@ -1489,7 +1489,8 @@ The rekordbox copy of a downloaded custom playlist (`sync/twins.py`,
 `Custom Playlists <year>` beside INBOX, paired with the account playlist. Never
 rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
-and the menu bar app's Sync plan at its gate for the app to answer (R-2667).
+and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
+unless a landing of the same pass claims it and makes its twin (U1139).
 
 *Avoid:* the INBOX playlist, or a mirror.
 

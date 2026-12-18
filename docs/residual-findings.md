@@ -2201,3 +2201,257 @@ producer is a hand edited non standard spelling.
 **Measured cost.** Not driven. The verbs the swipe server dispatches make no provider calls that the review knew of, so no spend line is known to be doubled.
 
 **Closes when:** a request thread's dispatch is shown to reach the provider or the keychain, and the serving verb's line is then read against it. Ledger only.
+
+---
+
+## R-2733. A playlist owned whole left by three passes is named under owned_left on every later pass, not once
+
+**Found:** at the build of #1564, U1139, 2026-12-17.
+
+**The mechanism.** The card asks that a playlist listed and left by three passes in a row be named once as left. `owned_left.split` names it, with no command, under `summary.owned_left` and one info row on every pass from the fourth until something about it changes, the conservative reading, so it never drops out of sight.
+
+**Measured cost.** One line per pass in the report for each such playlist. Nothing is offered or planned for it.
+
+**Closes when:** Phillip says whether "named once" means one report only; if so, the record keeps that it was named and the pass says nothing more until it changes. Ledger only.
+
+---
+
+## R-2734. A run an earlier pass left waiting for a playlist now named as left stays waiting and shown
+
+**Found:** at the review of #1564, U1139, 2026-12-17.
+
+**The mechanism.** A playlist three passes in a row listed and left moves to `summary.owned_left` and the pass plans no new mark or twin run for it. A `sync mark --job` or `sync twins --job` run an earlier `--pairs` pass planned for it stays waiting at its gate: `sync_owned_step.plan_owned` plans it again in place (R-2669), so `owned_gates` and the menu bar app's approval window still show it.
+
+**Measured cost.** Driven by the review over five `--pairs` passes: passes four and five named the playlist under `owned_left` while `owned_gates` showed its mark run waiting. One Approve does what the earlier pass offered, which is still a mark or twin the playlist owes; a set export's or an export's twin run is refused by `kept`.
+
+**Closes when:** the owned step withdraws a waiting run whose job the pass names under `owned_left`, or the app hides it. Ledger only.
+
+---
+
+## R-2735. A set copy in Exports that neither ledger records is still listed as owed its twin
+
+**Found:** at the review of #1564, U1139, 2026-12-17.
+
+**The mechanism.** `crate sync land`'s owned in full list (`sync_land._owned`) leaves out what `twins_cli.kept` names: a label's, a set's or the mirror's playlist, one `crate export` recorded in the export ledger, and one the set archive's record took. A set copy filed in the account's Exports folder that neither ledger nor the mark record holds (U1110 found such copies) is swept as intake, and once every track is owned it is listed with `sync mark --job` and `sync twins --job`, as before this unit.
+
+**Measured cost.** Not driven against the real account; whether the two set copies sitting 131 listed are recorded is unread from the cloud. If unrecorded, they stay listed, and after three passes are named under `owned_left` with no command.
+
+**Closes when:** the pass reads the Exports folder by `kinds.decide(cfg, kinds.EXPORTS, ...)` and leaves its playlists out, or the copies are recorded in the export ledger. Ledger only.
+
+---
+
+## R-2736. A set landing whose by_target gives two held members one row writes fewer than its gate counted
+
+**Found:** at the review of #1561, U1136, 2026-12-17.
+
+**The mechanism.** `SetPlaylistPlan.held` keys an owned member by its content id and a landed member by the target the landing makes a row of (`src/cratekit/intake/set_playlist.py`). The gate's `set tracks` and `write_members` both read it, and `write_members` still takes `dict.fromkeys` over the rows it resolves. When the native landing's `by_target` maps a landed member's target to a row an owned member already holds (a PRESENT row), or maps two targets to one row, the write holds one membership where the gate counted two, the symptom U1136 fixed for repeats a plan can see. `label_filing` has the same shape on the same `by_target`: its gate counts distinct targets and its `write` takes `dict.fromkeys` over the ids it resolves (read at the round two review, not driven, older than U1136).
+
+**Measured cost.** Driven at the unit level with the real `facts` and `write_members` and stubbed row helpers: gate 2, written 1, left 0, in both shapes. Not reached through the real landing: three candidates were driven (`intake land --set` with an owned row at the target path the landing would choose, its file kept, its file removed, its file and folder removed) and none produces it, since the landing moved the batch to a fresh folder and nothing read as already present. Reachability is unmeasured.
+
+**Closes when:** the native plan passes the content ids it already knows for PRESENT targets into `plan_for_landing`, so a landed member on a present row is keyed by that row, with a driven landing that reaches it. Ledger only: no driven input reaches it.
+
+---
+
+## R-2737. The missing arm of a set playlist's read back check kills no test on its own
+
+**Found:** at the mutation table of #1561, U1136, 2026-12-18.
+
+**The mechanism.** `assert_read_back` in `src/cratekit/intake/set_playlist.py` refuses a commit whose read back lacks a member the plan named, and, on a playlist this commit filled, one out of set order. Row S2 of `docs/mutation/u1136.md` empties the missing list and kills nothing across the full suite: on a filled playlist the order arm refuses the same read back, and no test reads back a playlist found by name and added to with a member absent. Its composite, C2 in `docs/mutation/u1136-composites.md`, drops both arms and is killed (1).
+
+**Measured cost.** Not driven against a database: with the arm gone, a set playlist found by name and added to whose commit lost a member would be reported written and read back with the member missing, the product saying something false. The arm is in the code today; what is absent is a test that would notice it going.
+
+**Closes when:** a test drives `assert_read_back` with a playlist found and added to (`added` below the members) whose read back lacks a member, and asserts `session-committed-unverified` naming it missing. Earns an issue by the board bar's (d): a guard on a path that writes kills nothing on its own.
+
+**Closed 2026-12-18, R-2737 (#1580).** `tests/test_set_inspiration_playlist.py` drives `assert_read_back` with a playlist found by name and added to whose read back lacks a member, refused and the member named missing, and the same read back whole in rekordbox's own order, not refused; row S2 measured again in `docs/mutation/r2737.md` is killed.
+
+---
+
+## R-2738. A set job with no frozen name is looked up by its page's cleaned name, so a playlist made from a symbol title before U1128 is not found by it
+
+**Found:** at the review of the branch for #1552, U1128, 2026-12-17.
+
+**The mechanism.** U1128 cleans a page's title and uploader before they name a set (`set_common.plain_words`, called by `set_playlist.words_from_page`). A job carries a frozen name since U129, and the frozen name wins everywhere. A job queued before that freeze, or one whose set could not be named when it was queued, has none, so `names_for_job`, `set_playlist.name_found` and the redate readers recompute its name from the page. For a page whose title or uploader holds a pictograph, emoji or box drawing character, that name now differs from the one a playlist made before U1128 carries. `playlist_names` keeps the form made before U1091 as a second spelling; nothing keeps the form made before U1128.
+
+**Measured cost.** Not driven: no job queued before this unit was read. A miss would show as a backfill planning a playlist already made, or a rename or redate not finding one, each at its own gate.
+
+**Closes when:** a reader that recomputes a set's name tries the uncleaned spelling after the cleaned one, as `playlist_names` tries the form made before U1091, or a read of a real job store shows no unfrozen set job whose page carries a symbol. Ledger only: it needs a job older than U129 and a symbol in its page.
+
+---
+
+## R-2739. A night retry started before its window's last hour is not cut at the window's end
+
+**Found:** at the plan of #1565, U1140, 2026-12-17.
+
+**The mechanism.** A retry starts only at or before an hour before its budget window ends (`night_retry.MARGIN`), and a firing of the agent after that runs nothing. A pass that starts in time runs to its gate however long it takes, as every firing of the night does, and nothing stops it at noon.
+
+**Measured cost.** Not driven. A pass longer than an hour started at the last slot spends past noon from the night that began the day before, within that night's call budget.
+
+**Closes when:** the night's provider line stops a pass at its window's end, for every firing. Ledger only.
+
+---
+
+## R-2740. A night retry that finds the internet but cannot record its run runs no pass and says so only on its own output
+
+**Found:** at the review of #1565, U1140, 2026-12-17.
+
+**The mechanism.** `crate sync night --retry` writes the retry as `ran` under the staging lock before its pass, and runs no pass when that write fails (`cli/sync_night.py`), so a later slot never runs a second pass. It then answers a no op with the write's reason and writes nothing else, so `crate sync night --last` and `crate schedule show` still name the same retry as pending at its next slot.
+
+**Measured cost.** Driven with the write stood in to fail: no pass, a no op, and `--last` unchanged. The producer, a state file that reads but cannot be written, was not driven. Each later slot repeats the same no op until the window's last hour, and the night's pass waits for the next night.
+
+**Closes when:** the record line says the slot found the internet and could not record its run. Ledger only.
+
+---
+
+## R-2741. The menu bar app does not show a night retry pending
+
+**Found:** at the plan of #1565, U1140, 2026-12-17.
+
+**The mechanism.** `crate schedule show` gained a `schedule.retry` row and `retry` in its summary (U1140), and the app's schedule fixtures carry them, but the app's Sync and night pass section reads only the rows it already knew, so a retry pending at 04:17 shows nowhere in the menu.
+
+**Measured cost.** Read, not driven: the app was not changed. The night's line, as `crate sync night --last` and doctor print it, ends with the retry's hour.
+
+**Closes when:** the app shows the retry row, a Swift card. Ledger only.
+
+---
+
+## R-2742. A pass whose tail runs over download staging may walk into a set's own folder waiting at its gate
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` keeps each set's files in `set-JOB`
+inside download staging until its landing is applied. `sync land` and `label
+sync --go` run their tail over staging itself; a real `tag folder
+--queue-only` over staging queued a waiting set's files beside the pass's own,
+and `name apply` walks the folder tree too. The landing of staging takes its
+top level only, so no set file is landed by the pass. Bandcamp batch folders
+inside staging had this shape before this unit.
+
+**Measured cost.** Not driven past the queue (the tag job would search the
+catalogues): a set's files may be tagged or renamed by another pass, which at
+worst moves its waiting gate's digest, read `decision-stale` at its apply and
+planned again by running `intake land-set` again. Unmeasured.
+
+**Closes when:** the tail's walks over staging leave its subfolders out, or a
+pass refuses beside a set folder holding files. Ledger only until a cost is
+driven.
+
+---
+
+## R-2743. A set's track refused for good is asked of the provider again once after each landing of the set
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` gives each landing of a set a missing list
+and a download of its own, numbered by the landings recorded, so the part
+after a landing asks afresh. A track the provider refused for good (lossy only,
+unavailable) is still missing, so it is listed and asked once more in that
+part; refused again, the set reads `landed`, and later runs reuse that part's
+download and ask nothing.
+
+**Measured cost.** Driven in `tests/test_intake_land_set.py`: one provider
+request per such track after each landing, refused again; nothing downloaded
+or misreported.
+
+**Closes when:** a part's missing list leaves out a track an earlier part's
+download refused for good, unless a person asks for it again. Ledger only.
+
+---
+
+## R-2744. A track two sets miss is downloaded twice when the first set stops on a refusal before its landing
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` reads each set's missing list against the
+library and the set's own folder only. When the first set stops on a refusal
+(two files `name apply` would give one name, a failed rehearsal), the run goes
+on to the next, whose missing list still lacks the shared track, so it is
+downloaded again into the second set's folder. A set that waits at its gate
+ends the run, so this does not happen then.
+
+**Measured cost.** Driven at review: the fake adapter fetched the shared track
+twice and both set folders held a copy. Whether the first set's later landing
+files a second copy into the library was not driven (the native landing was
+stood in), so that cost is unmeasured. Two uploads of one mix share most
+tracks, so the shape is reachable.
+
+**Closes when:** a set's missing list counts a file another set's folder holds
+as staged and names it, or the later landing is shown to refuse or skip a copy
+the library already holds. Ledger only until the landing's cost is measured.
+
+---
+
+## R-2745. A sweep at the 24 hour bound can remove a kept mix a pass in another process has just judged reusable
+
+**Found:** at the review of #1553, U1129, 2026-12-17. Argued from the source, not driven.
+
+**The mechanism.** `fetch.fetched` judges a kept recording with `_reusable`
+and then unlinks its record, so no sweep reads it as waiting. Between the two
+there is a window. A pass over another address in another process, sweeping
+at that same moment with the download just past `fetch.KEPT_HOURS`, removes
+the folder, and the reusing pass meets a missing file in the carver or the
+identifier, a refusal over a recording that is gone.
+
+**Measured cost.** Unmeasured: it needs two passes in two processes within
+the same instant, at the 24 hour boundary. The reusing pass refuses loudly
+and nothing in the library is touched; a rerun fetches again.
+
+**Closes when:** the record is claimed by an atomic rename before it is
+judged, so a sweep and a reuse cannot both hold it. Ledger only.
+
+---
+
+## R-2746. An abort recorded at a set's account gate without continuing leaves its kept mix until the day's bound and another fetch
+
+**Found:** at the build of #1553, U1129, 2026-12-17.
+
+**The mechanism.** `intake set` over a mix URL whose page names the set
+keeps the fetched recording when it stops at `intake.set.account.confirm`
+(U1129), for the run that answers the gate. An `abort` answered with
+`--continue`, or followed by the verb rerun with `--run`, ends a pass that
+removes it. An `abort` recorded by `crate run decide` alone, or by `crate run
+retire`, reaches no code of the intake verb, so the folder stays until a later
+fetch of any mix finds its download past `fetch.KEPT_HOURS` (24) and sweeps
+it, or the same address is fetched again. No verb sweeps it on a schedule.
+
+**Measured cost.** Disk space under the installation state root, a few
+hundred megabytes per abandoned set, never library state. Read from the
+source, not driven: `run decide` without `--continue` runs no intake code.
+
+**Closes when:** `run decide` and `run retire` tell the owning verb an abort
+was recorded (a hook in `cli/verbs/runs.py`, outside U1129's area), or doctor
+reports and offers to clear `mix_scratch`. Ledger only: disk space alone
+meets none of the board bar's four costs.
+
+---
+
+## R-2747. intake identify over the address of a set stopped at its account gate uses up the kept mix, so the set's answer downloads again
+
+**Found:** at the review of #1553, U1129, 2026-12-17.
+
+**The mechanism.** The kept recording is one per address, and
+`fetch.fetched` lends it to whichever pass over that address comes next.
+`intake identify` over the same URL reuses it, consumes its record and
+removes the folder when it ends, so the run that answers the set's gate finds
+nothing kept and fetches again, as it did before U1129. The reuse itself is
+sound: the recording is provably the same one.
+
+**Measured cost.** One more download of the mix. Driven by the round one
+review on fixtures: stop, `intake identify URL` (reused, one download), then
+`run decide ... --continue` (two downloads). `docs/GUIDE.md` says a missing
+kept copy is fetched again.
+
+**Closes when:** a lend that will not keep (identify) leaves a kept folder
+for the verb that kept it, or the record names the verb it waits for. Ledger
+only: a download is none of the board bar's four costs.
+
+---
+
+## R-2748. With the answers store unreadable, sync pair knows Sift's playlists only by their names, and its check reads the store again
+
+**Found:** at the review of #1556, U1132, 2026-12-17.
+
+**The mechanism.** `pair_discover.sift_marks` reads the rows `crate swipe apply` recorded for Liked and Disliked through a connection that cannot write. When the store file exists and cannot be read (a schema this build does not read, a file that is not a database, a missing table), it falls back to every live playlist named as a role (`swipe.marks.NAMES`): a Sift playlist renamed in rekordbox is then offered to the account, and a person's own playlist named Liked or Disliked is listed, or, already paired, named under `left out`, until the store reads again. The pair check before the write reads the store again rather than the plan's reading, so a store readable at the plan and unreadable at the answer would read a planned playlist of a person's own named Disliked as moved, and stop the run `decision-stale`.
+
+**Measured cost.** Driven by the review on a copy with the store's schema set to 0 and with a file that is not a database: `Playlists Nope` (a renamed recorded Disliked) was made on the account, and a person's own paired Liked was named under `left out`. No producer of an unreadable store in ordinary use was found: two candidates were driven (a writer holding the store's lock, which a read through WAL passes at once, and a schema change, which has never moved off 1), and neither produces it. The conservative reading of the card (leave out only Sift's playlists by their role) was kept, so the fallback guesses by name rather than holding every new playlist.
+
+**Closes when:** a producer of an unreadable store is found and the fallback is chosen for it, by name, every new playlist held, or the plan refused; and the check reuses the plan's reading. Ledger only: no producer reached.

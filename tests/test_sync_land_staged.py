@@ -285,7 +285,7 @@ def test_a_stop_that_is_not_rename_incomplete_or_cannot_read_the_queue_is_unchan
 def test_the_download_step_with_no_list_asks_no_download_and_lands_what_is_staged(machine, tail):
     cfg, script = machine
     report = sync_land._report(None)
-    listed = sync_land._Listed(path=None, land_name="a-pass", staged=1)
+    listed = sync_land.Listed(path=None, land_name="a-pass", staged=1)
     assert sync_land._download(report, listed, cfg) == 0
     assert not any(argv[:2] == ["acquire", "download"] for argv in tail.calls)
     assert _by_key("acquire.download") == []
@@ -305,7 +305,7 @@ def test_the_download_step_that_landed_nothing_still_lands_what_is_staged(
     (refused,) = _by_key("acquire.download")
     summary = _summary(first)
     report = sync_land._report(None)
-    listed = sync_land._Listed(
+    listed = sync_land.Listed(
         path=Path(summary["list"]), land_name=summary["land_name"], staged=1
     )
     assert sync_land._download(report, listed, cfg) == 0
