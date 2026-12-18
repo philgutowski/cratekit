@@ -416,6 +416,8 @@ def _shown(
         "files": [item.name for item in planned.items],
         # U127: the bridge carries no My Tag, so the step owed is said first.
         "vox My Tag": bridge_vox_fact(cfg),
+        # THE DAY THE NAMES CARRY WHEN IT IS NOT TODAY (U1146).
+        **batch_name.named_on_facts(),
     }
     if split:
         shown.update(
@@ -521,6 +523,16 @@ def gate_named(entry, name: str):
 
 
 def intake_land(ctx) -> Envelope:
+    # THE DAY THE PASS BEGAN (U1146), held for the whole landing, so the
+    # rehearsal, the live plan, a continuation of this run and a fresh plan
+    # of the pass the next morning all name the batch, its folder and its
+    # INBOX playlists alike and digest alike. A landing of no pass keeps today.
+    pass_name = ctx.args.pass_name
+    with batch_name.named_on(batch_name.pass_day(pass_name), pass_name):
+        return _intake_land(ctx)
+
+
+def _intake_land(ctx) -> Envelope:
     cfg = intake_cli._load()
     folder = Path(ctx.args.folder) if ctx.args.folder else Path(cfg.paths.download_staging)
     pass_name = ctx.args.pass_name
@@ -882,6 +894,8 @@ def _land_native(
 
     def shown_of(rows: native.NativePlan) -> dict[str, Any]:
         shown = land_native._native_shown(rows, folder=planned.folder, target=_folder(rows))
+        # THE DAY THE NAMES CARRY WHEN IT IS NOT TODAY (U1146).
+        shown.update(batch_name.named_on_facts())
         shown["files after landing"] = filing.fact(rows.filing, why=unfiled, tree=declared.tree.id)
         if archive_planned is not None:
             shown["account archive"] = archive_planned.shown
