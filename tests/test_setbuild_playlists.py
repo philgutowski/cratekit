@@ -89,6 +89,14 @@ def test_each_step_keeps_the_key_or_moves_one_place_while_one_is_left():
     assert made.broken == ()
 
 
+def test_a_kept_key_wins_over_a_closer_tempo_off_the_wheel():
+    # By score alone the 10A boost at the wanted tempo beats the 9A ten beats away.
+    opening = order.Opening(key="8A", tempo=124.0, strong=False, display="Opener")
+    pool = [_track("1", "9A", tempo=134.0), _track("2", "10A", tempo=124.0)]
+    made = order.order(pool, target=300, margin=0, shape="level", opening=opening)
+    assert made.rows == ("1",) and made.broken == ()
+
+
 def test_a_pool_with_no_key_path_names_the_broken_step():
     pool = [_track("1", "9A"), _track("2", "3B")]
     opening = order.Opening(key="8A", tempo=124.0, strong=False, display="Opener")
