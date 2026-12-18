@@ -2309,3 +2309,69 @@ producer is a hand edited non standard spelling.
 **Measured cost.** Read, not driven: the app was not changed. The night's line, as `crate sync night --last` and doctor print it, ends with the retry's hour.
 
 **Closes when:** the app shows the retry row, a Swift card. Ledger only.
+
+---
+
+## R-2742. A pass whose tail runs over download staging may walk into a set's own folder waiting at its gate
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` keeps each set's files in `set-JOB`
+inside download staging until its landing is applied. `sync land` and `label
+sync --go` run their tail over staging itself; a real `tag folder
+--queue-only` over staging queued a waiting set's files beside the pass's own,
+and `name apply` walks the folder tree too. The landing of staging takes its
+top level only, so no set file is landed by the pass. Bandcamp batch folders
+inside staging had this shape before this unit.
+
+**Measured cost.** Not driven past the queue (the tag job would search the
+catalogues): a set's files may be tagged or renamed by another pass, which at
+worst moves its waiting gate's digest, read `decision-stale` at its apply and
+planned again by running `intake land-set` again. Unmeasured.
+
+**Closes when:** the tail's walks over staging leave its subfolders out, or a
+pass refuses beside a set folder holding files. Ledger only until a cost is
+driven.
+
+---
+
+## R-2743. A set's track refused for good is asked of the provider again once after each landing of the set
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` gives each landing of a set a missing list
+and a download of its own, numbered by the landings recorded, so the part
+after a landing asks afresh. A track the provider refused for good (lossy only,
+unavailable) is still missing, so it is listed and asked once more in that
+part; refused again, the set reads `landed`, and later runs reuse that part's
+download and ask nothing.
+
+**Measured cost.** Driven in `tests/test_intake_land_set.py`: one provider
+request per such track after each landing, refused again; nothing downloaded
+or misreported.
+
+**Closes when:** a part's missing list leaves out a track an earlier part's
+download refused for good, unless a person asks for it again. Ledger only.
+
+---
+
+## R-2744. A track two sets miss is downloaded twice when the first set stops on a refusal before its landing
+
+**Found:** at the review of the U1135 branch, #1560, 2026-12-17.
+
+**The mechanism.** `intake land-set` reads each set's missing list against the
+library and the set's own folder only. When the first set stops on a refusal
+(two files `name apply` would give one name, a failed rehearsal), the run goes
+on to the next, whose missing list still lacks the shared track, so it is
+downloaded again into the second set's folder. A set that waits at its gate
+ends the run, so this does not happen then.
+
+**Measured cost.** Driven at review: the fake adapter fetched the shared track
+twice and both set folders held a copy. Whether the first set's later landing
+files a second copy into the library was not driven (the native landing was
+stood in), so that cost is unmeasured. Two uploads of one mix share most
+tracks, so the shape is reachable.
+
+**Closes when:** a set's missing list counts a file another set's folder holds
+as staged and names it, or the later landing is shown to refuse or skip a copy
+the library already holds. Ledger only until the landing's cost is measured.
