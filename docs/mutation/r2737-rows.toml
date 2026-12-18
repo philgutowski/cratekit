@@ -1,0 +1,20 @@
+name = "r2737"
+pass_kind = "light"
+
+[[rows]]
+id = "S2_read_back_missing"
+description = "assert_read_back: find nothing missing, u1136 row S2 measured again"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    missing = [one for one in wanted if one not in live]'''
+new = '''    missing = []'''
+
+[[rows]]
+id = "S2b_order_held_on_every_playlist"
+description = "assert_read_back: hold set order on a playlist found by name and added to"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_u1136_set_held_count.py", "tests/test_set_inspiration_playlist.py", "tests/test_r2689_set_part_rehearsal.py", "tests/test_u135_set_inbox_join.py", "tests/test_inbox_refill.py", "tests/test_write_session.py", "tests/test_rehearsal_rule.py", "tests/test_cli_contract.py", "tests/test_intake_writers_native.py"]
+old = '''    filled = written.added == len(wanted)'''
+new = '''    filled = True'''
