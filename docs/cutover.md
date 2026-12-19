@@ -4139,3 +4139,18 @@ Battery: macOS battery green at `51358ef5809bf50ffa18f43e9430b73a35e7e826`: 2807
 **Decided by the session under Phillip's instruction of 2026-11-21, later:** the night's landing answered as the session at its `equal` rehearsal, so staging is clear for the next night; the pass's account tail (its review questions, marks, filing and the 21 waiting pairs) and its rekordbox visit left for the next pass, the session having released desktop control and Phillip being away; a stand in recording for A270's second run, since no recording landed.
 
 **Left in place, later:** the night's 17 rows in INBOX / Analyze for the visit; that pass's marks, filing and review questions, and its 21 pairs at `sync.pair.rekordbox`; the retry agent's boot out, for the 03:17 night to show.
+
+**The night's rekordbox visit, from 09:08Z, at Phillip's word.**
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| Pre check | `crate analyze check` on the installed 0.23.0 | scope `analyze`, exit 12: 17 rows, 0 analysed, 17 waiting, 4 marked `dyn`; both processes gone, no job running, files backup 0 days and database 2 days old | read |
+| Launch, Auto Analysis | rekordbox opened in the background (the full screen card timed out once), its Auto Analysis dialog read by a window capture | BPM / Grid on, High precision off, Analysis Mode Normal, BPM Range 78 to 155, KEY on, Phrase on, Vocal on, CUE(Manual) off: every field equal, so OK. 17 of 17 analysis files in 42 s | done |
+| Dynamic run | full screen control granted on the second card; the four `dyn` rows selected by a click and Command clicks in INBOX / Analyze, Analyze Tracks clicked from a shell capture of the row menu, Analysis Mode held to Dynamic and read back with every other field standard | 4 of 4 in 27 s: Slower & Slower, Just a Touch of Love, La-La Means I Love You, Going In Circles, which read 77.50 after 116.38 on the Normal run | done |
+| Closing Normal run | Too Sweet alone, Analyze Track clicked from a capture of its menu, the dialog opening on Dynamic and held to Normal, read back | 1 of 1 in 21 s; the shared Analysis Mode left on Normal | done |
+| Quit | rekordbox, Quit rekordbox | both processes gone within 3 s | done |
+| Check | `crate analyze check` | exit 0: 17 analysed, key filled 17, 13 grids constant and the 4 `dyn` rows variable, 0 titles differing, 17 with no head, rekordbox's vocal reading `read` on all 17 | done |
+| Adopt | `analyze adopt --rehearse`, run `2026-12-19T09:20:53Z-6940057ef6656c15`, then the live gate on run `2026-12-19T09:20:58Z-1cfc2ed406224a6b`, answered `apply` as the session | rehearsal `equal` at `6877fea3bb91163c`; 17 written, 17 heads stamped from rekordbox's key and tempo, 17 vocal levels written, 14 rows gained `vox` and wait on `crate route resort` for their genre folder's with vox | done |
+| Clear | `inbox analyzed --rehearse`, run `2026-12-19T09:21:20Z-fd4b87e45bcc95c2`, then the live gate on run `2026-12-19T09:21:28Z-26dff8e85d05ab8e`, answered `apply` | rehearsal `equal` at `ef2f1d02c968dd0e`; 17 rows left INBOX / Analyze, which reads 0 back | done |
+
+**Left in place, after the visit:** the 14 rows that gained `vox`, for `crate route resort` in the next pass; that pass's marks, filing, review questions and 21 pairs, as above.
