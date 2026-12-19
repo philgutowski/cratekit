@@ -303,7 +303,7 @@ def warnings_of(found: rc.Check) -> list[dict[str, str]]:
                     + f"; a Dynamic run is owed for them unless the visit's record says "
                     f"one ran, since a Dynamic run can also find one tempo, so this does "
                     f"not change the verdict; crate inbox analyzed --leave CONTENT_ID "
-                    f"keeps each in INBOX / {native.ANALYZE} for the next visit, and the "
+                    f"keeps each still in INBOX / {native.ANALYZE} for the next visit, and the "
                     f"summary's dyn_constant lists them all"
                 ),
             }

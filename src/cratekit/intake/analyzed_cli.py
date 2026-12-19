@@ -1,4 +1,4 @@
-"""``crate inbox analyzed``: take every analysed row out of INBOX / Analyze (U166).
+"""``crate inbox analyzed``: take the analysed rows out of INBOX / Analyze (U166).
 
 The engine is :mod:`cratekit.intake.analyzed`. The order a person meets it in
 is ``inbox rotate``'s, AN EMPTY PLAN STILL ASKS and ends ``no_op``, and only
@@ -135,6 +135,17 @@ def warnings_of(plan: analyzed.AnalyzedPlan) -> list[dict[str, str]]:
     return [{"code": WAITING, "message": message}]
 
 
+def none_cleared(plan: analyzed.AnalyzedPlan) -> str:
+    """Why a plan clears no row: nothing analysed, or every analysed row left (review round one)."""
+    left = sum(1 for one in plan.members if one.why == analyzed.LEFT)
+    if left:
+        return (
+            f"every row of {plan.name} rekordbox has analysed, {left} of them, is left for "
+            f"the next visit by --leave"
+        )
+    return f"{plan.name} holds no row rekordbox has analysed"
+
+
 def planned(cfg: config.Config, declared, leave: tuple[str, ...] = ()) -> analyzed.AnalyzedPlan:
     """The plan over the playlist as it stands, through a handle opened to read and closed."""
     return refill_cli.reading(
@@ -195,7 +206,7 @@ def plan_lines(plan: analyzed.AnalyzedPlan) -> list[str]:
 def _rehearse(ctx, cfg: config.Config, declared, plan, data, warnings, needed, verb) -> Envelope:
     """``--rehearse``: the clear written on a copy, read back and recorded; the library untouched."""
     if not plan.clears():
-        nothing = f"{plan.name} holds no row rekordbox has analysed, so nothing was rehearsed"
+        nothing = f"{none_cleared(plan)}, so nothing was rehearsed"
         return ctx.envelope(
             data=data, outcome=Outcome.NO_OP, warnings=[*warnings, {"code": NOTHING, "message": nothing}]
         )
@@ -253,7 +264,7 @@ def inbox_analyzed(ctx) -> Envelope:
     if ctx.gate.require(spec, plan=data, context=shown) != "apply":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     if needed is None or found is None:
-        nothing = f"{plan.name} holds no row rekordbox has analysed, so nothing was written"
+        nothing = f"{none_cleared(plan)}, so nothing was written"
         warnings.append({"code": NOTHING, "message": nothing})
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     # ANY ANSWER ONLY OVER AN EQUAL REHEARSAL: every row cleared is a change.

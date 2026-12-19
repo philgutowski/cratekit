@@ -1071,7 +1071,8 @@ A visit that analysed the batch but could not give its `dyn` rows their
 Dynamic run leaves them with `--leave CONTENT_ID`, once per row (U1154):
 `crate inbox analyzed --leave 1234 --rehearse`, then the same leaves on the
 run that applies. Each row left stays in INBOX / Analyze for the next visit,
-named as left by `--leave`, and the rest clear. The rows left are in the
+an analysed one named as left by `--leave` and a waiting one by why it
+waits, and the rest clear; a row already cleared cannot be left. The rows left are in the
 plan's digest, so a rehearsal with other leaves is refused at the apply, and
 a leave naming a row INBOX / Analyze does not hold is refused
 `analyzed-leave-unmatched` before anything is planned.

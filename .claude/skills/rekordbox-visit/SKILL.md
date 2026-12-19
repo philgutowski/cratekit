@@ -501,6 +501,13 @@ analysed rows out of the playlist:
 
     crate inbox analyzed
 
+A row marked `dyn` whose grid reads one tempo is named by the check's warning
+`analysis-check-dyn-constant` and listed in `data.summary.dyn_constant`. If
+this visit gave it its Dynamic run, it clears with the rest, since a Dynamic
+run can find one tempo. If the visit could not make its Dynamic run, leave it
+for the next visit with `--leave CONTENT_ID`, once per row, on the rehearsal
+and on the run that applies alike (U1154), and record it.
+
 It needs the backup acknowledgment, which the session mints with `crate
 session ack --as session` as CLAUDE.md's backup acknowledgment rule says, and
 it stops at its own gate,
@@ -520,8 +527,9 @@ apply over anything but `equal` is refused `rehearsal-required`; when it is
 
     crate run decide --actor session --continue RUN_ID inbox.analyzed.approve apply
 
-It reads INBOX / Analyze back, which then holds only the rows still waiting:
-none, after a visit that ended done. A row that left the collection stays,
+It reads INBOX / Analyze back, which then holds only the rows still waiting
+and the rows left with `--leave`: none, after a visit that ended done and
+left none. A row that left the collection stays,
 named as removed, and the record says so.
 
 ## Reading what a screenshot does not show
@@ -584,7 +592,8 @@ that no dialog showed; which path ran and why (no dialog, a dialog whose fields 
 equal, or one cancelled, with the field that differed or went unread, and
 whether rekordbox wrote after Cancel); the settings read back from the
 dialog, field by field; the
-wait's result and how long it took; the Dynamic run if there was one, the
+wait's result and how long it took; the Dynamic run if there was one, whether
+every row marked `dyn` had it, and each row left with `--leave` and why, the
 runs in the order they ran and the Analysis Mode the last OK set; both
 processes confirmed gone; `crate analyze check`'s verdict, grids, key
 agreement and the titles that differ; the rows with no vocal reading, each

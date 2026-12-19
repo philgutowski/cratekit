@@ -647,3 +647,51 @@ def test_a_left_row_already_waiting_changes_the_digest_and_the_lines():
     assert "leave" not in analyzed.identity(plain)
     assert digest_of(analyzed.identity(left)) != digest_of(analyzed.identity(plain))
     assert analyzed_cli.plan_lines(left) != analyzed_cli.plan_lines(plain)
+
+
+def test_every_analysed_row_left_says_so_rather_than_that_none_was_analysed(
+        native_library, silence):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_two", TWO)
+    _analysed(cfg, *TWO)
+    words = [*VERB, *_leaves([_content_id(cfg, stem) for stem in TWO])]
+    code, rehearsed = drive([*words, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    (said,) = [w for w in rehearsed["warnings"] if w["code"] == analyzed_cli.NOTHING]
+    assert "2 of them, is left for the next visit by --leave" in said["message"], said
+    assert "holds no row rekordbox has analysed" not in said["message"], said
+    code, acted, _refused = _gated(words, gate=GATE, answer="apply")
+    assert code == int(ExitCode.OK), acted
+    (said,) = [w for w in acted["warnings"] if w["code"] == analyzed_cli.NOTHING]
+    assert "is left for the next visit by --leave, so nothing was written" in said["message"]
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == list(TWO)
+
+
+def test_the_rehearsal_names_the_apply_with_its_leaves_and_order_or_a_repeat_is_one_plan(
+        native_library, silence):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_five", FIVE)
+    _analysed(cfg, "Alpha", "Charlie", "Echo")
+    alpha, charlie = _content_id(cfg, "Alpha"), _content_id(cfg, "Charlie")
+    code, rehearsed = drive([*VERB, *_leaves([charlie, alpha, charlie]), "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    (said,) = [w for w in rehearsed["warnings"] if w["code"] == analyzed_cli.REHEARSED]
+    first, second = sorted([alpha, charlie])
+    applies = f"run crate inbox analyzed --leave {first} --leave {second} to apply it"
+    assert applies in said["message"], said
+    # THE SAME ROWS IN ANOTHER ORDER are the rehearsed plan, digest for digest.
+    code, acted, refused = _gated([*VERB, *_leaves([alpha, charlie])], gate=GATE, answer="apply")
+    assert _screen(refused)["rehearsal_verdict"]["verdict"] == "equal", _screen(refused)
+    assert code == int(ExitCode.OK), acted
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == ["Alpha", "Bravo", "Charlie", "Delta"]
+
+
+def test_a_left_row_still_waiting_keeps_its_own_why(native_library, silence):
+    cfg, _root_id = native_library
+    _land(cfg, silence, "2026-10-28_two", TWO)
+    _analysed(cfg, "Foxtrot")
+    golf = _content_id(cfg, "Golf")
+    code, rehearsed = drive([*VERB, "--leave", golf, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    (item,) = [one for one in rehearsed["data"]["items"] if one["content_id"] == golf]
+    assert (item["action"], item["why"]) == (analyzed.WAIT, analyzed.NOT_ANALYSED), item
