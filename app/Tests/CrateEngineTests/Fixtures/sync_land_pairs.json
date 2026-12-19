@@ -45,7 +45,7 @@
         "title": "rotate"
       },
       {
-        "detail": "crate organize --only mirror --if-writes had nothing to write, so no gate waits; 0 call(s) to the streaming provider",
+        "detail": "crate organize --only mirror --if-writes had nothing to write, so no gate waits; 0 call(s) to the streaming provider, under a call ceiling of its own beside the pass's, 500 call(s), [provider] calls_per_command",
         "key": "sync.land.mirror",
         "remedy": null,
         "status": "info",
@@ -92,6 +92,8 @@
       "leftovers_log": "/fixture/library/.cratekit/local/sync_leftovers.json",
       "mirror": {
         "calls": 0,
+        "ceiling": 500,
+        "ceiling_raised": false,
         "gate": null,
         "job": "",
         "message": "crate organize --only mirror --if-writes had nothing to write, so no gate waits",

@@ -79,7 +79,7 @@ from cratekit.cli.tail import (
     TAG,
     TAIL,
 )
-from cratekit.core import config, jobs, pass_timings, rb_writer, staging_lock
+from cratekit.core import config, jobs, pass_timings, provider_gate, rb_writer, staging_lock
 from cratekit.core.cause import Cause, CratekitError, Outcome, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 
@@ -1891,7 +1891,7 @@ def _sync_land(ctx: Context) -> Envelope:
                 sync_owned_step.plan_rotate(report)
                 # U1159. THE ACCOUNT MIRROR LAST, after every write the pass
                 # made, so its plan reads the tree those writes left.
-                sync_owned_step.plan_mirror(report)
+                sync_owned_step.plan_mirror(report, provider_gate.GateSettings.from_config(cfg))
     except _Attend as stop:
         if _at_landing_gate(stop):
             # U1139. A TWIN THE LANDING PLANS is no twin owed, before any plan.
