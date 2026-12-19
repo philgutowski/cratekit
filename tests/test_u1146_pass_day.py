@@ -150,7 +150,10 @@ def test_a_gate_answered_after_the_day_turns_applies_on_the_evening_rehearsal(cf
     assert code == int(ExitCode.OK), acted
     assert (_filed(cfg, BATCH) / "One.flac").is_file()
     assert not _filed(cfg, "2026-12-18 Downloads").exists()
-    assert land._query(cfg, "SELECT COUNT(*) FROM djmdPlaylist WHERE Name = ?", BATCH) == [(1,)]
+    # U1162: the INBOX playlist reads the pass's month at the end; the folder, its day.
+    query = "SELECT COUNT(*) FROM djmdPlaylist WHERE Name = ?"
+    assert land._query(cfg, query, "Downloads dec 26") == [(1,)]
+    assert land._query(cfg, query, BATCH) == [(0,)]
     assert land._staged_names(cfg) == []
 
 

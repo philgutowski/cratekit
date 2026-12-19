@@ -151,7 +151,9 @@ def test_a_landing_without_set_keeps_todays_dated_name(native_library, silence):
     cfg, root_id = native_library
     _stage(cfg, silence, "Loose")
     assert "inbox playlist" not in _shown(["intake", "land"])
-    assert any(batch_name.is_default_shape(name) for name in _inbox_under(cfg, root_id))
+    # U1162: dated by the month at the end, never a set's name.
+    month = batch_name.month_word(batch_name.today())
+    assert f"{batch_name.DOWNLOADS} {month}" in _inbox_under(cfg, root_id)
     (kept,) = _batch_records(cfg)
     assert native.INBOX_JOB_KEY not in kept
 

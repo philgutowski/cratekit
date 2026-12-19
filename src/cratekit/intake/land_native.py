@@ -896,7 +896,7 @@ def native_planner(
     hearted: tuple[account_playlists.Hearted, ...], owned: tuple[account_playlists.HeartRow, ...],
     unfiled: str, set_job: jobs.Job | None, words: set_playlist.SetWords | None,
     reports: tuple[dict[str, Any], ...], set_planned: list[set_playlist.SetPlaylistPlan],
-    batch_without_hearts: str = "",
+    batch_without_hearts: str = "", inbox_base: str = "", inbox_base_without_hearts: str = "",
 ) -> Callable[..., Callable[[Any], native.NativePlan]]:
     """The landing's planner: given a library and its staged files, a plan made on a handle.
 
@@ -906,6 +906,11 @@ def native_planner(
     the library whose session records and files the set's reads ask, the
     config planned on unless given: a rehearsal's area holds neither, so its
     plan is given the live library's (R-2689).
+
+    ``inbox_base`` and ``inbox_base_without_hearts`` are the month at the end
+    names the batch's INBOX playlist takes (U1162), read off its folder's name
+    once on the live library, so the rehearsal and the live plan name alike;
+    each handle numbers them past what its own INBOX holds.
     """
     declared, registry = medium.declared, medium.registry
     tree_id = declared.intake.id
@@ -952,6 +957,25 @@ def native_planner(
             inbox_name, batch_playlist_id, set_job_id = planned.batch, "", ""
             leftovers: tuple[str, ...] = ()
             inbox_found_by_name = False
+            # THE BATCH'S OWN INBOX PLAYLIST (U1162): the one its record names by
+            # identifier, else the month at the end name chosen free on this
+            # handle; the folder keeps the date first name.
+            without, chosen_free = batch_without_hearts, set()
+            if set_job is None:
+                root_id = native.anchored_intake_root(db, tree_id, registry)
+                inbox_name, batch_playlist_id, free = native.batch_inbox_name(
+                    reads, db, planned.batch, root_id, base=inbox_base
+                )
+                if free:
+                    chosen_free.add(inbox_name)
+                if batch_playlist_id:
+                    # Added to by identifier, so the name is that playlist's.
+                    without = ""
+                elif inbox_base_without_hearts:
+                    without = batch_name.free_inbox(
+                        inbox_base_without_hearts, native.inbox_held(db, root_id)
+                    )
+                    chosen_free.add(without)
             if set_job is not None and words is not None:
                 set_job_id = set_job.job_id
                 root_id = native.anchored_intake_root(db, tree_id, registry)
@@ -1007,9 +1031,12 @@ def native_planner(
                 twins=landing_twins,
                 old_display=inbox_order.archive_display(declared),
                 # THE BATCH NAMED FOR WHAT IT HOLDS (U1121), never a set's.
-                batch_without_hearts=batch_without_hearts if set_job is None else "",
+                batch_without_hearts=without if set_job is None else "",
             )
-            made = replace(made, folder=target, batch=planned.batch)
+            made = replace(
+                made, folder=target, batch=planned.batch,
+                playlist_named_free=made.playlist in chosen_free,
+            )
             # WHERE EACH NEW ROW WILL BE FILED (U165), digested, so the one
             # answer covers the filing after the commit.
             if unfiled:

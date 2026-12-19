@@ -189,9 +189,12 @@ _ARGUMENTS: tuple[tuple[str, dict[str, Any], str], ...] = (
      "once it is database native, where the files join the collection "
      "through the database"),
     ("--name", {"metavar": "NAME"},
-     "the batch folder under the music folder and the batch playlist under "
-     "INBOX (default: the landing's date and its source, for example "
-     "'2026-10-03 Tidal playlists', with ' 2' added when that is taken)"),
+     "the batch folder under the music folder (default: the landing's date "
+     "and its source, for example '2026-10-03 Tidal playlists', with ' 2' "
+     "added when that is taken); a name that opens with a date names the "
+     "batch playlist under INBOX with the month at the end, 'Tidal playlists "
+     "oct 26', numbered past what INBOX holds, and any other name names it as "
+     "given"),
     ("--pass", {"dest": "pass_name", "metavar": "PASS"},
      "the pass these files were acquired under, as crate intake missing --run "
      "or crate label sync --go printed it; the intake file is named for it, so "
@@ -562,6 +565,12 @@ def _intake_land(ctx) -> Envelope:
         if ctx.args.name is None
         else ""
     )
+    # THE INBOX PLAYLIST'S NAME, MONTH AT THE END (U1162), read off the folder's
+    # date first name here on the live library, so a rehearsal names alike.
+    inbox_base = batch_name.inbox_base(cfg, batch)
+    inbox_base_without_hearts = (
+        batch_name.inbox_base(cfg, batch_without_hearts) if batch_without_hearts else ""
+    )
     stem = intake_stem(pass_name=pass_name, name=ctx.args.name, run_id=ctx.run.run_id)
     planned = _planned(folder, cfg, batch)
     target = landing.target_dir(cfg, batch)
@@ -636,6 +645,7 @@ def _intake_land(ctx) -> Envelope:
                     ctx, cfg, planned, medium=medium, owned=owned, rehearse=rehearse,
                     manifest=manifest, label=label, label_from_tags=label_from_tags, claims=claims,
                     hearted=hearted, converted=converted, batch_without_hearts=batch_without_hearts,
+                    inbox_base=inbox_base, inbox_base_without_hearts=inbox_base_without_hearts,
                 ),
                 converted,
             )

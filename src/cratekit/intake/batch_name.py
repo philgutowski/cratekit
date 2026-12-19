@@ -1,7 +1,8 @@
 """The name a landing gives its batch when nobody names it (U110).
 
-A batch is a folder under the music folder and a playlist under INBOX, both
-named ``<date> <source>``, ``2026-10-03 Tidal playlists``, read at a glance.
+A batch is a folder under the music folder named ``<date> <source>``,
+``2026-10-03 Tidal playlists``, read at a glance, and a playlist under INBOX
+named with the month at the end, ``Tidal playlists oct 26`` (U1162, below).
 A date Cratekit appends to a playlist name rather than puts in front is the
 month and year, lower case, :func:`month_word` (U1091).
 The run identifier still names the intake file, where the mark verbs find
@@ -33,6 +34,14 @@ reused name would merge two batches silently. A Bandcamp batch is named by
 :func:`bandcamp` (U179). An account playlist keeps its own name, dated at the
 end (U113, U175), :func:`inbox_names`.
 
+THE INBOX PLAYLIST READS THE MONTH AT THE END (U1162). The folder keeps its
+date first name, while a native landing names the batch's INBOX playlist
+``<source> <mon yy>``, ``Tidal playlists dec 26``, by :func:`inbox_base` from
+the folder's own name and its day, then numbered `` 2`` and on past every name
+INBOX holds by :func:`free_inbox`, so two batches never share a playlist. A
+date first playlist made before is read back by :func:`date_first_form`, which
+``crate playlist redate`` renames by.
+
 A PASS'S LANDING IS NAMED BY THE DAY THE PASS BEGAN (U1146), read off the
 pass's name by :func:`pass_day` and held by :func:`named_on` for the whole
 landing, so a landing left at its gate overnight plans the next morning to the
@@ -46,7 +55,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -317,6 +326,11 @@ def filed_folders(cfg: config.Config) -> dict[str, str]:
     return folders
 
 
+def records(cfg: config.Config) -> list:
+    """Every session record, refusing as :func:`free` does when one cannot be read (U1162)."""
+    return _records(cfg)
+
+
 def _records(cfg: config.Config) -> list:
     """Every session record, FAILING CLOSED on an unreadable one, which would free its name."""
     from cratekit.core import session
@@ -570,3 +584,61 @@ def old_set_form(name: str) -> OldName | None:
 def numbered(base: str, count: int) -> str:
     """``base``, or ``base N`` from 2 on, as :func:`inbox_names` numbers a name."""
     return base if count <= 1 else f"{base} {count}"
+
+
+#: What a date first batch name is to :func:`date_first_form` (U1162).
+OLD_BATCH = "batch"
+
+
+def date_first_form(name: str, *, counted: Callable[[str], bool]) -> OldName | None:
+    """``name`` read as a date first batch name, ``2026-12-18 Alex Twin crate 2``, or None (U1162).
+
+    ``base`` is the INBOX playlist name the batch takes now, its words and the
+    month word of the day the name opens with, ``Alex Twin crate dec 26``;
+    ``count`` the `` N`` :func:`free` gave the folder, 1 for none. A last
+    number is that count ONLY WHEN ``counted`` says the name without it is a
+    batch's (its folder is there, a record keeps it, or INBOX holds it), since
+    :func:`free` numbers only a taken name, so a source word that ends in a
+    number, ``Sector 7``, stays whole. Rebuilt and compared, as
+    :func:`old_inbox_form` is: anything that does not come back equal is not
+    this form.
+    """
+    if not is_default_shape(name):
+        return None
+    day = _iso_day(name[:10])
+    if day is None:
+        return None
+    words, count = name[11:], 1
+    head, _, last = words.rpartition(" ")
+    number = count_of(last)
+    if number is not None and head and counted(f"{name[:10]} {head}"):
+        words, count = head, number
+    if not words or " ".join(words.split()) != words:
+        return None
+    if numbered(f"{day.isoformat()} {words}", count) != name:
+        return None
+    return OldName(OLD_BATCH, dated(words, day), day, count)
+
+
+def inbox_base(cfg: config.Config, batch: str) -> str:
+    """The INBOX playlist name a date first ``batch`` takes before any number, or ``""`` (U1162).
+
+    ``Tidal playlists dec 26`` for ``2026-12-18 Tidal playlists`` and for its
+    ``2026-12-18 Tidal playlists 2``. Empty for a name of any other shape, a
+    person's own ``--name``, which names the playlist as it is.
+    """
+    form = date_first_form(batch, counted=lambda head: taken(cfg, head))
+    return form.base if form is not None else ""
+
+
+def free_inbox(base: str, held: Iterable[str]) -> str:
+    """``base``, or ``base 2``, ``base 3`` and on, the first that no name in ``held`` is (U1162).
+
+    Compared exactly, as the database writer finds a playlist, so a second
+    batch of one source in one month is ``Tidal playlists dec 26 2``.
+    """
+    names = set(held)
+    count = 1
+    while numbered(base, count) in names:
+        count += 1
+    return numbered(base, count)

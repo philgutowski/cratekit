@@ -138,9 +138,11 @@ def test_a_batch_the_person_named_keeps_its_name_when_its_hearts_go_home(
 def test_a_pass_with_no_live_all_favorites_keeps_its_hearts_in_the_batch(native_library, silence):
     cfg, root_id = native_library
     _hearted(cfg, silence, {"Hearted": NOV})
-    batch = batch_name.readable(cfg, pass_name=PASS)
+    folder = batch_name.readable(cfg, pass_name=PASS)
     acted, _refused = _acted(_land())
-    assert batch.endswith(batch_name.FAVORITES), "the batch holds a heart, so says so"
+    assert folder.endswith(batch_name.FAVORITES), "the batch holds a heart, so says so"
+    # U1162: its INBOX playlist reads the month at the end.
+    batch = f"{batch_name.FAVORITES} {batch_name.month_word(batch_name.today())}"
     assert _inbox(cfg, root_id) == {batch: ["Hearted"]}
     assert [w for w in acted["warnings"] if w["code"] == land_cli.FAVORITES_SKIPPED]
     assert native.HOMED_KEY not in _record().detail
@@ -160,7 +162,8 @@ def test_a_mixed_pass_writes_the_account_playlist_places_the_hearts_and_batches_
     assert refused["cause"]["detail"]["shown"]["batch playlist holds"] == (
         "1 file(s) no account playlist claimed; 1 more go only to their own home"
     )
-    batch = named.replace(f" and {batch_name.FAVORITES}", "")
+    # U1162: the batch drops the hearts' word and reads the month at the end.
+    batch = f"{batch_name.PLAYLISTS} {batch_name.month_word(batch_name.today())}"
     assert _inbox(cfg, root_id) == {batch: ["Plain"], "Sunset Warmup oct 26": ["One"]}
     assert _favorites(cfg, folder_id) == {SOURCE: ["Hearted"], "2026-11": ["Hearted"]}
     assert sorted(_analyze(cfg, root_id)) == ["Hearted", "One", "Plain"]

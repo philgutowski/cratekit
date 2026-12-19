@@ -70,9 +70,10 @@ def test_a_landing_on_the_27th_lands_in_its_year_folder_under_its_subject(cfg, s
     assert sorted(p.name for p in filed.iterdir()) == ["One.flac", "Two.flac"]
     assert _paths(cfg)[-2:] == [str(filed / "One.flac"), str(filed / "Two.flac")]
     assert not (_music(cfg) / NAMED).exists(), "no batch folder is made under the music folder"
-    # The INBOX playlist keeps the batch's readable name; only the folder changed.
-    assert _playlists(cfg, "2026-10-27%") == [NAMED]
-    assert acted["data"]["items"][-1]["playlist"] == NAMED
+    # The INBOX playlist reads the month at the end (U1162); the folder keeps the date first.
+    assert _playlists(cfg, "2026-10-27%") == []
+    assert _playlists(cfg, f"{SUBJECT}%") == [f"{SUBJECT} oct 26"]
+    assert acted["data"]["items"][-1]["playlist"] == f"{SUBJECT} oct 26"
     # A shelve over the batch landed filed has nothing to do.
     before = _paths(cfg)
     code, envelope = drive(["intake", "shelve", NAMED])
@@ -106,7 +107,7 @@ def test_a_second_unnamed_landing_that_day_takes_two_for_its_playlist_and_its_fo
     _landed()
     _stage(cfg, silence, "Two.flac")
     _landed()
-    assert _playlists(cfg, "2026-10-27%") == ["2026-10-27 Downloads", "2026-10-27 Downloads 2"]
+    assert _playlists(cfg, "Downloads%") == ["Downloads oct 26", "Downloads oct 26 2"]
     assert (_processed(cfg) / "2026" / "10_27_26 Downloads" / "One.flac").is_file()
     assert (_processed(cfg) / "2026" / "10_27_26 Downloads 2" / "Two.flac").is_file()
 
