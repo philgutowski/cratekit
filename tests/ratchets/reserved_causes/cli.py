@@ -254,6 +254,8 @@ KEBAB_LITERALS = {
     # 2026-12-17, U1140: the night's record and retry read and written in one home.
     'cli/night_retry.py': ['utf-8'],
     # 2026-12-09, U1089: the pass's pair step, its states and the pair downloads' source.
+    # 2026-12-19, U1159: the pass's account mirror not planned beside a run of it waiting.
+    'cli/sync_owned_step.py': ['mirror-run-waiting'],
     'cli/sync_pair_step.py': ['answered-in-part', 'not-planned', 'playlist-pair'],
     # 2026-11-01, U190: the tail and the landing, lifted out of the sync pass
     # driver so ``label sync --go`` runs the same chain.

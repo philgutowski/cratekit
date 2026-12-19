@@ -15,6 +15,13 @@ none named is not planned, asked or written. THE MIRROR'S PLAN IS FROZEN ON
 THE RUN THAT SHOWS ITS GATE (R-1031) and rebuilt from that record on the run
 that answers. ``--rematch`` asks the provider again about every unmatched row.
 
+``--if-writes`` ends a plan with nothing to write with no question, so a sync
+pass leaves no empty gate waiting (U1159): with nothing refused, a run that
+showed its gate and now plans nothing waits no more, its offer withdrawn; with
+a step refused, as when the hour's line stops the mirror's read, nothing is
+withdrawn, since what could not be read is not read as nothing to write. The
+account gate names each mirrored folder's counts under ``mirror counts``.
+
 Layer: modules. The builder's parameters are unannotated so this file does not
 import the CLI registry (KTD23).
 """
@@ -39,6 +46,12 @@ ACCOUNT_GATE = "organize.account.apply"
 #: Every step kind ``--only`` may name, each area's in its own order. ``yours``
 #: is a kind of both areas, and names both.
 KINDS = tuple(dict.fromkeys((*rekordbox.STEPS, *account.STEPS)))
+
+#: A plan with nothing to write, ended with no question under ``--if-writes`` (U1159).
+NOTHING_TO_WRITE = "organize-nothing-to-write"
+
+#: The account gate's fact naming each mirrored folder's counts (U1159).
+MIRROR_COUNTS_FACT = "mirror counts"
 
 #: What each gate's go option is.
 APPROVE = "approve"
@@ -75,6 +88,13 @@ def build(parser, entry) -> None:
         help=(
             "ask the provider again about every row the account mirror remembers "
             "as unmatched, rather than only the rows that changed"
+        ),
+    )
+    parser.add_argument(
+        "--if-writes", dest="if_writes", action="store_true", default=False,
+        help=(
+            "end with no question when no area has anything to write, as a sync pass "
+            "asks it; a run that showed its gate and now plans nothing waits no more"
         ),
     )
     parser.set_defaults(_handler=organize)
@@ -211,6 +231,55 @@ def _raise_failed(areas: list[Area], data: dict[str, Any]) -> None:
     )
 
 
+def _mirror_counts(area: Area) -> list[str]:
+    """Each mirrored folder with something to write or a row unmatched, its counts in words (U1159).
+
+    The mirror makes no rename: a playlist renamed in rekordbox is one made and
+    one removed on the account, so those two counts carry it.
+    """
+    lines: list[str] = []
+    for step in area.steps:
+        kind, _colon, folder = step.key.partition(":")
+        if kind != account_mirror.MIRROR or not folder or step.cause is not None:
+            continue
+        counts = {key: value for key, value in step.counts.items() if isinstance(value, int)}
+        if not step.writes and not counts.get("unmatched"):
+            continue
+        lines.append(
+            f"{folder}: {counts.get('create playlist', 0)} playlist(s) made, "
+            f"{counts.get('remove playlist', 0)} removed, {counts.get('add', 0)} track(s) added, "
+            f"{counts.get('remove', 0)} taken off, {counts.get('unmatched', 0)} row(s) unmatched"
+        )
+    return lines
+
+
+def _unasked(ctx, areas: list[Area], names: list[str]) -> Envelope:
+    """No area has anything to write: no question is asked (U1159).
+
+    A PASS ASKS NO EMPTY QUESTION. With nothing refused, a run that showed a
+    gate and now plans nothing waits no more there, its offer withdrawn unless
+    answered (R-2669). With anything refused, nothing is withdrawn: a plan that
+    could not be read is not a plan with nothing to write.
+    """
+    refused = [
+        area.name for area in areas
+        if area.cause is not None or any(step.cause is not None for step in area.steps)
+    ]
+    said = "no area has anything to write, so no question is asked"
+    if refused:
+        said += f"; {', '.join(refused)} could not be planned whole, its refusal said, so no offer is withdrawn"
+    else:
+        withdrawn = [name for name in names if ctx.gate.state.withdraw(name)]
+        if withdrawn:
+            said += (
+                f"; run {ctx.gate.state.run_id} waits no more at {', '.join(withdrawn)}, "
+                f"its offer withdrawn"
+            )
+    data = _report(areas, report=False, answers={})
+    warnings = [*_warnings(areas), {"code": NOTHING_TO_WRITE, "message": said}]
+    return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
+
+
 def _named(kinds: tuple[str, ...], only: frozenset[str] | None) -> bool:
     """Whether ``--only`` named any of these kinds, or named nothing at all."""
     return selection(kinds, only) != ()
@@ -263,6 +332,9 @@ def organize(ctx) -> Envelope:
                 cfg, available=membership.available, followed=followed, unfollowed=unfollowed,
                 only=only, run=run, shared=shared, one_read=one_read,
             )
+            counted = _mirror_counts(remote)
+            if counted:
+                remote.facts[MIRROR_COUNTS_FACT] = counted
             areas.append(remote)
             gates.append((remote, ACCOUNT_GATE, APPLY))
     finally:
@@ -272,6 +344,9 @@ def organize(ctx) -> Envelope:
     if report:
         data = _report(areas, report=True, answers={})
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=_warnings(areas))
+
+    if getattr(ctx.args, "if_writes", False) and not any(area.writes for area, _name, _go in gates):
+        return _unasked(ctx, areas, [name for _area, name, _go in gates])
 
     answers = {area.name: _ask(ctx, area, name) for area, name, _go in gates}
     for area, _name, go in gates:
@@ -288,4 +363,7 @@ def organize(ctx) -> Envelope:
     )
 
 
-__all__ = ["ACCOUNT_GATE", "KINDS", "REKORDBOX_GATE", "build", "organize"]
+__all__ = [
+    "ACCOUNT_GATE", "KINDS", "MIRROR_COUNTS_FACT", "NOTHING_TO_WRITE", "REKORDBOX_GATE", "build",
+    "organize",
+]
