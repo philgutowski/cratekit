@@ -3506,3 +3506,95 @@ attended skill, closed at a sitting.
 **Measured cost.** Driven: a second rotation run stays waiting beside the one planned again, and the row is info. Low: a rotation keeps no frozen plan, so the stale one's answer refuses as stale.
 
 **Closes when:** `plan_rotate` holds or withdraws every extra waiting run of its own, as the mirror does.
+
+---
+
+## R-2815. The adopt's two guards on a file that is not its row's alone each cover the other, so neither kills a test alone
+
+**Found:** at the review of #1629, U1158, 2026-12-19.
+
+**The mechanism.** `head_vox_filing._tree_places` leaves a place `not-one-row` in two ways: a file the resort's check left unmatched, and a file the check matched to another row (the final branch). Either alone gives the other's answer on every input the suite drives, so removing one kills no test (review round one measured each alone at zero). Likewise `write_filing`'s skip of a playlist the handle no longer holds, and `_unfiled`'s `not-placed` naming it reaches, are not reachable on one write handle that planned under the write lock.
+
+**Measured cost.** None driven: with a second active row for one file, that row is left `not-one-row` and the other placed (review probe), and the unmatched path answers the same reason. A maintainer facing gap.
+
+**Closes when:** a test drives a file matched to another single active row with the unmatched guard removed, or the two branches become one. Ledger only.
+
+---
+
+## R-2816. The resort rehearsal's record counts the library state's bytes, and a session record's holder pid changes that count with its digits, so two behaviour captures differ
+
+**Found:** at the mutation table of #1629, U1158, 2026-12-19.
+
+**The mechanism.** `tests/test_behaviour_compare.py::test_two_captures_of_one_commit_are_equal` failed in the battery's compare at the rows' head, in the mutation driver's null control, and in a run beside two adopt and resort test files under `-n 4`, and passed alone. The one run that kept its output named the difference: the `write_resort/a_resort_planned_queued_and_run_by_its_worker` scenario's rehearsal record, `state/cratekit/rehearsals/...json`, reads `library state bytes` 374580 in one capture and 374578 in the other (and `total bytes` with it). The rehearsal counts the bytes of the library state it copies, and that state holds a session record whose `detail.holder` carries the lock holder's `pid` and `started`: 24450 in the first capture and 527 in the second, after the container's process ids wrapped, so the file is two bytes shorter. Every other file compared equal. This is the difference R-2660 could not name, since its driver kept no output; it is the machine's process numbering, not the code under test.
+
+**Measured cost.** Maintainer facing: an INVALID mutation batch or a battery reading one test newly failing, each costing a full suite run. No verdict a person reads changes.
+
+**Closes when:** the capture normalises the holder's pid and start time in a session record before the rehearsal copies it, or the scenario's rehearsal record leaves out the copied byte counts. Ledger only.
+
+---
+
+## R-2817. A whole account mirror plan still passes one command's ceiling at the default, and a night pass's line still holds the whole pass to one ceiling
+
+**Found:** at the build of R-2813 (#1639), 2026-12-19.
+
+**The mechanism.** R-2813 gave the account mirror a sync pass plans last a call
+ceiling scope of its own beside the pass's (`provider_gate.own_scope`), at the
+pass's ceiling value, so the pass's download no longer eats the mirror's
+allowance. It changed no configured number. A whole mirror plan has cost about
+677 to 805 calls at past sittings (`docs/cutover.md`), more than one command's
+ceiling of 500 (`[provider] calls_per_command`), so at the default a pass whose
+mirror has much to plan still ends its mirror row with a warning that its own
+call ceiling stopped it. Under `sync night`, `provider_gate.night` holds the
+night's line at open to the lower of what is left of `[provider] night_calls`
+and one command's ceiling, so the whole night pass, mirror included, still
+has at most 500 calls, and the mirror there has what the pass left of that line.
+
+**Measured cost.** Driven on fakes with a real gate on a fake clock
+(`tests/test_sync_land_mirror_ceiling.py`): a mirror plan of 700 calls stops at
+500 under its own ceiling, a warn row naming that ceiling; under a night's line
+of 600 a pass that spent 450 leaves the mirror 50. Not driven on the live
+account. A person pays a mirror that is planned only by hand (`crate --calls
+1500 organize --only mirror --if-writes`, as the crate-sync skill says) on a
+pass with much to mirror: the goal of #1639, no step to remember, is met only
+when the plan fits one ceiling. The review of R-2813 drove the cost it adds:
+a default pass that spent 450 and whose mirror plan needs 700 now spends 950
+calls and leaves the mirror unplanned, where before R-2813 it spent 500, and
+the next pass at the same ceiling spends its 500 again, since a stopped plan
+keeps nothing. So each such pass takes up to a further 500 calls of the hour's
+read line (1,125 of 1,500 at the default reserve share) for no plan; two
+syncs in an hour can reach the line. One remedy beside the options below:
+skip the mirror's plan when the last one stopped at the same ceiling.
+
+**Closes when:** Phillip picks the number, since each way changes a configured
+number or adds one: (a) a `[provider] mirror_calls` key, say 1000, the
+mirror's own ceiling, held under the hour's line (recommended: it widens the
+mirror alone); (b) raise `[provider] calls_per_command` for every command;
+(c) let the pass raise the mirror's ceiling by `organize`'s own estimate of
+its plan, held under the hour's line; and for `sync night`, whether the
+night's line keeps its one ceiling cap or the mirror's line joins it. It
+earns an issue under the board bar's (c): a workflow the card asked to finish
+with no step to remember still needs one.
+
+---
+
+## R-2818. The provider's ISRC lookup answers a lone track without asking whether it plays, so a mirror row is linked to a track whose add is then refused
+
+**Found:** at the review of #1636, U1161, 2026-12-19, round two.
+
+**The mechanism.** `TidalAccount.match_track` (`src/cratekit/modules/outbound/tidal_reads.py`, the `len(tracks) == 1 and not agree` return) hands back the one track an ISRC names before `_among` reads `_streamable`, and `identify` passes `agree=False` for every row with a database ISRC. A new mirror row whose ISRC names only a track the provider will not play is linked to it, its add is refused and recorded refused. U1161 checks every answer it takes on a withdrawn row's rematch, but not a row's first match, which is the matcher's rule and out of the card's scope.
+
+**Measured cost.** Driven by the round two review through the test client: a lone withdrawn track came back from `match_track`. Since U1161 the row heals by itself: the next run reads the refused track withdrawn, matches again and names the row unmatched, so the cost is one refused add and one run of `refused before`. Whether the live provider serves a lone unplayable track for an ISRC is unmeasured.
+
+**Closes when:** a lone ISRC answer the provider will not play is no match, as `_among` already treats one of several. Ledger only: nothing false is kept, and the next run names the row.
+
+---
+
+## R-2819. A withdrawn track linked from two library rows, one of them outside the run, is offered once more to the row the run did not read
+
+**Found:** at the review of #1636, U1161, 2026-12-19, round one.
+
+**The mechanism.** `ledger.record_mirror_withdrawn` (`src/cratekit/modules/outbound/ledger_settle.py`) drops a withdrawn track from the refused record of every mirrored playlist, but drops the link of only the rows this run read. A second row linked to the same track in a folder the run refused (or did not mirror this run) keeps its link, and its next run plans the track's add, since it is no longer recorded refused.
+
+**Measured cost.** Read, not driven. The add is refused by the provider and recorded refused again, so the following run reads it withdrawn and matches that row again: one refused add and one wasted run, nothing written that should not be. Two rows of one provider track in two folders, with one folder refused, is unmeasured on the live library.
+
+**Closes when:** a withdrawn track's link is dropped from every row the ledger links to it. Ledger only.

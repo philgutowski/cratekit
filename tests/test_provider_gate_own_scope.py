@@ -1,0 +1,137 @@
+"""R-2813: a ceiling scope of its own inside an open command, for a step the command plans last.
+
+The account mirror a sync pass plans after its own work is dispatched under
+:func:`cratekit.core.provider_gate.own_scope`, so its plan has a whole
+command's ceiling, never what the pass left. Driven on a fake clock and a
+recording transport, as the gate's own tests are.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from cratekit.core import jobs, provider_gate
+from cratekit.core.provider_gate import BUDGET, CEILING, NIGHT
+from tests.test_provider_gate import Clock, Transport
+from tests.test_provider_gate_night import _gate, _send
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+def _stop(gate, transport) -> jobs.Parked:
+    with pytest.raises(jobs.Parked) as caught:
+        _send(gate, transport)
+    return caught.value
+
+
+def test_a_step_under_its_own_scope_has_a_whole_ceiling_after_the_outer_spent_most(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=5)
+    transport = Transport()
+    with provider_gate.command() as outer:
+        for _ in range(4):
+            _send(gate, transport)
+        with provider_gate.own_scope() as own:
+            assert own is not outer
+            for _ in range(5):
+                _send(gate, transport)
+            stopped = _stop(gate, transport)
+        # THE OUTER IS PUT BACK, its count holding every call the step made.
+        assert provider_gate.command_spent() == 9
+        assert outer.spent() == 9
+    assert len(transport.calls) == 9
+    assert stopped.cause.reason == CEILING
+    assert (stopped.cause.detail["calls"], stopped.cause.detail["ceiling"]) == (5, 5)
+    # THE STOP IS THE STEP'S: the outer command never reads it as its own.
+    assert own.stopped is stopped.cause
+    assert outer.stopped is None
+
+
+def test_a_command_dispatched_inside_the_scope_spends_it_never_the_outer(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=3)
+    transport = Transport()
+    with provider_gate.command() as outer:
+        for _ in range(3):
+            _send(gate, transport)
+        with provider_gate.own_scope() as own, provider_gate.command(calls=50) as nested:
+            assert nested is own
+            for _ in range(3):
+                _send(gate, transport)
+            assert _stop(gate, transport).cause.reason == CEILING
+    assert outer.stopped is None
+    assert len(transport.calls) == 6
+
+
+def test_the_outers_raised_ceiling_is_carried_and_never_widened(tmp_path, clock, monkeypatch):
+    monkeypatch.delenv(provider_gate.CALLS_ENV, raising=False)
+    gate = _gate(tmp_path, clock, calls_per_command=2)
+    transport = Transport()
+    with provider_gate.command(calls=4):
+        _send(gate, transport)
+        with provider_gate.own_scope() as own:
+            assert own.raised == 4
+            assert provider_gate.ceiling(gate.settings) == 4
+            for _ in range(4):
+                _send(gate, transport)
+            stopped = _stop(gate, transport)
+    assert stopped.cause.detail["raised"] is True
+    assert len(transport.calls) == 5
+
+
+def test_the_hours_line_still_stops_a_step_under_its_own_scope(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=50, calls_per_hour=10, reserve_share=0.0)
+    transport = Transport()
+    with provider_gate.command():
+        for _ in range(8):
+            _send(gate, transport)
+        with provider_gate.own_scope():
+            _send(gate, transport)
+            _send(gate, transport)
+            stopped = _stop(gate, transport)
+    assert stopped.cause.reason == BUDGET
+    assert stopped.cause.detail["frees_at"]
+    assert len(transport.calls) == 10
+
+
+def test_the_outers_class_and_raised_hour_are_carried_and_the_outer_put_back(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=50)
+    transport = Transport()
+    with provider_gate.command(calls_per_hour=40, reserve=True) as outer:
+        with provider_gate.own_scope() as own:
+            assert (own.hourly, own.reserve, own.declared) == (40, True, True)
+            assert provider_gate.hourly() == 40
+            _send(gate, transport)
+            assert provider_gate.command_spent() == 1
+        _send(gate, transport)
+        # THE OUTER IS PUT BACK, counting both calls.
+        assert provider_gate.command_spent() == 2
+        assert outer.spent() == 2
+
+
+def test_the_nights_line_still_bounds_a_step_under_its_own_scope(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=50)
+    transport = Transport()
+    with provider_gate.command():
+        with provider_gate.night(0, 6, "n", calls_per_hour=600, settings=gate.settings):
+            for _ in range(4):
+                _send(gate, transport)
+            with provider_gate.own_scope() as own:
+                assert own.night is not None and own.night.budget == 6
+                _send(gate, transport)
+                _send(gate, transport)
+                stopped = _stop(gate, transport)
+    assert stopped.cause.reason == NIGHT
+    assert len(transport.calls) == 6
+
+
+def test_outside_a_command_it_is_a_commands_own_scope(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=2)
+    transport = Transport()
+    with provider_gate.own_scope() as own:
+        _send(gate, transport)
+        _send(gate, transport)
+        assert _stop(gate, transport).cause.reason == CEILING
+    assert own.stopped is not None
+    assert provider_gate.command_spent() == 0

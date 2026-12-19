@@ -18,9 +18,10 @@ GENDER: rekordbox gives none, so no gender tag or My Tag is written here.
 
 A READING NOT READ IS NAMED, NEVER FOLDED: ``absent``, ``missing`` and
 ``unreadable`` leave every vocal surface as it stands, and the head is
-adopted as ever. THE MEMBERSHIP IS NOT WRITTEN HERE: adopt's commit holds no
-tree writer, so a row that gains ``vox`` is filed into its genre folder's
-``with vox`` by ``crate route resort``, which the screen names.
+adopted as ever. THE MEMBERSHIP IS NOT WRITTEN HERE but in the same commit
+(U1158): :mod:`cratekit.analysis.head_vox_filing` files a row that gains
+``vox`` into its genre folder's ``with vox``, and the screen names a row it
+left, for ``crate route resort`` once the reason is settled.
 
 Layer: modules. It opens no database of its own and names no verb.
 """

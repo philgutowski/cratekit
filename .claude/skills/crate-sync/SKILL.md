@@ -599,11 +599,13 @@ visit's quit can remove rows step 5's `swipe unlist` and `swipe unheart` did
 not see. Run both again as step 5 says, under the same gates and rules; a run
 with nothing waiting reads nothing and asks nothing, and the report says so.
 
-**`crate route resort` comes after the visit too**, every time the adopt
-gave any row `vox` (`adopt-vox-to-file`): the `rekordbox-visit` skill's step 7
-runs it right after the clear, rehearsed, answered as the session and its job
-run under the answered run, so the closing report names it done, never as a
-step left for Phillip. An answer from the closing report's questions that runs
+**The rows the adopt gives `vox` are filed by the adopt itself** (U1158), into
+their genre folder's `with vox` in its own write, so no resort is owed for
+them. `crate route resort` comes after the visit only when the adopt left a row
+out of its `with vox` (`adopt-vox-to-file`, each row with why) for a reason a
+resort settles: the `rekordbox-visit` skill's step 7 runs it right after the
+clear, rehearsed, answered as the session and its job run under the answered
+run, so the closing report names it done, never as a step left for Phillip. An answer from the closing report's questions that runs
 it again runs it after the report.
 
 **Last, the account mirror**, every pass, once every step above that writes
@@ -639,7 +641,8 @@ the account on the next pass's mirror rather than refusing. It writes the
 account and never the database, so no rehearsal or backup acknowledgment
 applies. A warn row says why and names any run still waiting: a folder
 refused or INBOX unread beside a waiting gate, the hour's line (with when it
-frees), the pass's call ceiling or the night's budget, or another run of
+frees), the mirror's own call ceiling (a whole command's, beside the pass's,
+which a plan over 500 calls passes at the default) or the night's budget, or another run of
 `organize` waiting at the account gate, which is answered or cleared first
 with the command the row gives. Plan again in place the run the row names;
 only when the row names none (or the pass stopped at its landing), run it
@@ -659,8 +662,8 @@ One message, in this order, and nothing before it except a stop:
 2. **The visit.** `crate analyze check`'s verdict, its key agreement, the
    titles `crate analyze adopt` gave rekordbox's key and tempo and the rows it
    left with why, the vocal levels it wrote and the rows that gained `vox`,
-   which `crate route resort` files into their genre folder's `with vox`
-   (`adopt-vox-to-file`), the rows tagged `vox` it kept under the cut, and the
+   the `with vox` memberships it added for them and any row it left out of
+   one with why (`adopt-vox-to-file`), the rows tagged `vox` it kept under the cut, and the
    rows with no vocal reading and their state, the rows cleared from
    INBOX / Analyze, and, after the visit's background route, each row it
    left owed a Dynamic run or a run on the standard's fields.

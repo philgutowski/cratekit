@@ -907,13 +907,21 @@ organize --only mirror --if-writes` under a run of its own at
 made, so the account's INBOX, genre tree, Favorites and WIP folders follow
 rekordbox's with no step to remember. `data.summary.mirror` names each
 folder's counts (playlists made, removed and renamed, tracks added and taken
-off, rows unmatched) and the calls its plan spent, which count against the pass's own
-ceilings; the `sync.land.mirror` row is info while it waits and a warning
+off, rows unmatched) and the calls its plan spent. The plan runs under a call
+ceiling of its own beside the pass's (R-2813), the pass's ceiling value
+(`[provider] calls_per_command`, 500, or a `--calls` the pass was run with)
+counted from the mirror's first call, so a download that spent most of the
+pass's ceiling leaves the mirror its whole one; the hour's line and the
+night's budget are the pass's and still bound it. The row and
+`data.summary.mirror` (`ceiling`, `ceiling_raised`) name that ceiling. The
+`sync.land.mirror` row is info while it waits and a warning
 when it could not be planned, a folder of it was refused, or another run of
 `organize` waits at the account gate, in which case none is planned beside
 it, or two of the pass's own wait at once. A plan the hour's line stops says
-when the line frees; one the pass's call ceiling or the night's budget stops
-says so, and a pass with room plans it; INBOX the mirror could not read is a
+when the line frees; one the night's budget stops says so, and the next pass
+plans it; one its own ceiling stops says so, and only a pass run with a
+higher `--calls`, or the mirror run by hand, plans it, since the next pass at
+the same ceiling stops again; INBOX the mirror could not read is a
 warning, never read as nothing to write. A mirror with nothing to write asks nothing; one
 left waiting is planned again in place, and withdrawn when it plans nothing.
 It is never rehearsed, an account step alone. Answer it in the approval
@@ -1197,9 +1205,18 @@ strength floor (`analysis.rekordbox_vocal_strength`, 1 by default) rounded as
 the model's level is, and a `voxdetector` tag saying `rekordbox` scored it. A
 row whose level reaches rekordbox's cut (`analysis.rekordbox_vocal_cut`, 10
 by default, A243's measurement) and that carries no `vox` My Tag is given it,
-through the vocals verb's own writer, in adopt's own commit; it is not yet in
-its genre folder's `with vox`, and the answer names `crate route resort`
-(`adopt-vox-to-file`), which files it there. It only adds: a row tagged `vox`
+through the vocals verb's own writer, in adopt's own commit, and is filed in
+that same commit into its genre folder's `with vox` (U1158), the place derived
+as `crate route resort` derives it, shown and counted at the gate
+(`changes.with_vox`) and read back after the commit. A row already there is not
+added again, no folder or playlist is made, and a row that cannot be placed (no
+genre folder, no `with vox` in it or one that is not an ordinary playlist, no
+genre tree, a library with no vocal calibration, a file outside the music
+folder or not the row's alone, or a derivation that refused) is left and named
+by its folder and with why (`adopt-vox-to-file`),
+never failing the titles; `crate route resort` files it once the reason is
+settled. The places are in the plan's digest, so a rehearsal whose copy would
+file otherwise does not make the live gate's verdict `equal`. It only adds: a row tagged `vox`
 whose reading is under the cut keeps the tag and its place and is named
 (`adopt-vox-under-cut`). A person's answer outranks the reading as it outranks
 the model's: a standing No never gains `vox`, a `vox` taken off by hand in
@@ -3892,6 +3909,14 @@ what the plan spent and a call a write, half again.
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
+- A track Tidal refused to add to a mirrored playlist is checked once each
+  organize, one read per track on the plan's request line. When Tidal no
+  longer has it or will not play it, its row is matched again by its ISRC:
+  a current release Tidal plays, checked with one more read, is added,
+  counted under `withdrawn, matched again`, and
+  a row with none is named under `unmatched` and counted under `withdrawn,
+  unmatched`, not asked again until the row changes or `--rematch`. A track
+  Tidal still serves stays under `refused before`.
 - A dated label playlist older than `labels.new_playlist_age_days` (30) is
   listed; `label heard` merges it.
 
@@ -3946,7 +3971,8 @@ crate inbox rotate
   left behind and every playlist it could not compare, as `route resort` does.
 - The `vox` My Tag files a track into its genre folder's `with vox` on a
   calibrated library, the same for `adopt apply`, `rebuild`, `route resort`,
-  `route inbox`, `converge` and the account's mirror edits; the file's vocal
+  `route inbox`, `converge`, the account's mirror edits and `analyze adopt`,
+  which files a row it gives `vox` in the same write (U1158); the file's vocal
   score does not. A track in `with vox`
   whose file clears the vocal cut and whose row carries no `vox` tag reads
   `untagged:BUCKET/with_vox:ROW` in `converge`, after a line counting them,

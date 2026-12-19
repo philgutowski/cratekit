@@ -313,7 +313,10 @@ counts calls and rate limits, and allows one call in flight. Settings are
   refuses until it lifts.
 - **Call ceiling**: most calls per `crate` invocation,
   `[provider] calls_per_command` (500), raised for one run with `--calls N`; a
-  command at it parks and prints the command that continues.
+  command at it parks and prints the command that continues. A verb another
+  dispatches spends the outer's ceiling, except the account mirror a sync pass
+  plans last, which runs under a ceiling of its own at the same value
+  (`provider_gate.own_scope`, R-2813), so one pass may make two ceilings' calls.
 - **Identity**: `account`, the person's session, the only one; Cratekit's own
   app credentials were retired with U1071.
 - **One gate per account**: the state file and its lock live under

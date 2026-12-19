@@ -1,0 +1,255 @@
+name = "u1161"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_gone_only_refused"
+description = "Matcher._gone: check every linked track, not only one the ledger records refused"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        return remote in self._refused and self._offered_now(remote) is False'''
+new = '''        return bool(remote) and self._offered_now(remote) is False'''
+
+[[rows]]
+id = "M2_gone_false_only"
+description = "Matcher._gone: read an untold answer (None) as withdrawn"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        return remote in self._refused and self._offered_now(remote) is False'''
+new = '''        return remote in self._refused and self._offered_now(remote) is not True'''
+
+[[rows]]
+id = "M3_gone_cached"
+description = "Matcher._gone: ask the catalogue again for every row, never from the run's cache"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        if remote not in self._offered:
+            answer: Any = None'''
+new = '''        if True:
+            answer: Any = None'''
+
+[[rows]]
+id = "M4_failed_check_stops"
+description = "Matcher._gone: keep asking after a check failed"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            if not self.unchecked:
+                try:'''
+new = '''            if True:
+                try:'''
+
+[[rows]]
+id = "M5_failed_check_raises"
+description = "Matcher._gone: let a failed check raise, refusing the whole mirror"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''                except CratekitError as exc:
+                    self.unchecked = exc.cause.message or exc.cause.reason
+            self._offered[remote]'''
+new = '''                except ValueError as exc:
+                    self.unchecked = str(exc)
+            self._offered[remote]'''
+
+[[rows]]
+id = "M6_known_path_checked"
+description = "Matcher._match: check only a link, never a landing's own track"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            if kind in ("linked", "known") and self._gone(answer[0]):'''
+new = '''            if kind == "linked" and self._gone(answer[0]):'''
+
+[[rows]]
+id = "M7_unread_keeps"
+description = "Matcher._matched_again: record a withdrawal even when the rematch's candidates could not be read"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        if UNREAD in reason:
+            return was
+        self.withdrawn'''
+new = '''        if False:
+            return was
+        self.withdrawn'''
+
+[[rows]]
+id = "M8_current_checked_playable"
+description = "Matcher._current: take a current release the provider will not play, the withdrawn track itself included (round two)"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        if remote and self._offered_now(remote) is False:
+            return "", "", UNPLAYABLE'''
+new = '''        if False:
+            return "", "", UNPLAYABLE'''
+
+[[rows]]
+id = "M9_withdrawn_recorded"
+description = "Matcher._matched_again: gather no withdrawal for the ledger to drop"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        self.withdrawn[row.content_id] = was[0]'''
+new = '''        pass'''
+
+[[rows]]
+id = "M10_gone_row_unread_not_counted"
+description = "Matcher._match: count a remembered withdrawn row whose candidates could not be read as withdrawn (round two)"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            if UNREAD not in reason:
+                reason = f"{NO_RELEASE}: {reason}"'''
+new = '''            reason = f"{NO_RELEASE}: {reason}"'''
+
+[[rows]]
+id = "M11_relinked_count"
+description = "_wanted: count no row as matched again"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            relinked += reason == RELINKED'''
+new = '''            relinked += 0'''
+
+[[rows]]
+id = "M12_withdrawn_count"
+description = "_wanted: count every unmatched row as withdrawn"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            withdrawn += reason.startswith(NO_RELEASE)'''
+new = '''            withdrawn += 1'''
+
+[[rows]]
+id = "M13_apply_records_withdrawn"
+description = "mirror.apply: record no withdrawal before the adds"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''    ledger.record_mirror_withdrawn(cfg, planned.withdrawn if withdrawn is None else withdrawn)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M14_ledger_link_names_gone"
+description = "record_mirror_withdrawn: drop a link whatever track it names now"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            if held is not None and str(held.get("remote") or "") == str(remote):'''
+new = '''            if held is not None:'''
+
+[[rows]]
+id = "M15_ledger_refused_dropped"
+description = "record_mirror_withdrawn: leave the withdrawn track in every refused record"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''                    entry["refused"] = [one for one in _listed(entry, "refused") if one not in gone]'''
+new = '''                    entry["refused"] = _listed(entry, "refused")'''
+
+[[rows]]
+id = "M16_record_withdrawn_first"
+description = "account_mirror._record: record the withdrawal after the misses, which the link then refuses"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        ledger.record_mirror_withdrawn(cfg, matcher.withdrawn)
+        ledger.record_mirror_links(cfg, matcher.fresh)
+        ledger.record_mirror_misses(cfg, matcher.missed)'''
+new = '''        ledger.record_mirror_links(cfg, matcher.fresh)
+        ledger.record_mirror_misses(cfg, matcher.missed)
+        ledger.record_mirror_withdrawn(cfg, matcher.withdrawn)'''
+
+[[rows]]
+id = "M17_refused_handed_in"
+description = "account_mirror.read: hand the matcher no refused track, so nothing is checked"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        refused={one for held in recorded.values() for entry in held.playlists.values() for one in entry.refused},'''
+new = '''        refused=(),'''
+
+[[rows]]
+id = "M18_plan_line_checks"
+description = "add_steps: leave the withdrawal checks off the plan's request line"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''    checks = account.by_member.get("track_offered", 0)'''
+new = '''    checks = 0'''
+
+[[rows]]
+id = "M19_plan_line_unchecked"
+description = "add_steps: say nothing on the plan line when the checks stopped"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            if matcher.unchecked
+            else ""'''
+new = '''            if False
+            else ""'''
+
+[[rows]]
+id = "S1_refused_before_count"
+description = "existing guard, sampled: _reused counts no track as refused before"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        refused=sum(1 for one in wanted if one in mine.refused and one not in on),'''
+new = '''        refused=0,'''
+
+[[rows]]
+id = "S2_refused_not_added"
+description = "existing guard, sampled: _reused adds a track the provider refused before"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            one for one in wanted if one not in on and one not in mine.refused and one not in hold.skip'''
+new = '''            one for one in wanted if one not in on and one not in hold.skip'''
+
+[[rows]]
+id = "S3_unread_miss_not_remembered"
+description = "existing guard, sampled: _missed remembers a miss whose candidate could not be read"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        if UNREAD not in reason:
+            self.missed[row.content_id] = (reason, under)'''
+new = '''        if True:
+            self.missed[row.content_id] = (reason, under)'''
+
+[[rows]]
+id = "M20_gone_rows_skip_landing"
+description = "Matcher._settled: answer a row remembered withdrawn by its landing's track again (round one's finding)"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''        if own and row.content_id not in self._gone_rows:'''
+new = '''        if own:'''
+
+[[rows]]
+id = "M21_gone_row_relinked_counted"
+description = "Matcher._match: a remembered withdrawn row found again is not counted matched again"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            if remote:
+                return remote, isrc, RELINKED
+            if UNREAD'''
+new = '''            if remote:
+                return remote, isrc, ""
+            if UNREAD'''
+
+[[rows]]
+id = "M22_apply_records_withdrawn_first"
+description = "account_mirror._apply: record no withdrawal before the run's misses"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_withdrawn.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py"]
+old = '''            ledger.record_mirror_withdrawn(cfg, matcher.withdrawn)
+            ledger.record_mirror_misses(cfg, matcher.missed)'''
+new = '''            ledger.record_mirror_misses(cfg, matcher.missed)'''
