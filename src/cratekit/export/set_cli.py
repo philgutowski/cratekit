@@ -220,7 +220,7 @@ def _set_payload(planned: sets.SetPlan) -> dict[str, Any]:
 
 
 def _pruned_items(planned: sets.SetPlan) -> list[dict[str, Any]]:
-    """One item per track the prune takes off, finds already off, or leaves and why (U1151)."""
+    """One item per track the prune takes off, or leaves on the playlist and why (U1151)."""
     at = {"kind": "track", "playlist": planned.remote_id}
     step = planned.step
     items: list[dict[str, Any]] = []

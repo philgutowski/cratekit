@@ -2471,7 +2471,9 @@ dropped), `export set` adds what newly matches and leaves the rest; its screen
 says how many tracks it added before that no line now matches. With `--prune`
 it also takes those tracks off, on the same gate, its adds and take offs shown
 apart by artist and title and both under its digest, and the ledger forgets
-each one taken off, so a line naming it again adds it again. Only a track this
+each one taken off, so a line naming it again adds it again (one whose removal
+the account's read back could not confirm stays recorded, and is said as left in
+the record on the next run). Only a track this
 verb recorded as added, and still on the playlist, leaves: one put on the
 playlist by hand, one on it twice, and one a line that matched nothing this run
 may still name stay and are named, and a list with no line matched takes

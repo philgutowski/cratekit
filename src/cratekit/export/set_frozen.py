@@ -29,7 +29,7 @@ FROZEN_VERSION = 1
 #: with none yet, since it was last shown.
 CHANGED = "changed since it was shown"
 
-#: U1151. A prune's two write lists, each by the verb a screen line says it with.
+#: U1151. A prune's write list, by the verb a screen line says it with.
 _TAKE_OFFS = (("take", "takes off"),)
 _TAKE_KEYS = tuple(key for key, _verb in _TAKE_OFFS)
 

@@ -141,7 +141,7 @@ class SetPlan:
 
     @property
     def prunes(self) -> bool:
-        """Whether anything is taken off, or recorded as off, on apply."""
+        """Whether anything is taken off on apply."""
         return self.pruning is not None and self.pruning.writes
 
     @property
