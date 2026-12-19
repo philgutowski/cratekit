@@ -907,13 +907,21 @@ organize --only mirror --if-writes` under a run of its own at
 made, so the account's INBOX, genre tree, Favorites and WIP folders follow
 rekordbox's with no step to remember. `data.summary.mirror` names each
 folder's counts (playlists made, removed and renamed, tracks added and taken
-off, rows unmatched) and the calls its plan spent, which count against the pass's own
-ceilings; the `sync.land.mirror` row is info while it waits and a warning
+off, rows unmatched) and the calls its plan spent. The plan runs under a call
+ceiling of its own beside the pass's (R-2813), the pass's ceiling value
+(`[provider] calls_per_command`, 500, or a `--calls` the pass was run with)
+counted from the mirror's first call, so a download that spent most of the
+pass's ceiling leaves the mirror its whole one; the hour's line and the
+night's budget are the pass's and still bound it. The row and
+`data.summary.mirror` (`ceiling`, `ceiling_raised`) name that ceiling. The
+`sync.land.mirror` row is info while it waits and a warning
 when it could not be planned, a folder of it was refused, or another run of
 `organize` waits at the account gate, in which case none is planned beside
 it, or two of the pass's own wait at once. A plan the hour's line stops says
-when the line frees; one the pass's call ceiling or the night's budget stops
-says so, and a pass with room plans it; INBOX the mirror could not read is a
+when the line frees; one the night's budget stops says so, and the next pass
+plans it; one its own ceiling stops says so, and only a pass run with a
+higher `--calls`, or the mirror run by hand, plans it, since the next pass at
+the same ceiling stops again; INBOX the mirror could not read is a
 warning, never read as nothing to write. A mirror with nothing to write asks nothing; one
 left waiting is planned again in place, and withdrawn when it plans nothing.
 It is never rehearsed, an account step alone. Answer it in the approval

@@ -334,7 +334,8 @@ def command(
     ``calls`` and ``calls_per_hour`` are raised for this run and exported to a
     detached child; ``reserve`` is whether the verb may spend the reserve. A
     nested scope yields the OUTER one, so a ceiling is never spent twice, with
-    the inner verb's class for the body.
+    the inner verb's class for the body; the one exception is a step put under
+    :func:`own_scope` on purpose, whose verb spends a ceiling of its own.
     """
     global _COMMAND
     if _COMMAND is not None:
@@ -359,6 +360,36 @@ def command(
             yield scope
         finally:
             _COMMAND = None
+
+
+@contextmanager
+def own_scope() -> Iterator[Command]:
+    """A ceiling scope of its own for the body, beside the open command's (R-2813).
+
+    For a step a command plans after its own work, the account mirror a sync
+    pass plans last: a command the body dispatches spends this scope, counted
+    from the call it opens on, never what the outer command left. Its ceiling
+    is the outer's, raised or configured, so no number is widened past what one
+    command may make; the hour's budget, its class and the night's line are the
+    outer's, so each still bounds the body. The outer is put back after, its
+    count still holding every call the body made, and a stop the body met is
+    kept on this scope alone. Outside a command it is a command's own scope.
+    """
+    global _COMMAND
+    outer = _COMMAND
+    if outer is None:
+        with command() as scope:
+            yield scope
+        return
+    scope = Command(
+        started=_PROCESS_CALLS, raised=outer.raised, reserve=outer.reserve,
+        hourly=outer.hourly, declared=outer.declared, night=outer.night,
+    )
+    _COMMAND = scope
+    try:
+        yield scope
+    finally:
+        _COMMAND = outer
 
 
 @contextmanager
@@ -1180,6 +1211,6 @@ __all__ = [
     "Night", "RATE_LIMIT_STATUS", "STATE_KEY", "TRIP_AFTER", "Command", "Gate",
     "GateSettings", "Spend", "Standing", "WINDOW_S", "ceiling", "command", "command_spent",
     "header_value", "hour_args", "hour_to_name", "hourly", "iso", "line_for", "night",
-    "over_the_line", "process_spend", "read_spend", "read_standing",
+    "over_the_line", "own_scope", "process_spend", "read_spend", "read_standing",
     "reading", "spending", "reserve_of", "retry_after_seconds", "spend",
 ]
