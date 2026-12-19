@@ -18,7 +18,8 @@ import pytest
 from cratekit.core import config, rb_writer, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.deletion import stores
+from cratekit.deletion import run as deletion_run
+from cratekit.deletion import stores, trash
 from cratekit.intake import native, rehearsal, unland, unland_cli
 from tests.cli_drive import drive
 from tests.test_delete_landed_removed import _deletion_on, _land, _row
@@ -138,7 +139,7 @@ def test_a_landed_row_leaves_the_collection_its_file_trashed_and_tombstoned(land
     (stone,) = stores.list_tombstones(cfg)
     assert stone.payload["title"].endswith(" - One"), stone.payload
     # The removal's session record names the row under this verb's workflow, for a restore.
-    (record,) = [one_ for one_ in session.records(cfg) if one_.workflow == unland.WORKFLOW]
+    (record,) = [one_ for one_ in session.records(cfg) if one_.workflow == "intake-unland"]
     assert record.detail["collection_removed"]["rows"], record.detail
 
 
@@ -315,3 +316,99 @@ def test_a_rows_file_reads_each_id_once_in_its_order():
         path = Path(folder) / "rows.txt"
         path.write_text("7\n\n  3  # a note\n7\n", encoding="utf-8")
         assert unland.read_rows(path) == ("7", "3")
+
+
+def test_a_row_marked_removed_has_no_effect_and_plans_nothing(landed, tmp_path):
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    _sql(cfg, "UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = ?", one)
+    before = _database(cfg)
+    code, out = drive(_verb(_rows_file(tmp_path, one)))
+    assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (unland.NO_EFFECT, unland.ALREADY_REMOVED)
+    assert _database(cfg) == before and music.exists()
+
+
+def test_a_row_a_table_the_removal_never_measured_names_refuses(landed, tmp_path):
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    _sql(cfg, 'INSERT INTO "djmdSongSampler" (ID, ContentID) VALUES (?, ?)', "ss-1", one)
+    before = _database(cfg)
+    code, refused = drive(_verb(_rows_file(tmp_path, one)))
+    assert code == int(ExitCode.PRECONDITION), refused
+    (kept,) = refused["cause"]["detail"]["refused"]
+    assert (kept["why"], kept["kept_by"]) == (unland.UNMEASURED, ["djmdSongSampler"])
+    assert _database(cfg) == before and music.exists()
+
+
+def test_a_missing_acknowledgment_refuses_before_the_gate_and_writes_nothing(landed, tmp_path):
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    before = _database(cfg)
+    session.ack_path(cfg).unlink()
+    code, out = drive(_verb(_rows_file(tmp_path, one)))
+    assert code == int(ExitCode.ACK_REQUIRED), out
+    assert _database(cfg) == before and music.exists()
+
+
+def test_a_rehearsal_copy_failing_its_integrity_check_refuses(landed, tmp_path, monkeypatch):
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    checked = rb_writer.integrity_ok
+    live = Path(cfg.library.db_path)
+    monkeypatch.setattr(
+        rb_writer, "integrity_ok",
+        lambda target, **kwargs: Path(target) == live and checked(target, **kwargs),
+    )
+    before = _database(cfg)
+    code, refused = drive(_verb(_rows_file(tmp_path, one)))
+    assert code != int(ExitCode.OK), refused
+    assert refused["cause"]["reason"] == "snapshot-integrity-failed", refused["cause"]
+    assert "rehearsal_area" in refused["cause"]["detail"]
+    assert _database(cfg) == before and music.exists()
+
+
+def _seal_trash(music: Path) -> Path:
+    """The Trash the landed file would move into, made and left unwritable."""
+    files = trash.layout_for(music).files
+    files.mkdir(parents=True, exist_ok=True)
+    files.chmod(0o500)
+    return files
+
+
+def test_an_unwritable_trash_refuses_before_the_gate_with_nothing_removed(landed, tmp_path):
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    _seal_trash(music)
+    before = _database(cfg)
+    code, out = drive(_verb(_rows_file(tmp_path, one)))
+    assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), out
+    assert out["cause"]["reason"] == "trash-unavailable", out
+    assert _database(cfg) == before and music.exists()
+
+
+def test_the_write_handle_asks_the_trash_again_when_the_copy_said_yes(landed, tmp_path, monkeypatch):
+    """The check on the write handle alone: the copy's check is let through, as a Trash
+    sealed in the seconds between the two would be."""
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    rows = _rows_file(tmp_path, one)
+    refused = _gated(rows)
+    real = deletion_run.assert_files_answerable
+    calls = []
+
+    def checked(config, handle, **kwargs):
+        calls.append(kwargs.get("content_ids"))
+        if len(calls) == 1:
+            return real(config, handle)  # the copy's check, without the Trash
+        return real(config, handle, **kwargs)
+
+    monkeypatch.setattr(deletion_run, "assert_files_answerable", checked)
+    _seal_trash(music)
+    before = _database(cfg)
+    code, out = _apply(rows, refused)
+    assert len(calls) == 2, calls
+    assert code != int(ExitCode.OK), out
+    assert out["cause"]["reason"] == "trash-unavailable", out
+    assert _database(cfg) == before and music.exists()
