@@ -7,15 +7,19 @@ explicit gate ``playlist.add.approve`` over the digested plan, then the write
 on a handle opened to write, which takes the plan again and refuses a digest
 that moved, and the read back of the exact order.
 
+``--order FILE`` (U1152) places the rows in a playing order file's order
+instead of appending, moving the tracks already there where the file says.
+
 ON THE REHEARSAL RULE (U1092), WITH ITS ONE EXEMPTION (U1142). Every track
-and the new playlist are adds; each held membership the commit's closing up
-of a gap would move is a change. A SMALL ADD IS NEVER REHEARSED, decided by
+and the new playlist are adds; each held membership the order file moves, and
+each the commit's closing up of a gap would move, is a change. A SMALL ADD IS NEVER REHEARSED, decided by
 Phillip on 2026-12-17: an adds only plan at or under
 ``gates.rehearsal_threshold`` goes straight to its gate, read ``skipped``,
 also when this verb has no recorded live apply and when its write code
 changed since, by :attr:`rehearsal_verbs.Verb.small_adds_unrehearsed`, which
 this verb alone sets. A plan over the threshold, or one that closes a gap,
-still requires a rehearsal, and ``--rehearse`` and ``--if-required`` work as
+still requires a rehearsal, as does one whose order file moves a track
+already there, and ``--rehearse`` and ``--if-required`` work as
 on ``favorites add``. The write handle is marked adds only whenever the plan
 is, so a commit that would change what was there is refused and rolled back.
 
@@ -39,13 +43,14 @@ APPROVE_GATE = "playlist.add.approve"
 NOTHING = "playlist-add-nothing"
 ADDED = "playlist-added"
 ALREADY = "playlist-add-already"
+IGNORED = "playlist-add-order-ignored"
 PAIRED = "playlist-add-paired"
 REHEARSED = "playlist-add-rehearsed"
 
 #: The verb on the rehearsal rule, the one verb whose small add is never rehearsed (U1142).
 VERB = rehearsal_verbs.Verb(
     name="playlist add",
-    rehearse="crate playlist add, the same playlist and rows, with --rehearse",
+    rehearse="crate playlist add, the same playlist, rows and order file, with --rehearse",
     small_adds_unrehearsed=True,
 )
 
@@ -76,6 +81,16 @@ def build(parser, entry) -> None:
         help="a file of content row ids, one per line, in playing order",
     )
     parser.add_argument(
+        "--order", default=None, metavar="FILE",
+        help=(
+            "a playing order file, content row ids one per line: every track it names "
+            "takes, in its order, the places those tracks hold, so a row added goes in "
+            "where the set plays it and a track already there may move; every track it "
+            "does not name keeps its place, and a row it names on neither the playlist "
+            "nor the rows is ignored and named. Without it the rows go after the last track"
+        ),
+    )
+    parser.add_argument(
         "--new", default=None, metavar="NAME",
         help=(
             "make a new playlist of this name holding exactly the rows given, in their "
@@ -97,13 +112,26 @@ def build(parser, entry) -> None:
     parser.add_argument(
         "--if-required", action="store_true",
         help=(
-            "rehearse only when the rehearsal rule requires it: the plan closes a gap and "
-            "so moves a track already there, or holds more items than "
+            "rehearse only when the rehearsal rule requires it: the plan closes a gap, or "
+            "its order file moves a track already there, or it holds more items than "
             "gates.rehearsal_threshold; otherwise nothing is copied and the answer says "
             "skipped, adds only, and why; implies --rehearse"
         ),
     )
     parser.set_defaults(_handler=playlist_add_verb)
+
+
+def _order(args) -> tuple[str, ...] | None:
+    """The playing order file's rows, or None when none was given (U1152)."""
+    given = getattr(args, "order", None)
+    if given is None:
+        return None
+    if getattr(args, "new", None) is not None:
+        raise playlist_add.invalid(
+            "--order is said only when adding to a playlist; a new playlist takes the rows "
+            "in the order the rows give"
+        )
+    return playlist_add.order_ids(given)
 
 
 def _asked(args) -> tuple[str, tuple[str, ...], str | None]:
@@ -131,9 +159,19 @@ def classify(planned: playlist_add.AddPlan) -> rehearsal_rule.Classified:
 
     Adds: each track put on the playlist and the new playlist made in its
     folder, renumbering no sibling. Changes: each membership already held that
-    the commit's closing up of the playlist's gaps would move.
+    the order file moves to another place (U1152), and each the commit's
+    closing up of the playlist's gaps would move, a membership counted once.
     """
-    changed = tuple(land_native.gap_changes(planned.gaps))
+    moving = {one.membership_id for one in planned.moves}
+    changed = tuple(
+        [
+            f"the membership {one.membership_id} already held in the playlist "
+            f"{planned.playlist_id} moves from place {one.before} to {one.after}, as the "
+            f"order file places it"
+            for one in planned.moves
+        ]
+        + land_native.gap_changes(one for one in planned.gaps if one[1] not in moving)
+    )
     adds = len(planned.adds) + (1 if planned.new else 0)
     return rehearsal_rule.Classified(adds=adds, changes=len(changed), changed=changed)
 
@@ -196,7 +234,7 @@ def _rehearsed_write(planned: playlist_add.AddPlan, playlist: str, kept: playlis
             playlist=playlist, elsewhere=kept,
         )
         playlist_add.assert_read_back(done)
-        return {"added": len(done.added), "made": planned.new}
+        return {"added": len(done.added), "made": planned.new, "moved": len(planned.moves)}
 
     return write
 
@@ -224,7 +262,8 @@ def _rehearse(
             _spine().note(
                 REHEARSED,
                 f"the plan was rehearsed on a copy: {facts['added']} track(s) put on "
-                f"{planned.written_path!r}, read back in order and checked; nothing in the "
+                f"{planned.written_path!r} and {facts.get('moved', 0)} moved, read back in "
+                f"order and checked; nothing in the "
                 f"library was written, so run crate playlist add again, without --rehearse",
             )
         ],
@@ -232,10 +271,11 @@ def _rehearse(
 
 
 def _idle(planned: playlist_add.AddPlan) -> dict[str, str]:
+    placed = "" if planned.order is None else ", each at the place the order file gives"
     return _spine().note(
         NOTHING,
         f"each of the {len(planned.asked)} row(s) asked for is on {planned.path!r} "
-        f"already, so nothing was written",
+        f"already{placed}, so nothing was written",
     )
 
 
@@ -246,7 +286,16 @@ def _told(cfg: config.Config, planned: playlist_add.AddPlan) -> list[dict[str, s
             planned.already,
             ALREADY,
             f"{len(planned.already)} row(s) are on {planned.path!r} already and are "
-            f"skipped, neither moved nor doubled: {', '.join(planned.already)}",
+            f"skipped, "
+            + ("neither moved nor doubled" if planned.order is None
+               else "not doubled, and placed where the order file gives")
+            + f": {', '.join(planned.already)}",
+        ),
+        (
+            planned.ignored,
+            IGNORED,
+            f"{len(planned.ignored)} row(s) the order file names are on neither "
+            f"{planned.path!r} nor the rows, and are ignored: {', '.join(planned.ignored)}",
         ),
         (
             paired,
@@ -261,11 +310,14 @@ def playlist_add_verb(ctx) -> Envelope:
     """Plan the named rows on the playlist, ask, then write them and read the order back."""
     cfg = load_config(_ORIGIN)
     named, ids, new = _asked(ctx.args)
+    order = _order(ctx.args)
     kept = elsewhere(cfg)
 
     def planned_by() -> playlist_add.AddPlan:
         with _spine().handle(cfg) as db:
-            return playlist_add.plan(cfg, db, playlist=named, ids=ids, new=new, elsewhere=kept)
+            return playlist_add.plan(
+                cfg, db, playlist=named, ids=ids, new=new, elsewhere=kept, order=order
+            )
 
     if getattr(ctx.args, "rehearse", False) or getattr(ctx.args, "if_required", False):
         # BEFORE THE PLAN IS BUILT (R-733), as the apply asks it.
@@ -301,10 +353,13 @@ def playlist_add_verb(ctx) -> Envelope:
             if paired else ""
         )
         made = f"made {planned.written_path!r} and put" if planned.new else "put"
+        moved = (
+            f" and moved {len(planned.moves)} track(s) already there" if planned.moves else ""
+        )
         return {"added": len(result.added), "playlist": result.playlist_id}, _spine().note(
             ADDED,
-            f"{made} {len(result.added)} track(s) on it in the order shown, read back from "
-            f"the database: {planned.before} track(s) before, {planned.after} after"
+            f"{made} {len(result.added)} track(s) on it{moved} in the order shown, read back "
+            f"from the database: {planned.before} track(s) before, {planned.after} after"
             f"{carried}; undo with a restore of session {result.session_id}",
         )
 
@@ -324,6 +379,6 @@ def playlist_add_verb(ctx) -> Envelope:
 
 
 __all__ = [
-    "ADDED", "ALREADY", "APPROVE_GATE", "NOTHING", "PAIRED", "REHEARSED", "VERB", "build",
+    "ADDED", "ALREADY", "APPROVE_GATE", "IGNORED", "NOTHING", "PAIRED", "REHEARSED", "VERB", "build",
     "classify", "elsewhere", "playlist_add_verb",
 ]

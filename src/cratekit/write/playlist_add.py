@@ -12,6 +12,11 @@ made in the folder of the playlist it sits beside, which is never
 changed. The digest covers the playlist's held memberships, so a playlist
 changed between the gate and the write refuses as stale.
 
+A playing order file (U1152) places every track instead of appending, by
+:func:`placement`: each track it names takes, in its order, the places the
+named tracks hold, and every other keeps its place. Each held track it moves
+is a :class:`Move`, shown on the gate and digested with its places.
+
 The write is one guarded commit inside a gated session with its capture, the
 plan taken again on the write handle first, what the commit reaches confined
 to the plan before it, and the exact order read back after it.
@@ -25,6 +30,7 @@ Layer: write.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -87,29 +93,53 @@ def row_ids(row: str | None, rows_file: str | None) -> tuple[str, ...]:
             INVALID, "name one row id, or a file of row ids, and not both",
             {"row": row or "", "rows": rows_file or ""}, remedy=Remedy.FIX_COMMAND_LINE,
         )
-    if row:
-        said = [row]
-    else:
-        try:
-            said = Path(str(rows_file)).read_text(encoding="utf-8-sig").splitlines()
-        except (OSError, UnicodeDecodeError) as exc:
-            raise _refused(
-                INVALID, f"the file of row ids {rows_file!r} could not be read: {exc}",
-                {"rows": str(rows_file)}, remedy=Remedy.FIX_COMMAND_LINE,
-            ) from None
-    ids = [one.strip() for one in said if one.strip() and not one.strip().startswith("#")]
+    ids = [row] if row else _file_ids(str(rows_file), "rows")
     if not ids:
         raise _refused(
             INVALID, f"{rows_file or row!r} names no row, so there is nothing to put on a playlist",
             {"row": row or "", "rows": rows_file or ""}, remedy=Remedy.FIX_COMMAND_LINE,
         )
+    return _named_once(ids, "rows")
+
+
+def order_ids(order_file: str) -> tuple[str, ...]:
+    """The content row ids of a playing order file, one per line, as :func:`row_ids` reads a file (U1152).
+
+    A ROW NAMED TWICE REFUSES, since which of its places is meant is not known,
+    and a file that names no row refuses, since an order of nothing places nothing.
+    """
+    ids = _file_ids(order_file, "order")
+    if not ids:
+        raise _refused(
+            INVALID,
+            f"the order file {order_file!r} names no row, so it gives no order to place the "
+            f"rows in; name the set's rows in playing order, one per line",
+            {"order": order_file}, remedy=Remedy.FIX_COMMAND_LINE,
+        )
+    return _named_once(ids, "order")
+
+
+def _file_ids(path: str, flag: str) -> list[str]:
+    """Each row id a file names, one per line, a blank line and a line opening ``#`` skipped."""
+    try:
+        said = Path(path).read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise _refused(
+            INVALID, f"the file of row ids {path!r} could not be read: {exc}",
+            {flag: path}, remedy=Remedy.FIX_COMMAND_LINE,
+        ) from None
+    return [one.strip() for one in said if one.strip() and not one.strip().startswith("#")]
+
+
+def _named_once(ids: Sequence[str], flag: str) -> tuple[str, ...]:
+    """``ids`` as given, or the refusal naming each row named more than once."""
     twice = sorted({one for one in ids if ids.count(one) > 1})
     if twice:
         raise _refused(
             INVALID,
-            f"the row(s) {', '.join(twice)} are named more than once, so which place each "
-            f"takes is not known; name each row once, in playing order",
-            {"rows": twice}, remedy=Remedy.FIX_COMMAND_LINE,
+            f"the row(s) {', '.join(twice)} are named more than once in the {flag} given, so "
+            f"which place each takes is not known; name each row once, in playing order",
+            {flag: twice}, remedy=Remedy.FIX_COMMAND_LINE,
         )
     return tuple(ids)
 
@@ -462,6 +492,12 @@ class AddPlan:
     #: Each held membership the commit's closing up moves, as ``numbers.held_moves`` reads it.
     gaps: tuple[tuple[str, str, int, int], ...] = ()
     digest: str = ""
+    #: The playing order file's rows, or None when no order file was given (U1152).
+    order: tuple[str, ...] | None = None
+    #: Each held track the order file moves to another place, in its new order.
+    moves: tuple[Move, ...] = ()
+    #: Rows the order file names that are on neither the playlist nor the rows, ignored.
+    ignored: tuple[str, ...] = ()
 
     @property
     def new(self) -> bool:
@@ -469,7 +505,21 @@ class AddPlan:
 
     @property
     def writes(self) -> bool:
-        return self.new or bool(self.adds)
+        return self.new or bool(self.adds) or bool(self.moves)
+
+    def places(self) -> dict[str, int]:
+        """Each held membership's place after the write, 1 the first, by membership id."""
+        moved = {one.membership_id: one.after for one in self.moves}
+        return {key: moved.get(key, at) for at, (key, _content, _number) in enumerate(self.held, 1)}
+
+    def final(self) -> list[str]:
+        """The written playlist's tracks after the write, in order, by content row id."""
+        if self.new:
+            return [one.content_id for one in self.adds]
+        placed = self.places()
+        rows = [(placed[key], content) for key, content, _number in self.held]
+        rows += [(one.position, one.content_id) for one in self.adds]
+        return [content for _place, content in sorted(rows)]
 
     @property
     def written_path(self) -> str:
@@ -499,14 +549,110 @@ class AddPlan:
             "already": list(self.already),
             "held": [list(one) for one in self.held],
             "gaps": [list(one) for one in self.gaps],
+            # ONLY WITH AN ORDER FILE, so a plan without one digests as it did (U1152).
+            **(
+                {}
+                if self.order is None
+                else {
+                    "order": list(self.order),
+                    "moves": [list(one.identity()) for one in self.moves],
+                    "ignored": list(self.ignored),
+                }
+            ),
         }
 
 
+@dataclass(frozen=True, slots=True)
+class Move:
+    """One held track the order file moves (U1152): a change to what the playlist holds."""
+
+    membership_id: str
+    content_id: str
+    title: str
+    #: Its shown place before the write and after it, 1 the first.
+    before: int
+    after: int
+
+    def identity(self) -> tuple[str, str, int, int]:
+        return (self.membership_id, self.content_id, self.before, self.after)
+
+    def shown(self) -> dict[str, Any]:
+        return {
+            "action": "move", "position": self.after, "from": self.before,
+            "row": self.content_id, "title": self.title,
+        }
+
+
+def placement(
+    held: Sequence[str], fresh: Sequence[str], order: Sequence[str]
+) -> tuple[list[str], tuple[str, ...]]:
+    """The playlist's order after the run, and the order file's rows it ignores (U1152).
+
+    THE ONE RULE: the held tracks in their order, then the new rows in their
+    file's order; each track the order file names takes, in the order file's
+    order, the places the named tracks hold there; every track it does not name
+    keeps its place. A row the order file names that is in neither is ignored.
+    The caller refuses a named track held twice, so each named track is one place.
+    """
+    combined = [*held, *fresh]
+    on = set(combined)
+    ignored = tuple(one for one in order if one not in on)
+    ranked = [one for one in order if one in on]
+    named = set(ranked)
+    taking = iter(ranked)
+    return [next(taking) if one in named else one for one in combined], ignored
+
+
+def _placed(
+    db: Any, held: Sequence[Held], tracked: Sequence[Track], order: Sequence[str]
+) -> tuple[tuple[Track, ...], tuple[Move, ...], tuple[str, ...]]:
+    """The adds at the order file's places, the held tracks it moves, and the rows it ignores."""
+    contents = [one[1] for one in held]
+    named = set(order)
+    twice = sorted({one for one in contents if contents.count(one) > 1 and one in named})
+    if twice:
+        raise _refused(
+            INVALID,
+            f"the playlist holds the track(s) {', '.join(twice)} more than once, so which of "
+            f"its places the order file gives each is not known; leave them out of the order "
+            f"file, or take the second off by hand, and nothing was written",
+            {"order": twice}, remedy=Remedy.FIX_COMMAND_LINE,
+        )
+    placed, ignored = placement(contents, [one.content_id for one in tracked], order)
+    at = {content: index for index, content in enumerate(placed, 1)}
+    adds = tuple(sorted((replace(one, position=at[one.content_id]) for one in tracked),
+                        key=lambda one: one.position))
+    moves: list[Move] = []
+    for index, (key, content, _number) in enumerate(held, 1):
+        # A track the order file does not name keeps its place, held twice or not.
+        after = at[content] if content in named else index
+        if after != index:
+            moves.append(Move(key, content, _title(db, content), index, after))
+    return adds, tuple(sorted(moves, key=lambda one: one.after)), ignored
+
+
+def _title(db: Any, content_id: str) -> str:
+    row = db.get_content(ID=str(content_id))
+    return "" if row is None else str(getattr(row, "Title", "") or "")
+
+
 def plan(cfg: config.Config, db: Any, *, playlist: str, ids: Sequence[str],
-         new: str | None = None, elsewhere: Elsewhere = Elsewhere()) -> AddPlan:
-    """The plan over the library as it stands on ``db``: refused, or digested for its gate."""
+         new: str | None = None, elsewhere: Elsewhere = Elsewhere(),
+         order: Sequence[str] | None = None) -> AddPlan:
+    """The plan over the library as it stands on ``db``: refused, or digested for its gate.
+
+    ``order``, a playing order file's rows (U1152), places every track by
+    :func:`placement`; None appends, as before it.
+    """
+    if order is not None and new is not None:
+        raise invalid(
+            "--order is said only when adding to a playlist; a new playlist takes the rows in "
+            "the order the rows give"
+        )
     nodes = read_nodes(db)
     node = find(nodes, playlist)
+    moves: tuple[Move, ...] = ()
+    ignored: tuple[str, ...] = ()
     if new is None:
         assert_writable(
             cfg, nodes, node, doing="tracks are put only on a playlist a person made",
@@ -517,7 +663,9 @@ def plan(cfg: config.Config, db: Any, *, playlist: str, ids: Sequence[str],
         already = tuple(one for one in ids if one in present)
         fresh = [one for one in ids if one not in present]
         tracked = tracks(db, fresh, len(held) + 1)
-        gaps = numbers.held_moves(db, [node.playlist_id]) if tracked else ()
+        if order is not None:
+            tracked, moves, ignored = _placed(db, held, tracked, order)
+        gaps = numbers.held_moves(db, [node.playlist_id]) if tracked or moves else ()
     else:
         name = new.strip()
         assert_writable(
@@ -539,6 +687,9 @@ def plan(cfg: config.Config, db: Any, *, playlist: str, ids: Sequence[str],
         already=already,
         held=held,
         gaps=tuple(gaps),
+        order=None if order is None else tuple(order),
+        moves=moves,
+        ignored=ignored,
     )
     return replace(planned, digest=digest_of(planned.identity()))
 
@@ -565,18 +716,20 @@ def _assert_name_free(nodes: Nodes, beside: Node, name: str) -> None:
 
 
 def payload(planned: AddPlan) -> dict[str, Any]:
-    """The plan as the gate shows it: one item per track, in playing order."""
-    return {
-        "digest": planned.digest,
-        "items": [one.shown() for one in planned.adds],
-        "totals": {
-            "added": len(planned.adds),
-            "already there": len(planned.already),
-            "before": planned.before,
-            "after": planned.after,
-        },
-        "chunk": None,
+    """The plan as the gate shows it: one item per track added or moved, in playing order."""
+    items = sorted(
+        [one.shown() for one in (*planned.adds, *planned.moves)],
+        key=lambda one: one["position"],
+    )
+    totals: dict[str, Any] = {
+        "added": len(planned.adds),
+        "already there": len(planned.already),
+        "before": planned.before,
+        "after": planned.after,
     }
+    if planned.order is not None:
+        totals["moved"] = len(planned.moves)
+    return {"digest": planned.digest, "items": items, "totals": totals, "chunk": None}
 
 
 def facts(planned: AddPlan) -> dict[str, Any]:
@@ -585,7 +738,11 @@ def facts(planned: AddPlan) -> dict[str, Any]:
         "playlist": planned.written_path,
         "made": (
             f"new, in the folder of {planned.path!r}, which is left as it is"
-            if planned.new else "no, the tracks go after its last track"
+            if planned.new
+            else "no, the tracks go after its last track"
+            if planned.order is None
+            else "no, each track goes at the place the order file gives, and every track "
+            "it does not name keeps its place"
         ),
         "length": f"{planned.before} track(s) before, {planned.after} after",
         "tracks in order": [
@@ -596,8 +753,16 @@ def facts(planned: AddPlan) -> dict[str, Any]:
             for one in planned.adds
         ],
     }
+    if planned.moves:
+        shown["moved"] = [
+            f"{one.after}. {one.title or one.content_id} (row {one.content_id}), "
+            f"from place {one.before}"
+            for one in planned.moves
+        ]
     if planned.already:
         shown["already there, skipped"] = list(planned.already)
+    if planned.ignored:
+        shown["order file rows ignored"] = list(planned.ignored)
     return shown
 
 
@@ -636,7 +801,8 @@ def apply(
             "name the roots this write could touch"
         )
     again = plan(
-        cfg, db, playlist=playlist, ids=approved.asked, new=approved.new_name, elsewhere=elsewhere
+        cfg, db, playlist=playlist, ids=approved.asked, new=approved.new_name, elsewhere=elsewhere,
+        order=approved.order,
     )
     if again.digest != approved.digest:
         raise _refused(
@@ -661,15 +827,17 @@ def apply(
             inserted.extend(
                 rb_writer.add_memberships(db, target, [one.content_id for one in again.adds])
             )
+            if again.order is not None:
+                _place(db, again, target)
             _confined(db, before, again, target, inserted, made)
             rb_writer.commit_guarded(db)
         except BaseException:
             trees.rollback_quietly(db)
             # An exception is not proof nothing landed; the witness is.
             if witness.landed:
-                _record_commit(record, cfg, len(inserted) + len(made))
+                _record_commit(record, cfg, len(inserted) + len(made), len(again.moves))
             raise
-        _record_commit(record, cfg, len(inserted) + len(made))
+        _record_commit(record, cfg, len(inserted) + len(made), len(again.moves))
         convergence.record_fingerprint(cfg, db)
         written = str(target.ID)
     return Added(
@@ -680,11 +848,41 @@ def apply(
     )
 
 
-def _record_commit(record: session.SessionRecord, cfg: config.Config, created: int) -> None:
-    """Record the commit on the session, so a restore lists what it would take back."""
-    if created:
-        change = session.ChangeSummary((session.TreeChange(tree=WORKFLOW, created=created),))
+def _record_commit(
+    record: session.SessionRecord, cfg: config.Config, created: int, moved: int = 0
+) -> None:
+    """Record the commit on the session, so a restore lists what it would take back.
+
+    ``moved``, the held tracks the order file moved (U1152), counts as updated.
+    """
+    if created or moved:
+        change = session.ChangeSummary(
+            (session.TreeChange(tree=WORKFLOW, created=created, updated=moved),)
+        )
         session.record_commit(record, WORKFLOW, change, cfg)
+
+
+def _place(db: Any, planned: AddPlan, target: Any) -> None:
+    """Number every live membership of the playlist at its planned place, 1 to N (U1152).
+
+    Through the binding, so the whitelist judges each ``TrackNo`` as it judges
+    ``sync pair``'s renumbering, and only a membership whose number changes is
+    touched. The playlist is recorded touched, so the commit's closing up parks
+    a removed row at 0 (U958). A membership the plan does not place is left as
+    it is, for :func:`_confined` to refuse. DOES NOT COMMIT.
+    """
+    db.session.flush()
+    held = planned.places()
+    added = {one.content_id: one.position for one in planned.adds}
+    now = datetime.now()
+    for song in db.get_playlist_songs(PlaylistID=str(target.ID)):
+        if rb_writer.membership_removed(song):
+            continue
+        place = held.get(str(song.ID), added.get(str(song.ContentID)))
+        if place is not None and int(song.TrackNo or 0) != place:
+            song.TrackNo = place
+            song.updated_at = now
+    rb_writer.record_touched(db, target.ID)
 
 
 def _target(db: Any, planned: AddPlan, made: list[str]) -> Any:
@@ -707,8 +905,10 @@ def _confined(
 
     No track row changes; no playlist row disappears or changes, bar the
     bookkeeping of the one written; the only playlist row added is the one
-    made; no membership that existed changes; and the memberships added are
-    the plan's tracks, in the playlist written, and nothing else.
+    made; no membership that existed changes, bar, with an order file, a held
+    membership's number set to the place the plan gives it (U1152); and the
+    memberships added are the plan's tracks, in the playlist written, at their
+    planned places with an order file, and nothing else.
     """
     db.session.flush()
     after = rb_writer.node_tables(db)
@@ -732,11 +932,26 @@ def _confined(
             wrong.append(f"the {rb_writer.PLAYLIST_TABLE} row {key!r} changed {sorted(moved)}")
     for key in sorted(set(before.memberships) - set(after.memberships)):
         wrong.append(f"the {rb_writer.MEMBERSHIP_TABLE} row {key!r} disappeared")
-    for key in sorted(set(before.memberships) & set(after.memberships)):
-        if before.memberships[key] != after.memberships[key]:
-            wrong.append(f"the {rb_writer.MEMBERSHIP_TABLE} row {key!r}, held before, changed")
     columns = after.membership_columns
     at_playlist, at_content = columns.index("PlaylistID"), columns.index("ContentID")
+    at_number = columns.index(_NUMBER)
+    # WITH AN ORDER FILE (U1152) a held membership of the playlist written may
+    # change its number, to its planned place, and its bookkeeping, and nothing else.
+    placed = planned.places() if planned.order is not None else {}
+    for key in sorted(set(before.memberships) & set(after.memberships)):
+        old, new = before.memberships[key], after.memberships[key]
+        if old == new:
+            continue
+        moved = {name for name, was, now in zip(columns, old, new) if was != now}
+        if key in placed and moved - _BOOKKEEPING <= {_NUMBER}:
+            if int(new[at_number] or 0) == placed[key]:
+                continue
+            wrong.append(
+                f"the {rb_writer.MEMBERSHIP_TABLE} row {key!r}, held before, is numbered "
+                f"{new[at_number]}, not the place {placed[key]} the plan gives it"
+            )
+            continue
+        wrong.append(f"the {rb_writer.MEMBERSHIP_TABLE} row {key!r}, held before, changed")
     added = [after.memberships[key] for key in sorted(set(after.memberships) - set(before.memberships))]
     reached = sorted((str(row[at_playlist]), str(row[at_content])) for row in added)
     expected = sorted((target_id, str(one)) for one in inserted)
@@ -745,6 +960,15 @@ def _confined(
             f"the memberships added {reached} are not the plan's tracks in the playlist "
             f"{target_id!r}"
         )
+    if planned.order is not None:
+        position = {one.content_id: one.position for one in planned.adds}
+        for row in added:
+            wanted = position.get(str(row[at_content]))
+            if wanted is not None and int(row[at_number] or 0) != wanted:
+                wrong.append(
+                    f"the {rb_writer.MEMBERSHIP_TABLE} row added for {row[at_content]!r} is "
+                    f"numbered {row[at_number]}, not the place {wanted} the plan gives it"
+                )
     if wrong:
         db.rollback()
         raise _refused(
@@ -758,12 +982,14 @@ def _confined(
 #: What a playlist row written may change beside its tracks: the binding's bookkeeping.
 _BOOKKEEPING = frozenset({"updated_at", "usn", "rb_local_usn"})
 
+#: The membership column a track's place on its playlist is held in, as the binding names it.
+_NUMBER = "TrackNo"
+
 
 def read_back(db: Any, planned: AddPlan, written: str) -> tuple[str, ...]:
     """Each way the playlist, read from the database, is not the plan's exact order."""
     live = [one[1] for one in held_rows(db, written)]
-    wanted = [one[1] for one in planned.held] if not planned.new else []
-    wanted += [one.content_id for one in planned.adds]
+    wanted = planned.final()
     problems: list[str] = []
     if live != wanted:
         problems.append(
@@ -791,7 +1017,7 @@ def assert_read_back(done: Added) -> None:
 
 __all__ = [
     "AMBIGUOUS", "INVALID", "PATH_SEPARATOR", "REFUSED", "ROW_UNKNOWN", "UNKNOWN", "WORKFLOW",
-    "AddPlan", "Added", "Elsewhere", "Node", "Nodes", "Track", "apply", "assert_read_back",
-    "assert_writable", "facts", "find", "held_rows", "payload", "plan", "read_back",
-    "read_nodes", "row_ids", "tracks",
+    "AddPlan", "Added", "Elsewhere", "Move", "Node", "Nodes", "Track", "apply",
+    "assert_read_back", "assert_writable", "facts", "find", "held_rows", "order_ids", "payload",
+    "placement", "plan", "read_back", "read_nodes", "row_ids", "tracks",
 ]
