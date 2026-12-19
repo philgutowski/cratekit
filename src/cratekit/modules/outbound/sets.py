@@ -12,10 +12,18 @@ THE SET'S FOLDER IS ``Downloaded Sets <year>`` (U142), never the plain
 ``<year>`` folder a marked custom playlist is filed in; each is recorded under
 its own name, so neither step reuses the other's folder.
 
-ADD ONLY, BECAUSE THE PROTOCOL IS, but for one retitle that follows the library
-(U140): a set whose INSPIRATION playlist a person renamed has its account
-playlist, ledger key and frozen job name renamed to match, so a backfill makes
-no twin.
+ADD ONLY BY DEFAULT, but for one retitle that follows the library (U140): a set
+whose INSPIRATION playlist a person renamed has its account playlist, ledger key
+and frozen job name renamed to match, so a backfill makes no twin. ASKED FOR,
+A RERUN ON A CORRECTED LIST TAKES OFF WHAT IT ADDED AND THE LIST NO LONGER
+NAMES (U1151): ``take_off`` plans, through :mod:`.prune`'s step and apply, every
+track the ledger records this set added that no matched row names, and leaves
+and says every other track on the playlist (one a person put there, one held
+twice, one an unmatched row may still name). A TRACK ALREADY OFF THE PLAYLIST
+IS NEVER FORGOTTEN: it reads as a person's removal, and a row this run left
+unmatched may still name it, so it stays recorded and is not put back. It
+refuses a name the ledger records no set under before any row is matched
+(:func:`prunable`).
 
 THE PLAN READS AND WRITES NOTHING, so a second run onto the same set plans
 nothing. THE ARCHIVE MOVES FIRST AND THEN READS THE TITLE in the folder, since
@@ -27,13 +35,14 @@ Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+import re
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
-from cratekit.modules.outbound import ledger
+from cratekit.modules.outbound import ledger, prune
 from cratekit.modules.outbound.service import RemoteAccount
 from cratekit.sync.playlists import is_swept_name, taken_ids
 
@@ -49,6 +58,14 @@ FOLDER_PREFIX = "Downloaded Sets "
 
 #: How many tracks one add carries, so each chunk is recorded as it lands.
 CHUNK = 100
+
+#: Why a prune leaves a track on the set's playlist (U1151), one sentence each.
+HAND_ADDED = "export set never added it, so it is never taken off"
+RESEMBLES = "a line of the list that matched nothing this run may still name it"
+NONE_MATCHED = (
+    "no line of the list matched a track this run, so which tracks it no longer "
+    "names cannot be told, and nothing is taken off"
+)
 
 #: What the archive does once the playlist is in the folder: hold it as taken.
 MARK = "mark"
@@ -100,26 +117,58 @@ class SetPlan:
     on_playlist: frozenset[str] = frozenset()
     #: Matched tracks recorded as written and no longer on the playlist.
     taken_off: frozenset[str] = frozenset()
+    #: U1151. Asked for with ``take_off`` on a recorded set: what leaves, as
+    #: :mod:`.prune` plans it, else None.
+    pruning: prune.Plan | None = None
+    #: On the playlist and left by the prune, each with why it stays.
+    left: tuple[tuple[prune.Taken, str], ...] = ()
+    #: On the playlist, recorded as added, and no matched row names it: what a
+    #: prune would weigh. Said on a rerun without one, never acted on.
+    extra: int = 0
+    #: With a prune: recorded as added, named by no matched row, and not on the
+    #: playlist. Left recorded, so a person's removal stands (U1151).
+    off: int = 0
 
     @property
     def unmatched(self) -> tuple[SetRow, ...]:
         return tuple(row for row in self.rows if not row.matched)
 
     @property
+    def step(self) -> prune.PlaylistPrune | None:
+        """The prune's one step on this set's playlist, or None."""
+        planned = self.pruning.playlists if self.pruning is not None else ()
+        return planned[0] if planned else None
+
+    @property
+    def prunes(self) -> bool:
+        """Whether anything is taken off on apply."""
+        return self.pruning is not None and self.pruning.writes
+
+    @property
     def writes(self) -> bool:
         # A SET WITH NOTHING MATCHED IS NOT MADE: an empty playlist recorded
-        # under its name would be reused by every later run as the set.
-        return bool(self.add)
+        # under its name would be reused by every later run as the set. A
+        # prune is planned only on a recorded set, so it never makes one.
+        return bool(self.add) or self.prunes
 
     def identity(self) -> dict[str, Any]:
-        """What the digest is taken over: every write, and the name it lands under."""
-        return {
+        """What the digest is taken over: every write, and the name it lands under.
+
+        Take offs are named only when there are any, so a prune that takes
+        nothing off is the add only plan, digest and all (U1151). A set's prune
+        settles nothing (:func:`_pruned`), so its take offs are the whole of it.
+        """
+        said: dict[str, Any] = {
             "kind": "export-set",
             "name": self.name,
             "action": self.action,
             "remote_id": self.remote_id,
             "add": list(self.add),
         }
+        step = self.step
+        if step is not None and self.prunes:
+            said["take"] = sorted(one.remote_id for one in step.take)
+        return said
 
 
 @dataclass
@@ -130,24 +179,120 @@ class SetApplied:
     created: bool = False
     added: list[str] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
+    #: U1151. Taken off by the prune.
+    taken: list[str] = field(default_factory=list)
+
+
+def _not_a_set(name: str, remote_id: str = "") -> CratekitError:
+    """A prune asked of a name the ledger records no set playlist this product made under."""
+    held = (
+        f"the outbound ledger records the set playlist {remote_id} under {name!r}, but "
+        f"no longer as one this product created"
+        if remote_id
+        else f"the outbound ledger records no set playlist under {name!r}"
+    )
+    return prune.unsent(
+        f"{held}, so export set --prune has nothing it may take tracks off, and nothing "
+        f"was planned or written",
+        "run crate export set without --prune; a prune corrects a set playlist this "
+        "verb made, named as it made it",
+        {"name": name, "playlist_id": remote_id, "problem": "not-a-set"},
+    )
+
+
+def prunable(cfg: config.Config, name: str) -> ledger.SetPlaylist:
+    """The set recorded under ``name`` that a prune may take tracks off, or the refusal.
+
+    Asked before any row is matched, so a prune of no set searches nothing.
+    """
+    recorded = ledger.set_playlist(cfg, name)
+    if recorded is None:
+        raise _not_a_set(name)
+    if not ledger.product_made(cfg, recorded.remote_id):
+        raise _not_a_set(name, recorded.remote_id)
+    return recorded
+
+
+def _words(text: str) -> frozenset[str]:
+    return frozenset(re.findall(r"\w+", text.casefold()))
+
+
+def _resembles(row: SetRow, named: tuple[str, str]) -> bool:
+    """Whether an unmatched row's title and a track's are one the other's words, or the same."""
+    line, title = _words(row.title), _words(named[1])
+    return bool(line) and bool(title) and (line <= title or title <= line)
+
+
+def _pruned(
+    name: str,
+    remote_id: str,
+    rows: Sequence[SetRow],
+    added: frozenset[str],
+    names: Mapping[str, tuple[str, str]],
+    order: Sequence[str],
+) -> tuple[prune.Plan, tuple[tuple[prune.Taken, str], ...]]:
+    """What a prune takes off the set's playlist, and what it leaves on it and why.
+
+    ONLY WHAT IS ON THE PLAYLIST LEAVES: a recorded track no longer there is
+    never settled, since forgetting it would put a person's removal back once
+    a row names it again.
+    """
+    named = {row.remote_id for row in rows if row.matched}
+    unmatched = [row for row in rows if not row.matched]
+    leaving = sorted(one for one in added if one not in named and one in names)
+    kept = {
+        one for one in leaving
+        if one in names and any(_resembles(row, names[one]) for row in unmatched)
+    }
+    left = [
+        (prune.Taken(one, *names[one]), HAND_ADDED)
+        for one in dict.fromkeys(order)
+        if one in names and one not in added and one not in named
+    ]
+    left += [(prune.Taken(one, *names[one]), RESEMBLES) for one in sorted(kept)]
+    if not named and leaving:
+        # EVERY ROW UNMATCHED IS NO EVIDENCE: a search that answered nothing
+        # would read as a list that names nothing the set holds.
+        step = prune.PlaylistPrune(name, name, remote_id, why=NONE_MATCHED, would=len(leaving))
+    else:
+        step = prune.step_of(
+            name, name, remote_id, [one for one in leaving if one not in kept], names, order
+        )
+    planned = prune.Plan(kind=prune.SET, subject=name, playlists=(step,) if step else ())
+    return planned, tuple(left)
 
 
 def plan_set(
-    cfg: config.Config, name: str, rows: Sequence[SetRow], account: RemoteAccount, *, year: str
+    cfg: config.Config,
+    name: str,
+    rows: Sequence[SetRow],
+    account: RemoteAccount,
+    *,
+    year: str,
+    take_off: bool = False,
 ) -> SetPlan:
     """Decide the set's playlist against the ledger and the account.
 
     A track recorded as added and no longer on the playlist was taken off by a
     person and is not put back, nor one the provider refused before; a track
-    two rows name is asked for once.
+    two rows name is asked for once. With ``take_off`` (U1151), a track the set
+    added that no matched row names is planned to leave.
     """
     wanted = tuple(dict.fromkeys(row.remote_id for row in rows if row.matched))
     recorded = ledger.set_playlist(cfg, name)
+    if take_off:
+        recorded = prunable(cfg, name)
     if recorded is None:
         return SetPlan(name, year, CREATE, tuple(rows), add=wanted)
     asked = recorded.added | recorded.refused
     # READ EVERY TIME, so a track a person took off is said as taken off.
-    held = set(account.playlist_tracks(recorded.remote_id))
+    order = account.playlist_tracks(recorded.remote_id)
+    held = set(order)
+    pruning: prune.Plan | None = None
+    left: tuple[tuple[prune.Taken, str], ...] = ()
+    if take_off:
+        names = account.track_names(recorded.remote_id)
+        pruning, left = _pruned(name, recorded.remote_id, rows, recorded.added, names, order)
     return SetPlan(
         name,
         recorded.year or year,
@@ -158,6 +303,14 @@ def plan_set(
         refused=frozenset(one for one in wanted if one in recorded.refused and one not in held),
         on_playlist=frozenset(one for one in wanted if one in held),
         taken_off=frozenset(one for one in wanted if one in recorded.added and one not in held),
+        pruning=pruning,
+        left=left,
+        extra=sum(1 for one in recorded.added if one in held and one not in wanted),
+        off=(
+            sum(1 for one in recorded.added if one not in held and one not in wanted)
+            if take_off
+            else 0
+        ),
     )
 
 
@@ -168,6 +321,9 @@ def apply_set(
 
     ``done`` is the caller's, so a raise part way leaves in it what was
     written; each chunk is recorded as it lands, so a rerun plans the rest.
+    THE PRUNE COMES AFTER THE ADDS (U1151), through :func:`.prune.apply`, which
+    asks the ledger again, reads back each removal and forgets each chunk as it
+    lands, and only on the playlist the plan was read from.
     """
     remote_id, made = ledger.reserve_set_playlist(
         cfg, planned.name, planned.year, lambda: account.create_playlist(planned.name)
@@ -181,6 +337,21 @@ def apply_set(
         ledger.record_set_tracks(cfg, planned.name, added=added, refused=refused)
         done.added.extend(added)
         done.refused.extend(refused)
+    if planned.pruning is not None and planned.prunes:
+        if remote_id != planned.remote_id:
+            raise prune.unsent(
+                f"the outbound ledger now records {remote_id} under {planned.name!r}, not "
+                f"the playlist {planned.remote_id} the plan was read from, so no track was "
+                f"taken off; what was added is recorded",
+                "run crate export set --prune again, so its plan is read against the "
+                "playlist recorded now",
+                {"name": planned.name, "playlist_id": planned.remote_id, "problem": "moved"},
+            )
+        pruned = prune.Pruned()
+        try:
+            prune.apply(cfg, account, planned.pruning, pruned)
+        finally:
+            done.taken = [one for ids in pruned.taken.values() for one in ids]
     return done
 
 

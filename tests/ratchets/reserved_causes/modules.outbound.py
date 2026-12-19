@@ -28,6 +28,8 @@ KEBAB_LITERALS = {
         'not-product-made',
         'outbound-remove-refused',
         'read-back-differs',
+        # 2026-12-19, U1151: the set playlist's prune kind joined.
+        'set-prune',
         'take-off',
         'unavailable-transient',
     ],
@@ -38,6 +40,8 @@ KEBAB_LITERALS = {
         'export-set-ambiguous',
         # 2026-10-13, U140: the rename plan's identity kind joined.
         'export-set-rename',
+        # 2026-12-19, U1151: a prune asked of a name with no set recorded.
+        'not-a-set',
         'not-listed',
         'retitled-since-built',
     ],
