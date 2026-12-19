@@ -7,6 +7,9 @@ fails after its file leaves what ``tag rows`` repairs. ``--band``, ``--leave``
 and ``--set`` choose what is written and are covered by the digest, so the
 applying run takes the same flags. ``--catalogue`` asks the catalogues, paced,
 and keeps their answers a week so the applying run reads the same ones.
+``--playlist`` (U1153) limits the plan to the rows the named playlists hold,
+resolved as ``playlist add`` resolves its playlist, before any lookup; the
+scope is digested and kept on the run, so a continue plans the same scope.
 
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
@@ -22,6 +25,7 @@ from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, se
 from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.tagging import plan_verbs, rows, searchers, suggest
 from cratekit.tagging.plan_verbs import counted, named, warning
+from cratekit.write import playlist_add
 
 #: The explicit gate a write is asked behind.
 CONFIRM_GATE = "tag.suggest.confirm"
@@ -77,7 +81,111 @@ def build(parser, entry) -> None:
         "Deezer past a refusing Beatport once Discogs answered; the answers are "
         "kept a week so the run that applies reads the same ones",
     )
+    parser.add_argument(
+        "--playlist",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="offer only the rows this playlist holds, by its row id or its path "
+        "from the top of the tree; a folder takes every playlist under it; repeat "
+        "it for more, and the run continues on the same scope without it",
+    )
     parser.set_defaults(_handler=tag_suggest)
+
+
+def _invalid(message: str, detail: dict[str, Any]) -> CratekitError:
+    return refuse("review-selection-invalid", message, origin=_ORIGIN, detail=detail)
+
+
+def _members(db, playlists: list[str]) -> frozenset[str]:
+    """The content rows the playlists hold, removed memberships left out."""
+    from sqlalchemy import text  # noqa: PLC0415 - the read handle brings it
+
+    found: set[str] = set()
+    for start in range(0, len(playlists), 400):
+        chunk = playlists[start : start + 400]
+        marks = ", ".join(f":p{n}" for n in range(len(chunk)))
+        found.update(
+            str(row[0])
+            for row in db.session.execute(
+                text(
+                    f"SELECT ContentID FROM {rb_writer.MEMBERSHIP_TABLE} "
+                    f"WHERE CAST(PlaylistID AS TEXT) IN ({marks}) "
+                    f"AND COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"
+                ),
+                {f"p{n}": value for n, value in enumerate(chunk)},
+            ).fetchall()
+        )
+    return frozenset(found)
+
+
+def scope_of(db, named: list[str]) -> suggest.Scope:
+    """The rows ``--playlist`` names, through ``playlist add``'s own chooser, or
+    the refusal: an unknown or ambiguous path, a removed or smart playlist named,
+    or a scope reaching no playlist. A smart or unrecorded node under a named
+    folder is passed and listed, since the tree stores no rows for it."""
+    nodes = playlist_add.read_nodes(db)
+    taken: dict[str, str] = {}
+    passed: list[str] = []
+    for one in named:
+        node = playlist_add.find(nodes, one)
+        path = nodes.path(node)
+        if not all(link.live for link in nodes.chain(node)):
+            raise _invalid(
+                f"--playlist {one!r} reaches {path!r}, which is removed or under a "
+                f"removed folder, so it holds no rows to offer",
+                {"playlist": one},
+            )
+        if node.kind == 0:
+            taken[node.playlist_id] = path
+            continue
+        if node.kind != 1:
+            raise _invalid(
+                f"--playlist {one!r} reaches {path!r}, which is not a playlist the "
+                f"tree stores rows for (a smart one, or of no recorded kind); name a "
+                f"playlist or a folder",
+                {"playlist": one, "kind": node.kind},
+            )
+        for under in nodes.by_id.values():
+            chain = nodes.chain(under)
+            if under is node or node not in chain or not all(n.live for n in chain):
+                continue
+            if under.kind == 0:
+                taken[under.playlist_id] = nodes.path(under)
+            elif under.kind != 1:
+                passed.append(nodes.path(under))
+    if not taken:
+        raise _invalid(
+            f"--playlist {', '.join(repr(one) for one in named)} reaches no playlist, "
+            f"so there are no rows to offer",
+            {"playlists": list(named)},
+        )
+    ordered = sorted(taken)
+    return suggest.Scope(
+        named=tuple(named),
+        playlists=tuple(ordered),
+        content_ids=_members(db, ordered),
+        passed=tuple(sorted(set(passed))),
+    )
+
+
+def _scoped(ctx, given: list[str]) -> list[str]:
+    """The scope this run plans on: the one it was first planned on, kept on the
+    run, when a continue names none; a continue naming another is refused, since
+    an approval is bound to one scope and a continue never widens it."""
+    kept = ctx.run.frozen.get(CONFIRM_GATE)
+    recorded = kept.get("playlists") if isinstance(kept, dict) else None
+    if recorded is None:
+        return given
+    recorded = [str(one) for one in recorded]
+    if given and given != recorded:
+        raise _invalid(
+            f"this run was planned on --playlist {', '.join(map(repr, recorded))}, and "
+            f"a continue may not name another scope; continue it with no --playlist, "
+            f"or start a new run for the other one",
+            {"recorded": recorded, "given": given},
+        )
+    return recorded
 
 
 def picks(values: list[str], declared: taxonomy.Taxonomy) -> dict[str, str]:
@@ -123,6 +231,7 @@ def _payload(plan: suggest.SuggestPlan) -> dict[str, Any]:
         catalogue=plan.catalogue,
         outcomes=dict(plan.counts),
         groups=plan.groups(),
+        **({"scope": _scope_shown(plan.scope)} if plan.scope is not None else {}),
     )
 
 
@@ -136,7 +245,16 @@ def _facts(plan: suggest.SuggestPlan) -> dict[str, Any]:
     }
     if plan.unmatched:
         facts["unmatched"] = list(plan.unmatched)
+    if plan.scope is not None:
+        facts["scope"] = _scope_shown(plan.scope)
     return facts
+
+
+def _scope_shown(scope: suggest.Scope) -> dict[str, Any]:
+    shown: dict[str, Any] = {"named": list(scope.named), "playlists": len(scope.playlists)}
+    if scope.passed:
+        shown["passed"] = list(scope.passed)
+    return shown
 
 
 def _advisories(plan: suggest.SuggestPlan) -> list[dict[str, str]]:
@@ -204,7 +322,8 @@ def _advisories(plan: suggest.SuggestPlan) -> list[dict[str, str]]:
             UNMATCHED,
             f"--leave or --set named {named(list(plan.unmatched))}, and no "
             f"row with no genre on the row or the file has that content "
-            f"identifier, so nothing was held or picked for it",
+            f"identifier{' in the --playlist scope' if plan.scope else ''}, so "
+            f"nothing was held or picked for it",
         ))
     return found
 
@@ -238,15 +357,18 @@ def read_plan(
     chosen: dict[str, str],
     catalogue: bool,
     progress,
+    scope: list[str] | None = None,
 ) -> suggest.SuggestPlan:
     """The plan over the library as it stands, through a handle opened to read.
-    The one plan, the verb's and ``tag campaign``'s (U294)."""
+    The one plan, the verb's and ``tag campaign``'s (U294); ``scope`` is the
+    verb's ``--playlist``, resolved BEFORE THE TREE OR ANY CATALOGUE IS READ."""
     with plan_verbs.reading(cfg, _BLOCKED) as db:
+        within = scope_of(db, scope) if scope else None
         # THE TREE, through its own read handle: the folder each row leaves (U1117).
         held = placements.read_placements(cfg, declared)
         options = {
             "band": band, "leave": list(leave), "chosen": chosen, "progress": progress,
-            "held": held,
+            "held": held, "within": within,
         }
         if not catalogue:
             return suggest.plan_suggestions(cfg, db, declared, **options)
@@ -356,6 +478,10 @@ def tag_suggest(ctx) -> Envelope:
     session.assert_backup_acknowledged(cfg)
 
     args = ctx.args
+    scope = _scoped(ctx, [str(one) for one in getattr(args, "playlist", None) or ()])
+    if scope:
+        # KEPT ON THE RUN, so a continue with no --playlist plans the same scope.
+        ctx.run.frozen[CONFIRM_GATE] = {"playlists": list(scope)}
     plan = read_plan(
         cfg,
         declared,
@@ -364,6 +490,7 @@ def tag_suggest(ctx) -> Envelope:
         chosen=chosen,
         catalogue=bool(args.catalogue),
         progress=getattr(ctx, "progress", None),
+        scope=scope,
     )
     data = _payload(plan)
     if ctx.gate.require(spec, plan=data, context=_facts(plan)) != "apply":
@@ -382,5 +509,5 @@ def tag_suggest(ctx) -> Envelope:
 __all__ = [
     "CATALOGUE_UNREAD", "CONFIRM_GATE", "FILES_NOT_READ", "FILE_AHEAD", "GENRES_WRITTEN",
     "NOTHING_TO_WRITE", "ROWS_LEFT", "UNMATCHED", "apply_plan", "build", "picks", "read_plan",
-    "tag_suggest",
+    "scope_of", "tag_suggest",
 ]

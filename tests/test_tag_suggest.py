@@ -848,3 +848,184 @@ def test_tag_suggest_asks_deezer_past_a_refusing_beatport_by_each_files_isrc(
     monkeypatch.setattr(published, "for_lookup", lambda: general)
     _first_act([*VERB, "--catalogue"])
     assert sorted(asked) == [f"GBAYE00000{n:02d}" for n in range(4)]
+
+
+# The --playlist scope (U1153)
+
+#: A playlist row id the tree is seeded with, by its path, and its kind.
+_TREE = {
+    "Batch": ("700", "root", 0),
+    "Gigs": ("710", "root", 1),
+    "Gigs / Warmup": ("711", "710", 0),
+    "Gigs / Late": ("712", "710", 0),
+    "Gigs / Auto": ("713", "710", 4),
+    "Smart Picks": ("720", "root", 4),
+    "Empty Folder": ("730", "root", 1),
+}
+
+
+def _playlists(cfg: config.Config, holds: dict[str, tuple[str, ...]]) -> None:
+    """The tree above seeded, each playlist holding the rows ``holds`` names."""
+    from pyrekordbox.db6 import tables
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    engine = create_engine(f"sqlite:///{cfg.library.db_path}")
+    with Session(engine) as db_session:
+        for seq, (path, (key, parent, kind)) in enumerate(_TREE.items(), 1):
+            db_session.add(_row(
+                tables.DjmdPlaylist, ID=key, Name=path.rsplit(" / ", 1)[-1], ParentID=parent,
+                Attribute=kind, Seq=seq, rb_local_deleted=0,
+            ))
+        member = 900
+        for path, content_ids in holds.items():
+            for number, content_id in enumerate(content_ids, 1):
+                member += 1
+                db_session.add(_row(
+                    tables.DjmdSongPlaylist, ID=str(member), PlaylistID=_TREE[path][0],
+                    ContentID=content_id, TrackNo=number, rb_local_deleted=0,
+                ))
+        db_session.commit()
+    engine.dispose()
+
+
+def _scoped_library(cfg: config.Config, silence: Path) -> dict[str, Path]:
+    """Rows 10, 11 and 12 by the artist of eight, none with a genre, and the tree:
+    Batch holds 10, Warmup 10 and 11, Late 12, and every artist row is outside."""
+    paths = _offered(
+        cfg, silence, Track("11", artist="The Artist"), Track("12", artist="The Artist")
+    )
+    _playlists(cfg, {"Batch": ("10",), "Gigs / Warmup": ("10", "11"), "Gigs / Late": ("12",)})
+    return paths
+
+
+def _read(cfg: config.Config, scope: list[str] | None, **kwargs) -> suggest.SuggestPlan:
+    options = {"band": suggest.HIGH, "leave": [], "chosen": {}, "catalogue": False}
+    return suggest_cli.read_plan(
+        cfg, active_taxonomy.load(cfg), progress=None, scope=scope, **{**options, **kwargs}
+    )
+
+
+def _offered_ids(plan: suggest.SuggestPlan) -> list[str]:
+    return sorted(item.content_id for item in plan.items)
+
+
+def test_a_playlist_scope_plans_only_its_rows_and_votes_from_the_whole_library(
+    acknowledged, silence
+):
+    cfg = acknowledged
+    _scoped_library(cfg, silence)
+    whole = _read(cfg, None)
+    batch = _read(cfg, ["Batch"])
+    assert _offered_ids(whole) == ["10", "11", "12"]
+    assert _offered_ids(batch) == ["10"] and batch.rows == 1
+    # The artist's eight tracks are outside the scope and still vote.
+    assert _item(batch, "10").genre == MELODIC and _item(batch, "10").action == suggest.WRITE
+    assert batch.scope is not None and batch.scope.playlists == ("700",)
+
+
+def test_a_folder_scope_takes_every_playlist_under_it_and_passes_a_smart_one(
+    acknowledged, silence
+):
+    cfg = acknowledged
+    _scoped_library(cfg, silence)
+    gigs = _read(cfg, ["Gigs"])
+    assert _offered_ids(gigs) == ["10", "11", "12"]
+    assert gigs.scope.playlists == ("711", "712") and gigs.scope.passed == ("Gigs / Auto",)
+    warmup = _read(cfg, ["Gigs / Warmup"])
+    assert _offered_ids(warmup) == ["10", "11"]
+    by_id = _read(cfg, ["712"])
+    assert _offered_ids(by_id) == ["12"]
+
+
+@pytest.mark.parametrize(
+    ("named", "reason"),
+    [
+        ("Nowhere", "playlist-add-unknown"),
+        ("Smart Picks", "review-selection-invalid"),
+        ("Empty Folder", "review-selection-invalid"),
+    ],
+)
+def test_a_scope_that_names_nothing_refuses_before_any_catalogue_call(
+    acknowledged, silence, monkeypatch, named, reason
+):
+    cfg = acknowledged
+    _scoped_library(cfg, silence)
+    calls: list[str] = []
+    monkeypatch.setattr(searchers, "for_taxonomy", lambda declared: calls.append("built"))
+
+    def never(*args, **kwargs):
+        calls.append("kept")
+        raise AssertionError("the kept catalogue was opened")
+
+    monkeypatch.setattr(suggest_cli.plan_verbs, "kept", never)
+    code, refused = drive([*VERB, "--catalogue", "--playlist", named])
+    assert code != int(ExitCode.OK) and refused["cause"]["reason"] == reason, refused
+    assert calls == []
+    assert not suggest.catalogue_path(cfg).exists()
+
+
+def test_a_continue_with_no_arguments_keeps_the_scope_and_writes_only_its_rows(
+    acknowledged, silence
+):
+    cfg = acknowledged
+    paths = _scoped_library(cfg, silence)
+    run_id, refused = decided([*VERB, "--playlist", "Batch"], GATE)
+    assert refused["cause"]["detail"]["shown"]["count"] == 1
+    code, acted = drive(["--run", run_id, *VERB])
+    assert code == int(ExitCode.OK), acted
+    assert (_genre_of(cfg, "10"), _genre_of(cfg, "11"), _genre_of(cfg, "12")) == (MELODIC, "", "")
+    assert tags.read_genre_from_file(paths["11"]) in (None, "")
+
+
+def test_a_continue_naming_another_scope_is_refused_and_writes_nothing(acknowledged, silence):
+    cfg = acknowledged
+    paths = _scoped_library(cfg, silence)
+    files = _bytes(paths)
+    run_id, _ = decided([*VERB, "--playlist", "Batch"], GATE)
+    code, refused = drive(["--run", run_id, *VERB, "--playlist", "Gigs"])
+    assert code != int(ExitCode.OK)
+    assert refused["cause"]["reason"] == "review-selection-invalid", refused
+    assert refused["cause"]["detail"] == {"recorded": ["Batch"], "given": ["Gigs"]}
+    assert _bytes(paths) == files and _genre_of(cfg, "10") == ""
+
+
+def test_an_unscoped_approval_continued_with_a_scope_is_refused_as_another_plan(
+    acknowledged, silence
+):
+    """The scope is in the digest, so an approval of the whole library is not one
+    of a scope: the gate refuses it as a changed plan and nothing is written."""
+    cfg = acknowledged
+    paths = _scoped_library(cfg, silence)
+    files = _bytes(paths)
+    run_id, _ = decided(VERB, GATE)
+    code, refused = drive(["--run", run_id, *VERB, "--playlist", "Batch"])
+    assert code == int(ExitCode.DECISION_STALE), refused
+    assert refused["cause"]["detail"]["gate"] == GATE
+    assert _bytes(paths) == files and _genre_of(cfg, "10") == ""
+
+
+def test_leave_works_inside_a_scope_and_a_row_outside_it_is_unmatched(acknowledged, silence):
+    cfg = acknowledged
+    _scoped_library(cfg, silence)
+    plan = _read(cfg, ["Gigs / Warmup"], leave=["11", "12"])
+    assert _offered_ids(plan) == ["10", "11"]
+    assert _item(plan, "11").reason == suggest.HELD_OUT and _item(plan, "10").action == "write"
+    assert plan.unmatched == ("12",)
+    (said,) = [one for one in suggest_cli._advisories(plan) if one["code"] == suggest_cli.UNMATCHED]
+    assert "in the --playlist scope" in said["message"]
+
+
+def test_the_scope_is_digested_only_when_set(acknowledged, silence):
+    from dataclasses import replace
+
+    cfg = acknowledged
+    _scoped_library(cfg, silence)
+    plan = _read(cfg, ["Gigs"])
+    bare = replace(plan, scope=None)
+    other = replace(plan, scope=replace(plan.scope, named=("710",)))
+    assert len({plan.digest, bare.digest, other.digest}) == 3
+    assert "scope" not in suggest_cli._payload(bare)["totals"]
+    assert suggest_cli._facts(plan)["scope"] == {
+        "named": ["Gigs"], "playlists": 2, "passed": ["Gigs / Auto"],
+    }
