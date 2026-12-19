@@ -5,9 +5,10 @@ The rules are :mod:`cratekit.intake.unland`'s; this is the order a person meets 
 * the rows file is read, one rekordbox content id a line, and the session log
   for the landings' records;
 * the plan is made on a read only copy of the database, which refuses rekordbox
-  and its agent; a row no Cratekit landing added, or one a playlist under a
-  keep folder holds, refuses the whole plan, each named; every named row
-  already gone is a no op that writes nothing;
+  and its agent; a row no Cratekit landing added, one a playlist under a keep
+  folder holds, or an id the library holds no row for and no record names,
+  refuses the whole plan, each named; every named row already removed is a no
+  op that writes nothing;
 * what would stop the files once the rows are gone, the Trash each would move
   into included, is asked of that copy;
 * the volume under its identity and the backup acknowledgment, both backups
@@ -110,13 +111,13 @@ def facts(planned: engine.UnlandPlan, rehearsed: dict[str, Any]) -> dict[str, An
     }
 
 
-def _planned(cfg: config.Config, named: Any, records: Any) -> engine.UnlandPlan:
+def _planned(cfg: config.Config, named: Any, records: Any, unreadable: int) -> engine.UnlandPlan:
     """The plan, made on a read only copy, which refuses rekordbox and its agent."""
     from cratekit.deletion import run as deletion_run
 
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as copy:
         planned = engine.plan_unland(cfg, copy, named, records=records)
-        engine.assert_whole(planned)
+        engine.assert_whole(planned, unreadable=unreadable)
         if planned.offered:
             # BEFORE THE GATE, what would stop the files once the rows are gone,
             # the Trash each would move into included (U1036).
@@ -146,7 +147,7 @@ def intake_unland(ctx) -> Envelope:
     named = engine.read_rows(Path(ctx.args.rows))
     records, unreadable = session.scan_log(cfg)
     warnings = _unreadable(unreadable)
-    planned = _planned(cfg, named, records)
+    planned = _planned(cfg, named, records, len(unreadable))
     data = payload(planned)
     if not planned.offered:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)

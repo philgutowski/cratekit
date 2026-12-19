@@ -7,8 +7,11 @@ false match is undone without a rekordbox sitting.
 
 EACH NAMED ROW IS ANSWERED against a read only copy, the first answer that holds:
 
-* ``no effect, already removed``: the row is gone or marked removed, so a run
-  again after the write plans nothing;
+* ``no effect, already removed``: the row is marked removed, or gone and named
+  by a recorded removal or a landing's record of THIS database, so a run again
+  after the write plans nothing;
+* ``refused, the library holds no such row``: gone and named by no record, so
+  a mistyped id is said, never read as a removal;
 * ``refused, no Cratekit landing added it``: no native landing's record of THIS
   database (``collection_landed``, R-1037) names the row under the UUID it
   holds now. An id alone is no proof, since a later import can draw it again,
@@ -75,15 +78,21 @@ REFUSED = "refused"
 #: Why each answer holds.
 ALREADY_REMOVED = "already removed"
 NOT_LANDED = "no Cratekit landing added it"
+NOT_HELD = "the library holds no such row, and no removal or landing of it is recorded"
 IN_YOURS = removed.IN_YOURS
 UNMEASURED = removed.UNMEASURED
+
+#: The guarded writer's ``RECORDED_REMOVALS_KEY``, as ``swipe.apply`` spells it.
+RECORDED_REMOVALS_KEY = "collection_removed"
 
 #: The refusal of a rows file that names nothing usable.
 ROWS_INVALID = "unland-rows-invalid"
 #: The refusal of a plan holding a row it may not remove.
 ROW_REFUSED = "unland-row-refused"
 
-_ROW_ID = re.compile(r"[0-9]+")
+#: A content id as rekordbox writes one: no sign, no leading zero, which would
+#: name another row's digits.
+_ROW_ID = re.compile(r"[1-9][0-9]*")
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +240,26 @@ def landings(
     return found
 
 
+def recorded_gone(records: Iterable[session.SessionRecord], *, database_identity: str) -> frozenset[str]:
+    """Every content id a recorded removal or a landing of THIS database names.
+
+    A row gone and named here was held and taken; one gone and named nowhere
+    was never this library's, and refuses as a mistyped id.
+    """
+    named: set[str] = set()
+    for record in records:
+        for key in (RECORDED_REMOVALS_KEY, native.LANDED_ROWS_KEY):
+            held = record.detail.get(key)
+            if not isinstance(held, Mapping):
+                continue
+            if str(held.get("database_identity") or "") != str(database_identity):
+                continue
+            for entry in held.get("rows") or ():
+                if isinstance(entry, Mapping) and entry.get("content_id"):
+                    named.add(str(entry["content_id"]))
+    return frozenset(named)
+
+
 def _database_identity(db: Any) -> str:
     from cratekit.deletion import library as deletion_library
 
@@ -249,11 +278,17 @@ def plan_unland(
     records: Iterable[session.SessionRecord],
 ) -> UnlandPlan:
     """Answer every named row against the library as it is now. Reads, writes nothing."""
-    by_landing = landings(records, database_identity=_database_identity(db))
+    records = tuple(records)
+    identity_of = _database_identity(db)
+    by_landing = landings(records, database_identity=identity_of)
+    taken = recorded_gone(records, database_identity=identity_of)
     planned: list[Named] = []
     standing: list[Named] = []
     for content_id in named:
         row = db.get_content(ID=content_id)
+        if row is None and content_id not in taken:
+            planned.append(Named(content_id=content_id, answer=REFUSED, why=NOT_HELD))
+            continue
         if row is None or trees.soft_delete_marker(row):
             planned.append(Named(content_id=content_id, answer=NO_EFFECT, why=ALREADY_REMOVED))
             continue
@@ -313,8 +348,12 @@ def said(one: Named) -> str:
     return f"row {one.content_id}, {shown}"
 
 
-def assert_whole(planned: UnlandPlan) -> None:
-    """Refuse a plan holding any row it may not remove, naming each and why."""
+def assert_whole(planned: UnlandPlan, *, unreadable: int = 0) -> None:
+    """Refuse a plan holding any row it may not remove, naming each and why.
+
+    ``unreadable`` is how many session records could not be read: a landing's
+    record may be among them, and the refusal says so.
+    """
     if not planned.refused:
         return
     reasons = [
@@ -324,9 +363,17 @@ def assert_whole(planned: UnlandPlan) -> None:
     raise refuse(
         ROW_REFUSED,
         f"{len(reasons)} of the {len(planned.rows)} row(s) named may not be taken out, so none "
-        f"is: " + "; ".join(reasons[:10]),
+        f"is: " + "; ".join(reasons[:10])
+        + (
+            f"; {unreadable} session record(s) could not be read, and a landing's record may be "
+            f"among them"
+            if unreadable else ""
+        ),
         origin=_ORIGIN,
-        detail={"refused": [one.identity() for one in planned.refused], "digest": planned.digest},
+        detail={
+            "refused": [one.identity() for one in planned.refused], "digest": planned.digest,
+            "records unreadable": unreadable,
+        },
     )
 
 
@@ -524,8 +571,8 @@ def rehearse(
 
 
 __all__ = [
-    "ACTOR", "ALREADY_REMOVED", "Applied", "IN_YOURS", "Landing", "NOT_LANDED", "NO_EFFECT",
+    "ACTOR", "ALREADY_REMOVED", "Applied", "IN_YOURS", "Landing", "NOT_HELD", "NOT_LANDED", "NO_EFFECT",
     "Named", "OFFERED", "REFUSED", "ROWS_INVALID", "ROW_REFUSED", "UNMEASURED", "UnlandPlan",
     "WORKFLOW", "apply", "assert_whole", "identity", "landings", "plan_unland", "read_rows",
-    "rehearse", "said",
+    "recorded_gone", "rehearse", "said",
 ]

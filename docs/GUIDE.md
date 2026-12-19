@@ -1989,8 +1989,9 @@ intake unland --rows FILE` takes such rows out of the collection and moves
 their files to the volume's Trash, with no rekordbox sitting. It is part of the
 deletion module, so it is there when deletion is on.
 
-The rows file names one rekordbox content id a line; a blank line and anything
-after `#` are ignored, and any other line refuses the file:
+The rows file names one rekordbox content id a line, written as rekordbox
+writes it (no leading zero); a blank line and anything after `#` are ignored,
+and any other line refuses the file:
 
     # false matches from the night's landing
     104233
@@ -1998,8 +1999,9 @@ after `#` are ignored, and any other line refuses the file:
 
 Each row is answered on a copy of the database first:
 
-- a row already gone has no effect, so running it again after the write plans
-  nothing;
+- a row already removed has no effect, so running it again after the write
+  plans nothing; an id the library holds no row for, and no removal or landing
+  ever named, refuses, so a mistyped id is said rather than read as gone;
 - a row no Cratekit landing added refuses: a landing's session record must name
   the row under the identity it holds now, so a row you imported by hand, or one
   a landing before landings recorded their rows made, is never taken;
@@ -5233,8 +5235,8 @@ answered, `session`, `app` or the name given.
   ANLZ grid, in any container. rekordbox does its own analysis.
 - **The live database** is written only through the guarded write (see [How it
   works](#how-it-works)). Verbs that only read take a copy.
-- **Files** are trashed only by `delete review` and `swipe apply`, to the
-  system Trash, never deleted.
+- **Files** are trashed only by `delete review`, `swipe apply` and `intake
+  unland`, to the system Trash, never deleted.
   Renames go through `name apply` and `repair paths --apply`, behind gates;
   `analyze run` renames nothing since U343.
 - **The account** is written behind explicit gates. Exports and label

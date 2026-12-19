@@ -412,3 +412,57 @@ def test_the_write_handle_asks_the_trash_again_when_the_copy_said_yes(landed, tm
     assert code != int(ExitCode.OK), out
     assert out["cause"]["reason"] == "trash-unavailable", out
     assert _database(cfg) == before and music.exists()
+
+
+# Round one: an id the library never held is said, never read as a removal
+
+
+def test_an_id_the_library_never_held_refuses_naming_it_and_nothing_is_taken(landed, tmp_path):
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    before = _database(cfg)
+    code, refused = drive(_verb(_rows_file(tmp_path, one, "424242")))
+    assert code == int(ExitCode.PRECONDITION), refused
+    (missing,) = refused["cause"]["detail"]["refused"]
+    assert (missing["content_id"], missing["why"]) == ("424242", unland.NOT_HELD)
+    assert _database(cfg) == before and music.exists()
+
+
+def test_an_id_with_a_leading_zero_refuses_the_file(landed, tmp_path):
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    code, refused = drive(_verb(_rows_file(tmp_path, "0" + one)))
+    assert code == int(ExitCode.PRECONDITION), refused
+    assert refused["cause"]["reason"] == unland.ROWS_INVALID
+    assert music.exists()
+
+
+def test_a_valid_id_beside_a_bad_line_still_refuses_the_file(landed, tmp_path):
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    code, refused = drive(_verb(_rows_file(tmp_path, one, "1042 33")))
+    assert code == int(ExitCode.PRECONDITION), refused
+    assert refused["cause"]["reason"] == unland.ROWS_INVALID
+    assert refused["cause"]["detail"]["invalid"] == ["line 2: '1042 33'"]
+    assert music.exists()
+
+
+def test_a_row_gone_and_named_by_a_recorded_removal_has_no_effect():
+    record = session.SessionRecord(
+        session_id="s-1", workflow="any", started="2026-12-01T00:00:00Z",
+        detail={unland.RECORDED_REMOVALS_KEY: {"database_identity": "db-1", "rows": [{"content_id": "7"}]}},
+    )
+    assert unland.recorded_gone([record], database_identity="db-1") == {"7"}
+    assert unland.recorded_gone([record], database_identity="db-2") == frozenset()
+
+
+def test_the_removal_key_is_spelled_as_the_guarded_writer_spells_it():
+    assert unland.RECORDED_REMOVALS_KEY == rb_writer.RECORDED_REMOVALS_KEY
+
+
+def test_the_refusal_says_when_session_records_could_not_be_read():
+    planned = unland.UnlandPlan(rows=(unland.Named(content_id="5", answer=unland.REFUSED, why=unland.NOT_LANDED),))
+    with pytest.raises(CratekitError) as refused:
+        unland.assert_whole(planned, unreadable=2)
+    assert "2 session record(s) could not be read" in refused.value.cause.message
+    assert refused.value.cause.detail["records unreadable"] == 2

@@ -1545,8 +1545,8 @@ A live playlist membership that keeps a row from removal (U1059): one in a
 playlist that sits in a keep folder, `library.keep_folders` (WIP, GIG READY,
 ARCHIVE and Bandcamp Purchases as shipped, each found by name at the
 playlist tree's root, case and inner spaces counting and the spaces around it
-not, U1075), or anywhere beneath one. `swipe plan` and `sync
-removed` read it through one shared test. Every other playlist keeps nothing,
+not, U1075), or anywhere beneath one. `swipe plan`, `sync
+removed` and `intake unland` read it through one shared test. Every other playlist keeps nothing,
 Cratekit's own and a person's alike. Every doubt keeps: a keep folder at the
 root never or twice refuses the plan, a membership whose playlist row is
 missing keeps, named by its id, and so does a playlist whose parents do not
