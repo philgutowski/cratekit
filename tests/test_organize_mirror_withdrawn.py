@@ -345,3 +345,14 @@ def test_a_remembered_withdrawn_row_whose_candidates_could_not_be_read_is_not_co
     item = _low(_plan(world, _rematch()))
     assert "withdrawn, unmatched" not in item and item["add"] == 0
     assert ledger.mirror_misses(world.cfg)["c2"][0].startswith(mirror.NO_RELEASE)
+
+
+def test_two_rows_linked_to_one_withdrawn_track_cost_one_read_of_it(world):
+    """The mutation table's zero: the run's cache, which one row read in many playlists cannot show."""
+    world.account.catalog["c4"] = "r2"
+    _refused_once(world, 2, low=(1, 2, 4))
+    world.account.withdrawn.add("r2")
+    world.account.catalog.update({"c2": "r902", "c4": "r902"})
+    item = _low(_plan(world, _shown()))
+    assert item["withdrawn, matched again"] == 2
+    assert world.account.offers_asked == ["r2", "r902"]
