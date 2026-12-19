@@ -370,9 +370,9 @@ def plan_mirror(
     while all is well, a warn row when it could not be planned, a folder of it
     was refused, another run of the mirror waits, or a run record could not be
     read. The calls its plan spent are named on the row. Never the pass's failure.
-    Dispatched under a ceiling scope of its own (R-2813) at ``[provider]
-    mirror_calls`` held to the hour's budget, or the pass's ``--calls``
-    (R-2817), named on the row, never what the pass left of its own;
+    Dispatched under a ceiling scope of its own (R-2813) at the higher of
+    ``[provider] mirror_calls`` and ``calls_per_command``, held to the hour's
+    budget, or at the pass's ``--calls`` (R-2817), named on the row, never what the pass left of its own;
     ``settings`` are the gate's, off the configuration. A plan its last pass
     saw stop at a ceiling no lower is not planned again.
     """
@@ -406,7 +406,8 @@ def plan_mirror(
             ceiling = {
                 "ceiling": provider_gate.ceiling(settings),
                 "ceiling_raised": scope.raised is not None,
-                "ceiling_key": key,
+                # None when a --calls the pass was run with set it.
+                "ceiling_key": None if scope.raised is not None else key,
                 "ceiling_held_to_hour": scope.raised is None and own < wanted,
             }
             night_line = scope.night
@@ -464,9 +465,18 @@ def _stopped_before(stop: sync_mirror_stop.Stop, ceiling: int) -> dict[str, Any]
         message=(
             f"{_command(MIRROR, '')} was not planned: its last plan, at {stop.at}, stopped at "
             f"its own call ceiling of {stop.ceiling} call(s) after {stop.calls}, and its ceiling "
-            f"now is {ceiling}, so it would spend them again and stop with nothing kept; raise "
-            f"{MIRROR_CALLS_KEY}, or run the pass with a higher --calls, and the next pass plans it"
+            f"now is {ceiling}, so it would spend them again and stop with nothing kept; "
+            f"{_past(stop.ceiling)}"
         ),
+    )
+
+
+def _past(stopped: int) -> str:
+    """How a ceiling is raised past ``stopped``, whichever key sets it (R-2817 round two)."""
+    return (
+        f"the next pass plans it once its ceiling is above {stopped}: raise {MIRROR_CALLS_KEY} "
+        f"above {stopped}, and [provider] calls_per_hour above it where the hour's budget "
+        f"holds it, or run the pass with a --calls above {stopped}"
     )
 
 
@@ -608,9 +618,9 @@ def _refusal(one: Mapping[str, Any]) -> str:
     lead = {
         provider_gate.BUDGET: "the hour's line stopped it, and it can run once the line frees",
         provider_gate.CEILING: (
-            f"the mirror's own call ceiling stopped it, so the next pass at the same ceiling "
-            f"does not plan it again; raise {MIRROR_CALLS_KEY}, or run the pass with a higher "
-            f"--calls, or run it by hand with a higher --calls"
+            f"the mirror's own call ceiling stopped it, so no pass plans it again until its "
+            f"ceiling is above this one: raise {MIRROR_CALLS_KEY} above it, or run the pass "
+            f"with a higher --calls, or run it by hand with a higher --calls"
         ),
         provider_gate.NIGHT: "the night's budget stopped it, so the next pass plans it",
     }.get(str(one["reason"]))

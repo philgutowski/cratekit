@@ -928,8 +928,9 @@ plans it, and the row names when one command's ceiling set the night's line
 (`night_capped`); one its own ceiling stops says so and is recorded
 (`mirror_stop`, in the installation's state), and the next pass at a ceiling
 no higher plans nothing, a warning naming the stop (`mirror-stopped-at-ceiling`),
-until `[provider] mirror_calls` is raised or the pass is run with a higher
-`--calls`, and a pass's plan at that higher ceiling that reaches its gate or
+until its ceiling is above the stop's: `[provider] mirror_calls` raised above
+it (and `calls_per_hour` where the hour's budget held it), or the pass run with
+a `--calls` above it, and a pass's plan at that higher ceiling that reaches its gate or
 has nothing to write clears it (a mirror run by hand does not); a stop record
 that cannot be read is a warning and the mirror is planned;
 INBOX the mirror could not read is a
@@ -5553,7 +5554,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `provider.reserve_share` | 0.25 (kept for writes and downloads) |
 | `provider.night_calls` | 1200 (the night pass's budget, noon to noon, every firing) |
 | `provider.night_calls_per_hour` | 600 (the hour the night pass holds the account to) |
-| `provider.mirror_calls` | 1000 (the account mirror a sync pass plans, held to the hour's budget) |
+| `provider.mirror_calls` | 1000 (the account mirror a sync pass plans, or `calls_per_command` where higher, held to the hour's budget) |
 | `labels.offer_per_sweep` | 10 |
 | `labels.new_playlist_age_days` | 30 |
 | `swipe.skip_days` | 7 |

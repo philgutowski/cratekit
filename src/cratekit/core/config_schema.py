@@ -500,7 +500,8 @@ DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 600
 #: The ceiling of its own the account mirror a sync pass plans last runs under
 #: (R-2817), set so a whole plan, measured at 677 to 805 calls, fits beside
 #: the pass's own spend. Held to the hour's budget, and the hour's line and the
-#: night's line still stop it first. A ``--calls`` the pass was run with sets it.
+#: night's line still stop it first. ``calls_per_command`` holds it where that is
+#: configured higher, and a ``--calls`` the pass was run with sets it.
 DEFAULT_PROVIDER_MIRROR_CALLS = 1000
 
 
@@ -522,7 +523,8 @@ class ProviderConfig:
     of which ``reserve_share`` is barred to read-only commands (U278);
     ``night_calls`` and ``night_calls_per_hour`` only lower these for the night
     pass (U293); ``mirror_calls`` is the ceiling of its own the account mirror
-    a sync pass plans last runs under, never past the hour's budget (R-2817).
+    a sync pass plans last runs under, or ``calls_per_command`` where that is
+    higher, never past the hour's budget (R-2817).
     """
 
     min_interval_s: float = DEFAULT_PROVIDER_MIN_INTERVAL_S

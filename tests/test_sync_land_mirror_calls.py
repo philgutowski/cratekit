@@ -66,7 +66,8 @@ def test_a_plan_its_ceiling_stopped_is_not_planned_again_at_that_ceiling_until_r
     stop, why = sync_mirror_stop.read()
     assert why is None and stop is not None
     assert (stop.ceiling, stop.calls) == (1000, 1000)
-    assert "does not plan it again; raise [provider] mirror_calls" in _note(envelope)["detail"]
+    assert "no pass plans it again until its ceiling is above this one: raise [provider] mirror_calls" in (
+        _note(envelope)["detail"])
 
     # THE SAME CEILING: nothing is dispatched and nothing is spent on the mirror.
     sent = len(stand.transport.calls)
@@ -79,7 +80,8 @@ def test_a_plan_its_ceiling_stopped_is_not_planned_again_at_that_ceiling_until_r
     row = _note(envelope)
     assert row["status"] == "warn"
     assert "stopped at its own call ceiling of 1000 call(s) after 1000" in row["detail"]
-    assert stop.at in row["detail"] and "raise [provider] mirror_calls" in row["detail"]
+    assert stop.at in row["detail"]
+    assert "once its ceiling is above 1000: raise [provider] mirror_calls above 1000" in row["detail"]
     assert sync_mirror_stop.read()[0] == stop
 
     # A HIGHER CEILING plans it, and a plan that reaches its gate clears the stop.
@@ -87,6 +89,7 @@ def test_a_plan_its_ceiling_stopped_is_not_planned_again_at_that_ceiling_until_r
     assert stand.stopped is None and stand.mirror_calls == TOO_BIG
     said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
     assert (said["state"], said["ceiling"], said["ceiling_raised"]) == (sync_owned_step.WAITING, 1200, True)
+    assert said["ceiling_key"] is None
     assert sync_mirror_stop.read() == (None, None)
 
 
@@ -193,3 +196,39 @@ def test_a_gate_with_a_folder_its_ceiling_refused_is_recorded_as_stopped(machine
     assert said["state"] == sync_owned_step.WAITING
     stop, why = sync_mirror_stop.read()
     assert why is None and stop is not None and stop.ceiling == 1000
+
+
+def test_a_stop_under_a_raised_calls_per_command_names_the_ceiling_to_pass(
+    machine, monkeypatch, tail, tmp_path
+):
+    """Review round two: stopped at 1500 under calls_per_command, a mirror_calls
+    raised only to 1200 still holds it back, and the row says to pass 1500."""
+    cfg, _script = machine
+
+    def configure(**provider) -> None:
+        current = config.load()
+        config.save(dataclasses.replace(current, provider=dataclasses.replace(current.provider, **provider)))
+        config.reset_cache()
+
+    configure(calls_per_command=1500, calls_per_hour=100_000)
+    _owned_whole(config.load(), monkeypatch)
+    Stand(monkeypatch, tail)
+    Rotation(monkeypatch, tail)
+    stand = Account(tmp_path, monkeypatch, tail, plan=1600, calls_per_hour=100_000)
+    exited(drive(["sync", "land", "--pairs"]))
+    assert stand.stopped is not None and stand.mirror_calls == 1500
+    assert sync_mirror_stop.read()[0].ceiling == 1500
+
+    configure(mirror_calls=1200)
+    envelope = _again(stand, 1600)
+    assert stand.opened_at is None
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["reason"], said["ceiling"]) == (sync_owned_step.MIRROR_STOPPED, 1500)
+    assert "raise [provider] mirror_calls above 1500" in _note(envelope)["detail"]
+
+    configure(mirror_calls=1700)
+    envelope = _again(stand, 1600)
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["ceiling"], said["ceiling_key"]) == (
+        sync_owned_step.WAITING, 1700, "[provider] mirror_calls")
+    assert sync_mirror_stop.read() == (None, None)

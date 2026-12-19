@@ -643,8 +643,9 @@ applies. A warn row says why and names any run still waiting: a folder
 refused or INBOX unread beside a waiting gate, the hour's line (with when it
 frees), the mirror's own call ceiling (`[provider] mirror_calls`, 1,000, or
 `calls_per_command` where that is higher, beside the pass's; a plan it stopped
-is not planned again at the same ceiling, the row saying so, until the key or
-the pass's `--calls` is raised, and a run by hand does not clear that), the night's
+is not planned again at the same ceiling, the row saying so, until
+`mirror_calls` or the pass's `--calls` is raised above the stop's ceiling,
+which the row names, and a run by hand does not clear that), the night's
 budget (under `sync night` held to one command's ceiling, 500, for the whole
 pass, which the row names when it stopped the mirror), or another run of
 `organize` waiting at the account gate, which is answered or cleared first
