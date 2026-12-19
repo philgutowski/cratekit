@@ -1,0 +1,251 @@
+name = "u1154"
+pass_kind = "full"
+
+[[rows]]
+id = "A1_left_row_clears"
+description = "_left: a row --leave named and rekordbox analysed still clears"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''        return replace(one, action=WAIT, why=LEFT)'''
+new = '''        return one'''
+
+[[rows]]
+id = "A2_left_inverted"
+description = "_left: keep every analysed row but the ones --leave named"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    if one.action == CLEAR and one.content_id in left:'''
+new = '''    if one.action == CLEAR and one.content_id not in left:'''
+
+[[rows]]
+id = "A3_unmatched_unrefused"
+description = "plan_clear: a leave naming no row the playlist holds is planned, not refused"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    if unmatched:
+        raise refuse(
+            LEAVE_UNMATCHED,'''
+new = '''    if False:
+        raise refuse(
+            LEAVE_UNMATCHED,'''
+
+[[rows]]
+id = "A4_unmatched_only_when_all"
+description = "plan_clear: refuse only when every leave is unmatched, so one real leave hides a stray one"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    if unmatched:
+        raise refuse(
+            LEAVE_UNMATCHED,'''
+new = '''    if unmatched and len(unmatched) == len(left):
+        raise refuse(
+            LEAVE_UNMATCHED,'''
+
+[[rows]]
+id = "A5_identity_without_leave"
+description = "identity: the digest leaves the rows --leave named out"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''        **({"leave": list(plan.leave)} if plan.leave else {}),
+    }'''
+new = '''    }'''
+
+[[rows]]
+id = "A6_apply_replans_without_leave"
+description = "apply_clear: the write handle's plan is taken without the approved plan's leaves"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    again = plan_clear(cfg, db, declared=declared, registry=registry, leave=plan.leave)'''
+new = '''    again = plan_clear(cfg, db, declared=declared, registry=registry)'''
+
+[[rows]]
+id = "A7_plan_forgets_leave"
+description = "plan_clear: the plan does not carry the leaves it was planned with"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''        leave=left,
+    )'''
+new = '''        leave=(),
+    )'''
+
+[[rows]]
+id = "C1_flag_read_as_none"
+description = "leaves: --leave given on the command line is read as no rows"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    return tuple(str(one) for one in getattr(args, "leave", None) or ())'''
+new = '''    return ()'''
+
+[[rows]]
+id = "C2_command_drops_leaves"
+description = "command: the command named to rehearse or apply carries no --leave"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    for one in left:
+        words += ["--leave", one]'''
+new = '''    for one in left:
+        pass'''
+
+[[rows]]
+id = "C3_refusal_names_bare_rehearse"
+description = "inbox_analyzed: the verb keeps the bare rehearse command, so a refusal names a rehearsal of other leaves"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    verb = replace(VERB, rehearse=command(plan.leave, rehearse=True))'''
+new = '''    verb = VERB'''
+
+[[rows]]
+id = "C4_lines_without_leave"
+description = "plan_lines: the rehearsal's lines leave the rows --leave named out"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''        "rows": {one.content_id: one.identity() for one in plan.members},
+        **({"leave": list(plan.leave)} if plan.leave else {}),'''
+new = '''        "rows": {one.content_id: one.identity() for one in plan.members},'''
+
+[[rows]]
+id = "C5_gate_hides_leaves"
+description = "facts: the gate does not name the rows --leave kept"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    if plan.leave:
+        titles ='''
+new = '''    if False:
+        titles ='''
+
+[[rows]]
+id = "C6_apply_hint_bare"
+description = "_rehearse: the rehearsal's screen names the apply without the leaves it rehearsed"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''        f"{command(plan.leave, rehearse=False)} to apply it"'''
+new = '''        f"crate inbox analyzed to apply it"'''
+
+[[rows]]
+id = "C7_flag_stored_once"
+description = "build: --leave stored once rather than appended, so a repeat keeps only the last"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''        "--leave",
+        action="append",'''
+new = '''        "--leave",
+        action="store",'''
+
+[[rows]]
+id = "K1_unmarked_constant_named"
+description = "dyn_constant: every constant grid is named, marked dyn or not"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_rekordbox_visit_skill.py", "tests/test_intake_land_dyn_native.py", "tests/test_analyze_adopt.py"]
+old = '''        return tuple(row for row in self.analysed if row.dyn and row.grid.state == CONSTANT)'''
+new = '''        return tuple(row for row in self.analysed if row.grid.state == CONSTANT)'''
+
+[[rows]]
+id = "K2_any_dyn_named"
+description = "dyn_constant: every dyn row is named whatever its grid"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_rekordbox_visit_skill.py", "tests/test_intake_land_dyn_native.py", "tests/test_analyze_adopt.py"]
+old = '''        return tuple(row for row in self.analysed if row.dyn and row.grid.state == CONSTANT)'''
+new = '''        return tuple(row for row in self.analysed if row.dyn)'''
+
+[[rows]]
+id = "K5_summary_empty"
+description = "summary: dyn_constant lists no row"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_rekordbox_visit_skill.py", "tests/test_intake_land_dyn_native.py", "tests/test_analyze_adopt.py"]
+old = '''                {"content_id": row.content_id, "title": row.title} for row in self.dyn_constant'''
+new = '''                {"content_id": row.content_id, "title": row.title} for row in ()'''
+
+[[rows]]
+id = "K6_warning_dropped"
+description = "warnings_of: no warning names the dyn rows on a constant grid"
+file = "src/cratekit/intake/check_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_rekordbox_visit_skill.py", "tests/test_intake_land_dyn_native.py", "tests/test_analyze_adopt.py"]
+old = '''    if constant:
+        # NEVER THE VERDICT'''
+new = '''    if False:
+        # NEVER THE VERDICT'''
+
+[[rows]]
+id = "K7_verdict_moved"
+description = "verdict: a dyn row on a constant grid makes the visit suspect"
+file = "src/cratekit/intake/rekordbox_check.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_rekordbox_visit_skill.py", "tests/test_intake_land_dyn_native.py", "tests/test_analyze_adopt.py"]
+old = '''        if any(row.suspect_grid for row in self.rows):
+            return SUSPECT'''
+new = '''        if any(row.suspect_grid for row in self.rows) or self.dyn_constant:
+            return SUSPECT'''
+
+[[rows]]
+id = "K8_message_reworded"
+description = "warnings_of: the message no longer says a Dynamic run is owed unless the record says one ran"
+file = "src/cratekit/intake/check_cli.py"
+surface = "user"
+tests = ["tests/test_analyze_check.py", "tests/test_rekordbox_visit_skill.py", "tests/test_intake_land_dyn_native.py", "tests/test_analyze_adopt.py"]
+old = '''                    + f"; a Dynamic run is owed for them unless the visit's record says "'''
+new = '''                    + f"; a Dynamic run may be wanted for them unless a record says "'''
+
+[[rows]]
+id = "E1_unanalysed_clears"
+description = "judge: a row rekordbox has not analysed clears (existing guard, U166)"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py", "tests/test_analyze_adopt.py"]
+old = '''    if not int(getattr(row, "Analysed", 0) or 0):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "E2_pathless_clears"
+description = "judge: a row marked analysed with no analysis file clears (existing guard, U166)"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py", "tests/test_analyze_adopt.py"]
+old = '''    if not str(getattr(row, "AnalysisDataPath", "") or "").strip():'''
+new = '''    if False:'''
+
+[[rows]]
+id = "E3_stale_plan_written"
+description = "apply_clear: a plan the write handle reads otherwise is written (existing guard, U166)"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py", "tests/test_analyze_adopt.py"]
+old = '''    if again.digest != plan.digest:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "E4_read_back_lost_unchecked"
+description = "assert_read_back: a waiting row gone after the commit is not refused (existing guard, U166)"
+file = "src/cratekit/intake/analyzed.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py", "tests/test_analyze_adopt.py"]
+old = '''    if lost or kept:'''
+new = '''    if kept:'''
+
+[[rows]]
+id = "E5_apply_unrehearsed"
+description = "inbox_analyzed: the apply is not held to an equal rehearsal (existing guard, U1138)"
+file = "src/cratekit/intake/analyzed_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_analyzed.py", "tests/test_analyze_check.py", "tests/test_gate_siblings.py", "tests/test_rekordbox_visit_skill.py"]
+old = '''    rehearsal_scoped.assert_may_apply(
+        verb, spec.name, found, needed, actor=approving_actor(ctx, spec)
+    )'''
+new = '''    pass'''
