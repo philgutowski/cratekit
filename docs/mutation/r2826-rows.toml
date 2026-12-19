@@ -1,0 +1,136 @@
+name = "r2826"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_no_uncap"
+description = "own_scope: keep the outer's capped night line for a scope with a ceiling of its own, so the mirror under a night is again held to what the pass left of one ceiling"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_night_mirror_line.py", "tests/test_sync_land_mirror_ceiling.py", "tests/test_provider_gate_night.py"]
+old = '''        night_line = night_line.uncapped()
+'''
+new = '''        night_line = night_line
+'''
+
+[[rows]]
+id = "M2_any_scope_uncaps"
+description = "own_scope: widen the night line for a scope with no ceiling of its own too, so a step spends a fresh configured ceiling past the pass's cap"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_night_mirror_line.py", "tests/test_provider_gate_night.py"]
+old = '''    if own is not None and night_line is not None:
+'''
+new = '''    if night_line is not None:
+'''
+
+[[rows]]
+id = "M3_nested_whole_unbounded"
+description = "night: a nested night keeps its own remainder past the outer's, so a widened step escapes the outer night"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_night.py", "tests/test_provider_gate_own_scope.py"]
+old = '''            whole=max(budget, min(remainder, whole_left)),
+'''
+new = '''            whole=max(budget, remainder),
+'''
+
+[[rows]]
+id = "M4_whole_not_kept"
+description = "night: record no remainder before the cap, so the mirror is never widened"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_night.py", "tests/test_provider_gate_own_scope.py", "tests/test_sync_night_mirror_line.py"]
+old = '''        capped=left_of_ceiling < int(calls), whole=remainder,
+'''
+new = '''        capped=left_of_ceiling < int(calls), whole=None,
+'''
+
+[[rows]]
+id = "M5_cause_line_words"
+description = "_night_cause: say the lower of the night and one ceiling for every line, so a widened line's stop is told falsely"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_night_mirror_line.py", "tests/test_provider_gate_night.py"]
+old = '''                if held.capped
+                else "what was left of the night's budget, [provider] night_calls, as it began"
+'''
+new = '''                if True
+                else "what was left of the night's budget, [provider] night_calls, as it began"
+'''
+
+[[rows]]
+id = "M6_skip_equal"
+description = "_night_short: skip when the remainder exactly equals the last whole plan, so a night with just room plans nothing"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_night_mirror_line.py"]
+old = '''    if left >= whole.calls:
+'''
+new = '''    if left > whole.calls:
+'''
+
+[[rows]]
+id = "M7_skip_ignores_total"
+description = "_night_short: read what is left without the gate's running total, so a night with too few left still spends on the plan"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_night_mirror_line.py"]
+old = '''    left = max(0, line.start + line.budget - total.calls)
+'''
+new = '''    left = max(0, line.start + line.budget)
+'''
+
+[[rows]]
+id = "M8_skip_ignores_ceiling"
+description = "_night_short: never weigh the ceiling held to the night's hour, so at the shipped numbers every firing spends on a plan that cannot finish"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_night_mirror_line.py"]
+old = '''    if ceiling["ceiling"] < whole.calls:
+'''
+new = '''    if ceiling["ceiling"] < 0:
+'''
+
+[[rows]]
+id = "M9_refused_is_whole"
+description = "_keep_stop: record a plan with a folder refused as the last whole plan, so the night's skip measures against a partial plan"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_night_mirror_line.py"]
+old = '''        if not record.get("refused"):
+'''
+new = '''        if True:
+'''
+
+[[rows]]
+id = "M10_whole_never_kept"
+description = "_keep_stop: never record the last whole plan, so the skip never fires"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_night_mirror_line.py"]
+old = '''            kept = sync_mirror_stop.record_whole(sync_mirror_stop.Whole(calls=calls, at=stamp))
+'''
+new = '''            kept = None
+'''
+
+[[rows]]
+id = "M11_unread_whole_silent"
+description = "_night_short: a last whole plan record that cannot be read is not said, so a broken record rides on a clean row"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_night_mirror_line.py"]
+old = '''        return None, [f"its last whole plan could not be read, so it was planned: {why}"]
+'''
+new = '''        return None, []
+'''
+
+[[rows]]
+id = "M12_whole_schema"
+description = "read_whole: read a record of another schema as this build's"
+file = "src/cratekit/cli/sync_mirror_stop.py"
+surface = "maintainer"
+tests = ["tests/test_sync_night_mirror_line.py", "tests/test_sync_land_mirror_calls.py"]
+old = '''    if fields.get("schema") != SCHEMA or calls is None or not isinstance(at, str):
+'''
+new = '''    if calls is None or not isinstance(at, str):
+'''
