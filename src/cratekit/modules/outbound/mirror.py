@@ -98,6 +98,8 @@ WITHDRAWN = "withdrawn: the provider no longer offers the track this row was lin
 RELINKED = f"{WITHDRAWN}, so it was matched again by its ISRC"
 #: The start of a remembered miss for such a row with no current release.
 NO_RELEASE = f"{WITHDRAWN}, and it has no current release"
+#: Why the ISRC's answer is no current release: the provider will not play it.
+UNPLAYABLE = "its ISRC names only a track the provider no longer offers"
 
 
 def title(folder: str, playlist: str) -> str:
@@ -234,9 +236,12 @@ class Matcher:
     ledger records a mirrored playlist's add refused. A row answered by one of
     them, by its link or its landing, asks ``track_offered`` once per track per
     run; only a False, not found or not playable, reads it withdrawn, and the
-    row is matched again by the same ``match_track`` call, ``withdrawn``
-    gathering what the ledger drops. Any other answer, or a read that fails,
-    keeps the track refused before, and a failure asks no more.
+    row is matched again by the same ``match_track`` call, its answer asked
+    the same once, ``withdrawn`` gathering what the ledger drops. Any other
+    answer, or a read that fails, keeps the track refused before, and a
+    failure asks no more. A row remembered withdrawn is never answered by its
+    landing's track, which is the withdrawn one, so an edit or ``rematch``
+    asks it by its ISRC the same way.
     """
 
     def __init__(
@@ -327,10 +332,6 @@ class Matcher:
             return "linked", (linked[0], linked[1], "")
         missed = self._misses.get(row.content_id)
         reason = missed[0] if missed is not None and tuple(missed[1]) == self.under(row) else None
-        # A ROW MISSED SINCE ITS TRACK WAS WITHDRAWN is never answered by its
-        # landing's track again, which is that track (U1161).
-        if reason is not None and reason.startswith(NO_RELEASE):
-            return "remembered", ("", "", reason)
         own = self._known.get(row.content_id)
         # ITS LANDING'S TRACK IS THE ONE WITHDRAWN, so a row changed since, or
         # asked again by --rematch, is asked by its ISRC instead.
@@ -358,13 +359,19 @@ class Matcher:
             elif kind == "remembered":
                 self.remembered += 1
             return answer
-        remote, isrc, reason = self._ask(row)
-        withdrawn = row.content_id in self._gone_rows
-        if not remote:
-            if withdrawn:
+        if row.content_id in self._gone_rows:
+            # REMEMBERED WITHDRAWN, asked again: the answer is checked playable,
+            # and a candidate that could not be read is no withdrawal's word.
+            remote, isrc, reason = self._current(row)
+            if remote:
+                return remote, isrc, RELINKED
+            if UNREAD not in reason:
                 reason = f"{NO_RELEASE}: {reason}"
             return self._missed(row, self.under(row), reason)
-        return remote, isrc, RELINKED if withdrawn else ""
+        remote, isrc, reason = self._ask(row)
+        if not remote:
+            return self._missed(row, self.under(row), reason)
+        return remote, isrc, ""
 
     def _ask(self, row: Row) -> tuple[str, str, str]:
         """The provider's answer for one row by its ISRC, ``(track, ISRC, "")`` or ``("", "", reason)``."""
@@ -385,9 +392,22 @@ class Matcher:
         return str(remote), said.isrc, ""
 
     def _gone(self, remote: str) -> bool:
-        """Whether a track the provider refused before is withdrawn, asked once per run (U1161)."""
-        if remote not in self._refused:
-            return False
+        """Whether a track the provider refused before is withdrawn (U1161)."""
+        return remote in self._refused and self._offered_now(remote) is False
+
+    def _current(self, row: Row) -> tuple[str, str, str]:
+        """A withdrawn row's current release by its ISRC, ``("", "", reason)`` for none (U1161).
+
+        THE ANSWER IS CHECKED PLAYABLE, one read, since the provider's ISRC
+        lookup can name the withdrawn track itself.
+        """
+        remote, isrc, reason = self._ask(row)
+        if remote and self._offered_now(remote) is False:
+            return "", "", UNPLAYABLE
+        return remote, isrc, reason or NO_MATCH
+
+    def _offered_now(self, remote: str) -> bool | None:
+        """Whether the catalogue still offers a track, asked once per run; None untold or unread."""
         if remote not in self._offered:
             answer: Any = None
             if not self.unchecked:
@@ -396,7 +416,7 @@ class Matcher:
                 except CratekitError as exc:
                     self.unchecked = exc.cause.message or exc.cause.reason
             self._offered[remote] = answer if isinstance(answer, bool) else None
-        return self._offered[remote] is False
+        return self._offered[remote]
 
     def _matched_again(self, row: Row, was: tuple[str, str, str]) -> tuple[str, str, str]:
         """A row whose track was withdrawn, matched to its current release or missed (U1161).
@@ -404,15 +424,13 @@ class Matcher:
         A candidate that could not be read says nothing, so the row keeps its
         answer and the ledger is left as it was, to be asked on the next run.
         """
-        gone = was[0]
-        remote, isrc, reason = self._ask(row)
+        remote, isrc, reason = self._current(row)
         if UNREAD in reason:
             return was
-        self.withdrawn[row.content_id] = gone
-        # A RELEASE ANSWERED WITHDRAWN THIS RUN, the track itself among them, is none.
-        if remote and self._offered.get(remote) is not False:
+        self.withdrawn[row.content_id] = was[0]
+        if remote:
             return remote, isrc, RELINKED
-        return self._missed(row, self.under(row), f"{NO_RELEASE}: {reason or NO_MATCH}")
+        return self._missed(row, self.under(row), f"{NO_RELEASE}: {reason}")
 
     def _missed(self, row: Row, under: tuple[str, ...], reason: str) -> tuple[str, str, str]:
         if UNREAD not in reason:

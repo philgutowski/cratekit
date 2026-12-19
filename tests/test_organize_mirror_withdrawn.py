@@ -136,11 +136,12 @@ def test_one_read_per_withdrawn_id_however_many_playlists_refused_it(world):
     world.mirror(folder("Techno", Low=(1, 2), Med=(2, 3)), folder("House", Low=(2,)))
     world.run()
     _withdraw(world, 2, now="r902")
+    # ONE READ OF THE WITHDRAWN TRACK AND ONE OF ITS CURRENT RELEASE, for three rows.
     area = _plan(world, _shown())
-    assert world.account.offers_asked == ["r2"]
+    assert world.account.offers_asked == ["r2", "r902"]
     # Techno's two playlists and House's one each take the current release.
     assert [sum(item.get("withdrawn, matched again", 0) for item in one.items[1:]) for one in area.steps] == [2, 1]
-    assert "1 of them withdrawal check(s)" in area.facts[account_mirror.PLAN_FACT]
+    assert "2 of them withdrawal check(s)" in area.facts[account_mirror.PLAN_FACT]
 
 
 def test_an_apply_stopped_part_way_keeps_the_relink(world):
@@ -239,7 +240,7 @@ def test_a_landed_row_answered_by_its_own_track_is_checked_too(world, monkeypatc
     world.account.catalog["c2"] = "r902"
     item = _low(_plan(world, _shown()))
     assert item["withdrawn, matched again"] == 1 and item["add"] == 1
-    assert world.account.offers_asked == ["r2"]
+    assert world.account.offers_asked == ["r2", "r902"]
 
 
 def test_the_folders_own_apply_drops_the_withdrawn_link_before_it_links_again(world):
@@ -310,4 +311,37 @@ def test_an_apply_with_no_recorded_plan_drops_the_withdrawn_link_before_it_remem
     world.mirror(folder("Techno", Low=(1, 2)), folder("House", Low=(3,)))
     world.run()
     assert "c2" not in ledger.mirror_links(world.cfg)
+    assert ledger.mirror_misses(world.cfg)["c2"][0].startswith(mirror.NO_RELEASE)
+
+
+def test_rematch_whose_isrc_still_names_the_withdrawn_track_is_no_current_release(world, monkeypatch):
+    """Round two's finding: the ISRC lookup can name the withdrawn track itself, once it is off the refused record."""
+    monkeypatch.setattr(account_mirror, "landed_tracks", lambda _cfg: {"c2": "r2"})
+    _refused_once(world, 2)
+    world.account.withdrawn.add("r2")
+    first = _low(_plan(world, _shown()))
+    assert first["withdrawn, unmatched"] == 1
+    item = _low(_plan(world, _rematch()))
+    assert item["withdrawn, unmatched"] == 1 and item["add"] == 0
+    assert "withdrawn, matched again" not in item
+    assert "c2" not in ledger.mirror_links(world.cfg)
+    assert ledger.mirror_misses(world.cfg)["c2"][0] == f"{mirror.NO_RELEASE}: {mirror.UNPLAYABLE}"
+
+
+def test_a_current_release_the_provider_will_not_play_is_no_current_release(world):
+    _refused_once(world, 2)
+    _withdraw(world, 2, now="r902")
+    world.account.withdrawn.add("r902")
+    item = _low(_plan(world, _shown()))
+    assert item["withdrawn, unmatched"] == 1 and item["add"] == 0
+    assert world.account.offers_asked == ["r2", "r902"]
+
+
+def test_a_remembered_withdrawn_row_whose_candidates_could_not_be_read_is_not_counted_withdrawn(world):
+    _refused_once(world, 2)
+    _withdraw(world, 2, now=None)
+    _plan(world, _shown())
+    world.account.reasons["c2"] = f"one release: {mirror.UNREAD}"
+    item = _low(_plan(world, _rematch()))
+    assert "withdrawn, unmatched" not in item and item["add"] == 0
     assert ledger.mirror_misses(world.cfg)["c2"][0].startswith(mirror.NO_RELEASE)
