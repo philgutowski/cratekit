@@ -146,14 +146,16 @@ MODULE_VERBS: tuple[Entry, ...] = (
         name="export.set",
         summary=(
             "make an identified set or a typed tracklist a private playlist on the "
-            "streaming account; adds, never removes"
+            "streaming account; with --prune, take off the tracks it added that the "
+            "list no longer names"
         ),
         module="cratekit.export.set_cli", builder="build_set", handler_key="export.set",
         feature_rows=(36,), module_id="export", emits=frozenset({"plan"}), output_schema="plan/1",
-        #: The account only, and not destructive, as ``export.playlist``: a
-        #: private playlist is created and filled. ``--rename`` (U140) retitles
-        #: one this product made to its INSPIRATION name and takes nothing away.
-        writes=frozenset({"remote"}),
+        #: The account only: a private playlist is created and filled, and
+        #: ``--rename`` (U140) retitles one this product made to its INSPIRATION
+        #: name. Destructive since U1151, for ``label.prune``'s reason: ``--prune``
+        #: takes tracks this verb added off the playlist it made.
+        writes=frozenset({"remote"}), destructive=True,
         # The library: the backfill and the rename read the database (U129).
         doctor_checks=("library.mounted", "credential.provider"),
         gates=(

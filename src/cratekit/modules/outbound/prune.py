@@ -1,14 +1,18 @@
 """Taking tracks off a playlist this product made on the account (R-836).
 
 The account protocol's one removal, ``remove_tracks``, planned and applied,
-from two kinds of playlist only: a label year playlist ``label playlists``
+from three kinds of playlist only: a label year playlist ``label playlists``
 CREATED, for a release the genre gate now holds, the catalogue no longer
-confirms, or a track ``crate delete review`` removed (U243); and a playlist
-``export playlist`` made, for a track no longer in its library playlist.
+confirms, or a track ``crate delete review`` removed (U243); a playlist
+``export playlist`` made, for a track no longer in its library playlist; and a
+set playlist ``export set`` made, for a track it added that no line of the
+corrected list matches, asked for by ``export set --prune`` (U1151).
 
-ITS OWN VERBS (R-836), since both builders promise on their gates never to take
-anything away, and a removal folded into the export job would change its digest
-and its resume.
+ITS OWN VERBS (R-836) for the first two, since both builders promise on their
+gates never to take anything away, and a removal folded into the export job
+would change its digest and its resume. The set's is asked on ``export set``'s
+own gate, its take offs in its digest beside its adds, and only with
+``--prune``, so a rerun without it is the add only run it always was.
 
 ONLY WHAT THE LEDGER SAYS THE PRODUCT PUT THERE, from a playlist
 ``ledger.product_made`` vouches for, so a person's track or a playlist adopted
@@ -44,6 +48,8 @@ _ORIGIN = ("outbound", "prune")
 #: What a plan prunes: a label's year playlists, or one exported playlist.
 LABEL = "label-prune"
 EXPORTED = "export-prune"
+#: U1151. A set playlist ``export set --prune`` corrects to its list.
+SET = "set-prune"
 
 #: How many tracks one removal carries, so each is recorded as it lands.
 CHUNK = 50
@@ -164,6 +170,26 @@ def _step(
             raise
         why = f"the playlist could not be read, so nothing is taken off it: {exc.cause.message}"
         return PlaylistPrune(key, name, remote_id, why=why, would=len(wanted))
+    return step_of(key, name, remote_id, wanted, names, order)
+
+
+def step_of(
+    key: str,
+    name: str,
+    remote_id: str,
+    leaving: Iterable[str],
+    names: Mapping[str, tuple[str, str]],
+    order: Sequence[str],
+) -> PlaylistPrune | None:
+    """One playlist's step from the tracks that should leave it and a reading already taken.
+
+    ``names`` is :meth:`track_names`'s reading of it and ``order`` its tracks
+    in order. On it once is taken off, more than once left alone, no longer on
+    it settled; None when nothing should leave.
+    """
+    wanted = sorted(set(leaving))
+    if not wanted:
+        return None
     copies = Counter(order)
     asked = set(wanted)
     take = tuple(
@@ -354,15 +380,24 @@ def plan_export(
     return Plan(kind=EXPORTED, subject=playlist_key, playlists=(step,) if step is not None else ())
 
 
-def _not_made(remote_id: str) -> CratekitError:
+def unsent(message: str, step: str, detail: dict[str, Any]) -> CratekitError:
+    """A removal refused before anything was asked of the provider, saying why and what next."""
     return refuse(
         "outbound-remove-refused",
-        f"the outbound ledger no longer records the playlist {remote_id} as one this "
-        f"product created, so no track was taken off it",
-        steps=("run the prune again, so its plan is built against the ledger as it is",),
+        message,
+        steps=(step,),
         scope=Scope.RUN,
         origin=_ORIGIN,
-        detail={"playlist_id": remote_id, "problem": "not-product-made"},
+        detail=detail,
+    )
+
+
+def _not_made(remote_id: str) -> CratekitError:
+    return unsent(
+        f"the outbound ledger no longer records the playlist {remote_id} as one this "
+        f"product created, so no track was taken off it",
+        "run the prune again, so its plan is built against the ledger as it is",
+        {"playlist_id": remote_id, "problem": "not-product-made"},
     )
 
 
@@ -399,6 +434,8 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: Plan, done: Prune
                 )
             if planned.kind == LABEL:
                 ledger.record_label_pruned(cfg, planned.subject, step.key, chunk)
+            elif planned.kind == SET:
+                ledger.forget_set_tracks(cfg, step.key, chunk)
             else:
                 ledger.record_playlist_pruned(cfg, step.key, chunk)
             for one in chunk:

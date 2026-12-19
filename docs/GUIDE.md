@@ -2417,6 +2417,7 @@ continue; nothing fetched is fetched again. It needs a native intake tree.
 crate intake set https://example.com/mix --dj NAME --set-name NAME
 crate intake land-set JOB [JOB ...]         # each identified set to its landing gate, in a folder of its own
 crate export set TRACKLIST [--name NAME]    # a set or typed tracklist as a private account playlist
+crate export set TRACKLIST --prune          # rerun on a corrected list, taking off what it no longer names
 crate export archive [NAME]                 # file a downloaded set's playlist in Downloaded Sets <year>, recorded as taken
 ```
 
@@ -2465,13 +2466,29 @@ account playlist, and fills a recorded one still empty on the account with
 nothing asked for, as an apply broken on its first add leaves it, never making
 it twice (one the account cannot read is named for a later sitting); `--rename
 JOB` renames one to its INSPIRATION name.
+Run again on a corrected tracklist (a false hit struck, a duplicate version
+dropped), `export set` adds what newly matches and leaves the rest; its screen
+says how many tracks it added before that no line now matches. With `--prune`
+it also takes those tracks off, on the same gate, its adds and take offs shown
+apart by artist and title and both under its digest, and the ledger forgets
+each one taken off, so a line naming it again adds it again (one whose removal
+the account's read back could not confirm stays recorded, and is said as left in
+the record on the next run). Only a track this
+verb recorded as added, and still on the playlist, leaves: one put on the
+playlist by hand, one on it twice, and one a line that matched nothing this run
+may still name stay and are named, and a list with no line matched takes
+nothing off. A recorded track already off the playlist stays recorded, so a
+person's removal is never put back. `--prune` needs a tracklist and a set the
+ledger records under the name; anything else refuses before any line is
+searched. Reordering is not done.
 A continued run (`run decide ... apply --continue`) applies the rows its gate
 showed: it searches nothing again, so a search that answers otherwise a minute
 later cannot make the gate stale. It stops only when what is written changed
 (a track put on the playlist by hand, a playlist another run made, a tracklist
-edited since, which is matched afresh), and its screen's `changed since it was
-shown` line names each playlist and track that moved since the answer; a run
-started by a build before this one has no frozen rows and names nothing.
+edited since, which is matched afresh, a track to take off moved), and its
+screen's `changed since it was shown` line names each playlist and track that
+moved since the answer; a run started by a build before this one has no frozen
+rows and names nothing.
 `export archive` with no name archives every recorded set whose download is
 proven.
 
@@ -3918,7 +3935,7 @@ Electronica / Other.
 | `tag backlog [--catalogue]` | Sorts every row adoption leaves under needs genre, and any such row whose file is outside the library root, by cause, names the verb that settles each and one question per genre word no folder takes; writes nothing. |
 | `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. |
 | `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. A row it moves out of a genre folder, Electronica / Other for one that had no genre or one too coarse, is recorded for `adopt move`. |
-| `tag suggest [--band] [--set ID=GENRE] [--catalogue]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
+| `tag suggest [--band] [--leave ID] [--set ID=GENRE] [--catalogue] [--playlist PATH]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues, across the library or only the rows named playlists or folders hold; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
 | `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
 | `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
@@ -3948,6 +3965,21 @@ CONTENT_ID` holds it. The run that
 applies takes the plan again and refuses `decision-stale` if anything moved.
 It writes the file's genre tag with its hand mark, and then the row's genre,
 and nothing else.
+
+**Suggesting genres for one batch (U1153).** `tag suggest --playlist PATH`
+offers only the rows the named playlist holds, by its row id or its path from
+the top of the tree as `playlist add` takes one (`--playlist "INBOX / New
+Batch"`); a folder takes every playlist under it, and the option repeats. Every
+other row still votes, so a row is suggested exactly as a whole library run
+would suggest it. A path that names no playlist, two nodes, a removed or smart
+playlist, or a folder holding no playlist refuses before any catalogue is
+asked; a smart playlist under a named folder is passed and listed at the gate
+under `scope`. `--leave`, `--band` and `--set` work inside the scope as they do
+across the library, and an identifier outside it is named as matching nothing
+in the scope. The scope is part of the plan's digest and is kept on the run,
+so `crate --run RUN tag suggest` plans the same scope with no `--playlist`
+given, and a continue naming another scope refuses
+(`review-selection-invalid`) rather than widen it.
 
 **A genre you set by hand stays set (U1025).** Every genre you choose, with
 `tag set`, with a `tag suggest --set` pick, or on the phone through `swipe
@@ -5195,9 +5227,9 @@ answered, `session`, `app` or the name given.
   `analyze run` renames nothing since U343.
 - **The account** is written behind explicit gates. Exports and label
   playlists add only; removals happen only where a verb names them on its
-  gate (`export prune`, `label prune`, `label heard`, `sync pair`, organize's
-  `root` and `mirror`, `swipe unlist`, and `swipe unheart`, the one verb that
-  takes a heart off).
+  gate (`export prune`, `export set --prune`, `label prune`, `label heard`,
+  `sync pair`, organize's `root` and `mirror`, `swipe unlist`, and `swipe
+  unheart`, the one verb that takes a heart off).
 - **Rollback**: `crate restore list` shows what a restore would undo.
 
 ### Using DEADCA7 beside Cratekit
