@@ -154,7 +154,8 @@ def test_the_hours_line_still_stops_the_mirror_as_a_warn_row_naming_when(
 
 @pytest.mark.parametrize("night", [600, 480], ids=["held-to-the-ceiling", "the-nights-own-line"])
 def test_the_nights_budget_still_bounds_the_mirror(machine, monkeypatch, tail, tmp_path, night):
-    """As ``sync night`` opens it around the pass: the lower of the night's and one ceiling."""
+    """As ``sync night`` opens it around the pass: the pass's own work under the lower of
+    the night's and one ceiling, the mirror under what was left of the night (R-2826)."""
     cfg, _script = machine
     _owned_whole(cfg, monkeypatch)
     Stand(monkeypatch, tail)
@@ -165,17 +166,15 @@ def test_the_nights_budget_still_bounds_the_mirror(machine, monkeypatch, tail, t
     ) as held:
         envelope = exited(drive(["sync", "land", "--pairs"]))
     assert stand.stopped is not None and stand.stopped.cause.reason == provider_gate.NIGHT
-    assert stand.mirror_calls == held.budget - PASS_SPENT
+    assert stand.mirror_calls == night - PASS_SPENT
     said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
     assert (said["state"], said["reason"]) == (sync_owned_step.UNPLANNED, provider_gate.NIGHT)
     row = _note(envelope)
     assert row["status"] == "warn"
     assert "the night's budget stopped it, so the next pass plans it" in row["detail"]
-    # R-2817: THE NIGHT'S LINE KEEPS ITS ONE CEILING CAP, and the row names it when it stopped it.
-    capped = "the night's line was held to one command's ceiling, 500 call(s)"
-    assert (capped in row["detail"]) is held.capped
-    assert said.get("night_capped", False) is held.capped
+    # R-2826: THE ONE CEILING CAP NEVER REACHES THE MIRROR, so no row names it.
     assert held.capped is (night == 600)
+    assert "one command's ceiling" not in row["detail"] and "night_capped" not in said
 
 
 def test_a_pass_run_with_a_raised_ceiling_gives_its_mirror_that_ceiling_named_as_raised(
