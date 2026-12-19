@@ -330,7 +330,7 @@
         "tests/test_organize_mirror_withdrawn.py::test_an_apply_with_no_recorded_plan_drops_the_withdrawn_link_before_it_remembers_the_miss",
         "tests/test_organize_mirror_withdrawn.py::test_rematch_asks_a_landed_withdrawn_row_by_its_isrc_never_its_landing",
         "tests/test_organize_mirror_withdrawn.py::test_rematch_whose_isrc_still_names_the_withdrawn_track_is_no_current_release",
-        "tests/test_organize_mirror_withdrawn.py::test_the_body_stars_shape_three_rows_with_no_release_and_two_with_new_ids",
+        "tests/test_organize_mirror_withdrawn.py::test_the_briefs_shape_three_rows_with_no_release_and_two_with_new_ids",
         "tests/test_organize_mirror_withdrawn.py::test_the_folders_own_apply_drops_the_withdrawn_link_before_it_links_again"
       ],
       "promoted": false,
@@ -398,7 +398,7 @@
         "tests/test_organize_mirror_withdrawn.py::test_a_withdrawn_track_with_a_current_release_is_matched_again_and_added",
         "tests/test_organize_mirror_withdrawn.py::test_one_read_per_withdrawn_id_however_many_playlists_refused_it",
         "tests/test_organize_mirror_withdrawn.py::test_rematch_asks_a_landed_withdrawn_row_by_its_isrc_never_its_landing",
-        "tests/test_organize_mirror_withdrawn.py::test_the_body_stars_shape_three_rows_with_no_release_and_two_with_new_ids"
+        "tests/test_organize_mirror_withdrawn.py::test_the_briefs_shape_three_rows_with_no_release_and_two_with_new_ids"
       ],
       "promoted": false,
       "subset_deaths": null,
@@ -525,7 +525,7 @@
         "tests/test_organize_mirror_withdrawn.py::test_a_withdrawn_track_with_a_current_release_is_matched_again_and_added",
         "tests/test_organize_mirror_withdrawn.py::test_a_withdrawn_track_with_no_current_release_is_named_unmatched_and_not_asked_again",
         "tests/test_organize_mirror_withdrawn.py::test_an_apply_stopped_part_way_keeps_the_relink",
-        "tests/test_organize_mirror_withdrawn.py::test_the_body_stars_shape_three_rows_with_no_release_and_two_with_new_ids",
+        "tests/test_organize_mirror_withdrawn.py::test_the_briefs_shape_three_rows_with_no_release_and_two_with_new_ids",
         "tests/test_organize_mirror_withdrawn.py::test_the_folders_own_apply_drops_the_withdrawn_link_before_it_links_again"
       ],
       "promoted": false,
@@ -609,7 +609,7 @@
         "tests/test_organize_mirror_withdrawn.py::test_one_read_per_withdrawn_id_however_many_playlists_refused_it",
         "tests/test_organize_mirror_withdrawn.py::test_rematch_asks_a_landed_withdrawn_row_by_its_isrc_never_its_landing",
         "tests/test_organize_mirror_withdrawn.py::test_rematch_whose_isrc_still_names_the_withdrawn_track_is_no_current_release",
-        "tests/test_organize_mirror_withdrawn.py::test_the_body_stars_shape_three_rows_with_no_release_and_two_with_new_ids",
+        "tests/test_organize_mirror_withdrawn.py::test_the_briefs_shape_three_rows_with_no_release_and_two_with_new_ids",
         "tests/test_organize_mirror_withdrawn.py::test_the_gates_rebuild_shows_the_same_counts_and_digest"
       ],
       "promoted": false,

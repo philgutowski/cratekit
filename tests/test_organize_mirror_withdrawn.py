@@ -186,7 +186,7 @@ def test_a_landed_row_whose_own_track_was_withdrawn_is_not_offered_it_again(worl
     assert item["withdrawn, unmatched"] == 1 and item["add"] == 0
 
 
-def test_the_body_stars_shape_three_rows_with_no_release_and_two_with_new_ids(world):
+def test_the_briefs_shape_three_rows_with_no_release_and_two_with_new_ids(world):
     """The 2026-12-19 case, made up names: five remix rows refused, all withdrawn."""
     gone = (2, 3, 4, 5, 6)
     _refused_once(world, *gone, low=(1, *gone))
