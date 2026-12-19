@@ -3,6 +3,19 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-19, U1156: intake unland's refusals and notes.
+    'intake/unland.py': [
+        'decision-stale',
+        'intake-unland',
+        'internal-error',
+        'snapshot-integrity-failed',
+        'unland-row-refused',
+        'unland-rows-invalid',
+        'utf-8',
+    ],
+    'intake/unland_cli.py': [
+        'intake-unland-files-stayed', 'intake-unland-records-unreadable', 'refused-by-policy',
+    ],
     # 2026-12-17, U1142: playlist add's notes; 2026-12-19, U1152: its order file's ignored rows.
     'intake/playlist_add_cli.py': [
         'playlist-add-already',
@@ -312,6 +325,8 @@ NAMED_WITHOUT_OWN = {
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
+    # 2026-12-19, U1156: intake unland names its two refusals.
+    'intake/unland.py': ['unland-row-refused', 'unland-rows-invalid'],
 }
 
 NAMED_WITH_OWN = {
@@ -324,9 +339,17 @@ NAMED_WITH_OWN = {
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
+    # 2026-12-19, U1156: intake unland names its two refusals.
+    'intake/unland.py': ['unland-row-refused', 'unland-rows-invalid'],
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-19, U1156: intake unland, its engine and its verb.
+    'intake/unland.py': [
+        'decision-stale', 'internal-error', 'snapshot-integrity-failed', 'unland-row-refused',
+        'unland-rows-invalid',
+    ],
+    'intake/unland_cli.py': ['refused-by-policy'],
     # 2026-12-10, U1097: playlist redate, its engine and its verb.
     'intake/redate.py': ['decision-stale', 'internal-error', 'whitelist-violation'],
     'intake/redate_cli.py': ['internal-error'],
@@ -469,9 +492,11 @@ LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'intake/rehearsal.py',  # 2026-11-23, U331: moved from core with the module.
     'intake/rehearsal_scoped.py',  # 2026-12-17, U1138: the copy's sizes in bytes.
     'intake/rekordbox_check.py',  # 2026-11-23, U331: moved from analysis, the wheel's twelve.
+    'intake/unland.py',  # 2026-12-19, U1156: the reasons shown, ten at most.
 })
 
 # 2026-12-17, U1138: the copy's sizes are counted in bytes beside its refusal.
 NAMED_WITH_INTEGER = frozenset({
     'intake/rehearsal_scoped.py',
+    'intake/unland.py',  # 2026-12-19, U1156
 })

@@ -3192,3 +3192,75 @@ set asserts the refusal. Ledger only.
 **Measured cost.** Not driven. A hand script removing a whole playlist or a heart on an account opened with no argument is told the wrong reason, as the session of 2026-12-18 was for a track removal; nothing is written either way.
 
 **Closes when:** each of the three refuses a missing configuration with `no-configuration` before its own reason, by the same split. Ledger only: a misleading message on a refusal that already writes nothing.
+
+---
+
+## R-2793. The menu bar app lists the intake unland gate with Apply enabled, and an Apply from it always refuses
+
+**Found:** at the review of #1613, U1156, 2026-12-19.
+
+**The mechanism.** The menu bar app lists every waiting gate. `intake.unland.confirm` is shown as "False match removal" with Apply enabled, but the verb refuses any answer recorded as `app` or as a phone, `refused-by-policy`, since only `crate swipe apply` writes the live database with no person at its gate. The Swift side (`GateScreen`) was not changed by this card, whose container has no Swift toolchain.
+
+**Measured cost.** Driven on the Python side: the app's answer refuses with nothing written, and a person's answer on the same run then applies. The tap that always fails was not driven in the app.
+
+**Closes when:** `GateScreen` marks `intake.unland.confirm` unavailable to the app, in a Swift card. Ledger only: nothing is written and the refusal says why.
+
+---
+
+## R-2794. A row landed before landings recorded their rows cannot be taken out by intake unland
+
+**Found:** at the build of #1613, U1156, 2026-12-19.
+
+**The mechanism.** `crate intake unland` takes a row only when a native landing's session record of this database names it under the UUID it holds now (`collection_landed`, R-1037). A row an intake file landing made, or one a native landing made before R-1037 recorded its rows, has no such record and refuses as no Cratekit landing's, the conservative reading of the card.
+
+**Measured cost.** A refusal, never a wrong removal; such a row still needs rekordbox's own Remove from Collection at an attended sitting. How many rows of the live library are of that age was not measured.
+
+**Closes when:** Phillip asks for older landings to be read from another record, or never. Ledger only.
+
+---
+
+## R-2795. A landing a restored database undid reads already removed in intake unland, while delete review reads it rolled back
+
+**Found:** at round two of the review of #1613, U1156, 2026-12-19.
+
+**The mechanism.** `recorded_gone` takes any id a landing's record of this database names as a row this library held, so a gone landed row answers `no effect, already removed`. A landing undone by a database put back (a restore, a bare metal recovery, a hand copy) leaves the same shape, and `crate delete review` reads that landing as rolled back (R-1844) and keeps its file.
+
+**Measured cost.** Driven by the review with a hand copy of the database: unland reports the row already removed and exits OK, and the landed file stays in the processed tree with nothing offering it to the Trash. The row is out of the collection, as asked, and R-1844 decided keeping a rolled back landing's file costs nothing; what is false is the reason given.
+
+**Closes when:** a gone row only a landing names is read through `landed_absences`' standing test, and one whose landing does not stand gets its own no effect reason, its landing undone and its file kept. Ledger only.
+
+---
+
+## R-2796. An intake unland that stops between the removal and the file move leaves its files to delete review
+
+**Found:** at the review of #1613, U1156, 2026-12-19.
+
+**The mechanism.** `crate intake unland` takes the rows out through `commit_removal`, then moves each file through `deletion.run.finish_removed`. A pass that stops between the two, by a kill or by a volume or Trash refusal the check before the gate did not see, says which session removed the rows. A rerun then reads each row as already removed, since this verb's own record names it, and plans nothing. `crate swipe apply` instead finishes such rows on its next pass (`finishing`).
+
+**Measured cost.** Driven by the review with `finish_removed` patched to refuse after the commit: the file stays where it is with no tombstone, and `crate delete review` offers it as any removed row's file (driven), so nothing is lost. If the person then declines the file there, its version is never tombstoned. No real producer was driven.
+
+**Closes when:** a gone row this verb's own removal record names, with no tombstone yet, is answered as finishing and handed to `finish_removed`, as swipe apply does. Ledger only: nothing is lost and the refusal says what to do.
+
+---
+
+## R-2797. The tombstone intake unland writes may keep the track that was wanted from landing again
+
+**Found:** at the review of #1613, U1156, 2026-12-19.
+
+**The mechanism.** The card asks that each row taken out is tombstoned so no sync lands it again, so the verb uses `finish_removed`, which tombstones the row's version by its artist and title. Acquisition suppresses any wanted track under that identity. A false match is a wrong file landed for a wanted track: if its row carries the wanted track's artist and title, the tombstone would keep the right file from ever landing.
+
+**Measured cost.** Unmeasured: no landing whose falsely matched row carries the wanted track's name was driven. The attended live run on a throwaway landed track is where it can be read.
+
+**Closes when:** Phillip's sitting confirms, from a real false match, whether the row carries the file's own tags or the wanted track's; if the wanted track's, the verb records its removal without a tombstone. Ledger only until measured.
+
+---
+
+## R-2798. When the session log cannot be listed, the intake unland refusal says one record could not be read
+
+**Found:** at round two of the review of #1613, U1156, 2026-12-19.
+
+**The mechanism.** `session.scan_log` returns the log directory itself as the one unread entry when the log cannot be listed, and `assert_whole` counts it as "1 session record(s) could not be read".
+
+**Measured cost.** Driven by the review with the listing patched to fail: the plan still refuses, so nothing is written; the wording understates that the whole log went unread. A real producer was not driven, since the container runs as root.
+
+**Closes when:** the refusal says the session log could not be listed when the unread entry is the log directory. Ledger only.
