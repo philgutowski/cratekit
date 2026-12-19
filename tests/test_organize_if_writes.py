@@ -191,3 +191,17 @@ def test_the_calls_a_cheap_plan_names_never_fall_under_the_configured_ceiling(wo
     monkeypatch.setattr(provider_gate, "process_spend", lambda: provider_gate.Spend())
     fact = _refused(IF_WRITES, ACCOUNT_GATE)["cause"]["detail"]["shown"][organize_cli.CALLS_FACT]
     assert fact["calls"] == config.load().provider.calls_per_command == 500, fact
+
+
+def test_the_calls_to_continue_count_the_writes_beside_the_plans_spend(machine, monkeypatch):
+    """A node made, removed or renamed is a call, and so is each hundred tracks."""
+    from cratekit.organize.steps import PLANNED, Area, Step
+
+    counts = {"create folder": 1, "create playlist": 2, "remove playlist": 1, "rename": 1,
+              "add": 1950, "remove": 101, "unmatched": 40, "left": 3}
+    area = Area(name="account", steps=[Step(key="mirror:Techno", title="t", state=PLANNED,
+                                            detail="", counts=counts)])
+    # 5 nodes, 20 add calls, 2 remove calls: 27 writes beside the plan's 600 calls.
+    monkeypatch.setattr(provider_gate, "process_spend", lambda: provider_gate.Spend(calls=600))
+    fact = organize_cli._calls_to_continue(machine, area, provider_gate.Spend())
+    assert fact["calls"] == 1000, fact  # 627 and half again, 940.5, in hundreds
