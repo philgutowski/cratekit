@@ -38,7 +38,9 @@ MIRROR_PLAN = 300
 class Account:
     """A real provider gate on a fake clock, and the pass's and the mirror's calls through it."""
 
-    def __init__(self, tmp_path, monkeypatch, tail, *, plan: int = MIRROR_PLAN, **settings) -> None:
+    def __init__(
+        self, tmp_path, monkeypatch, tail, *, plan: int = MIRROR_PLAN, spent: int = PASS_SPENT, **settings
+    ) -> None:
         clock = Clock()
         self.gate = Gate(
             GateSettings(min_interval_s=1.0, **settings),
@@ -56,7 +58,7 @@ class Account:
 
         def spent_then_rotate(chain) -> Any:
             # THE PASS'S OWN SPEND, in the pass's own scope, before the mirror.
-            for _ in range(PASS_SPENT):
+            for _ in range(spent):
                 self.send()
             return rotate(chain)
 

@@ -414,6 +414,23 @@ def test_the_pass_runs_under_the_nights_line_and_hour(plain, one_pass):
     assert os.environ.get(provider_gate.NIGHT_ENV) is None, "the line outlived the pass"
 
 
+def test_the_pass_runs_under_the_shipped_night_hour_of_1000(plain, one_pass):
+    """R-2828: room for a whole account mirror plan, under the night's 1,200."""
+    drive(["sync", "night"])
+    assert one_pass.hours == [1000]
+
+
+def test_an_installation_that_sets_the_night_hour_keeps_its_own_under_sync_night(plain, one_pass):
+    from tests.test_config import valid_data
+
+    data = valid_data(plain.library.root, profile={"name": "slim"})
+    data["provider"] = {"night_calls_per_hour": 600}
+    config.save(config.from_dict(data))
+    config.reset_cache()
+    drive(["sync", "night"])
+    assert one_pass.hours == [600]
+
+
 def test_a_night_already_spent_refuses_before_any_call(plain, one_pass):
     _gate_total(0)
     _spent(plain)

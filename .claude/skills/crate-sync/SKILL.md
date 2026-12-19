@@ -647,7 +647,7 @@ is not planned again at the same ceiling, the row saying so, until
 `mirror_calls` or the pass's `--calls` is raised above the stop's ceiling,
 which the row names, and a run by hand does not clear that), the night's
 budget (under `sync night` the mirror runs under its own ceiling, held to the
-night's hour of 600, and what is left of the night as the firing began; a
+night's hour of 1,000, and what is left of the night as the firing began; a
 ceiling or remainder below the last whole plan's calls plans nothing,
 `mirror-night-too-small`, which this pass plans), or another run of
 `organize` waiting at the account gate, which is answered or cleared first

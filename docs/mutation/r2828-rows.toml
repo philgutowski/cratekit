@@ -1,0 +1,57 @@
+name = "r2828"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_hour_back_to_600"
+description = "config_schema: the night's hour defaults to 600 again, so the mirror's ceiling under a night is held below every whole plan and no firing can plan one"
+file = "src/cratekit/core/config_schema.py"
+surface = "user"
+tests = ["tests/test_provider_gate_night.py", "tests/test_sync_night.py", "tests/test_sync_night_mirror_line.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 1000
+'''
+new = '''DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 600
+'''
+
+[[rows]]
+id = "M2_hour_below_the_top_plan"
+description = "config_schema: the night's hour defaults to 750, inside the measured 677 to 805, so a larger whole plan is held below its calls"
+file = "src/cratekit/core/config_schema.py"
+surface = "user"
+tests = ["tests/test_provider_gate_night.py", "tests/test_sync_night.py", "tests/test_sync_night_mirror_line.py"]
+old = '''DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 1000
+'''
+new = '''DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 750
+'''
+
+[[rows]]
+id = "M3_hour_past_the_night"
+description = "config_schema: the night's hour defaults to 1,300, past the night's 1,200, so the hour no longer sits below the night's budget"
+file = "src/cratekit/core/config_schema.py"
+surface = "user"
+tests = ["tests/test_provider_gate_night.py", "tests/test_sync_night.py", "tests/test_sync_night_mirror_line.py"]
+old = '''DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 1000
+'''
+new = '''DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 1300
+'''
+
+[[rows]]
+id = "M4_night_reads_the_day_hour"
+description = "sync_night: the firing opens its night under [provider] calls_per_hour, so a configured night hour, 600 or the shipped 1,000, is never read"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_sync_night.py", "tests/test_sync_night_mirror_line.py"]
+old = '''                    calls_per_hour=cfg.provider.night_calls_per_hour,
+'''
+new = '''                    calls_per_hour=cfg.provider.calls_per_hour,
+'''
+
+[[rows]]
+id = "S1_skip_at_the_held_ceiling"
+description = "sync_owned_step (R-2826 sample): drop the skip for a ceiling held below the last whole plan, so an installation keeping 600 spends a firing's hour on a plan that cannot finish"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_night_mirror_line.py"]
+old = '''    if ceiling["ceiling"] < whole.calls:
+'''
+new = '''    if False:
+'''

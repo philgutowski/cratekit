@@ -32,6 +32,8 @@ from tests.test_sync_mark import fresh_cache as fresh_cache  # noqa: PLC0414 - a
 WHOLE_PLAN = 700
 #: The night's label, a made up night.
 NIGHT = "2026-12-19"
+#: R-2828. What a night pass with little new spends before the mirror.
+LITTLE = 50
 
 
 def _stand(machine, monkeypatch, tail, tmp_path, **account) -> Account:
@@ -61,7 +63,7 @@ def test_a_whole_plan_after_a_pass_that_spent_450_reaches_its_gate_under_a_night
     machine, monkeypatch, tail, tmp_path
 ):
     """Room in the night's line AND its hour: an hour of 1500, as a raised
-    ``night_calls_per_hour`` gives; at the shipped 600 see the test below."""
+    ``night_calls_per_hour`` gives; at the shipped 1,000 see R-2828's tests below."""
     stand = _stand(machine, monkeypatch, tail, tmp_path, plan=WHOLE_PLAN)
     envelope, held = _night_pass(stand, 1200)
     # THE PASS'S OWN WORK KEEPS ITS ONE CEILING CAP.
@@ -144,18 +146,16 @@ def test_a_night_line_too_small_for_the_last_whole_plan_spends_nothing_on_it(
     assert sync_mirror_stop.read_whole()[0] == sync_mirror_stop.Whole(calls=WHOLE_PLAN, at="earlier")
 
 
-def test_at_the_nights_own_hour_a_whole_plan_cannot_fit_so_a_firing_spends_nothing_on_it(
-    machine, monkeypatch, tail, tmp_path
-):
-    """Round one: ``sync night`` lowers the hour to ``night_calls_per_hour``,
-    600, and the mirror's ceiling is held to it, below the last whole plan, so
-    no firing can finish one. Opened from the configuration as ``sync night``
-    opens it."""
+def test_a_night_hour_of_600_still_spends_nothing_on_a_whole_plan(machine, monkeypatch, tail, tmp_path):
+    """R-2826 round one, kept by R-2828: ``sync night`` lowers the hour to
+    ``night_calls_per_hour``, and the mirror's ceiling is held to it. At an
+    hour of 600, below the last whole plan, no firing can finish one, so a
+    firing spends nothing on it. That a configured 600 reaches ``sync night``'s
+    hour is ``tests/test_sync_night.py``'s."""
     sync_mirror_stop.record_whole(sync_mirror_stop.Whole(calls=WHOLE_PLAN, at="earlier"))
     stand = _stand(machine, monkeypatch, tail, tmp_path, plan=WHOLE_PLAN)
     provider = config.load().provider
-    envelope, _held = _night_pass(stand, provider.night_calls, hour=provider.night_calls_per_hour)
-    assert provider.night_calls_per_hour == 600
+    envelope, _held = _night_pass(stand, provider.night_calls, hour=600)
     assert stand.opened_at is None and stand.mirror_calls == 0
     assert len(stand.transport.calls) == PASS_SPENT
     said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
@@ -171,6 +171,75 @@ def test_at_the_nights_own_hour_a_whole_plan_cannot_fit_so_a_firing_spends_nothi
     assert (
         "night_calls_per_hour, [provider] calls_per_hour and its own ceiling are all at least 700"
     ) in row["detail"]
+
+
+def _shipped_night(stand: Account, *, left: int | None = None) -> tuple[dict, provider_gate.Night]:
+    """One pass under the night's hour read off the configuration, as ``sync
+    night`` opens it, with ``left`` of the night, its whole budget unless
+    given (R-2828)."""
+    provider = config.load().provider
+    return _night_pass(stand, provider.night_calls if left is None else left, hour=provider.night_calls_per_hour)
+
+
+def test_at_the_shipped_night_hour_a_whole_plan_after_a_pass_that_spent_little_reaches_its_gate(
+    machine, monkeypatch, tail, tmp_path
+):
+    """R-2828: the night's hour is 1,000, so the mirror's ceiling held to it is
+    no longer below a whole plan, and a firing plans one to its gate. The last
+    whole plan is recorded, so the skip is asked and answers no."""
+    sync_mirror_stop.record_whole(sync_mirror_stop.Whole(calls=WHOLE_PLAN, at="earlier"))
+    stand = _stand(machine, monkeypatch, tail, tmp_path, plan=WHOLE_PLAN, spent=LITTLE)
+    envelope, held = _shipped_night(stand)
+    provider = config.load().provider
+    assert provider.night_calls_per_hour == 1000
+    # THE PASS'S OWN WORK KEEPS ITS ONE CEILING CAP.
+    assert (held.budget, held.capped, held.remainder) == (500, True, 1200)
+    assert stand.stopped is None, stand.stopped
+    assert (stand.opened_at, stand.mirror_calls) == (0, WHOLE_PLAN)
+    assert len(stand.transport.calls) == LITTLE + WHOLE_PLAN
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["calls"]) == (sync_owned_step.WAITING, WHOLE_PLAN)
+    # Its own ceiling, no longer held below it by the night's hour.
+    assert (said["ceiling"], said["ceiling_held_to_hour"]) == (1000, False)
+    assert _note(envelope)["status"] == "info"
+    # NO OTHER NUMBER MOVED.
+    assert (
+        provider.night_calls, provider.calls_per_command, provider.mirror_calls, provider.calls_per_hour
+    ) == (1200, 500, 1000, 1500)
+
+
+def test_at_the_shipped_night_hour_the_nights_remainder_still_stops_the_mirror_as_a_warn_row(
+    machine, monkeypatch, tail, tmp_path
+):
+    """Before any whole plan is recorded, a firing with 700 of the night left
+    plans it and the night's line stops it, counted from the firing's start."""
+    stand = _stand(machine, monkeypatch, tail, tmp_path, plan=WHOLE_PLAN, spent=LITTLE)
+    envelope, _held = _shipped_night(stand, left=700)
+    assert stand.stopped is not None and stand.stopped.cause.reason == provider_gate.NIGHT
+    assert stand.mirror_calls == 700 - LITTLE
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["reason"]) == (sync_owned_step.UNPLANNED, provider_gate.NIGHT)
+    row = _note(envelope)
+    assert row["status"] == "warn"
+    assert "the night's budget stopped it, so the next pass plans it" in row["detail"]
+    assert sync_mirror_stop.read_whole() == (None, None)
+
+
+def test_at_the_shipped_night_hour_the_hours_line_still_stops_the_mirror_naming_when_it_frees(
+    machine, monkeypatch, tail, tmp_path
+):
+    """A pass that spent 450 leaves 550 of the hour's 1,000: the hour stops a
+    700 call plan, a warn row naming when the hour frees."""
+    stand = _stand(machine, monkeypatch, tail, tmp_path, plan=WHOLE_PLAN)
+    envelope, _held = _shipped_night(stand)
+    assert stand.stopped is not None and stand.stopped.cause.reason == provider_gate.BUDGET
+    assert stand.mirror_calls == 1000 - PASS_SPENT
+    frees = stand.stopped.cause.detail["frees_at"]
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["reason"]) == (sync_owned_step.UNPLANNED, provider_gate.BUDGET)
+    row = _note(envelope)
+    assert row["status"] == "warn"
+    assert "the hour's line stopped it" in row["detail"] and frees in row["detail"]
 
 
 def test_at_the_nights_own_hour_a_plan_that_fits_is_planned(machine, monkeypatch, tail, tmp_path):

@@ -469,6 +469,24 @@ def test_the_night_defaults_sit_below_every_line_above_them():
     assert provider.night_calls <= 2 * provider.calls_per_hour
 
 
+def test_the_night_hour_holds_a_whole_account_mirror_plan_under_the_nights_budget():
+    """R-2828: under a night the mirror's own ceiling is held to this hour, so
+    below a whole plan (677 to 805 calls measured) no firing could finish one."""
+    provider = config.ProviderConfig()
+    assert provider.night_calls_per_hour == 1000
+    assert 805 <= provider.night_calls_per_hour < provider.night_calls
+    assert provider.mirror_calls <= provider.night_calls_per_hour
+    # NO OTHER NUMBER MOVED.
+    assert (provider.night_calls, provider.calls_per_command, provider.calls_per_hour) == (1200, 500, 1500)
+
+
+def test_an_installation_that_sets_the_night_hour_keeps_its_own(tmp_path):
+    data = valid_data(tmp_path / "library")
+    for kept in (600, 1800):
+        data["provider"] = {"night_calls_per_hour": kept}
+        assert config.from_dict(data).provider.night_calls_per_hour == kept
+
+
 @pytest.mark.parametrize("key", ["night_calls", "night_calls_per_hour"])
 @pytest.mark.parametrize("value", [0, -1, True, 1.5, "10"])
 def test_a_night_line_that_is_not_a_positive_whole_number_refuses_at_load(tmp_path, key, value):
