@@ -13,13 +13,20 @@ shows ``equal`` or the lines that differ, and an apply is refused
 ``rehearsal-required`` for every actor unless an equal rehearsal of today's
 write code was kept.
 
+``--leave CONTENT_ID``, repeatable, keeps a row in the playlist for the next
+visit (U1154), such as a ``dyn`` row the visit could not give its Dynamic run;
+the rehearsal is run with the same leaves, since they are in the digest, and
+the command a refusal names to rehearse carries them.
+
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
 """
 
 from __future__ import annotations
 
+import shlex
 from collections import Counter
+from dataclasses import replace
 from typing import Any
 
 from cratekit.cli.output import Envelope, approving_actor, load_config
@@ -58,6 +65,18 @@ def build(parser, entry) -> None:
     """Declare the verb. THERE IS NO ``--yes``: the gate is the only answer."""
     del entry
     parser.add_argument(
+        "--leave",
+        action="append",
+        default=[],
+        metavar="CONTENT_ID",
+        help=(
+            "keep this row in INBOX / Analyze for the next rekordbox visit though "
+            "rekordbox analysed it, such as a dyn row whose Dynamic run did not happen; "
+            "repeat it for each row, give the same rows to --rehearse and to the run "
+            "that applies, and a row the playlist does not hold is refused"
+        ),
+    )
+    parser.add_argument(
         "--rehearse", action="store_true",
         help=(
             "rehearse the clear instead of asking to apply it: write it on a copy of the "
@@ -86,8 +105,8 @@ def payload(plan: analyzed.AnalyzedPlan) -> dict[str, Any]:
 
 
 def facts(plan: analyzed.AnalyzedPlan) -> dict[str, Any]:
-    """What the gate puts in front of the items."""
-    return {
+    """What the gate puts in front of the items, the rows ``--leave`` kept named."""
+    shown = {
         "playlist": (
             f"{plan.name} (row {plan.playlist_id})"
             if plan.playlist_id
@@ -98,6 +117,12 @@ def facts(plan: analyzed.AnalyzedPlan) -> dict[str, Any]:
         "keeps": f"{len(plan.waits())} row(s) still waiting, each named with why",
         "writes": "memberships of this one playlist only: no track, no file, no other playlist",
     }
+    if plan.leave:
+        titles = {one.content_id: one.title for one in plan.members}
+        shown["leaves"] = f"{len(plan.leave)} row(s) kept for the next visit by --leave: " + "; ".join(
+            f"{titles.get(one) or one} ({one})" for one in plan.leave
+        )
+    return shown
 
 
 def warnings_of(plan: analyzed.AnalyzedPlan) -> list[dict[str, str]]:
@@ -110,14 +135,27 @@ def warnings_of(plan: analyzed.AnalyzedPlan) -> list[dict[str, str]]:
     return [{"code": WAITING, "message": message}]
 
 
-def planned(cfg: config.Config, declared) -> analyzed.AnalyzedPlan:
+def planned(cfg: config.Config, declared, leave: tuple[str, ...] = ()) -> analyzed.AnalyzedPlan:
     """The plan over the playlist as it stands, through a handle opened to read and closed."""
     return refill_cli.reading(
         cfg,
         lambda db: analyzed.plan_clear(
-            cfg, db, declared=declared, registry=tree_registry.read(cfg)
+            cfg, db, declared=declared, registry=tree_registry.read(cfg), leave=leave
         ),
     )
+
+
+def leaves(args) -> tuple[str, ...]:
+    """The rows ``--leave`` named, in the order given."""
+    return tuple(str(one) for one in getattr(args, "leave", None) or ())
+
+
+def command(left: tuple[str, ...], *, rehearse: bool) -> str:
+    """The command that runs this plan again, its rows left the same."""
+    words = ["crate", "inbox", "analyzed"]
+    for one in left:
+        words += ["--leave", one]
+    return shlex.join([*words, "--rehearse"] if rehearse else words)
 
 
 def written(cfg: config.Config, declared, plan: analyzed.AnalyzedPlan) -> analyzed.Cleared:
@@ -147,12 +185,14 @@ def scope_key(plan: analyzed.AnalyzedPlan) -> dict[str, str]:
 
 def plan_lines(plan: analyzed.AnalyzedPlan) -> list[str]:
     """The plan as lines, one per value, so a rehearsal of other rows is named by row."""
-    return rehearsal.lines(
-        {"playlist": plan.playlist_id, "rows": {one.content_id: one.identity() for one in plan.members}}
-    )
+    return rehearsal.lines({
+        "playlist": plan.playlist_id,
+        "rows": {one.content_id: one.identity() for one in plan.members},
+        **({"leave": list(plan.leave)} if plan.leave else {}),
+    })
 
 
-def _rehearse(ctx, cfg: config.Config, declared, plan, data, warnings, needed) -> Envelope:
+def _rehearse(ctx, cfg: config.Config, declared, plan, data, warnings, needed, verb) -> Envelope:
     """``--rehearse``: the clear written on a copy, read back and recorded; the library untouched."""
     if not plan.clears():
         nothing = f"{plan.name} holds no row rekordbox has analysed, so nothing was rehearsed"
@@ -171,14 +211,15 @@ def _rehearse(ctx, cfg: config.Config, declared, plan, data, warnings, needed) -
         }
 
     facts_kept = rehearsal_scoped.rehearse(
-        cfg, ctx.run.run_id, VERB, key=scope_key(plan), body=body, needed=needed, history=True,
+        cfg, ctx.run.run_id, verb, key=scope_key(plan), body=body, needed=needed, history=True,
     )
     said = (
         f"the clear was rehearsed on a copy of "
         f"{rehearsal_scoped.copied_sentence(facts_kept['copied'])}: {facts_kept['removed']} "
         f"row(s) taken out of {plan.name}, read back and checked, and "
         f"{rehearsal_scoped.removal_said(facts_kept)}; "
-        f"nothing in the library was written, so run crate inbox analyzed to apply it"
+        f"nothing in the library was written, so run "
+        f"{command(plan.leave, rehearse=False)} to apply it"
     )
     return ctx.envelope(
         data={**data, "totals": {**data["totals"], "rehearsal": facts_kept}},
@@ -194,17 +235,19 @@ def inbox_analyzed(ctx) -> Envelope:
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
     session.assert_backup_acknowledged(cfg)
 
-    plan = planned(cfg, declared)
+    plan = planned(cfg, declared, leaves(ctx.args))
+    # THE REHEARSE COMMAND A REFUSAL NAMES leaves the same rows (U1154).
+    verb = replace(VERB, rehearse=command(plan.leave, rehearse=True))
     data = payload(plan)
     warnings = warnings_of(plan)
-    needed = rehearsal_verbs.requirement(VERB, classify(plan), cfg) if plan.clears() else None
+    needed = rehearsal_verbs.requirement(verb, classify(plan), cfg) if plan.clears() else None
     if getattr(ctx.args, "rehearse", False):
-        return _rehearse(ctx, cfg, declared, plan, data, warnings, needed)
+        return _rehearse(ctx, cfg, declared, plan, data, warnings, needed, verb)
     shown = facts(plan)
     found = None
     if needed is not None:
         found = rehearsal_scoped.verdict(
-            VERB, scope_key(plan), digest=plan.digest, plan=plan_lines(plan), needed=needed
+            verb, scope_key(plan), digest=plan.digest, plan=plan_lines(plan), needed=needed
         )
         shown.update(rehearsal_scoped.facts(needed, found))
     if ctx.gate.require(spec, plan=data, context=shown) != "apply":
@@ -215,12 +258,12 @@ def inbox_analyzed(ctx) -> Envelope:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     # ANY ANSWER ONLY OVER AN EQUAL REHEARSAL: every row cleared is a change.
     rehearsal_scoped.assert_may_apply(
-        VERB, spec.name, found, needed, actor=approving_actor(ctx, spec)
+        verb, spec.name, found, needed, actor=approving_actor(ctx, spec)
     )
 
     cleared = written(cfg, declared, plan)
     analyzed.assert_read_back(plan, cleared)
-    rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
+    rehearsal_verbs.prove(verb, ctx.run.run_id, found, needed)
     data["totals"] = {
         **data["totals"],
         "removed": len(cleared.removed),

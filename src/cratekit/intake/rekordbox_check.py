@@ -943,6 +943,16 @@ class Check:
         )
 
     @property
+    def dyn_constant(self) -> tuple[Row, ...]:
+        """The analysed rows marked dyn whose grid reads one tempo (U1154).
+
+        A Dynamic run is owed them unless the visit's record says one ran, and
+        never suspect, since a Dynamic run can also find a constant tempo; read
+        off the grid the check already read, nothing more.
+        """
+        return tuple(row for row in self.analysed if row.dyn and row.grid.state == CONSTANT)
+
+    @property
     def vocal_counts(self) -> dict[str, int]:
         """How many analysed rows read each way for rekordbox's vocal section (U971)."""
         counts = {READ: 0, ABSENT: 0, MISSING: 0, UNREADABLE: 0}
@@ -977,6 +987,9 @@ class Check:
             "variable_not_dyn": sum(
                 1 for row in self.analysed if row.grid.state == VARIABLE and not row.dyn
             ),
+            "dyn_constant": [
+                {"content_id": row.content_id, "title": row.title} for row in self.dyn_constant
+            ],
             "widest_span": max(
                 (row.grid.span for row in self.analysed if row.grid.state == VARIABLE),
                 default=0.0,

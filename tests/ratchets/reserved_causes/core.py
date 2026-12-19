@@ -34,6 +34,7 @@ KEBAB_LITERALS = {
         'analysis-suspect',  # 2026-10-31, U167
         'analysis-write-failed',
         'analyze-adopt-unwritten',  # 2026-11-23, U327
+        'analyzed-leave-unmatched',  # 2026-12-19, U1154
         'anlz-modified',
         'app-version-pin-drift',
         'app-version-pin-unrecorded',
