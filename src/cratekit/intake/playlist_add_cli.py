@@ -262,9 +262,10 @@ def _rehearse(
             _spine().note(
                 REHEARSED,
                 f"the plan was rehearsed on a copy: {facts['added']} track(s) put on "
-                f"{planned.written_path!r} and {facts.get('moved', 0)} moved, read back in "
-                f"order and checked; nothing in the "
-                f"library was written, so run crate playlist add again, without --rehearse",
+                f"{planned.written_path!r}"
+                + (f" and {facts.get('moved', 0)} moved" if planned.order is not None else "")
+                + ", read back in order and checked; nothing in the "
+                "library was written, so run crate playlist add again, without --rehearse",
             )
         ],
     )
@@ -272,10 +273,15 @@ def _rehearse(
 
 def _idle(planned: playlist_add.AddPlan) -> dict[str, str]:
     placed = "" if planned.order is None else ", each at the place the order file gives"
+    ignored = (
+        f"; the order file's row(s) {', '.join(planned.ignored)} are on neither the playlist "
+        f"nor the rows, and were ignored"
+        if planned.ignored else ""
+    )
     return _spine().note(
         NOTHING,
         f"each of the {len(planned.asked)} row(s) asked for is on {planned.path!r} "
-        f"already{placed}, so nothing was written",
+        f"already{placed}, so nothing was written{ignored}",
     )
 
 

@@ -300,3 +300,100 @@ def test_a_removed_row_on_the_playlist_is_parked_and_the_live_rows_read_one_to_n
     ((parked,),) = _query(cfg, "SELECT TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ? AND "
                           "ContentID = '2'", hand)
     assert int(parked) == 0
+
+
+def test_a_move_alone_on_a_playlist_with_a_removed_row_parks_it(hand, cfg, tmp_path):
+    """No row added, so only the order file's write records the playlist for the closing up."""
+    _run(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 3 WHERE PlaylistID = ? AND ContentID = '2'",
+         hand)
+    _run(cfg, "UPDATE djmdSongPlaylist SET rb_local_deleted = 1, TrackNo = 2 WHERE PlaylistID = ? "
+         "AND ContentID = '1'", hand)
+    from cratekit.favorites import spine
+
+    with spine.handle(cfg, write=True) as handle:
+        handle.add_to_playlist(handle.get_playlist(ID=hand), "4")
+        handle.session.commit()
+    _run(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 4 WHERE PlaylistID = ? AND ContentID = '4'",
+         hand)
+    verb = [*VERB, WARMUP, "--rows", _rows_file(tmp_path, "4"),
+            "--order", _order_file(tmp_path, "4", "2")]
+    _rehearsed(verb)
+    code, acted = _answered(_asked(verb), verb)
+    assert code == int(ExitCode.OK), acted
+    assert _order(cfg, hand) == ["4", "2"] and _places(cfg, hand) == [1, 2]
+    ((parked,),) = _query(cfg, "SELECT TrackNo FROM djmdSongPlaylist WHERE PlaylistID = ? AND "
+                          "ContentID = '1'", hand)
+    assert int(parked) == 0
+
+
+def _write_with(cfg, monkeypatch, order, change) -> Exception:
+    """Apply an ordered plan with ``change`` run after the placing; answer what refused it."""
+    approved = _plan(cfg, ("4",), order=order)
+    real = playlist_add._place
+
+    def and_then(db, planned, target):
+        real(db, planned, target)
+        change(db, target)
+
+    monkeypatch.setattr(playlist_add, "_place", and_then)
+    from cratekit.favorites import spine
+
+    with spine.handle(cfg, write=True) as handle, pytest.raises(Exception) as raised:
+        playlist_add.apply(cfg, handle, approved, analysis_roots=[cfg.library.root],
+                           playlist=WARMUP)
+    return raised.value
+
+
+def _song(db, target, content: str):
+    return next(one for one in db.get_playlist_songs(PlaylistID=str(target.ID))
+                if str(one.ContentID) == content)
+
+
+def test_a_held_row_moved_to_its_place_with_another_column_changed_is_refused(
+        hand, cfg, monkeypatch):
+    before = _everything(cfg)
+
+    def and_its_playlist(db, target):
+        _song(db, target, "1").PlaylistID = _query(
+            cfg, "SELECT ID FROM djmdPlaylist WHERE Name = 'Peak'")[0][0]
+
+    refused = _write_with(cfg, monkeypatch, ("4", "1", "2"), and_its_playlist)
+    assert refused.cause.reason == "whitelist-violation"
+    assert "held before, changed" in refused.cause.message
+    assert _everything(cfg) == before
+
+
+def test_a_row_added_off_its_planned_place_is_refused_before_the_commit(hand, cfg, monkeypatch):
+    before = _everything(cfg)
+
+    def and_the_add_elsewhere(db, target):
+        _song(db, target, "4").TrackNo = 7
+
+    refused = _write_with(cfg, monkeypatch, ("4", "1", "2"), and_the_add_elsewhere)
+    assert refused.cause.reason == "whitelist-violation"
+    assert "row added for '4' is numbered 7" in refused.cause.message
+    assert _everything(cfg) == before
+
+
+def test_two_order_files_with_the_same_add_places_and_other_moves_digest_apart(hand, cfg):
+    """Only the moves and the order tell these two apart: the add takes place 3 in both."""
+    swapped = _plan(cfg, ("4",), order=("2", "1", "4"))
+    kept = _plan(cfg, ("4",), order=("1", "2", "4"))
+    assert [one.position for one in swapped.adds] == [3] == [one.position for one in kept.adds]
+    assert [one.identity()[1:] for one in swapped.moves] == [("2", 2, 1), ("1", 1, 2)]
+    assert kept.moves == () and swapped.digest != kept.digest
+
+
+def test_nothing_to_write_still_names_an_ignored_order_row(hand, cfg, tmp_path):
+    before = _everything(cfg)
+    code, envelope = drive([*VERB, WARMUP, "1", "--order", _order_file(tmp_path, "1", "2", "77")])
+    assert code == int(ExitCode.OK), envelope
+    assert "77" in _said(envelope, playlist_add_cli.NOTHING)
+    assert _everything(cfg) == before
+
+
+def test_a_rehearsal_without_an_order_file_says_what_it_said_before(hand, cfg):
+    code, rehearsed = drive([*VERB, WARMUP, "4", "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    said = _said(rehearsed, playlist_add_cli.REHEARSED)
+    assert "put on 'Sets / Warmup', read back in order" in said and "moved" not in said
