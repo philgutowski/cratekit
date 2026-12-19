@@ -1,0 +1,87 @@
+name = "r2813"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_own_count"
+description = "own_scope: count the step from the outer command's start, so the mirror again has only what the pass left of its ceiling"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_ceiling.py", "tests/test_provider_gate.py", "tests/test_sync_land_mirror.py"]
+old = '''        started=_PROCESS_CALLS, raised=outer.raised, reserve=outer.reserve,'''
+new = '''        started=outer.started, raised=outer.raised, reserve=outer.reserve,'''
+
+[[rows]]
+id = "M2_mirror_in_its_own_scope"
+description = "plan_mirror: dispatch the mirror in a nested command scope, which yields the pass's own, as before R-2813"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_ceiling.py", "tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py"]
+old = '''        with provider_gate.own_scope() as scope:'''
+new = '''        with provider_gate.command() as scope:'''
+
+[[rows]]
+id = "M3_raised_carried"
+description = "own_scope: drop the outer's raised ceiling, so a pass run with --calls gives its mirror only the configured one"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''        started=_PROCESS_CALLS, raised=outer.raised, reserve=outer.reserve,'''
+new = '''        started=_PROCESS_CALLS, raised=None, reserve=outer.reserve,'''
+
+[[rows]]
+id = "M4_night_carried"
+description = "own_scope: drop the outer's night line, so the night's budget no longer bounds the mirror"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_ceiling.py", "tests/test_provider_gate_night.py"]
+old = '''        hourly=outer.hourly, declared=outer.declared, night=outer.night,'''
+new = '''        hourly=outer.hourly, declared=outer.declared, night=None,'''
+
+[[rows]]
+id = "M5_hour_carried"
+description = "own_scope: drop the outer's raised or lowered hour, so the night's lowered hour no longer holds the mirror"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_ceiling.py", "tests/test_provider_gate_night.py"]
+old = '''        hourly=outer.hourly, declared=outer.declared, night=outer.night,'''
+new = '''        hourly=None, declared=outer.declared, night=outer.night,'''
+
+[[rows]]
+id = "M6_outer_restored"
+description = "own_scope: close with no command open, so the pass's scope is lost after the mirror"
+file = "src/cratekit/core/provider_gate.py"
+surface = "maintainer"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''        yield scope
+    finally:
+        _COMMAND = outer'''
+new = '''        yield scope
+    finally:
+        _COMMAND = None'''
+
+[[rows]]
+id = "M7_class_carried"
+description = "own_scope: drop the outer's reserve class, so a verb that may spend the reserve is held to the read line inside it"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''        started=_PROCESS_CALLS, raised=outer.raised, reserve=outer.reserve,'''
+new = '''        started=_PROCESS_CALLS, raised=outer.raised, reserve=False,'''
+
+[[rows]]
+id = "M8_ceiling_named_raised"
+description = "plan_mirror: say the ceiling is the configured one when the pass raised it with --calls"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_ceiling.py", "tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py"]
+old = '''                "ceiling_raised": scope.raised is not None,'''
+new = '''                "ceiling_raised": False,'''
+
+[[rows]]
+id = "M9_settings_handed"
+description = "sync_land: plan the mirror with no gate settings, so its row names the default ceiling over a configured one"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_ceiling.py", "tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py"]
+old = '''                sync_owned_step.plan_mirror(report, provider_gate.GateSettings.from_config(cfg))'''
+new = '''                sync_owned_step.plan_mirror(report, provider_gate.GateSettings())'''

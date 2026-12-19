@@ -53,9 +53,13 @@ waiting unanswered is planned again in place, withdrawn when it plans nothing;
 while any other run of ``organize`` waits at that gate, or one of the pass's
 own holds an answer, none is planned beside it, so two waiting mirror runs
 never stand at once. It is an account step alone, so nothing is rehearsed.
-Its call spend is named on the row, under the pass's own ceilings, since a
-nested command spends the pass's scope; a plan the hour's line or the ceiling
-stops is a warn row naming when it can run. ``summary["mirror"]`` says what
+Its call spend is named on the row. It is dispatched under a ceiling scope of
+its own beside the pass's (R-2813), the pass's ceiling value with a count of
+its own, named on the row, since a nested command spends the scope it runs
+in and a whole mirror plan would otherwise have only what the pass left; the
+hour's line and the night's budget are the pass's and still bound it. A plan
+the hour's line, the night's budget or its own ceiling stops is a warn row
+naming when it can run. ``summary["mirror"]`` says what
 came of it, with each planned folder's counts, under the note ``mirror``.
 Answering it after the rotation or another write applies the plan its gate
 showed (R-1031); the next pass's mirror plans what moved since.
@@ -344,15 +348,21 @@ def mirror_held() -> tuple[list[tuple[Waiting, str]], list[str]]:
     return held, unread
 
 
-def plan_mirror(chain: tail.Chain) -> dict[str, Any]:
+def plan_mirror(
+    chain: tail.Chain, settings: provider_gate.GateSettings | None = None
+) -> dict[str, Any]:
     """The account mirror planned to its gate, in place when a run of it waits unanswered (U1159).
 
     Kept on the pass under ``summary["mirror"]`` and said as one row: info
     while all is well, a warn row when it could not be planned, a folder of it
     was refused, another run of the mirror waits, or a run record could not be
     read. The calls its plan spent are named on the row. Never the pass's failure.
+    Dispatched under a ceiling scope of its own (R-2813), so its plan has a
+    whole command's ceiling, named on the row, never what the pass left of
+    its own; ``settings`` are the gate's, off the configuration.
     """
     before = provider_gate.process_spend()
+    ceiling: dict[str, Any] = {}
     held, unread = mirror_held()
     if held:
         named = "; ".join(
@@ -364,13 +374,22 @@ def plan_mirror(chain: tail.Chain) -> dict[str, Any]:
             message=f"{_command(MIRROR, '')} was not planned, so no second mirror stands beside: {named}",
         )
     else:
-        record, missed = _plan(chain, MIRROR, "", reader=read_mirror)
+        # R-2813. A SCOPE OF ITS OWN: nested in the pass's, the plan would have
+        # only what the pass's download and steps left of one ceiling.
+        with provider_gate.own_scope() as scope:
+            ceiling = {
+                "ceiling": provider_gate.ceiling(settings),
+                "ceiling_raised": scope.raised is not None,
+            }
+            record, missed = _plan(chain, MIRROR, "", reader=read_mirror)
         unread.extend(one for one in missed if one not in unread)
         if record["state"] == UNPLANNED:
             record = _still_waiting(record)
     spent = provider_gate.process_spend().since(before)
-    record = {**record, "calls": spent.calls, "rate_limited": spent.rate_limited}
+    record = {**record, **ceiling, "calls": spent.calls, "rate_limited": spent.rate_limited}
     said = f"{record['message']}; {spent.calls} call(s) to the streaming provider"
+    if ceiling:
+        said += f", under {_ceiling_said(ceiling)}"
     if unread:
         # ABSENCE IS NOT READ AS ABSENCE: a waiting run among them was not looked for.
         said += (
@@ -502,8 +521,8 @@ def _refusal(one: Mapping[str, Any]) -> str:
     lead = {
         provider_gate.BUDGET: "the hour's line stopped it, and it can run once the line frees",
         provider_gate.CEILING: (
-            "the pass's call ceiling stopped it, so a pass with a higher ceiling plans it, or "
-            "run it by hand with a higher --calls"
+            "the mirror's own call ceiling stopped it, so a pass run with a higher --calls "
+            "plans it, or run it by hand with a higher --calls"
         ),
         provider_gate.NIGHT: "the night's budget stopped it, so the next pass plans it",
     }.get(str(one["reason"]))
@@ -512,6 +531,12 @@ def _refusal(one: Mapping[str, Any]) -> str:
     if lead:
         said += f" ({lead})"
     return said + (f": {one['message']}" if one["message"] else "")
+
+
+def _ceiling_said(ceiling: Mapping[str, Any]) -> str:
+    """The mirror's own ceiling as its row names it (R-2813)."""
+    where = "raised with --calls" if ceiling["ceiling_raised"] else "[provider] calls_per_command"
+    return f"a call ceiling of its own beside the pass's, {ceiling['ceiling']} call(s), {where}"
 
 
 def _command(verb: str, job_id: str) -> str:
