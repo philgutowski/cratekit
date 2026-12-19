@@ -1203,7 +1203,9 @@ rekordbox, a live job driver, the staging lock and a staging folder holding
 what a landing takes, holds the **night's
 budget** (`[provider] night_calls`, 1,200, noon to noon across every firing,
 read off the gate's running total and charged before the first call; one
-firing's line is the lower of what is left and one command's ceiling, and its
+firing's line is the lower of what is left and one command's ceiling, but the
+account mirror the pass plans last runs under what is left with its own
+ceiling (R-2826), and its
 hour is lowered to `[provider] night_calls_per_hour`, 600; a call past it parks
 as `provider-night-budget`), continues its own pass a wait would mend, and
 leaves one line, doctor's `sync.night`, that `--last` prints with its fields;

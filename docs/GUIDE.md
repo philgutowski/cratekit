@@ -916,10 +916,13 @@ mirror's first call, so a download that spent most of the pass's ceiling
 leaves the mirror its whole one; one command's ceiling, `[provider]
 calls_per_command`, keeps its 500. The hour's line and the night's budget are
 the pass's and still bound it. Under `sync night` the pass's own work is held
-to one command's ceiling, but the mirror reaches its own ceiling under what is
-left of the night's budget as the firing began, counted from every call the
-firing made (R-2826), so a 700 call plan after a pass that spent 450 reaches
-its gate under a night with room. The
+to one command's ceiling, but the mirror runs under its own ceiling and what
+is left of the night's budget as the firing began, counted from every call the
+firing made (R-2826). Its own ceiling is still held to the hour's budget,
+which `sync night` lowers to `[provider] night_calls_per_hour`, 600, below a
+whole plan, so at the shipped numbers a night firing plans the mirror only
+when that hour is raised; with it at 1,500, a 700 call plan after a pass that
+spent 450 reaches its gate under a night with room. The
 row and `data.summary.mirror` (`ceiling`, `ceiling_raised`, `ceiling_key`,
 `ceiling_held_to_hour`) name that ceiling. The
 `sync.land.mirror` row is info while it waits and a warning
@@ -929,10 +932,11 @@ it, or two of the pass's own wait at once. A plan the hour's line stops says
 when the line frees; one the night's budget stops says so, and the next pass
 plans it. The calls of the last plan that reached its gate or had nothing to
 write, with no folder refused, are recorded (`mirror_whole`, in the
-installation's state), and under a night line whose remainder is below them
-the mirror is not planned and spends nothing, a warning
-(`mirror-night-too-small`) naming the remainder, the last plan's calls and that
-the next firing with room, the attended pass or the app's Sync plans it; a
+installation's state), and under a night line too small for them the mirror
+is not planned and spends nothing, a warning (`mirror-night-too-small`): its
+own ceiling under the night, held to the night's hour, below them, which no
+firing can finish, the attended pass or the app's Sync planning it; or the
+night's remainder below them, which the next firing with room plans; a
 record or a gate total that cannot be read is a warning and the mirror is
 planned, the night's line still bounding it. One its own ceiling stops says so and is recorded
 (`mirror_stop`, in the installation's state), and the next pass at a ceiling
@@ -1337,10 +1341,12 @@ unattended run needs, each a refusal before any provider call:
   `[provider] night_calls_per_hour` (600). One firing's line is the lower of
   what is left of the night and one command's ceiling, `[provider]
   calls_per_command` (500), so the pass's own work never spends past either.
-  The account mirror the pass plans last reaches its own `[provider]
-  mirror_calls` under what is left of the night as the firing began, never
-  past it or the hour (R-2826), and is not planned at all, spending nothing,
-  when that remainder is below the calls of the last whole plan. A call past
+  The account mirror the pass plans last runs under its own `[provider]
+  mirror_calls`, held to the night's hour, and what is left of the night as
+  the firing began, never past either (R-2826), and is not planned at all,
+  spending nothing, when that ceiling or that remainder is below the calls of
+  the last whole plan; at the shipped 600 for the hour, a whole plan of about
+  700 to 800 calls is left to the attended pass and the app's Sync. A call past
   the line is not sent and the pass stops as `provider-night-budget`; the
   next firing continues it with `--pass-run`, as it does a pass the hour or a
   cooldown stopped.

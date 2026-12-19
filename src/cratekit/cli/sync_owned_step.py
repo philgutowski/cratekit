@@ -68,8 +68,9 @@ budget or its own ceiling stops is a warn row naming when it can run; one its
 own ceiling stopped is recorded (``sync_mirror_stop``), and the next pass at a
 ceiling no higher plans nothing and says so, until a plan reaches its gate or
 has nothing to write. The calls of the last whole plan are recorded beside
-it, and under a night line with fewer left the mirror is not planned and
-spends nothing, a warn row saying when it runs. ``summary["mirror"]`` says what
+it, and under a night line too small for them, its own ceiling held to the
+night's hour or the night's remainder below them, the mirror is not planned
+and spends nothing, a warn row saying when it runs. ``summary["mirror"]`` says what
 came of it, with each planned folder's counts, under the note ``mirror``.
 Answering it after the rotation or another write applies the plan its gate
 showed (R-1031); the next pass's mirror plans what moved since.
@@ -422,7 +423,7 @@ def plan_mirror(
             if why:
                 # ABSENCE IS NOT READ AS ABSENCE: planned, and said.
                 notes.append(f"its last stop could not be read, so it was planned: {why}")
-            short, unread_night = _night_short(scope.night)
+            short, unread_night = _night_short(scope.night, ceiling)
             notes.extend(unread_night)
             if stop is not None and stop.blocks(ceiling["ceiling"]):
                 record, missed = _stopped_before(stop, ceiling["ceiling"]), []
@@ -460,12 +461,17 @@ def _reasons(record: Mapping[str, Any]) -> set[str]:
     return {str(record.get("reason"))} | {str(one.get("reason")) for one in record.get("refused") or ()}
 
 
-def _night_short(line: provider_gate.Night | None) -> tuple[dict[str, Any] | None, list[str]]:
-    """The mirror not planned under a night ``line`` with fewer calls left than
-    its last whole plan spent (R-2826), else None; and what could not be read.
+def _night_short(
+    line: provider_gate.Night | None, ceiling: Mapping[str, Any]
+) -> tuple[dict[str, Any] | None, list[str]]:
+    """The mirror not planned under a night ``line`` too small for its last whole
+    plan (R-2826), else None; and what could not be read.
 
-    Outside a night nothing is asked. A record or a gate total that cannot be
-    read is said and the mirror is planned, the night's line still bounding it.
+    Too small is either of two: its own ``ceiling`` under the night, held to the
+    night's hour, below the plan's calls, which no firing can then finish; or
+    fewer calls left of the night's line than the plan's. Outside a night
+    nothing is asked. A record or a gate total that cannot be read is said and
+    the mirror is planned, the night's line still bounding it.
     """
     if line is None:
         return None, []
@@ -475,6 +481,18 @@ def _night_short(line: provider_gate.Night | None) -> tuple[dict[str, Any] | Non
         return None, [f"its last whole plan could not be read, so it was planned: {why}"]
     if whole is None:
         return None, []
+    last = {"calls": whole.calls, "at": whole.at}
+    if ceiling["ceiling"] < whole.calls:
+        return _record(
+            MIRROR, "", UNPLANNED, reason=MIRROR_NIGHT_SHORT, last_whole=last,
+            message=(
+                f"{_command(MIRROR, '')} was not planned: under the night pass it runs under "
+                f"{_ceiling_said(ceiling)}, fewer than the {whole.calls} its last whole plan "
+                f"spent at {whole.at}, so no night firing can finish it; the attended pass or "
+                f"the menu bar app's Sync plans it, or a night firing once [provider] "
+                f"night_calls_per_hour and its own ceiling are at least {whole.calls}"
+            ),
+        ), []
     total = provider_gate.read_spend()
     if total is None:
         return None, [
@@ -485,8 +503,7 @@ def _night_short(line: provider_gate.Night | None) -> tuple[dict[str, Any] | Non
     if left >= whole.calls:
         return None, []
     return _record(
-        MIRROR, "", UNPLANNED, reason=MIRROR_NIGHT_SHORT, night_left=left,
-        last_whole={"calls": whole.calls, "at": whole.at},
+        MIRROR, "", UNPLANNED, reason=MIRROR_NIGHT_SHORT, night_left=left, last_whole=last,
         message=(
             f"{_command(MIRROR, '')} was not planned: the night's line has {left} call(s) left "
             f"of [provider] night_calls, fewer than the {whole.calls} its last whole plan spent "

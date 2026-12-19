@@ -60,6 +60,8 @@ def _night_pass(stand: Account, night: int, *, hour: int = 1500, start: int = 0)
 def test_a_whole_plan_after_a_pass_that_spent_450_reaches_its_gate_under_a_night_with_room(
     machine, monkeypatch, tail, tmp_path
 ):
+    """Room in the night's line AND its hour: an hour of 1500, as a raised
+    ``night_calls_per_hour`` gives; at the shipped 600 see the test below."""
     stand = _stand(machine, monkeypatch, tail, tmp_path, plan=WHOLE_PLAN)
     envelope, held = _night_pass(stand, 1200)
     # THE PASS'S OWN WORK KEEPS ITS ONE CEILING CAP.
@@ -140,6 +142,41 @@ def test_a_night_line_too_small_for_the_last_whole_plan_spends_nothing_on_it(
     assert "the next night firing with room plans it" in row["detail"]
     # The record stands for the next firing.
     assert sync_mirror_stop.read_whole()[0] == sync_mirror_stop.Whole(calls=WHOLE_PLAN, at="earlier")
+
+
+def test_at_the_nights_own_hour_a_whole_plan_cannot_fit_so_a_firing_spends_nothing_on_it(
+    machine, monkeypatch, tail, tmp_path
+):
+    """Round one: ``sync night`` lowers the hour to ``night_calls_per_hour``,
+    600, and the mirror's ceiling is held to it, below the last whole plan, so
+    no firing can finish one. Opened from the configuration as ``sync night``
+    opens it."""
+    sync_mirror_stop.record_whole(sync_mirror_stop.Whole(calls=WHOLE_PLAN, at="earlier"))
+    stand = _stand(machine, monkeypatch, tail, tmp_path, plan=WHOLE_PLAN)
+    provider = config.load().provider
+    envelope, _held = _night_pass(stand, provider.night_calls, hour=provider.night_calls_per_hour)
+    assert provider.night_calls_per_hour == 600
+    assert stand.opened_at is None and stand.mirror_calls == 0
+    assert len(stand.transport.calls) == PASS_SPENT
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["reason"], said["calls"]) == (
+        sync_owned_step.UNPLANNED, sync_owned_step.MIRROR_NIGHT_SHORT, 0)
+    assert (said["ceiling"], said["ceiling_held_to_hour"]) == (600, True)
+    assert "night_left" not in said
+    row = _note(envelope)
+    assert row["status"] == "warn"
+    assert "600 call(s), [provider] mirror_calls held to the hour's budget, fewer than the 700" in row["detail"]
+    assert "no night firing can finish it; the attended pass or the menu bar app's Sync plans it" in (
+        row["detail"])
+    assert "night_calls_per_hour and its own ceiling are at least 700" in row["detail"]
+
+
+def test_at_the_nights_own_hour_a_plan_that_fits_is_planned(machine, monkeypatch, tail, tmp_path):
+    sync_mirror_stop.record_whole(sync_mirror_stop.Whole(calls=600, at="earlier"))
+    stand = _stand(machine, monkeypatch, tail, tmp_path, plan=100, reserve_share=0.0)
+    envelope, _held = _night_pass(stand, 1200, hour=600)
+    assert stand.mirror_calls == 100
+    assert _summary(envelope)[sync_owned_step.MIRROR_KEY]["state"] == sync_owned_step.WAITING
 
 
 def test_the_nights_line_is_read_off_the_gates_running_total_not_the_pass_alone(

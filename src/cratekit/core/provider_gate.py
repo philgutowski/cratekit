@@ -27,7 +27,10 @@ refuses a third. In one state file under one lock the gate keeps:
 * **The night's line (U293)**: :func:`night` holds a night pass to a line off
   the gate's running total, parking as :data:`NIGHT`.
 
-Every line only ever lowers, and a refusal is a park, never a retry. Media
+Every line only ever lowers, but for one: a step under a ceiling of its own
+inside a night pass runs under what was left of the night's budget rather than
+the one ceiling cap the pass's own work keeps (R-2826), never past that
+remainder or the hour. A refusal is a park, never a retry. Media
 segments fetched from a content host are not provider API calls.
 """
 
