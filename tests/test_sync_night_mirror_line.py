@@ -146,13 +146,12 @@ def test_a_night_line_too_small_for_the_last_whole_plan_spends_nothing_on_it(
     assert sync_mirror_stop.read_whole()[0] == sync_mirror_stop.Whole(calls=WHOLE_PLAN, at="earlier")
 
 
-def test_an_installation_keeping_a_night_hour_of_600_still_spends_nothing_on_a_whole_plan(
-    machine, monkeypatch, tail, tmp_path
-):
+def test_a_night_hour_of_600_still_spends_nothing_on_a_whole_plan(machine, monkeypatch, tail, tmp_path):
     """R-2826 round one, kept by R-2828: ``sync night`` lowers the hour to
-    ``night_calls_per_hour``, and the mirror's ceiling is held to it. An
-    installation that sets it to 600 keeps 600, below the last whole plan, so
-    no firing can finish one and a firing spends nothing on it."""
+    ``night_calls_per_hour``, and the mirror's ceiling is held to it. At an
+    hour of 600, below the last whole plan, no firing can finish one, so a
+    firing spends nothing on it. That a configured 600 reaches ``sync night``'s
+    hour is ``tests/test_sync_night.py``'s."""
     sync_mirror_stop.record_whole(sync_mirror_stop.Whole(calls=WHOLE_PLAN, at="earlier"))
     stand = _stand(machine, monkeypatch, tail, tmp_path, plan=WHOLE_PLAN)
     provider = config.load().provider
