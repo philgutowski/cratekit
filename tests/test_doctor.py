@@ -407,7 +407,8 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
         "backup.full_comparison", "backup.full_check", "backup.remote", "backup.destinations",
         "deadca7.push",
         "session.unresolved", "restore.snapshots", "runs.open-gates", "provider.isrc-cache", "provider.budget",
-        "sync.night", "tree.registry", "repo.commit_hook", "install.extras", "install.release",
+        "sync.night", "schedule.night_version", "tree.registry", "repo.commit_hook",
+        "install.extras", "install.release",
     )
     platform = sorted(binaries.PLATFORM_BINARIES)
     assert doctor.BINARY_NAMES == (*binaries.INSTALLABLE_BINARIES, *platform)

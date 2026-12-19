@@ -90,7 +90,11 @@ def _library_json(library: Any) -> dict[str, Any]:
         "folders": [
             {
                 "name": folder.name,
-                "playlists": [{"name": one.name, "rows": rows(one)} for one in folder.playlists],
+                # THE NODE IDS THE TIE READ (U1160), so the apply ties as the gate did.
+                "node_id": folder.node_id,
+                "playlists": [
+                    {"name": one.name, "rows": rows(one), "node_id": one.node_id} for one in folder.playlists
+                ],
                 "retire": folder.retire,
                 "present": sorted(folder.present),
                 "edits": folder.edits,
@@ -120,9 +124,12 @@ def _library_of(data: Mapping[str, Any]) -> Any:
                             mirror.Row(*map(str, (cid, title, artist, isrc, path, added)))
                             for cid, title, artist, isrc, path, added in source["rows"]
                         ),
+                        # A PLAN FROZEN BEFORE U1160 carries no node id, which ties by name.
+                        node_id=str(source.get("node_id") or ""),
                     )
                     for source in folder["playlists"]
                 ),
+                node_id=str(folder.get("node_id") or ""),
                 retire=_flag(folder["retire"]),
                 present=_titles(folder["present"]),
                 edits=_rule(folder["edits"]),

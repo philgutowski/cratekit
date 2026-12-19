@@ -1397,6 +1397,23 @@ The menu bar app).
   night refused for no internet scheduled one (`schedule.retry`, `retry` in
   `--output json`, `none pending` otherwise). `remove` boots out and deletes
   the retry agent too.
+- `show` says which Cratekit the night will run (`schedule.night_version`,
+  and `schedule.retry_version` for a retry agent, `night_version` and
+  `retry_version` in `--output json`): it asks the agent's own
+  `crate --version`, with nothing but a `PATH`, no network and no keychain,
+  and gives up after ten seconds, then names that version beside the one you
+  are running. It is `warn` when the night's copy is older, or when its
+  `crate` is missing, not executable, prints nothing, fails, does not answer
+  in time, or answers with a first line that is not a release number such as
+  `0.23.0` (`0.23` reads the same), each with the reason; `info` when it is
+  the same or newer, and no row with nothing installed. A warn says how to
+  bring the night level: `crate schedule install` again from the copy the
+  night should run, or upgrade the copy the agent names. It never fails
+  `show`. `crate doctor` carries the same reading, both agents in one line,
+  as `schedule.night_version` beside `sync.night`: a note whose words open
+  `warn:` for older or unreadable, since doctor has no warn and an older
+  night still runs, so `crate setup` is never refused over it; `ok` when
+  level; a note with no agent installed.
 - `show` writes nothing. It reads whether launchd has the agent loaded, says
   so when launchd cannot be read rather than calling it not loaded, and reads
   the last night's line from the state the agent carries. It says when the
@@ -3807,6 +3824,20 @@ repeatable, plans just those steps; a side with no kind named is not asked.
   An edit you make on Tidal to a WIP playlist stays as you made it and is not
   taken into rekordbox; a WIP playlist you delete or move out of `WIP` keeps
   its account playlist.
+- A genre folder, the Favorites folder, a WIP subfolder or a playlist in any
+  of them that you rename in rekordbox renames its mirror on Tidal at the next
+  organize, its tracks kept: the root folder and every `<Folder> <Playlist>`
+  title under it, each counted under `rename` and read back. The mirror knows
+  each by the node rekordbox keeps through a rename, recorded from the first
+  organize after this landed, so a rename made before that one leaves the old
+  folder as it was. A folder you delete keeps its account folder, named on the
+  gate, and nothing is removed. A folder or playlist renamed onto the name of
+  one you deleted takes over that one's account mirror, as before, and its own
+  is left, named. Two folders swapping names are refused and named until one
+  takes a name of its own, and a new folder given the old name of a folder
+  whose rename has not reached Tidal yet waits for it. INBOX's batches are not
+  renamed: a batch `playlist redate` renames is retired and made again as
+  before.
 - A track downloaded for your edit is filed where you put it, though its
   landing first filed it by its tags ("landed for the account's edit"), even
   when the mirror has no snapshot of the playlist you put it in yet; a

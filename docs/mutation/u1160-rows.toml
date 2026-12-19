@@ -1,0 +1,239 @@
+name = "u1160"
+pass_kind = "full"
+
+[[rows]]
+id = "T1_no_tie_by_node"
+description = "_pick: drop the tie by node id, so a renamed folder or playlist ties by name only and is made again beside a frozen copy"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''    if owners:
+        return owners[0], []'''
+new = '''    if False:
+        return owners[0], []'''
+
+[[rows]]
+id = "T2_two_owners_tie_one"
+description = "_pick: a node two records hold ties the first rather than none"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''    if len(owners) > 1:
+        return None, owners'''
+new = '''    if False:
+        return None, owners'''
+
+[[rows]]
+id = "T3_gone_id_no_name_tie"
+description = "_pick: a record whose node is gone no longer ties by its name, so a folder deleted and made again under the name is mirrored afresh"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''    if not held.node_id or held.node_id not in live:'''
+new = '''    if not held.node_id:'''
+
+[[rows]]
+id = "T4_live_elsewhere_ties_name"
+description = "_pick: a record another live node holds ties by name too, so a new folder of a renamed one's old name takes its record"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''    return None, [key]'''
+new = '''    return key, []'''
+
+[[rows]]
+id = "T5_title_two_owners"
+description = "_titles: a playlist node two records hold is no longer refused"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''        if then is None and len(owners) > 1:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "T6_onto_deleted_title_keeps_id"
+description = "_titles: a rename onto a deleted playlist's title keeps the tie by node, rekeying onto the left record's title"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''        if now != then and now in made and now not in taken:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "T7_folder_swap_allowed"
+description = "tie: two folders swapping names are no longer refused"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''            if folder.name in targets:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "T8_account_name_kept"
+description = "_shown: the name the account carries is kept even once it is rekordbox's, so a rename is planned every run"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''    return "" if shown == now else shown'''
+new = '''    return shown'''
+
+[[rows]]
+id = "T9_no_playlist_node_backfill"
+description = "_rekeyed: a playlist record is not given the node it ties to"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''node_id=nodes.get(now) or one.node_id,'''
+new = '''node_id=one.node_id,'''
+
+[[rows]]
+id = "T10_tie_never_changed"
+description = "tie: a tie never reads as a change, so the ledger is never rekeyed"
+file = "src/cratekit/modules/outbound/mirror_tie.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''changed=rekeyed != recorded[was] or bool(clears),'''
+new = '''changed=False,'''
+
+[[rows]]
+id = "M1_no_folder_rename"
+description = "plan: the account folder is never renamed"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''            renamed = carried'''
+new = '''            renamed = ""'''
+
+[[rows]]
+id = "M2_rename_onto_root_taken"
+description = "plan: a rename onto a root folder name the account holds is no longer refused"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''            if others:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M3_adopt_another_mirror"
+description = "plan: a root folder another record holds is adopted by its name (round one BLOCKING 1)"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''        if theirs:
+            raise _held_elsewhere'''
+new = '''        if False:
+            raise _held_elsewhere'''
+
+[[rows]]
+id = "M4_no_playlist_rename"
+description = "_reused: a playlist is never retitled"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''renamed_from=mine.account_title if mine.account_title != source.name else "",'''
+new = '''renamed_from="",'''
+
+[[rows]]
+id = "M5_ours_read_as_a_persons"
+description = "plan: a recorded playlist renamed away is read as a person's playlist of the old title"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''and pid not in ours)'''
+new = ''')'''
+
+[[rows]]
+id = "M6_no_title_read_back"
+description = "_retitle: a title the folder reads back otherwise is taken as renamed"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''    differ = sorted(step.name for step in renaming if read.get(step.remote_id) != step.name)'''
+new = '''    differ = []'''
+
+[[rows]]
+id = "M7_apply_skips_tie"
+description = "apply: the tie is not recorded first, so the reserve reads the old keys"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''    if planned.tie is not None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M8_folder_name_never_dropped"
+description = "apply: the name the account carried is kept after the folder rename read back"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''        ledger.renamed_mirror(cfg, planned.name, folder_id=folder_id)
+'''
+new = ''''''
+
+[[rows]]
+id = "M9_folder_rename_no_write"
+description = "FolderPlan.writes: a folder rename alone writes nothing"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''            self.folder_action in (CREATE, ADOPT)
+            or bool(self.renamed_from)
+'''
+new = '''            self.folder_action in (CREATE, ADOPT)
+'''
+
+[[rows]]
+id = "L1_placements_lost"
+description = "rekey_mirror: the placements are not carried to the new title"
+file = "src/cratekit/modules/outbound/ledger_reserve.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''        placed.update(carried)'''
+new = '''        pass'''
+
+[[rows]]
+id = "L2_stale_folder_keeps_name"
+description = "reserve_mirror_folder: a folder made in place of a stale one keeps the account name, so its rename is planned again"
+file = "src/cratekit/modules/outbound/ledger_reserve.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''        record.pop("account_name", None)'''
+new = '''        pass'''
+
+[[rows]]
+id = "D1_ids_not_kept"
+description = "_mirror_document: the folder's node id and account name are dropped on every read"
+file = "src/cratekit/modules/outbound/ledger.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''        **_named(value, "node_id", "account_name"),'''
+new = ''''''
+
+[[rows]]
+id = "O1_report_style_record"
+description = "read: a recording run keeps the tie in memory only"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''    if run is not None and run.record:
+        for one in tied.ties.values():'''
+new = '''    if False:
+        for one in tied.ties.values():'''
+
+[[rows]]
+id = "O2_refused_tie_planned"
+description = "add_steps: a folder the tie refuses is planned anyway"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py"]
+old = '''        if folder.name in tied.refused:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A1_no_root_read_back"
+description = "rename_folder: a root that does not read the new name back is taken as renamed"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_rename.py", "tests/test_organize_mirror.py", "tests/test_organize_mirror_frozen.py", "tests/test_organize_mirror_frozen_u222.py", "tests/test_organize_mirror_inbox.py", "tests/test_organize_mirror_wip.py", "tests/test_inbox_unmirrored.py", "tests/test_outbound_tidal_account.py"]
+old = '''        if held != wanted:'''
+new = '''        if False:'''

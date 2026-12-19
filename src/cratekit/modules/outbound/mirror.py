@@ -70,6 +70,8 @@ UNREADABLE = "unreadable"
 UNMADE = "not made"
 #: A mirrored playlist removed because what it mirrors left the folder (U150).
 RETIRE = "remove"
+#: A mirrored folder or playlist retitled because rekordbox's was (U1160).
+RENAME = "rename"
 
 #: The refusal of a name two folders take, on the account or in the library.
 AMBIGUOUS_REASON = "account-mirror-ambiguous"
@@ -132,6 +134,8 @@ class Source:
 
     name: str
     rows: tuple[Row, ...] = ()
+    #: The rekordbox playlist it reads, by node id, or ``""`` (U1160).
+    node_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +156,9 @@ class Folder:
     edits: str = ""
     #: Each node of the folder that is not mirrored, ``(label, reason)`` (U214).
     unmirrored: tuple[tuple[str, str], ...] = ()
+    #: The rekordbox folder it reads, by node id, or ``""`` (U1160): INBOX reads
+    #: none, so it ties by name.
+    node_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -367,6 +374,10 @@ class PlaylistPlan:
     short: bool = False
     #: Tracks held on the account rather than taken off or added back (U201).
     kept: int = 0
+    #: The title the account carries, retitled to ``name`` (U1160), or ``""``.
+    renamed_from: str = ""
+    #: The rekordbox playlist it mirrors, recorded with a playlist made (U1160).
+    node_id: str = ""
 
     def unlisted(self, gone: frozenset[str] = frozenset()) -> frozenset[str]:
         """Tracks a short listing's snapshot keeps its word on: agreed, not listed, not taken off."""
@@ -378,7 +389,10 @@ class PlaylistPlan:
     def writes(self) -> bool:
         if self.action in (LEFT, UNREADABLE):
             return False
-        return self.action == CREATE or self.move or bool(self.add) or bool(self.remove)
+        return (
+            self.action == CREATE or self.move or bool(self.add) or bool(self.remove)
+            or bool(self.renamed_from)
+        )
 
     def item(self) -> dict[str, Any]:
         shown: dict[str, Any] = {
@@ -390,6 +404,7 @@ class PlaylistPlan:
         }
         optional = (
             ("remote_id", self.remote_id),
+            ("renamed from", self.renamed_from),
             ("move", self.move),
             ("removed", list(self.removed_names)),
             ("unmatched", list(self.unmatched)),
@@ -417,14 +432,25 @@ class FolderPlan:
     links: Mapping[str, tuple[str, str]] = field(default_factory=dict)
     #: Mirrored playlists to remove, ``(title, remote id)`` (U150).
     retire: tuple[tuple[str, str], ...] = ()
+    #: The name the account folder carries, retitled to ``name`` (U1160), or ``""``.
+    renamed_from: str = ""
+    #: The rekordbox folder it mirrors, recorded with a folder made (U1160).
+    node_id: str = ""
+    #: The folder's tie to its ledger record (U1160), recorded first by the apply.
+    tie: Any = None
 
     @property
     def writes(self) -> bool:
         return (
             self.folder_action in (CREATE, ADOPT)
+            or bool(self.renamed_from)
             or any(one.writes for one in self.playlists)
             or bool(self.retire)
         )
+
+    def renaming(self) -> tuple[PlaylistPlan, ...]:
+        """Every playlist this apply retitles (U1160)."""
+        return tuple(one for one in self.playlists if one.action == REUSE and one.renamed_from)
 
     def counts(self) -> dict[str, int]:
         steps = self.playlists
@@ -436,22 +462,29 @@ class FolderPlan:
             "unmatched": sum(len(one.unmatched) for one in steps),
             "left": len(self.left) + sum(1 for one in steps if one.action in (LEFT, UNREADABLE)),
             "remove playlist": len(self.retire),
+            "rename": int(bool(self.renamed_from)) + len(self.renaming()),
         }
 
     def identity(self) -> dict[str, Any]:
         """What the digest is taken over: every write, the titles among them."""
         return {
             "kind": "account-mirror",
-            "folder": [self.name, self.folder_action, self.folder_id, self.stale_folder],
+            # A RENAME IS DIGESTED ONLY WHERE THERE IS ONE (U1160), so a plan
+            # with none keeps the digest it had.
+            "folder": [self.name, self.folder_action, self.folder_id, self.stale_folder]
+            + ([self.renamed_from] if self.renamed_from else []),
             "playlists": [
                 [one.name, one.action, one.remote_id, one.move, list(one.add), list(one.remove)]
+                + ([one.renamed_from] if one.renamed_from else [])
                 for one in self.playlists
             ],
             "retire": [list(one) for one in self.retire],
         }
 
     def items(self) -> list[dict[str, Any]]:
-        head = {"folder": self.name, "action": self.folder_action}
+        head = {"folder": self.name, "action": self.folder_action} | (
+            {"renamed from": self.renamed_from} if self.renamed_from else {}
+        )
         why = f"what it mirrors left {self.name}, so the product removes the playlist it made"
         return [
             head | ({"folder_id": self.folder_id} if self.folder_id else {}),
@@ -493,6 +526,34 @@ def _wanted(source: Source, matcher: Matcher) -> tuple[tuple[str, ...], tuple[st
     return tuple(dict.fromkeys(wanted)), tuple(unmatched)
 
 
+def _renamed_onto(name: str, was: str, others: Sequence[str]) -> CratekitError:
+    """A rename in rekordbox onto a root folder name the account already holds (U1160)."""
+    return refuse(
+        AMBIGUOUS_REASON,
+        f"the rekordbox folder mirrored as {was!r} on the account is now named {name!r}, and "
+        f"the account already holds {len(others)} other root folder(s) of that name, so the "
+        f"mirror is not renamed onto it, and nothing was planned for it",
+        steps=("rename or merge the other folder on the account, then run organize again",),
+        scope=Scope.SOURCE,
+        origin=_ORIGIN,
+        detail={"folders": list(others), "name": name, "was": was},
+    )
+
+
+def _held_elsewhere(name: str, held: Sequence[str]) -> CratekitError:
+    """A root folder of this name that another mirror's record holds (U1160)."""
+    return refuse(
+        AMBIGUOUS_REASON,
+        f"the account's root folder(s) named {name!r} ({', '.join(held)}) are recorded as another "
+        f"mirror's, one whose rename in rekordbox has not landed on the account, so this folder "
+        f"is not mirrored into it, and nothing was planned for it",
+        steps=("run organize again once the other mirror's rename lands",),
+        scope=Scope.SOURCE,
+        origin=_ORIGIN,
+        detail={"folders": list(held), "name": name},
+    )
+
+
 def _reused(
     source: Source,
     mine: ledger.MirrorPlaylist,
@@ -528,6 +589,9 @@ def _reused(
             [one for one in names if one not in keep and one in hold.keep]
             + [one for one in wanted if one not in on and one in hold.skip]
         ),
+        # A RENAME IN REKORDBOX THE ACCOUNT HAS NOT READ BACK (U1160).
+        renamed_from=mine.account_title if mine.account_title != source.name else "",
+        node_id=source.node_id,
     )
 
 
@@ -540,23 +604,39 @@ def plan(
     matcher: Matcher,
     holds: Mapping[str, Hold] | None = None,
     listings: Mapping[str, PlaylistListing] | None = None,
+    tie: Any = None,
+    held: frozenset[str] = frozenset(),
 ) -> FolderPlan:
     """Decide one mirrored folder and every playlist in it. Reads only.
 
     ``root`` is the account's root folders, identifier to name, read once for
     every folder; two of the name raise :func:`ambiguous`. ``holds`` is each
     playlist's hold by title (U201), ``listings`` each recorded playlist's
-    listing already read, by remote identifier.
+    listing already read, by remote identifier. ``recorded`` is keyed by
+    rekordbox's names (U1160), and a name the account still carries is renamed;
+    ``tie`` is what the apply records first; ``held`` every root folder another
+    record holds, which is never adopted by its name.
     """
     holds = holds or {}
     listings = listings or {}
-    stale = ""
+    stale = renamed = ""
     held_id = recorded.folder_id if recorded is not None else ""
     if held_id and held_id in root:
         folder_action, folder_id = REUSE, held_id
+        carried = recorded.account_name if recorded is not None else ""
+        if carried and carried != folder.name:
+            others = sorted(fid for fid, name in root.items() if name == folder.name and fid != held_id)
+            if others:
+                raise _renamed_onto(folder.name, carried, others)
+            renamed = carried
     else:
         stale = held_id
         named = sorted(fid for fid, name in root.items() if name == folder.name)
+        # ANOTHER MIRROR'S FOLDER IS NEVER ADOPTED (U1160): one whose rename has
+        # not landed still carries this name on the account.
+        theirs = [fid for fid in named if fid in held]
+        if theirs:
+            raise _held_elsewhere(folder.name, theirs)
         if len(named) > 1:
             raise ambiguous(folder.name, named)
         folder_action, folder_id = (ADOPT, named[0]) if named else (CREATE, "")
@@ -565,6 +645,8 @@ def plan(
         folder_action = UNMADE
     inside = account.folder_playlists(folder_id) if folder_id else {}
     made = dict(recorded.playlists) if recorded is not None else {}
+    #: Every playlist the ledger records here, never a person's whatever it is titled (U1160).
+    ours = frozenset(one.remote_id for one in made.values())
 
     steps: list[PlaylistPlan] = []
     for source in folder.playlists:
@@ -591,7 +673,7 @@ def plan(
             continue
         # A PERSON'S PLAYLIST IS DECIDED BEFORE ANY ROW IS MATCHED, since a
         # match would be a request for nothing.
-        theirs = sorted(pid for pid, name in inside.items() if name == source.name)
+        theirs = sorted(pid for pid, name in inside.items() if name == source.name and pid not in ours)
         if theirs:
             why = (
                 f"the folder holds {len(theirs)} playlist(s) of this title the product did not "
@@ -603,7 +685,8 @@ def plan(
         wanted, unmatched = _wanted(source, matcher)
         steps.append(
             PlaylistPlan(
-                source.name, CREATE, move=True, add=wanted, tracks=len(wanted), unmatched=unmatched
+                source.name, CREATE, move=True, add=wanted, tracks=len(wanted), unmatched=unmatched,
+                node_id=source.node_id,
             )
         )
     declared = {source.name for source in folder.playlists}
@@ -634,6 +717,9 @@ def plan(
         left=tuple(left),
         links=matcher.links_of([row for source in folder.playlists for row in source.rows]),
         retire=tuple(retire),
+        renamed_from=renamed,
+        node_id=folder.node_id,
+        tie=tie,
     )
 
 
@@ -655,6 +741,8 @@ class Applied(folders.Applied):
     kept: list[tuple[str, str]] = field(default_factory=list)
     #: Mirrored playlists removed from the account (U150).
     retired: list[str] = field(default_factory=list)
+    #: Each folder and playlist retitled, ``(name it carried, name now)`` (U1160).
+    renamed: list[tuple[str, str]] = field(default_factory=list)
 
     def totals(self) -> dict[str, Any]:
         return {
@@ -667,6 +755,7 @@ class Applied(folders.Applied):
             "removed": sum(self.removed.values()),
             "kept": [f"{name}: {why}" for name, why in self.kept],
             "retired": list(self.retired),
+            "renamed": [list(one) for one in self.renamed],
         }
 
 
@@ -675,6 +764,43 @@ def _kept(exc: CratekitError, name: str, done: Applied) -> None:
     if exc.cause.reason != "outbound-remove-refused" or exc.cause.scope != Scope.SOURCE:
         raise exc
     done.kept.append((name, exc.cause.message))
+
+
+def _retitle(
+    cfg: config.Config, account: RemoteAccount, planned: FolderPlan, folder_id: str, done: Applied
+) -> frozenset[str]:
+    """Retitle each renamed playlist, read the folder back once, then drop the titles carried (U1160).
+
+    Before any add, so a stop part way leaves every title the account may still
+    carry recorded, and the next plan renames again. A playlist out of its
+    folder is put back first, so the one reading sees it. A title read back
+    otherwise is raised, the titles carried kept. Returns the titles put back.
+    """
+    renaming = planned.renaming()
+    if not renaming:
+        return frozenset()
+    placed: set[str] = set()
+    for step in renaming:
+        if step.move:
+            account.move_to_folder(step.remote_id, folder_id)
+            done.moved.append(step.name)
+            placed.add(step.name)
+        account.rename_playlist(step.remote_id, step.name)
+    read = account.folder_playlists(folder_id)
+    differ = sorted(step.name for step in renaming if read.get(step.remote_id) != step.name)
+    if differ:
+        raise refuse(
+            "outbound-remove-refused",
+            f"the folder {planned.name!r} does not read back the new title(s) "
+            f"{', '.join(map(repr, differ))} after the rename, so each keeps the title the "
+            f"account carried in the ledger and the next run renames it again",
+            steps=("run organize again, or check the titles by hand in the provider's own player",),
+            scope=Scope.RUN, origin=_ORIGIN,
+            detail={"folder_id": folder_id, "titles": differ, "problem": "read-back-differs"},
+        )
+    ledger.renamed_mirror(cfg, planned.name, playlists={step.name: step.remote_id for step in renaming})
+    done.renamed.extend((step.renamed_from, step.name) for step in renaming)
+    return frozenset(placed)
 
 
 def apply(
@@ -695,6 +821,10 @@ def apply(
     refusal, a read back that differs above all, is raised.
     """
     ledger.record_mirror_links(cfg, planned.links if links is None else links)
+    # THE TIE FIRST (U1160): the record keyed by rekordbox's names, with its
+    # node ids, before any write reads it by them.
+    if planned.tie is not None:
+        planned.tie.record_in(cfg)
     if planned.folder_action == UNMADE:
         folder_id, created = "", False
     else:
@@ -704,20 +834,28 @@ def apply(
             lambda: account.create_folder(planned.name),
             adopt=planned.folder_id if planned.folder_action == ADOPT else "",
             stale=planned.stale_folder,
+            node_id=planned.node_id,
         )
     done.folder_id, done.folder_created = folder_id, created
+    if planned.renamed_from and folder_id:
+        # READ BACK BY THE ACCOUNT ITSELF, and only then is the name it carried dropped.
+        account.rename_folder(folder_id, planned.name)
+        ledger.renamed_mirror(cfg, planned.name, folder_id=folder_id)
+        done.renamed.append((planned.renamed_from, planned.name))
+    placed = _retitle(cfg, account, planned, folder_id, done)
     remote_of: dict[str, str] = {}
     added_to: dict[str, set[str]] = {}
     for step in planned.playlists:
         if step.action in (LEFT, UNREADABLE):
             continue
         remote_id, made = ledger.reserve_mirror_playlist(
-            cfg, planned.name, step.name, lambda step=step: account.create_playlist(step.name)
+            cfg, planned.name, step.name, lambda step=step: account.create_playlist(step.name),
+            node_id=step.node_id,
         )
         remote_of[step.name] = remote_id
         if made:
             done.created.append(step.name)
-        if made or step.move:
+        if made or (step.move and step.name not in placed):
             account.move_to_folder(remote_id, folder_id)
             done.moved.append(step.name)
         for start in range(0, len(step.add), CHUNK):
@@ -770,6 +908,6 @@ def apply(
 __all__ = [
     "ADOPT", "AMBIGUOUS_REASON", "Applied", "CHUNK", "CREATE", "Counted", "Folder",
     "FolderPlan", "Identity", "LEFT", "Matcher", "NO_ISRC", "NO_MATCH", "PlaylistPlan",
-    "RETIRE", "REUSE", "Row", "Source", "UNMADE", "UNREAD", "UNREADABLE", "WIP", "ambiguous", "apply",
+    "RENAME", "RETIRE", "REUSE", "Row", "Source", "UNMADE", "UNREAD", "UNREADABLE", "WIP", "ambiguous", "apply",
     "plan", "settled", "title",
 ]
