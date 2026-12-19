@@ -135,3 +135,82 @@ def test_outside_a_command_it_is_a_commands_own_scope(tmp_path, clock):
         assert _stop(gate, transport).cause.reason == CEILING
     assert own.stopped is not None
     assert provider_gate.command_spent() == 0
+
+
+# R-2817: a ceiling of its own, named by its configuration key.
+
+MIRROR_KEY = "[provider] mirror_calls"
+
+
+def test_a_ceiling_of_its_own_holds_the_step_past_one_commands_ceiling(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=3)
+    transport = Transport()
+    with provider_gate.command() as outer:
+        for _ in range(2):
+            _send(gate, transport)
+        with provider_gate.own_scope(5, key=MIRROR_KEY) as own:
+            assert provider_gate.ceiling(gate.settings) == 5
+            for _ in range(5):
+                _send(gate, transport)
+            stopped = _stop(gate, transport)
+        # THE OUTER KEEPS ITS OWN CEILING once the step is done.
+        assert provider_gate.ceiling(gate.settings) == 3
+    assert len(transport.calls) == 7
+    cause = stopped.cause
+    assert (cause.reason, cause.detail["ceiling"], cause.detail["own"]) == (CEILING, 5, True)
+    assert f"the ceiling of its own, {MIRROR_KEY}" in cause.message
+    assert f"or raise {MIRROR_KEY} in the configuration for every run" in cause.remediation.steps
+    assert own.stopped is cause and outer.stopped is None
+
+
+def test_a_raised_ceiling_wins_over_a_ceiling_of_its_own(tmp_path, clock, monkeypatch):
+    monkeypatch.delenv(provider_gate.CALLS_ENV, raising=False)
+    gate = _gate(tmp_path, clock, calls_per_command=3)
+    transport = Transport()
+    with provider_gate.command(calls=2), provider_gate.own_scope(9, key=MIRROR_KEY):
+        assert provider_gate.ceiling(gate.settings) == 2
+        _send(gate, transport)
+        _send(gate, transport)
+        stopped = _stop(gate, transport)
+    assert stopped.cause.detail["own"] is False
+    assert "raised for this run with --calls" in stopped.cause.message
+    assert "or raise [provider] calls_per_command in the configuration for every run" in (
+        stopped.cause.remediation.steps)
+
+
+def test_the_hours_line_stops_a_ceiling_of_its_own_before_it_is_reached(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=3, calls_per_hour=6, reserve_share=0.0)
+    transport = Transport()
+    with provider_gate.command():
+        _send(gate, transport)
+        with provider_gate.own_scope(50, key=MIRROR_KEY):
+            for _ in range(5):
+                _send(gate, transport)
+            stopped = _stop(gate, transport)
+    assert stopped.cause.reason == BUDGET
+    assert len(transport.calls) == 6
+
+
+def test_the_nights_line_stops_a_ceiling_of_its_own_before_it_is_reached(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=3)
+    transport = Transport()
+    with provider_gate.command():
+        with provider_gate.night(0, 1200, "n", calls_per_hour=600, settings=gate.settings) as held:
+            assert (held.budget, held.capped) == (3, True)
+            _send(gate, transport)
+            with provider_gate.own_scope(50, key=MIRROR_KEY):
+                _send(gate, transport)
+                _send(gate, transport)
+                stopped = _stop(gate, transport)
+    assert (stopped.cause.reason, stopped.cause.detail["capped"]) == (NIGHT, True)
+    assert len(transport.calls) == 3
+
+
+def test_a_ceiling_of_its_own_outside_a_command_is_that_commands(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=1)
+    transport = Transport()
+    with provider_gate.own_scope(2, key=MIRROR_KEY) as own:
+        _send(gate, transport)
+        _send(gate, transport)
+        assert _stop(gate, transport).cause.detail["own"] is True
+    assert own.own == 2

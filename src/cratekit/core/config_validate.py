@@ -440,6 +440,16 @@ def _validate_provider(data: Mapping) -> list[str]:
                 f"streaming provider, found {value!r}. There is no value that "
                 f"switches it off."
             )
+    # R-2817. The mirror's own ceiling; the hour's budget still holds it at run time.
+    key = "provider.mirror_calls"
+    mirror = _dig(data, key)
+    if mirror is not None and (not isinstance(mirror, int) or isinstance(mirror, bool) or mirror < 1):
+        problems.append(
+            f"{key} must be a positive whole number of calls the account mirror a sync "
+            f"pass plans may make to the streaming provider, found {mirror!r}. There is "
+            f"no value that switches its ceiling off; a pass run with --calls sets it "
+            f"for that run."
+        )
     return problems
 
 

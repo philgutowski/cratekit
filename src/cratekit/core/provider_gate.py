@@ -124,6 +124,9 @@ class GateSettings:
     reserve_share: float = field(
         default_factory=lambda: float(config.DEFAULT_PROVIDER_RESERVE_SHARE)
     )
+    #: The account mirror's own ceiling (R-2817), read only by the pass that
+    #: plans it and opens :func:`own_scope` at it.
+    mirror_calls: int = field(default_factory=lambda: int(config.DEFAULT_PROVIDER_MIRROR_CALLS))
 
     @classmethod
     def from_config(cls, cfg: Any) -> GateSettings:
@@ -136,6 +139,7 @@ class GateSettings:
             calls_per_command=int(provider.calls_per_command),
             calls_per_hour=int(provider.calls_per_hour),
             reserve_share=float(provider.reserve_share),
+            mirror_calls=int(provider.mirror_calls),
         )
 
 
@@ -234,25 +238,33 @@ class _State:
 @dataclass(frozen=True, slots=True)
 class Night:
     """The night pass's line (U293): ``budget`` more calls past ``start``, the
-    gate's running total when the firing began, on the night named ``night``."""
+    gate's running total when the firing began, on the night named ``night``.
+    ``capped`` is whether one command's ceiling set it, lower than what was
+    left of the night's budget (R-2817), so a row can name that cap."""
 
     start: int
     budget: int
     night: str
+    capped: bool = False
 
     def to_env(self) -> str:
-        return f"{self.start}:{self.budget}:{self.night}"
+        # The flag rides between the numbers and the label, which may hold a colon.
+        return f"{self.start}:{self.budget}:{int(self.capped)}:{self.night}"
 
     @classmethod
     def from_env(cls, text: str) -> Night | None:
-        """The line off :data:`NIGHT_ENV`, or None when it cannot be read."""
-        parts = text.strip().split(":", 2)
-        if len(parts) != 3:
+        """The line off :data:`NIGHT_ENV`, or None when it cannot be read; a
+        line with no flag, written before R-2817, reads as not capped."""
+        parts = text.strip().split(":", 3)
+        if len(parts) == 4 and parts[2] in ("0", "1"):
+            start, budget, flag, night = parts
+        elif len(parts) >= 3:
+            start, budget, night, flag = parts[0], parts[1], ":".join(parts[2:]), "0"
+        else:
             return None
-        start, budget, night = parts
         if not all(part.isascii() and part.isdigit() for part in (start, budget)) or not night:
             return None
-        return cls(start=int(start), budget=int(budget), night=night)
+        return cls(start=int(start), budget=int(budget), night=night, capped=flag == "1")
 
 
 @dataclass
@@ -273,6 +285,10 @@ class Command:
     declared: bool = False
     #: The night pass's line while :func:`night` holds it (U293).
     night: Night | None = None
+    #: A ceiling of its own, set by :func:`own_scope` (R-2817), read after a
+    #: raised one, and the configuration key that names it.
+    own: int | None = None
+    own_key: str = ""
 
     def spent(self) -> int:
         return max(0, _PROCESS_CALLS - self.started)
@@ -363,27 +379,32 @@ def command(
 
 
 @contextmanager
-def own_scope() -> Iterator[Command]:
+def own_scope(calls: int | None = None, *, key: str = "") -> Iterator[Command]:
     """A ceiling scope of its own for the body, beside the open command's (R-2813).
 
     For a step a command plans after its own work, the account mirror a sync
     pass plans last: a command the body dispatches spends this scope, counted
     from the call it opens on, never what the outer command left. Its ceiling
-    is the outer's, raised or configured, so no number is widened past what one
-    command may make; the hour's budget, its class and the night's line are the
-    outer's, so each still bounds the body. The outer is put back after, its
-    count still holding every call the body made, and a stop the body met is
-    kept on this scope alone. Outside a command it is a command's own scope.
+    is the outer's raised one when the run raised it, else ``calls``, named by
+    the configuration ``key`` (R-2817), else the configured one; the caller
+    holds ``calls`` to the hour's budget. The hour's budget, its class and the
+    night's line are the outer's and are asked before the ceiling, so each
+    still bounds the body. The outer is put back after, its count still holding
+    every call the body made, and a stop the body met is kept on this scope
+    alone. Outside a command it is a command's own scope.
     """
     global _COMMAND
+    own = None if calls is None else max(1, int(calls))
     outer = _COMMAND
     if outer is None:
         with command() as scope:
+            scope.own, scope.own_key = own, key
             yield scope
         return
     scope = Command(
         started=_PROCESS_CALLS, raised=outer.raised, reserve=outer.reserve,
         hourly=outer.hourly, declared=outer.declared, night=outer.night,
+        own=own, own_key=key,
     )
     _COMMAND = scope
     try:
@@ -407,14 +428,17 @@ def night(
         raise RuntimeError("the night's line is opened inside a command's scope only")
     left_of_ceiling = max(0, min(ceiling(settings), settings.calls_per_command) - scope.spent())
     held = Night(
-        start=max(0, int(start)), budget=max(0, min(int(calls), left_of_ceiling)), night=label
+        start=max(0, int(start)), budget=max(0, min(int(calls), left_of_ceiling)), night=label,
+        capped=left_of_ceiling < int(calls),
     )
     if scope.night is not None:
         # Nested, the outer night's remainder is never widened.
         outer = scope.night
         left = outer.start + outer.budget - held.start
         if left < held.budget:
-            held = Night(start=held.start, budget=max(0, left), night=held.night)
+            held = Night(
+                start=held.start, budget=max(0, left), night=held.night, capped=outer.capped
+            )
     hour = min(hourly(settings), max(1, int(calls_per_hour)))
     before = (scope.night, scope.hourly)
     scope.night = held
@@ -440,10 +464,13 @@ def command_spent() -> int:
 
 
 def ceiling(settings: GateSettings | None = None) -> int:
-    """The ceiling the open command runs under: the raised one, else the configured."""
+    """The ceiling the open command runs under: the raised one, else a scope's
+    own (R-2817), else the configured."""
     scope = _COMMAND
     if scope is not None and scope.raised is not None:
         return scope.raised
+    if scope is not None and scope.own is not None:
+        return scope.own
     return (settings or GateSettings()).calls_per_command
 
 
@@ -873,11 +900,14 @@ class Gate:
 
     def _ceiling_cause(self, scope: Command, line: int) -> Cause:
         spent = scope.spent()
-        where = (
-            "the ceiling raised for this run with --calls"
-            if scope.raised is not None
-            else "the ceiling for one command, [provider] calls_per_command"
-        )
+        own = scope.raised is None and scope.own is not None
+        key = scope.own_key if own and scope.own_key else "[provider] calls_per_command"
+        if scope.raised is not None:
+            where = "the ceiling raised for this run with --calls"
+        elif own:
+            where = f"the ceiling of its own, {key}, held to the hour's budget"
+        else:
+            where = "the ceiling for one command, [provider] calls_per_command"
         # Doubled, but held to the hour's budget so the continue is never one
         # the hour refuses (U278). Never "what it did is kept" (U217).
         reach = hourly(self.settings)
@@ -902,12 +932,12 @@ class Gate:
                     f"crate --calls {higher}{raise_hour} job resume JOB_ID, any other "
                     f"command by running it again with --calls {higher}{raise_hour} "
                     f"before it",
-                    "or raise [provider] calls_per_command in the configuration for every run",
+                    f"or raise {key} in the configuration for every run",
                 ),
             ),
             detail={
                 "calls": spent, "ceiling": line, "raised": scope.raised is not None,
-                "higher": higher, "calls_per_hour": hour,
+                "higher": higher, "calls_per_hour": hour, "own": own,
             },
         )
 
@@ -977,7 +1007,7 @@ class Gate:
             ),
             detail={
                 "night": held.night, "spent": spent, "budget": held.budget,
-                "start": held.start, "total": state.calls,
+                "start": held.start, "total": state.calls, "capped": held.capped,
             },
         )
 

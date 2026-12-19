@@ -165,6 +165,9 @@ from cratekit.core.config_schema import (
     DEFAULT_PROVIDER_MIN_INTERVAL_S as DEFAULT_PROVIDER_MIN_INTERVAL_S,
 )
 from cratekit.core.config_schema import (
+    DEFAULT_PROVIDER_MIRROR_CALLS as DEFAULT_PROVIDER_MIRROR_CALLS,
+)
+from cratekit.core.config_schema import (
     DEFAULT_PROVIDER_NIGHT_CALLS as DEFAULT_PROVIDER_NIGHT_CALLS,
 )
 from cratekit.core.config_schema import (

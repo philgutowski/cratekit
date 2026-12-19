@@ -497,6 +497,13 @@ DEFAULT_PROVIDER_NIGHT_CALLS = 1200
 DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 600
 
 
+#: The ceiling of its own the account mirror a sync pass plans last runs under
+#: (R-2817), set so a whole plan, measured at 677 to 805 calls, fits beside
+#: the pass's own spend. Held to the hour's budget, and the hour's line and the
+#: night's line still stop it first. A ``--calls`` the pass was run with sets it.
+DEFAULT_PROVIDER_MIRROR_CALLS = 1000
+
+
 #: The share of the hour's budget a read-only command may never spend, kept for
 #: the verbs that write the account or download (U278).
 DEFAULT_PROVIDER_RESERVE_SHARE = 0.25
@@ -514,7 +521,8 @@ class ProviderConfig:
     time (U206); ``calls_per_hour`` is the account's budget in the one gate,
     of which ``reserve_share`` is barred to read-only commands (U278);
     ``night_calls`` and ``night_calls_per_hour`` only lower these for the night
-    pass (U293).
+    pass (U293); ``mirror_calls`` is the ceiling of its own the account mirror
+    a sync pass plans last runs under, never past the hour's budget (R-2817).
     """
 
     min_interval_s: float = DEFAULT_PROVIDER_MIN_INTERVAL_S
@@ -525,6 +533,7 @@ class ProviderConfig:
     reserve_share: float = DEFAULT_PROVIDER_RESERVE_SHARE
     night_calls: int = DEFAULT_PROVIDER_NIGHT_CALLS
     night_calls_per_hour: int = DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR
+    mirror_calls: int = DEFAULT_PROVIDER_MIRROR_CALLS
 
 
 #: How many releases one sweep of one favourite label may offer for review,
