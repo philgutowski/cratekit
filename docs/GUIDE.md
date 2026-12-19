@@ -901,6 +901,27 @@ none, so a landing answered later never moves INBOX under its plan. Answer it
 in the approval window, or as the `crate-sync` skill says; it is never
 answered on rekordbox quit.
 
+Last, the same pass leaves the account mirror waiting (U1159): `crate
+organize --only mirror --if-writes` under a run of its own at
+`organize.account.apply`, planned after the rotation and every write the pass
+made, so the account's INBOX, genre tree, Favorites and WIP folders follow
+rekordbox's with no step to remember. `data.summary.mirror` names each
+folder's counts (playlists made, removed and renamed, tracks added and taken
+off, rows unmatched) and the calls its plan spent, which count against the pass's own
+ceilings; the `sync.land.mirror` row is info while it waits and a warning
+when it could not be planned, a folder of it was refused, or another run of
+`organize` waits at the account gate, in which case none is planned beside
+it, or two of the pass's own wait at once. A plan the hour's line stops says
+when the line frees; one the pass's call ceiling or the night's budget stops
+says so, and a pass with room plans it; INBOX the mirror could not read is a
+warning, never read as nothing to write. A mirror with nothing to write asks nothing; one
+left waiting is planned again in place, and withdrawn when it plans nothing.
+It is never rehearsed, an account step alone. Answer it in the approval
+window, whose `mirror counts` fact names each folder and whose `calls to
+continue` fact names the ceiling its continue needs, which the window passes
+on, or as the `crate-sync` skill says; the answer applies the plan its gate showed, and a write since
+reaches the account on the next pass's mirror.
+
 A fresh pass takes every download `sync pair` queued (an `intake playlist`
 job from source `playlist-pair` under no run) into itself, as it takes
 `crate organize`'s mirror downloads, so a track added on the account to a
@@ -3761,6 +3782,14 @@ One plan per side, one explicit gate each: `organize.rekordbox.approve`, then
 approved side is written. `--report` asks nothing, and opens the rekordbox
 database once, every step reading through that one read handle. `--only KIND`,
 repeatable, plans just those steps; a side with no kind named is not asked.
+`--if-writes` asks nothing when neither side has anything to write, as a sync
+pass runs the mirror (U1159): a run that showed its gate and now plans
+nothing waits no more, its offer withdrawn, unless a step was refused (the
+hour's line stopping the account's read, say) or INBOX could not be read,
+which withdraws nothing. The account gate's `mirror counts` names each
+mirrored folder's playlists made, removed and renamed, tracks added and taken
+off, and rows unmatched, and its `calls to continue` the `--calls` the apply needs:
+what the plan spent and a call a write, half again.
 
 | Side | Kind | Does |
 |---|---|---|
