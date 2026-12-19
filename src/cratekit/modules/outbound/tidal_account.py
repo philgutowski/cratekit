@@ -654,7 +654,7 @@ class TidalAccount(Reads):
         which ``swipe unlist`` writes just before the call and releases after it. ``kept`` says what was not done.
         AN ACCOUNT OPENED WITH NO CONFIGURATION CAN READ NO RECORD (U1150), so it
         is refused as that, ``no-configuration``, rather than as a playlist the
-        ledger does not record; no change is ever allowed without one.
+        ledger does not record; no move or removal is allowed without one.
         """
         if self._cfg is None:
             raise _refused(
