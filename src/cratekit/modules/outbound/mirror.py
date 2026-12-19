@@ -40,7 +40,7 @@ Layer: modules.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -90,6 +90,16 @@ UNREAD = UNREADABLE_CANDIDATE
 #: A miss remembered with a tie's words before ties were broken (R-1032) is
 #: asked again rather than reused.
 TIED = AGREEING_RELEASES
+
+#: Why a row linked to a track the provider refused before is matched again
+#: (U1161): the provider answers that track not found, or will not play it.
+WITHDRAWN = "withdrawn: the provider no longer offers the track this row was linked to"
+#: The answer's reason on the run that matched such a row to its current release.
+RELINKED = f"{WITHDRAWN}, so it was matched again by its ISRC"
+#: The start of a remembered miss for such a row with no current release.
+NO_RELEASE = f"{WITHDRAWN}, and it has no current release"
+#: Why the ISRC's answer is no current release: the provider will not play it.
+UNPLAYABLE = "its ISRC names only a track the provider no longer offers"
 
 
 def title(folder: str, playlist: str) -> str:
@@ -221,6 +231,17 @@ class Matcher:
     its rows. A tie between agreeing releases is matched as one of them
     (R-1032), since a mirror writes nothing back; the hearts keep R-572's
     refusal. ``fresh`` and ``missed`` gather what an apply records.
+
+    A WITHDRAWN TRACK IS MATCHED AGAIN (U1161). ``refused`` is every track the
+    ledger records a mirrored playlist's add refused. A row answered by one of
+    them, by its link or its landing, asks ``track_offered`` once per track per
+    run; only a False, not found or not playable, reads it withdrawn, and the
+    row is matched again by the same ``match_track`` call, its answer asked
+    the same once, ``withdrawn`` gathering what the ledger drops. Any other
+    answer, or a read that fails, keeps the track refused before, and a
+    failure asks no more. A row remembered withdrawn is never answered by its
+    landing's track, which is the withdrawn one, so an edit or ``rematch``
+    asks it by its ISRC the same way.
     """
 
     def __init__(
@@ -234,11 +255,17 @@ class Matcher:
         rematch: bool = False,
         seen: Mapping[str, tuple[str, str, str]] | None = None,
         known: Mapping[str, str] | None = None,
+        refused: Iterable[str] = (),
     ) -> None:
         self._account = account
         self._links = dict(links)
         self._identify = identify
         self._misses = {} if rematch else dict(misses or {})
+        #: Every row the ledger remembers withdrawn with no current release,
+        #: whatever it was asked under and under ``rematch`` too (U1161).
+        self._gone_rows = frozenset(
+            str(cid) for cid, (reason, _under) in (misses or {}).items() if str(reason).startswith(NO_RELEASE)
+        )
         self._signature = signature or (lambda _row: "")
         self._seen: dict[str, tuple[str, str, str]] = dict(seen or {})
         self._known = {str(cid): str(remote) for cid, remote in (known or {}).items() if remote}
@@ -249,6 +276,14 @@ class Matcher:
         self.missed: dict[str, tuple[str, tuple[str, ...]]] = {}
         #: Each content row's identity, read once.
         self._identities: dict[str, Identity] = {}
+        self._refused = frozenset(str(one) for one in refused if one)
+        #: Each refused track asked about, to the catalogue's answer (U1161).
+        self._offered: dict[str, bool | None] = {}
+        #: Each row found linked to a withdrawn track, to that track, which the
+        #: ledger drops with its refused record before any add (U1161).
+        self.withdrawn: dict[str, str] = {}
+        #: Why the withdrawal checks stopped, ``""`` while every one was asked.
+        self.unchecked = ""
 
     @property
     def seen(self) -> dict[str, tuple[str, str, str]]:
@@ -295,12 +330,15 @@ class Matcher:
         linked = self._links.get(row.content_id)
         if linked is not None and (not row.isrc or row.isrc == linked[1]):
             return "linked", (linked[0], linked[1], "")
-        own = self._known.get(row.content_id)
-        if own:
-            return "known", (own, row.isrc, "")
         missed = self._misses.get(row.content_id)
-        if missed is not None and tuple(missed[1]) == self.under(row) and TIED not in missed[0]:
-            return "remembered", ("", "", missed[0])
+        reason = missed[0] if missed is not None and tuple(missed[1]) == self.under(row) else None
+        own = self._known.get(row.content_id)
+        # ITS LANDING'S TRACK IS THE ONE WITHDRAWN, so a row changed since, or
+        # asked again by --rematch, is asked by its ISRC instead.
+        if own and row.content_id not in self._gone_rows:
+            return "known", (own, row.isrc, "")
+        if reason is not None and TIED not in reason:
+            return "remembered", ("", "", reason)
         return None
 
     def _identity(self, row: Row) -> Identity:
@@ -314,15 +352,32 @@ class Matcher:
         settled = self._settled(row)
         if settled is not None:
             kind, answer = settled
+            if kind in ("linked", "known") and self._gone(answer[0]):
+                return self._matched_again(row, answer)
             if kind == "known":
                 self.known += 1
             elif kind == "remembered":
                 self.remembered += 1
             return answer
-        under = self.under(row)
+        if row.content_id in self._gone_rows:
+            # REMEMBERED WITHDRAWN, asked again: the answer is checked playable,
+            # and a candidate that could not be read is no withdrawal's word.
+            remote, isrc, reason = self._current(row)
+            if remote:
+                return remote, isrc, RELINKED
+            if UNREAD not in reason:
+                reason = f"{NO_RELEASE}: {reason}"
+            return self._missed(row, self.under(row), reason)
+        remote, isrc, reason = self._ask(row)
+        if not remote:
+            return self._missed(row, self.under(row), reason)
+        return remote, isrc, ""
+
+    def _ask(self, row: Row) -> tuple[str, str, str]:
+        """The provider's answer for one row by its ISRC, ``(track, ISRC, "")`` or ``("", "", reason)``."""
         said = self._identity(row)
         if not said.isrc:
-            return self._missed(row, under, NO_ISRC)
+            return "", "", NO_ISRC
         remote = self._account.match_track(
             identity=row.content_id,
             isrc=said.isrc,
@@ -333,9 +388,49 @@ class Matcher:
             any_agreeing=True,
         )
         if not remote:
-            reason = self._account.unmatched_reason(row.content_id) or NO_MATCH
-            return self._missed(row, under, reason)
+            return "", "", self._account.unmatched_reason(row.content_id) or NO_MATCH
         return str(remote), said.isrc, ""
+
+    def _gone(self, remote: str) -> bool:
+        """Whether a track the provider refused before is withdrawn (U1161)."""
+        return remote in self._refused and self._offered_now(remote) is False
+
+    def _current(self, row: Row) -> tuple[str, str, str]:
+        """A withdrawn row's current release by its ISRC, ``("", "", reason)`` for none (U1161).
+
+        THE ANSWER IS CHECKED PLAYABLE, one read, since the provider's ISRC
+        lookup can name the withdrawn track itself.
+        """
+        remote, isrc, reason = self._ask(row)
+        if remote and self._offered_now(remote) is False:
+            return "", "", UNPLAYABLE
+        return remote, isrc, reason or NO_MATCH
+
+    def _offered_now(self, remote: str) -> bool | None:
+        """Whether the catalogue still offers a track, asked once per run; None untold or unread."""
+        if remote not in self._offered:
+            answer: Any = None
+            if not self.unchecked:
+                try:
+                    answer = self._account.track_offered(remote)
+                except CratekitError as exc:
+                    self.unchecked = exc.cause.message or exc.cause.reason
+            self._offered[remote] = answer if isinstance(answer, bool) else None
+        return self._offered[remote]
+
+    def _matched_again(self, row: Row, was: tuple[str, str, str]) -> tuple[str, str, str]:
+        """A row whose track was withdrawn, matched to its current release or missed (U1161).
+
+        A candidate that could not be read says nothing, so the row keeps its
+        answer and the ledger is left as it was, to be asked on the next run.
+        """
+        remote, isrc, reason = self._current(row)
+        if UNREAD in reason:
+            return was
+        self.withdrawn[row.content_id] = was[0]
+        if remote:
+            return remote, isrc, RELINKED
+        return self._missed(row, self.under(row), f"{NO_RELEASE}: {reason}")
 
     def _missed(self, row: Row, under: tuple[str, ...], reason: str) -> tuple[str, str, str]:
         if UNREAD not in reason:
@@ -345,6 +440,10 @@ class Matcher:
     def links_of(self, rows: Sequence[Row]) -> dict[str, tuple[str, str]]:
         """The fresh links among these rows, what one folder's apply records."""
         return {row.content_id: self.fresh[row.content_id] for row in rows if row.content_id in self.fresh}
+
+    def withdrawn_of(self, rows: Sequence[Row]) -> dict[str, str]:
+        """The rows among these found linked to a withdrawn track, to it (U1161)."""
+        return {row.content_id: self.withdrawn[row.content_id] for row in rows if row.content_id in self.withdrawn}
 
 
 @dataclass(frozen=True, slots=True)
@@ -365,6 +464,10 @@ class PlaylistPlan:
     removed_names: tuple[str, ...] = ()
     #: Matched tracks the provider refused before, not asked again.
     refused: int = 0
+    #: Rows whose track was withdrawn, matched again to a current release, and
+    #: those with none, named under ``unmatched`` (U1161).
+    relinked: int = 0
+    withdrawn: int = 0
     why: str = ""
     #: What the snapshot is taken from (U201): the tracks held when planned,
     #: the snapshot then, the caller's hold, and whether the listing was short.
@@ -408,6 +511,8 @@ class PlaylistPlan:
             ("move", self.move),
             ("removed", list(self.removed_names)),
             ("unmatched", list(self.unmatched)),
+            ("withdrawn, matched again", self.relinked),
+            ("withdrawn, unmatched", self.withdrawn),
             ("refused before", self.refused),
             ("held as the account has them", self.kept),
             ("short", self.short),
@@ -430,6 +535,9 @@ class FolderPlan:
     left: tuple[str, ...] = ()
     #: The links this folder's rows used that the ledger does not hold yet.
     links: Mapping[str, tuple[str, str]] = field(default_factory=dict)
+    #: The rows found linked to a withdrawn track, to it (U1161), whose link
+    #: and refused record the apply drops before any add.
+    withdrawn: Mapping[str, str] = field(default_factory=dict)
     #: Mirrored playlists to remove, ``(title, remote id)`` (U150).
     retire: tuple[tuple[str, str], ...] = ()
     #: The name the account folder carries, retitled to ``name`` (U1160), or ``""``.
@@ -513,17 +621,30 @@ def ambiguous(name: str, found: Sequence[str]) -> CratekitError:
     )
 
 
-def _wanted(source: Source, matcher: Matcher) -> tuple[tuple[str, ...], tuple[str, ...]]:
+@dataclass(frozen=True, slots=True)
+class _Wanted:
+    """What a rekordbox playlist's rows matched: the tracks in order, each row left out, and the withdrawn counts."""
+
+    tracks: tuple[str, ...]
+    unmatched: tuple[str, ...]
+    relinked: int = 0
+    withdrawn: int = 0
+
+
+def _wanted(source: Source, matcher: Matcher) -> _Wanted:
     """The account tracks a rekordbox playlist matched, in its order, and each row left out."""
     wanted: list[str] = []
     unmatched: list[str] = []
+    relinked = withdrawn = 0
     for row in source.rows:
         remote, reason = matcher.match(row)
         if remote:
             wanted.append(remote)
+            relinked += reason == RELINKED
         else:
             unmatched.append(f"{row.artist} - {row.title}: {reason}")
-    return tuple(dict.fromkeys(wanted)), tuple(unmatched)
+            withdrawn += reason.startswith(NO_RELEASE)
+    return _Wanted(tuple(dict.fromkeys(wanted)), tuple(unmatched), relinked, withdrawn)
 
 
 def _renamed_onto(name: str, was: str, others: Sequence[str]) -> CratekitError:
@@ -564,7 +685,8 @@ def _reused(
 ) -> PlaylistPlan:
     """A recorded playlist's step: what to add and take off, a hold's tracks left as they are."""
     names = listing.names
-    wanted, unmatched = _wanted(source, matcher)
+    matched = _wanted(source, matcher)
+    wanted, unmatched = matched.tracks, matched.unmatched
     on = set(names)
     keep = set(wanted)
     remove = tuple(one for one in names if one not in keep and one not in hold.keep)
@@ -581,6 +703,8 @@ def _reused(
         unmatched=unmatched,
         removed_names=tuple(f"{names[one][0]} - {names[one][1]} ({one})" for one in remove),
         refused=sum(1 for one in wanted if one in mine.refused and one not in on),
+        relinked=matched.relinked,
+        withdrawn=matched.withdrawn,
         held=frozenset(on),
         agreed=mine.agreed,
         hold=hold,
@@ -682,14 +806,16 @@ def plan(
             )
             steps.append(PlaylistPlan(source.name, LEFT, theirs[0], why=why))
             continue
-        wanted, unmatched = _wanted(source, matcher)
+        matched = _wanted(source, matcher)
         steps.append(
             PlaylistPlan(
-                source.name, CREATE, move=True, add=wanted, tracks=len(wanted), unmatched=unmatched,
-                node_id=source.node_id,
+                source.name, CREATE, move=True, add=matched.tracks, tracks=len(matched.tracks),
+                unmatched=matched.unmatched, node_id=source.node_id, relinked=matched.relinked,
+                withdrawn=matched.withdrawn,
             )
         )
     declared = {source.name for source in folder.playlists}
+    rows = [row for source in folder.playlists for row in source.rows]
     left = [f"{label}: not mirrored, {reason}" for label, reason in folder.unmirrored]
     retire: list[tuple[str, str]] = []
     for name, entry in sorted(made.items()):
@@ -715,7 +841,8 @@ def plan(
         stale_folder=stale,
         playlists=tuple(steps),
         left=tuple(left),
-        links=matcher.links_of([row for source in folder.playlists for row in source.rows]),
+        links=matcher.links_of(rows),
+        withdrawn=matcher.withdrawn_of(rows),
         retire=tuple(retire),
         renamed_from=renamed,
         node_id=folder.node_id,
@@ -810,6 +937,7 @@ def apply(
     done: Applied,
     *,
     links: Mapping[str, tuple[str, str]] | None = None,
+    withdrawn: Mapping[str, str] | None = None,
 ) -> Applied:
     """Carry out one folder's plan, recording each write as it lands, into ``done``.
 
@@ -818,8 +946,11 @@ def apply(
     default; a caller planning several folders hands each every one its run
     matched. A removal refused with nothing sent (``outbound-remove-refused``
     at source scope) is kept and named, since the adds landed; any other
-    refusal, a read back that differs above all, is raised.
+    refusal, a read back that differs above all, is raised. ``withdrawn``, the
+    folder's own by default, is dropped from the ledger first (U1161), so a
+    relink is recorded over it and a stop part way keeps both.
     """
+    ledger.record_mirror_withdrawn(cfg, planned.withdrawn if withdrawn is None else withdrawn)
     ledger.record_mirror_links(cfg, planned.links if links is None else links)
     # THE TIE FIRST (U1160): the record keyed by rekordbox's names, with its
     # node ids, before any write reads it by them.
@@ -907,7 +1038,7 @@ def apply(
 
 __all__ = [
     "ADOPT", "AMBIGUOUS_REASON", "Applied", "CHUNK", "CREATE", "Counted", "Folder",
-    "FolderPlan", "Identity", "LEFT", "Matcher", "NO_ISRC", "NO_MATCH", "PlaylistPlan",
-    "RENAME", "RETIRE", "REUSE", "Row", "Source", "UNMADE", "UNREAD", "UNREADABLE", "WIP", "ambiguous", "apply",
+    "FolderPlan", "Identity", "LEFT", "Matcher", "NO_ISRC", "NO_MATCH", "NO_RELEASE", "PlaylistPlan",
+    "RELINKED", "RENAME", "RETIRE", "REUSE", "Row", "Source", "UNMADE", "UNREAD", "UNREADABLE", "WIP", "WITHDRAWN", "ambiguous", "apply",
     "plan", "settled", "title",
 ]

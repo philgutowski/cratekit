@@ -585,9 +585,11 @@ def _apply(cfg, step: Step, planned: mirror.FolderPlan, account: mirror.Counted,
         done = mirror.Applied()
         try:
             # EVERY ROW THE RUN MATCHED OR MISSED, not only this folder's, so
-            # a folder with nothing to write leaves no row to be asked again.
+            # a folder with nothing to write leaves no row to be asked again;
+            # a withdrawn track's link first, which a miss is never written over (U1161).
+            ledger.record_mirror_withdrawn(cfg, matcher.withdrawn)
             ledger.record_mirror_misses(cfg, matcher.missed)
-            mirror.apply(cfg, account, planned, done, links=matcher.fresh)
+            mirror.apply(cfg, account, planned, done, links=matcher.fresh, withdrawn=matcher.withdrawn)
         finally:
             requests, seconds = account.lap()
         step.warnings.extend(
@@ -667,6 +669,8 @@ def read(
         rematch=run is not None and run.rematch,
         seen=frozen.matches if frozen is not None else None,
         known=known,
+        # EVERY TRACK A MIRRORED ADD WAS REFUSED, checked for a withdrawal once (U1161).
+        refused={one for held in recorded.values() for entry in held.playlists.values() for one in entry.refused},
     )
     reading = Reading(
         library, recorded, account, root, matcher, started, frozen, unfrozen, decided=edits.Decided(),
@@ -955,11 +959,20 @@ def add_steps(
                 f"not recorded for the playlists with nothing to write: {exc.cause.message}"
             )
     area.facts[EDITS_FACT] = _edits_fact(reading)
+    checks = account.by_member.get("track_offered", 0)
     requests, _seconds = account.lap()
     doing = "read the account and rebuild" if frozen is not None else "read the library and the account and plan"
     area.facts[PLAN_FACT] = (
         f"{requests} account request(s) in {round(time.monotonic() - reading.started, 2)} s to "
         f"{doing} {len(library.folders)} folder(s)"
+        # THE WITHDRAWAL CHECKS ARE SPENT ON THIS LINE (U1161), one read per track.
+        + (f", {checks} of them withdrawal check(s) of tracks the provider refused before" if checks else "")
+        + (
+            f"; the withdrawal checks stopped, so the tracks not checked stay refused before "
+            f"({matcher.unchecked})"
+            if matcher.unchecked
+            else ""
+        )
     )
     if matcher.known:
         area.facts[KNOWN_FACT] = (
@@ -1015,6 +1028,9 @@ def _record(cfg: config.Config, run: Run, reading: Reading, area: Area) -> str:
     said = f"{reading.unfrozen}, so it was planned afresh; " if reading.unfrozen else ""
     matcher = reading.matcher
     try:
+        # A WITHDRAWN TRACK'S LINK AND REFUSALS GO FIRST (U1161), so the relink
+        # is recorded over it and the miss is not refused by it.
+        ledger.record_mirror_withdrawn(cfg, matcher.withdrawn)
         ledger.record_mirror_links(cfg, matcher.fresh)
         ledger.record_mirror_misses(cfg, matcher.missed)
     except CratekitError as exc:
