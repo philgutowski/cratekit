@@ -384,7 +384,8 @@ def plan_mirror(
     budget, or at the pass's ``--calls`` (R-2817), named on the row, never what the pass left of its own;
     ``settings`` are the gate's, off the configuration. A plan its last pass
     saw stop at a ceiling no lower is not planned again, nor one under a night
-    line with fewer calls left than its last whole plan spent (R-2826).
+    line too small for its last whole plan, its ceiling held to the night's hour
+    or the night's remainder below that plan's calls (R-2826).
     """
     settings = settings or provider_gate.GateSettings()
     before = provider_gate.process_spend()
@@ -490,7 +491,8 @@ def _night_short(
                 f"{_ceiling_said(ceiling)}, fewer than the {whole.calls} its last whole plan "
                 f"spent at {whole.at}, so no night firing can finish it; the attended pass or "
                 f"the menu bar app's Sync plans it, or a night firing once [provider] "
-                f"night_calls_per_hour and its own ceiling are at least {whole.calls}"
+                f"night_calls_per_hour, [provider] calls_per_hour and its own ceiling are "
+                f"all at least {whole.calls}"
             ),
         ), []
     total = provider_gate.read_spend()

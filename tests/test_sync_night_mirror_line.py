@@ -168,7 +168,9 @@ def test_at_the_nights_own_hour_a_whole_plan_cannot_fit_so_a_firing_spends_nothi
     assert "600 call(s), [provider] mirror_calls held to the hour's budget, fewer than the 700" in row["detail"]
     assert "no night firing can finish it; the attended pass or the menu bar app's Sync plans it" in (
         row["detail"])
-    assert "night_calls_per_hour and its own ceiling are at least 700" in row["detail"]
+    assert (
+        "night_calls_per_hour, [provider] calls_per_hour and its own ceiling are all at least 700"
+    ) in row["detail"]
 
 
 def test_at_the_nights_own_hour_a_plan_that_fits_is_planned(machine, monkeypatch, tail, tmp_path):

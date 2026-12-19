@@ -10,8 +10,10 @@ library, database or account fact.
 
 Beside it, the calls the last whole plan spent (R-2826): a plan that reached
 its gate, had nothing to write or was withdrawn, with no folder refused. Under
-a night pass whose line has fewer calls left than that, the mirror is not
-planned, so a firing spends nothing on a plan that cannot finish.
+a night pass whose line is too small for it, the mirror's ceiling held to the
+night's hour or the night's remainder below it, the mirror is not planned, so
+a firing spends nothing on a plan that cannot finish. Until a whole plan is
+recorded nothing is skipped.
 """
 
 from __future__ import annotations

@@ -920,9 +920,11 @@ to one command's ceiling, but the mirror runs under its own ceiling and what
 is left of the night's budget as the firing began, counted from every call the
 firing made (R-2826). Its own ceiling is still held to the hour's budget,
 which `sync night` lowers to `[provider] night_calls_per_hour`, 600, below a
-whole plan, so at the shipped numbers a night firing plans the mirror only
-when that hour is raised; with it at 1,500, a 700 call plan after a pass that
-spent 450 reaches its gate under a night with room. The
+whole plan, so at the shipped numbers a night firing cannot finish one: until
+a whole plan is recorded each firing plans it and the hour stops it, and once
+one is, the skip below spends nothing on it. With that hour at 1,500, a 700
+call plan after a pass that spent 450 reaches its gate under a night with
+room. The
 row and `data.summary.mirror` (`ceiling`, `ceiling_raised`, `ceiling_key`,
 `ceiling_held_to_hour`) name that ceiling. The
 `sync.land.mirror` row is info while it waits and a warning
@@ -1346,7 +1348,9 @@ unattended run needs, each a refusal before any provider call:
   the firing began, never past either (R-2826), and is not planned at all,
   spending nothing, when that ceiling or that remainder is below the calls of
   the last whole plan; at the shipped 600 for the hour, a whole plan of about
-  700 to 800 calls is left to the attended pass and the app's Sync. A call past
+  700 to 800 calls cannot finish in a firing, so once the attended pass or the
+  app's Sync has recorded one it is left to them, and before that a firing
+  plans it and the hour stops it. A call past
   the line is not sent and the pass stops as `provider-night-budget`; the
   next firing continues it with `--pass-run`, as it does a pass the hour or a
   cooldown stopped.
