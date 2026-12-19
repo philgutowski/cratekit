@@ -45,6 +45,7 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-23, U331: analyze check moved from analysis, no toggle gating its verb.
     'intake/check_cli.py': [
+        'analysis-check-dyn-constant',  # 2026-12-19, U1154: a dyn row on a constant grid.
         'analysis-check-nothing',
         'analysis-check-records-unread',
         'analysis-suspect',
@@ -250,7 +251,13 @@ KEBAB_LITERALS = {
     'intake/convert.py': ['intake-converted', 'intake-not-converted', 'latin-1'],
     'intake/recognize.py': ['intake-recognition-unready'],
     # U166, 2026-10-28: the INBOX / Analyze clear, its engine and its verb.
-    'intake/analyzed.py': ['decision-stale', 'inbox-analyzed', 'session-committed-unverified'],
+    # 2026-12-19, U1154: a --leave naming a row the playlist does not hold.
+    'intake/analyzed.py': [
+        'analyzed-leave-unmatched',
+        'decision-stale',
+        'inbox-analyzed',
+        'session-committed-unverified',
+    ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'intake/analyzed_cli.py': [
         'analyzed-cleared',
@@ -322,6 +329,8 @@ NAMED_WITHOUT_OWN = {
     'intake/rehearsal_verbs.py': ['rehearsal-required'],
     # 2026-12-17, U1138: a short copy, refused rather than planned differently.
     'intake/rehearsal_scoped.py': ['rehearsal-copy-incomplete'],
+    # 2026-12-19, U1154: a --leave naming a row INBOX / Analyze does not hold.
+    'intake/analyzed.py': ['analyzed-leave-unmatched'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -336,6 +345,8 @@ NAMED_WITH_OWN = {
     'intake/rehearsal_verbs.py': ['rehearsal-required'],
     # 2026-12-17, U1138: a short copy, refused rather than planned differently.
     'intake/rehearsal_scoped.py': ['rehearsal-copy-incomplete'],
+    # 2026-12-19, U1154: a --leave naming a row INBOX / Analyze does not hold.
+    'intake/analyzed.py': ['analyzed-leave-unmatched'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -454,7 +465,12 @@ LITERAL_HOLDERS = {
     'intake/pipeline.py': ['intake-list-unusable', 'lossy-refused'],
     'intake/recognize.py': ['intake-recognition-unready'],
     # U166, 2026-10-28: the INBOX / Analyze clear, its engine and its verb.
-    'intake/analyzed.py': ['decision-stale', 'session-committed-unverified'],
+    # 2026-12-19, U1154: a --leave naming a row the playlist does not hold.
+    'intake/analyzed.py': [
+        'analyzed-leave-unmatched',
+        'decision-stale',
+        'session-committed-unverified',
+    ],
     # U134, 2026-10-12: the INBOX refill, its engine and its verb.
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/refill.py': [

@@ -1,4 +1,4 @@
-"""Clear INBOX / Analyze of every row rekordbox has analysed (U166).
+"""Clear INBOX / Analyze of the rows rekordbox has analysed, but those left (U166, U1154).
 
 Every native landing adds each row it creates to one playlist under the intake
 root, :data:`cratekit.intake.native.ANALYZE`, which the rekordbox visit
@@ -15,6 +15,12 @@ A MEMBERSHIP IS REMOVED, NEVER A TRACK, by
 removal in the membership table only, and the read back holds the playlist to
 exactly the rows that were waiting. The plan is taken again on the write
 handle, so an analysis finished after the approval is another plan.
+
+A ROW A PERSON LEAVES STAYS (U1154): ``--leave`` names a row the visit
+analysed and could not finish, such as a ``dyn`` row whose Dynamic run did not
+happen, and the plan keeps it waiting for the next visit. The rows left are in
+the digest, so a rehearsal with other leaves is another plan, and a leave
+naming no row the playlist holds is refused before anything is planned.
 
 Layer: modules. It opens no database of its own: the verb hands it a handle.
 """
@@ -46,6 +52,11 @@ NOT_ANALYSED = "rekordbox has not analysed it"
 NO_ANALYSIS_PATH = "rekordbox marked it analysed and names no analysis file"
 NO_ROW = "its collection row is missing"
 ROW_REMOVED = "its collection row was removed"
+#: A row analysed and kept for the next visit by ``--leave`` (U1154).
+LEFT = "left for the next rekordbox visit by --leave"
+
+#: A ``--leave`` naming a row the playlist does not hold live (U1154).
+LEAVE_UNMATCHED = "analyzed-leave-unmatched"
 
 _ORIGIN = ("intake.analyzed",)
 
@@ -79,6 +90,8 @@ class AnalyzedPlan:
     #: The playlist under the root, empty when the root holds none.
     playlist_id: str
     members: tuple[Member, ...]
+    #: The content IDs ``--leave`` named, sorted, each one the playlist holds (U1154).
+    leave: tuple[str, ...] = ()
     digest: str = ""
 
     def clears(self) -> tuple[str, ...]:
@@ -111,6 +124,9 @@ def identity(plan: AnalyzedPlan) -> dict[str, Any]:
         "root": plan.root_id,
         "playlist": plan.playlist_id,
         "members": [one.identity() for one in plan.members],
+        # THE ROWS LEFT, EVEN ONE THAT WAITS ANYWAY, so a rehearsal with other
+        # leaves is never this plan (U1154); absent when none, as before.
+        **({"leave": list(plan.leave)} if plan.leave else {}),
     }
 
 
@@ -156,22 +172,47 @@ def plan_clear(
     *,
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
+    leave: Iterable[str] = (),
 ) -> AnalyzedPlan:
-    """Plan the clear of the intake root's Analyze playlist. Reads, writes nothing."""
+    """Plan the clear of the intake root's Analyze playlist. Reads, writes nothing.
+
+    Each row ``leave`` names stays, a row analysed among them planned ``wait``
+    under :data:`LEFT`; a leave naming no row the playlist holds live refuses.
+    """
     del cfg
     tree_id = declared.intake.id
     root_id = refill.anchored_root(db, tree_id, registry)
     playlist = native.analyze_playlist(db, str(root_id))
     held = live_members(db, str(playlist.ID)) if playlist is not None else ()
-    members = [member(db, content_id) for content_id in dict.fromkeys(held)]
+    root_name = str(getattr(db.get_playlist(ID=root_id), "Name", "") or "")
+    left = tuple(sorted({str(content_id) for content_id in leave}))
+    unmatched = [content_id for content_id in left if content_id not in held]
+    if unmatched:
+        raise refuse(
+            LEAVE_UNMATCHED,
+            f"--leave named {', '.join(unmatched)}, and {root_name} / {native.ANALYZE} "
+            f"holds no such row, so nothing was planned or written; name only rows "
+            f"the playlist holds, by the content_id the plan lists",
+            origin=_ORIGIN,
+            detail={"unmatched": unmatched, "playlist": str(playlist.ID) if playlist else ""},
+        )
+    members = [_left(member(db, content_id), left) for content_id in dict.fromkeys(held)]
     plan = AnalyzedPlan(
         tree_id=tree_id,
         root_id=str(root_id),
-        root_name=str(getattr(db.get_playlist(ID=root_id), "Name", "") or ""),
+        root_name=root_name,
         playlist_id=str(playlist.ID) if playlist is not None else "",
         members=tuple(members),
+        leave=left,
     )
     return replace(plan, digest=digest_of(identity(plan)))
+
+
+def _left(one: Member, left: tuple[str, ...]) -> Member:
+    """A row ``--leave`` named that would clear, kept waiting; any other row as judged."""
+    if one.action == CLEAR and one.content_id in left:
+        return replace(one, action=WAIT, why=LEFT)
+    return one
 
 
 def live_members(db: Any, playlist_id: str) -> tuple[str, ...]:
@@ -200,7 +241,7 @@ def apply_clear(
     """
     watched = rotate.watched_roots(analysis_roots)
     registry = tree_registry.read(cfg)
-    again = plan_clear(cfg, db, declared=declared, registry=registry)
+    again = plan_clear(cfg, db, declared=declared, registry=registry, leave=plan.leave)
     if again.digest != plan.digest:
         raise refuse(
             "decision-stale",

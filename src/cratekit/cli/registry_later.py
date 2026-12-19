@@ -480,7 +480,7 @@ LATER_VERBS: tuple[Entry, ...] = (
         name="inbox.analyzed",
         summary=(
             "take every row rekordbox has analysed out of INBOX / Analyze, leaving "
-            "each row still waiting, memberships only"
+            "each row still waiting and each named by --leave, memberships only"
         ),
         module="cratekit.intake.analyzed_cli", builder="build", handler_key="inbox.analyzed",
         # No feature row: the source never kept an analysis queue.

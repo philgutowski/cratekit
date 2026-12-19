@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.cli import sync_land
+from cratekit.cli.output import digest_of
 from cratekit.core import config, session, taxonomy, tree_registry
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import analyzed, analyzed_cli, land_cli, native, rotate
@@ -545,3 +546,152 @@ def test_an_apply_with_no_rehearsal_is_refused_for_every_actor_and_writes_nothin
     assert acted["cause"]["reason"] == "rehearsal-required", acted
     assert "no rehearsal of this scope was kept" in acted["cause"]["message"], acted
     assert _titles(cfg, _analyze_id(cfg, root_id)) == list(TWO)
+
+
+# U1154: --leave keeps a row a visit could not finish in INBOX / Analyze.
+
+
+def _left_acts(leave: list[str], *, rehearse: list[str] | None = None) -> tuple[int, dict, dict]:
+    """A rehearsal leaving ``rehearse`` (the same leaves unless named), then the two acts leaving ``leave``."""
+    rehearsed, envelope = drive([*VERB, *_leaves(leave if rehearse is None else rehearse), "--rehearse"])
+    assert rehearsed == int(ExitCode.OK), envelope
+    return _gated([*VERB, *_leaves(leave)], gate=GATE, answer="apply")
+
+
+def _leaves(content_ids: list[str]) -> list[str]:
+    return [word for one in content_ids for word in ("--leave", one)]
+
+
+def test_a_left_row_stays_with_its_why_and_the_rest_clear(native_library, silence):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_five", FIVE)
+    analyze_id = _analyze_id(cfg, root_id)
+    _analysed(cfg, "Alpha", "Charlie", "Echo")
+    charlie = _content_id(cfg, "Charlie")
+    code, acted, refused = _left_acts([charlie])
+    assert code == int(ExitCode.OK), acted
+    assert _titles(cfg, analyze_id) == ["Bravo", "Charlie", "Delta"]
+    totals = acted["data"]["totals"]
+    assert (totals["clear"], totals["wait"], totals["removed"]) == (2, 3, 2), totals
+    (item,) = [one for one in acted["data"]["items"] if one["content_id"] == charlie]
+    assert (item["action"], item["why"]) == (analyzed.WAIT, analyzed.LEFT), item
+    # THE GATE NAMES THE ROWS LEFT, and the waiting warning names it with why.
+    assert charlie in _screen(refused)["leaves"], _screen(refused)
+    (waiting,) = [w for w in acted["warnings"] if w["code"] == analyzed_cli.WAITING]
+    assert f"Charlie ({analyzed.LEFT})" in waiting["message"], waiting
+    record = [r for r in session.records(cfg) if r.workflow == analyzed.WORKFLOW]
+    assert sorted(record[0].detail[analyzed.RECORD_KEY]["removed"]) == sorted(
+        _content_id(cfg, stem) for stem in ("Alpha", "Echo"))
+    # The next run without --leave clears it.
+    code, acted, _refused = _clear_acts()
+    assert code == int(ExitCode.OK), acted
+    assert _titles(cfg, analyze_id) == ["Bravo", "Delta"]
+
+
+@pytest.mark.parametrize("rehearse", [False, True])
+def test_a_left_row_the_playlist_does_not_hold_is_refused_before_the_gate(
+        native_library, silence, rehearse):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_five", FIVE)
+    analyze_id = _analyze_id(cfg, root_id)
+    _analysed(cfg, "Alpha", "Charlie")
+    before = witness.live(cfg)
+    words = [*VERB, "--leave", _content_id(cfg, "Charlie"), "--leave", "no-such-row"]
+    code, refused = drive([*words, "--rehearse"] if rehearse else words)
+    _refused_before_the_gate(code, refused, analyzed.LEAVE_UNMATCHED)
+    assert "no-such-row" in refused["cause"]["message"], refused
+    assert refused["cause"]["detail"]["unmatched"] == ["no-such-row"], refused
+    assert witness.live(cfg) == before
+    assert witness.areas_left(cfg) == []
+    assert _titles(cfg, analyze_id) == list(FIVE)
+
+
+def test_a_row_already_cleared_from_the_playlist_cannot_be_left(native_library, silence):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_two", TWO)
+    _analysed(cfg, "Foxtrot")
+    _cleared()
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == ["Golf"]
+    # Its membership is marked removed, never live, so it is not held.
+    code, refused = drive([*VERB, "--leave", _content_id(cfg, "Foxtrot")])
+    _refused_before_the_gate(code, refused, analyzed.LEAVE_UNMATCHED)
+
+
+@pytest.mark.parametrize(
+    ("rehearsed", "live"),
+    [(["Charlie"], []), ([], ["Charlie"]), (["Charlie"], ["Alpha"]), (["Bravo"], [])],
+    ids=["left-then-not", "not-then-left", "other-row", "a-waiting-row-left"],
+)
+def test_a_rehearsal_with_other_leaves_is_refused_at_the_live_apply(
+        native_library, silence, rehearsed, live):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_five", FIVE)
+    _analysed(cfg, "Alpha", "Charlie")
+    ids = lambda stems: [_content_id(cfg, stem) for stem in stems]  # noqa: E731
+    code, acted, refused = _left_acts(ids(live), rehearse=ids(rehearsed))
+    shown = _screen(refused)
+    assert shown["rehearsal_verdict"]["verdict"] == "differs-in-writes", shown
+    assert code != int(ExitCode.OK), acted
+    assert acted["cause"]["reason"] == "rehearsal-required", acted
+    # THE COMMAND IT NAMES REHEARSES THIS RUN'S LEAVES.
+    expected = " ".join(["crate", *VERB, *_leaves(ids(live)), "--rehearse"])
+    assert expected in acted["cause"]["message"], acted
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == list(FIVE)
+
+
+def test_a_left_row_already_waiting_changes_the_digest_and_the_lines():
+    members = (analyzed.Member("1", "a", analyzed.CLEAR), analyzed.Member("2", "b", analyzed.WAIT, "x"))
+    plain = _clear_plan(*members)
+    left = analyzed.AnalyzedPlan("t", "r", "INBOX", "p", members, leave=("2",))
+    assert analyzed.identity(left)["leave"] == ["2"]
+    assert "leave" not in analyzed.identity(plain)
+    assert digest_of(analyzed.identity(left)) != digest_of(analyzed.identity(plain))
+    assert analyzed_cli.plan_lines(left) != analyzed_cli.plan_lines(plain)
+
+
+def test_every_analysed_row_left_says_so_rather_than_that_none_was_analysed(
+        native_library, silence):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_two", TWO)
+    _analysed(cfg, *TWO)
+    words = [*VERB, *_leaves([_content_id(cfg, stem) for stem in TWO])]
+    code, rehearsed = drive([*words, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    (said,) = [w for w in rehearsed["warnings"] if w["code"] == analyzed_cli.NOTHING]
+    assert "2 of them, is left for the next visit by --leave" in said["message"], said
+    assert "holds no row rekordbox has analysed" not in said["message"], said
+    code, acted, _refused = _gated(words, gate=GATE, answer="apply")
+    assert code == int(ExitCode.OK), acted
+    (said,) = [w for w in acted["warnings"] if w["code"] == analyzed_cli.NOTHING]
+    assert "is left for the next visit by --leave, so nothing was written" in said["message"]
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == list(TWO)
+
+
+def test_the_rehearsal_names_the_apply_with_its_leaves_and_order_or_a_repeat_is_one_plan(
+        native_library, silence):
+    cfg, root_id = native_library
+    _land(cfg, silence, "2026-10-28_five", FIVE)
+    _analysed(cfg, "Alpha", "Charlie", "Echo")
+    alpha, charlie = _content_id(cfg, "Alpha"), _content_id(cfg, "Charlie")
+    code, rehearsed = drive([*VERB, *_leaves([charlie, alpha, charlie]), "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    (said,) = [w for w in rehearsed["warnings"] if w["code"] == analyzed_cli.REHEARSED]
+    first, second = sorted([alpha, charlie])
+    applies = f"run crate inbox analyzed --leave {first} --leave {second} to apply it"
+    assert applies in said["message"], said
+    # THE SAME ROWS IN ANOTHER ORDER are the rehearsed plan, digest for digest.
+    code, acted, refused = _gated([*VERB, *_leaves([alpha, charlie])], gate=GATE, answer="apply")
+    assert _screen(refused)["rehearsal_verdict"]["verdict"] == "equal", _screen(refused)
+    assert code == int(ExitCode.OK), acted
+    assert _titles(cfg, _analyze_id(cfg, root_id)) == ["Alpha", "Bravo", "Charlie", "Delta"]
+
+
+def test_a_left_row_still_waiting_keeps_its_own_why(native_library, silence):
+    cfg, _root_id = native_library
+    _land(cfg, silence, "2026-10-28_two", TWO)
+    _analysed(cfg, "Foxtrot")
+    golf = _content_id(cfg, "Golf")
+    code, rehearsed = drive([*VERB, "--leave", golf, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    (item,) = [one for one in rehearsed["data"]["items"] if one["content_id"] == golf]
+    assert (item["action"], item["why"]) == (analyzed.WAIT, analyzed.NOT_ANALYSED), item

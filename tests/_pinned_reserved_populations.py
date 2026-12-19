@@ -34,6 +34,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'analysis-suspect',  # 2026-10-31, U167: analyze check's suspect verdict.
     'analysis-write-failed',
     'analyze-adopt-unwritten',  # 2026-11-23, U327: a file analyze adopt could not write.
+    'analyzed-leave-unmatched',  # 2026-12-19, U1154: inbox analyzed --leave named a row the playlist does not hold.
     'anlz-modified',
     'app-version-pin-drift',
     'app-version-pin-unrecorded',

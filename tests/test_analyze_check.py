@@ -1547,3 +1547,82 @@ def test_a_vox_tag_row_the_binding_cannot_load_is_unknown_and_never_the_check_s_
     assert code == int(ExitCode.OK), envelope
     assert {item["vox_tag"] for item in _items(envelope).values()} == {None}
     assert "could not be read" in envelope["data"]["summary"]["vox_tag_unread"]
+
+
+# U1154: a dyn row on a constant grid is named as owed a Dynamic run, never suspect.
+
+
+def _dyn_constant(envelope: dict) -> list[dict]:
+    return [w for w in envelope["warnings"] if w["code"] == check_cli.DYN_CONSTANT]
+
+
+def test_a_dyn_row_on_a_constant_grid_is_named_and_the_check_still_exits_zero(five):
+    cfg = five
+    for stem in FIVE:
+        _visit(cfg, stem)
+    _mark_dyn(cfg, "Charlie")
+
+    code, envelope = drive(VERB)
+
+    assert code == int(ExitCode.OK), envelope
+    summary = envelope["data"]["summary"]
+    assert summary["verdict"] == rc.DONE
+    charlie = _content_id(cfg, "Charlie")
+    assert [one["content_id"] for one in summary["dyn_constant"]] == [charlie], summary
+    assert summary["dyn_constant"][0]["title"].endswith(" - Charlie"), summary
+    (warned,) = _dyn_constant(envelope)
+    message = warned["message"]
+    assert "1 row(s) marked dyn read a constant grid" in message, message
+    assert f"Charlie ({charlie})" in message, message
+    assert "a Dynamic run is owed for them unless the visit's record says one ran" in message
+    assert "crate inbox analyzed --leave" in message, message
+    # Only the marked row: the four unmarked constant grids are not named.
+    for stem in ("Alpha", "Bravo", "Delta", "Echo"):
+        assert stem not in message, message
+
+
+def test_a_dyn_row_on_a_variable_grid_is_not_named(five):
+    cfg = five
+    for stem in FIVE:
+        _visit(cfg, stem, tempos=VARIABLE_GRID if stem == "Charlie" else CONSTANT_GRID)
+    _mark_dyn(cfg, "Charlie")
+
+    code, envelope = drive(VERB)
+
+    assert code == int(ExitCode.OK), envelope
+    assert envelope["data"]["summary"]["dyn_constant"] == []
+    assert _dyn_constant(envelope) == []
+
+
+def test_a_dyn_row_on_a_constant_grid_is_named_while_others_wait_and_the_exit_is_unchanged(five):
+    cfg = five
+    _visit(cfg, "Alpha")
+    _visit(cfg, "Bravo", tempos=VARIABLE_GRID)
+    _mark_dyn(cfg, "Alpha", "Charlie")
+
+    code, envelope = drive(VERB)
+
+    # Bravo's variable grid is unmarked: suspect, 27, and the warning rides with it.
+    assert code == int(ExitCode.LIBRARY_PREREQUISITE), envelope
+    assert [one["content_id"] for one in envelope["data"]["summary"]["dyn_constant"]] == [
+        _content_id(cfg, "Alpha")]
+    (warned,) = _dyn_constant(envelope)
+    # Charlie is marked and not analysed, so it has no grid to name.
+    assert "Charlie" not in warned["message"], warned
+
+
+def test_only_an_analysed_dyn_row_whose_grid_reads_constant_is_named():
+    rows = (
+        dataclasses.replace(_row(dyn=True), content_id="named"),
+        dataclasses.replace(_row(grid=rc.VARIABLE, dyn=True), content_id="variable"),
+        dataclasses.replace(_row(grid=rc.MISSING, dyn=True), content_id="missing"),
+        dataclasses.replace(_row(state=rc.NOT_ANALYSED, dyn=True), content_id="waiting"),
+        dataclasses.replace(_row(), content_id="unmarked"),
+    )
+    found = rc.Check(scope=rc.Scope(kind=rc.SCOPE_ANALYZE, name="s", content_ids=()), rows=rows)
+    assert [row.content_id for row in found.dyn_constant] == ["named"]
+    assert found.summary()["dyn_constant"] == [{"content_id": "named", "title": "t"}]
+    # THE VERDICT IS NOT MOVED by a constant dyn row alone.
+    alone = rc.Check(scope=found.scope, rows=rows[:1])
+    assert alone.verdict == rc.DONE
+    assert check_cli.warnings_of(alone)[0]["code"] == check_cli.DYN_CONSTANT

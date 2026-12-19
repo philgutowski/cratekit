@@ -25,6 +25,7 @@ from cratekit.core import active_taxonomy, config
 from cratekit.core.cause import Cause, Outcome, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.core.naming import NameTemplate
+from cratekit.intake import native
 from cratekit.intake import rekordbox_check as rc
 
 #: The origin an envelope has always printed; the module moved, its name there did not.
@@ -35,6 +36,9 @@ NOTHING_CHECKED = "analysis-check-nothing"
 
 #: The warning naming the session records the log could not read.
 RECORDS_UNREAD = "analysis-check-records-unread"
+
+#: The warning naming the rows marked dyn whose grid reads one tempo (U1154).
+DYN_CONSTANT = "analysis-check-dyn-constant"
 
 #: The verb that gives a differing title rekordbox's key and tempo (U327).
 ADOPT_VERB = "crate analyze adopt"
@@ -287,6 +291,23 @@ def warnings_of(found: rc.Check) -> list[dict[str, str]]:
                 ),
             }
         )
+    constant = found.dyn_constant
+    if constant:
+        # NEVER THE VERDICT: a Dynamic run can find one tempo too (U1154).
+        warnings.append(
+            {
+                "code": DYN_CONSTANT,
+                "message": (
+                    f"{len(constant)} row(s) marked {rc.DYN_VALUE} read a constant grid: "
+                    + _named(list(constant), lambda row: f"{_title(row)} ({row.content_id})")
+                    + f"; a Dynamic run is owed for them unless the visit's record says "
+                    f"one ran, since a Dynamic run can also find one tempo, so this does "
+                    f"not change the verdict; crate inbox analyzed --leave CONTENT_ID "
+                    f"keeps each still in INBOX / {native.ANALYZE} for the next visit, and the "
+                    f"summary's dyn_constant lists them all"
+                ),
+            }
+        )
     if found.verdict == rc.NOTHING:
         warnings.append(
             {
@@ -343,6 +364,7 @@ def analyze_check(ctx) -> Envelope:
 
 __all__ = [
     "ADOPT_VERB",
+    "DYN_CONSTANT",
     "NOTHING_CHECKED",
     "RECORDS_UNREAD",
     "analyze_check",

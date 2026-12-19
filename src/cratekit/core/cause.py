@@ -1283,6 +1283,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "analysis-suspect": ExitCode.LIBRARY_PREREQUISITE,
         # ``analyze check`` named an unknown landing; an empty scope would exit 0.
         "analysis-check-landing-unknown": ExitCode.PRECONDITION,
+        # ── U1154's refusal ──
+        # ``inbox analyzed --leave`` named a row INBOX / Analyze does not hold.
+        "analyzed-leave-unmatched": ExitCode.PRECONDITION,
         # ── U178's refusal ──
         # ``tag folder`` had a genre the file would not take; the item fails.
         "tag-folder-unwritten": ExitCode.PRECONDITION,
