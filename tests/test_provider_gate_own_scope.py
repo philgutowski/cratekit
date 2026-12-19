@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import pytest
 
-from cratekit.core import jobs, provider_gate
+from cratekit.core import config, jobs, provider_gate
 from cratekit.core.provider_gate import BUDGET, CEILING, NIGHT
+from tests.test_config import valid_data
 from tests.test_provider_gate import Clock, Transport
 from tests.test_provider_gate_night import _gate, _send
 
@@ -214,3 +215,28 @@ def test_a_ceiling_of_its_own_outside_a_command_is_that_commands(tmp_path, clock
         _send(gate, transport)
         assert _stop(gate, transport).cause.detail["own"] is True
     assert own.own == 2
+
+
+def test_the_mirrors_default_holds_a_whole_plan_under_the_hours_budget():
+    """R-2817: whole plans measured 677 to 805 calls; the default holds them and
+    sits under the hour's budget, and one command's ceiling keeps its value."""
+    provider = config.ProviderConfig()
+    assert 805 < provider.mirror_calls < provider.calls_per_hour
+    assert provider.calls_per_command == 500
+    assert provider_gate.GateSettings().mirror_calls == provider.mirror_calls
+
+
+@pytest.mark.parametrize("value", [0, -1, True, 1.5, "10"])
+def test_a_mirror_ceiling_that_is_not_a_positive_whole_number_refuses_at_load(tmp_path, value):
+    data = valid_data(tmp_path / "library")
+    data["provider"] = {"mirror_calls": value}
+    with pytest.raises(config.ConfigError) as caught:
+        config.from_dict(data)
+    assert "provider.mirror_calls" in str(caught.value)
+
+
+def test_a_mirror_ceiling_is_read_off_the_configuration(tmp_path):
+    data = valid_data(tmp_path / "library")
+    data["provider"] = {"mirror_calls": 1200}
+    built = config.from_dict(data)
+    assert provider_gate.GateSettings.from_config(built).mirror_calls == 1200

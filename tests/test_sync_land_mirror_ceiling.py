@@ -67,8 +67,10 @@ class Account:
             words = list(argv[2:] if argv[:1] == ["--run"] else argv)
             if words[:1] != ["organize"]:
                 return inner(argv)
-            # The dispatcher opens a command scope around every verb it runs.
-            with provider_gate.command():
+            # The dispatcher opens a command scope around every verb it runs;
+            # organize declares a write to the account, so it may spend the
+            # hour's whole budget (``cli.spends_reserve``), as R-2817 measures.
+            with provider_gate.command(reserve=True):
                 self.opened_at = provider_gate.command_spent()
                 try:
                     for _ in range(self.plan):
@@ -107,12 +109,12 @@ def test_a_pass_whose_download_spent_most_of_the_ceiling_still_plans_the_mirror_
     said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
     assert said["state"] == sync_owned_step.WAITING
     assert said["calls"] == MIRROR_PLAN
-    assert (said["ceiling"], said["ceiling_raised"]) == (500, False)
+    assert (said["ceiling"], said["ceiling_raised"]) == (1000, False)
     row = _note(envelope)
     assert row["status"] == "info"
     assert (
         f"{MIRROR_PLAN} call(s) to the streaming provider, under a call ceiling of its own "
-        "beside the pass's, 500 call(s), [provider] calls_per_command"
+        "beside the pass's, 1000 call(s), [provider] mirror_calls"
     ) in row["detail"]
     # THE MIRROR'S STOP IS NEVER THE PASS'S: no ceiling line rides on the pass.
     assert not [one for one in envelope["warnings"] if one["code"] == provider_gate.CEILING]
@@ -121,15 +123,16 @@ def test_a_pass_whose_download_spent_most_of_the_ceiling_still_plans_the_mirror_
 def test_a_plan_past_its_own_ceiling_is_a_warn_row_naming_that_ceiling(
     machine, monkeypatch, tail, tmp_path
 ):
-    stand, envelope = _pass(machine, monkeypatch, tail, tmp_path, plan=700)
+    # R-2817: past the mirror's own 1000, still inside the hour's whole budget.
+    stand, envelope = _pass(machine, monkeypatch, tail, tmp_path, plan=1040)
     assert stand.stopped is not None and stand.stopped.cause.reason == provider_gate.CEILING
-    assert stand.mirror_calls == 500
+    assert stand.mirror_calls == 1000
     said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
     assert (said["state"], said["reason"]) == (sync_owned_step.UNPLANNED, provider_gate.CEILING)
     row = _note(envelope)
     assert row["status"] == "warn"
     assert "the mirror's own call ceiling stopped it" in row["detail"]
-    assert "500 call(s), [provider] calls_per_command" in row["detail"]
+    assert "1000 call(s), [provider] mirror_calls" in row["detail"]
 
 
 def test_the_hours_line_still_stops_the_mirror_as_a_warn_row_naming_when(
@@ -168,6 +171,11 @@ def test_the_nights_budget_still_bounds_the_mirror(machine, monkeypatch, tail, t
     row = _note(envelope)
     assert row["status"] == "warn"
     assert "the night's budget stopped it, so the next pass plans it" in row["detail"]
+    # R-2817: THE NIGHT'S LINE KEEPS ITS ONE CEILING CAP, and the row names it when it stopped it.
+    capped = "the night's line was held to one command's ceiling, 500 call(s)"
+    assert (capped in row["detail"]) is held.capped
+    assert said.get("night_capped", False) is held.capped
+    assert held.capped is (night == 600)
 
 
 def test_a_pass_run_with_a_raised_ceiling_gives_its_mirror_that_ceiling_named_as_raised(
@@ -191,17 +199,17 @@ def test_a_configured_ceiling_is_the_mirrors_own_and_named_off_the_configuration
     machine, monkeypatch, tail, tmp_path
 ):
     cfg, _script = machine
-    configured = dataclasses.replace(cfg, provider=dataclasses.replace(cfg.provider, calls_per_command=800))
+    configured = dataclasses.replace(cfg, provider=dataclasses.replace(cfg.provider, mirror_calls=800))
     config.save(configured)
     config.reset_cache()
     _owned_whole(configured, monkeypatch)
     Stand(monkeypatch, tail)
     Rotation(monkeypatch, tail)
-    stand = Account(tmp_path, monkeypatch, tail, plan=650, calls_per_command=800)
+    stand = Account(tmp_path, monkeypatch, tail, plan=650)
     envelope = exited(drive(["sync", "land", "--pairs"]))
     assert stand.stopped is None, stand.stopped
     assert stand.mirror_calls == 650
     said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
     assert (said["state"], said["ceiling"], said["ceiling_raised"]) == (
         sync_owned_step.WAITING, 800, False)
-    assert "800 call(s), [provider] calls_per_command" in _note(envelope)["detail"]
+    assert "800 call(s), [provider] mirror_calls" in _note(envelope)["detail"]

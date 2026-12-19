@@ -54,12 +54,16 @@ while any other run of ``organize`` waits at that gate, or one of the pass's
 own holds an answer, none is planned beside it, so two waiting mirror runs
 never stand at once. It is an account step alone, so nothing is rehearsed.
 Its call spend is named on the row. It is dispatched under a ceiling scope of
-its own beside the pass's (R-2813), the pass's ceiling value with a count of
-its own, named on the row, since a nested command spends the scope it runs
-in and a whole mirror plan would otherwise have only what the pass left; the
-hour's line and the night's budget are the pass's and still bound it. A plan
-the hour's line, the night's budget or its own ceiling stops is a warn row
-naming when it can run. ``summary["mirror"]`` says what
+its own beside the pass's (R-2813), with a count of its own, since a nested
+command spends the scope it runs in and a whole mirror plan would otherwise
+have only what the pass left. Its ceiling is ``[provider] mirror_calls``
+held to the hour's budget, or the pass's ``--calls`` when one was given
+(R-2817), named on the row; the hour's line and the night's budget are the
+pass's and still bound it, the night's line held to one command's ceiling as
+before. A plan the hour's line, the night's budget or its own ceiling stops is
+a warn row naming when it can run; one its own ceiling stopped is recorded
+(``sync_mirror_stop``), and the next pass at a ceiling no higher plans nothing
+and says so, until a plan reaches its gate or has nothing to write. ``summary["mirror"]`` says what
 came of it, with each planned folder's counts, under the note ``mirror``.
 Answering it after the rotation or another write applies the plan its gate
 showed (R-1031); the next pass's mirror plans what moved since.
@@ -73,10 +77,11 @@ from __future__ import annotations
 import dataclasses
 import os
 import shlex
+import time
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
-from cratekit.cli import gates, sync_pair_step, tail
+from cratekit.cli import gates, sync_mirror_stop, sync_pair_step, tail
 from cratekit.core import provider_gate
 from cratekit.core.exit_codes import ExitCode
 
@@ -109,6 +114,11 @@ MIRROR_NOTE = "mirror"
 MIRROR_KEY = "mirror"
 #: ``reason`` of a mirror not planned since another run of it waits at its gate.
 MIRROR_HELD = "mirror-run-waiting"
+#: R-2817. ``reason`` of a mirror not planned since its last plan stopped at a
+#: ceiling no lower than the one it would run under now.
+MIRROR_STOPPED = "mirror-stopped-at-ceiling"
+#: R-2817. The configuration key naming the mirror's own ceiling.
+MIRROR_CALLS_KEY = "[provider] mirror_calls"
 #: The account area and the mirror's step kind, as ``organize``'s summary names them.
 ACCOUNT_AREA = "account"
 MIRROR_KIND = "mirror"
@@ -357,12 +367,17 @@ def plan_mirror(
     while all is well, a warn row when it could not be planned, a folder of it
     was refused, another run of the mirror waits, or a run record could not be
     read. The calls its plan spent are named on the row. Never the pass's failure.
-    Dispatched under a ceiling scope of its own (R-2813), so its plan has a
-    whole command's ceiling, named on the row, never what the pass left of
-    its own; ``settings`` are the gate's, off the configuration.
+    Dispatched under a ceiling scope of its own (R-2813) at ``[provider]
+    mirror_calls`` held to the hour's budget, or the pass's ``--calls``
+    (R-2817), named on the row, never what the pass left of its own;
+    ``settings`` are the gate's, off the configuration. A plan its last pass
+    saw stop at a ceiling no lower is not planned again.
     """
+    settings = settings or provider_gate.GateSettings()
     before = provider_gate.process_spend()
     ceiling: dict[str, Any] = {}
+    night_line: provider_gate.Night | None = None
+    notes: list[str] = []
     held, unread = mirror_held()
     if held:
         named = "; ".join(
@@ -375,21 +390,44 @@ def plan_mirror(
         )
     else:
         # R-2813. A SCOPE OF ITS OWN: nested in the pass's, the plan would have
-        # only what the pass's download and steps left of one ceiling.
-        with provider_gate.own_scope() as scope:
+        # only what the pass's download and steps left of one ceiling. R-2817:
+        # at the mirror's own number, NEVER PAST THE HOUR'S BUDGET.
+        own = min(settings.mirror_calls, provider_gate.hourly(settings))
+        with provider_gate.own_scope(own, key=MIRROR_CALLS_KEY) as scope:
             ceiling = {
                 "ceiling": provider_gate.ceiling(settings),
                 "ceiling_raised": scope.raised is not None,
+                "ceiling_held_to_hour": scope.raised is None and own < settings.mirror_calls,
             }
-            record, missed = _plan(chain, MIRROR, "", reader=read_mirror)
+            night_line = scope.night
+            stop, why = sync_mirror_stop.read()
+            if why:
+                # ABSENCE IS NOT READ AS ABSENCE: planned, and said.
+                notes.append(f"its last stop could not be read, so it was planned: {why}")
+            if stop is not None and stop.blocks(ceiling["ceiling"]):
+                record, missed = _stopped_before(stop, ceiling["ceiling"]), []
+            else:
+                record, missed = _plan(chain, MIRROR, "", reader=read_mirror)
         unread.extend(one for one in missed if one not in unread)
         if record["state"] == UNPLANNED:
             record = _still_waiting(record)
     spent = provider_gate.process_spend().since(before)
     record = {**record, **ceiling, "calls": spent.calls, "rate_limited": spent.rate_limited}
+    if ceiling:
+        notes.extend(_keep_stop(record, ceiling["ceiling"], spent.calls))
+    if night_line is not None and night_line.capped and provider_gate.NIGHT in _reasons(record):
+        record = {**record, "night_capped": True}
+        notes.append(
+            f"the night's line was held to one command's ceiling, {night_line.budget} call(s) "
+            f"for the whole night pass, [provider] calls_per_command, lower than what was "
+            f"left of [provider] night_calls, so that cap stopped it, and the mirror's own "
+            f"ceiling does not widen it"
+        )
     said = f"{record['message']}; {spent.calls} call(s) to the streaming provider"
     if ceiling:
         said += f", under {_ceiling_said(ceiling)}"
+    for note in notes:
+        said += f"; {note}"
     if unread:
         # ABSENCE IS NOT READ AS ABSENCE: a waiting run among them was not looked for.
         said += (
@@ -397,10 +435,49 @@ def plan_mirror(
             f"waiting at its gate was not looked for: {', '.join(unread)}"
         )
         record = {**record, "unread_runs": list(unread)}
-    warn = record["state"] == UNPLANNED or bool(record.get("refused")) or bool(unread)
+    warn = record["state"] == UNPLANNED or bool(record.get("refused")) or bool(unread) or bool(notes)
     chain.summary[MIRROR_KEY] = record
     chain.note(MIRROR_NOTE, "warn" if warn else "info", said)
     return record
+
+
+def _reasons(record: Mapping[str, Any]) -> set[str]:
+    """Every reason a mirror record names, its own and each refused folder's."""
+    return {str(record.get("reason"))} | {str(one.get("reason")) for one in record.get("refused") or ()}
+
+
+def _stopped_before(stop: sync_mirror_stop.Stop, ceiling: int) -> dict[str, Any]:
+    """The mirror not planned, since its last plan stopped at a ceiling no lower (R-2817)."""
+    return _record(
+        MIRROR, "", UNPLANNED, reason=MIRROR_STOPPED,
+        last_stop={"ceiling": stop.ceiling, "calls": stop.calls, "at": stop.at},
+        message=(
+            f"{_command(MIRROR, '')} was not planned: its last plan, at {stop.at}, stopped at "
+            f"its own call ceiling of {stop.ceiling} call(s) after {stop.calls}, and its ceiling "
+            f"now is {ceiling}, so it would spend them again and stop with nothing kept; raise "
+            f"{MIRROR_CALLS_KEY}, or run the pass with a higher --calls, and the next pass plans it"
+        ),
+    )
+
+
+def _keep_stop(record: Mapping[str, Any], ceiling: int, calls: int) -> list[str]:
+    """Record a plan its own ceiling stopped, clear one a plan finished; what went wrong (R-2817).
+
+    A stop by the hour's line or the night's says nothing of whether the
+    ceiling holds a whole plan, so it leaves the record as it was.
+    """
+    if record.get("reason") == MIRROR_STOPPED:
+        return []
+    if provider_gate.CEILING in _reasons(record):
+        stamp = provider_gate.iso(time.time())
+        trouble = sync_mirror_stop.record(sync_mirror_stop.Stop(ceiling=ceiling, calls=calls, at=stamp))
+        what = "so the next pass plans it again"
+    elif record.get("state") in (WAITING, SAME, WITHDRAWN):
+        trouble = sync_mirror_stop.clear()
+        what = "so the next pass at the same ceiling plans nothing"
+    else:
+        return []
+    return [f"its stop was not kept, {what}: {trouble}"] if trouble else []
 
 
 def _still_waiting(record: dict[str, Any]) -> dict[str, Any]:
@@ -521,8 +598,9 @@ def _refusal(one: Mapping[str, Any]) -> str:
     lead = {
         provider_gate.BUDGET: "the hour's line stopped it, and it can run once the line frees",
         provider_gate.CEILING: (
-            "the mirror's own call ceiling stopped it, so a pass run with a higher --calls "
-            "plans it, or run it by hand with a higher --calls"
+            f"the mirror's own call ceiling stopped it, so the next pass at the same ceiling "
+            f"does not plan it again; raise {MIRROR_CALLS_KEY}, or run the pass with a higher "
+            f"--calls, or run it by hand with a higher --calls"
         ),
         provider_gate.NIGHT: "the night's budget stopped it, so the next pass plans it",
     }.get(str(one["reason"]))
@@ -534,8 +612,13 @@ def _refusal(one: Mapping[str, Any]) -> str:
 
 
 def _ceiling_said(ceiling: Mapping[str, Any]) -> str:
-    """The mirror's own ceiling as its row names it (R-2813)."""
-    where = "raised with --calls" if ceiling["ceiling_raised"] else "[provider] calls_per_command"
+    """The mirror's own ceiling as its row names it (R-2813, R-2817)."""
+    if ceiling["ceiling_raised"]:
+        where = "raised with --calls"
+    elif ceiling["ceiling_held_to_hour"]:
+        where = f"{MIRROR_CALLS_KEY} held to the hour's budget"
+    else:
+        where = MIRROR_CALLS_KEY
     return f"a call ceiling of its own beside the pass's, {ceiling['ceiling']} call(s), {where}"
 
 
