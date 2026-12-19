@@ -280,16 +280,51 @@ def test_two_playlists_swapping_titles_rename_both_and_keep_their_tracks(world):
     assert _step(world.plan(), "Soul").state == NOTHING
 
 
-def test_a_rename_onto_a_title_a_record_left_behind_holds_refuses_the_folder(world):
+def test_a_playlist_renamed_onto_a_deleted_ones_title_takes_its_mirror_as_before(world):
     world.mirror(soul(Low=(LOW, (1,)), High=(HIGH, (3,)), Vox=(VOX, (4,))))
     world.run()
-    # Vox deleted in rekordbox, then Low renamed Vox.
-    world.mirror(soul(Vox=(LOW, (1,)), High=(HIGH, (3,))))
+    vox, low = world.playlist_id("Soul Vox"), world.playlist_id("Soul Low")
+    # Vox deleted in rekordbox, then Low renamed Vox, and a track added to High.
+    world.mirror(soul(Vox=(LOW, (1,)), High=(HIGH, (3, 5))))
     area = world.plan()
     step = _step(area, "Soul")
-    assert step.state == REFUSED and "'Soul Vox'" in step.detail
+    assert step.state == PLANNED and step.counts["rename"] == 0
+    assert any(line.startswith(f"Soul Low ({low})") for line in (i["playlist"] for i in step.items if i["action"] == mirror.LEFT))
     world.apply(area)
     assert world.account.renamed == []
+    assert world.account.playlists[vox] == ["r1"] and world.account.playlists[low] == ["r1"]
+    assert _titles(world, "Soul")["Soul High"] == ["r3", "r5"]
+    held = _ledger(world)["Soul"]["playlists"]
+    assert held["Soul Vox"]["node_id"] == LOW and "node_id" not in held["Soul Low"]
+    again = world.plan()
+    assert _step(again, "Soul").state == NOTHING
+
+
+def test_a_folder_renamed_onto_a_deleted_folders_name_takes_its_mirror_as_before(world):
+    world.mirror(soul(), genre("House", "9002", Low=("9111", (5,))))
+    world.run()
+    house = world.folder_id("House")
+    world.mirror(genre("House", SOUL, Low=(LOW, (1, 2)), High=(HIGH, (3,))))
+    area = world.plan()
+    assert _step(area, "House").state == PLANNED and _step(area, "House").counts["rename"] == 0
+    assert _step(area, "Soul").state == LISTED
+    world.apply(area)
+    assert world.account.folders_renamed == [] and world.folder_id("House") == house
+    held = _ledger(world)
+    assert held["House"]["node_id"] == SOUL and "node_id" not in held["Soul"]
+    assert _step(world.plan(), "House").state == NOTHING
+
+
+def test_two_folders_swapping_names_are_refused_and_named(world):
+    world.mirror(soul(), genre("House", "9002", Low=("9111", (5,))))
+    world.run()
+    world.mirror(genre("House", SOUL, Low=(LOW, (1, 2))), genre("Soul", "9002", Low=("9111", (5,))))
+    area = world.plan()
+    assert _step(area, "House").state == REFUSED and _step(area, "Soul").state == REFUSED
+    assert "swap" in _step(area, "House").detail
+    assert [one.key for one in area.steps] == ["mirror:House", "mirror:Soul"]
+    world.apply(area)
+    assert world.account.folders_renamed == [] and world.account.renamed == []
 
 
 def test_a_folder_renamed_while_a_new_one_takes_its_old_name_waits_a_run(world):
@@ -359,6 +394,175 @@ def test_a_playlist_read_back_under_another_title_keeps_the_title_carried(world)
         world.apply(area)
     assert excinfo.value.cause.detail["problem"] == "read-back-differs"
     assert _ledger(world)["Soul"]["playlists"]["Soul Deep"]["account_title"] == "Soul Low"
+
+
+# ── the ties the mutation table asked for ──
+
+
+def test_a_folder_deleted_and_made_again_under_its_name_ties_by_name(world):
+    """A record whose node is gone ties by name, as every record did before (today's behaviour)."""
+    world.mirror(soul())
+    world.run()
+    fid = world.folder_id("Soul")
+    world.mirror(genre("Soul", "9004", Low=("9131", (1, 2)), High=("9132", (3,))))
+    area = world.plan()
+    assert _step(area, "Soul").state == NOTHING
+    world.run()
+    assert world.account.folders_created == ["Soul"] and world.folder_id("Soul") == fid
+    # A run that records gives the record the node it ties to now.
+    account_mirror.add_steps(world.cfg, Area(name="account"), lambda: world.account,
+                             account_mirror.Run(run_id="r3", record=True))
+    held = _ledger(world)["Soul"]
+    assert held["node_id"] == "9004" and held["playlists"]["Soul Low"]["node_id"] == "9131"
+
+
+def test_two_playlist_records_of_one_node_tie_none_and_are_named(world):
+    world.mirror(soul())
+    world.run()
+    path = config.state_path("outbound_writes", world.cfg)
+    document = json.loads(path.read_text("utf-8"))
+    document["mirrors"]["Soul"]["playlists"]["Soul High"]["node_id"] = LOW
+    path.write_text(json.dumps(document), "utf-8")
+    world.mirror(soul(Deep=(LOW, (1, 2)), High=(HIGH, (3,))))
+    area = world.plan()
+    step = _step(area, "Soul")
+    assert step.state == REFUSED and "'Soul High', 'Soul Low'" in step.detail
+    world.apply(area)
+    assert world.account.renamed == [] and world.account.created == ["Soul Low", "Soul High"]
+
+
+def test_a_playlist_renamed_while_a_new_one_takes_its_old_title_is_made_beside_it(world):
+    world.mirror(soul())
+    world.run()
+    low = world.playlist_id("Soul Low")
+    world.mirror(soul(Deep=(LOW, (1, 2)), Low=("9104", (5,)), High=(HIGH, (3,))))
+    area = world.plan()
+    step = _step(area, "Soul")
+    assert step.counts["rename"] == 1 and step.counts["create playlist"] == 1 and step.counts["left"] == 0
+    world.apply(area)
+    assert world.playlist_id("Soul Deep") == low
+    assert _titles(world, "Soul") == {"Soul Deep": ["r1", "r2"], "Soul Low": ["r5"], "Soul High": ["r3"]}
+    assert _step(world.plan(), "Soul").state == NOTHING
+
+
+def test_a_folder_holding_only_all_favorites_renamed_is_one_folder_rename(world):
+    only = mirror.Folder(name="Favorites", node_id=FAVES, playlists=(mirror.Source("All Favorites", (row(1),), node_id=ALL),))
+    world.mirror(only)
+    world.run()
+    world.mirror(mirror.Folder(name="FAVORITES", node_id=FAVES, playlists=only.playlists))
+    area = world.plan()
+    step = _step(area, "FAVORITES")
+    assert step.state == PLANNED and step.counts["rename"] == 1
+    world.apply(area)
+    assert sorted(world.account.folders().values()) == ["FAVORITES"]
+    assert _step(world.plan(), "FAVORITES").state == NOTHING
+
+
+def test_a_rename_is_digested_and_a_plan_with_none_keeps_its_digest():
+    from dataclasses import replace
+
+    plain = mirror.FolderPlan(
+        "Soul", mirror.REUSE, "f", playlists=(mirror.PlaylistPlan("Soul Low", mirror.REUSE, "p1"),)
+    )
+    assert plain.identity()["folder"] == ["Soul", mirror.REUSE, "f", ""]
+    assert plain.identity()["playlists"] == [["Soul Low", mirror.REUSE, "p1", False, [], []]]
+    assert replace(plain, renamed_from="Old").identity() != plain.identity()
+    retitled = replace(plain, playlists=(replace(plain.playlists[0], renamed_from="Old Low"),))
+    assert retitled.identity() != plain.identity()
+
+
+def test_a_rename_whose_account_folder_was_deleted_makes_it_and_retitles_the_playlists_into_it(world):
+    world.mirror(soul())
+    world.run()
+    old = world.folder_id("Soul")
+    del world.account.folder_names[old]
+    world.mirror(soul("Neo Soul"))
+    area = world.plan()
+    step = _step(area, "Neo Soul")
+    assert step.counts["create folder"] == 1 and step.counts["rename"] == 2
+    world.apply(area)
+    assert world.folder_id("Neo Soul") != old
+    assert _titles(world, "Neo Soul") == {"Neo Soul Low": ["r1", "r2"], "Neo Soul High": ["r3"]}
+    assert _step(world.plan(), "Neo Soul").state == NOTHING
+
+
+# ── the ledger's rekey ──
+
+
+def _recorded(cfg, **records) -> None:
+    path = config.state_path("outbound_writes", cfg)
+    document = json.loads(path.read_text("utf-8")) if path.exists() else {}
+    document.setdefault("mirrors", {}).update(records)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(document), "utf-8")
+
+
+def _mirrors(cfg) -> dict:
+    return json.loads(config.state_path("outbound_writes", cfg).read_text("utf-8"))["mirrors"]
+
+
+def test_a_rekey_carries_the_placements_and_the_snapshot_to_the_new_title(installed):
+    _recorded(installed, Soul={
+        "folder_id": "f", "playlists": {"Soul Low": {"remote_id": "p1", "refused": [], "agreed": ["r1"]}},
+        "placed": {"Soul Low": {"r9": "2026-12-01 10:00:00"}},
+    })
+    ledger.rekey_mirror(installed, "Soul", "Neo Soul", node_id=SOUL, account_name="Soul",
+                        playlists={"Soul Low": ("Neo Soul Low", "p1", LOW, "Soul Low")})
+    held = _mirrors(installed)["Neo Soul"]
+    assert held["account_name"] == "Soul" and held["node_id"] == SOUL
+    assert held["playlists"] == {"Neo Soul Low": {
+        "remote_id": "p1", "refused": [], "agreed": ["r1"], "node_id": LOW, "account_title": "Soul Low",
+    }}
+    assert held["placed"] == {"Neo Soul Low": {"r9": "2026-12-01 10:00:00"}}
+    # Again, idempotent.
+    ledger.rekey_mirror(installed, "Soul", "Neo Soul", node_id=SOUL, account_name="Soul",
+                        playlists={"Soul Low": ("Neo Soul Low", "p1", LOW, "Soul Low")})
+    assert _mirrors(installed)["Neo Soul"] == held
+
+
+def test_a_rekey_onto_a_name_or_title_another_record_holds_writes_nothing(installed):
+    _recorded(installed, Soul={"folder_id": "f", "playlists": {
+        "Soul Low": {"remote_id": "p1", "refused": []}, "Soul High": {"remote_id": "p2", "refused": []},
+    }}, House={"folder_id": "g", "playlists": {}})
+    before = _mirrors(installed)
+    with pytest.raises(CratekitError):
+        ledger.rekey_mirror(installed, "Soul", "House", node_id="", account_name="Soul", playlists={})
+    with pytest.raises(CratekitError):
+        ledger.rekey_mirror(installed, "Soul", "Soul", node_id="", account_name="",
+                            playlists={"Soul Low": ("Soul High", "p1", "", "Soul Low")})
+    assert _mirrors(installed) == before
+
+
+def test_a_rekey_leaves_a_playlist_whose_record_names_another_remote(installed):
+    _recorded(installed, Soul={"folder_id": "f", "playlists": {"Soul Low": {"remote_id": "p9", "refused": []}}})
+    ledger.rekey_mirror(installed, "Soul", "Soul", node_id="", account_name="",
+                        playlists={"Soul Low": ("Soul Deep", "p1", LOW, "Soul Low")})
+    assert set(_mirrors(installed)["Soul"]["playlists"]) == {"Soul Low"}
+
+
+class FolderLine(outbound_fakes.StrictAccount):
+    """An account whose hour's line is reached at the folder rename."""
+
+    def rename_folder(self, folder_id: str, name: str) -> None:
+        raise refuse(provider_gate.BUDGET, "the hour's line was reached", scope=Scope.RUN)
+
+
+def test_a_new_folder_of_a_pending_renames_old_name_never_adopts_its_account_folder(world):
+    world.mirror(soul())
+    world.run()
+    fid = world.folder_id("Soul")
+    stopped = FolderLine(catalog=world.account.catalog)
+    stopped.__dict__.update(world.account.__dict__)
+    world.account = stopped
+    world.mirror(soul("Neo Soul"))
+    with pytest.raises(CratekitError):
+        world.apply(world.plan())
+    # The account folder still carries Soul, and a new rekordbox folder takes the name.
+    world.mirror(soul("Neo Soul"), genre("Soul", "9005", Vox=("9141", (6,))))
+    area = world.plan()
+    step = _step(area, "Soul")
+    assert step.state == REFUSED and fid in step.detail
+    assert world.account.folder_names[fid] == "Soul"
 
 
 def test_inbox_reads_no_node_and_ties_by_name_as_before():

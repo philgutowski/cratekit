@@ -540,6 +540,20 @@ def _renamed_onto(name: str, was: str, others: Sequence[str]) -> CratekitError:
     )
 
 
+def _held_elsewhere(name: str, held: Sequence[str]) -> CratekitError:
+    """A root folder of this name that another mirror's record holds (U1160)."""
+    return refuse(
+        AMBIGUOUS_REASON,
+        f"the account's root folder(s) named {name!r} ({', '.join(held)}) are recorded as another "
+        f"mirror's, one whose rename in rekordbox has not landed on the account, so this folder "
+        f"is not mirrored into it, and nothing was planned for it",
+        steps=("run organize again once the other mirror's rename lands",),
+        scope=Scope.SOURCE,
+        origin=_ORIGIN,
+        detail={"folders": list(held), "name": name},
+    )
+
+
 def _reused(
     source: Source,
     mine: ledger.MirrorPlaylist,
@@ -591,6 +605,7 @@ def plan(
     holds: Mapping[str, Hold] | None = None,
     listings: Mapping[str, PlaylistListing] | None = None,
     tie: Any = None,
+    held: frozenset[str] = frozenset(),
 ) -> FolderPlan:
     """Decide one mirrored folder and every playlist in it. Reads only.
 
@@ -599,7 +614,8 @@ def plan(
     playlist's hold by title (U201), ``listings`` each recorded playlist's
     listing already read, by remote identifier. ``recorded`` is keyed by
     rekordbox's names (U1160), and a name the account still carries is renamed;
-    ``tie`` is what the apply records first.
+    ``tie`` is what the apply records first; ``held`` every root folder another
+    record holds, which is never adopted by its name.
     """
     holds = holds or {}
     listings = listings or {}
@@ -616,6 +632,11 @@ def plan(
     else:
         stale = held_id
         named = sorted(fid for fid, name in root.items() if name == folder.name)
+        # ANOTHER MIRROR'S FOLDER IS NEVER ADOPTED (U1160): one whose rename has
+        # not landed still carries this name on the account.
+        theirs = [fid for fid in named if fid in held]
+        if theirs:
+            raise _held_elsewhere(folder.name, theirs)
         if len(named) > 1:
             raise ambiguous(folder.name, named)
         folder_action, folder_id = (ADOPT, named[0]) if named else (CREATE, "")

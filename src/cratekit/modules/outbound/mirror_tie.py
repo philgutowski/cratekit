@@ -9,10 +9,12 @@ before; a record whose id another live node carries is that node's, so a node
 of the record's old name ties none this run and is mirrored once the rename
 lands. INBOX reads no node ids, so INBOX and its batches tie by name as before.
 
-TWO RECORDS OF ONE NODE TIE NONE, and neither does a rename into a name or a
-title another record holds (a swap, or a record left behind): which record is
-the mirror is not something a name decides. Each is refused with its folder,
-named, and nothing is planned for it.
+TWO RECORDS OF ONE NODE TIE NONE, and neither do two folders swapping names:
+which record is the mirror is not something a name decides. Each is refused
+with its folder, named, and nothing is planned for it. A rename onto the name
+or title of a record no live node takes (one deleted in rekordbox) ties by that
+name, as every record did before, and the node's own record is left, named,
+its node id cleared so the next run ties the same way.
 
 A RENAME REKEYS THE RECORD and keeps the name the account still carries,
 ``account_name`` on a folder and ``account_title`` on a playlist, so every
@@ -52,6 +54,11 @@ class Tie:
 
     #: Whether recording the tie changes the ledger: a rename, or a node id given.
     changed: bool = False
+    #: Each playlist title whose record a rename onto a deleted one's title left (U1160).
+    displaced: tuple[str, ...] = ()
+    #: Each folder record a rename onto a deleted one's name left, with the
+    #: account name it carries, its node id cleared.
+    clears: tuple[tuple[str, str], ...] = ()
 
     def record_in(self, cfg: config.Config) -> None:
         """Rekey the record to rekordbox's names and give it its node ids, in one write.
@@ -61,12 +68,14 @@ class Tie:
         held = self.record
         if held is None or not self.changed:
             return
+        for key, carried in self.clears:
+            ledger.rekey_mirror(cfg, key, key, node_id="", account_name=carried, playlists={})
         ledger.rekey_mirror(
             cfg, self.was, self.name, node_id=held.node_id, account_name=held.account_name,
             playlists={
                 then: (now, held.playlists[now].remote_id, held.playlists[now].node_id,
                        held.playlists[now].account_title)
-                for now, then in self.titles.items()
+                for now, then in (*self.titles.items(), *((one, one) for one in self.displaced))
             },
         )
 
@@ -117,8 +126,8 @@ def _pick(
     return None, [key]
 
 
-def _titles(folder: Any, record: ledger.MirrorFolder) -> dict[str, str] | Cause:
-    """Each playlist's title now to its record's title, or why the folder ties none."""
+def _titles(folder: Any, record: ledger.MirrorFolder) -> tuple[dict[str, str], tuple[str, ...]] | Cause:
+    """Each playlist's title now to its record's title, and each record left; or why the folder ties none."""
     made = record.playlists
     live = frozenset(one.node_id for one in folder.playlists if one.node_id)
     holders = _holders((title, one.node_id) for title, one in made.items())
@@ -136,18 +145,15 @@ def _titles(folder: Any, record: ledger.MirrorFolder) -> dict[str, str] | Cause:
             )
         if then:
             titles[source.name] = then
+    # A RENAME ONTO A TITLE NO LIVE PLAYLIST TAKES ties by that title, as before,
+    # and leaves the playlist's own record, so no record is ever written over.
     taken = set(titles.values())
+    displaced: list[str] = []
     for now, then in sorted(titles.items()):
         if now != then and now in made and now not in taken:
-            return _ambiguous(
-                folder.name,
-                f"the rekordbox playlist mirrored as {then!r} is now titled {now!r}, and the "
-                f"ledger already records another mirrored playlist {now!r} that no rekordbox "
-                f"playlist takes",
-                "rename the rekordbox playlist to a title of its own, then run the mirror again",
-                title=now, was=then,
-            )
-    return titles
+            titles[now] = now
+            displaced.append(then)
+    return titles, tuple(displaced)
 
 
 def _shown(was: str, now: str, carried: str) -> str:
@@ -156,10 +162,16 @@ def _shown(was: str, now: str, carried: str) -> str:
     return "" if shown == now else shown
 
 
-def _rekeyed(folder: Any, was: str, record: ledger.MirrorFolder, titles: Mapping[str, str]) -> ledger.MirrorFolder:
+def _rekeyed(
+    folder: Any, was: str, record: ledger.MirrorFolder, titles: Mapping[str, str], displaced: Sequence[str]
+) -> ledger.MirrorFolder:
     nodes = {one.name: one.node_id for one in folder.playlists}
     moved = set(titles.values())
-    playlists = {title: one for title, one in record.playlists.items() if title not in moved}
+    playlists = {
+        title: replace(one, node_id="") if title in displaced else one
+        for title, one in record.playlists.items()
+        if title not in moved
+    }
     for now, then in titles.items():
         one = record.playlists[then]
         playlists[now] = replace(
@@ -214,33 +226,41 @@ def tie(folders: Sequence[Any], recorded: Mapping[str, ledger.MirrorFolder]) -> 
         if not was:
             ties[folder.name] = Tie(folder.name, node_id=folder.node_id)
             continue
+        clears: tuple[tuple[str, str], ...] = ()
         if was != folder.name and folder.name in recorded:
-            claimed.update((was, folder.name))
-            refused[folder.name] = _ambiguous(
-                folder.name,
-                f"the rekordbox folder mirrored as {was!r} is now named {folder.name!r}, and "
-                f"the ledger already records "
-                + (
-                    "the mirror of another rekordbox folder under that name"
-                    if folder.name in targets
-                    else "a mirror under that name that no rekordbox folder takes"
-                ),
-                "rename the rekordbox folder to a name of its own, then run the mirror again",
-                was=was,
-            )
-            continue
-        titles = _titles(folder, recorded[was])
-        if isinstance(titles, Cause):
+            if folder.name in targets:
+                claimed.update((was, folder.name))
+                refused[folder.name] = _ambiguous(
+                    folder.name,
+                    f"the rekordbox folder mirrored as {was!r} is now named {folder.name!r}, "
+                    f"and the ledger records the mirror of another rekordbox folder under that "
+                    f"name, so the two would swap",
+                    "rename one rekordbox folder to a name of its own, run the mirror, then "
+                    "give it the name you want",
+                    was=was,
+                )
+                continue
+            # ONTO THE NAME OF A MIRROR NO LIVE FOLDER TAKES: tied by that name, as
+            # before, and its own record left, its node id cleared.
+            left = recorded[was]
+            clears = ((was, left.account_name),) if left.node_id else ()
+            was = folder.name
+        found = _titles(folder, recorded[was])
+        if isinstance(found, Cause):
             claimed.add(was)
-            refused[folder.name] = titles
+            refused[folder.name] = found
             continue
-        rekeyed = _rekeyed(folder, was, recorded[was], titles)
+        titles, displaced = found
+        rekeyed = _rekeyed(folder, was, recorded[was], titles, displaced)
         ties[folder.name] = Tie(
-            folder.name, was, folder.node_id, rekeyed, titles, changed=rekeyed != recorded[was]
+            folder.name, was, folder.node_id, rekeyed, titles,
+            changed=rekeyed != recorded[was] or bool(clears), displaced=displaced, clears=clears,
         )
     moved = {tie.was for tie in ties.values() if tie.was}
     view = {name: one for name, one in recorded.items() if name not in moved}
     view.update((name, tie.record) for name, tie in ties.items() if tie.record is not None)
+    for tie_ in ties.values():
+        view.update((key, replace(view[key], node_id="")) for key, _carried in tie_.clears if key in view)
     return Tied(view, ties, refused, frozenset(claimed))
 
 

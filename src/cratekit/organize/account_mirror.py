@@ -898,6 +898,9 @@ def add_steps(
                 folder, account, recorded=recorded.get(folder.name), root=reading.root,
                 matcher=matcher, holds=holds_for(reading, folder), listings=reading.listings,
                 tie=tied.ties.get(folder.name),
+                held=frozenset(
+                    one.folder_id for name, one in recorded.items() if name != folder.name and one.folder_id
+                ),
             )
         except CratekitError as exc:
             area.steps.append(refused(key, title, exc.cause))
