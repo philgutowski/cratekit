@@ -40,7 +40,10 @@ to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`). With ``--pairs``, a
 pass that ends with no landing waiting at its gate, after its landing has
 landed or with nothing to land, also leaves ``inbox rotate`` waiting at its
 own gate, rehearsed, so INBOX keeps moving batches into Archive at 30 days and
-reads newest first (U1119); one whose landing waits or failed dispatches none.
+reads newest first (U1119), and last ``organize --only mirror`` waiting at
+the account gate, so the account's INBOX and genre tree follow rekordbox's
+with no step to remember (U1159); one whose landing waits or failed
+dispatches neither.
 """
 
 from __future__ import annotations
@@ -1886,6 +1889,9 @@ def _sync_land(ctx: Context) -> Envelope:
                 # U1119. NO LANDING WAITS, so the rotation is planned on INBOX as
                 # it stands, and nothing answered later moves it under the plan.
                 sync_owned_step.plan_rotate(report)
+                # U1159. THE ACCOUNT MIRROR LAST, after every write the pass
+                # made, so its plan reads the tree those writes left.
+                sync_owned_step.plan_mirror(report)
     except _Attend as stop:
         if _at_landing_gate(stop):
             # U1139. A TWIN THE LANDING PLANS is no twin owed, before any plan.

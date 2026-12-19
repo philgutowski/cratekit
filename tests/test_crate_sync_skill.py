@@ -99,8 +99,9 @@ def test_it_runs_the_steps_the_brief_names_in_order(flat):
 def test_every_gate_it_answers_is_answered_by_its_own_name_and_option(text):
     decides = [line for line in _commands(text) if line.startswith("crate run decide")]
     # Two since U184 (the acknowledgment needs no gate), three since U288 (the removal),
-    # four since U1001 (the disliked tracks off the account).
-    assert len(decides) == 5, decides
+    # four since U1001 (the disliked tracks off the account), and a second answer of
+    # the account gate since U1159 (the mirror the pass leaves waiting there).
+    assert len(decides) == 6, decides
     for line in decides:
         words = line.split()
         gate, option = words[4], words[5]
@@ -177,7 +178,13 @@ def test_the_organize_kinds_it_runs_exist_and_root_is_never_run(text, flat):
     assert {account_area.MARKS, account_area.FILE} <= set(organize_cli.KINDS)
     runs_of = [line for line in _commands(text) if " organize " in f" {line} " and "decide" not in line]
     kinds = {line.split("--only", 1)[1].split()[0] for line in runs_of}
-    assert kinds == {account_area.MARKS, account_area.FILE}
+    # U1159: and the mirror the pass leaves waiting, planned again in place.
+    assert kinds == {account_area.MARKS, account_area.FILE, account_area.MIRROR}
+    parser = build_parser()
+    for line in runs_of:
+        if f"--only {account_area.MIRROR}" in line:
+            args = parser.parse_args(line.split()[1:])
+            assert args.only == [account_area.MIRROR] and args.if_writes, line
     assert f"**Never `crate organize --only {account_area.ROOT}`**" in flat
 
 
