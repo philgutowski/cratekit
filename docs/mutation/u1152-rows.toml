@@ -1,0 +1,244 @@
+name = "u1152"
+pass_kind = "full"
+
+[[rows]]
+id = "P1_named_take_named_places"
+description = "placement: return the held then new order unplaced, so the order file moves nothing"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''    return [next(taking) if one in named else one for one in combined], ignored'''
+new = '''    return combined, ignored'''
+
+[[rows]]
+id = "P2_ignored_rows"
+description = "placement: name no ignored order row, so a mistyped id goes unsaid"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''    ignored = tuple(one for one in order if one not in on)'''
+new = '''    ignored = ()'''
+
+[[rows]]
+id = "P3_held_twice"
+description = "_placed: drop the refusal of an order file naming a track held twice, so its place is guessed"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''    if twice:
+        raise _refused(
+            INVALID,
+            f"the playlist holds'''
+new = '''    if False:
+        raise _refused(
+            INVALID,
+            f"the playlist holds'''
+
+[[rows]]
+id = "P4_unnamed_keep_place"
+description = "_placed: read an unnamed held track's place off the placed map, its last copy's for one held twice"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''        after = at[content] if content in named else index'''
+new = '''        after = at[content]'''
+
+[[rows]]
+id = "P5_adds_in_place_order"
+description = "_placed: keep the adds in their rows file order, not their places"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''                        key=lambda one: one.position))'''
+new = '''                        key=lambda one: 0))'''
+
+[[rows]]
+id = "P6_gaps_for_moves_alone"
+description = "plan: read no gaps for a plan that only moves"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''if tracked or moves else ()'''
+new = '''if tracked else ()'''
+
+[[rows]]
+id = "P7_order_with_new_engine"
+description = "plan: drop the engine's refusal of an order file with a new playlist"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''    if order is not None and new is not None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "P8_order_with_new_cli"
+description = "_order: drop the command line's refusal of --order with --new"
+file = "src/cratekit/intake/playlist_add_cli.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''    if getattr(args, "new", None) is not None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "P9_empty_order_file"
+description = "order_ids: accept an order file that names no row"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''    ids = _file_ids(order_file, "order")
+    if not ids:'''
+new = '''    ids = _file_ids(order_file, "order")
+    if False:'''
+
+[[rows]]
+id = "P10_order_named_twice"
+description = "order_ids: accept a row named twice in the order file"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''    return _named_once(ids, "order")'''
+new = '''    return tuple(ids)'''
+
+[[rows]]
+id = "P11_writes_moves"
+description = "AddPlan.writes: a plan that only moves writes nothing"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''        return self.new or bool(self.adds) or bool(self.moves)'''
+new = '''        return self.new or bool(self.adds)'''
+
+[[rows]]
+id = "P12_places_moved"
+description = "AddPlan.places: give every held track its old place, ignoring the moves"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''moved.get(key, at) for at,'''
+new = '''at for at,'''
+
+[[rows]]
+id = "P13_final_sorted"
+description = "AddPlan.final: leave the held and added tracks unsorted by place"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''        return [content for _place, content in sorted(rows)]'''
+new = '''        return [content for _place, content in rows]'''
+
+[[rows]]
+id = "P14_digest_moves_and_order"
+description = "identity: digest an order plan as a plain one, no order, moves or ignored entries"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''                if self.order is None
+'''
+new = '''                if True
+'''
+
+[[rows]]
+id = "P15_digest_moves"
+description = "identity: digest no moves"
+file = "src/cratekit/write/playlist_add.py"
+surface = "maintainer"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''                    "moves": [list(one.identity()) for one in self.moves],'''
+new = '''                    "moves": [],'''
+
+[[rows]]
+id = "P16_place_called"
+description = "apply: never number the rows at the order file's places"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''            if again.order is not None:
+                _place(db, again, target)'''
+new = '''            if False:
+                _place(db, again, target)'''
+
+[[rows]]
+id = "P17_place_touched"
+description = "_place: record the playlist for no closing up, so a removed row keeps its number"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''    rb_writer.record_touched(db, target.ID)
+'''
+new = ''''''
+
+[[rows]]
+id = "P18_place_only_changed"
+description = "_place: write every live row's number and stamp, moved or not"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''        if place is not None and int(song.TrackNo or 0) != place:'''
+new = '''        if place is not None:'''
+
+[[rows]]
+id = "P19_confine_number"
+description = "_confined: admit a held row numbered anywhere"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''            if int(new[at_number] or 0) == placed[key]:'''
+new = '''            if True:'''
+
+[[rows]]
+id = "P20_confine_columns"
+description = "_confined: admit any column change on a held row of an order plan"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''        if key in placed and moved - _BOOKKEEPING <= {_NUMBER}:'''
+new = '''        if key in placed:'''
+
+[[rows]]
+id = "P21_confine_added_place"
+description = "_confined: drop the check that each added row is at its planned place"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''            if wanted is not None and int(row[at_number] or 0) != wanted:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "P22_read_back_final"
+description = "read_back: compare the old held then added order"
+file = "src/cratekit/write/playlist_add.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''    wanted = planned.final()'''
+new = '''    wanted = [one[1] for one in planned.held] + [one.content_id for one in planned.adds]'''
+
+[[rows]]
+id = "P23_classify_moves"
+description = "classify: count no move as a change, so a moving plan reads adds only"
+file = "src/cratekit/intake/playlist_add_cli.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''            for one in planned.moves
+'''
+new = '''            for one in planned.moves if False
+'''
+
+[[rows]]
+id = "P24_classify_once"
+description = "classify: count a moved track again for its gap"
+file = "src/cratekit/intake/playlist_add_cli.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''if one[1] not in moving)'''
+new = '''if True)'''
+
+[[rows]]
+id = "S1_adds_only_mark"
+description = "the sample: the write handle never marked adds only (U1142's guard)"
+file = "src/cratekit/intake/playlist_add_cli.py"
+surface = "user"
+tests = ["tests/test_playlist_add_order.py", "tests/test_playlist_add.py"]
+old = '''            db, needed.classified.adds_only
+'''
+new = '''            db, False
+'''
