@@ -397,3 +397,13 @@ def test_a_rehearsal_without_an_order_file_says_what_it_said_before(hand, cfg):
     assert code == int(ExitCode.OK), rehearsed
     said = _said(rehearsed, playlist_add_cli.REHEARSED)
     assert "put on 'Sets / Warmup', read back in order" in said and "moved" not in said
+
+
+def test_the_engine_refuses_an_order_with_a_new_playlist_on_its_own(hand, cfg):
+    """The command line refuses first with the same words, so each layer is driven alone."""
+    from cratekit.favorites import spine
+
+    with spine.handle(cfg) as handle, pytest.raises(Exception) as raised:
+        playlist_add.plan(cfg, handle, playlist=WARMUP, ids=("4",), new="Fresh", order=("4",))
+    assert raised.value.cause.reason == playlist_add.INVALID
+    assert "--order is said only when adding to a playlist" in raised.value.cause.message
