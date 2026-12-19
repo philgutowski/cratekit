@@ -919,12 +919,14 @@ the pass's and still bound it. Under `sync night` the pass's own work is held
 to one command's ceiling, but the mirror runs under its own ceiling and what
 is left of the night's budget as the firing began, counted from every call the
 firing made (R-2826). Its own ceiling is still held to the hour's budget,
-which `sync night` lowers to `[provider] night_calls_per_hour`, 600, below a
-whole plan, so at the shipped numbers a night firing cannot finish one: until
-a whole plan is recorded each firing plans it and the hour stops it, and once
-one is, the skip below spends nothing on it. With that hour at 1,500, a 700
-call plan after a pass that spent 450 reaches its gate under a night with
-room. The
+which `sync night` lowers to `[provider] night_calls_per_hour`, 1,000, so a
+whole plan fits (R-2828): a 700 call plan after a pass that spent little
+reaches its gate under a night with room, while after a pass that spent 450
+the hour's line stops it, the row naming when the hour frees. An installation
+that sets that hour below a whole plan, 600 say, keeps its own: there no
+firing can finish one, so until a whole plan is recorded each firing plans it
+and the hour stops it, and once one is, the skip below spends nothing on it.
+The
 row and `data.summary.mirror` (`ceiling`, `ceiling_raised`, `ceiling_key`,
 `ceiling_held_to_hour`) name that ceiling. The
 `sync.land.mirror` row is info while it waits and a warning
@@ -1340,15 +1342,16 @@ unattended run needs, each a refusal before any provider call:
 - It holds a night's budget, `[provider] night_calls` (1,200) across every
   firing from noon to noon, counted in the one provider gate across every
   process and charged before its first call, and lowers the hour to
-  `[provider] night_calls_per_hour` (600). One firing's line is the lower of
+  `[provider] night_calls_per_hour` (1,000). One firing's line is the lower of
   what is left of the night and one command's ceiling, `[provider]
   calls_per_command` (500), so the pass's own work never spends past either.
   The account mirror the pass plans last runs under its own `[provider]
   mirror_calls`, held to the night's hour, and what is left of the night as
   the firing began, never past either (R-2826), and is not planned at all,
   spending nothing, when that ceiling or that remainder is below the calls of
-  the last whole plan; at the shipped 600 for the hour, a whole plan of about
-  700 to 800 calls cannot finish in a firing, so once the attended pass or the
+  the last whole plan. At the shipped 1,000 for the hour a whole plan of about
+  700 to 800 calls fits a firing whose pass spent little (R-2828); where an
+  installation sets the hour below a whole plan, once the attended pass or the
   app's Sync has recorded one it is left to them, and before that a firing
   plans it and the hour stops it. A call past
   the line is not sent and the pass stops as `provider-night-budget`; the
@@ -5596,7 +5599,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `provider.calls_per_hour` | 1500 (over any sixty minutes) |
 | `provider.reserve_share` | 0.25 (kept for writes and downloads) |
 | `provider.night_calls` | 1200 (the night pass's budget, noon to noon, every firing) |
-| `provider.night_calls_per_hour` | 600 (the hour the night pass holds the account to) |
+| `provider.night_calls_per_hour` | 1000 (the hour the night pass holds the account to, room for a whole account mirror plan) |
 | `provider.mirror_calls` | 1000 (the account mirror a sync pass plans, or `calls_per_command` where higher, held to the hour's budget) |
 | `labels.offer_per_sweep` | 10 |
 | `labels.new_playlist_age_days` | 30 |
