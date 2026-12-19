@@ -535,6 +535,30 @@ and the rows left with `--leave`: none, after a visit that ended done and
 left none. A row that left the collection stays,
 named as removed, and the record says so.
 
+**Then file the rows that gained `vox`, every time** (decided by Phillip on
+2026-12-19, "make sure its automatic next time"). When the adopt's answer
+counts any row gaining `vox` (`data.totals.changes.vocal.vox_gained` above
+zero, named by `adopt-vox-to-file`), run `crate route resort` before the
+visit ends, never leaving it to a question or the next pass. It rehearses
+every write by itself (U1138):
+
+    crate --output json route resort --rehearse
+    crate --output json route resort
+
+The second stops at `route.resort.apply`; when its `rehearsal_verdict` reads
+`equal`, answer it as the session:
+
+    crate run decide --actor session --continue RUN_ID route.resort.apply apply
+
+That answer only queues the job. Run the job **under the answered run**, or
+it plans again and stops at a fresh gate (`gate-sibling-run`):
+
+    crate --output json --run RUN_ID route resort --job JOB_ID
+
+Its `membership-left-behind` and `vocal-membership-untagged` warnings name
+older memberships the verb never removes; record their counts, and act on
+neither. With no row gaining `vox`, skip it and say so.
+
 ## Reading what a screenshot does not show
 
 Desktop control's full screen screenshot shows the Auto Analysis dialog and
@@ -654,7 +678,7 @@ each `dyn` row left owed a Dynamic run, and the Analysis Mode it left;
 agreement and the titles that differ; the rows with no vocal reading, each
 with its state; `crate analyze adopt`'s rehearsed and
 live digests, the rows written, the vocal levels written and the rows that
-gained `vox`, and the rows left; the clear's rehearsed and
+gained `vox`, and the rows left; the resort's rehearsed and live digests and the adds it made; the clear's rehearsed and
 live digests and what it read back; a hand import Phillip asked for, as
 its own section says. A
 visit that stopped records where and what the screen or the verb said.

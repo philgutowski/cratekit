@@ -4154,3 +4154,11 @@ Battery: macOS battery green at `51358ef5809bf50ffa18f43e9430b73a35e7e826`: 2807
 | Clear | `inbox analyzed --rehearse`, run `2026-12-19T09:21:20Z-fd4b87e45bcc95c2`, then the live gate on run `2026-12-19T09:21:28Z-26dff8e85d05ab8e`, answered `apply` | rehearsal `equal` at `ef2f1d02c968dd0e`; 17 rows left INBOX / Analyze, which reads 0 back | done |
 
 **Left in place, after the visit:** the 14 rows that gained `vox`, for `crate route resort` in the next pass; that pass's marks, filing, review questions and 21 pairs, as above.
+
+**The resort after the visit, at Phillip's word ("run crate route resort and make sure its automatic next time").**
+
+| Step | What ran | What it read | State |
+|---|---|---|---|
+| Resort | `crate route resort --rehearse`, run `2026-12-19T09:30:05Z-ad15d9de8ee8ae57`, then the live gate on run `2026-12-19T09:30:40Z-25f500a0c9240cb4`, answered `apply` as the session, its job `2026-12-19T09:31:07Z-320cc64d4d5812c7` run under that run | rehearsal `equal` at `7628a4d2b3a337a3`; 14 adds into their genre folders' with vox, the job succeeded. A first `--job` run without `--run` planned again and stopped `gate-sibling-run`, writing nothing. Older warnings it names and never acts on: 473 memberships the declaration does not place, 7 rows in a with vox sub with no `vox` My Tag | done |
+
+**Decided at Phillip's word, later:** the resort is now a fixed step of the `rekordbox-visit` skill after the clear whenever a row gained `vox`, and the `crate-sync` skill points to it; the code change that would make `analyze adopt` file those rows itself is carded.
