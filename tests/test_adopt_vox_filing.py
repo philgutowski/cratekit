@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
@@ -223,7 +224,7 @@ def test_a_row_already_in_its_with_vox_is_not_added_twice(filed):
     acted = _applied()
 
     assert _held(cfg, made["with_vox"]) == _ids(cfg, *GAINING)
-    assert acted["data"]["totals"]["changes"]["with_vox"]["present"] == 1
+    assert acted["data"]["totals"]["changes"]["with_vox"] == {"to_add": 1, "present": 1, "left": {}}
 
 
 def test_a_row_under_the_cut_or_answered_no_is_placed_nowhere(filed):
@@ -377,3 +378,77 @@ def test_a_place_that_does_not_read_back_is_named(filed, monkeypatch):
     acted = _applied()
     said = _warned(acted)[head_adopt_cli.WITH_VOX_NOT_CARRIED]
     assert "Alpha" in said or "Charlie" in said, said
+
+
+def test_a_library_with_no_genre_tree_leaves_the_rows_named(heard):
+    cfg = heard
+    _calibrate(cfg)
+    before = _memberships(cfg)
+    acted = _applied()
+    assert _memberships(cfg) == before
+    said = _warned(acted)[head_adopt_cli.VOX_TO_FILE]
+    assert head_vox_filing.SAID[head_vox_filing.NO_GENRE_TREE] in said, said
+    assert acted["data"]["totals"]["changes"]["with_vox"]["left"] == {
+        head_vox_filing.NO_GENRE_TREE: 2
+    }
+
+
+def test_a_with_vox_rekordbox_removed_is_never_written_into(filed):
+    cfg, made = filed
+    _execute(cfg, "UPDATE djmdPlaylist SET rb_local_deleted = 1 WHERE ID = ?", made["with_vox"])
+    before = _memberships(cfg)
+    acted = _applied()
+    assert _memberships(cfg) == before
+    said = _warned(acted)[head_adopt_cli.VOX_TO_FILE]
+    assert head_vox_filing.SAID[head_vox_filing.NO_WITH_VOX] in said, said
+
+
+def test_a_file_outside_the_music_folder_is_left_and_no_row_is_read_for_it(filed, tmp_path):
+    cfg, _made = filed
+    outside = tmp_path / "elsewhere" / "Kilo.flac"
+    item = SimpleNamespace(
+        content_id="9", title="Kilo", file=str(outside),
+        vocal=SimpleNamespace(writes=True, gains_vox=True),
+    )
+    # No handle: a row with no file under the music folder reads nothing off one.
+    filing = head_vox_filing.plan_filing(cfg, None, [item], declared=DECLARED)
+    assert [(p.content_id, p.reason) for p in filing.places] == [
+        ("9", head_vox_filing.OUTSIDE_MUSIC)
+    ]
+
+
+def test_the_read_back_names_a_place_whose_membership_is_missing_or_marked_removed():
+    places = [
+        head_vox_filing.Place("1", playlist_id="p"),
+        head_vox_filing.Place("2", playlist_id="p"),
+        head_vox_filing.Place("3", playlist_id="p"),
+    ]
+    songs = [
+        SimpleNamespace(ID="m1", ContentID="1", rb_local_deleted=0),
+        SimpleNamespace(ID="m2", ContentID="2", rb_local_deleted=1),
+    ]
+    db = SimpleNamespace(get_playlist_songs=lambda PlaylistID: list(songs))  # noqa: N803
+    assert [place.content_id for place in head_vox_filing.read_back(db, places)] == ["2", "3"]
+
+
+def test_a_with_vox_of_no_recorded_kind_is_left_and_the_titles_land(filed):
+    """Review round one: the writer refuses such a row at the commit, which would fail
+    the titles with it, so the plan leaves the place instead."""
+    cfg, made = filed
+    _execute(cfg, "UPDATE djmdPlaylist SET Attribute = NULL WHERE ID = ?", made["with_vox"])
+    before = _memberships(cfg)
+    acted = _applied()
+    assert _memberships(cfg) == before
+    assert _surfaces(cfg, "Alpha")[0] == AFTER["Alpha"]
+    said = _warned(acted)[head_adopt_cli.VOX_TO_FILE]
+    assert head_vox_filing.SAID[head_vox_filing.NOT_A_PLAYLIST] in said, said
+
+
+def test_a_place_left_names_the_folder_it_was_left_out_of():
+    """Review round one: a row placed in one genre folder and left out of its second
+    is named by the folder it was left out of, never as unfiled."""
+    left = head_vox_filing.Place(
+        "1", title="Kilo", folder="Techno", playlist=WITH_VOX,
+        reason=head_vox_filing.NO_WITH_VOX,
+    )
+    assert left.shown() == "Kilo (Techno: its genre folder holds no with vox playlist)"

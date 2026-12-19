@@ -415,9 +415,10 @@ def _vocals(plan: ha.AdoptPlan, written: ha.Written | None = None) -> list[dict[
         rows = len({place.content_id for place in unfiled})
         said.append(warning(
             VOX_TO_FILE,
-            f"{rows} row(s) gain the vox My Tag here and are left out of their genre "
-            f"folder's with vox, each for the reason named; {ROUTE_RESORT} files one "
-            f"once its reason is settled: " + named([place.shown() for place in unfiled]),
+            f"{rows} row(s) gain the vox My Tag here and are left out of a genre "
+            f"folder's with vox, each by its folder and for the reason named; "
+            f"{ROUTE_RESORT} files one once its reason is settled: "
+            + named([place.shown() for place in unfiled]),
         ))
     return said
 

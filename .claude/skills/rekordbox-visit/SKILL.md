@@ -543,10 +543,13 @@ there is no step to remember: its answer counts the memberships it added
 (`data.totals.changes.with_vox`, and `adopt-heads-written` reads them back).
 **With no `adopt-vox-to-file` in the adopt's answer, every row was placed**:
 record the count and go on, with no resort. `adopt-vox-to-file` appears only
-when a row was left, each named with why: no `with vox` playlist in its genre
-folder or no genre folder, which a resort makes; a library with no vocal
-calibration or no genre tree, which no resort settles, so record it and go on;
-a refusal of the derivation, named by its reason. When it names a row a resort
+when a row was left, each named by its folder and with why: no `with vox`
+playlist in its genre folder or no genre folder, which a resort makes; a
+library with no vocal calibration or no genre tree, a file outside the music
+folder, a file that is not the row's alone, or a `with vox` that is not an
+ordinary playlist, which no resort settles, so record it, say it in the
+sitting record and go on; a refusal of the derivation, named by its reason, or
+a place the write could not reach (`not-placed`), which a resort may settle. When it names a row a resort
 can file, run `crate route resort` before the visit ends, never leaving it to a
 question or the next pass. It rehearses every write by itself (U1138):
 

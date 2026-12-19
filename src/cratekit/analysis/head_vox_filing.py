@@ -13,7 +13,9 @@ made. A place that cannot be made is left and named with why, and never fails
 the titles: the taxonomy files no ``with vox`` (none declared, or a library
 with no vocal calibration), no tree the taxonomy routes, a file outside the
 music folder or not one active row, no genre folder, no ``with vox`` playlist
-in it, or a refusal inside the derivation, named by its reason.
+in it or one that is not an ordinary playlist, or a refusal inside the
+derivation, named by its reason. A row filed in two genre folders may be
+placed in one and left out of the other, each named by its folder.
 
 Layer: modules. It opens no database of its own and names no verb.
 """
@@ -42,6 +44,8 @@ NOT_ONE_ROW = "not-one-row"
 NO_GENRE_FOLDER = "no-genre-folder"
 #: The genre folder holds no ``with vox`` playlist, or rekordbox removed it.
 NO_WITH_VOX = "no-with-vox-playlist"
+#: The ``with vox`` row is not an ordinary playlist: no kind recorded, or another kind.
+NOT_A_PLAYLIST = "with-vox-not-a-playlist"
 #: The derivation refused for this tree; the cause's reason is named beside it.
 REFUSED = "derivation-refused"
 #: A place planned and not made by the write, its playlist gone from the handle.
@@ -49,8 +53,8 @@ NOT_PLACED = "not-placed"
 
 #: Every reason, in the order the screen counts them.
 LEFT = (
-    NO_VOCAL_SUB, NO_GENRE_TREE, OUTSIDE_MUSIC, NOT_ONE_ROW, NO_GENRE_FOLDER, NO_WITH_VOX, REFUSED,
-    NOT_PLACED,
+    NO_VOCAL_SUB, NO_GENRE_TREE, OUTSIDE_MUSIC, NOT_ONE_ROW, NO_GENRE_FOLDER, NO_WITH_VOX,
+    NOT_A_PLAYLIST, REFUSED, NOT_PLACED,
 )
 
 #: What each reason says, for a person reading the warning.
@@ -61,6 +65,7 @@ SAID = {
     NOT_ONE_ROW: "its file is not this row's alone",
     NO_GENRE_FOLDER: "its genre folder is not in the tree",
     NO_WITH_VOX: "its genre folder holds no with vox playlist",
+    NOT_A_PLAYLIST: "its with vox is not an ordinary playlist",
     REFUSED: "the filing could not be derived",
     NOT_PLACED: "its with vox could not be reached when written",
 }
@@ -110,7 +115,10 @@ class Place:
         name = self.title or self.content_id
         if self.reason:
             said = SAID.get(self.reason, self.reason)
-            return f"{name} ({said}{': ' + self.why if self.why else ''})"
+            # THE FOLDER IT WAS LEFT OUT OF, so a row placed in another of its
+            # genre folders is never read as unfiled (review round one).
+            where = f"{self.folder}: " if self.folder else ""
+            return f"{name} ({where}{said}{': ' + self.why if self.why else ''})"
         return f"{name} ({self.folder} / {self.playlist})"
 
 
@@ -252,6 +260,10 @@ def _tree_places(
             if node is None or node.removed:
                 reason = NO_WITH_VOX if destination.folder in folders else NO_GENRE_FOLDER
                 out.append(replace(named, reason=reason))
+            elif not rb_writer.is_plain_playlist(db.get_playlist(ID=node.playlist_id)):
+                # NEVER GUESSED TO BE A PLAYLIST (U979), and left here, since the
+                # writer's refusal at the commit would fail the titles with it.
+                out.append(replace(named, reason=NOT_A_PLAYLIST))
             elif item.content_id in node.content_ids:
                 out.append(replace(named, playlist_id=node.playlist_id, present=True))
             elif missing.get((entry.bucket, entry.sub, entry.location)) == item.content_id:
@@ -300,7 +312,7 @@ def read_back(db: Any, places: Iterable[Place]) -> tuple[Place, ...]:
 
 
 __all__: Sequence[str] = (
-    "CHANGE_KEY", "LEFT", "NOT_ONE_ROW", "NOT_PLACED", "NO_GENRE_FOLDER", "NO_GENRE_TREE", "NO_VOCAL_SUB", "NO_WITH_VOX",
+    "CHANGE_KEY", "LEFT", "NOT_A_PLAYLIST", "NOT_ONE_ROW", "NOT_PLACED", "NO_GENRE_FOLDER", "NO_GENRE_TREE", "NO_VOCAL_SUB", "NO_WITH_VOX",
     "OUTSIDE_MUSIC", "RECORD_KEY", "REFUSED", "SAID", "Filing", "Place", "gaining", "plan_filing",
     "read_back", "write_filing",
 )
