@@ -3935,7 +3935,7 @@ Electronica / Other.
 | `tag backlog [--catalogue]` | Sorts every row adoption leaves under needs genre, and any such row whose file is outside the library root, by cause, names the verb that settles each and one question per genre word no folder takes; writes nothing. |
 | `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. |
 | `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. A row it moves out of a genre folder, Electronica / Other for one that had no genre or one too coarse, is recorded for `adopt move`. |
-| `tag suggest [--band] [--set ID=GENRE] [--catalogue]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
+| `tag suggest [--band] [--leave ID] [--set ID=GENRE] [--catalogue] [--playlist PATH]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues, across the library or only the rows named playlists or folders hold; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
 | `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
 | `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
@@ -3965,6 +3965,21 @@ CONTENT_ID` holds it. The run that
 applies takes the plan again and refuses `decision-stale` if anything moved.
 It writes the file's genre tag with its hand mark, and then the row's genre,
 and nothing else.
+
+**Suggesting genres for one batch (U1153).** `tag suggest --playlist PATH`
+offers only the rows the named playlist holds, by its row id or its path from
+the top of the tree as `playlist add` takes one (`--playlist "INBOX / New
+Batch"`); a folder takes every playlist under it, and the option repeats. Every
+other row still votes, so a row is suggested exactly as a whole library run
+would suggest it. A path that names no playlist, two nodes, a removed or smart
+playlist, or a folder holding no playlist refuses before any catalogue is
+asked; a smart playlist under a named folder is passed and listed at the gate
+under `scope`. `--leave`, `--band` and `--set` work inside the scope as they do
+across the library, and an identifier outside it is named as matching nothing
+in the scope. The scope is part of the plan's digest and is kept on the run,
+so `crate --run RUN tag suggest` plans the same scope with no `--playlist`
+given, and a continue naming another scope refuses
+(`review-selection-invalid`) rather than widen it.
 
 **A genre you set by hand stays set (U1025).** Every genre you choose, with
 `tag set`, with a `tag suggest --set` pick, or on the phone through `swipe
