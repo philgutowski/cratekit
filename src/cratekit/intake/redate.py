@@ -1,4 +1,4 @@
-"""``crate playlist redate``: the playlists Cratekit dated before U1091 take the new form (U1097).
+"""``crate playlist redate``: the playlists Cratekit dated before U1091 and U1162 take the new form (U1097).
 
 U1091 changed only the names made from then on. This plans, then renames, every
 playlist whose name ends in a form Cratekit appended before it: an account
@@ -7,6 +7,15 @@ and a set's, ``3_25_26 <DJ> <set> 2-26`` to ``... feb 26``. A name is read back
 by :func:`cratekit.intake.batch_name.old_inbox_form` and ``old_set_form``,
 which rebuild the old form and compare, so a date the account's own name
 carries is never touched.
+
+A DATE FIRST BATCH PLAYLIST (U1162), ``2026-12-18 Sample Crate 2``, takes the
+month at the end a landing names by now, ``Sample Crate dec 26`` and its
+number, read back by :func:`cratekit.intake.batch_name.date_first_form`, only
+directly under INBOX or in a year of its Archive, where a batch is. Renamed when
+a native landing's record names it by id, which every reader of a batch
+follows; held ``referenced`` directly under INBOX when only its name and its
+batch folder make it one, rotate's ``dated name``; not listed when neither
+does, a person's own. Its folder on the volume is never renamed.
 
 WHERE CRATEKIT LANDS ONLY: an INBOX form anywhere under the INBOX root, a set
 form under it or directly in the INSPIRATION folder. A name of either form

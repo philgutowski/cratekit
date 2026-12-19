@@ -1756,24 +1756,33 @@ doctor`'s `library.sample_rates` line names every collection row already
 stored at such a rate, by title and path, read off a copy of the database (an
 `.m4a` row is read as ALAC, since a row does not say its codec).
 
-The batch name, unless `--name` gives one:
+The batch folder's name, unless `--name` gives one, and its INBOX playlist's:
 
-| Handed | Batch |
-|---|---|
-| `--manifest` naming one label | `2026-10-03 Some Label` |
-| `--manifest` naming several | `2026-10-03 Labels` |
-| `--pass` of account playlists | `2026-10-03 Tidal playlists` |
-| `--pass` of hearts | `2026-10-03 Favorites` |
-| `--pass` of a set | `2026-10-03 Set` |
-| `--pass` of several kinds | `2026-10-03 Tidal playlists and Favorites` |
-| a Bandcamp batch | `2026-10-03 Bandcamp Some Label`, or `2026-10-03 Bandcamp` |
-| none | `2026-10-03 Downloads` |
+| Handed | Batch folder | INBOX playlist |
+|---|---|---|
+| `--manifest` naming one label | `2026-10-03 Some Label` | `Some Label oct 26` |
+| `--manifest` naming several | `2026-10-03 Labels` | `Labels oct 26` |
+| `--pass` of account playlists | `2026-10-03 Tidal playlists` | `Tidal playlists oct 26` |
+| `--pass` of hearts | `2026-10-03 Favorites` | `Favorites oct 26` |
+| `--pass` of a set | `2026-10-03 Set` | `Set oct 26` |
+| `--pass` of several kinds | `2026-10-03 Tidal playlists and Favorites` | `Tidal playlists and Favorites oct 26` |
+| a Bandcamp batch | `2026-10-03 Bandcamp Some Label`, or `2026-10-03 Bandcamp` | `Bandcamp Some Label oct 26`, or `Bandcamp oct 26` |
+| none | `2026-10-03 Downloads` | `Downloads oct 26` |
 
-A second batch of the same name the same day gets ` 2`, then ` 3`. **A sync
+A second batch folder of the same name the same day gets ` 2`, then ` 3`.
+**The INBOX playlist reads the month at the end**, so INBOX reads one way in
+rekordbox and on the account: a folder name that opens with a date, `--name`
+included, names its playlist with the date's month and year at the end, and a
+second batch of one source in one month, the same day or not, gets
+`Downloads oct 26 2`, numbered past every name INBOX and its Archive hold, so
+two batches never share a playlist; the folder keeps its date first name. Any
+other `--name` names the playlist as given. A batch landed into again with
+`--name` joins the playlist its first landing recorded, by identifier, under
+whatever name it carries now. **A sync
 pass's landing is dated by the day the pass began**, not the day it is
 answered: a pass that stops at its landing gate in the evening and is
 approved the next morning with `crate run decide --continue` on the landing's
-run lands as `2026-10-03 Tidal playlists` in `10_03_26 Tidal playlists` on the
+run lands as `Tidal playlists oct 26` in `10_03_26 Tidal playlists` on the
 4th too, so the morning's plan equals the evening's rehearsal and applies on
 it with no second rehearsal. A custom playlist twin is made in the calendar's
 year, as `crate sync twins` makes it, so a pass that makes one across New
@@ -1791,13 +1800,20 @@ in, `Melodic and Deep 2026-12-09`, keeps its name until you rename it with
 
 **Rename the playlists dated before the month word.** `crate playlist redate`
 plans every playlist under INBOX whose name ends in the old date,
-`Lisa_10_27_26 2026-10-27` to `Lisa_10_27_26 oct 26`, and every set playlist
-under INBOX or directly in INSPIRATION ending in the old month, `... 2-26` to
-`... feb 26`. A date the account's own name carries is never touched. Two old
-names that become one, or a new name the folder already holds, take ` 2` and
-on, the oldest first; nothing is merged. A matching name anywhere else is
-listed `elsewhere` and left, and a name something still finds the playlist by
-(an intake file's landing, a batch's folder) is listed `referenced` and left.
+`Lisa_10_27_26 2026-10-27` to `Lisa_10_27_26 oct 26`, every batch playlist
+named date first directly under INBOX or in a year of its Archive,
+`2026-12-18 Sample Crate 2` to `Sample Crate dec 26` and its number, and every
+set playlist under INBOX or directly in INSPIRATION ending in the old month,
+`... 2-26` to `... feb 26`. A date the account's own name carries is never
+touched, and neither is a batch's folder on the volume. Two old names that
+become one, or a new name INBOX already holds, take ` 2` and on, the oldest
+first; nothing is merged. A matching name anywhere else is listed `elsewhere`
+and left, and a name something still finds the playlist by (an intake file's
+landing, a batch directly under INBOX that no landing recorded by identifier,
+which the rotation finds by its name and its batch folder) is listed
+`referenced` and left. A date first playlist with no batch folder and no
+landing record is a person's own and is not listed. The account mirror
+carries a renamed batch to the account at its next run.
 A set is renamed with the name frozen on its job, so every later verb finds
 it; a set whose account playlist is recorded under its old name waits for
 `--account`, which retitles that playlist on the account by identifier and
@@ -1933,8 +1949,8 @@ such a home, or an account playlist, makes no batch playlist at all. Every new
 row still joins `INBOX / Analyze`. A heart whose placement is skipped (no
 single live All Favorites) and a label track with no year stay in the batch,
 and a batch that holds no heart drops `Favorites` from its name: a pass of
-account playlists and placed hearts names its batch `2026-10-03 Tidal
-playlists`, its folder keeping the landing's own name. A row whose tempo moves (drift from `analyze
+account playlists and placed hearts names its batch playlist `Tidal
+playlists oct 26`, its folder keeping the landing's own name. A row whose tempo moves (drift from `analyze
 run` at or over `analysis.drift_cut`, 1.5 by default) carries the `dyn` My
 Tag. A row whose file carries a vocal level (one scored by hand with `analyze
 vocals`) carries the `vox` My Tag when the level clears its detector's cut, on
