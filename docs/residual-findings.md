@@ -3168,3 +3168,27 @@ the second is covered by the layer before it and the one after.
 **Closes when:** a test drives a removal that fails before any chunk lands and
 asserts the clause is absent, and a direct `plan_set(take_off=True)` call on no
 set asserts the refusal. Ledger only.
+
+---
+
+## R-2791. An add or a rename on an account opened with no configuration is sent, since neither asks the ledger or the pairs
+
+**Found:** at the review of #1607, U1150, 2026-12-19.
+
+**The mechanism.** `TidalAccount._vouched`, which U1150 split so a missing configuration is refused `no-configuration`, is asked only by `order_tracks` and `remove_tracks`. `add_tracks`, `add_to_playlist` and `rename_playlist` read no record at all, so on an account opened with `open_account()` and no argument they reach the provider. The review drove `rename_playlist` on such an account and the edit was sent. The base does the same: U1150 changed no write's admission, and routing adds and renames through `_vouched` would change when a write is allowed, which the card kept out of scope. The brief's scenario "an add and a rename take the same branch" was read as the move taking it.
+
+**Measured cost.** Not driven against a real account. Every verb and job opens the account through `account.resolve(cfg)` with a configuration, read rather than driven; only a hand script can open one without, and an add or rename to a playlist id it names goes ahead.
+
+**Closes when:** a unit decides whether an add or a rename asks the ledger or the pairs, and refuses a missing configuration first as `no-configuration`. Ledger only: no verb reaches it.
+
+---
+
+## R-2792. An account opened with no configuration is still told the ledger does not record a playlist by remove_playlist, and the heart and root refusals fold it in too
+
+**Found:** at the build of #1607, U1150, 2026-12-19.
+
+**The mechanism.** U1150 split `TidalAccount._vouched`, so a move or a track removal on an account opened with no configuration is refused `no-configuration`, naming `open_account(config.load())`. `remove_playlist` keeps its own guard, `self._cfg is None or not ledger.product_made(...)`, so the same mistake there still reads "the outbound ledger does not record the playlist ... as one this product created" under `not-product-made`. `remove_heart` folds a missing configuration into `heart-not-reserved`, and `remove_root_playlist` into `ledger-claimed`, whose message does say "or no ledger could be read". The card named `_vouched` alone, and #1608 works in `remove_tracks` beside it, so the others were left as they were. No write is allowed by any of them with no configuration.
+
+**Measured cost.** Not driven. A hand script removing a whole playlist or a heart on an account opened with no argument is told the wrong reason, as the session of 2026-12-18 was for a track removal; nothing is written either way.
+
+**Closes when:** each of the three refuses a missing configuration with `no-configuration` before its own reason, by the same split. Ledger only: a misleading message on a refusal that already writes nothing.

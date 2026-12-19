@@ -652,8 +652,20 @@ class TidalAccount(Reads):
         A THIRD VOUCHES FOR A ``removal`` ALONE (U1001): a dislike's removal the
         ledger holds reserved for every one of those tracks on that playlist,
         which ``swipe unlist`` writes just before the call and releases after it. ``kept`` says what was not done.
+        AN ACCOUNT OPENED WITH NO CONFIGURATION CAN READ NO RECORD (U1150), so it
+        is refused as that, ``no-configuration``, rather than as a playlist the
+        ledger does not record; no move or removal is allowed without one.
         """
-        if self._cfg is not None and (
+        if self._cfg is None:
+            raise _refused(
+                f"the account was opened with no configuration, so no record could "
+                f"be read to vouch for the playlist {identifier}; {kept} and the "
+                f"provider was not asked",
+                "open the account with its configuration, open_account(config.load()), "
+                "and run it again",
+                Scope.RUN, playlist_id=identifier, problem="no-configuration",
+            )
+        if (
             ledger.product_made(self._cfg, identifier)
             or pairs.paired(self._cfg, identifier)
             or (removal and ledger.dislike_reserved(self._cfg, identifier, removal))

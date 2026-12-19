@@ -68,10 +68,12 @@ KEBAB_LITERALS = {
     # 2026-11-05, U220: an order's first reading that never agrees, read-differs,
     # and an order whose moves never reach it, no-progress, which left with U231's blind moves.
     # 2026-12-01, U1002: a heart removal no dislike holds reserved.
+    # 2026-12-19, U1150: a change asked of an account opened with no configuration.
     'modules/outbound/tidal_account.py': [
         'heart-not-reserved',
         'internal-error',
         'ledger-claimed',
+        'no-configuration',
         'not-a-legacy-folder',
         'not-a-root-kind',
         'not-empty',
