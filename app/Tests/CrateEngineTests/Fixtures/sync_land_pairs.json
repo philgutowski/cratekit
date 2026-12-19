@@ -43,6 +43,13 @@
         "remedy": null,
         "status": "info",
         "title": "rotate"
+      },
+      {
+        "detail": "crate organize --only mirror --if-writes had nothing to write, so no gate waits; 0 call(s) to the streaming provider",
+        "key": "sync.land.mirror",
+        "remedy": null,
+        "status": "info",
+        "title": "mirror"
       }
     ],
     "summary": {
@@ -71,11 +78,31 @@
           "inbox",
           "rotate",
           "--if-writes"
+        ],
+        [
+          "crate",
+          "organize",
+          "--only",
+          "mirror",
+          "--if-writes"
         ]
       ],
       "download_refused": [],
       "leftovers": 0,
       "leftovers_log": "/fixture/library/.cratekit/local/sync_leftovers.json",
+      "mirror": {
+        "calls": 0,
+        "gate": null,
+        "job": "",
+        "message": "crate organize --only mirror --if-writes had nothing to write, so no gate waits",
+        "rate_limited": 0,
+        "reason": null,
+        "rehearsal": null,
+        "run": null,
+        "stale_runs": [],
+        "state": "same",
+        "verb": "mirror"
+      },
       "pairs": {
         "calls": {
           "calls": 600,
