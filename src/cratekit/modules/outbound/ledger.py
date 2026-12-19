@@ -736,6 +736,7 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_mirror_links,
     record_mirror_misses,
     record_mirror_refused,
+    record_mirror_withdrawn,
     record_playlist_pruned,
     record_playlist_row,
     record_playlist_track,
