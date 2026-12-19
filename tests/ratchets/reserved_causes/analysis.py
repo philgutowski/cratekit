@@ -72,7 +72,20 @@ KEBAB_LITERALS = {
         'adopt-vox-not-gained',
         'adopt-vox-to-file',
         'adopt-vox-under-cut',
+        'adopt-with-vox-not-carried',  # 2026-12-19, U1158: a with vox place not read back.
         'analyze-adopt-unwritten',
+    ],
+    # 2026-12-19, U1158: why a row adopt gives vox is left out of its genre folder's with vox.
+    'analysis/head_vox_filing.py': [
+        'derivation-refused',
+        'no-genre-folder',
+        'no-genre-tree',
+        'no-vocal-sub',
+        'no-with-vox-playlist',
+        'not-one-row',
+        'not-placed',
+        'outside-music-folder',
+        'with-vox-not-a-playlist',  # review round one: a with vox row of no recorded kind.
     ],
     # 2026-12-02, U973: what adopt does with rekordbox's vocal reading, and why not.
     # 2026-12-03, U1031: a file over the whole library that carries its own level.

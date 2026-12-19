@@ -495,9 +495,9 @@ report them and go on to the clear. The vocal half's warnings go in the
 sitting record as they read: `adopt-vocal-unread` names the rows with no
 reading and their state, `adopt-vox-under-cut` the rows tagged `vox` that
 keep it under the cut, `adopt-vox-not-gained` the rows that clear it and why
-none gained it, and `adopt-vox-to-file` the rows that gained `vox` and wait on
-`crate route resort` for their genre folder's `with vox`, which the sync
-pass's closing report names. **The clear is
+none gained it, and `adopt-vox-to-file`, only when a row that gained `vox` was
+left out of its genre folder's `with vox`, each such row with why, which the
+sync pass's closing report names. **The clear is
 rehearsed after the live adopt**, since the clear's digest covers each row's
 title and a rehearsal before it rehearses the old titles. Then take the
 analysed rows out of the playlist:
@@ -535,12 +535,23 @@ and the rows left with `--leave`: none, after a visit that ended done and
 left none. A row that left the collection stays,
 named as removed, and the record says so.
 
-**Then file the rows that gained `vox`, every time** (decided by Phillip on
-2026-12-19, "make sure its automatic next time"). When the adopt's answer
-counts any row gaining `vox` (`data.totals.changes.vocal.vox_gained` above
-zero, named by `adopt-vox-to-file`), run `crate route resort` before the
-visit ends, never leaving it to a question or the next pass. It rehearses
-every write by itself (U1138):
+**Then check that every row that gained `vox` was filed, every time** (decided
+by Phillip on 2026-12-19, "make sure its automatic next time"). The adopt
+files each row it gives `vox` into its genre folder's `with vox` in its own
+write (U1158), the places derived as `crate route resort` derives them, so
+there is no step to remember: its answer counts the memberships it added
+(`data.totals.changes.with_vox`, and `adopt-heads-written` reads them back).
+**With no `adopt-vox-to-file` in the adopt's answer, every row was placed**:
+record the count and go on, with no resort. `adopt-vox-to-file` appears only
+when a row was left, each named by its folder and with why: no `with vox`
+playlist in its genre folder or no genre folder, which a resort makes; a
+library with no vocal calibration or no genre tree, a file outside the music
+folder, a file that is not the row's alone, or a `with vox` that is not an
+ordinary playlist, which no resort settles, so record it, say it in the
+sitting record and go on; a refusal of the derivation, named by its reason, or
+a place the write could not reach (`not-placed`), which a resort may settle. When it names a row a resort
+can file, run `crate route resort` before the visit ends, never leaving it to a
+question or the next pass. It rehearses every write by itself (U1138):
 
     crate --output json route resort --rehearse
     crate --output json route resort
@@ -557,7 +568,7 @@ it plans again and stops at a fresh gate (`gate-sibling-run`):
 
 Its `membership-left-behind` and `vocal-membership-untagged` warnings name
 older memberships the verb never removes; record their counts, and act on
-neither. With no row gaining `vox`, skip it and say so.
+neither. With no row left by the adopt, skip it and say so.
 
 ## Reading what a screenshot does not show
 
@@ -678,7 +689,7 @@ each `dyn` row left owed a Dynamic run, and the Analysis Mode it left;
 agreement and the titles that differ; the rows with no vocal reading, each
 with its state; `crate analyze adopt`'s rehearsed and
 live digests, the rows written, the vocal levels written and the rows that
-gained `vox`, and the rows left; the resort's rehearsed and live digests and the adds it made; the clear's rehearsed and
+gained `vox`, the `with vox` memberships it added and the rows it left out of one with why, and the rows left; any resort's rehearsed and live digests and the adds it made; the clear's rehearsed and
 live digests and what it read back; a hand import Phillip asked for, as
 its own section says. A
 visit that stopped records where and what the screen or the verb said.

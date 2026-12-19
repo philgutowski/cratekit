@@ -28,7 +28,8 @@ when it analyses the track with Vocal on, `crate analyze adopt` writes
 rekordbox's own reading, the percent of frames rekordbox heard a voice in, with
 a `voxdetector` tag saying `rekordbox` scored it, and gives the track the `vox`
 My Tag when that percent reaches `analysis.rekordbox_vocal_cut` (10 by
-default). `crate analyze vocals` still scores a folder with Cratekit's model, by
+default), filing it in the same write into its genre folder's `with vox`, or
+naming why it could not. `crate analyze vocals` still scores a folder with Cratekit's model, by
 hand, for a file that will never be analysed in rekordbox; it needs the
 `vocals` extra, and writes `voxdetector` as `panns-cnn14`. Every verb holds
 rekordbox's level to rekordbox's cut and the model's levels to the model's, so

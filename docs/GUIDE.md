@@ -1197,9 +1197,18 @@ strength floor (`analysis.rekordbox_vocal_strength`, 1 by default) rounded as
 the model's level is, and a `voxdetector` tag saying `rekordbox` scored it. A
 row whose level reaches rekordbox's cut (`analysis.rekordbox_vocal_cut`, 10
 by default, A243's measurement) and that carries no `vox` My Tag is given it,
-through the vocals verb's own writer, in adopt's own commit; it is not yet in
-its genre folder's `with vox`, and the answer names `crate route resort`
-(`adopt-vox-to-file`), which files it there. It only adds: a row tagged `vox`
+through the vocals verb's own writer, in adopt's own commit, and is filed in
+that same commit into its genre folder's `with vox` (U1158), the place derived
+as `crate route resort` derives it, shown and counted at the gate
+(`changes.with_vox`) and read back after the commit. A row already there is not
+added again, no folder or playlist is made, and a row that cannot be placed (no
+genre folder, no `with vox` in it or one that is not an ordinary playlist, no
+genre tree, a library with no vocal calibration, a file outside the music
+folder or not the row's alone, or a derivation that refused) is left and named
+by its folder and with why (`adopt-vox-to-file`),
+never failing the titles; `crate route resort` files it once the reason is
+settled. The places are in the plan's digest, so a rehearsal whose copy would
+file otherwise does not make the live gate's verdict `equal`. It only adds: a row tagged `vox`
 whose reading is under the cut keeps the tag and its place and is named
 (`adopt-vox-under-cut`). A person's answer outranks the reading as it outranks
 the model's: a standing No never gains `vox`, a `vox` taken off by hand in
@@ -3924,7 +3933,8 @@ crate inbox rotate
   left behind and every playlist it could not compare, as `route resort` does.
 - The `vox` My Tag files a track into its genre folder's `with vox` on a
   calibrated library, the same for `adopt apply`, `rebuild`, `route resort`,
-  `route inbox`, `converge` and the account's mirror edits; the file's vocal
+  `route inbox`, `converge`, the account's mirror edits and `analyze adopt`,
+  which files a row it gives `vox` in the same write (U1158); the file's vocal
   score does not. A track in `with vox`
   whose file clears the vocal cut and whose row carries no `vox` tag reads
   `untagged:BUCKET/with_vox:ROW` in `converge`, after a line counting them,
