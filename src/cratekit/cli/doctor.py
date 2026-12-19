@@ -92,12 +92,14 @@ from cratekit.cli.doctor_state import (
     BUDGET_CHECK,
     ISRC_CACHE_CHECK,
     NIGHT_CHECK,
+    NIGHT_VERSION_CHECK,
     OPEN_GATES_CHECK,
     SNAPSHOT_STORE_CHECK,
     _check_commit_hook,
     _check_install_extras,
     _check_isrc_cache,
     _check_night_pass,
+    _check_night_version,
     _check_open_gates,
     _check_provider_budget,
     _check_release,
@@ -294,6 +296,8 @@ CHECKS: tuple[Check, ...] = (
     Check(BUDGET_CHECK, _check_provider_budget),
     # Another note on provider calls, never a failure (U293).
     Check(NIGHT_CHECK, _check_night_pass),
+    # Beside the night's line: the copy the night runs, against this one (U1157).
+    Check(NIGHT_VERSION_CHECK, _check_night_version),
     # After the taxonomy check, which it lists trees from (R-235).
     Check("tree.registry", _check_tree_registry),
     Check("repo.commit_hook", _check_commit_hook),

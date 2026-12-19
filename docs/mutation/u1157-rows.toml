@@ -1,0 +1,90 @@
+name = "u1157"
+pass_kind = "light"
+
+[[rows]]
+id = "V1_older_warns"
+description = "agent_version: an agent older than the copy in use no longer warns, it falls through to newer and reads info"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_doctor.py"]
+old = '''    if theirs < ours:
+        return answer('''
+new = '''    if False:
+        return answer('''
+
+[[rows]]
+id = "V2_nonzero_exit"
+description = "crate_version: a crate --version that exits nonzero is read as a version"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_doctor.py"]
+old = '''    if child.returncode != 0:
+        return None, f"{crate} --version exited {child.returncode}"'''
+new = '''    if False:
+        return None, f"{crate} --version exited {child.returncode}"'''
+
+[[rows]]
+id = "V3_environment_leaks"
+description = "crate_version: the agent's crate inherits this shell's whole environment, not only a PATH"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_doctor.py"]
+old = '''            env={"PATH": os.pathsep.join(SYSTEM_PATH)},
+            start_new_session=True,'''
+new = '''            env=None,
+            start_new_session=True,'''
+
+[[rows]]
+id = "V4_own_session"
+description = "crate_version: the crate runs in this session's group, so the kill on a hang leaves its child running"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_doctor.py"]
+old = '''            start_new_session=True,
+        )
+    except OSError as exc:
+        return None, f"{crate} could not be started'''
+new = '''            start_new_session=False,
+        )
+    except OSError as exc:
+        return None, f"{crate} could not be started'''
+
+[[rows]]
+id = "V5_bounded_read"
+description = "crate_version: everything the crate prints is kept, so a flood is held in memory"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_doctor.py"]
+old = '''            out = (out + chunk)[:VERSION_READ_LIMIT]'''
+new = '''            out = out + chunk'''
+
+[[rows]]
+id = "V6_trailing_zeros"
+description = "_version_key: trailing zeros are kept, so 1.4 reads older than 1.4.0"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_doctor.py"]
+old = '''    while len(numbers) > 1 and numbers[-1] == 0:
+        numbers.pop()'''
+new = '''    while False:
+        numbers.pop()'''
+
+[[rows]]
+id = "V7_retry_read"
+description = "agent_versions: an installed retry agent's version is never read"
+file = "src/cratekit/cli/schedule.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_doctor.py"]
+old = '''        if retry is not None:
+            versions.append'''
+new = '''        if False:
+            versions.append'''
+
+[[rows]]
+id = "V8_doctor_words"
+description = "_check_night_version: doctor reads an older night as ok, not a note opening warn"
+file = "src/cratekit/cli/doctor_state.py"
+surface = "user"
+tests = ["tests/test_schedule.py", "tests/test_doctor.py"]
+old = '''        status=Status.INFO if behind else Status.OK,'''
+new = '''        status=Status.OK,'''

@@ -410,6 +410,9 @@ def swipe_installed(library: Path) -> dict[str, Any]:
     return document
 
 
+#: The version the schedule fixtures' night crate and the copy in use both report (U1157).
+FIXTURE_VERSION = "1.0.0"
+
 #: The clock ``schedule show`` reads the next run at: before a 13:30 firing.
 SCHEDULE_NOW = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
 
@@ -424,7 +427,9 @@ def _schedule_shown(library: Path, *, installed: bool, state: str, edit: Callabl
         agents.mkdir(exist_ok=True)
         crate = library.parent / "bin" / "crate"
         crate.parent.mkdir(exist_ok=True)
-        crate.write_text("#!/bin/sh\n")
+        # The night's crate answers its version as the copy in use, both held
+        # fixed so a release never moves the fixture (U1157).
+        crate.write_text(f"#!/bin/sh\necho {FIXTURE_VERSION}\n")
         crate.chmod(0o755)
         home = library.parent / "agent-state"
         env = {"PATH": "/usr/bin:/bin"}
@@ -440,6 +445,7 @@ def _schedule_shown(library: Path, *, installed: bool, state: str, edit: Callabl
         patch.setattr(schedule, "launch_agents_dir", lambda: agents)
         patch.setattr(schedule, "loaded", lambda label=schedule.LABEL: (state, schedule.Answer(0, "")))
         patch.setattr(schedule, "now", lambda: SCHEDULE_NOW)
+        patch.setattr(schedule, "running_version", lambda: FIXTURE_VERSION)
         return emitted(["schedule", "show"])
 
 

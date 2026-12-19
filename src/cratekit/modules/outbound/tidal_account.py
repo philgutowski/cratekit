@@ -17,7 +17,8 @@ whole playlist. The account root's ``remove_root_playlist`` and
 ``remove_legacy_folder`` (U143) remove what the product did not create, each
 narrowed to a kind the provider's own answer must confirm before anything is
 sent. ``rename_playlist`` writes to something the product did not create too,
-and removes nothing. The outbound gates and the confirm digest sit in front of
+and removes nothing; ``rename_folder`` (U1160) retitles a mirrored folder and
+reads the root back. The outbound gates and the confirm digest sit in front of
 every write; this module adds no gate and removes none.
 
 **A WRITE CHECKS BEFORE IT WRITES**, so a resumed item that already reached the
@@ -556,6 +557,41 @@ class TidalAccount(Reads):
         if moved is False or moved is _ABSENT:
             raise account.provider_failure(
                 RuntimeError("the provider did not accept the move into the folder"), doing
+            )
+
+    def rename_folder(self, folder_id: str, name: str) -> None:
+        """Retitle one root folder, then read the root back (U1160). RETRIED LIKE A WRITE.
+
+        A retitle names the folder it edits and asks for one fixed name, so the
+        retry asks for what the first attempt asked for. The client's folder is
+        built empty, as :meth:`_folder` builds it, and given the address its
+        rename sends. A root that does not list the folder under the new name is
+        refused, since a rename reported over a folder still carrying its old
+        name would leave the ledger dropping the name the account carries.
+        """
+        identifier, wanted = str(folder_id), str(name)
+        doing = f"rename the folder {identifier} to {wanted!r}"
+        if not wanted.strip():
+            raise refuse(
+                "internal-error",
+                f"a rename of the folder {identifier} was asked for with no name, so "
+                f"nothing was sent",
+                scope=Scope.SOURCE, origin=("outbound", "account"), detail={"folder_id": identifier},
+            )
+        handle = self._folder(identifier)
+        handle.trn = f"trn:folder:{identifier}"
+        accepted = self._call(doing, lambda: handle.rename(wanted))
+        if accepted is False or accepted is _ABSENT:
+            raise account.provider_failure(
+                RuntimeError("the provider did not accept the new folder name"), doing
+            )
+        held = self.folders().get(identifier)
+        if held != wanted:
+            raise _refused(
+                f"the folder {identifier} reads back as {held!r} after it was asked to take "
+                f"the name {wanted!r}, so it was not renamed",
+                "check the folder by hand in the provider's own player",
+                Scope.RUN, folder_id=identifier, problem="read-back-differs",
             )
 
     # ── the judged readings (U220, U226) ────────────────────────────────────

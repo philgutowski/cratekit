@@ -819,6 +819,11 @@ BUDGET_CHECK = "provider.budget"
 NIGHT_CHECK = "sync.night"
 
 
+#: The key of doctor's check on the Cratekit the night's agents run (U1157),
+#: the same key ``crate schedule show`` says it under.
+NIGHT_VERSION_CHECK = "schedule.night_version"
+
+
 #: The age past which a run counts as left at a gate, since a plan is
 #: answered within hours in a sitting.
 OPEN_GATE_NOTE_AGE = timedelta(days=1)
@@ -983,6 +988,42 @@ def _check_night_pass(inputs: _Inputs) -> Finding:
             # A drive that was away is said with its act, which no access grant is (U982).
             detail += f"; {firing['next']}"
     return Finding(key=NIGHT_CHECK, title=title, status=Status.INFO, detail=detail)
+
+
+def _check_night_version(inputs: _Inputs) -> Finding:
+    """The Cratekit the night's agent and its retry run, beside this copy's (U1157).
+
+    ``crate schedule show`` reads the same rows as ``warn``. Doctor has no warn,
+    and never a FAIL, since an older night still runs and this runs inside
+    ``crate setup``, as the release check is not; so an agent older than this
+    copy, or one whose version cannot be read, is a note whose words open
+    ``warn:``, equal or newer is OK, and no agent installed is a note. The
+    plist is read as ``show`` reads it, and the version by the agent's own
+    ``crate --version`` under a short timeout.
+    """
+    from cratekit.cli import schedule  # noqa: PLC0415 - the schedule's own reading
+
+    title = "the night's Cratekit version"
+    try:
+        found, unreadable = schedule.read_agent(), None
+    except ValueError as exc:
+        found, unreadable = None, str(exc)
+    versions = schedule.agent_versions(found, unreadable)
+    if not versions:
+        return Finding(
+            key=NIGHT_VERSION_CHECK,
+            title=title,
+            status=Status.INFO,
+            detail="no night agent is installed, so no copy of Cratekit runs the night",
+        )
+    behind = any(version.status == schedule.WARN for version in versions)
+    detail = "; ".join(version.words for version in versions)
+    return Finding(
+        key=NIGHT_VERSION_CHECK,
+        title=title,
+        status=Status.INFO if behind else Status.OK,
+        detail=f"warn: {detail}" if behind else detail,
+    )
 
 
 def _check_provider_budget(inputs: _Inputs) -> Finding:

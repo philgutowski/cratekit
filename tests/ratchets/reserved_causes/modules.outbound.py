@@ -15,6 +15,7 @@ KEBAB_LITERALS = {
         'account-mirror',
         'account-mirror-ambiguous',
         'outbound-remove-refused',
+        'read-back-differs',  # 2026-12-19, U1160: a playlist rename the folder does not read back.
         'unavailable-transient',
     ],
     # 2026-10-10, U130: the playlist pairs record joined.
