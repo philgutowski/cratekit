@@ -157,7 +157,7 @@ def test_the_suite_stands_launchd_in_for_every_test(_no_live_launchd):
 #: so a launcher this list never thought of is still refused (review round one).
 ALLOWED_IMPORTS = frozenset({
     "__future__", "argparse", "os", "plistlib", "sys", "collections.abc", "dataclasses",
-    "pathlib", "typing", "cratekit.cli", "cratekit.cli.output", "cratekit.core",
+    "pathlib", "typing", "cratekit", "cratekit.cli", "cratekit.cli.output", "cratekit.core",
     "cratekit.core.cause", "cratekit.core.exit_codes",
     # The settle's pause between reads, which starts no process (R-2297).
     "time",
@@ -189,14 +189,22 @@ def _imported(node: ast.AST) -> set[str]:
     return names
 
 
+#: The two seams that start a process, and what each imports: launchctl, and
+#: the agents' own ``crate --version`` (U1157).
+SEAMS = {"launchctl": {"subprocess"}, "crate_version": {"subprocess", "signal"}}
+
+
 def test_only_the_one_seam_starts_a_process():
+    """Named before U1157 added the second seam; the name is kept, as recorded kills read it."""
     tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
-    seam = next(
+    seams = [
         node for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "launchctl"
-    )
-    assert _imported(seam) == {"subprocess"}
-    rest = [node for node in tree.body if node is not seam]
+        if isinstance(node, ast.FunctionDef) and node.name in SEAMS
+    ]
+    assert sorted(seam.name for seam in seams) == sorted(SEAMS)
+    for seam in seams:
+        assert _imported(seam) == SEAMS[seam.name], seam.name
+    rest = [node for node in tree.body if node not in seams]
     imported = set().union(*(_imported(node) for node in rest))
     assert imported <= ALLOWED_IMPORTS, f"the schedule imports {sorted(imported - ALLOWED_IMPORTS)}"
     for node in rest:
@@ -1121,3 +1129,217 @@ def test_no_run_is_coming_from_a_plist_unread_or_launchd_holding_what_no_plist_d
     agents.mkdir(parents=True)
     (agents / schedule.PLIST_NAME).write_bytes(b"\x00 not a plist")
     assert said(FAILED_SHOW) == ("not the night pass's agent", None)
+
+
+# The version each agent runs (U1157)
+
+RUNNING = "1.4.0"
+
+
+@pytest.fixture
+def versioned(mac, monkeypatch):
+    """A Mac whose copy in use is ``RUNNING``, so a fake crate is older, equal or newer."""
+    monkeypatch.setattr(schedule, "running_version", lambda: RUNNING)
+    return mac
+
+
+def _says(crate: Path, body: str) -> Path:
+    """Make ``crate`` a fake script with ``body``, executable."""
+    crate.write_text(f"#!/bin/sh\n{body}\n")
+    crate.chmod(0o755)
+    return crate
+
+
+def _version_rows() -> dict[str, dict[str, Any]]:
+    envelope = _show()
+    return {
+        row["key"]: row for row in envelope["data"]["checks"]
+        if row["key"] in (schedule.NIGHT_VERSION_KEY, schedule.RETRY_VERSION_KEY)
+    }
+
+
+def test_an_agent_older_than_the_copy_in_use_warns_and_says_how_to_level_it(versioned, crate):
+    drive(["schedule", "install"])
+    _says(crate, "echo 1.3.9")
+
+    envelope = _show()
+
+    rows = {row["key"]: row for row in envelope["data"]["checks"]}
+    row = rows[schedule.NIGHT_VERSION_KEY]
+    assert row["status"] == "warn"
+    assert "1.3.9" in row["detail"] and RUNNING in row["detail"] and "older" in row["detail"]
+    assert "crate schedule install again" in row["detail"]
+    assert f"upgrade the copy at {crate}" in row["detail"]
+    summary = envelope["data"]["summary"]["schedule"]["night_version"]
+    assert summary["reported"] == "1.3.9" and summary["running"] == RUNNING
+    assert summary["status"] == "warn" and summary["crate"] == str(crate)
+    # A warn says what to do, and never fails the verb.
+    assert envelope["data"]["summary"]["schedule"]["problems"] == []
+
+
+@pytest.mark.parametrize(
+    ("said", "words"),
+    [("1.4.0", "the same as this copy"), ("1.4", "the same as this copy"),
+     ("1.10.0", "newer than"), ("2.0.0\nextra", "newer than")],
+)
+def test_an_agent_level_with_or_newer_than_the_copy_in_use_reads_info(versioned, crate, said, words):
+    drive(["schedule", "install"])
+    _says(crate, f"printf '{said}\\n'")
+
+    row = _version_rows()[schedule.NIGHT_VERSION_KEY]
+
+    assert row["status"] == "info", row
+    assert words in row["detail"]
+
+
+@pytest.mark.parametrize(
+    ("body", "reason"),
+    [("", "printed nothing"), ("echo", "printed nothing"), ("exit 3", "exited 3"),
+     ("echo 1.9.0; exit 1", "exited 1"), ("echo not-a-version", "not X.Y.Z"),
+     ("echo 1.9.0rc1", "not X.Y.Z")],
+)
+def test_an_agent_whose_crate_cannot_report_a_version_warns_with_the_reason(
+    versioned, crate, body, reason
+):
+    drive(["schedule", "install"])
+    _says(crate, body)
+
+    row = _version_rows()[schedule.NIGHT_VERSION_KEY]
+
+    assert row["status"] == "warn", row
+    assert reason in row["detail"] and "unknown" in row["detail"]
+    assert "crate schedule install again" in row["detail"]
+
+
+def test_an_agent_whose_crate_is_missing_or_not_executable_warns(versioned, crate):
+    drive(["schedule", "install"])
+    crate.chmod(0o644)
+
+    envelope = _show(FAILED_SHOW)
+
+    rows = {row["key"]: row for row in envelope["data"]["checks"]}
+    row = rows[schedule.NIGHT_VERSION_KEY]
+    assert row["status"] == "warn" and "is not an executable file" in row["detail"]
+    crate.unlink()
+    rows = {row["key"]: row for row in _show(FAILED_SHOW)["data"]["checks"]}
+    assert rows[schedule.NIGHT_VERSION_KEY]["status"] == "warn"
+
+
+def test_a_hung_crate_reads_as_cannot_report_and_never_stalls(versioned, crate, monkeypatch):
+    monkeypatch.setattr(schedule, "VERSION_TIMEOUT", 0.5)
+    drive(["schedule", "install"])
+    # Not exec: the sleep is a child that keeps the pipe open after the script is killed.
+    _says(crate, "sleep 60\necho 9.9.9")
+
+    started = datetime.now(timezone.utc)
+    row = _version_rows()[schedule.NIGHT_VERSION_KEY]
+    took = (datetime.now(timezone.utc) - started).total_seconds()
+
+    assert row["status"] == "warn" and "did not answer within 0.5 seconds" in row["detail"]
+    assert took < 10, f"show took {took:.1f}s over a hung crate"
+
+
+def test_the_version_is_asked_with_one_flag_no_input_and_only_a_path(versioned, crate, tmp_path):
+    drive(["schedule", "install"])
+    seen = tmp_path / "seen"
+    _says(
+        crate,
+        f'echo "$# $1 ${{CRATEKIT_STATE_DIR:-none}} ${{HOME:-none}}" > {seen}\n'
+        # A closed stdin reads nothing at once, so the first line is the version.
+        "read line && echo stdin-open\necho 1.4.0",
+    )
+
+    row = _version_rows()[schedule.NIGHT_VERSION_KEY]
+
+    assert seen.read_text().split() == ["1", "--version", "none", "none"]
+    assert row["status"] == "info", row
+
+
+def test_no_agent_installed_adds_no_version_row(versioned):
+    assert _version_rows() == {}
+    summary = _show()["data"]["summary"]["schedule"]
+    assert summary["night_version"] is None and summary["retry_version"] is None
+
+
+def test_an_agent_whose_plist_cannot_be_read_reads_its_version_as_warn(versioned, agents):
+    agents.mkdir(parents=True)
+    (agents / schedule.PLIST_NAME).write_bytes(b"\x00 not a plist")
+
+    rows = {row["key"]: row for row in _show(FAILED_SHOW)["data"]["checks"]}
+
+    assert rows[schedule.NIGHT_VERSION_KEY]["status"] == "warn"
+    assert "cannot be read" in rows[schedule.NIGHT_VERSION_KEY]["detail"]
+
+
+def _retry_plist(agents: Path, crate: Path | str) -> None:
+    document = schedule.retry_agent(str(crate), [datetime(2026, 12, 20, 4, 17)], "/tmp/x.log", {})
+    (agents / schedule.RETRY_PLIST_NAME).write_bytes(plistlib.dumps(document))
+
+
+def test_the_retry_agent_is_read_the_same_way(versioned, crate, agents, tmp_path):
+    drive(["schedule", "install"])
+    _says(crate, "echo 1.4.0")
+    (tmp_path / "old").mkdir()
+    older = _says(tmp_path / "old" / "crate", "echo 1.2.0")
+    _retry_plist(agents, older)
+
+    rows = _version_rows()
+
+    assert rows[schedule.NIGHT_VERSION_KEY]["status"] == "info"
+    retry = rows[schedule.RETRY_VERSION_KEY]
+    assert retry["status"] == "warn" and "the night's retry runs Cratekit 1.2.0" in retry["detail"]
+    assert f"upgrade the copy at {older}" in retry["detail"]
+    _retry_plist(agents, crate)
+    assert _version_rows()[schedule.RETRY_VERSION_KEY]["status"] == "info"
+
+
+def test_a_retry_plist_that_cannot_be_read_warns(versioned, agents):
+    agents.mkdir(parents=True)
+    (agents / schedule.RETRY_PLIST_NAME).write_bytes(b"\x00 not a plist")
+
+    row = _version_rows()[schedule.RETRY_VERSION_KEY]
+
+    assert row["status"] == "warn" and "not a property list" in row["detail"]
+
+
+def test_a_retry_plist_naming_no_crate_warns(versioned, agents):
+    agents.mkdir(parents=True)
+    document = schedule.retry_agent("x", [datetime(2026, 12, 20, 4, 17)], "/tmp/x.log", {})
+    document["ProgramArguments"] = []
+    (agents / schedule.RETRY_PLIST_NAME).write_bytes(plistlib.dumps(document))
+
+    row = _version_rows()[schedule.RETRY_VERSION_KEY]
+
+    assert row["status"] == "warn" and "names no crate" in row["detail"]
+
+
+def test_doctor_fails_an_older_night_passes_a_level_one_and_notes_none(versioned, crate):
+    from cratekit.cli import doctor_state
+    from cratekit.cli.findings import Status
+
+    none = doctor_state._check_night_version(None)
+    assert none.status is Status.INFO and "no night agent is installed" in none.detail
+    assert none.key == schedule.NIGHT_VERSION_KEY == doctor_state.NIGHT_VERSION_CHECK
+
+    drive(["schedule", "install"])
+    _says(crate, "echo 1.3.0")
+    behind = doctor_state._check_night_version(None)
+    assert behind.status is Status.FAIL and "older than this copy's 1.4.0" in behind.detail
+
+    _says(crate, "echo 1.4.0")
+    level = doctor_state._check_night_version(None)
+    assert level.status is Status.OK and "the same as this copy" in level.detail
+
+    _says(crate, "exit 1")
+    assert doctor_state._check_night_version(None).status is Status.FAIL
+
+
+def test_doctor_reports_the_night_version_beside_the_night_line(versioned, crate):
+    drive(["schedule", "install"])
+    _says(crate, "echo 1.0.0")
+
+    code, envelope = drive(["doctor"])
+
+    found = {row["key"]: row for row in envelope["data"]["checks"]}
+    assert found[schedule.NIGHT_VERSION_KEY]["status"] == "fail", code
+    assert "older than this copy's" in found[schedule.NIGHT_VERSION_KEY]["detail"]
