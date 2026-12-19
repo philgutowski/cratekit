@@ -992,6 +992,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "swipe.pair": ["--cap", "mark"], "swipe.phones": [], "swipe.serve": _swipe_serve_stopped_at_once,
         "swipe.plan": [],  # U990. An empty store plans nothing and opens no database: OK.
         "swipe.apply": [],  # U991. An empty store applies nothing and opens no database: OK.
+        # U1156. A row the library does not hold has no effect: nothing written, no gate, OK.
+        "intake.unland": ["--rows", str(_written(library / "unland-rows.txt", "999999\n"))],
         "swipe.unlist": [],  # U1001. An empty store plans nothing and reads no account: OK.
         "swipe.unheart": [],  # U1002. An empty store plans nothing and reads no account: OK.
         "delete.review": [],  # U24. It refuses at its gate; conformance 3 drives the OK path.
@@ -1643,6 +1645,11 @@ UNREACHABLE_GATES: Mapping[str, str] = MappingProxyType(
             "asked only when a waiting dislike is offered or a stopped pass left a row to "
             "finish; the sample's answers store is empty, so NO_OP with no database opened "
             "(U991). Driven in tests/test_swipe_apply.py."
+        ),
+        "intake.unland.confirm": (
+            "asked only when a named row is one a Cratekit landing added and nothing keeps; "
+            "the sample names a row the library does not hold, so NO_OP with nothing written "
+            "(U1156). Driven in tests/test_intake_unland.py."
         ),
         "swipe.unlist.confirm": (
             "asked only when a version swipe apply recorded is waiting and a synced playlist "
@@ -2412,6 +2419,8 @@ EXPECTED_UNREACHABLE_GATES = frozenset({
     "label.playlists.crawl", "sync.twins.approve", "rebuild.accept", "sync.removed.confirm",
     "sync.removed.retire", "swipe.apply.confirm", "swipe.unlist.confirm",
     "swipe.unheart.confirm", "metadata.mytags-vocals.confirm",
+    # U1156. A row the library does not hold asks no gate.
+    "intake.unland.confirm",
     # U1089. A plan with nothing to write asks neither pair gate.
     "sync.pair.rekordbox", "sync.pair.account",
     # U1097. Nothing dated before U1091 asks neither redate gate.

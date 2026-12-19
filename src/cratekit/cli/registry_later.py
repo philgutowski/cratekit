@@ -1319,4 +1319,34 @@ LATER_VERBS: tuple[Entry, ...] = (
             ),
         ),
     ),
+    # ── Rows a landing added by false match, taken out (U1156) ─────────────
+    Entry(
+        name="intake.unland",
+        summary=(
+            "take the rows a rows file names, each one a Cratekit landing added, out of the "
+            "rekordbox collection, their files into the Trash and their versions tombstoned, "
+            "rehearsed first and behind one gate"
+        ),
+        module="cratekit.intake.unland_cli", builder="build_unland", handler_key="intake.unland",
+        module_id="deletion", emits=frozenset({"plan"}), output_schema="plan/1",
+        #: The collection, as ``sync removed`` and ``swipe apply`` write it, then
+        #: the files, as ``delete review`` moves them: into the Trash, never unlinked.
+        writes=frozenset({"db_tree", "db_metadata", "files"}), destructive=True,
+        doctor_checks=(
+            "library.mounted", "library.identity", "library.trash", "rekordbox.closed",
+            "rekordbox.pins", "library.paths_resolved", "library.keep_folders_found",
+        ),
+        gates=(
+            GateSpec(
+                name="intake.unland.confirm", options=("apply", "abort"),
+                prompt=(
+                    "Take these rows a landing added out of the collection, their files into "
+                    "the Trash?"
+                ),
+                #: Explicit (R34): a removal from the collection and a move to the Trash.
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
 )
