@@ -134,6 +134,18 @@ def record_set_tracks(
         ledger._write(cfg, document)
 
 
+def forget_set_tracks(cfg: config.Config, name: str, taken: Iterable[str]) -> None:
+    """Forget tracks ``export set --prune`` took off one set playlist (U1151).
+
+    Dropped from ``added``, so a line of a later list naming one again adds it.
+    """
+    with _open(cfg) as document:
+        entry = _found(cfg, document["sets"].get(name), f"set playlist named {name!r}", "taken off")
+        gone = {str(one) for one in taken}
+        entry["added"] = [one for one in _listed(entry, "added") if one not in gone]
+        ledger._write(cfg, document)
+
+
 def forget_label_dated(cfg: config.Config, label_id: str, remote_id: str) -> None:
     """Drop a dated playlist's entry once ``label heard`` removed the playlist."""
     with _open(cfg) as document:
