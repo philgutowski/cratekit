@@ -1,0 +1,12 @@
+name = "u1162-b4"
+pass_kind = "light"
+
+[[rows]]
+id = "B4_set_not_a_batch"
+description = "recorded_batch_playlist: take a set's recorded INBOX playlist for a batch's, measured again with the test added after the first pass"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_u135_set_inbox_join.py"]
+old = '''        and not record.detail[BATCH_PLAYLIST_KEY].get(INBOX_JOB_KEY)
+'''
+new = ''''''

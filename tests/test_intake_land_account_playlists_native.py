@@ -36,6 +36,8 @@ DAY = date(2026, 10, 3)
 RUN = "2026-10-03T101500Z-cd34"
 PASS = missing_cli.synced_name(RUN)
 BATCH = "2026-10-03 Tidal playlists"
+#: The batch's INBOX playlist, the month at the end (U1162); its folder keeps ``BATCH``.
+INBOX_BATCH = "Tidal playlists oct 26"
 
 
 @pytest.fixture(autouse=True)
@@ -252,7 +254,7 @@ def test_a_file_no_account_playlist_claimed_stays_in_the_batch_playlist(native_l
     swept(cfg, {"favorites": (None, ("Hearted",))}, source_id=intake_cli.FAVORITES_SOURCE_ID)
     _staged(cfg, silence, "One", "Hearted")
     acted = _landed(cfg)
-    batch = "2026-10-03 Tidal playlists and Favorites"
+    batch = "Tidal playlists and Favorites oct 26"
     assert _inbox(cfg, root_id) == {batch: ["Hearted"], "Sunset Warmup oct 26": ["One"]}
     (warning,) = [w for w in acted["warnings"] if w["code"] == "rows-await-analysis"]
     # U166: the warning names the one playlist the visit selects, holding every row, not the two.
@@ -265,8 +267,8 @@ def test_a_job_queued_with_no_name_lands_in_the_batch_playlist_as_before(native_
     swept(cfg, {"pl-a": (None, ("One",))})
     _stage(cfg, silence, "One")
     acted = _landed(cfg)
-    assert _inbox(cfg, root_id) == {BATCH: ["One"]}
-    assert [item["playlist"] for item in _written(acted)] == [BATCH]
+    assert _inbox(cfg, root_id) == {INBOX_BATCH: ["One"]}
+    assert [item["playlist"] for item in _written(acted)] == [INBOX_BATCH]
 
 
 def test_a_name_inbox_came_to_hold_after_the_plan_is_refused_and_nothing_is_written(
@@ -324,7 +326,7 @@ def test_a_pass_batch_and_its_dated_playlists_move_together_and_stay_archived_to
     _staged(cfg, silence, "One", "Two", "Loose")
     written = _written(_landed(cfg))[0]
     landed = rotate.landings(cfg).by_id[written["id"]]
-    pass_playlists = {BATCH, "Sunset Warmup oct 26", "Deep Cuts oct 26"}
+    pass_playlists = {INBOX_BATCH, "Sunset Warmup oct 26", "Deep Cuts oct 26"}
     stale = cfg.reports.intake_stale_days
     # Every day from the landing to past staleness, the three are planned alike.
     days = [landed + timedelta(days=age) for age in range(0, stale + 2)]

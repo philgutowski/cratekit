@@ -432,6 +432,9 @@ class NativePlan:
     inbox_leftovers: tuple[str, ...] = ()
     #: Whether a set landing found a live INBOX playlist of its name no landing recorded.
     inbox_found_by_name: bool = False
+    #: Whether ``playlist`` was chosen as a name nothing under INBOX held (U1162),
+    #: so one holding it at the write is another batch's and the write refuses.
+    playlist_named_free: bool = False
     #: The left rows of each account playlist holding nothing here (U128).
     unplanned_left: tuple[tuple[str, Left], ...] = ()
     #: The vox cut the scores were read against (U127), and why no row is tagged.
@@ -723,15 +726,31 @@ def file_id_of(path: Path) -> int:
 
 
 def assert_names_still_free(db: Any, plan: NativePlan) -> None:
-    """Refuse an account playlist name INBOX came to hold after the plan chose it.
+    """Refuse an account playlist name, or a batch's chosen free, INBOX came to hold after the plan chose it.
 
     Asked before the first move, so a refusal leaves the files in staging, and
-    again before the first row, for whatever took a name in between.
+    again before the first row, for whatever took a name in between. A batch
+    playlist named past every INBOX name (U1162) is found by that name at the
+    write, so one another landing made since would take this batch's tracks.
     """
-    if not plan.playlists:
+    if plan.makes_batch() and plan.playlist in {one.name for one in plan.playlists}:
+        # ONE NAME PER PLAYLIST THIS PLAN MAKES (U1162): two of one name would be
+        # one playlist to every reader that finds a batch by its name.
+        raise refuse(
+            "internal-error",
+            f"this landing planned the batch playlist and an account playlist both as "
+            f"{plan.playlist!r}, so nothing was written",
+            remedy=Remedy.REPORT_DEFECT,
+            origin=_ORIGIN,
+            detail={"name": plan.playlist, "root": plan.root_id},
+        )
+    if not plan.playlists and not plan.playlist_named_free:
         return
     held = set(native_plan.inbox_held(db, plan.root_id))
-    clash = sorted(one.name for one in plan.playlists if one.name in held)
+    named = [one.name for one in plan.playlists]
+    if plan.playlist_named_free:
+        named.append(plan.playlist)
+    clash = sorted(name for name in named if name in held)
     if clash:
         raise refuse(
             "decision-stale",

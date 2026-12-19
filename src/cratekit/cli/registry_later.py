@@ -1237,8 +1237,9 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="playlist.redate",
         summary=(
-            "rename the INBOX and set playlists Cratekit dated before the month word, "
-            "Name 2026-10-27 to Name oct 26, in rekordbox and with --account on the account"
+            "rename the INBOX, batch and set playlists Cratekit dated before the month word, "
+            "Name 2026-10-27 or 2026-10-27 Name to Name oct 26, in rekordbox and with "
+            "--account on the account"
         ),
         module="cratekit.intake.redate_cli", builder="build", handler_key="playlist.redate",
         emits=frozenset({"plan"}), output_schema="plan/1",

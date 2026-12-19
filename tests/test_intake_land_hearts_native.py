@@ -297,7 +297,9 @@ def test_with_no_source_playlist_the_batch_lands_and_the_placement_is_skipped_an
         native_library, silence):
     cfg, root_id = native_library
     _hearted(cfg, silence, {"Hearted": NOV})
-    batch = batch_name.readable(cfg, pass_name=PASS)
+    assert batch_name.readable(cfg, pass_name=PASS).endswith(f" {batch_name.FAVORITES}")
+    # U1162: its INBOX playlist reads the month at the end.
+    batch = f"{batch_name.FAVORITES} {batch_name.month_word(batch_name.today())}"
     acted, refused = _landed()
     assert _inbox(cfg, root_id) == {batch: ["Hearted"]}
     shown = refused["cause"]["detail"]["shown"]

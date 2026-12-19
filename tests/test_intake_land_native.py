@@ -402,13 +402,16 @@ def test_two_unnamed_landings_on_one_day_are_two_playlists_and_never_one(
     first = _landed_ok(["intake", "land"])
     _stage(cfg, silence, "Two.flac")
     second = _landed_ok(["intake", "land"])
+    # U1162: the INBOX playlists read the month at the end; each folder keeps its date first.
     named = _query(
         cfg, "SELECT Name, ParentID FROM djmdPlaylist WHERE Name LIKE ? ORDER BY Name",
-        "2026-10-03 Downloads%")
-    assert named == [("2026-10-03 Downloads", root_id), ("2026-10-03 Downloads 2", root_id)]
+        "Downloads oct 26%")
+    assert named == [("Downloads oct 26", root_id), ("Downloads oct 26 2", root_id)]
     assert [first["data"]["items"][-1]["playlist"], second["data"]["items"][-1]["playlist"]] == [
-        "2026-10-03 Downloads", "2026-10-03 Downloads 2",
+        "Downloads oct 26", "Downloads oct 26 2",
     ]
+    assert _music(cfg, "2026-10-03 Downloads").is_dir()
+    assert _music(cfg, "2026-10-03 Downloads 2").is_dir()
 
 
 def test_a_default_name_taken_after_the_approval_is_refused_and_writes_nothing(

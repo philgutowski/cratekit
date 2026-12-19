@@ -1,0 +1,201 @@
+name = "u1162"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_count_needs_a_batch"
+description = "date_first_form: take a last number as the folder's count without asking whether the name without it is a batch's, so Sector 7 loses its 7"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''    if number is not None and head and counted(f"{opened} {head}"):'''
+new = '''    if number is not None and head:'''
+
+[[rows]]
+id = "A2_spaces_refused"
+description = "date_first_form: accept a name whose words carry a double or trailing space"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''    if not words or " ".join(words.split()) != words:'''
+new = '''    if not words:'''
+
+[[rows]]
+id = "A3_free_inbox_loop"
+description = "free_inbox: number once rather than past every held name, so a third batch of a month can take a held name"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''    while numbered(base, count) in names:'''
+new = '''    if numbered(base, count) in names:'''
+
+[[rows]]
+id = "A4_inbox_base_asks_taken"
+description = "inbox_base: call every last number the folder's count, never asking the folder or the records"
+file = "src/cratekit/intake/batch_name.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''    form = date_first_form(batch, counted=lambda head: taken(cfg, head))'''
+new = '''    form = date_first_form(batch, counted=lambda head: True)'''
+
+[[rows]]
+id = "B1_record_followed"
+description = "batch_inbox_name: drop the record's playlist id, so a batch landed into again misses its renamed playlist"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py", "tests/test_u1162_redate_batches.py", "tests/test_playlist_redate.py"]
+old = '''    if recorded is not None:
+        return recorded[1], recorded[0], False'''
+new = '''    if False:
+        return recorded[1], recorded[0], False'''
+
+[[rows]]
+id = "B2_old_batch_by_name"
+description = "batch_inbox_name: drop the find of a live INBOX playlist of the folder's name, so a batch made before is not joined"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''    if not base or live_inbox_named(db, batch, root_id):'''
+new = '''    if not base:'''
+
+[[rows]]
+id = "B3_numbered_past_inbox"
+description = "batch_inbox_name: number the new name past nothing INBOX holds, so a second batch of a month takes the first's name"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''    return batch_name.free_inbox(base, inbox_held(db, root_id)), "", True'''
+new = '''    return batch_name.free_inbox(base, ()), "", True'''
+
+[[rows]]
+id = "B4_set_not_a_batch"
+description = "recorded_batch_playlist: take a set's recorded INBOX playlist for a batch's"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py", "tests/test_u1162_redate_batches.py", "tests/test_playlist_redate.py", "tests/test_u135_set_inbox_join.py"]
+old = '''        and not record.detail[BATCH_PLAYLIST_KEY].get(INBOX_JOB_KEY)
+'''
+new = ''''''
+
+[[rows]]
+id = "B5_record_live_under_inbox"
+description = "recorded_batch_playlist: take a recorded playlist rotated out of INBOX, so a batch landed into again writes into Archive"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''        row = _live_child(db, playlist_id, root_id)
+        if row is not None:
+            return playlist_id,'''
+new = '''        row = _live_child(db, playlist_id, root_id) or db.get_playlist(ID=playlist_id)
+        if row is not None:
+            return playlist_id,'''
+
+[[rows]]
+id = "C4_account_past_without"
+description = "native split: number the account playlists past the batch's first name only, so a batch without its hearts shares an account playlist's name"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py", "tests/test_intake_land_homed_native.py"]
+old = '''                reserved=(without,) if without and set_job is None else (),'''
+new = '''                reserved=(),'''
+
+[[rows]]
+id = "C5_one_name_per_plan"
+description = "assert_names_still_free: drop the refusal of a plan naming its batch and an account playlist alike (a backstop C4 keeps unreachable)"
+file = "src/cratekit/intake/native.py"
+surface = "maintainer"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py", "tests/test_intake_land_homed_native.py"]
+old = '''    if plan.makes_batch() and plan.playlist in {one.name for one in plan.playlists}:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "C1_free_name_asked_at_write"
+description = "assert_names_still_free: leave the batch's free chosen name out of the check, so a name taken since merges two batches"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''    if plan.playlist_named_free:
+        named.append(plan.playlist)'''
+new = '''    if False:
+        named.append(plan.playlist)'''
+
+[[rows]]
+id = "C2_free_flag_carried"
+description = "native planner: never mark the batch's name as chosen free, so the write never asks again"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''                playlist_named_free=made.playlist in chosen_free,'''
+new = '''                playlist_named_free=False,'''
+
+[[rows]]
+id = "C3_inbox_base_passed"
+description = "intake land: read no INBOX form off the folder's name, so the playlist keeps the date first name"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
+old = '''    inbox_base = batch_name.inbox_base(cfg, batch)
+'''
+new = '''    inbox_base = ""
+'''
+
+[[rows]]
+id = "D1_recorded_batch_renamed"
+description = "redate _batch_held: hold a batch a landing records by id as if only its folder proved it"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_u1162_redate_batches.py", "tests/test_playlist_redate.py"]
+old = '''    if one.row_id in seen.batch_ids:
+        return ""
+    present = there(one.name)'''
+new = '''    present = there(one.name)'''
+
+[[rows]]
+id = "D2_dated_name_held"
+description = "redate _batch_held: rename an unrecorded batch directly under INBOX, which rotate finds by its name"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_u1162_redate_batches.py", "tests/test_playlist_redate.py"]
+old = '''    if one.parent_id == root_id:
+        return ('''
+new = '''    if False:
+        return ('''
+
+[[rows]]
+id = "D3_unread_folder_held"
+description = "redate _batch_held: read a folder that could not be read as no folder, so the batch goes unlisted"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_u1162_redate_batches.py", "tests/test_playlist_redate.py"]
+old = '''    if present is None:
+        return (
+            "the music folder could not be read'''
+new = '''    if False:
+        return (
+            "the music folder could not be read'''
+
+[[rows]]
+id = "D4_only_where_batches_are"
+description = "redate _found: read a date first name anywhere under INBOX, a person's folder included"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_u1162_redate_batches.py", "tests/test_playlist_redate.py"]
+old = '''        if old is None and key in under_inbox and parent in places:'''
+new = '''        if old is None and key in under_inbox:'''
+
+[[rows]]
+id = "D5_redate_counted"
+description = "redate plan: never call a last number the folder's count, so a numbered batch keeps it in its words"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_u1162_redate_batches.py", "tests/test_playlist_redate.py"]
+old = '''        counted=lambda head: head in inbox_held or batch_name.taken(cfg, head),'''
+new = '''        counted=lambda head: False,'''
+
+[[rows]]
+id = "E1_recheck_target_held"
+description = "redate _recheck (existing guard): let a rename take a name its folder now holds"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_u1162_redate_batches.py", "tests/test_playlist_redate.py"]
+old = '''        if item.to in siblings.get(item.parent_id, set()):'''
+new = '''        if False:'''
