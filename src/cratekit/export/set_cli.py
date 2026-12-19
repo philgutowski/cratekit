@@ -76,9 +76,8 @@ TAKEN_OFF = "taken-off"
 #: The same track as an earlier row of the set, asked for once.
 REPEAT = "repeat"
 #: U1151, with ``--prune``. Added by this verb and named by no line now: taken
-#: off; already off, recorded so; or on the playlist and left, saying why.
+#: off, or on the playlist and left, saying why.
 TAKE_OFF = "take-off"
-ALREADY_OFF = "already-off"
 LEFT = "left-alone"
 
 #: What a prune may take away, said on its gate.
@@ -236,7 +235,6 @@ def _pruned_items(planned: sets.SetPlan) -> list[dict[str, Any]]:
              "title": one.title}
             for one in step.take
         ]
-        items += [{"id": one, **at, "action": ALREADY_OFF} for one in step.settle]
         items += [{"id": one, **at, "action": LEFT, "why": _TWICE} for one in step.twice]
     items += [
         {"id": one.remote_id, **at, "action": LEFT, "artist": one.artist, "title": one.title,
@@ -299,11 +297,6 @@ def _pruned_shown(planned: sets.SetPlan) -> dict[str, Any]:
         said["take off"] = f"nothing, {step.why} ({step.would} track(s) would leave)"
     else:
         lines: list[str] = [one.said() for one in step.take] if step is not None else []
-        if step is not None and step.settle:
-            lines.append(
-                f"and {len(step.settle)} track(s) this verb added and no line names, already "
-                f"off the playlist, recorded as off"
-            )
         if step is not None and step.twice:
             lines.append(f"and {len(step.twice)} track(s) on the playlist more than once, left")
         if step is not None and step.empties:
@@ -311,6 +304,12 @@ def _pruned_shown(planned: sets.SetPlan) -> dict[str, Any]:
         said["take off"] = lines or "nothing: every track this verb added is named by a line"
     if planned.left:
         said["left on the playlist"] = [f"{one.said()}: {why}" for one, why in planned.left]
+    if planned.off:
+        said["left in the record"] = (
+            f"{planned.off} track(s) this verb added and no matched line names are already "
+            f"off the playlist; they stay recorded, so a line naming one again does not put "
+            f"it back"
+        )
     return said
 
 
@@ -335,7 +334,7 @@ def _set_failed(exc: Exception, done: sets.SetApplied, planned: sets.SetPlan) ->
         if done.remote_id
         else NOTHING_WRITTEN
     )
-    if done.remote_id and (done.taken or done.settled):
+    if done.remote_id and done.taken:
         wrote += f", and {len(done.taken)} track(s) taken off"
     detail = {
         "name": planned.name,
@@ -344,7 +343,10 @@ def _set_failed(exc: Exception, done: sets.SetApplied, planned: sets.SetPlan) ->
         "added": list(done.added),
         "taken": list(done.taken),
     }
-    again = "run crate export set again; what was written is reused, never made twice"
+    again = (
+        "run crate export set again, with --prune if it was asked; what was written is "
+        "reused, never made twice, and what was taken off is not asked again"
+    )
     return failed(exc, wrote, again, origin=_SET, detail=detail) or refuse(
         "internal-error",
         f"{wrote}. The write failed in a way this build does not expect "
@@ -394,6 +396,8 @@ def plan_from_wanted(
     name = set_name(name)
     if not name:
         raise _unnamed(str(name))
+    if take_off:
+        sets.prunable(cfg, name)  # before any row is matched or searched
     remote = _Deferred(cfg)
     held = frozen.rows_for(name, wanted) if frozen is not None else None
     if held is None:
@@ -449,7 +453,7 @@ def apply_planned(cfg, built: SetPlanned) -> tuple[dict[str, Any], list[dict[str
         "refused": len(done.refused),
     }
     if planned.pruning is not None:
-        applied.update({"taken": len(done.taken), "settled": len(done.settled)})
+        applied["taken"] = len(done.taken)
     return with_applied(built.payload, applied), warnings, True
 
 

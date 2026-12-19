@@ -30,7 +30,7 @@ FROZEN_VERSION = 1
 CHANGED = "changed since it was shown"
 
 #: U1151. A prune's two write lists, each by the verb a screen line says it with.
-_TAKE_OFFS = (("take", "takes off"), ("settle", "records as already off"))
+_TAKE_OFFS = (("take", "takes off"),)
 _TAKE_KEYS = tuple(key for key, _verb in _TAKE_OFFS)
 
 #: A row's text fields, every one a string; ``position`` is the one integer.

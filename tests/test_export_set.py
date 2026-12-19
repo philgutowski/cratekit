@@ -959,6 +959,8 @@ def test_a_tracklist_edited_before_the_continue_is_matched_afresh_and_named(acco
     lambda held: held.update(named={"tid-1": 1}),
     lambda held: next(iter(held["writes"].values())).update(add=5),
     lambda held: next(iter(held["writes"].values())).pop("remote_id"),
+    lambda held: next(iter(held["writes"].values())).pop("add"),
+    lambda held: next(iter(held["writes"].values())).update(take=["tid-1", 2]),
     lambda held: held.update(writes=["not", "a", "map"]),
     lambda held: held["writes"].update(other="not a map"),
     lambda held: held["sets"][NAME].pop("listed"),
@@ -1334,8 +1336,9 @@ def test_a_duplicate_version_the_list_now_matches_once_keeps_the_matched_one(acc
 
 
 def test_a_playlist_the_ledger_records_no_set_under_refuses_before_anything(account):
-    cfg, _fake, held = account
+    cfg, fake, held = account
     code, refused = drive(["export", "set", str(_tracklist(cfg)), "--prune"])
+    assert fake.searched_for == [], "refused before any row is searched"
     assert code != int(ExitCode.DECISION_REQUIRED), refused
     assert refused["cause"]["reason"] == "outbound-remove-refused"
     assert refused["cause"]["detail"]["problem"] == "not-a-set"
@@ -1370,10 +1373,7 @@ def test_a_stale_gate_after_a_change_on_the_account_refuses_and_names_it(named):
     code, stale = _continue(refused, argv)
     assert code == int(ExitCode.DECISION_STALE), stale
     changed = stale["cause"]["detail"]["shown"][set_frozen.CHANGED]
-    assert changed == [
-        f"{NAME}: no longer takes off Artist Three - Title Three",
-        f"{NAME}: now records as already off Artist Three - Title Three",
-    ]
+    assert changed == [f"{NAME}: no longer takes off Artist Three - Title Three"]
     assert held.taken == [], "nothing was taken off"
     assert "tid-3" in _set_record(cfg).added
 
@@ -1424,16 +1424,77 @@ def test_a_list_with_no_line_matched_takes_nothing_off(named):
     (left,) = [item for item in _of(done, set_cli.LEFT) if item["kind"] == "playlist"]
     assert (left["why"], left["would"]) == (sets.NONE_MATCHED, 4)
     assert held.taken == []
+    plain = _asked(["export", "set", str(_tracklist(cfg))])["cause"]["detail"]["shown"]
+    pruned = _asked(["export", "set", str(_tracklist(cfg)), "--prune"])["cause"]["detail"]["shown"]
+    assert pruned["digest"] == plain["digest"]
 
 
-def test_a_track_recorded_and_already_off_goes_through_the_removal_and_is_forgotten(named):
-    cfg, _fake, held = named
+@pytest.mark.parametrize("struck", [True, False], ids=["line-struck", "line-unmatched"])
+def test_a_track_a_person_already_took_off_stays_recorded_and_is_never_put_back(named, struck):
+    """Round one's finding: forgetting it would put the person's removal back later."""
+    cfg, fake, held = named
     (playlist,) = held.playlists
     held.playlists[playlist].remove("tid-3")  # a person took it off before the corrected run
-    done = _pruning(cfg, rows=(*ROWS[:2], *ROWS[3:]))
-    assert [item["id"] for item in _of(done, set_cli.ALREADY_OFF)] == ["tid-3"]
-    assert held.taken == [(playlist, ("tid-3",))]
-    assert "tid-3" not in _set_record(cfg).added
+    if not struck:
+        del fake.searches[ROWS[2]]  # its line is still there and matches nothing this run
+    rows = (*ROWS[:2], *ROWS[3:]) if struck else ROWS
+    refused = _asked(["export", "set", str(_tracklist(cfg, rows=rows)), "--prune"])
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["left in the record"].startswith("1 track(s) this verb added")
+    assert shown["digest"] == _asked(
+        ["export", "set", str(_tracklist(cfg, rows=rows))]
+    )["cause"]["detail"]["shown"]["digest"]
+    done = _pruning(cfg, rows=rows)
+    assert done["outcome"] == "no_op" and held.taken == []
+    assert "tid-3" in _set_record(cfg).added
+    fake.searches[ROWS[2]] = [Hit("tid-3", *ROWS[2])]
+    again = _built(_tracklist(cfg))
+    assert [row["action"] for row in _tracks(again)][2] == set_cli.TAKEN_OFF
+    assert "tid-3" not in held.playlists[playlist]
+
+
+@pytest.mark.parametrize("account_title", ["Title Three (Original Mix)", "Three"])
+def test_an_unmatched_lines_title_held_in_the_tracks_or_holding_it_leaves_it(named, account_title):
+    """Either title's words inside the other's: the line may still name the track."""
+    cfg, fake, held = named
+    held.names["tid-3"] = ("Artist Three", account_title)
+    del fake.searches[ROWS[2]]
+    done = _pruning(cfg)
+    assert [(item["id"], item["why"]) for item in _of(done, set_cli.LEFT)] == [
+        ("tid-3", sets.RESEMBLES)
+    ]
+    assert held.taken == []
+
+
+def test_a_playlist_recorded_anew_between_plan_and_apply_takes_nothing_off(named, monkeypatch):
+    cfg, _fake, held = named
+    path = _tracklist(cfg, rows=(*ROWS[:2], *ROWS[3:]))
+    original = ledger.reserve_set_playlist
+
+    def other(cfg_, name, year, create):
+        original(cfg_, name, year, create)
+        return "another-playlist", False
+
+    refused = _asked(["export", "set", str(path), "--prune"])
+    monkeypatch.setattr(ledger, "reserve_set_playlist", other)
+    code, failed = _continue(refused, ["export", "set", str(path), "--prune"])
+    assert code != int(ExitCode.OK), failed
+    assert failed["cause"]["detail"]["problem"] == "moved"
+    assert held.taken == [] and "tid-3" in _set_record(cfg).added
+
+
+def test_a_removal_failing_after_one_chunk_landed_names_what_was_taken_off(named, monkeypatch):
+    cfg, _fake, held = named
+    monkeypatch.setattr(sets.prune, "CHUNK", 1)
+    held.transient = True  # the provider refuses, as a lost connection does
+    held.fail_after = held._writes + 1  # the first removal lands, the second fails
+    code, failed = _build(_tracklist(cfg, rows=ROWS[:2]), "apply", "--prune")
+    assert code != int(ExitCode.OK), failed
+    assert "and 1 track(s) taken off" in failed["cause"]["message"]
+    assert failed["cause"]["detail"]["taken"] == ["tid-3"]
+    record = _set_record(cfg)
+    assert "tid-3" not in record.added and "tid-4" in record.added
+    assert "with --prune if it was asked" in json.dumps(failed)
 
 
 def test_a_track_held_twice_is_left_as_a_persons_copy(named):
@@ -1445,6 +1506,9 @@ def test_a_track_held_twice_is_left_as_a_persons_copy(named):
         ("tid-3", set_cli._TWICE)
     ]
     assert held.taken == []
+    plain = _asked(["export", "set", str(_tracklist(cfg, rows=(*ROWS[:2], *ROWS[3:])))])
+    pruned = _asked(["export", "set", str(_tracklist(cfg, rows=(*ROWS[:2], *ROWS[3:]))), "--prune"])
+    assert pruned["cause"]["detail"]["shown"]["digest"] == plain["cause"]["detail"]["shown"]["digest"]
 
 
 def test_a_removal_failing_after_the_adds_names_both_halves(named):

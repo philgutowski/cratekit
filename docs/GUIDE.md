@@ -2472,11 +2472,13 @@ says how many tracks it added before that no line now matches. With `--prune`
 it also takes those tracks off, on the same gate, its adds and take offs shown
 apart by artist and title and both under its digest, and the ledger forgets
 each one taken off, so a line naming it again adds it again. Only a track this
-verb recorded as added leaves: one put on the playlist by hand, one on it
-twice, and one a line that matched nothing this run may still name stay and
-are named, and a list with no line matched takes nothing off. `--prune` needs a
-tracklist and a set the ledger records under the name; anything else refuses
-before reading the account. Reordering is not done.
+verb recorded as added, and still on the playlist, leaves: one put on the
+playlist by hand, one on it twice, and one a line that matched nothing this run
+may still name stay and are named, and a list with no line matched takes
+nothing off. A recorded track already off the playlist stays recorded, so a
+person's removal is never put back. `--prune` needs a tracklist and a set the
+ledger records under the name; anything else refuses before any line is
+searched. Reordering is not done.
 A continued run (`run decide ... apply --continue`) applies the rows its gate
 showed: it searches nothing again, so a search that answers otherwise a minute
 later cannot make the gate stale. It stops only when what is written changed

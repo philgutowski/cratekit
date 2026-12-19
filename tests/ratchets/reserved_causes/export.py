@@ -32,7 +32,6 @@ KEBAB_LITERALS = {
     ],
     # 2026-12-19, U1151: export set --prune's item actions and its refusal's problem joined.
     'export/set_cli.py': [
-        'already-off',
         'export-archive-backfill',
         'export-archive-backfill-refused',
         'export-archive-nothing-built',

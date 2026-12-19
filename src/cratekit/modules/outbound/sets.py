@@ -19,8 +19,11 @@ A RERUN ON A CORRECTED LIST TAKES OFF WHAT IT ADDED AND THE LIST NO LONGER
 NAMES (U1151): ``take_off`` plans, through :mod:`.prune`'s step and apply, every
 track the ledger records this set added that no matched row names, and leaves
 and says every other track on the playlist (one a person put there, one held
-twice, one an unmatched row may still name). It refuses a name the ledger
-records no set under, before anything is read.
+twice, one an unmatched row may still name). A TRACK ALREADY OFF THE PLAYLIST
+IS NEVER FORGOTTEN: it reads as a person's removal, and a row this run left
+unmatched may still name it, so it stays recorded and is not put back. It
+refuses a name the ledger records no set under before any row is matched
+(:func:`prunable`).
 
 THE PLAN READS AND WRITES NOTHING, so a second run onto the same set plans
 nothing. THE ARCHIVE MOVES FIRST AND THEN READS THE TITLE in the folder, since
@@ -122,6 +125,9 @@ class SetPlan:
     #: On the playlist, recorded as added, and no matched row names it: what a
     #: prune would weigh. Said on a rerun without one, never acted on.
     extra: int = 0
+    #: With a prune: recorded as added, named by no matched row, and not on the
+    #: playlist. Left recorded, so a person's removal stands (U1151).
+    off: int = 0
 
     @property
     def unmatched(self) -> tuple[SetRow, ...]:
@@ -149,7 +155,8 @@ class SetPlan:
         """What the digest is taken over: every write, and the name it lands under.
 
         Take offs are named only when there are any, so a prune that takes
-        nothing off is the add only plan, digest and all (U1151).
+        nothing off is the add only plan, digest and all (U1151). A set's prune
+        settles nothing (:func:`_pruned`), so its take offs are the whole of it.
         """
         said: dict[str, Any] = {
             "kind": "export-set",
@@ -161,7 +168,6 @@ class SetPlan:
         step = self.step
         if step is not None and self.prunes:
             said["take"] = sorted(one.remote_id for one in step.take)
-            said["settle"] = sorted(step.settle)
         return said
 
 
@@ -173,9 +179,8 @@ class SetApplied:
     created: bool = False
     added: list[str] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
-    #: U1151. Taken off by the prune, and recorded as off with nothing there.
+    #: U1151. Taken off by the prune.
     taken: list[str] = field(default_factory=list)
-    settled: list[str] = field(default_factory=list)
 
 
 def _not_a_set(name: str, remote_id: str = "") -> CratekitError:
@@ -193,6 +198,19 @@ def _not_a_set(name: str, remote_id: str = "") -> CratekitError:
         "verb made, named as it made it",
         {"name": name, "playlist_id": remote_id, "problem": "not-a-set"},
     )
+
+
+def prunable(cfg: config.Config, name: str) -> ledger.SetPlaylist:
+    """The set recorded under ``name`` that a prune may take tracks off, or the refusal.
+
+    Asked before any row is matched, so a prune of no set searches nothing.
+    """
+    recorded = ledger.set_playlist(cfg, name)
+    if recorded is None:
+        raise _not_a_set(name)
+    if not ledger.product_made(cfg, recorded.remote_id):
+        raise _not_a_set(name, recorded.remote_id)
+    return recorded
 
 
 def _words(text: str) -> frozenset[str]:
@@ -213,10 +231,15 @@ def _pruned(
     names: Mapping[str, tuple[str, str]],
     order: Sequence[str],
 ) -> tuple[prune.Plan, tuple[tuple[prune.Taken, str], ...]]:
-    """What a prune takes off the set's playlist, and what it leaves on it and why."""
+    """What a prune takes off the set's playlist, and what it leaves on it and why.
+
+    ONLY WHAT IS ON THE PLAYLIST LEAVES: a recorded track no longer there is
+    never settled, since forgetting it would put a person's removal back once
+    a row names it again.
+    """
     named = {row.remote_id for row in rows if row.matched}
     unmatched = [row for row in rows if not row.matched]
-    leaving = sorted(one for one in added if one not in named)
+    leaving = sorted(one for one in added if one not in named and one in names)
     kept = {
         one for one in leaving
         if one in names and any(_resembles(row, names[one]) for row in unmatched)
@@ -257,12 +280,10 @@ def plan_set(
     """
     wanted = tuple(dict.fromkeys(row.remote_id for row in rows if row.matched))
     recorded = ledger.set_playlist(cfg, name)
+    if take_off:
+        recorded = prunable(cfg, name)
     if recorded is None:
-        if take_off:
-            raise _not_a_set(name)
         return SetPlan(name, year, CREATE, tuple(rows), add=wanted)
-    if take_off and not ledger.product_made(cfg, recorded.remote_id):
-        raise _not_a_set(name, recorded.remote_id)
     asked = recorded.added | recorded.refused
     # READ EVERY TIME, so a track a person took off is said as taken off.
     order = account.playlist_tracks(recorded.remote_id)
@@ -285,6 +306,11 @@ def plan_set(
         pruning=pruning,
         left=left,
         extra=sum(1 for one in recorded.added if one in held and one not in wanted),
+        off=(
+            sum(1 for one in recorded.added if one not in held and one not in wanted)
+            if take_off
+            else 0
+        ),
     )
 
 
@@ -326,7 +352,6 @@ def apply_set(
             prune.apply(cfg, account, planned.pruning, pruned)
         finally:
             done.taken = [one for ids in pruned.taken.values() for one in ids]
-            done.settled = [one for ids in pruned.settled.values() for one in ids]
     return done
 
 
