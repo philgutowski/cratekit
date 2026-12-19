@@ -227,9 +227,40 @@ def test_the_line_reaches_a_child_through_the_environment_and_is_put_back(monkey
     settings = GateSettings()
     with provider_gate.command():
         with provider_gate.night(7, 8, "n", calls_per_hour=600, settings=settings):
-            assert os.environ[provider_gate.NIGHT_ENV] == "7:8:n"
+            # R-2817: the cap's flag rides between the numbers and the label.
+            assert os.environ[provider_gate.NIGHT_ENV] == "7:8:0:n"
             assert os.environ[provider_gate.BUDGET_ENV] == "600"
         assert os.environ[provider_gate.NIGHT_ENV] == "earlier"
+
+
+def test_a_line_one_commands_ceiling_set_is_marked_capped_and_reaches_a_child_so():
+    """R-2817: the night's line keeps its one ceiling cap, and says when the cap set it."""
+    settings = GateSettings(calls_per_command=500)
+    with provider_gate.command():
+        with provider_gate.night(0, 1200, "n", calls_per_hour=600, settings=settings) as capped:
+            assert (capped.budget, capped.capped) == (500, True)
+            assert os.environ[provider_gate.NIGHT_ENV] == "0:500:1:n"
+            assert Night.from_env(capped.to_env()) == capped
+            # Nested, the outer's lower remainder keeps the outer's flag.
+            with provider_gate.night(100, 450, "n", calls_per_hour=600, settings=settings) as inner:
+                assert (inner.budget, inner.capped) == (400, True)
+        with provider_gate.night(0, 480, "n", calls_per_hour=600, settings=settings) as own:
+            assert (own.budget, own.capped) == (480, False)
+            assert Night.from_env(own.to_env()) == own
+
+
+@pytest.mark.parametrize(
+    ("text", "line"),
+    [
+        ("3:4:n", Night(3, 4, "n")),
+        ("3:4:1:n", Night(3, 4, "n", capped=True)),
+        ("3:4:0:a:b", Night(3, 4, "a:b")),
+        ("3:4:x:n", Night(3, 4, "x:n")),
+    ],
+    ids=["before-the-flag", "capped", "a-label-with-a-colon", "no-flag-a-colon-label"],
+)
+def test_a_night_line_is_read_off_the_environment_with_or_without_its_flag(text, line):
+    assert Night.from_env(text) == line
 
 
 def test_a_night_outside_a_command_is_a_defect():

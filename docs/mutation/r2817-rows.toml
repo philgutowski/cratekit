@@ -1,0 +1,168 @@
+name = "r2817"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_own_read"
+description = "ceiling: drop the scope's own ceiling, so the mirror again runs under calls_per_command, 500"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror_ceiling.py", "tests/test_provider_gate.py"]
+old = '''    if scope is not None and scope.own is not None:
+        return scope.own
+'''
+new = '''    if scope is not None and scope.own is not None:
+        pass
+'''
+
+[[rows]]
+id = "M2_raised_first"
+description = "ceiling: read the scope's own ceiling before a raised --calls, so a pass run with --calls loses it on its mirror"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''    if scope is not None and scope.raised is not None:
+        return scope.raised
+    if scope is not None and scope.own is not None:
+        return scope.own
+'''
+new = '''    if scope is not None and scope.own is not None:
+        return scope.own
+    if scope is not None and scope.raised is not None:
+        return scope.raised
+'''
+
+[[rows]]
+id = "M3_held_to_hour"
+description = "plan_mirror: open the mirror at mirror_calls without holding it to the hour's budget"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror_ceiling.py", "tests/test_app_pair_fixtures.py"]
+old = '''        own = min(wanted, provider_gate.hourly(settings))'''
+new = '''        own = wanted'''
+
+[[rows]]
+id = "M4_default"
+description = "config_schema: the mirror's default ceiling 800, under the measured 805 call plan"
+file = "src/cratekit/core/config_schema.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror_ceiling.py", "tests/test_config.py"]
+old = '''DEFAULT_PROVIDER_MIRROR_CALLS = 1000'''
+new = '''DEFAULT_PROVIDER_MIRROR_CALLS = 800'''
+
+[[rows]]
+id = "M5_from_config"
+description = "GateSettings.from_config: leave mirror_calls unread, so a configured value never reaches the pass"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''            mirror_calls=int(provider.mirror_calls),
+'''
+new = ''''''
+
+[[rows]]
+id = "M6_validate_zero"
+description = "config_validate: accept a mirror ceiling of 0"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_config.py"]
+old = '''    if mirror is not None and (not isinstance(mirror, int) or isinstance(mirror, bool) or mirror < 1):'''
+new = '''    if mirror is not None and (not isinstance(mirror, int) or isinstance(mirror, bool) or mirror < 0):'''
+
+[[rows]]
+id = "M7_blocks_equal"
+description = "Stop.blocks: a plan at the same ceiling as the stop is planned again"
+file = "src/cratekit/cli/sync_mirror_stop.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_calls.py"]
+old = '''        return int(ceiling) <= self.ceiling'''
+new = '''        return int(ceiling) < self.ceiling'''
+
+[[rows]]
+id = "M8_skip"
+description = "plan_mirror: never skip, so a pass spends a whole ceiling again on a plan that stops"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''            if stop is not None and stop.blocks(ceiling["ceiling"]):'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M9_record_stop"
+description = "_keep_stop: never record a plan its ceiling stopped"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''    if provider_gate.CEILING in _reasons(record):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M10_clear_on_gate"
+description = "_keep_stop: a plan that reaches its gate leaves the stop, so the mirror stays skipped"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''    elif record.get("state") in (WAITING, SAME, WITHDRAWN):'''
+new = '''    elif record.get("state") in (SAME, WITHDRAWN):'''
+
+[[rows]]
+id = "M11_unread_warns"
+description = "plan_mirror: a stop record that could not be read rides on an info row"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror.py"]
+old = '''or bool(unread) or bool(notes)'''
+new = '''or bool(unread)'''
+
+[[rows]]
+id = "M12_night_capped"
+description = "night: never mark the line capped by one command's ceiling"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_night.py", "tests/test_provider_gate_own_scope.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''        capped=left_of_ceiling < int(calls),'''
+new = '''        capped=False,'''
+
+[[rows]]
+id = "M13_night_note_capped_only"
+description = "plan_mirror: name the night's cap on every night stop, capped or not"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_ceiling.py"]
+old = '''    if night_line is not None and night_line.capped and provider_gate.NIGHT in _reasons(record):'''
+new = '''    if night_line is not None and provider_gate.NIGHT in _reasons(record):'''
+
+[[rows]]
+id = "M14_env_flag"
+description = "Night.from_env: read every line as not capped, so a child loses the cap"
+file = "src/cratekit/core/provider_gate.py"
+surface = "maintainer"
+tests = ["tests/test_provider_gate_night.py", "tests/test_sync_night.py"]
+old = '''        return cls(start=int(start), budget=int(budget), night=night, capped=flag == "1")'''
+new = '''        return cls(start=int(start), budget=int(budget), night=night, capped=False)'''
+
+[[rows]]
+id = "M15_stop_names_key"
+description = "_ceiling_cause: name calls_per_command for a scope's own ceiling, so the remedy raises the wrong key"
+file = "src/cratekit/core/provider_gate.py"
+surface = "user"
+tests = ["tests/test_provider_gate_own_scope.py", "tests/test_provider_gate.py"]
+old = '''        key = scope.own_key if own and scope.own_key else "[provider] calls_per_command"'''
+new = '''        key = "[provider] calls_per_command"'''
+
+[[rows]]
+id = "M16_command_floor"
+description = "plan_mirror: ignore a calls_per_command configured above mirror_calls, so a raised machine's mirror drops to 1000"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror_ceiling.py"]
+old = '''            (settings.calls_per_command, COMMAND_CALLS_KEY),'''
+new = '''            (0, COMMAND_CALLS_KEY),'''
+
+[[rows]]
+id = "M17_refused_folder_stop"
+description = "_keep_stop: record a stop only when the plan's own reason is the ceiling, so a gate with a folder its ceiling refused clears it"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror_calls.py", "tests/test_sync_land_mirror.py"]
+old = '''    if provider_gate.CEILING in _reasons(record):'''
+new = '''    if record.get("reason") == provider_gate.CEILING:'''

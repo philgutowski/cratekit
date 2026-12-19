@@ -393,6 +393,12 @@ STATE_FILES: tuple[StateFile, ...] = (
         "provider_gate_dir.",
     ),
     _installation(
+        "mirror_stop", "mirror_stop.json",
+        "The account mirror plan a sync pass last saw stopped at its own call ceiling (R-2817), "
+        "so the next pass at the same ceiling plans nothing rather than spend a whole ceiling's "
+        "calls on a plan that stops again. Losing it costs one more plan that stops.",
+    ),
+    _installation(
         "night_status", "night_status.json",
         "The last night pass's status line and what it stopped on (U293), shown by doctor and "
         "sync night --last. It describes this installation's last unattended run; losing it loses "

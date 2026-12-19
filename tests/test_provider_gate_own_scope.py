@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import pytest
 
-from cratekit.core import jobs, provider_gate
+from cratekit.core import config, jobs, provider_gate
 from cratekit.core.provider_gate import BUDGET, CEILING, NIGHT
+from tests.test_config import valid_data
 from tests.test_provider_gate import Clock, Transport
 from tests.test_provider_gate_night import _gate, _send
 
@@ -135,3 +136,109 @@ def test_outside_a_command_it_is_a_commands_own_scope(tmp_path, clock):
         assert _stop(gate, transport).cause.reason == CEILING
     assert own.stopped is not None
     assert provider_gate.command_spent() == 0
+
+
+# R-2817: a ceiling of its own, named by its configuration key.
+
+MIRROR_KEY = "[provider] mirror_calls"
+
+
+def test_a_ceiling_of_its_own_holds_the_step_past_one_commands_ceiling(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=3)
+    transport = Transport()
+    with provider_gate.command() as outer:
+        for _ in range(2):
+            _send(gate, transport)
+        with provider_gate.own_scope(5, key=MIRROR_KEY) as own:
+            assert provider_gate.ceiling(gate.settings) == 5
+            for _ in range(5):
+                _send(gate, transport)
+            stopped = _stop(gate, transport)
+        # THE OUTER KEEPS ITS OWN CEILING once the step is done.
+        assert provider_gate.ceiling(gate.settings) == 3
+    assert len(transport.calls) == 7
+    cause = stopped.cause
+    assert (cause.reason, cause.detail["ceiling"], cause.detail["own"]) == (CEILING, 5, True)
+    assert f"the ceiling of its own, {MIRROR_KEY}" in cause.message
+    # The gate cannot tell whether the hour held it, so it never says so.
+    assert "held to the hour" not in cause.message
+    assert f"or raise {MIRROR_KEY} in the configuration for every run" in cause.remediation.steps
+    assert own.stopped is cause and outer.stopped is None
+
+
+def test_a_raised_ceiling_wins_over_a_ceiling_of_its_own(tmp_path, clock, monkeypatch):
+    monkeypatch.delenv(provider_gate.CALLS_ENV, raising=False)
+    gate = _gate(tmp_path, clock, calls_per_command=3)
+    transport = Transport()
+    with provider_gate.command(calls=2), provider_gate.own_scope(9, key=MIRROR_KEY):
+        assert provider_gate.ceiling(gate.settings) == 2
+        _send(gate, transport)
+        _send(gate, transport)
+        stopped = _stop(gate, transport)
+    assert stopped.cause.detail["own"] is False
+    assert "raised for this run with --calls" in stopped.cause.message
+    assert "or raise [provider] calls_per_command in the configuration for every run" in (
+        stopped.cause.remediation.steps)
+
+
+def test_the_hours_line_stops_a_ceiling_of_its_own_before_it_is_reached(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=3, calls_per_hour=6, reserve_share=0.0)
+    transport = Transport()
+    with provider_gate.command():
+        _send(gate, transport)
+        with provider_gate.own_scope(50, key=MIRROR_KEY):
+            for _ in range(5):
+                _send(gate, transport)
+            stopped = _stop(gate, transport)
+    assert stopped.cause.reason == BUDGET
+    assert len(transport.calls) == 6
+
+
+def test_the_nights_line_stops_a_ceiling_of_its_own_before_it_is_reached(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=3)
+    transport = Transport()
+    with provider_gate.command():
+        with provider_gate.night(0, 1200, "n", calls_per_hour=600, settings=gate.settings) as held:
+            assert (held.budget, held.capped) == (3, True)
+            _send(gate, transport)
+            with provider_gate.own_scope(50, key=MIRROR_KEY):
+                _send(gate, transport)
+                _send(gate, transport)
+                stopped = _stop(gate, transport)
+    assert (stopped.cause.reason, stopped.cause.detail["capped"]) == (NIGHT, True)
+    assert len(transport.calls) == 3
+
+
+def test_a_ceiling_of_its_own_outside_a_command_is_that_commands(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=1)
+    transport = Transport()
+    with provider_gate.own_scope(2, key=MIRROR_KEY) as own:
+        _send(gate, transport)
+        _send(gate, transport)
+        assert _stop(gate, transport).cause.detail["own"] is True
+    assert own.own == 2
+
+
+def test_the_mirrors_default_holds_a_whole_plan_under_the_hours_budget():
+    """R-2817: whole plans measured 677 to 805 calls; the default holds them and
+    sits under the hour's budget, and one command's ceiling keeps its value."""
+    provider = config.ProviderConfig()
+    assert 805 < provider.mirror_calls < provider.calls_per_hour
+    assert provider.calls_per_command == 500
+    assert provider_gate.GateSettings().mirror_calls == provider.mirror_calls
+
+
+@pytest.mark.parametrize("value", [0, -1, True, 1.5, "10"])
+def test_a_mirror_ceiling_that_is_not_a_positive_whole_number_refuses_at_load(tmp_path, value):
+    data = valid_data(tmp_path / "library")
+    data["provider"] = {"mirror_calls": value}
+    with pytest.raises(config.ConfigError) as caught:
+        config.from_dict(data)
+    assert "provider.mirror_calls" in str(caught.value)
+
+
+def test_a_mirror_ceiling_is_read_off_the_configuration(tmp_path):
+    data = valid_data(tmp_path / "library")
+    data["provider"] = {"mirror_calls": 1200}
+    built = config.from_dict(data)
+    assert provider_gate.GateSettings.from_config(built).mirror_calls == 1200
