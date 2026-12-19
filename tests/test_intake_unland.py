@@ -466,3 +466,18 @@ def test_the_refusal_says_when_session_records_could_not_be_read():
         unland.assert_whole(planned, unreadable=2)
     assert "2 session record(s) could not be read" in refused.value.cause.message
     assert refused.value.cause.detail["records unreadable"] == 2
+
+
+def test_a_landed_row_deleted_outright_reads_already_removed_by_its_landing_record(landed, tmp_path):
+    """rekordbox's own Remove from Collection deletes the row outright (A178) and writes no
+    removal record of Cratekit's, so the landing's record alone says the row was this library's."""
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    _sql(cfg, "DELETE FROM djmdSongPlaylist WHERE ContentID = ?", one)
+    _sql(cfg, "DELETE FROM djmdContent WHERE ID = ?", one)
+    before = _database(cfg)
+    code, out = drive(_verb(_rows_file(tmp_path, one)))
+    assert code == int(ExitCode.OK) and out["outcome"] == "no_op", out
+    (item,) = out["data"]["items"]
+    assert (item["action"], item["why"]) == (unland.NO_EFFECT, unland.ALREADY_REMOVED)
+    assert _database(cfg) == before and music.exists()

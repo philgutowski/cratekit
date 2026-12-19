@@ -718,7 +718,8 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "keep-folder-unresolved": ExitCode.PRECONDITION,
         # U1156. A rows file for intake unland that names no content id, or a line that is none.
         "unland-rows-invalid": ExitCode.PRECONDITION,
-        # U1156. A named row no Cratekit landing added, or one a keep folder playlist holds.
+        # U1156. A named row intake unland may not take: no Cratekit landing added it, a keep
+        # folder playlist or an unmeasured table holds it, or the library holds no such row.
         "unland-row-refused": ExitCode.PRECONDITION,
         # U986. A deal named a playlist id that is not a live plain playlist.
         "swipe-playlist-unknown": ExitCode.PRECONDITION,

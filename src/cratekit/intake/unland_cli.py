@@ -195,7 +195,8 @@ def _unreadable(unreadable: Any) -> list[dict[str, str]]:
             "code": RECORDS_UNREADABLE,
             "message": (
                 f"{len(unreadable)} session record(s) could not be read, so a landing's record may "
-                f"be among them and a row it names reads as no Cratekit landing's: "
+                f"be among them, and a row it names reads as no Cratekit landing's, or, gone, as "
+                f"no row the library held: "
                 + ", ".join(str(one) for one in unreadable)
             ),
         }
