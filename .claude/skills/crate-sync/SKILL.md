@@ -597,10 +597,12 @@ visit's quit can remove rows step 5's `swipe unlist` and `swipe unheart` did
 not see. Run both again as step 5 says, under the same gates and rules; a run
 with nothing waiting reads nothing and asks nothing, and the report says so.
 
-**`crate route resort` comes after the visit too**, whenever the pass runs it:
-the rows it files into their genre folder's `with vox` are the ones the adopt
-gave `vox` (`adopt-vox-to-file`), and an answer from the closing report's
-questions that runs it runs it after the report.
+**`crate route resort` comes after the visit too**, every time the adopt
+gave any row `vox` (`adopt-vox-to-file`): the `rekordbox-visit` skill's step 7
+runs it right after the clear, rehearsed, answered as the session and its job
+run under the answered run, so the closing report names it done, never as a
+step left for Phillip. An answer from the closing report's questions that runs
+it again runs it after the report.
 
 ## 7. One closing report
 
