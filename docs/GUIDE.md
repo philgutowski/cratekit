@@ -906,8 +906,8 @@ organize --only mirror --if-writes` under a run of its own at
 `organize.account.apply`, planned after the rotation and every write the pass
 made, so the account's INBOX, genre tree, Favorites and WIP folders follow
 rekordbox's with no step to remember. `data.summary.mirror` names each
-folder's counts (playlists made and removed, tracks added and taken off, rows
-unmatched) and the calls its plan spent, which count against the pass's own
+folder's counts (playlists made, removed and renamed, tracks added and taken
+off, rows unmatched) and the calls its plan spent, which count against the pass's own
 ceilings; the `sync.land.mirror` row is info while it waits and a warning
 when it could not be planned, a folder of it was refused, or another run of
 `organize` waits at the account gate, in which case none is planned beside
@@ -3787,8 +3787,8 @@ pass runs the mirror (U1159): a run that showed its gate and now plans
 nothing waits no more, its offer withdrawn, unless a step was refused (the
 hour's line stopping the account's read, say) or INBOX could not be read,
 which withdraws nothing. The account gate's `mirror counts` names each
-mirrored folder's playlists made and removed, tracks added and taken off, and
-rows unmatched, and its `calls to continue` the `--calls` the apply needs:
+mirrored folder's playlists made, removed and renamed, tracks added and taken
+off, and rows unmatched, and its `calls to continue` the `--calls` the apply needs:
 what the plan spent and a call a write, half again.
 
 | Side | Kind | Does |

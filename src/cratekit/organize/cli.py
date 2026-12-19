@@ -238,8 +238,9 @@ def _raise_failed(areas: list[Area], data: dict[str, Any]) -> None:
 def _mirror_counts(area: Area) -> list[str]:
     """Each mirrored folder with something to write or a row unmatched, its counts in words (U1159).
 
-    The mirror makes no rename: a playlist renamed in rekordbox is one made and
-    one removed on the account, so those two counts carry it.
+    A folder or playlist renamed in rekordbox is renamed on the account
+    (U1160), except INBOX's batches, which tie by name, so a batch renamed
+    there is one made and one removed.
     """
     lines: list[str] = []
     for step in area.steps:
@@ -251,7 +252,8 @@ def _mirror_counts(area: Area) -> list[str]:
             continue
         lines.append(
             f"{folder}: {counts.get('create playlist', 0)} playlist(s) made, "
-            f"{counts.get('remove playlist', 0)} removed, {counts.get('add', 0)} track(s) added, "
+            f"{counts.get('remove playlist', 0)} removed, {counts.get('rename', 0)} renamed, "
+            f"{counts.get('add', 0)} track(s) added, "
             f"{counts.get('remove', 0)} taken off, {counts.get('unmatched', 0)} row(s) unmatched"
         )
     return lines
@@ -278,13 +280,13 @@ def _calls_to_continue(cfg, area: Area, spent_from: Any) -> dict[str, Any]:
 
 
 def _write_calls(counts: dict[str, Any]) -> int:
-    """About the calls one mirror step's writes make: one a made or removed node, one a hundred tracks."""
+    """About the calls one mirror step's writes make: one a node made, removed or renamed, one a hundred tracks."""
 
     def count(key: str) -> int:
         value = counts.get(key)
         return value if isinstance(value, int) and value > 0 else 0
 
-    made = count("create folder") + count("create playlist") + count("remove playlist")
+    made = count("create folder") + count("create playlist") + count("remove playlist") + count("rename")
     return made + -(-count("add") // 100) + -(-count("remove") // 100)
 
 

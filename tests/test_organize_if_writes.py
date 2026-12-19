@@ -131,12 +131,15 @@ def test_the_account_gate_counts_each_mirrored_folder(world, monkeypatch):
     (step,) = planned
     folder = step["step"].partition(":")[2]
     assert made == (
-        f"{folder}: 1 playlist(s) made, 0 removed, {step['counts']['add']} track(s) added, "
+        f"{folder}: 1 playlist(s) made, 0 removed, 0 renamed, {step['counts']['add']} track(s) added, "
         f"0 taken off, {step['counts']['unmatched']} row(s) unmatched"
     )
     assert all(line.endswith("row(s) unmatched") for line in lines), lines
     # A FOLDER WITH NOTHING TO WRITE BUT ROWS UNMATCHED is counted too.
-    unmatched_only = [line for line in lines if ": 0 playlist(s) made, 0 removed, 0 track(s) added, 0 taken off" in line]
+    unmatched_only = [
+        line for line in lines
+        if ": 0 playlist(s) made, 0 removed, 0 renamed, 0 track(s) added, 0 taken off" in line
+    ]
     assert unmatched_only and not unmatched_only[0].endswith(" 0 row(s) unmatched"), lines
 
 

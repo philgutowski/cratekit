@@ -41,7 +41,7 @@ def _steps(*, refused: str | None = None) -> list[dict[str, Any]]:
         "step": "mirror:INBOX", "title": "mirror INBOX onto the account", "state": "planned",
         "detail": "create 1 playlist", "counts": {
             "create folder": 0, "create playlist": 1, "add": 3, "remove": 0,
-            "unmatched": 2, "left": 0, "remove playlist": 1,
+            "unmatched": 2, "left": 0, "remove playlist": 1, "rename": 1,
         },
         "plan": [{"folder": "INBOX", "action": "reuse"},
                  {"playlist": BATCH, "action": "create", "tracks": 3, "add": 3, "remove": 0}],
@@ -145,13 +145,17 @@ def test_a_pass_with_nothing_waiting_leaves_the_mirror_waiting_at_its_gate_with_
     assert not [argv for argv in tail.calls if "decide" in argv], "the pass answered a gate"
     # THE PLAN NAMES THE NEW BATCH'S INBOX PLAYLIST, by its folder's counts.
     assert said["folders"] == [{
-        "folder": "INBOX", "created": 1, "removed": 1, "added": 3, "taken_off": 0, "unmatched": 2,
+        "folder": "INBOX", "created": 1, "removed": 1, "renamed": 1, "added": 3, "taken_off": 0,
+        "unmatched": 2,
     }]
     assert said["calls"] == 677
     row = _note(envelope)
     assert row["status"] == "info", row
     assert f"crate organize --only mirror --if-writes waits at {GATE}" in row["detail"]
-    assert "INBOX: 1 playlist(s) made, 1 removed, 3 track(s) added, 0 taken off, 2 row(s) unmatched" in row["detail"]
+    assert (
+        "INBOX: 1 playlist(s) made, 1 removed, 1 renamed, 3 track(s) added, 0 taken off, "
+        "2 row(s) unmatched"
+    ) in row["detail"]
     assert "677 call(s) to the streaming provider" in row["detail"]
 
 

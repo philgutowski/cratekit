@@ -483,6 +483,7 @@ def _counted(step: Mapping[str, Any]) -> dict[str, Any] | None:
     return {
         "folder": str(step.get("step") or "").partition(":")[2],
         "created": count("create playlist"), "removed": count("remove playlist"),
+        "renamed": count("rename"),
         "added": count("add"), "taken_off": count("remove"), "unmatched": count("unmatched"),
     }
 
@@ -490,6 +491,7 @@ def _counted(step: Mapping[str, Any]) -> dict[str, Any] | None:
 def _counts_said(folder: Mapping[str, Any]) -> str:
     return (
         f"{folder['folder']}: {folder['created']} playlist(s) made, {folder['removed']} removed, "
+        f"{folder['renamed']} renamed, "
         f"{folder['added']} track(s) added, {folder['taken_off']} taken off, "
         f"{folder['unmatched']} row(s) unmatched"
     )

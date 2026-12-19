@@ -646,9 +646,9 @@ only when the row names none (or the pass stopped at its landing), run it
 yourself the same way without `--run`: `crate --calls 1500 --output json
 organize --only mirror --if-writes`. A plan is a full listing of the account
 and a match for every row not yet linked, about 700 calls; run it under
-`nohup` and wait on its pid. Report what it created
-and removed per folder and each row it names unmatched; a renamed playlist is
-one created and one removed.
+`nohup` and wait on its pid. Report what it created,
+renamed and removed per folder and each row it names unmatched; an INBOX
+batch renamed in rekordbox ties by name, so it is one created and one removed.
 
 ## 7. One closing report
 
@@ -671,9 +671,9 @@ One message, in this order, and nothing before it except a stop:
 4. **The account.** The playlists marked, by pass, and where each was filed,
    and every track `sync removed` offered, kept or left, with those it took
    out of the collection and their files, waiting for `delete review`.
-   Then the mirror: per folder, the playlists it created and removed on
-   the account (a renamed playlist is one of each), and each row it named
-   unmatched.
+   Then the mirror: per folder, the playlists it created, renamed and
+   removed on the account (an INBOX batch renamed is one created and one
+   removed), and each row it named unmatched.
 5. **What was refused or left.** Every download refused (`lossy-refused`
    above all), the genre guess (`data.summary.guess`: how many files carried a
    genre before and after it, and the ties it wrote, from the `tag-guess-split`
