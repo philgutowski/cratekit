@@ -3434,3 +3434,75 @@ attended skill, closed at a sitting.
 **Measured cost.** Driven at the review: every run refuses the new folder with the false reason, and the remedy "run organize again once the other mirror's rename lands" never comes true, so the folder is not mirrored. On `main` the same input adopted the other record's folder, two records sharing one account folder, so this is a wrong outcome turned into a named refusal, not a new loss.
 
 **Closes when:** the refusal says, where the holding record carries no account name, to rename or remove that folder on the account. Ledger only.
+
+---
+
+## R-2809. The brief of U1159 asked that a library write between the mirror's plan and its answer refuse decision-stale, and the frozen plan applies what the gate showed instead
+
+**Found:** at the build of #1630, U1159, 2026-12-19.
+
+**The mechanism.** Since R-1031 the run that answers `organize.account.apply` rebuilds the mirror from the plan frozen on its run, so a library write between the acts (the rotation answered first, a resort, the visit's clear) applies the plan the gate showed, with no `decision-stale`; `tests/test_organize.py::test_a_library_write_between_the_mirrors_two_acts_applies_the_approved_plan` pins it. U1159's brief named the older behaviour in a test scenario. The build kept R-1031: the answer applies what was shown, and the next pass's mirror plans what moved, so the rotation and the mirror answered in either order leave the account equal to the tree after the next mirror, not at once.
+
+**Measured cost.** None in data: nothing is applied that a gate did not show. The account lags the tree by one pass after a write between the acts, as `docs/solutions/integration-issues/an-account-step-that-reads-the-tree-lags-the-database-areas-writes-of-the-same-organize.md` says; the crate-sync skill plans the waiting run again in place when the visit wrote, before answering.
+
+**Closes when:** ledger only, unless Phillip wants a moved tree to refuse the frozen answer.
+
+---
+
+## R-2810. A mirror run answered at its current offer whose continue never ran is unseen by the pass, which plans a second beside it
+
+**Found:** at the review of #1630, U1159, 2026-12-19.
+
+**The mechanism.** `sync_owned_step.mirror_held` reads a run as waiting by `gates.waiting`, which clears a run once an answer binds its current offer, whether or not the continue that applies it ran; run records keep no outcome, so an applied run and an answered one not yet continued look alike. Such a run is not held, and the pass plans a fresh `organize --only mirror --if-writes` beside it.
+
+**Measured cost.** Driven on a constructed record (`run decide` with the matching digest and no continue): a second run is planned and the row is info. The producer in use, the app's Approve, decides and continues in one command, so the window is a continue that failed or was interrupted; not driven. Answering both would apply the old frozen plan and then a plan read before it, which may make a playlist twice.
+
+**Closes when:** a run record says whether its continue finished, and `mirror_held` holds an answered run until it has.
+
+---
+
+## R-2811. organize --if-writes reads a listed step that could not be read, other than INBOX, as nothing to write
+
+**Found:** at the review of #1630, U1159, 2026-12-19.
+
+**The mechanism.** `organize/cli.py` `_unread_steps` counts refused steps and INBOX listed unread (`mirror:inbox`) as a plan not whole. The mirror lists the Favorites folder (`mirror:favorites`) both when `placement.resolve_home` refuses and when the favourites playlist sits at the root, by a message alone, and `reading_or_step` lists a database area step when edits on the account were not read. Either, under `--if-writes`, reads as nothing to write: no question, and a waiting offer withdrawn.
+
+**Measured cost.** Not driven: the pass runs the mirror alone, where only Favorites applies, and its producer (a Favorites home that cannot be resolved) was not built. A clean row over a folder not read.
+
+**Closes when:** the mirror marks a listing that is a refusal apart from one that is a state, and `_unread_steps` reads that mark.
+
+---
+
+## R-2812. organize's database gate names no calls to continue, though its continue plans the account area again
+
+**Found:** at the review of #1630, U1159, 2026-12-19.
+
+**The mechanism.** U1159 put a `calls to continue` fact on `organize.account.apply`, which the menu bar app reads to continue with `--calls`. A full `organize` stops first at `organize.rekordbox.approve`, whose screen has none, and its continue plans the account area again, mirror included, under the configured ceiling.
+
+**Measured cost.** Driven with a stand in spend of 677 calls a listing: the database gate's screen carries no such fact. No pass leaves that gate; the producer is a person's own full `organize` answered in the app, not driven, and its cost on a real library not measured.
+
+**Closes when:** the database gate names the ceiling its continue needs when the account area is planned beside it.
+
+---
+
+## R-2813. A sync pass's account mirror runs under the pass's own call ceiling, which a whole mirror plan passes at the default of 500
+
+**Found:** at the review of #1630, U1159, 2026-12-19.
+
+**The mechanism.** `sync_owned_step.plan_mirror` dispatches `crate organize --only mirror --if-writes` inside the pass's own command scope, and `provider_gate.command` hands a nested scope the outer one, so the mirror's plan spends what the pass has left of `[provider] calls_per_command`, 500 by default. The card asked for exactly this ("kept under the pass's ceilings"). The cutover records put a whole mirror plan at about 677 to 805 calls (sitting records at `docs/cutover.md` around the Refresh and A56 rows, and a ceiling stop at 500), and the app's Sync and the night pass raise no ceiling.
+
+**Measured cost.** Driven on fakes only: with the pass's scope stopped at its ceiling, the mirror's row is a warn row ("the pass's call ceiling stopped it") and the pass's envelope carries the ceiling's continue line for the whole pass. Not driven on a real library, where a pass at the default ceiling would leave the account's INBOX and tree a pass behind every time, which the card exists to end; a live config with a raised `calls_per_command` does not pay it.
+
+**Closes when:** the pass gives the mirror a ceiling of its own, or `sync land --pairs` raises its own ceiling by what the mirror is expected to cost, or Phillip decides the default; and the next attended pass reads the row. Earns an issue on the board bar's (c): the pass's mirror, the workflow the card exists for, cannot finish at the default.
+
+---
+
+## R-2814. Two waiting rotation runs of the pass's own command are left side by side, one planned again in place and the row info
+
+**Found:** at the review of #1630, U1159, 2026-12-19.
+
+**The mechanism.** `sync_owned_step.plan_rotate` goes through `_plan`, which plans again in place the first unanswered run of `inbox rotate --if-writes` and leaves any other waiting; U1159 closed this shape for the mirror (`mirror_held` holds every run of the pass's own when more than one waits) and left the rotation, which predates it (U1119).
+
+**Measured cost.** Driven: a second rotation run stays waiting beside the one planned again, and the row is info. Low: a rotation keeps no frozen plan, so the stale one's answer refuses as stale.
+
+**Closes when:** `plan_rotate` holds or withdraws every extra waiting run of its own, as the mirror does.
