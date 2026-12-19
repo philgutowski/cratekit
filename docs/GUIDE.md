@@ -1833,6 +1833,7 @@ each folder's name joined by ` / `, and the tracks by content row id, one
 ```bash
 crate playlist add "Sets / Warmup" --rows rows.txt          # after its last track, in this order
 crate playlist add "Sets / Warmup" 1234                     # one track
+crate playlist add "Sets / Warmup" --rows late.txt --order set.txt   # where the set plays them
 crate playlist add --new "Warmup Plus" --beside "Sets / Warmup" --rows rows.txt
 ```
 
@@ -1842,7 +1843,23 @@ NAME --beside PLAYLIST` makes a playlist of that name in the same folder,
 numbered after the folder's count and renumbering no sibling, holding exactly
 the rows given in their order, so a copy with tracks worked in between is one
 file; the playlist beside it is never changed, and a
-name the folder already holds is refused. A path or id that reaches several
+name the folder already holds is refused.
+
+**A set filled in over two passes reads in play order** with `--order FILE`
+(U1152), a playing order file of content row ids, one per line, as `--rows`
+reads one. Every track the file names takes, in the file's order, the places
+those tracks hold once the new rows are put after the last track, so a row
+that downloaded late goes in where the set plays it, and a track already there
+moves when the file puts it elsewhere; every track the file does not name
+keeps its place. A row the file names that is on neither the playlist nor the
+rows is ignored, and the gate and the answer name it. Run again with every row
+already there, it moves them into the file's order. The gate lists each track
+added at its new place and, under `moved`, each track already there with its
+new place and the one it had. The digest covers every place, so a playlist
+changed before the write refuses as stale. A file naming a track the playlist
+holds twice refuses, since which place is meant is not known, and so does
+`--order` with `--new`, whose rows already give the order. Without `--order`
+the tracks go after the last one, exactly as above. A path or id that reaches several
 playlists lists each with its path and id and refuses; so does a folder, a
 smart playlist, a removed playlist, a row of no recorded kind, a row named
 twice, and a playlist inside anything Cratekit writes (the genre tree and the
@@ -1859,12 +1876,15 @@ after. **A small add is never rehearsed** (decided by Phillip on 2026-12-17):
 a plan that only adds and holds no more items than `gates.rehearsal_threshold`
 goes straight to its gate, read `skipped`, even before the verb's first
 rehearsed apply and after its write code changes. A plan over the threshold,
-or one into a playlist with a gap in its numbering, whose commit would move a
-track already there, is rehearsed first with `--rehearse`; `--if-required`
+one into a playlist with a gap in its numbering, whose commit would move a
+track already there, or one whose order file moves a track already there, is
+rehearsed first with `--rehearse`, the same playlist, rows and order file, and
+its gate refuses without an equal rehearsal; `--if-required`
 works as on `favorites add`. Everything else about a live write stays:
 rekordbox and its agent closed, the backup acknowledgment, the session lock
-and its snapshot, the write marked adds only, the integrity check and the
-order read back. The answer names the session a restore takes.
+and its snapshot, the write marked adds only when its plan is, the integrity
+check, the numbers 1 to N after the write, and the order read back. The answer
+names the session a restore takes.
 
 **On the xml bridge** the landing needs `--export`, takes `intake.land.confirm`,
 and writes an importable file beside the library: `PASS_inboxed.xml` with

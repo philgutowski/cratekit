@@ -3264,3 +3264,38 @@ set asserts the refusal. Ledger only.
 **Measured cost.** Driven by the review with the listing patched to fail: the plan still refuses, so nothing is written; the wording understates that the whole log went unread. A real producer was not driven, since the container runs as root.
 
 **Closes when:** the refusal says the session log could not be listed when the unread entry is the log directory. Ledger only.
+
+---
+
+## R-2799. rekordbox counts two fewer rows in Electronica / Other / High than the database holds
+
+**Found:** at sitting 134, A268, 2026-12-19.
+
+**The mechanism.** After the live `adopt move`, rekordbox's tree showed `BY GENRE + ENERGY / Electronica / Other / High` as 270 while a copy of the database read moments later holds 272 memberships, 272 distinct rows, none soft deleted and none without a folder path. Which two rows rekordbox leaves uncounted was not found; every other playlist read the same on both sides.
+
+**Measured cost.** None seen: the rows are where the move put them. Not driven further.
+
+**Closes when:** the two rows are named, by listing the playlist in rekordbox against the database, and the difference is shown to be rekordbox's or the move's. Ledger only.
+
+---
+
+## R-2800. A partial playing order file sends a named track to the named places, behind a track it does not name
+
+**Found:** at review round one of #1609, U1152, 2026-12-19.
+
+**The mechanism.** `playlist_add.placement` keeps every track the order file
+does not name at its place and fills the places the named tracks hold with the
+named tracks in the file's order. So a playlist holding 1, 2, 3, with row 4
+added and an order file of 1, 4, 2 (track 3 left out), reads 1, 4, 3, 2: track
+2 leaves place 2 for the last named place, behind the unnamed track 3. The
+rule is the brief's ("rows FILE2 does not name keep their relative order") and
+the gate's `moved` list shows the move before anything is written.
+
+**Measured cost.** Driven by the review on a fixture: a set read in an order
+the DJ may not have meant, only when the order file leaves out a track the
+playlist holds, shown on the gate first. A full set list, the producer the
+card names, is unaffected. No false report.
+
+**Closes when:** Phillip says which a partial order file should mean, the
+named places as now, or each unnamed track carried behind the named track it
+followed; ledger only, since the gate shows the outcome before the write.
