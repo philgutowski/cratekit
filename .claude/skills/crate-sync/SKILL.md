@@ -613,8 +613,9 @@ One message, in this order, and nothing before it except a stop:
    left with why, the vocal levels it wrote and the rows that gained `vox`,
    which `crate route resort` files into their genre folder's `with vox`
    (`adopt-vox-to-file`), the rows tagged `vox` it kept under the cut, and the
-   rows with no vocal reading and their state, and the rows cleared from
-   INBOX / Analyze.
+   rows with no vocal reading and their state, the rows cleared from
+   INBOX / Analyze, and, after the visit's background route, each row it
+   left owed a Dynamic run or a run on the standard's fields.
 3. **The pairs.** From step 4: the pairs synced and what each side gained
    and lost, each twin with a hold and its count, each pair left for the
    next sync and why, and each track queued for download, saying it waits for
