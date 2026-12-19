@@ -175,8 +175,10 @@ def test_the_json_fields_it_reads_are_the_check_s(flat):
 
 def test_each_gate_is_answered_by_its_own_name_and_option_the_adopt_before_the_clear(text):
     """U327 put ``analyze adopt``'s gate ahead of the clear's: the titles take
-    rekordbox's answer while their rows are still in INBOX / Analyze."""
-    gates = (head_adopt_cli.CONFIRM_GATE, analyzed_cli.APPROVE_GATE)
+    rekordbox's answer while their rows are still in INBOX / Analyze. The
+    resort that files the rows the adopt gave ``vox`` comes last, every time
+    one gained it (Phillip, 2026-12-19)."""
+    gates = (head_adopt_cli.CONFIRM_GATE, analyzed_cli.APPROVE_GATE, "route.resort.apply")
     specs = {
         gate.name: gate for entry in registry.ENTRIES for gate in entry.gates if gate.name in gates
     }
@@ -186,6 +188,16 @@ def test_each_gate_is_answered_by_its_own_name_and_option_the_adopt_before_the_c
         words = line.split()
         assert words[-1] in specs[words[-2]].options and words[-1] != "abort"
         assert "--actor session" in line
+    assert set(gates) <= set(specs)
+
+
+def test_the_resort_job_runs_under_the_answered_run(text):
+    """A resort job run without the answered run plans again and stops at a
+    fresh gate (sitting 134), so the skill names ``--run`` on its job line."""
+    commands = _commands(text)
+    assert "crate --output json route resort --rehearse" in commands
+    assert "crate --output json --run RUN_ID route resort --job JOB_ID" in commands
+    assert text.index("    crate inbox analyzed") < text.index("    crate --output json route resort --rehearse")
 
 
 def test_the_adopt_runs_after_the_check_and_before_the_clear(text, flat):
