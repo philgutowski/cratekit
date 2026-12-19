@@ -2417,6 +2417,7 @@ continue; nothing fetched is fetched again. It needs a native intake tree.
 crate intake set https://example.com/mix --dj NAME --set-name NAME
 crate intake land-set JOB [JOB ...]         # each identified set to its landing gate, in a folder of its own
 crate export set TRACKLIST [--name NAME]    # a set or typed tracklist as a private account playlist
+crate export set TRACKLIST --prune          # rerun on a corrected list, taking off what it no longer names
 crate export archive [NAME]                 # file a downloaded set's playlist in Downloaded Sets <year>, recorded as taken
 ```
 
@@ -2465,13 +2466,25 @@ account playlist, and fills a recorded one still empty on the account with
 nothing asked for, as an apply broken on its first add leaves it, never making
 it twice (one the account cannot read is named for a later sitting); `--rename
 JOB` renames one to its INSPIRATION name.
+Run again on a corrected tracklist (a false hit struck, a duplicate version
+dropped), `export set` adds what newly matches and leaves the rest; its screen
+says how many tracks it added before that no line now matches. With `--prune`
+it also takes those tracks off, on the same gate, its adds and take offs shown
+apart by artist and title and both under its digest, and the ledger forgets
+each one taken off, so a line naming it again adds it again. Only a track this
+verb recorded as added leaves: one put on the playlist by hand, one on it
+twice, and one a line that matched nothing this run may still name stay and
+are named, and a list with no line matched takes nothing off. `--prune` needs a
+tracklist and a set the ledger records under the name; anything else refuses
+before reading the account. Reordering is not done.
 A continued run (`run decide ... apply --continue`) applies the rows its gate
 showed: it searches nothing again, so a search that answers otherwise a minute
 later cannot make the gate stale. It stops only when what is written changed
 (a track put on the playlist by hand, a playlist another run made, a tracklist
-edited since, which is matched afresh), and its screen's `changed since it was
-shown` line names each playlist and track that moved since the answer; a run
-started by a build before this one has no frozen rows and names nothing.
+edited since, which is matched afresh, a track to take off moved), and its
+screen's `changed since it was shown` line names each playlist and track that
+moved since the answer; a run started by a build before this one has no frozen
+rows and names nothing.
 `export archive` with no name archives every recorded set whose download is
 proven.
 
@@ -5195,9 +5208,9 @@ answered, `session`, `app` or the name given.
   `analyze run` renames nothing since U343.
 - **The account** is written behind explicit gates. Exports and label
   playlists add only; removals happen only where a verb names them on its
-  gate (`export prune`, `label prune`, `label heard`, `sync pair`, organize's
-  `root` and `mirror`, `swipe unlist`, and `swipe unheart`, the one verb that
-  takes a heart off).
+  gate (`export prune`, `export set --prune`, `label prune`, `label heard`,
+  `sync pair`, organize's `root` and `mirror`, `swipe unlist`, and `swipe
+  unheart`, the one verb that takes a heart off).
 - **Rollback**: `crate restore list` shows what a restore would undo.
 
 ### Using DEADCA7 beside Cratekit

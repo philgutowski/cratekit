@@ -1269,7 +1269,9 @@ file with no year is named, filed nowhere, and lands in the batch.
 
 ### Set playlist
 The private account playlist an identified set becomes (`crate export set`, or
-`intake set` on its own gate), recorded in the ledger's `sets` map by name.
+`intake set` on its own gate), recorded in the ledger's `sets` map by name,
+with the tracks the verb added; `export set --prune` takes off those a
+corrected list no longer names, and forgets them.
 Excluded from sync as `set-playlist`. Once downloaded, filed under
 `Downloaded Sets <year>` and recorded as taken (set landing or
 `crate export archive`).
