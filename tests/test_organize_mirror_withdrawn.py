@@ -11,7 +11,7 @@ from cratekit.modules.outbound import ledger, mirror
 from cratekit.organize import account_mirror
 from cratekit.organize.steps import NOTHING, PLANNED, Area
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
-from tests.test_organize_mirror import World, folder
+from tests.test_organize_mirror import World, folder, row, single
 from tests.test_organize_mirror import world as world  # noqa: PLC0414 - fixture
 
 RUN = "2026-12-19T10:00:00Z-u1161"
@@ -203,3 +203,60 @@ def test_the_body_stars_shape_three_rows_with_no_release_and_two_with_new_ids(wo
     world.apply(_plan(world, _decided()))
     assert world.held("Techno Low") == ["r1", "r905", "r906"]
     assert _refused(world, "Techno", "Techno Low") == frozenset()
+
+
+def test_a_rematch_whose_candidates_could_not_be_read_leaves_the_row_as_it_was(world):
+    _refused_once(world, 2)
+    _withdraw(world, 2, now=None)
+    world.account.reasons["c2"] = f"one release: {mirror.UNREAD}"
+    item = _low(_plan(world, _shown()))
+    assert item["refused before"] == 1 and "withdrawn, unmatched" not in item
+    assert ledger.mirror_links(world.cfg)["c2"][0] == "r2"
+    assert "c2" not in ledger.mirror_misses(world.cfg)
+    assert "r2" in _refused(world, "Techno", "Techno Low")
+
+
+def test_a_rematch_that_names_the_withdrawn_track_again_is_no_current_release(world):
+    _refused_once(world, 2)
+    world.account.withdrawn.add("r2")
+    item = _low(_plan(world, _shown()))
+    assert item["withdrawn, unmatched"] == 1 and item["add"] == 0
+    assert "c2" not in ledger.mirror_links(world.cfg)
+
+
+def test_a_withdrawal_leaves_a_link_recorded_since_to_another_track(installed):
+    ledger.record_mirror_links(installed, {"c2": ("r902", "ISRC00002"), "c3": ("r3", "ISRC00003")})
+    ledger.record_mirror_withdrawn(installed, {"c2": "r2", "c3": "r3"})
+    assert ledger.mirror_links(installed) == {"c2": ("r902", "ISRC00002")}
+
+
+def test_a_landed_row_answered_by_its_own_track_is_checked_too(world, monkeypatch):
+    monkeypatch.setattr(account_mirror, "landed_tracks", lambda _cfg: {"c2": "r2"})
+    _refused_once(world, 2)
+    _withdraw(world, 2, now="r902")
+    # RETAGGED, so its link is not read and the landing answers it.
+    world.mirror(single("Techno", "Techno Low", row(1), row(2, isrc="ISRC09902")))
+    world.account.catalog["c2"] = "r902"
+    item = _low(_plan(world, _shown()))
+    assert item["withdrawn, matched again"] == 1 and item["add"] == 1
+    assert world.account.offers_asked == ["r2"]
+
+
+def test_the_folders_own_apply_drops_the_withdrawn_link_before_it_links_again(world):
+    _refused_once(world, 2)
+    _withdraw(world, 2, now="r902")
+    cfg = world.cfg
+    recorded = ledger.mirror_folders(cfg)
+    matcher = mirror.Matcher(
+        world.account, ledger.mirror_links(cfg), lambda one: mirror.Identity(isrc=one.isrc),
+        refused=recorded["Techno"].playlists["Techno Low"].refused,
+    )
+    planned = mirror.plan(
+        folder("Techno", Low=(1, 2)), world.account, recorded=recorded["Techno"],
+        root=world.account.folders(), matcher=matcher,
+    )
+    assert planned.withdrawn == {"c2": "r2"}
+    mirror.apply(cfg, world.account, planned, mirror.Applied())
+    assert ledger.mirror_links(cfg)["c2"] == ("r902", "ISRC00002")
+    assert "r2" not in _refused(world, "Techno", "Techno Low")
+    assert world.held("Techno Low") == ["r1", "r902"]
