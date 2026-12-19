@@ -33,8 +33,9 @@ filing, `sync removed` and both swipe steps, none of which opens rekordbox,
 waited behind it. So the order is the landing (steps 2 and 3), the pairs
 (step 4), the account's tail (step 5), and only then the visit (step 6),
 which `crate analyze adopt`, `crate inbox analyzed`, `crate inbox rotate` and
-any `crate route resort` follow, and last the account mirror (`crate organize
---only mirror`), so the account's INBOX and tree match rekordbox's. The shipped `sync-and-publish` skill
+any `crate route resort` follow, and last the account mirror, which the pass
+leaves waiting at its gate (`crate organize --only mirror --if-writes`), so
+the account's INBOX and tree match rekordbox's. The shipped `sync-and-publish` skill
 (`src/cratekit/skills/assets/sync-and-publish/SKILL.md`) explains the queue,
 the cursors and the gates the pass meets; read it there rather than here.
 
@@ -606,34 +607,43 @@ step left for Phillip. An answer from the closing report's questions that runs
 it again runs it after the report.
 
 **Last, the account mirror**, every pass, once every step above that writes
-the database is answered or stopped and reported:
+the database is answered or stopped and reported. A `--pairs` pass that ends
+with no landing waiting leaves `crate organize --only mirror --if-writes`
+waiting at `organize.account.apply` (U1159), planned after the rotation and
+every other write the pass made, named under `data.summary.mirror` with each
+folder's counts and the calls its plan spent. It copies INBOX, the genre tree,
+the Favorites folder and WIP onto the account's folders of the same names,
+one private playlist per rekordbox playlist, adds the batches this pass
+landed, follows the names redate gave them, and removes the batches rotate
+moved into `Archive` (CONCEPTS' Account mirror). Before U1159 no step of the
+pass ran it, so the account's INBOX stayed as an old run left it, and Phillip
+asked why the two INBOX folders did not match.
 
-    crate --output json organize --only mirror
+**If the visit or any step after the pass wrote the database** (the adopt,
+the clear, the rotation answered, a resort), plan the waiting run again in
+place first, so it reads the tree those writes left
+(`docs/solutions/integration-issues/an-account-step-that-reads-the-tree-lags-the-database-areas-writes-of-the-same-organize.md`):
 
-It copies INBOX, the genre tree, the Favorites folder and WIP onto the
-account's folders of the same names, one private playlist per rekordbox
-playlist, adds the batches this pass landed, follows the names redate gave
-them, and removes the batches rotate moved into `Archive` (CONCEPTS' Account mirror).
-Until 2026-12-19 no step of the pass ran it (U1159, #1630, folds it into the
-pass's code), so the account's INBOX stayed as
-the 2026-12-01 run left it, without the Alex Twin, Higher companions and every
-later batch, and Phillip asked why the two INBOX folders did not match. It
-runs last because a mirror is planned from the tree as it stands when it
-plans: run any earlier and the visit's adopt, clear, rotate and resort reach
-the account one pass late
-(`docs/solutions/integration-issues/an-account-step-that-reads-the-tree-lags-the-database-areas-writes-of-the-same-organize.md`).
-Write nothing to the library between its gate and its answer, since the
-answering run plans again and refuses `decision-stale` if the tree moved. It
-writes the account and never the database, so no rehearsal or backup
-acknowledgment applies, and an account step is never rehearsed on a copy:
-read its plan, then answer as the session,
+    crate --output json --run RUN_ID organize --only mirror --if-writes
+
+It shows its gate afresh, or ends with no question and withdraws the run when
+there is nothing to write. Then read its plan and answer as the session:
 
     crate run decide RUN_ID organize.account.apply apply --actor session --continue
 
-It is a full listing of the account and a match for every row not yet linked,
-so run it under `nohup` and wait on its pid; a refresh plans in about half an
-hour. Report what it created, renamed and removed per folder and each row it
-names unmatched.
+The answer applies the plan its gate showed, rebuilt from the plan frozen on
+the run (R-1031), so a write between plan and answer reaches the account on
+the next pass's mirror rather than refusing. It writes the account and never
+the database, so no rehearsal or backup acknowledgment applies. With no run
+waiting (the pass stopped at its landing, or its row is a warn row), run it
+yourself the same way without `--run`: `crate --output json organize --only
+mirror --if-writes`. A warn row names why it was not planned: the hour's line
+or the pass's ceiling, with when it can run, or another run of `organize`
+waiting at the account gate, which is answered or cleared first. A plan is a
+full listing of the account and a match for every row not yet linked, about
+700 calls; run it under `nohup` and wait on its pid. Report what it created
+and removed per folder and each row it names unmatched; a renamed playlist is
+one created and one removed.
 
 ## 7. One closing report
 
