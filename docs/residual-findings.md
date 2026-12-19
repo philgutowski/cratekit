@@ -3506,3 +3506,27 @@ attended skill, closed at a sitting.
 **Measured cost.** Driven: a second rotation run stays waiting beside the one planned again, and the row is info. Low: a rotation keeps no frozen plan, so the stale one's answer refuses as stale.
 
 **Closes when:** `plan_rotate` holds or withdraws every extra waiting run of its own, as the mirror does.
+
+---
+
+## R-2815. The adopt's two guards on a file that is not its row's alone each cover the other, so neither kills a test alone
+
+**Found:** at the review of #1629, U1158, 2026-12-19.
+
+**The mechanism.** `head_vox_filing._tree_places` leaves a place `not-one-row` in two ways: a file the resort's check left unmatched, and a file the check matched to another row (the final branch). Either alone gives the other's answer on every input the suite drives, so removing one kills no test (review round one measured each alone at zero). Likewise `write_filing`'s skip of a playlist the handle no longer holds, and `_unfiled`'s `not-placed` naming it reaches, are not reachable on one write handle that planned under the write lock.
+
+**Measured cost.** None driven: with a second active row for one file, that row is left `not-one-row` and the other placed (review probe), and the unmatched path answers the same reason. A maintainer facing gap.
+
+**Closes when:** a test drives a file matched to another single active row with the unmatched guard removed, or the two branches become one. Ledger only.
+
+---
+
+## R-2816. The resort rehearsal's record counts the library state's bytes, and a session record's holder pid changes that count with its digits, so two behaviour captures differ
+
+**Found:** at the mutation table of #1629, U1158, 2026-12-19.
+
+**The mechanism.** `tests/test_behaviour_compare.py::test_two_captures_of_one_commit_are_equal` failed in the battery's compare at the rows' head, in the mutation driver's null control, and in a run beside two adopt and resort test files under `-n 4`, and passed alone. The one run that kept its output named the difference: the `write_resort/a_resort_planned_queued_and_run_by_its_worker` scenario's rehearsal record, `state/cratekit/rehearsals/...json`, reads `library state bytes` 374580 in one capture and 374578 in the other (and `total bytes` with it). The rehearsal counts the bytes of the library state it copies, and that state holds a session record whose `detail.holder` carries the lock holder's `pid` and `started`: 24450 in the first capture and 527 in the second, after the container's process ids wrapped, so the file is two bytes shorter. Every other file compared equal. This is the difference R-2660 could not name, since its driver kept no output; it is the machine's process numbering, not the code under test.
+
+**Measured cost.** Maintainer facing: an INVALID mutation batch or a battery reading one test newly failing, each costing a full suite run. No verdict a person reads changes.
+
+**Closes when:** the capture normalises the holder's pid and start time in a session record before the rehearsal copies it, or the scenario's rehearsal record leaves out the copied byte counts. Ledger only.
