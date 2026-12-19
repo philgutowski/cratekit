@@ -7,7 +7,10 @@ KEBAB_LITERALS = {
     'organize/account.py': ['organize-root-kept'],
     # 2026-10-15, U147: the account mirror step joined.
     'organize/account_mirror.py': ['organize-mirror-kept'],
-    'organize/cli.py': ['internal-error', 'organize-area-refused', 'organize-step-refused'],
+    # 2026-12-19, U1159: --if-writes ends a plan with nothing to write unasked.
+    'organize/cli.py': [
+        'internal-error', 'organize-area-refused', 'organize-nothing-to-write', 'organize-step-refused',
+    ],
     # 2026-10-13, U144: the INSPIRATION parity step, its write and its unread warning.
     'organize/inspiration.py': [
         'decision-stale',

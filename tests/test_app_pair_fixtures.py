@@ -135,8 +135,14 @@ def test_a_pass_with_nothing_new_and_pairs_waiting_fixture_is_what_the_pass_emit
     from tests.test_sync_land_rotate import Rotation, _nothing
 
     Rotation(monkeypatch, tail, first=_nothing())
+    # U1159: and last the account mirror, which here has nothing to write either.
+    from tests.test_sync_land_mirror import Mirror
+    from tests.test_sync_land_mirror import _nothing as _mirrored
+
+    Mirror(monkeypatch, tail, first=_mirrored())
     code, document = drive(["sync", "land", "--pairs"])
     assert code == int(ExitCode.OK) and document["outcome"] == "no_op", document
     assert document["data"]["summary"]["pairs"]["state"] == "waiting"
     assert document["data"]["summary"]["rotate"]["state"] == "same"
+    assert document["data"]["summary"]["mirror"]["state"] == "same"
     _held("sync_land_pairs", text_of(sync_fixed(document, document["run_id"], places)))

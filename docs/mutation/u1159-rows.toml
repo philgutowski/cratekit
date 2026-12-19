@@ -1,0 +1,234 @@
+name = "u1159"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_pass_plans_no_mirror"
+description = "sync_land: the pass never plans the mirror after the rotation"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''                sync_owned_step.plan_mirror(report)
+'''
+new = '''                pass
+'''
+
+[[rows]]
+id = "M2_held_ignores_other_command"
+description = "mirror_held: a person's own organize run waiting is not held, so a second is planned beside it"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''        elif tuple(state.argv or ()) != MIRROR_ARGV:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "M3_held_ignores_answered"
+description = "mirror_held: a run holding a moved answer is not held"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''        if one.answered:
+            held.append'''
+new = '''        if False:
+            held.append'''
+
+[[rows]]
+id = "M4_two_own_runs_not_held"
+description = "mirror_held: two of the pass's own waiting runs are not held"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''    if len(ours) > 1:'''
+new = '''    if len(ours) > 2:'''
+
+[[rows]]
+id = "M5_held_reads_any_gate"
+description = "mirror_held: a run waiting at another gate of organize is held as the account gate's"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''        if waits is None or waits.gate != GATES[MIRROR]:
+            continue
+        one = Waiting'''
+new = '''        if waits is None:
+            continue
+        one = Waiting'''
+
+[[rows]]
+id = "M6_held_plans_anyway"
+description = "plan_mirror: a held run is named but the mirror is planned beside it"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''    if held:
+        named'''
+new = '''    if False:
+        named'''
+
+[[rows]]
+id = "M7_unplanned_is_info"
+description = "plan_mirror: a mirror not planned reads as an info row"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''    warn = record["state"] == UNPLANNED or bool(record.get("refused")) or bool(unread)'''
+new = '''    warn = bool(record.get("refused")) or bool(unread)'''
+
+[[rows]]
+id = "M8_refused_folder_is_info"
+description = "plan_mirror: a waiting gate with a refused folder reads as an info row"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''    warn = record["state"] == UNPLANNED or bool(record.get("refused")) or bool(unread)'''
+new = '''    warn = record["state"] == UNPLANNED or bool(unread)'''
+
+[[rows]]
+id = "M9_unread_is_info"
+description = "plan_mirror: an unread run record reads as an info row"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''    warn = record["state"] == UNPLANNED or bool(record.get("refused")) or bool(unread)'''
+new = '''    warn = record["state"] == UNPLANNED or bool(record.get("refused"))'''
+
+[[rows]]
+id = "M10_spend_unnamed"
+description = "plan_mirror: the calls the plan spent are not measured"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''    spent = provider_gate.process_spend().since(before)'''
+new = '''    spent = provider_gate.Spend()'''
+
+[[rows]]
+id = "M11_still_waiting_silent"
+description = "_still_waiting: a run still waiting after a failed replan is not named"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''    if not left:
+        return record'''
+new = '''    if True:
+        return record'''
+
+[[rows]]
+id = "M12_inbox_unread_ignored"
+description = "read_mirror: INBOX listed unread is not counted as refused"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''        for one in steps if one.get("step") == INBOX_UNREAD_STEP and one.get("state") == "listed"'''
+new = '''        for one in steps if one.get("step") == INBOX_UNREAD_STEP and one.get("state") == "refused-never"'''
+
+[[rows]]
+id = "M13_refused_read_as_same"
+description = "read_mirror: a no_op with refused steps reads as nothing to write"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''        if not refused:
+            return _record(verb, job_id, SAME'''
+new = '''        if True:
+            return _record(verb, job_id, SAME'''
+
+[[rows]]
+id = "M14_gate_of_other_verb_waits"
+description = "read_mirror: any gate stop reads as the mirror waiting"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''    if cause.get("reason") == tail.GATE_STOP and detail.get("gate") == GATES[verb]:'''
+new = '''    if cause.get("reason") == tail.GATE_STOP:'''
+
+[[rows]]
+id = "M15_counts_include_equal"
+description = "_counted: a folder with nothing to write is counted on the row"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''    if step.get("state") != "planned":
+        return None'''
+new = '''    if step.get("state") == "refused":
+        return None'''
+
+[[rows]]
+id = "M16_budget_lead_lost"
+description = "_refusal: the hour's line is not named as such"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_mirror.py", "tests/test_app_pair_fixtures.py", "tests/test_sync_land_rotate.py", "tests/test_sync_land_owned_gates.py", "tests/test_sync_land_pairs.py"]
+old = '''        provider_gate.BUDGET: "the hour's line stopped it, and it can run once the line frees",'''
+new = '''        provider_gate.BUDGET: None,'''
+
+[[rows]]
+id = "M17_if_writes_ignored"
+description = "organize: --if-writes still asks a gate with nothing to write"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_if_writes.py", "tests/test_organize.py", "tests/test_organize_mirror_frozen.py", "tests/test_crate_sync_skill.py"]
+old = '''    if getattr(ctx.args, "if_writes", False) and not any(area.writes for area, _name, _go in gates):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M18_withdraw_over_refused"
+description = "_unasked: a refused plan still withdraws the waiting offer"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_if_writes.py", "tests/test_organize.py", "tests/test_organize_mirror_frozen.py", "tests/test_crate_sync_skill.py"]
+old = '''    refused = [area.name for area in areas if area.cause is not None or _unread_steps(area)]'''
+new = '''    refused = []'''
+
+[[rows]]
+id = "M19_inbox_unread_whole"
+description = "_unread_steps: INBOX listed unread is read as whole"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_if_writes.py", "tests/test_organize.py", "tests/test_organize_mirror_frozen.py", "tests/test_crate_sync_skill.py"]
+old = '''        if step.cause is not None or (step.key == INBOX_UNREAD_STEP and step.state == LISTED)'''
+new = '''        if step.cause is not None'''
+
+[[rows]]
+id = "M20_no_withdraw"
+description = "_unasked: a waiting run planning nothing is never withdrawn"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_if_writes.py", "tests/test_organize.py", "tests/test_organize_mirror_frozen.py", "tests/test_crate_sync_skill.py"]
+old = '''        withdrawn = [name for name in names if ctx.gate.state.withdraw(name)]'''
+new = '''        withdrawn = []'''
+
+[[rows]]
+id = "M21_calls_margin"
+description = "_calls_to_continue: no margin over the plan's spend"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_if_writes.py", "tests/test_organize.py", "tests/test_organize_mirror_frozen.py", "tests/test_crate_sync_skill.py"]
+old = '''    needed = max(settings.calls_per_command, -(-(planned + writes) * 3 // 200) * 100)'''
+new = '''    needed = max(settings.calls_per_command, -(-(planned + writes) // 100) * 100)'''
+
+[[rows]]
+id = "M22_write_calls_dropped"
+description = "_calls_to_continue: the writes are not counted"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_if_writes.py", "tests/test_organize.py", "tests/test_organize_mirror_frozen.py", "tests/test_crate_sync_skill.py"]
+old = '''    writes = sum(_write_calls(step.counts) for step in area.steps if step.writes)'''
+new = '''    writes = 0'''
+
+[[rows]]
+id = "M23_counts_skip_unmatched"
+description = "_mirror_counts: a folder with only unmatched rows is not counted"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_if_writes.py", "tests/test_organize.py", "tests/test_organize_mirror_frozen.py", "tests/test_crate_sync_skill.py"]
+old = '''        if not step.writes and not counts.get("unmatched"):'''
+new = '''        if not step.writes:'''
+
+[[rows]]
+id = "M24_counts_created_wrong_key"
+description = "_mirror_counts: playlists made read from the folder count"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_if_writes.py", "tests/test_organize.py", "tests/test_organize_mirror_frozen.py", "tests/test_crate_sync_skill.py"]
+old = '''            f"{folder}: {counts.get('create playlist', 0)} playlist(s) made, "'''
+new = '''            f"{folder}: {counts.get('create folder', 0)} playlist(s) made, "'''
