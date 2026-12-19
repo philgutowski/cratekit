@@ -60,11 +60,17 @@ have only what the pass left. Its ceiling is ``[provider] mirror_calls``,
 or ``[provider] calls_per_command`` when that is configured higher, held to
 the hour's budget, or the pass's ``--calls`` when one was given (R-2817),
 named on the row; the hour's line and the night's budget are the
-pass's and still bound it, the night's line held to one command's ceiling as
-before. A plan the hour's line, the night's budget or its own ceiling stops is
-a warn row naming when it can run; one its own ceiling stopped is recorded
-(``sync_mirror_stop``), and the next pass at a ceiling no higher plans nothing
-and says so, until a plan reaches its gate or has nothing to write. ``summary["mirror"]`` says what
+pass's and still bound it. Under a night pass the pass's own work is held to
+one command's ceiling, but the mirror's own scope runs under what was left of
+the night's budget as the firing began (R-2826), so it reaches its own
+ceiling and never the night's remainder. A plan the hour's line, the night's
+budget or its own ceiling stops is a warn row naming when it can run; one its
+own ceiling stopped is recorded (``sync_mirror_stop``), and the next pass at a
+ceiling no higher plans nothing and says so, until a plan reaches its gate or
+has nothing to write. The calls of the last whole plan are recorded beside
+it, and under a night line too small for them, its own ceiling held to the
+night's hour or the night's remainder below them, the mirror is not planned
+and spends nothing, a warn row saying when it runs. ``summary["mirror"]`` says what
 came of it, with each planned folder's counts, under the note ``mirror``.
 Answering it after the rotation or another write applies the plan its gate
 showed (R-1031); the next pass's mirror plans what moved since.
@@ -118,6 +124,9 @@ MIRROR_HELD = "mirror-run-waiting"
 #: R-2817. ``reason`` of a mirror not planned since its last plan stopped at a
 #: ceiling no lower than the one it would run under now.
 MIRROR_STOPPED = "mirror-stopped-at-ceiling"
+#: R-2826. ``reason`` of a mirror not planned since the night's line has fewer
+#: calls left than its last whole plan spent.
+MIRROR_NIGHT_SHORT = "mirror-night-too-small"
 #: R-2817. The configuration key naming the mirror's own ceiling, and one
 #: command's, which holds it when configured higher.
 MIRROR_CALLS_KEY = "[provider] mirror_calls"
@@ -374,12 +383,13 @@ def plan_mirror(
     ``[provider] mirror_calls`` and ``calls_per_command``, held to the hour's
     budget, or at the pass's ``--calls`` (R-2817), named on the row, never what the pass left of its own;
     ``settings`` are the gate's, off the configuration. A plan its last pass
-    saw stop at a ceiling no lower is not planned again.
+    saw stop at a ceiling no lower is not planned again, nor one under a night
+    line too small for its last whole plan, its ceiling held to the night's hour
+    or the night's remainder below that plan's calls (R-2826).
     """
     settings = settings or provider_gate.GateSettings()
     before = provider_gate.process_spend()
     ceiling: dict[str, Any] = {}
-    night_line: provider_gate.Night | None = None
     notes: list[str] = []
     held, unread = mirror_held()
     if held:
@@ -410,13 +420,16 @@ def plan_mirror(
                 "ceiling_key": None if scope.raised is not None else key,
                 "ceiling_held_to_hour": scope.raised is None and own < wanted,
             }
-            night_line = scope.night
             stop, why = sync_mirror_stop.read()
             if why:
                 # ABSENCE IS NOT READ AS ABSENCE: planned, and said.
                 notes.append(f"its last stop could not be read, so it was planned: {why}")
+            short, unread_night = _night_short(scope.night, ceiling)
+            notes.extend(unread_night)
             if stop is not None and stop.blocks(ceiling["ceiling"]):
                 record, missed = _stopped_before(stop, ceiling["ceiling"]), []
+            elif short is not None:
+                record, missed = short, []
             else:
                 record, missed = _plan(chain, MIRROR, "", reader=read_mirror)
         unread.extend(one for one in missed if one not in unread)
@@ -426,14 +439,6 @@ def plan_mirror(
     record = {**record, **ceiling, "calls": spent.calls, "rate_limited": spent.rate_limited}
     if ceiling:
         notes.extend(_keep_stop(record, ceiling["ceiling"], spent.calls))
-    if night_line is not None and night_line.capped and provider_gate.NIGHT in _reasons(record):
-        record = {**record, "night_capped": True}
-        notes.append(
-            f"the night's line was held to one command's ceiling, {night_line.budget} call(s) "
-            f"for the whole night pass, [provider] calls_per_command, lower than what was "
-            f"left of [provider] night_calls, so that cap stopped it, and the mirror's own "
-            f"ceiling does not widen it"
-        )
     said = f"{record['message']}; {spent.calls} call(s) to the streaming provider"
     if ceiling:
         said += f", under {_ceiling_said(ceiling)}"
@@ -455,6 +460,59 @@ def plan_mirror(
 def _reasons(record: Mapping[str, Any]) -> set[str]:
     """Every reason a mirror record names, its own and each refused folder's."""
     return {str(record.get("reason"))} | {str(one.get("reason")) for one in record.get("refused") or ()}
+
+
+def _night_short(
+    line: provider_gate.Night | None, ceiling: Mapping[str, Any]
+) -> tuple[dict[str, Any] | None, list[str]]:
+    """The mirror not planned under a night ``line`` too small for its last whole
+    plan (R-2826), else None; and what could not be read.
+
+    Too small is either of two: its own ``ceiling`` under the night, held to the
+    night's hour, below the plan's calls, which no firing can then finish; or
+    fewer calls left of the night's line than the plan's. Outside a night
+    nothing is asked. A record or a gate total that cannot be read is said and
+    the mirror is planned, the night's line still bounding it.
+    """
+    if line is None:
+        return None, []
+    whole, why = sync_mirror_stop.read_whole()
+    if why:
+        # ABSENCE IS NOT READ AS ABSENCE: planned, and said.
+        return None, [f"its last whole plan could not be read, so it was planned: {why}"]
+    if whole is None:
+        return None, []
+    last = {"calls": whole.calls, "at": whole.at}
+    if ceiling["ceiling"] < whole.calls:
+        return _record(
+            MIRROR, "", UNPLANNED, reason=MIRROR_NIGHT_SHORT, last_whole=last,
+            message=(
+                f"{_command(MIRROR, '')} was not planned: under the night pass it runs under "
+                f"{_ceiling_said(ceiling)}, fewer than the {whole.calls} its last whole plan "
+                f"spent at {whole.at}, so no night firing can finish it; the attended pass or "
+                f"the menu bar app's Sync plans it, or a night firing once [provider] "
+                f"night_calls_per_hour, [provider] calls_per_hour and its own ceiling are "
+                f"all at least {whole.calls}"
+            ),
+        ), []
+    total = provider_gate.read_spend()
+    if total is None:
+        return None, [
+            "the provider gate's running total could not be read, so whether the night's "
+            "line holds a whole plan is not known and it was planned"
+        ]
+    left = max(0, line.start + line.budget - total.calls)
+    if left >= whole.calls:
+        return None, []
+    return _record(
+        MIRROR, "", UNPLANNED, reason=MIRROR_NIGHT_SHORT, night_left=left, last_whole=last,
+        message=(
+            f"{_command(MIRROR, '')} was not planned: the night's line has {left} call(s) left "
+            f"of [provider] night_calls, fewer than the {whole.calls} its last whole plan spent "
+            f"at {whole.at}, so it would spend them and stop with nothing kept; the next night "
+            f"firing with room plans it, or the attended pass, or the menu bar app's Sync"
+        ),
+    ), []
 
 
 def _stopped_before(stop: sync_mirror_stop.Stop, ceiling: int) -> dict[str, Any]:
@@ -486,17 +544,27 @@ def _keep_stop(record: Mapping[str, Any], ceiling: int, calls: int) -> list[str]
     A plan with a folder its ceiling refused did not finish, even if the rest
     waits at its gate, so it is recorded. A plan skipped, or one the hour's
     line or the night's stopped, says nothing of whether the ceiling holds a
-    whole plan, so it leaves the record as it was.
+    whole plan, so it leaves the record as it was. A finished plan with no
+    folder refused is the last whole plan, its calls kept (R-2826).
     """
+    stamp = provider_gate.iso(time.time())
     if provider_gate.CEILING in _reasons(record):
-        stamp = provider_gate.iso(time.time())
         trouble = sync_mirror_stop.record(sync_mirror_stop.Stop(ceiling=ceiling, calls=calls, at=stamp))
         what = "so the next pass plans it again"
     elif record.get("state") in (WAITING, SAME, WITHDRAWN):
         trouble = sync_mirror_stop.clear()
         what = "so the next pass at the same ceiling plans nothing"
+        if not record.get("refused"):
+            kept = sync_mirror_stop.record_whole(sync_mirror_stop.Whole(calls=calls, at=stamp))
+            if kept:
+                said = f"its last whole plan was not kept, so a night line too small for it plans it: {kept}"
+                return [*_kept(trouble, what), said]
     else:
         return []
+    return _kept(trouble, what)
+
+
+def _kept(trouble: str | None, what: str) -> list[str]:
     return [f"its stop was not kept, {what}: {trouble}"] if trouble else []
 
 

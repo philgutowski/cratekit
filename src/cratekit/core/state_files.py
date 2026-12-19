@@ -399,6 +399,12 @@ STATE_FILES: tuple[StateFile, ...] = (
         "calls on a plan that stops again. Losing it costs one more plan that stops.",
     ),
     _installation(
+        "mirror_whole", "mirror_whole.json",
+        "The calls the account mirror's last whole plan spent (R-2826), so a night pass whose "
+        "line has fewer left plans nothing rather than spend them on a plan that cannot "
+        "finish. Losing it costs one more plan the night's line stops.",
+    ),
+    _installation(
         "night_status", "night_status.json",
         "The last night pass's status line and what it stopped on (U293), shown by doctor and "
         "sync night --last. It describes this installation's last unattended run; losing it loses "

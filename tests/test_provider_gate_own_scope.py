@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from cratekit.core import config, jobs, provider_gate
-from cratekit.core.provider_gate import BUDGET, CEILING, NIGHT
+from cratekit.core.provider_gate import BUDGET, CEILING, NIGHT, Night
 from tests.test_config import valid_data
 from tests.test_provider_gate import Clock, Transport
 from tests.test_provider_gate_night import _gate, _send
@@ -194,19 +194,88 @@ def test_the_hours_line_stops_a_ceiling_of_its_own_before_it_is_reached(tmp_path
     assert len(transport.calls) == 6
 
 
-def test_the_nights_line_stops_a_ceiling_of_its_own_before_it_is_reached(tmp_path, clock):
+def test_a_ceiling_of_its_own_reaches_past_the_nights_one_ceiling_cap_to_its_own(tmp_path, clock):
+    """R-2826: the night's line holds the outer's own work to one ceiling; a step
+    under a ceiling of its own reaches that ceiling, the night's remainder above it."""
+    gate = _gate(tmp_path, clock, calls_per_command=3)
+    transport = Transport()
+    with provider_gate.command() as outer:
+        with provider_gate.night(0, 1200, "n", calls_per_hour=600, settings=gate.settings) as held:
+            assert (held.budget, held.capped) == (3, True)
+            _send(gate, transport)
+            with provider_gate.own_scope(5, key=MIRROR_KEY) as own:
+                assert own.night == Night(0, 1200, "n")
+                for _ in range(5):
+                    _send(gate, transport)
+                stopped = _stop(gate, transport)
+            # THE OUTER KEEPS ITS CAP once the step is done.
+            assert outer.night is held
+            assert _stop(gate, transport).cause.reason == NIGHT
+    assert stopped.cause.reason == CEILING and stopped.cause.detail["own"] is True
+    assert len(transport.calls) == 6
+
+
+def test_the_nights_remainder_stops_a_ceiling_of_its_own_before_it_is_reached(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=3)
+    transport = Transport()
+    with provider_gate.command():
+        with provider_gate.night(0, 6, "n", calls_per_hour=600, settings=gate.settings) as held:
+            assert (held.budget, held.capped, held.remainder) == (3, True, 6)
+            _send(gate, transport)
+            _send(gate, transport)
+            with provider_gate.own_scope(50, key=MIRROR_KEY):
+                for _ in range(4):
+                    _send(gate, transport)
+                stopped = _stop(gate, transport)
+    # COUNTED FROM THE FIRING'S START, the outer's calls included.
+    assert len(transport.calls) == 6
+    cause = stopped.cause
+    assert (cause.reason, cause.detail["capped"], cause.detail["budget"]) == (NIGHT, False, 6)
+    assert "its line was 6, what was left of the night's budget, [provider] night_calls, as it began" in (
+        cause.message)
+    assert "calls_per_command, so it" not in cause.message
+
+
+def test_the_hours_line_stops_a_ceiling_of_its_own_under_a_night_first(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=3, reserve_share=0.0)
+    transport = Transport()
+    with provider_gate.command():
+        with provider_gate.night(0, 1200, "n", calls_per_hour=5, settings=gate.settings):
+            _send(gate, transport)
+            with provider_gate.own_scope(50, key=MIRROR_KEY):
+                for _ in range(4):
+                    _send(gate, transport)
+                stopped = _stop(gate, transport)
+    assert stopped.cause.reason == BUDGET
+    assert len(transport.calls) == 5
+
+
+def test_a_scope_with_no_ceiling_of_its_own_keeps_the_nights_one_ceiling_cap(tmp_path, clock):
     gate = _gate(tmp_path, clock, calls_per_command=3)
     transport = Transport()
     with provider_gate.command():
         with provider_gate.night(0, 1200, "n", calls_per_hour=600, settings=gate.settings) as held:
-            assert (held.budget, held.capped) == (3, True)
             _send(gate, transport)
-            with provider_gate.own_scope(50, key=MIRROR_KEY):
+            with provider_gate.own_scope() as own:
+                assert own.night is held
                 _send(gate, transport)
                 _send(gate, transport)
                 stopped = _stop(gate, transport)
     assert (stopped.cause.reason, stopped.cause.detail["capped"]) == (NIGHT, True)
+    assert "and of one command's ceiling, [provider] calls_per_command, so it" in stopped.cause.message
     assert len(transport.calls) == 3
+
+
+def test_a_night_read_off_the_environment_is_never_widened(tmp_path, clock, monkeypatch):
+    monkeypatch.setenv(provider_gate.NIGHT_ENV, "0:2:1:n")
+    gate = _gate(tmp_path, clock, calls_per_command=50)
+    transport = Transport()
+    with provider_gate.command(), provider_gate.own_scope(50, key=MIRROR_KEY) as own:
+        assert own.night == Night(0, 2, "n", capped=True).uncapped()
+        _send(gate, transport)
+        _send(gate, transport)
+        assert _stop(gate, transport).cause.reason == NIGHT
+    assert len(transport.calls) == 2
 
 
 def test_a_ceiling_of_its_own_outside_a_command_is_that_commands(tmp_path, clock):
