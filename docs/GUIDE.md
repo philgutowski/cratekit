@@ -915,8 +915,11 @@ budget, or a `--calls` the pass was run with (R-2817), counted from the
 mirror's first call, so a download that spent most of the pass's ceiling
 leaves the mirror its whole one; one command's ceiling, `[provider]
 calls_per_command`, keeps its 500. The hour's line and the night's budget are
-the pass's and still bound it, and under `sync night` the night's line is
-still held to one command's ceiling for the whole pass, mirror included. The
+the pass's and still bound it. Under `sync night` the pass's own work is held
+to one command's ceiling, but the mirror reaches its own ceiling under what is
+left of the night's budget as the firing began, counted from every call the
+firing made (R-2826), so a 700 call plan after a pass that spent 450 reaches
+its gate under a night with room. The
 row and `data.summary.mirror` (`ceiling`, `ceiling_raised`, `ceiling_key`,
 `ceiling_held_to_hour`) name that ceiling. The
 `sync.land.mirror` row is info while it waits and a warning
@@ -924,8 +927,14 @@ when it could not be planned, a folder of it was refused, or another run of
 `organize` waits at the account gate, in which case none is planned beside
 it, or two of the pass's own wait at once. A plan the hour's line stops says
 when the line frees; one the night's budget stops says so, and the next pass
-plans it, and the row names when one command's ceiling set the night's line
-(`night_capped`); one its own ceiling stops says so and is recorded
+plans it. The calls of the last plan that reached its gate or had nothing to
+write, with no folder refused, are recorded (`mirror_whole`, in the
+installation's state), and under a night line whose remainder is below them
+the mirror is not planned and spends nothing, a warning
+(`mirror-night-too-small`) naming the remainder, the last plan's calls and that
+the next firing with room, the attended pass or the app's Sync plans it; a
+record or a gate total that cannot be read is a warning and the mirror is
+planned, the night's line still bounding it. One its own ceiling stops says so and is recorded
 (`mirror_stop`, in the installation's state), and the next pass at a ceiling
 no higher plans nothing, a warning naming the stop (`mirror-stopped-at-ceiling`),
 until its ceiling is above the stop's: `[provider] mirror_calls` raised above
@@ -1327,9 +1336,11 @@ unattended run needs, each a refusal before any provider call:
   process and charged before its first call, and lowers the hour to
   `[provider] night_calls_per_hour` (600). One firing's line is the lower of
   what is left of the night and one command's ceiling, `[provider]
-  calls_per_command` (500), so a firing never spends past either, the account
-  mirror the pass plans last included, whose own `[provider] mirror_calls`
-  does not widen it; its row says when that cap stopped it. A call past
+  calls_per_command` (500), so the pass's own work never spends past either.
+  The account mirror the pass plans last reaches its own `[provider]
+  mirror_calls` under what is left of the night as the firing began, never
+  past it or the hour (R-2826), and is not planned at all, spending nothing,
+  when that remainder is below the calls of the last whole plan. A call past
   the line is not sent and the pass stops as `provider-night-budget`; the
   next firing continues it with `--pass-run`, as it does a pass the hour or a
   cooldown stopped.
@@ -5460,7 +5471,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | A resume that refuses the same way | `crate job cancel JOB_ID` and queue a fresh one. |
 | `provider-call-ceiling` | The command hit the provider call ceiling (`[provider] calls_per_command`, 500, or for the account mirror a sync pass plans, `[provider] mirror_calls`, 1,000). Run the printed command; `--calls N` raises it for one run, as `crate --calls N job resume JOB_ID`, with `--calls-per-hour` beside it when N is above the hour's budget, 1,500. |
 | `provider-budget` | The account has made as many provider calls in the last hour as this command may (`[provider] calls_per_hour`, 1,500, reads stopping at 1,125), counted across every command and copy. Wait until the time it names, then run it again or `crate job resume JOB_ID`; `crate --calls-per-hour N` raises the hour for one run. A `--calls` above the whole hour is refused the same way: lower it, or raise the hour with it. A `label sync` walk over every label refuses first when its estimate will not fit; ask one label with `--next --label NAME`, or one genre's labels with `--genre GENRE`. |
-| `provider-night-budget` | The night pass has made as many provider calls as its line allows, the lower of what is left of `[provider] night_calls` (1,200, noon to noon, counted across every process) and one command's ceiling (500), or what it spent cannot be read. A stop at the line needs nothing: the night pass's next firing continues it, or continue it at the Mac with `crate sync land --pass-run RUN`. A spend that cannot be read refuses every firing of that night and names the ledger and the gate's state file to look at; the next night starts afresh. |
+| `provider-night-budget` | The night pass has made as many provider calls as its line allows, the lower of what is left of `[provider] night_calls` (1,200, noon to noon, counted across every process) and one command's ceiling (500), for the account mirror the pass plans last what is left of `night_calls` as the firing began, or what it spent cannot be read. A stop at the line needs nothing: the night pass's next firing continues it, or continue it at the Mac with `crate sync land --pass-run RUN`. A spend that cannot be read refuses every firing of that night and names the ledger and the gate's state file to look at; the next night starts afresh. |
 | `staging-held` | Another pass is downloading into the staging folder (`sync land`, `label sync --go`, `intake land-set` or `sync night`), named in the message, or `crate schedule install` or `remove` is changing the night's schedule. Wait for it to end, then run this again. |
 | `schedule-launchctl-failed` | launchctl refused to load or unload the night pass's agent; its own words are in the message. An install that failed at the load leaves nothing installed, unless launchd may still hold the agent, when its plist is kept and the message says so; a bootout of the earlier agent that failed leaves it installed as it was. Read `crate schedule show`, then run the verb again. |
 | `schedule-agent-unusable` | The agent `crate schedule show` read cannot be read, its `crate` is gone, launchd holds it with no plist, or it is anything but the agent install writes; the message names each difference. `crate schedule install` replaces it; `crate schedule remove` takes it away. |

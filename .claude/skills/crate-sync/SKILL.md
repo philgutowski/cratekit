@@ -646,8 +646,10 @@ frees), the mirror's own call ceiling (`[provider] mirror_calls`, 1,000, or
 is not planned again at the same ceiling, the row saying so, until
 `mirror_calls` or the pass's `--calls` is raised above the stop's ceiling,
 which the row names, and a run by hand does not clear that), the night's
-budget (under `sync night` held to one command's ceiling, 500, for the whole
-pass, which the row names when it stopped the mirror), or another run of
+budget (under `sync night` the mirror reaches its own ceiling under what is
+left of the night as the firing began, and a night remainder below the last
+whole plan's calls plans nothing, `mirror-night-too-small`, which the next
+firing with room or this pass plans), or another run of
 `organize` waiting at the account gate, which is answered or cleared first
 with the command the row gives. Plan again in place the run the row names;
 only when the row names none (or the pass stopped at its landing), run it

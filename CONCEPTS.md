@@ -319,7 +319,10 @@ counts calls and rate limits, and allows one call in flight. Settings are
   R-2813), `[provider] mirror_calls` (1,000), or `calls_per_command` where that
   is configured higher, held to the hour's budget, or the pass's `--calls`
   (R-2817); a plan that ceiling stopped is not planned again
-  at a ceiling no higher (`mirror_stop`).
+  at a ceiling no higher (`mirror_stop`). Under a night pass the mirror's own
+  scope runs under what is left of the night's budget as the firing began,
+  not the one ceiling cap the pass's own work keeps, and a night remainder
+  below the last whole plan's calls (`mirror_whole`) plans nothing (R-2826).
 - **Identity**: `account`, the person's session, the only one; Cratekit's own
   app credentials were retired with U1071.
 - **One gate per account**: the state file and its lock live under
