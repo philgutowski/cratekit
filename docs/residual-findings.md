@@ -3386,3 +3386,51 @@ attended skill, closed at a sitting.
 **Measured cost.** About 32 MB held once at the real ten second timeout under a crate that floods, driven with a fake; no real crate floods. The communicate path the test does catch is gone.
 
 **Closes when:** the test pins the kept bytes or the threshold is set low enough to kill the mutant without flaking. Ledger only.
+
+---
+
+## R-2805. A resumed mirror folder rename that already landed on the account is planned and sent again
+
+**Found:** at the review of #1632, U1160, 2026-12-19.
+
+**The mechanism.** `mirror.plan` plans a folder rename whenever the ledger record carries an `account_name`, without reading whether the account root already lists the folder under rekordbox's name. An apply stopped after `rename_folder` landed but before `ledger.renamed_mirror` dropped the carried name (the hour's line between the two) leaves a record whose resume plans "rename the root folder 'A' to 'B'" over a folder the account already calls `B`, and sends the rename once more.
+
+**Measured cost.** Driven on the fake at the review: the resume converges, one extra write, and a gate line that names a rename already made. A provider that refused a rename to the name a folder already has was not measured; the attended verification would see it.
+
+**Closes when:** the plan reads `root[folder_id]` and, where it already equals rekordbox's name, plans the ledger's drop alone. Ledger only.
+
+---
+
+## R-2806. A mirrored folder renamed in rekordbox onto a name the library refuses is listed as a folder the library no longer holds
+
+**Found:** at the review of #1632, U1160, 2026-12-19.
+
+**The mechanism.** `read_library` refuses an account name two rekordbox folders take (`_twice`) and drops both folders, so their node ids never reach `mirror_tie.tie`. A folder renamed onto such a name leaves its record untied, and `add_steps` lists it with the leftover line, "the library no longer holds a folder named ...", beside the refusal of the new name.
+
+**Measured cost.** Driven at the review with a library refusing the new name: a false sentence on the gate, nothing written or removed. Renaming one of the two folders clears both.
+
+**Closes when:** the library hands the tie the node ids of the folders it refused, so their records are claimed and not listed. Ledger only.
+
+---
+
+## R-2807. The account folder rename's address, trn:folder and the identifier, is unconfirmed against the live service
+
+**Found:** at the review of #1632, U1160, 2026-12-19.
+
+**The mechanism.** `TidalAccount.rename_folder` builds the client's folder object empty, as `_folder` does, and gives it the address `trn:folder:<id>` for the client's rename. The installed client builds that form for a folder removal (`remove_folders_playlists(type="folder")`) but never for a rename, which reads it off a parsed folder, so the form is inferred, not observed.
+
+**Measured cost.** Not driven against the service; no live call is made from the cloud. If the form is wrong, the root read back refuses the rename honestly and the folder's mirror step fails each run, its playlists unrenamed, until it is fixed.
+
+**Closes when:** a sitting renames a mirrored root folder in rekordbox and the next mirror reads the account folder back renamed, or the read back refuses and the address is corrected. The card's own attended check, a throwaway WIP subfolder, renames playlists only, since WIP's root keeps its name. Closes at a sitting, so ledger only.
+
+---
+
+## R-2808. A mirrored account folder renamed by hand onto a new rekordbox folder's name refuses that folder with a remedy that never comes true
+
+**Found:** at the review of #1632, U1160, round two, 2026-12-19.
+
+**The mechanism.** `mirror.plan` never adopts a root folder another ledger record holds (`_held_elsewhere`), and says the other mirror's rename in rekordbox has not landed. When the holding record carries no `account_name`, no rename is pending: a person renamed that mirror's account folder by hand on Tidal (its rekordbox folder deleted, its record left), then made a rekordbox folder of the same name.
+
+**Measured cost.** Driven at the review: every run refuses the new folder with the false reason, and the remedy "run organize again once the other mirror's rename lands" never comes true, so the folder is not mirrored. On `main` the same input adopted the other record's folder, two records sharing one account folder, so this is a wrong outcome turned into a named refusal, not a new loss.
+
+**Closes when:** the refusal says, where the holding record carries no account name, to rename or remove that folder on the account. Ledger only.
