@@ -29,6 +29,10 @@ FROZEN_VERSION = 1
 #: with none yet, since it was last shown.
 CHANGED = "changed since it was shown"
 
+#: U1151. A prune's two write lists, each by the verb a screen line says it with.
+_TAKE_OFFS = (("take", "takes off"), ("settle", "records as already off"))
+_TAKE_KEYS = tuple(key for key, _verb in _TAKE_OFFS)
+
 #: A row's text fields, every one a string; ``position`` is the one integer.
 _ROW_TEXT = ("artist", "title", "remote_id", "how", "reason")
 
@@ -51,9 +55,9 @@ class Frozen:
     #: Each write set the gate offered that is still worth naming against, by
     #: its digest: the one last offered and the one a recorded answer binds.
     writes: dict[str, dict[str, Any]]
-    #: Each provider track those write sets add, by its row's artist and title,
-    #: so a track named against an answered write set keeps its name once the
-    #: rows it came from are matched afresh.
+    #: Each provider track those write sets add or take off, by its row's (or
+    #: for a take off, the account's) artist and title, so a track named against
+    #: an answered write set keeps its name once its rows are matched afresh.
     named: dict[str, str]
 
     def rows_for(self, name: str, wanted: Sequence[match.Wanted]) -> Held | None:
@@ -77,7 +81,13 @@ def freeze(
     named: Mapping[str, str],
 ) -> dict[str, Any]:
     """The run's record of the rows the gate's plan was decided from, as JSON."""
-    adds = {one for write in writes.values() for set_ in _sets_of(write) for one in set_["add"]}
+    adds = {
+        one
+        for write in writes.values()
+        for set_ in _sets_of(write)
+        for key in ("add", *_TAKE_KEYS)
+        for one in set_.get(key) or ()
+    }
     return {
         "version": FROZEN_VERSION,
         "sets": {
@@ -123,10 +133,14 @@ def _write_set(raw: Any) -> bool:
     return isinstance(listed_sets, list) and all(
         isinstance(one, dict)
         and all(isinstance(one.get(key), str) for key in ("name", "action", "remote_id"))
-        and isinstance(one.get("add"), list)
-        and all(isinstance(ref, str) for ref in one["add"])
+        and "add" in one
+        and all(_strings(one.get(key, [])) for key in ("add", *_TAKE_KEYS))
         for one in listed_sets
     )
+
+
+def _strings(raw: Any) -> bool:
+    return isinstance(raw, list) and all(isinstance(ref, str) for ref in raw)
 
 
 def thawed(raw: Any) -> Frozen | None:
@@ -181,6 +195,18 @@ def _tracks_moved(name: str, was: Sequence[str], now: Sequence[str], called) -> 
     return gained + lost + ([f"{name}: adds the same tracks in another order"] if turned else [])
 
 
+
+
+def _take_offs_moved(name: str, old: Mapping[str, Any], new: Mapping[str, Any], called) -> list[str]:
+    """Each track one set's prune gained or lost since the write set answered."""
+    said: list[str] = []
+    for key, verb in _TAKE_OFFS:
+        was, now = list(old.get(key) or ()), list(new.get(key) or ())
+        said += [f"{name}: now {verb} {called(one)}" for one in now if one not in was]
+        said += [f"{name}: no longer {verb} {called(one)}" for one in was if one not in now]
+    return said
+
+
 def differences(
     before: Mapping[str, Any], after: Mapping[str, Any], names: Mapping[str, str]
 ) -> list[str]:
@@ -200,10 +226,11 @@ def differences(
             for key in ("action", "remote_id")
             if old.get(key) != new.get(key)
         ]
-        said += _tracks_moved(
-            name, list(old.get("add") or ()), list(new.get("add") or ()),
-            lambda one: names.get(one, one),
-        )
+        def called(one: str) -> str:
+            return names.get(one, one)
+
+        said += _tracks_moved(name, list(old.get("add") or ()), list(new.get("add") or ()), called)
+        said += _take_offs_moved(name, old, new, called)
     if not said and before != after:
         said.append("the write set, in a field this build does not name")
     return said
@@ -212,6 +239,7 @@ def differences(
 def hold(
     run, gate: str, frozen: Frozen | None, held: Mapping[str, Held],
     identity: Mapping[str, Any], digest: str, context: dict[str, Any],
+    *, taken: Mapping[str, str] | None = None,
 ) -> None:
     """Freeze ``held`` on ``run`` before ``gate`` is asked, naming what moved on ``context``.
 
@@ -219,6 +247,7 @@ def hold(
     a second continue with no new answer still names what moved since it.
     Frozen before the gate is asked, so the record a refusal saves holds it
     beside the offer, and a stale offer's next answer binds this write set.
+    ``taken`` names each track a prune takes off (U1151), which no row names.
     """
     answered = run.decisions.get(gate)
     bound = answered.digest if answered is not None else None
@@ -228,6 +257,7 @@ def hold(
     named = {
         **(frozen.named if frozen is not None else {}),
         **_names(row for one in [*earlier, *held.values()] for row in one.rows),
+        **(taken or {}),
     }
     if before is not None and before != identity:
         context[CHANGED] = differences(before, identity, named)
