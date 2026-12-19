@@ -311,3 +311,64 @@ def test_the_steps_names_are_the_organize_verbs_own():
     assert sync_owned_step.GATES[sync_owned_step.MIRROR] == organize_cli.ACCOUNT_GATE
     assert sync_owned_step.MIRROR_KIND == account_mirror.MIRROR
     assert ARGV[:3] == ["organize", "--only", account_mirror.MIRROR] and ARGV[3] == "--if-writes"
+
+
+def test_two_of_the_passs_own_mirror_runs_waiting_are_both_held_and_none_planned(
+    machine, monkeypatch, tail
+):
+    first, second = _left(), _left()
+    stand, envelope = _pass(machine, monkeypatch, tail)
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert stand.calls == []
+    assert said["reason"] == sync_owned_step.MIRROR_HELD
+    assert first.run_id in said["message"] and second.run_id in said["message"]
+    assert _note(envelope)["status"] == "warn"
+
+
+def test_a_run_record_that_cannot_be_read_is_named_on_a_warn_row(machine, monkeypatch, tail):
+    import os
+
+    os.makedirs(gates.run_dir(), exist_ok=True)
+    with open(os.path.join(gates.run_dir(), "broken-run.json"), "w", encoding="utf-8") as out:
+        out.write("{ not json")
+    _stand, envelope = _pass(machine, monkeypatch, tail)
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert said["state"] == sync_owned_step.WAITING
+    assert said["unread_runs"] == ["broken-run"]
+    row = _note(envelope)
+    assert row["status"] == "warn" and "broken-run" in row["detail"]
+
+
+def test_a_waiting_run_the_hours_line_stops_planning_again_is_named_still_waiting(
+    machine, monkeypatch, tail
+):
+    state = _left()
+    cfg, _script = machine
+    _owned_whole(cfg, monkeypatch)
+    Stand(monkeypatch, tail)
+    Rotation(monkeypatch, tail)
+    stand = Mirror(monkeypatch, tail)
+    cause = _budget()
+    stand.again = _nothing(refused=(cause.reason, cause.message))
+    envelope = exited(drive(["sync", "land", "--pairs"]))
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["run"]) == (sync_owned_step.UNPLANNED, state.run_id)
+    assert f"run {state.run_id} still waits at {GATE} with the plan it showed before" in said["message"]
+    assert _note(envelope)["status"] == "warn"
+
+
+def test_inbox_the_mirror_could_not_read_is_never_nothing_to_write(machine, monkeypatch, tail):
+    code, envelope = _nothing()
+    unread = {"step": sync_owned_step.INBOX_UNREAD_STEP, "title": "mirror INBOX onto the account",
+              "state": "listed", "detail": "INBOX is not mirrored: the registry names no INBOX",
+              "counts": {}, "plan": []}
+    envelope["data"]["summary"]["areas"]["account"]["steps"].append(unread)
+    _stand, done = _pass(machine, monkeypatch, tail, first=(code, envelope))
+    said = _summary(done)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["reason"]) == (sync_owned_step.UNPLANNED, sync_owned_step.INBOX_UNREAD)
+    assert "the registry names no INBOX" in said["message"]
+    assert _note(done)["status"] == "warn"
+
+
+def test_the_inbox_step_names_are_the_organize_verbs_own():
+    assert sync_owned_step.INBOX_UNREAD_STEP == organize_cli.INBOX_UNREAD_STEP

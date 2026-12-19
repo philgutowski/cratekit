@@ -32,12 +32,12 @@ import dataclasses
 from typing import Any
 
 from cratekit.cli.output import Envelope
-from cratekit.core import rb_writer
+from cratekit.core import provider_gate, rb_writer
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import rotate_cli
 from cratekit.organize import account, account_mirror, rekordbox
-from cratekit.organize.steps import FAILED, Area, area_check, check, selection
+from cratekit.organize.steps import FAILED, LISTED, Area, area_check, check, selection
 
 #: The two gates, one per area. Looked up on ``ctx.entry.gates`` by name.
 REKORDBOX_GATE = "organize.rekordbox.approve"
@@ -52,6 +52,10 @@ NOTHING_TO_WRITE = "organize-nothing-to-write"
 
 #: The account gate's fact naming each mirrored folder's counts (U1159).
 MIRROR_COUNTS_FACT = "mirror counts"
+
+#: The account gate's fact naming the ceiling its continue needs (U1159), the
+#: name the menu bar app reads to continue with ``--calls`` (``pair_screen.CALLS_FACT``).
+CALLS_FACT = "calls to continue"
 
 #: What each gate's go option is.
 APPROVE = "approve"
@@ -253,6 +257,49 @@ def _mirror_counts(area: Area) -> list[str]:
     return lines
 
 
+#: The step the mirror lists INBOX under when it cannot read INBOX's batches (U1159).
+INBOX_UNREAD_STEP = f"{account_mirror.MIRROR}:inbox"
+
+
+def _calls_to_continue(cfg, area: Area, spent_from: Any) -> dict[str, Any]:
+    """The ``--calls`` and hour the run that applies this plan needs (U1159).
+
+    A continue lists the account again as the plan did, then writes, so it
+    needs about what the plan spent plus one call a write, with half again for
+    a margin, in hundreds, never under the configured ceiling. Without it a
+    continue from the app's Approve runs under the configured ceiling, which a
+    whole mirror passes.
+    """
+    settings = provider_gate.GateSettings.from_config(cfg)
+    planned = provider_gate.process_spend().since(spent_from).calls
+    writes = sum(_write_calls(step.counts) for step in area.steps if step.writes)
+    needed = max(settings.calls_per_command, -(-(planned + writes) * 3 // 200) * 100)
+    return {"calls": needed, "calls_per_hour": provider_gate.hour_to_name(needed, settings)}
+
+
+def _write_calls(counts: dict[str, Any]) -> int:
+    """About the calls one mirror step's writes make: one a made or removed node, one a hundred tracks."""
+
+    def count(key: str) -> int:
+        value = counts.get(key)
+        return value if isinstance(value, int) and value > 0 else 0
+
+    made = count("create folder") + count("create playlist") + count("remove playlist")
+    return made + -(-count("add") // 100) + -(-count("remove") // 100)
+
+
+def _unread_steps(area: Area) -> list[Any]:
+    """Every step refused, and INBOX listed as unread: what a plan could not read whole (U1159).
+
+    The mirror LISTS INBOX, rather than refusing it, when the intake tree cannot
+    be read, so a plan with INBOX unread is not one with nothing to write there.
+    """
+    return [
+        step for step in area.steps
+        if step.cause is not None or (step.key == INBOX_UNREAD_STEP and step.state == LISTED)
+    ]
+
+
 def _unasked(ctx, areas: list[Area], names: list[str]) -> Envelope:
     """No area has anything to write: no question is asked (U1159).
 
@@ -261,10 +308,7 @@ def _unasked(ctx, areas: list[Area], names: list[str]) -> Envelope:
     answered (R-2669). With anything refused, nothing is withdrawn: a plan that
     could not be read is not a plan with nothing to write.
     """
-    refused = [
-        area.name for area in areas
-        if area.cause is not None or any(step.cause is not None for step in area.steps)
-    ]
+    refused = [area.name for area in areas if area.cause is not None or _unread_steps(area)]
     said = "no area has anything to write, so no question is asked"
     if refused:
         said += f"; {', '.join(refused)} could not be planned whole, its refusal said, so no offer is withdrawn"
@@ -291,6 +335,9 @@ def organize(ctx) -> Envelope:
     from cratekit.modules.outbound import shell
 
     cfg = shell.load_config("organize.cli")
+    # U1159. WHAT THIS PLAN SPENDS, this process's count, so a plan nested in a
+    # sync pass is measured alone rather than as the pass's whole spend.
+    spent_from = provider_gate.process_spend()
     report = bool(getattr(ctx.args, "report", False))
     chosen = getattr(ctx.args, "only", None)
     only = frozenset(chosen) if chosen else None
@@ -335,6 +382,8 @@ def organize(ctx) -> Envelope:
             counted = _mirror_counts(remote)
             if counted:
                 remote.facts[MIRROR_COUNTS_FACT] = counted
+            if remote.writes and not report:
+                remote.facts[CALLS_FACT] = _calls_to_continue(cfg, remote, spent_from)
             areas.append(remote)
             gates.append((remote, ACCOUNT_GATE, APPLY))
     finally:
@@ -364,6 +413,6 @@ def organize(ctx) -> Envelope:
 
 
 __all__ = [
-    "ACCOUNT_GATE", "KINDS", "MIRROR_COUNTS_FACT", "NOTHING_TO_WRITE", "REKORDBOX_GATE", "build",
+    "ACCOUNT_GATE", "CALLS_FACT", "INBOX_UNREAD_STEP", "KINDS", "MIRROR_COUNTS_FACT", "NOTHING_TO_WRITE", "REKORDBOX_GATE", "build",
     "organize",
 ]

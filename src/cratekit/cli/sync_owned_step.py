@@ -108,6 +108,10 @@ MIRROR_HELD = "mirror-run-waiting"
 #: The account area and the mirror's step kind, as ``organize``'s summary names them.
 ACCOUNT_AREA = "account"
 MIRROR_KIND = "mirror"
+#: The step the mirror lists INBOX under when INBOX cannot be read
+#: (``organize_cli.INBOX_UNREAD_STEP``), and the reason the row gives it.
+INBOX_UNREAD_STEP = "mirror:inbox"
+INBOX_UNREAD = "inbox-unread"
 #: Each verb rehearsed under its waiting run, the words that rehearse it, and
 #: what its messages call what it writes: the twin when the rule requires,
 #: the rotation always, since every write of it is a change.
@@ -308,24 +312,35 @@ def plan_rotate(chain: tail.Chain) -> dict[str, Any]:
     return record
 
 
-def mirror_held() -> tuple[list[Waiting], list[str]]:
+def mirror_held() -> tuple[list[tuple[Waiting, str]], list[str]]:
     """Every run of ``organize`` waiting at the account gate the pass may not plan in place (U1159).
 
-    A run of any other command line, a person's own, or one of the pass's own
-    holding an answer, which its continue applies: the pass plans no second
-    mirror beside either, so two waiting mirror runs never stand at once.
+    A run of any other command line, a person's own; one of the pass's own
+    holding an answer that no longer binds its offer; or every run of the
+    pass's own when more than one waits, which planning one in place would
+    leave beside it. The pass plans no mirror while any is held, so it never
+    stands a second waiting run beside one. A run whose answer still binds
+    its offer waits no more by :func:`gates.waiting`, whether or not its
+    continue ran, and is not seen here (U1159's record names it a residual).
     """
     states, unread = _records()
-    held: list[Waiting] = []
+    held: list[tuple[Waiting, str]] = []
+    ours: list[Waiting] = []
     for state in states:
         if state.verb != VERBS[MIRROR]:
             continue
         waits = gates.waiting(state)
         if waits is None or waits.gate != GATES[MIRROR]:
             continue
-        answered = bool(state.decisions)
-        if answered or tuple(state.argv or ()) != MIRROR_ARGV:
-            held.append(Waiting(state.run_id, waits.gate, answered))
+        one = Waiting(state.run_id, waits.gate, bool(state.decisions))
+        if one.answered:
+            held.append((one, "holding an answer over a plan that has since moved"))
+        elif tuple(state.argv or ()) != MIRROR_ARGV:
+            held.append((one, "another command's"))
+        else:
+            ours.append(one)
+    if len(ours) > 1:
+        held.extend((one, "one of several of the pass's own") for one in ours)
     return held, unread
 
 
@@ -341,10 +356,8 @@ def plan_mirror(chain: tail.Chain) -> dict[str, Any]:
     held, unread = mirror_held()
     if held:
         named = "; ".join(
-            f"run {one.run_id} waits at {one.gate}"
-            + (", holding an answer its continue applies" if one.answered else ", another command's")
-            + f", which {one.clears} clears"
-            for one in held
+            f"run {one.run_id} waits at {one.gate}, {why}, which {one.clears} clears"
+            for one, why in held
         )
         record = _record(
             MIRROR, "", UNPLANNED, reason=MIRROR_HELD,
@@ -398,6 +411,11 @@ def read_mirror(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) 
          "message": str(one.get("detail") or "")}
         for one in steps if one.get("state") == "refused"
     ]
+    # INBOX UNREAD IS LISTED, NEVER REFUSED, by the mirror: not nothing to write.
+    refused.extend(
+        {"step": INBOX_UNREAD_STEP, "reason": INBOX_UNREAD, "message": str(one.get("detail") or "")}
+        for one in steps if one.get("step") == INBOX_UNREAD_STEP and one.get("state") == "listed"
+    )
     if cause is None and code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
         if not refused:
             return _record(verb, job_id, SAME, message=f"{command} had nothing to write, so no gate waits")
@@ -481,7 +499,11 @@ def _refusal(one: Mapping[str, Any]) -> str:
     """One refusal, the hour's line and the pass's ceiling said as what they are."""
     lead = {
         provider_gate.BUDGET: "the hour's line stopped it, and it can run once the line frees",
-        provider_gate.CEILING: "the pass's call ceiling stopped it",
+        provider_gate.CEILING: (
+            "the pass's call ceiling stopped it, so a pass with a higher ceiling plans it, or "
+            "run it by hand with a higher --calls"
+        ),
+        provider_gate.NIGHT: "the night's budget stopped it, so the next pass plans it",
     }.get(str(one["reason"]))
     where = f"{one['step']}, " if one["step"] else ""
     said = f"{where}{one['reason']}"

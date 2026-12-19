@@ -135,3 +135,42 @@ def test_the_account_gate_counts_each_mirrored_folder(world, monkeypatch):
         f"0 taken off, {step['counts']['unmatched']} row(s) unmatched"
     )
     assert all(line.endswith("row(s) unmatched") for line in lines), lines
+
+
+def test_inbox_unread_asks_nothing_and_withdraws_nothing(world, monkeypatch):
+    from cratekit.organize import account_mirror
+
+    cfg = world[0]
+    _settled(monkeypatch)
+    _made_after(cfg, "Made And Then Gone")
+    run_id = _refused(IF_WRITES, ACCOUNT_GATE)["run_id"]
+    _removed_playlist(cfg, "Made And Then Gone")
+    said = "INBOX is not mirrored: the database is older than the registry"
+    monkeypatch.setattr(account_mirror, "_inbox", lambda *_args, **_kwargs: ("", said))
+    code, done = _again(run_id, IF_WRITES)
+    assert code == OK, done
+    (nothing,) = [one["message"] for one in done["warnings"] if one["code"] == organize_cli.NOTHING_TO_WRITE]
+    assert "so no offer is withdrawn" in nothing, nothing
+    waits = gates.waiting(gates.load(run_id))
+    assert waits is not None and waits.gate == ACCOUNT_GATE
+
+
+def test_the_account_gate_names_the_calls_its_continue_needs(world, monkeypatch):
+    cfg, _fake, held, _inbox, _ids = world
+    _settled(monkeypatch)
+    _made_after(cfg)
+    # THE ACCOUNT'S LISTING SPENDS 677 CALLS, as a refresh of the whole mirror did live.
+    spent = [provider_gate.Spend()]
+    listed = held.folders
+
+    def folders():
+        spent.append(provider_gate.Spend(calls=spent[-1].calls + 677))
+        return listed()
+
+    monkeypatch.setattr(held, "folders", folders)
+    monkeypatch.setattr(provider_gate, "process_spend", lambda: spent[-1])
+    shown = _refused(IF_WRITES, ACCOUNT_GATE)["cause"]["detail"]["shown"]
+    fact = shown[organize_cli.CALLS_FACT]
+    # 677 the plan spent and the one playlist made, half again, in hundreds.
+    assert fact["calls"] == 1100, fact
+    assert fact["calls_per_hour"] is None or fact["calls_per_hour"] >= 1100

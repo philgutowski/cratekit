@@ -624,24 +624,29 @@ the clear, the rotation answered, a resort), plan the waiting run again in
 place first, so it reads the tree those writes left
 (`docs/solutions/integration-issues/an-account-step-that-reads-the-tree-lags-the-database-areas-writes-of-the-same-organize.md`):
 
-    crate --output json --run RUN_ID organize --only mirror --if-writes
+    crate --calls 1500 --output json --run RUN_ID organize --only mirror --if-writes
 
 It shows its gate afresh, or ends with no question and withdraws the run when
 there is nothing to write. Then read its plan and answer as the session:
 
     crate run decide RUN_ID organize.account.apply apply --actor session --continue
 
-The answer applies the plan its gate showed, rebuilt from the plan frozen on
-the run (R-1031), so a write between plan and answer reaches the account on
-the next pass's mirror rather than refusing. It writes the account and never
-the database, so no rehearsal or backup acknowledgment applies. With no run
-waiting (the pass stopped at its landing, or its row is a warn row), run it
-yourself the same way without `--run`: `crate --output json organize --only
-mirror --if-writes`. A warn row names why it was not planned: the hour's line
-or the pass's ceiling, with when it can run, or another run of `organize`
-waiting at the account gate, which is answered or cleared first. A plan is a
-full listing of the account and a match for every row not yet linked, about
-700 calls; run it under `nohup` and wait on its pid. Report what it created
+putting before `run` the `--calls` and `--calls-per-hour` the gate's `calls
+to continue` fact names, since a continue under the default ceiling of 500
+stops part way. The answer applies the plan its gate showed, rebuilt from the
+plan frozen on the run (R-1031), so a write between plan and answer reaches
+the account on the next pass's mirror rather than refusing. It writes the
+account and never the database, so no rehearsal or backup acknowledgment
+applies. A warn row says why and names any run still waiting: a folder
+refused or INBOX unread beside a waiting gate, the hour's line (with when it
+frees), the pass's call ceiling or the night's budget, or another run of
+`organize` waiting at the account gate, which is answered or cleared first
+with the command the row gives. Plan again in place the run the row names;
+only when the row names none (or the pass stopped at its landing), run it
+yourself the same way without `--run`: `crate --calls 1500 --output json
+organize --only mirror --if-writes`. A plan is a full listing of the account
+and a match for every row not yet linked, about 700 calls; run it under
+`nohup` and wait on its pid. Report what it created
 and removed per folder and each row it names unmatched; a renamed playlist is
 one created and one removed.
 
@@ -666,8 +671,9 @@ One message, in this order, and nothing before it except a stop:
 4. **The account.** The playlists marked, by pass, and where each was filed,
    and every track `sync removed` offered, kept or left, with those it took
    out of the collection and their files, waiting for `delete review`.
-   Then the mirror: per folder, the playlists it created, renamed and
-   removed on the account, and each row it named unmatched.
+   Then the mirror: per folder, the playlists it created and removed on
+   the account (a renamed playlist is one of each), and each row it named
+   unmatched.
 5. **What was refused or left.** Every download refused (`lossy-refused`
    above all), the genre guess (`data.summary.guess`: how many files carried a
    genre before and after it, and the ties it wrote, from the `tag-guess-split`

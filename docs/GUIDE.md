@@ -911,12 +911,15 @@ unmatched) and the calls its plan spent, which count against the pass's own
 ceilings; the `sync.land.mirror` row is info while it waits and a warning
 when it could not be planned, a folder of it was refused, or another run of
 `organize` waits at the account gate, in which case none is planned beside
-it. A plan the hour's line or the ceiling stops says when it can run, and the
-next pass plans it again. A mirror with nothing to write asks nothing; one
+it, or two of the pass's own wait at once. A plan the hour's line stops says
+when the line frees; one the pass's call ceiling or the night's budget stops
+says so, and a pass with room plans it; INBOX the mirror could not read is a
+warning, never read as nothing to write. A mirror with nothing to write asks nothing; one
 left waiting is planned again in place, and withdrawn when it plans nothing.
 It is never rehearsed, an account step alone. Answer it in the approval
-window, whose `mirror counts` fact names each folder, or as the `crate-sync`
-skill says; the answer applies the plan its gate showed, and a write since
+window, whose `mirror counts` fact names each folder and whose `calls to
+continue` fact names the ceiling its continue needs, which the window passes
+on, or as the `crate-sync` skill says; the answer applies the plan its gate showed, and a write since
 reaches the account on the next pass's mirror.
 
 A fresh pass takes every download `sync pair` queued (an `intake playlist`
@@ -3765,9 +3768,11 @@ repeatable, plans just those steps; a side with no kind named is not asked.
 `--if-writes` asks nothing when neither side has anything to write, as a sync
 pass runs the mirror (U1159): a run that showed its gate and now plans
 nothing waits no more, its offer withdrawn, unless a step was refused (the
-hour's line stopping the account's read, say), which withdraws nothing. The
-account gate's `mirror counts` names each mirrored folder's playlists made
-and removed, tracks added and taken off, and rows unmatched.
+hour's line stopping the account's read, say) or INBOX could not be read,
+which withdraws nothing. The account gate's `mirror counts` names each
+mirrored folder's playlists made and removed, tracks added and taken off, and
+rows unmatched, and its `calls to continue` the `--calls` the apply needs:
+what the plan spent and a call a write, half again.
 
 | Side | Kind | Does |
 |---|---|---|
