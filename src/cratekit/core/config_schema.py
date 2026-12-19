@@ -493,8 +493,11 @@ DEFAULT_PROVIDER_NIGHT_CALLS = 1200
 
 
 #: The hour's budget the night pass holds the account to (U293). The lower of
-#: this and ``calls_per_hour`` holds.
-DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 600
+#: this and ``calls_per_hour`` holds. R-2828: 1,000, so the account mirror's own
+#: ceiling, held to this hour under a night, holds a whole plan (677 to 805
+#: calls measured) and a firing can plan one to its gate, still under the
+#: night's ``night_calls``.
+DEFAULT_PROVIDER_NIGHT_CALLS_PER_HOUR = 1000
 
 
 #: The ceiling of its own the account mirror a sync pass plans last runs under
