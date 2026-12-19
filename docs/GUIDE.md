@@ -1772,14 +1772,17 @@ The batch folder's name, unless `--name` gives one, and its INBOX playlist's:
 
 A second batch folder of the same name the same day gets ` 2`, then ` 3`.
 **The INBOX playlist reads the month at the end**, so INBOX reads one way in
-rekordbox and on the account: a folder name that opens with a date, `--name`
-included, names its playlist with the date's month and year at the end, and a
+rekordbox and on the account: on a database native intake tree, a folder name
+that opens with a date, `--name` included, names its playlist with the date's
+month and year at the end, and a
 second batch of one source in one month, the same day or not, gets
 `Downloads oct 26 2`, numbered past every name INBOX and its Archive hold, so
 two batches never share a playlist; the folder keeps its date first name. Any
-other `--name` names the playlist as given. A batch landed into again with
-`--name` joins the playlist its first landing recorded, by identifier, under
-whatever name it carries now. **A sync
+other `--name` names the playlist as given, and so does the xml bridge. A
+batch landed into again with `--name` joins the playlist its first landing
+recorded, by identifier, under whatever name it carries now, or, with no such
+record, a playlist directly under INBOX named exactly as the folder, a batch
+made before this form. **A sync
 pass's landing is dated by the day the pass began**, not the day it is
 answered: a pass that stops at its landing gate in the evening and is
 approved the next morning with `crate run decide --continue` on the landing's
@@ -1795,7 +1798,9 @@ dated` line. A landing of no pass, a label run's included, is dated today. A
 pass that swept your own account playlists also gives each its own INBOX
 playlist, named as on the account with the landing's month and year at the
 end, lower case: `Melodic and Deep dec 26`. A second landing of it in the same
-month gets `Melodic and Deep dec 26 2`. A playlist named before this form came
+month gets `Melodic and Deep dec 26 2`, and so does one whose name INBOX or the
+batch's own playlist already takes, an account playlist named `Tidal playlists`
+among them. A playlist named before this form came
 in, `Melodic and Deep 2026-12-09`, keeps its name until you rename it with
 `crate playlist redate`, below.
 

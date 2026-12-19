@@ -194,7 +194,9 @@ _ARGUMENTS: tuple[tuple[str, dict[str, Any], str], ...] = (
      "added when that is taken); on a database native intake tree a name "
      "that opens with a date names the batch playlist under INBOX with the "
      "month at the end, 'Tidal playlists oct 26', numbered past what INBOX "
-     "holds, and any other name names it as given"),
+     "holds, unless the batch's recorded playlist, or one directly under INBOX "
+     "of exactly that name, is there to land into again; any other name names "
+     "it as given"),
     ("--pass", {"dest": "pass_name", "metavar": "PASS"},
      "the pass these files were acquired under, as crate intake missing --run "
      "or crate label sync --go printed it; the intake file is named for it, so "

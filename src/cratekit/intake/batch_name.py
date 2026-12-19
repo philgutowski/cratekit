@@ -605,13 +605,14 @@ def date_first_form(name: str, *, counted: Callable[[str], bool]) -> OldName | N
     """
     if not is_default_shape(name):
         return None
-    day = _iso_day(name[:10])
+    opened, _, words = name.partition(" ")
+    day = _iso_day(opened)
     if day is None:
         return None
-    words, count = name[11:], 1
+    count = 1
     head, _, last = words.rpartition(" ")
     number = count_of(last)
-    if number is not None and head and counted(f"{name[:10]} {head}"):
+    if number is not None and head and counted(f"{opened} {head}"):
         words, count = head, number
     if not words or " ".join(words.split()) != words:
         return None

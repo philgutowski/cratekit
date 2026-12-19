@@ -7,7 +7,7 @@ description = "date_first_form: take a last number as the folder's count without
 file = "src/cratekit/intake/batch_name.py"
 surface = "user"
 tests = ["tests/test_u1162_inbox_month_last.py", "tests/test_intake_land_native.py", "tests/test_intake_land_filed.py", "tests/test_intake_land_account_playlists_native.py", "tests/test_u1146_pass_day.py"]
-old = '''    if number is not None and head and counted(f"{name[:10]} {head}"):'''
+old = '''    if number is not None and head and counted(f"{opened} {head}"):'''
 new = '''    if number is not None and head:'''
 
 [[rows]]
