@@ -3660,3 +3660,65 @@ with no step to remember still needs one.
 The verb's `--name` help says so, naming the database native tree as where a date first name becomes the month at the end (fixed in the review's round).
 
 **Closes when:** the bridge records its playlist's id, or retires, and names its playlist by `batch_name.inbox_base`. Ledger only.
+
+---
+
+## R-2825. The account mirror's recorded stop at its own ceiling holds every later pass back until the ceiling is raised, however the account has changed since
+
+**Found:** at the build of R-2817 (#1643), 2026-12-19.
+
+**The mechanism.** `sync_owned_step.plan_mirror` records a mirror plan its
+own ceiling stopped in the installation state entry `mirror_stop`, and every
+later pass at a ceiling no higher plans nothing (`mirror-stopped-at-ceiling`).
+The record has no age: if the account shrinks so a whole plan would now fit,
+the pass still skips it until `[provider] mirror_calls` is raised, a pass is
+run with a higher `--calls`, or the mirror is planned by hand and reaches its
+gate through a pass. A mirror run by hand with `crate organize --only mirror`
+does not clear it, though the ceiling refusal's own row and the crate-sync
+skill name a run by hand as a way to plan it, so a person who follows that
+advice and applies the plan still sees every later pass skip the mirror
+until the key is raised.
+
+**Measured cost.** Driven by the round one review on R-2813's stand: a third
+pass whose plan had shrunk to 800 calls was still skipped at a ceiling of
+1,000, with no call made. Nothing is lost: the warn row names the stop, when
+it was, and the key to raise on every pass it skips, and one pass at a higher
+ceiling clears it. Whether a whole plan passes 1,000 calls is unmeasured; the
+largest measured is 805.
+
+**Closes when:** the record expires after a set age, or is keyed on more
+than the ceiling, or a run of the mirror by hand that reaches its gate clears
+it too. Ledger only: the row says what to
+do, and nothing is lost.
+
+---
+
+## R-2826. A night pass's line still holds the whole pass, mirror included, to one command's ceiling, so the night pass cannot plan a whole account mirror
+
+**Found:** at the build of R-2817 (#1643), 2026-12-19.
+
+**The mechanism.** `provider_gate.night` holds a `sync night` firing to the
+lower of what is left of `[provider] night_calls` (1,200) and one command's
+ceiling, `[provider] calls_per_command` (500). R-2817 gave the account mirror
+a ceiling of its own, `[provider] mirror_calls` (1,000), but the night's line
+is asked before any ceiling, so under `sync night` the mirror still has only
+what the pass left of 500. A whole mirror plan has cost about 677 to 805
+calls, so the night pass never plans a whole mirror; its row now names that
+the cap stopped it (`night_capped`), and the attended pass or the app's Sync
+plans it. Widening the night's spend is a configured number's change the card
+did not settle, so the cap was kept, decided by the standing rule to take the
+conservative option.
+
+**Measured cost.** Driven on a real gate and fake clock under
+`crate sync land --pairs` inside a night line of 600 (`tests/test_sync_land_mirror_ceiling.py`):
+the line is 500, capped, and the mirror stops at 50 calls after a pass that
+spent 450, a warn row naming the cap. A stop by the night's line is not
+recorded as a stop at the mirror's ceiling, so every firing plans the mirror
+again and spends what it has left of its line on a plan that cannot finish,
+as before this unit. No live night was run.
+
+**Closes when:** Phillip decides whether the night's line lets the mirror
+reach its own ceiling (for example the line as the lower of the night's
+remainder and one command's ceiling plus the mirror's), or keeps the cap.
+It earns an issue under the board bar's (c): an unattended night pass cannot
+finish the account mirror.
