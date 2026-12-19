@@ -993,11 +993,13 @@ def _check_night_pass(inputs: _Inputs) -> Finding:
 def _check_night_version(inputs: _Inputs) -> Finding:
     """The Cratekit the night's agent and its retry run, beside this copy's (U1157).
 
-    ``crate schedule show`` reads the same rows as ``warn``; doctor has no warn,
-    so an agent older than this copy, or one whose version cannot be read, is a
-    FAIL, and a sitting's readiness sees it. Equal or newer is OK, and no agent
-    installed is a note. The plist is read as ``show`` reads it, and the
-    version by the agent's own ``crate --version`` under a short timeout.
+    ``crate schedule show`` reads the same rows as ``warn``. Doctor has no warn,
+    and never a FAIL, since an older night still runs and this runs inside
+    ``crate setup``, as the release check is not; so an agent older than this
+    copy, or one whose version cannot be read, is a note whose words open
+    ``warn:``, equal or newer is OK, and no agent installed is a note. The
+    plist is read as ``show`` reads it, and the version by the agent's own
+    ``crate --version`` under a short timeout.
     """
     from cratekit.cli import schedule  # noqa: PLC0415 - the schedule's own reading
 
@@ -1015,11 +1017,12 @@ def _check_night_version(inputs: _Inputs) -> Finding:
             detail="no night agent is installed, so no copy of Cratekit runs the night",
         )
     behind = any(version.status == schedule.WARN for version in versions)
+    detail = "; ".join(version.words for version in versions)
     return Finding(
         key=NIGHT_VERSION_CHECK,
         title=title,
-        status=Status.FAIL if behind else Status.OK,
-        detail="; ".join(version.words for version in versions),
+        status=Status.INFO if behind else Status.OK,
+        detail=f"warn: {detail}" if behind else detail,
     )
 
 

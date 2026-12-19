@@ -473,7 +473,7 @@ def read_agent(path: Path | None = None) -> Installed | None:
 #: How long an agent's ``crate --version`` may take before it reads as cannot report.
 VERSION_TIMEOUT = 10.0
 
-#: The most of ``crate --version``'s answer kept, so a script that floods is cut.
+#: The most of ``crate --version``'s answer kept; the rest is read and dropped.
 VERSION_READ_LIMIT = 200
 
 #: The row each agent's version is said in, by ``show`` and by ``crate doctor``.
@@ -499,7 +499,8 @@ def crate_version(crate: str) -> tuple[str | None, str | None]:
     so a hung script, or a child it left holding the pipe, reads as cannot
     report and never stalls the report.
     """
-    import signal  # noqa: PLC0415 - the one other seam that starts a process
+    import selectors  # noqa: PLC0415 - the one other seam that starts a process
+    import signal  # noqa: PLC0415 - see above
     import subprocess  # noqa: PLC0415 - see above
 
     if not crate_runs(crate):
@@ -515,23 +516,40 @@ def crate_version(crate: str) -> tuple[str | None, str | None]:
         )
     except OSError as exc:
         return None, f"{crate} could not be started ({exc.strerror or exc})"
+    assert child.stdout is not None
+    deadline = time.monotonic() + VERSION_TIMEOUT
+    out, ended = b"", False
+    # Read in chunks, keeping at most VERSION_READ_LIMIT bytes, until the pipe
+    # closes or the time runs out, so a flood costs no memory and a hang no time.
+    with selectors.DefaultSelector() as ready:
+        ready.register(child.stdout, selectors.EVENT_READ)
+        while (left := deadline - time.monotonic()) > 0:
+            if not ready.select(left):
+                continue
+            chunk = os.read(child.stdout.fileno(), 4096)
+            if not chunk:
+                ended = True
+                break
+            out = (out + chunk)[:VERSION_READ_LIMIT]
     try:
-        out, _ = child.communicate(timeout=VERSION_TIMEOUT)
+        if not ended:
+            raise subprocess.TimeoutExpired([crate, "--version"], VERSION_TIMEOUT)
+        child.wait(timeout=max(deadline - time.monotonic(), 0.01))
     except subprocess.TimeoutExpired:
         try:
             os.killpg(child.pid, signal.SIGKILL)
         except OSError:
             child.kill()
-        if child.stdout is not None:
-            child.stdout.close()
+        child.stdout.close()
         try:
             child.wait(timeout=VERSION_TIMEOUT)
         except subprocess.TimeoutExpired:
             pass
         return None, f"{crate} --version did not answer within {VERSION_TIMEOUT:g} seconds"
+    child.stdout.close()
     if child.returncode != 0:
         return None, f"{crate} --version exited {child.returncode}"
-    words = out[:VERSION_READ_LIMIT].decode(errors="replace").strip()
+    words = out.decode(errors="replace").strip()
     line = words.splitlines()[0].strip() if words else ""
     if not line:
         return None, f"{crate} --version printed nothing"

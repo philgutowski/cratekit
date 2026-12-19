@@ -191,7 +191,10 @@ def _imported(node: ast.AST) -> set[str]:
 
 #: The two seams that start a process, and what each imports: launchctl, and
 #: the agents' own ``crate --version`` (U1157).
-SEAMS = {"launchctl": {"subprocess"}, "crate_version": {"subprocess", "signal"}}
+SEAMS = {
+    "launchctl": {"subprocess"},
+    "crate_version": {"subprocess", "signal", "selectors"},
+}
 
 
 def test_only_the_one_seam_starts_a_process():
@@ -1225,11 +1228,27 @@ def test_an_agent_whose_crate_is_missing_or_not_executable_warns(versioned, crat
     assert rows[schedule.NIGHT_VERSION_KEY]["status"] == "warn"
 
 
-def test_a_hung_crate_reads_as_cannot_report_and_never_stalls(versioned, crate, monkeypatch):
+def _alive(pid: int) -> bool:
+    """Whether ``pid`` still runs; a zombie waiting on a reaper does not."""
+    stat = Path(f"/proc/{pid}/stat")
+    if Path("/proc").is_dir():
+        try:
+            return stat.read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except (OSError, IndexError):
+            return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def test_a_hung_crate_reads_as_cannot_report_and_never_stalls(versioned, crate, monkeypatch, tmp_path):
     monkeypatch.setattr(schedule, "VERSION_TIMEOUT", 0.5)
     drive(["schedule", "install"])
+    pid = tmp_path / "pid"
     # Not exec: the sleep is a child that keeps the pipe open after the script is killed.
-    _says(crate, "sleep 60\necho 9.9.9")
+    _says(crate, f"sleep 60 &\necho $! > {pid}\nwait\necho 9.9.9")
 
     started = datetime.now(timezone.utc)
     row = _version_rows()[schedule.NIGHT_VERSION_KEY]
@@ -1237,6 +1256,33 @@ def test_a_hung_crate_reads_as_cannot_report_and_never_stalls(versioned, crate, 
 
     assert row["status"] == "warn" and "did not answer within 0.5 seconds" in row["detail"]
     assert took < 10, f"show took {took:.1f}s over a hung crate"
+    child = int(pid.read_text())
+    for _ in range(50):
+        if not _alive(child):
+            break
+        real_pause(0.05)
+    alive = _alive(child)
+    if alive:
+        os.kill(child, 9)
+    assert not alive, "the hung crate's child was left running"
+
+
+def test_a_crate_that_floods_is_read_in_bounded_memory(versioned, crate, monkeypatch):
+    monkeypatch.setattr(schedule, "VERSION_TIMEOUT", 0.5)
+    drive(["schedule", "install"])
+    _says(crate, "exec yes 1.4.0")
+    import tracemalloc
+
+    tracemalloc.start()
+    try:
+        row = _version_rows()[schedule.NIGHT_VERSION_KEY]
+        _now, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert row["status"] == "warn" and "did not answer" in row["detail"]
+    # Read whole, half a second of yes is hundreds of megabytes.
+    assert peak < 50_000_000, f"the read held {peak} bytes"
 
 
 def test_the_version_is_asked_with_one_flag_no_input_and_only_a_path(versioned, crate, tmp_path):
@@ -1313,7 +1359,7 @@ def test_a_retry_plist_naming_no_crate_warns(versioned, agents):
     assert row["status"] == "warn" and "names no crate" in row["detail"]
 
 
-def test_doctor_fails_an_older_night_passes_a_level_one_and_notes_none(versioned, crate):
+def test_doctor_notes_an_older_night_passes_a_level_one_and_notes_none(versioned, crate):
     from cratekit.cli import doctor_state
     from cratekit.cli.findings import Status
 
@@ -1324,14 +1370,17 @@ def test_doctor_fails_an_older_night_passes_a_level_one_and_notes_none(versioned
     drive(["schedule", "install"])
     _says(crate, "echo 1.3.0")
     behind = doctor_state._check_night_version(None)
-    assert behind.status is Status.FAIL and "older than this copy's 1.4.0" in behind.detail
+    # Never a FAIL, which crate setup would refuse on, the release check's rule.
+    assert behind.status is Status.INFO and behind.detail.startswith("warn: ")
+    assert "older than this copy's 1.4.0" in behind.detail
 
     _says(crate, "echo 1.4.0")
     level = doctor_state._check_night_version(None)
     assert level.status is Status.OK and "the same as this copy" in level.detail
 
     _says(crate, "exit 1")
-    assert doctor_state._check_night_version(None).status is Status.FAIL
+    unread = doctor_state._check_night_version(None)
+    assert unread.status is Status.INFO and unread.detail.startswith("warn: ")
 
 
 def test_doctor_reports_the_night_version_beside_the_night_line(versioned, crate):
@@ -1341,5 +1390,6 @@ def test_doctor_reports_the_night_version_beside_the_night_line(versioned, crate
     code, envelope = drive(["doctor"])
 
     found = {row["key"]: row for row in envelope["data"]["checks"]}
-    assert found[schedule.NIGHT_VERSION_KEY]["status"] == "fail", code
+    assert found[schedule.NIGHT_VERSION_KEY]["status"] == "info", code
+    assert found[schedule.NIGHT_VERSION_KEY]["detail"].startswith("warn: ")
     assert "older than this copy's" in found[schedule.NIGHT_VERSION_KEY]["detail"]
