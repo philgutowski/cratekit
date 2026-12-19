@@ -17,7 +17,10 @@ reads it loaded; anything less is refused and the plist removed once launchd
 reads it absent. The plist carries a fixed ``PATH``, the configuration, state
 and provider gate directories as the install resolved them, and the overrides
 set at the install, all absolute, never a credential. :func:`launchctl` is the
-one place a process starts, replaced in every test.
+one place a process starts on launchd's behalf, replaced in every test;
+:func:`crate_version` is the other, the agents' own ``crate --version``, which
+``show`` and ``crate doctor`` read to warn when the night runs an older copy
+than the one in use (U1157).
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import cratekit
 from cratekit.cli import night_retry, output, registry, sync_night
 from cratekit.cli.output import Envelope
 from cratekit.core import binaries, config, staging_lock
@@ -371,13 +375,8 @@ def _interval(value: Any) -> tuple[int, int] | None:
     return hour, minute
 
 
-def read_agent(path: Path | None = None) -> Installed | None:
-    """The installed plist, None when there is none, ``ValueError`` when unreadable.
-
-    Every difference from the plist this build writes is a problem, judged by
-    what launchd will do, and any problem fails ``show``.
-    """
-    target = path if path is not None else plist_path()
+def _load_plist(target: Path, label: str, what: str) -> dict[str, Any] | None:
+    """The plist at ``target`` labelled ``label``, None when absent, ``ValueError`` otherwise."""
     try:
         data = target.read_bytes()
     except FileNotFoundError:
@@ -388,8 +387,21 @@ def read_agent(path: Path | None = None) -> Installed | None:
         document = plistlib.loads(data)
     except Exception:  # noqa: BLE001 - plistlib raises several unrelated types
         raise ValueError(f"{target} is not a property list") from None
-    if not isinstance(document, dict) or document.get("Label") != LABEL:
-        raise ValueError(f"{target} is not the night pass's agent")
+    if not isinstance(document, dict) or document.get("Label") != label:
+        raise ValueError(f"{target} is not {what}")
+    return document
+
+
+def read_agent(path: Path | None = None) -> Installed | None:
+    """The installed plist, None when there is none, ``ValueError`` when unreadable.
+
+    Every difference from the plist this build writes is a problem, judged by
+    what launchd will do, and any problem fails ``show``.
+    """
+    target = path if path is not None else plist_path()
+    document = _load_plist(target, LABEL, "the night pass's agent")
+    if document is None:
+        return None
     problems: list[str] = []
     keys = set(document)
     if keys != PLIST_KEYS:
@@ -452,6 +464,213 @@ def read_agent(path: Path | None = None) -> Installed | None:
         environment=env,
         problems=tuple(problems),
     )
+
+
+# ---------------------------------------------------------------------------
+# The version each agent runs (U1157)
+# ---------------------------------------------------------------------------
+
+#: How long an agent's ``crate --version`` may take before it reads as cannot report.
+VERSION_TIMEOUT = 10.0
+
+#: The most of ``crate --version``'s answer kept; the rest is read and dropped.
+VERSION_READ_LIMIT = 200
+
+#: The row each agent's version is said in, by ``show`` and by ``crate doctor``.
+NIGHT_VERSION_KEY = "schedule.night_version"
+RETRY_VERSION_KEY = "schedule.retry_version"
+
+WARN = "warn"
+INFO = "info"
+
+
+def running_version() -> str:
+    """The version of the Cratekit copy in use, the one the agents are measured against."""
+    return cratekit.__version__
+
+
+def crate_version(crate: str) -> tuple[str | None, str | None]:
+    """What ``crate --version`` prints for an agent's ``crate``, else why it cannot say.
+
+    ``--version`` exits inside the parser before any verb runs, so nothing is
+    read from the network or the keychain and nothing is written. It runs in a
+    session of its own with stdin closed and only ``PATH`` set, and one past
+    :data:`VERSION_TIMEOUT` is killed with its whole group and its pipe closed,
+    so a hung script, or a child it left holding the pipe, reads as cannot
+    report and never stalls the report.
+    """
+    import selectors  # noqa: PLC0415 - the one other seam that starts a process
+    import signal  # noqa: PLC0415 - see above
+    import subprocess  # noqa: PLC0415 - see above
+
+    if not crate_runs(crate):
+        return None, f"{crate} is not an executable file"
+    try:
+        child = subprocess.Popen(  # noqa: S603 - the agent's own absolute crate, one fixed flag
+            [crate, "--version"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env={"PATH": os.pathsep.join(SYSTEM_PATH)},
+            start_new_session=True,
+        )
+    except OSError as exc:
+        return None, f"{crate} could not be started ({exc.strerror or exc})"
+    assert child.stdout is not None
+    deadline = time.monotonic() + VERSION_TIMEOUT
+    out, ended = b"", False
+    # Read in chunks, keeping at most VERSION_READ_LIMIT bytes, until the pipe
+    # closes or the time runs out, so a flood costs no memory and a hang no time.
+    with selectors.DefaultSelector() as ready:
+        ready.register(child.stdout, selectors.EVENT_READ)
+        while (left := deadline - time.monotonic()) > 0:
+            if not ready.select(left):
+                continue
+            chunk = os.read(child.stdout.fileno(), 4096)
+            if not chunk:
+                ended = True
+                break
+            out = (out + chunk)[:VERSION_READ_LIMIT]
+    try:
+        if not ended:
+            raise subprocess.TimeoutExpired([crate, "--version"], VERSION_TIMEOUT)
+        child.wait(timeout=max(deadline - time.monotonic(), 0.01))
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except OSError:
+            child.kill()
+        child.stdout.close()
+        try:
+            child.wait(timeout=VERSION_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            pass
+        return None, f"{crate} --version did not answer within {VERSION_TIMEOUT:g} seconds"
+    child.stdout.close()
+    if child.returncode != 0:
+        return None, f"{crate} --version exited {child.returncode}"
+    words = out.decode(errors="replace").strip()
+    line = words.splitlines()[0].strip() if words else ""
+    if not line:
+        return None, f"{crate} --version printed nothing"
+    return line, None
+
+
+def _version_key(text: str) -> tuple[int, ...] | None:
+    """``X.Y.Z`` as numbers with trailing zeros dropped, so 0.23 equals 0.23.0; else None."""
+    parts = text.split(".")
+    if not all(part.isascii() and part.isdigit() for part in parts):
+        return None
+    numbers = [int(part) for part in parts]
+    while len(numbers) > 1 and numbers[-1] == 0:
+        numbers.pop()
+    return tuple(numbers)
+
+
+@dataclass(frozen=True, slots=True)
+class AgentVersion:
+    """One agent's version beside the running copy's: ``warn`` or ``info``, and the words."""
+
+    key: str
+    crate: str | None
+    reported: str | None
+    running: str
+    status: str
+    words: str
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "crate": self.crate,
+            "reported": self.reported,
+            "running": self.running,
+            "status": self.status,
+            "detail": self.words,
+        }
+
+
+def _level_words(crate: str | None) -> str:
+    named = f"the copy at {crate}" if crate else "the copy the agent names"
+    return (
+        "run crate schedule install again from the copy the night should run, "
+        f"or upgrade {named}"
+    )
+
+
+def agent_version(key: str, who: str, crate: str | None, why: str | None = None) -> AgentVersion:
+    """``who``'s version, read by running ``crate``; ``why`` is a reason it is unknown already.
+
+    Older than the running copy, or not readable at all, is ``warn`` with how
+    to bring the night level; equal or newer is ``info``.
+    """
+    running = running_version()
+    reported = None
+    if why is None and crate is None:
+        why = "its agent names no crate"
+    if why is None and crate is not None:
+        reported, why = crate_version(crate)
+
+    def answer(status: str, words: str) -> AgentVersion:
+        return AgentVersion(key, crate, reported, running, status, words)
+
+    if reported is None:
+        return answer(
+            WARN,
+            f"{who}'s crate cannot report its version ({why}), so whether it is older "
+            f"than this copy's {running} is unknown; {_level_words(crate)}",
+        )
+    theirs, ours = _version_key(reported), _version_key(running)
+    if theirs is None or ours is None:
+        return answer(
+            WARN,
+            f"{who}'s crate reports {reported!r}, which is not X.Y.Z, so whether it is "
+            f"older than this copy's {running} is unknown; {_level_words(crate)}",
+        )
+    if theirs < ours:
+        return answer(
+            WARN,
+            f"{who} runs Cratekit {reported} from {crate}, older than this copy's "
+            f"{running}; {_level_words(crate)}",
+        )
+    if theirs == ours:
+        return answer(INFO, f"{who} runs Cratekit {reported} from {crate}, the same as this copy")
+    return answer(
+        INFO, f"{who} runs Cratekit {reported} from {crate}, newer than this copy's {running}"
+    )
+
+
+def read_retry_crate(path: Path | None = None) -> str | None:
+    """The ``crate`` the retry agent runs, None when none is installed, ``ValueError`` when unreadable."""
+    target = path if path is not None else retry_plist_path()
+    document = _load_plist(target, RETRY_LABEL, "the night's retry agent")
+    if document is None:
+        return None
+    raw = document.get("ProgramArguments")
+    if not (isinstance(raw, list) and raw and isinstance(raw[0], str) and raw[0]):
+        raise ValueError(f"{target} names no crate")
+    return raw[0]
+
+
+def agent_versions(found: Installed | None, unreadable: str | None) -> list[AgentVersion]:
+    """The night agent's version and the retry agent's, each only where one is installed.
+
+    An agent whose plist cannot be read is a version that cannot be read, so
+    ``warn``, never left out.
+    """
+    versions: list[AgentVersion] = []
+    if unreadable is not None:
+        versions.append(
+            agent_version(NIGHT_VERSION_KEY, "the night", None, "its agent cannot be read")
+        )
+    elif found is not None:
+        versions.append(agent_version(NIGHT_VERSION_KEY, "the night", found.crate))
+    try:
+        retry = read_retry_crate()
+    except ValueError as exc:
+        versions.append(agent_version(RETRY_VERSION_KEY, "the night's retry", None, str(exc)))
+    else:
+        if retry is not None:
+            versions.append(agent_version(RETRY_VERSION_KEY, "the night's retry", retry))
+    return versions
 
 
 def _clock_words(at: tuple[int, int] | None) -> str:
@@ -865,6 +1084,10 @@ def show(ctx: Context) -> Envelope:
             rows.append(_row("schedule.problem", "not the night's agent", problem, "fail"))
         if found.log:
             rows.append(_row("schedule.log", "log", found.log))
+    versions = agent_versions(found, unreadable)
+    for version in versions:
+        title = "night version" if version.key == NIGHT_VERSION_KEY else "retry version"
+        rows.append(_row(version.key, title, version.words, version.status))
     if state == LOADED:
         loaded_words, loaded_status = f"loaded into {_domain()}", "ok"
         if found is None and unreadable is None:
@@ -905,6 +1128,14 @@ def show(ctx: Context) -> Envelope:
                 "loaded": state,
                 "last": line,
                 "retry": retry,
+                # Each agent's Cratekit beside this copy's, or None (U1157).
+                **{
+                    name: next((v.summary() for v in versions if v.key == key), None)
+                    for name, key in (
+                        ("night_version", NIGHT_VERSION_KEY),
+                        ("retry_version", RETRY_VERSION_KEY),
+                    )
+                },
                 "next": next_words,
                 "next_run": None if coming is None else coming.isoformat(timespec="minutes"),
             }
@@ -980,6 +1211,15 @@ def remove(ctx: Context) -> Envelope:
 
 
 __all__: Sequence[str] = (
+    "NIGHT_VERSION_KEY",
+    "RETRY_VERSION_KEY",
+    "VERSION_TIMEOUT",
+    "AgentVersion",
+    "agent_version",
+    "agent_versions",
+    "crate_version",
+    "read_retry_crate",
+    "running_version",
     "Answer",
     "DEFAULT_AT",
     "LABEL",

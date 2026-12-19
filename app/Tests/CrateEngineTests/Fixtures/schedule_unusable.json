@@ -61,6 +61,13 @@
         "title": "log"
       },
       {
+        "detail": "the night runs Cratekit 1.0.0 from /fixture/bin/crate, the same as this copy",
+        "key": "schedule.night_version",
+        "remedy": null,
+        "status": "info",
+        "title": "night version"
+      },
+      {
         "detail": "loaded into gui/501",
         "key": "schedule.loaded",
         "remedy": null,
@@ -110,11 +117,19 @@
         "loaded": "loaded",
         "next": "not the night pass's agent",
         "next_run": null,
+        "night_version": {
+          "crate": "/fixture/bin/crate",
+          "detail": "the night runs Cratekit 1.0.0 from /fixture/bin/crate, the same as this copy",
+          "reported": "1.0.0",
+          "running": "1.0.0",
+          "status": "info"
+        },
         "plist": "/fixture/agents/cratekit.sync-night.plist",
         "problems": [
           "it runs when it is loaded, not only at night"
         ],
         "retry": null,
+        "retry_version": null,
         "runs_the_night": false,
         "unreadable": null
       }

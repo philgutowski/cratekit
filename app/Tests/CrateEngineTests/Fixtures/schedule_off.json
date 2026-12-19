@@ -50,9 +50,11 @@
         "loaded": "not loaded",
         "next": "off",
         "next_run": null,
+        "night_version": null,
         "plist": "/fixture/agents/cratekit.sync-night.plist",
         "problems": [],
         "retry": null,
+        "retry_version": null,
         "runs_the_night": null,
         "unreadable": null
       }
