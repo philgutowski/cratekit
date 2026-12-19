@@ -10,12 +10,13 @@ calling through the gate as its plan would. No account is reached.
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 import pytest
 
 from cratekit.cli import sync_owned_step
-from cratekit.core import jobs, provider_gate
+from cratekit.core import config, jobs, provider_gate
 from cratekit.core.provider_gate import Gate, GateSettings
 from tests._sync_builders import exited
 from tests.cli_drive import drive
@@ -167,3 +168,40 @@ def test_the_nights_budget_still_bounds_the_mirror(machine, monkeypatch, tail, t
     row = _note(envelope)
     assert row["status"] == "warn"
     assert "the night's budget stopped it, so the next pass plans it" in row["detail"]
+
+
+def test_a_pass_run_with_a_raised_ceiling_gives_its_mirror_that_ceiling_named_as_raised(
+    machine, monkeypatch, tail, tmp_path
+):
+    cfg, _script = machine
+    _owned_whole(cfg, monkeypatch)
+    Stand(monkeypatch, tail)
+    Rotation(monkeypatch, tail)
+    stand = Account(tmp_path, monkeypatch, tail, plan=600)
+    envelope = exited(drive(["--calls", "900", "sync", "land", "--pairs"]))
+    assert stand.stopped is None, stand.stopped
+    assert stand.opened_at == 0 and stand.mirror_calls == 600
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert said["state"] == sync_owned_step.WAITING
+    assert (said["ceiling"], said["ceiling_raised"]) == (900, True)
+    assert "900 call(s), raised with --calls" in _note(envelope)["detail"]
+
+
+def test_a_configured_ceiling_is_the_mirrors_own_and_named_off_the_configuration(
+    machine, monkeypatch, tail, tmp_path
+):
+    cfg, _script = machine
+    configured = dataclasses.replace(cfg, provider=dataclasses.replace(cfg.provider, calls_per_command=800))
+    config.save(configured)
+    config.reset_cache()
+    _owned_whole(configured, monkeypatch)
+    Stand(monkeypatch, tail)
+    Rotation(monkeypatch, tail)
+    stand = Account(tmp_path, monkeypatch, tail, plan=650, calls_per_command=800)
+    envelope = exited(drive(["sync", "land", "--pairs"]))
+    assert stand.stopped is None, stand.stopped
+    assert stand.mirror_calls == 650
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["ceiling"], said["ceiling_raised"]) == (
+        sync_owned_step.WAITING, 800, False)
+    assert "800 call(s), [provider] calls_per_command" in _note(envelope)["detail"]

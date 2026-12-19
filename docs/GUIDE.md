@@ -918,8 +918,10 @@ night's budget are the pass's and still bound it. The row and
 when it could not be planned, a folder of it was refused, or another run of
 `organize` waits at the account gate, in which case none is planned beside
 it, or two of the pass's own wait at once. A plan the hour's line stops says
-when the line frees; one its own ceiling or the night's budget stops says
-so, and a pass run with a higher `--calls`, or the next pass, plans it; INBOX the mirror could not read is a
+when the line frees; one the night's budget stops says so, and the next pass
+plans it; one its own ceiling stops says so, and only a pass run with a
+higher `--calls`, or the mirror run by hand, plans it, since the next pass at
+the same ceiling stops again; INBOX the mirror could not read is a
 warning, never read as nothing to write. A mirror with nothing to write asks nothing; one
 left waiting is planned again in place, and withdrawn when it plans nothing.
 It is never rehearsed, an account step alone. Answer it in the approval

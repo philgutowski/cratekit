@@ -95,12 +95,19 @@ def test_the_hours_line_still_stops_a_step_under_its_own_scope(tmp_path, clock):
     assert len(transport.calls) == 10
 
 
-def test_the_outers_class_and_raised_hour_are_carried(tmp_path, clock):
+def test_the_outers_class_and_raised_hour_are_carried_and_the_outer_put_back(tmp_path, clock):
+    gate = _gate(tmp_path, clock, calls_per_command=50)
+    transport = Transport()
     with provider_gate.command(calls_per_hour=40, reserve=True) as outer:
         with provider_gate.own_scope() as own:
             assert (own.hourly, own.reserve, own.declared) == (40, True, True)
             assert provider_gate.hourly() == 40
-        assert provider_gate.command_spent() == outer.spent()
+            _send(gate, transport)
+            assert provider_gate.command_spent() == 1
+        _send(gate, transport)
+        # THE OUTER IS PUT BACK, counting both calls.
+        assert provider_gate.command_spent() == 2
+        assert outer.spent() == 2
 
 
 def test_the_nights_line_still_bounds_a_step_under_its_own_scope(tmp_path, clock):

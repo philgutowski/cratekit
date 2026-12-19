@@ -334,7 +334,8 @@ def command(
     ``calls`` and ``calls_per_hour`` are raised for this run and exported to a
     detached child; ``reserve`` is whether the verb may spend the reserve. A
     nested scope yields the OUTER one, so a ceiling is never spent twice, with
-    the inner verb's class for the body.
+    the inner verb's class for the body; the one exception is a step put under
+    :func:`own_scope` on purpose, whose verb spends a ceiling of its own.
     """
     global _COMMAND
     if _COMMAND is not None:
