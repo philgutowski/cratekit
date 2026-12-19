@@ -467,6 +467,15 @@ def _batch_folder(path: str) -> bool | None:
         return None
 
 
+def batch_folder_there(cfg: config.Config, name: str) -> bool | None:
+    """Whether a batch folder of ``name`` is under the music folder, ``None`` when it cannot be read.
+
+    How a dated name is proved a batch (``dated name``), which ``playlist
+    redate`` asks too before it renames one (U1162).
+    """
+    return _batch_folder(landing.target_dir(cfg, name))
+
+
 def landings(cfg: config.Config) -> Landings:
     """Every batch the landing records name, by identifier and by recorded name.
 
@@ -530,7 +539,7 @@ def _recognised(cfg: config.Config, row: Any, found: Landings) -> tuple[str | No
     if name.endswith(INBOXED_SUFFIX):
         return BY_SUFFIX, False
     if batch_name.is_default_shape(name):
-        present = _batch_folder(landing.target_dir(cfg, name))
+        present = batch_folder_there(cfg, name)
         if present:
             return BY_NAME, False
         unread = unread or present is None

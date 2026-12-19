@@ -51,7 +51,7 @@ Layer: modules.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -59,7 +59,7 @@ from cratekit.cli.output import digest_of
 from cratekit.core import config, convergence, jobs, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.intake import batch_name, ingest, native, rotate, set_playlist
+from cratekit.intake import batch_name, inbox_order, ingest, native, rotate, set_playlist
 from cratekit.intake.cli import PLAYLIST_NAME
 from cratekit.write import trees
 
@@ -339,11 +339,34 @@ def _inspiration_id(db: Any, declared: taxonomy.Taxonomy) -> str:
     return folder_id
 
 
-def _found(db: Any, root_id: str, inspiration_id: str) -> tuple[list[_Found], list[Item], dict]:
-    """Every old form name, in a landing folder or listed ``elsewhere``, and the names each scope holds."""
+def _batch_places(children: Mapping[str, list[Any]], root_id: str, archive: str | None) -> frozenset[str]:
+    """Where a batch playlist is (U1162): directly under INBOX, or in a year of INBOX's Archive."""
+    places = {root_id}
+    for key, kind in rotate.archive_kinds(children.get(root_id, ()), archive).items():
+        if kind != rotate.LEFT_ARCHIVE:
+            continue
+        places.update(
+            str(row.ID)
+            for row in children.get(key, ())
+            if rb_writer.is_folder(row) and rotate.year_of(str(getattr(row, "Name", "") or "")) is not None
+        )
+    return frozenset(places)
+
+
+def _found(
+    db: Any, root_id: str, inspiration_id: str, *, archive: str | None,
+    counted: Callable[[str], bool],
+) -> tuple[list[_Found], list[Item], dict]:
+    """Every old form name, in a landing folder or listed ``elsewhere``, and the names each scope holds.
+
+    A DATE FIRST BATCH NAME (U1162) is read only where a batch is, directly
+    under INBOX or in a year of its ``archive``, ``counted`` saying whether a
+    name is a batch's so its last number is the folder's count.
+    """
     children = _children(db)
     rows = {str(row.ID): row for kids in children.values() for row in kids}
     under_inbox = {str(row.ID) for row in native.inbox_nodes(db, root_id)}
+    places = _batch_places(children, root_id, archive)
     held = {
         INBOX: {str(getattr(rows[key], "Name", "") or "") for key in under_inbox if key in rows},
         INSPIRATION: {
@@ -357,10 +380,12 @@ def _found(db: Any, root_id: str, inspiration_id: str) -> tuple[list[_Found], li
         if not rb_writer.is_plain_playlist(row):
             continue
         name = str(getattr(row, "Name", "") or "")
+        parent = str(getattr(row, "ParentID", "") or "")
         old = batch_name.old_inbox_form(name) or batch_name.old_set_form(name)
+        if old is None and key in under_inbox and parent in places:
+            old = batch_name.date_first_form(name, counted=counted)
         if old is None:
             continue
-        parent = str(getattr(row, "ParentID", "") or "")
         if key in under_inbox:
             where = INBOX
         elif old.kind == batch_name.OLD_SET and inspiration_id and parent == inspiration_id:
@@ -381,15 +406,64 @@ def _by_id(key: str) -> tuple[int, str]:
     return (int(key), key) if key.isdigit() else (1 << 62, key)
 
 
-def _inbox_items(found: Sequence[_Found], held: set[str], seen: Readers) -> list[Item]:
-    """Each INBOX name decided, two that become one numbered oldest first, as a landing numbers."""
+#: Why each kind of INBOX name is renamed.
+_RENAMED_WHY = {
+    batch_name.OLD_INBOX: "an account playlist's INBOX name made before U1091",
+    batch_name.OLD_BATCH: "a batch playlist named date first before U1162",
+}
+
+
+def _batch_held(
+    one: _Found, seen: Readers, root_id: str, there: Callable[[str], bool | None]
+) -> str | None:
+    """Why a date first name is held, ``""`` to rename it, or None when it is no batch at all (U1162).
+
+    A native landing's record names its batch playlist BY IDENTIFIER, the one
+    way rotate, ``analyze check`` and a landing into it again find it, so the
+    name is free to move. One the record does not name is a batch only by its
+    name and the folder of that name (rotate's ``dated name``): directly under
+    INBOX a new name would hide it from rotate, so it is held; in Archive's
+    years nothing reads it by name. A name with no folder and no record is no
+    batch, a person's, and not listed.
+    """
+    if one.row_id in seen.batch_ids:
+        return ""
+    present = there(one.name)
+    if present is None:
+        return (
+            "the music folder could not be read, so whether a batch folder of this "
+            "name proves it a batch cannot be told"
+        )
+    if not present:
+        return None
+    if one.parent_id == root_id:
+        return (
+            "no landing record names it, so rotate finds it as a batch by this name and "
+            "its batch folder of the same name, which a new name would hide"
+        )
+    return ""
+
+
+def _inbox_items(
+    found: Sequence[_Found], held: set[str], seen: Readers, *, root_id: str,
+    there: Callable[[str], bool | None],
+) -> list[Item]:
+    """Each INBOX name decided, two that become one numbered oldest first, as a landing numbers.
+
+    An account playlist's old name and a date first batch's (U1162) are numbered
+    against one set, since both become names under INBOX.
+    """
     taken = set(held)
     decided: list[Item] = []
     ordered = sorted(found, key=lambda one: (one.old.base, one.old.day, one.old.count, _by_id(one.row_id)))
     for one in ordered:
-        why = ""
+        why: str | None = ""
         if one.name in seen.inbox_names:
             why = "an intake file's landing record finds it by this name"
+        elif one.old.kind == batch_name.OLD_BATCH:
+            why = _batch_held(one, seen, root_id, there)
+            if why is None:
+                continue
         elif one.row_id in seen.batch_ids:
             why = "a landing records it as its batch, whose name names a folder of the music folder"
         if why:
@@ -402,7 +476,7 @@ def _inbox_items(found: Sequence[_Found], held: set[str], seen: Readers) -> list
         taken.add(to)
         decided.append(
             Item(one.row_id, one.parent_id, one.where, one.old.kind, one.name, to, RENAME,
-                 "an account playlist's INBOX name made before U1091")
+                 _RENAMED_WHY[one.old.kind])
         )
     return decided
 
@@ -1010,8 +1084,12 @@ def plan(
     """
     tree_id = declared.intake.id
     root_id = rotate.anchored_root(db, tree_id, registry, holds="playlists", act="rename", origin=_ORIGIN)
-    found, elsewhere, held = _found(db, root_id, _inspiration_id(db, declared))
     seen = readers(cfg)
+    inbox_held = frozenset(native.inbox_held(db, root_id))
+    found, elsewhere, held = _found(
+        db, root_id, _inspiration_id(db, declared), archive=inbox_order.archive_display(declared),
+        counted=lambda head: head in inbox_held or batch_name.taken(cfg, head),
+    )
     sets, refreezes, accounted, twins = _set_items(
         [one for one in found if one.old.kind == batch_name.OLD_SET], held, seen,
         account=account, cfg=cfg,
@@ -1039,8 +1117,9 @@ def plan(
     # finds its INBOX playlist by that name wherever the set was renamed.
     planned_there = {one.to for one in sets if one.action == RENAME}
     inbox = _inbox_items(
-        [one for one in found if one.old.kind == batch_name.OLD_INBOX],
+        [one for one in found if one.old.kind in (batch_name.OLD_INBOX, batch_name.OLD_BATCH)],
         held[INBOX] | planned_there, seen,
+        root_id=root_id, there=lambda name: rotate.batch_folder_there(cfg, name),
     )
     items = sorted(
         [*inbox, *sets, *elsewhere],
