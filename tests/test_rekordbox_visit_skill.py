@@ -768,3 +768,51 @@ def test_a_hand_import_goes_before_the_last_ok_and_is_recorded(text):
     assert "**It is recorded**: the file's name, where in the visit it went" in section
     record = _flat(text.split("\n## What to record\n", 1)[1])
     assert "a hand import Phillip asked for, as its own section says" in record
+
+
+def _background(text: str) -> str:
+    return _flat(text.split("\n## When full screen control is refused or times out\n", 1)[1].split("\n## ", 1)[0])
+
+
+def test_the_background_route_names_what_works_as_measured(text):
+    """U1155: the app tools' route, step by step, beside the screenshot section and still attended."""
+    route = _background(text)
+    assert "`open_application` launches rekordbox." in route
+    assert "The Auto Analysis dialog shows as its own window, which `app_screenshot` reads" in route
+    assert "with the same rule: every field equal, or Cancel" in route
+    assert "`app_click` on the dialog's OK analyses the waiting rows" in route
+    assert "with `expected` the `data.summary.not_analysed` count" in route
+    assert "The track search takes its text by `app_type` and then a Return key" in route
+    assert "Quit works through `app_menu`, rekordbox, Quit rekordbox" in route
+    # Every check before it keeps its force, and the cloud never opens rekordbox.
+    assert "it changes no check in step 1, step 1.6 among them" in route
+    assert "a cloud session, a job, a verb and a test still never open rekordbox" in route
+    assert "changes nothing in the wait, the check, the adopt or the clear beyond what this section says" in route
+    order = [text.index(h) for h in (
+        "\n## When desktop control cannot take a screenshot\n",
+        "\n## When full screen control is refused or times out\n",
+        "\n## A hand import Phillip asks for\n",
+    )]
+    assert order == sorted(order)
+    assert "Where full screen control is refused or times out, only the Auto Analysis path's dialog can run" in _flat(
+        text.split("\n## 1.", 1)[0])
+
+
+def test_the_background_route_says_what_does_not_work_and_leaves_every_dyn_row(text):
+    """U1155: no Analyze Track in the background, so dyn rows wait with --leave and are named owed."""
+    route = _background(text)
+    assert "**What does not work**: Track, Analyze Track reads disabled while rekordbox is in the background" in route
+    assert "There is no Dynamic run, no closing Normal run and no Analyze Tracks path." in route
+    assert "nothing is analysed on this route" in route
+    assert "adopt and clear nothing" in route
+    assert "**The clear leaves every `dyn` row**" in route
+    assert "`--leave CONTENT_ID` once for every row of step 1.5's `data.summary.items` whose `dyn` is true" in route
+    assert "on the rehearsal and on the run that applies alike (U1154)" in route
+    assert "name each row left this way, by its title, as owed a Dynamic run" in route
+    assert "the shared Analysis Mode is left on Normal, since no Analyze Tracks OK ran" in route
+    assert "A hand import is not measured on this route, so none is made on it" in route
+    # The flag the route leans on is the clear's own.
+    assert "``--leave CONTENT_ID``, repeatable" in analyzed_cli.__doc__
+    record = _flat(text.split("\n## What to record\n", 1)[1])
+    assert "on the background route, that it ran and why, each `dyn` row left owed a Dynamic run" in record
+    assert "and the Analysis Mode left on Normal" in record
