@@ -3815,6 +3815,20 @@ repeatable, plans just those steps; a side with no kind named is not asked.
   An edit you make on Tidal to a WIP playlist stays as you made it and is not
   taken into rekordbox; a WIP playlist you delete or move out of `WIP` keeps
   its account playlist.
+- A genre folder, the Favorites folder, a WIP subfolder or a playlist in any
+  of them that you rename in rekordbox renames its mirror on Tidal at the next
+  organize, its tracks kept: the root folder and every `<Folder> <Playlist>`
+  title under it, each counted under `rename` and read back. The mirror knows
+  each by the node rekordbox keeps through a rename, recorded from the first
+  organize after this landed, so a rename made before that one leaves the old
+  folder as it was. A folder you delete keeps its account folder, named on the
+  gate, and nothing is removed. A folder or playlist renamed onto the name of
+  one you deleted takes over that one's account mirror, as before, and its own
+  is left, named. Two folders swapping names are refused and named until one
+  takes a name of its own, and a new folder given the old name of a folder
+  whose rename has not reached Tidal yet waits for it. INBOX's batches are not
+  renamed: a batch `playlist redate` renames is retired and made again as
+  before.
 - A track downloaded for your edit is filed where you put it, though its
   landing first filed it by its tags ("landed for the account's edit"), even
   when the mirror has no snapshot of the playlist you put it in yet; a

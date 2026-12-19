@@ -191,15 +191,26 @@ def _label_document(path, raw: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _named(value: Mapping[str, Any], *fields: str) -> dict[str, str]:
+    """Each of a record's text fields that holds a value, absent where it holds none (U1160)."""
+    return {name: str(value[name]) for name in fields if isinstance(value.get(name), str) and value[name]}
+
+
 def _mirror_document(value: Mapping[str, Any]) -> dict[str, Any]:
-    """One mirrored folder's record as written (U147)."""
+    """One mirrored folder's record as written (U147).
+
+    The rekordbox node it mirrors and the name the account still carries, when
+    the two differ, ride beside each record (U1160).
+    """
     return {
         "folder_id": str(value.get("folder_id") or ""),
         "created": value.get("created") is True,
+        **_named(value, "node_id", "account_name"),
         "playlists": {
             str(title): {
                 "remote_id": str(record.get("remote_id") or ""),
                 "refused": _listed(record, "refused"),
+                **_named(record, "node_id", "account_title"),
                 # Absent is a playlist never agreed, not one agreed empty (U201).
                 **(
                     {"agreed": _listed(record, "agreed")}
@@ -537,6 +548,12 @@ class MirrorPlaylist:
     #: The snapshot (U201): the account tracks both sides held when the mirror
     #: last finished this playlist, or ``None`` for one never agreed.
     agreed: frozenset[str] | None = None
+    #: The rekordbox playlist it mirrors, by node id, or ``""`` before one is
+    #: recorded (U1160); INBOX's batches carry none.
+    node_id: str = ""
+    #: The title the account still carries when it is not the record's own, a
+    #: rename in rekordbox the account has not read back yet (U1160).
+    account_title: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -553,6 +570,10 @@ class MirrorFolder:
     #: account edit placed in rekordbox that the account does not hold yet, to
     #: that membership's time, which the edit rule reads as no person's change.
     placed: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    #: The rekordbox folder it mirrors, by node id, or ``""`` (U1160).
+    node_id: str = ""
+    #: The name the account folder still carries when it is not the record's own (U1160).
+    account_name: str = ""
 
 
 def mirror_folders(cfg: config.Config) -> dict[str, MirrorFolder]:
@@ -571,10 +592,14 @@ def mirror_folders(cfg: config.Config) -> dict[str, MirrorFolder]:
                         if isinstance(entry.get("agreed"), list)
                         else None
                     ),
+                    node_id=str(entry.get("node_id") or ""),
+                    account_title=str(entry.get("account_title") or ""),
                 )
                 for title, entry in (record.get("playlists") or {}).items()
             },
             placed=_placements(record.get("placed")),
+            node_id=str(record.get("node_id") or ""),
+            account_name=str(record.get("account_name") or ""),
         )
         for name, record in _load(cfg)["mirrors"].items()
     }
@@ -685,8 +710,10 @@ from cratekit.modules.outbound.ledger_reserve import (  # noqa: E402, F401
     recognise,
     record_found_set_playlist,
     record_playlist,
+    rekey_mirror,
     rename_exported_playlist,
     rename_set_playlist,
+    renamed_mirror,
     reserve_kind_folder,
     reserve_label_dated,
     reserve_label_folder,
