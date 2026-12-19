@@ -3054,3 +3054,117 @@ wrongly and the scope is never widened.
 
 **Closes when:** the comparison reads the resolved playlist rows rather than
 the words given, or the refusal stays as the documented rule. Ledger only.
+
+---
+
+## R-2786. export set --prune's guard for an unmatched line compares title words, so a numeral or a spelling difference lets the line's own track be taken off
+
+**Found:** at the review of #1608, U1151, 2026-12-19.
+
+**The mechanism.** `sets._resembles` leaves a recorded track on the playlist
+when an unmatched line's title words hold the track's or are held by them. A
+line typed `Title Three` and an account track titled `Title 3`, or one spelled
+another way, share no containment, so when that line matches nothing on a
+rerun with `--prune` its own track is planned to leave.
+
+**Measured cost.** Driven at round one with the fake account naming the track
+`Title 3`: it is planned under `take off` and named there by artist and title,
+so the person answering the gate sees it, and a later run whose line matches
+again adds it back. Nothing is lost for good. How often a provider title
+differs from a typed line this way is unmeasured.
+
+**Closes when:** the guard compares titles through the matcher's own
+normalisation (numerals, accents, version words), or a prune leaves every
+recorded track while any line is unmatched. Ledger only: the gate names the
+track and the loss is recoverable.
+
+---
+
+## R-2787. A set take off that landed while the account's read back lagged stays recorded, so a corrected list naming the track again never adds it back
+
+**Found:** at the review of #1608, U1151, round two, 2026-12-19.
+
+**The mechanism.** `export set --prune` forgets a track only after
+`remove_tracks` answers that it is off. When the removal lands but the
+adapter's read back does not catch up, the adapter refuses `read-back-differs`
+saying it may have landed, and nothing is forgotten. The track is then off the
+playlist and still in the set's `added`, which every later run reads as a
+person's removal: a `--prune` rerun says it is left in the record, and a line
+naming it again says `taken-off` and does not put it back. Round one's fix
+chose this side on purpose: from the account alone it cannot be told from a
+track a person took off, which must never be put back.
+
+**Measured cost.** Driven at round two with the fake account's removal wrapped
+to land and then raise the adapter's lagged refusal: the track is never
+re-added by the verb. The screen says it stays recorded, and adding it by hand
+in the player works. How often the read back lags past its rereads is measured
+only by the adapter's own lag tests.
+
+**Closes when:** a lagged removal is recorded as possibly landed, and a later
+`--prune` run that reads the track off the playlist forgets it as this verb's
+own. Ledger only: the screen says it and nothing is lost.
+
+---
+
+## R-2788. export set --prune says a recorded track the account's listing leaves out is already off the playlist while it is still on it
+
+**Found:** at the review of #1608, U1151, round two, 2026-12-19.
+
+**The mechanism.** The provider's playlist listing leaves out a track the
+account cannot play (the adapter's `_positions`). `sets._pruned` plans only
+recorded tracks the listing names, so a struck line's track that the listing
+leaves out is counted under `left in the record` as already off, and is not
+taken off. Before round one's fix the settle path sent it through
+`remove_tracks`, which refuses `positions-unknown` and says to take the
+unplayable track off first.
+
+**Measured cost.** Modelled at round two with `playlist_tracks` and
+`track_names` patched to leave a held track out: the screen's line is false for
+that track and the struck track stays on the playlist. The producer, an
+unplayable track on a set playlist, was not driven against the adapter. A plain
+rerun on main reads such a track the same way, as `taken-off`.
+
+**Closes when:** the screen's line says "not on the playlist as the account
+lists it", or the prune compares the listing with the playlist's declared count
+and names the gap. Ledger only: a wording and a track left, nothing lost.
+
+---
+
+## R-2789. export set takes tracks off a corrected set only with --prune; whether a plain rerun should is Phillip's call
+
+**Found:** at the build of #1608, U1151, 2026-12-19.
+
+**The mechanism.** The brief let the builder choose between a `--keep-extra`
+opt out and an opt in. The build made removals the opt in, `--prune`, so a
+plain `crate export set TRACKLIST` rerun stays the add only run it was, byte
+for byte, and `intake set`'s own gate and the backfill never prune. A plain
+rerun's screen says how many tracks a prune would weigh.
+
+**Measured cost.** None driven: the goal's rerun works with one more flag, and
+the screen names it. Taken conservatively, as the standing instruction says,
+since a default that removes would change a verb every existing script runs as
+add only.
+
+**Closes when:** Phillip answers whether a plain rerun should prune by default.
+If he says yes, the flag's sense turns round to `--keep-extra` and `intake set`
+stays add only. Ledger only.
+
+---
+
+## R-2790. Two guards in export set's prune kill no test, its failure clause's empty case and plan_set's own prunable layer
+
+**Found:** at the review of #1608, U1151, round two, 2026-12-19.
+
+**The mechanism.** `set_cli._set_failed` says "and N track(s) taken off" only
+when something was taken off; mutated to say it always, 175 tests pass, so a
+failure after the adds alone would say "and 0 track(s) taken off".
+`sets.plan_set` asks `prunable` again behind `plan_from_wanted`, its only
+caller with `take_off`; deleting that layer kills nothing, and `prune.apply`
+asks the ledger again before any removal.
+
+**Measured cost.** Neither has a reachable user cost: the first is cosmetic,
+the second is covered by the layer before it and the one after.
+
+**Closes when:** a test drives a removal that fails before any chunk lands and
+asserts the clause is absent, and a direct `plan_set(take_off=True)` call on no
+set asserts the refusal. Ledger only.
