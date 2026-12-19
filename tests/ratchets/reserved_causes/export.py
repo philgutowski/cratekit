@@ -30,6 +30,7 @@ KEBAB_LITERALS = {
         'internal-error',
         'sync-mark-record-unusable',
     ],
+    # 2026-12-19, U1151: export set --prune's item actions and its refusal's problem joined.
     'export/set_cli.py': [
         'export-archive-backfill',
         'export-archive-backfill-refused',
@@ -41,6 +42,9 @@ KEBAB_LITERALS = {
         'export-set-tracks-refused',
         'intake-list-unusable',
         'internal-error',
+        'left-alone',
+        'prune-needs-tracklist',
+        'take-off',
         'taken-off',
     ],
     'export/set_common.py': ['credential-missing', 'intake-list-unusable', 'internal-error'],

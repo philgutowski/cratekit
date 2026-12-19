@@ -2,7 +2,9 @@
 
 ``export set TRACKLIST`` makes a set a private account playlist, rows matched
 by :mod:`cratekit.export.set_match` and the rest LEFT OUT AND NAMED (R-850); a
-second run reuses the playlist recorded under its name. ``export archive NAME
+second run reuses the playlist recorded under its name, and with ``--prune``
+takes off the tracks it added that the list no longer names, on the same gate
+as its adds (U1151). ``export archive NAME
 --xml INTAKE`` files it in its year's folder once the intake file proves the
 download, held as taken in ``sync mark``'s record (U242). With no tracklist or
 name each backfills behind one gate (U129); ``--rename`` is ``set_rename``.
@@ -60,7 +62,7 @@ from cratekit.export.set_rename import (  # noqa: F401 - the verbs' public names
     plan_rename,
 )
 from cratekit.intake.cli import TRACKLIST_SUFFIX
-from cratekit.modules.outbound import ledger, sets, shell
+from cratekit.modules.outbound import ledger, prune, sets, shell
 
 #: What a row is in the plan, one word each.
 ADD = "add"
@@ -73,6 +75,17 @@ REFUSED = "refused"
 TAKEN_OFF = "taken-off"
 #: The same track as an earlier row of the set, asked for once.
 REPEAT = "repeat"
+#: U1151, with ``--prune``. Added by this verb and named by no line now: taken
+#: off, or on the playlist and left, saying why.
+TAKE_OFF = "take-off"
+LEFT = "left-alone"
+
+#: What a prune may take away, said on its gate.
+_PRUNE_REMOVES = (
+    "only tracks export set added to this playlist that no line of the list now "
+    "matches; never a track put there by hand, a playlist or a folder"
+)
+_TWICE = "on the playlist more than once, and a second copy is a person's"
 
 _ROW_WHY = {
     REFUSED: "the provider would not add it when it was asked before, so it is not asked again",
@@ -99,6 +112,15 @@ def build_set(parser, entry) -> None:
     )
     parser.add_argument(
         "--name", help="the playlist's name on the account; defaults to the tracklist's own"
+    )
+    parser.add_argument(
+        "--prune",
+        action="store_true",
+        help=(
+            "also take off the tracks this verb added to the set's playlist that no "
+            "line of the list now matches, on the same gate; a track put there by "
+            "hand is never taken off"
+        ),
     )
     parser.add_argument(
         "--rename",
@@ -189,7 +211,37 @@ def _set_payload(planned: sets.SetPlan) -> dict[str, Any]:
         **{one: counted[one] for one in (ADD, ALREADY, REFUSED, TAKEN_OFF, REPEAT, UNMATCHED)},
         "writes": planned.writes,
     }
-    return plan_payload(planned.identity(), [playlist, *tracks], totals)
+    pruned: list[dict[str, Any]] = []
+    if planned.pruning is not None:
+        pruned = _pruned_items(planned)
+        counted = Counter(item["action"] for item in pruned)
+        totals.update({"take_off": counted[TAKE_OFF], "left_alone": counted[LEFT]})
+    return plan_payload(planned.identity(), [playlist, *tracks, *pruned], totals)
+
+
+def _pruned_items(planned: sets.SetPlan) -> list[dict[str, Any]]:
+    """One item per track the prune takes off, or leaves on the playlist and why (U1151)."""
+    at = {"kind": "track", "playlist": planned.remote_id}
+    step = planned.step
+    items: list[dict[str, Any]] = []
+    if step is not None and step.why:
+        items.append(
+            {"id": planned.remote_id, "kind": "playlist", "action": LEFT, "why": step.why,
+             "would": step.would}
+        )
+    elif step is not None:
+        items += [
+            {"id": one.remote_id, **at, "action": TAKE_OFF, "artist": one.artist,
+             "title": one.title}
+            for one in step.take
+        ]
+        items += [{"id": one, **at, "action": LEFT, "why": _TWICE} for one in step.twice]
+    items += [
+        {"id": one.remote_id, **at, "action": LEFT, "artist": one.artist, "title": one.title,
+         "why": why}
+        for one, why in planned.left
+    ]
+    return items
 
 
 def _left_out(planned: sets.SetPlan) -> list[str]:
@@ -201,15 +253,26 @@ def _set_shown(planned: sets.SetPlan) -> dict[str, Any]:
         sets.CREATE: "create it private",
         sets.REUSE: "use the one already made for this set",
     }[planned.action]
+    step = planned.step
+    taking = len(step.take) if step is not None and not step.why else 0
+    off = f", {taking} to take off" if planned.pruning is not None else ""
     shown: dict[str, Any] = {
         "playlist": f"{planned.name}: {playlist}",
         "tracks": (
-            f"{len(planned.add)} to add, of {sum(1 for row in planned.rows if row.matched)} "
+            f"{len(planned.add)} to add{off}, of "
+            f"{sum(1 for row in planned.rows if row.matched)} "
             f"matched in a tracklist of {len(planned.rows)}"
         ),
         "left out": _left_out(planned),
-        "removes": REMOVES_NOTHING,
+        "removes": REMOVES_NOTHING if planned.pruning is None else _PRUNE_REMOVES,
     }
+    if planned.pruning is not None:
+        shown.update(_pruned_shown(planned))
+    elif planned.extra:
+        shown["not taken off"] = (
+            f"{planned.extra} track(s) this verb added that no line of the list now "
+            f"matches stay on the playlist; run again with --prune to take them off"
+        )
     if planned.refused or planned.taken_off:
         shown["not asked again"] = (
             f"{len(planned.refused)} matched track(s) the provider would not add "
@@ -221,8 +284,33 @@ def _set_shown(planned: sets.SetPlan) -> dict[str, Any]:
             "nothing in the set was matched"
             if planned.action == sets.CREATE
             else "every matched track is on the playlist or is not asked for again"
+            + (", and nothing is taken off" if planned.pruning is not None else "")
         )
     return shown
+
+
+def _pruned_shown(planned: sets.SetPlan) -> dict[str, Any]:
+    """The prune's lines on the gate screen, apart from the adds (U1151)."""
+    step = planned.step
+    said: dict[str, Any] = {}
+    if step is not None and step.why:
+        said["take off"] = f"nothing, {step.why} ({step.would} track(s) would leave)"
+    else:
+        lines: list[str] = [one.said() for one in step.take] if step is not None else []
+        if step is not None and step.twice:
+            lines.append(f"and {len(step.twice)} track(s) on the playlist more than once, left")
+        if step is not None and step.empties:
+            lines.append("and the playlist is left empty; it stays on the account")
+        said["take off"] = lines or "nothing: every track this verb added is named by a line"
+    if planned.left:
+        said["left on the playlist"] = [f"{one.said()}: {why}" for one, why in planned.left]
+    if planned.off:
+        said["left in the record"] = (
+            f"{planned.off} track(s) this verb added and no matched line names are already "
+            f"off the playlist; they stay recorded, so a line naming one again does not put "
+            f"it back"
+        )
+    return said
 
 
 def unmatched_warnings(planned: sets.SetPlan) -> list[dict[str, str]]:
@@ -246,13 +334,19 @@ def _set_failed(exc: Exception, done: sets.SetApplied, planned: sets.SetPlan) ->
         if done.remote_id
         else NOTHING_WRITTEN
     )
+    if done.remote_id and done.taken:
+        wrote += f", and {len(done.taken)} track(s) taken off"
     detail = {
         "name": planned.name,
         "remote_id": done.remote_id,
         "created": done.created,
         "added": list(done.added),
+        "taken": list(done.taken),
     }
-    again = "run crate export set again; what was written is reused, never made twice"
+    again = (
+        "run crate export set again, with --prune if it was asked; what was written is "
+        "reused, never made twice, and what was taken off is not asked again"
+    )
     return failed(exc, wrote, again, origin=_SET, detail=detail) or refuse(
         "internal-error",
         f"{wrote}. The write failed in a way this build does not expect "
@@ -289,6 +383,7 @@ def plan_from_wanted(
     *,
     year: str | None = None,
     frozen: set_frozen.Frozen | None = None,
+    take_off: bool = False,
 ) -> SetPlanned:
     """Plan the account playlist for a set's rows under ``name``, its playlist name already.
 
@@ -296,17 +391,20 @@ def plan_from_wanted(
     ROWS FROZEN AT THE GATE ARE NOT MATCHED AGAIN (R-2634): with ``frozen`` holding
     rows for this name and this very list, no provider is asked anything and only
     the write set is decided again, against the ledger and the account.
+    ``take_off`` plans the prune ``--prune`` asks for (U1151).
     """
     name = set_name(name)
     if not name:
         raise _unnamed(str(name))
+    if take_off:
+        sets.prunable(cfg, name)  # before any row is matched or searched
     remote = _Deferred(cfg)
     held = frozen.rows_for(name, wanted) if frozen is not None else None
     if held is None:
         rows = match_rows(cfg, wanted, remote)
         made = year or str(datetime.now().year)
         held = set_frozen.Held(rows, made, set_frozen.listed(wanted))
-    planned = sets.plan_set(cfg, name, held.rows, remote, year=held.year)
+    planned = sets.plan_set(cfg, name, held.rows, remote, year=held.year, take_off=take_off)
     payload = _set_payload(planned)
     return SetPlanned(name=name, payload=payload, planned=planned, remote=remote, held=held)
 
@@ -319,8 +417,16 @@ def _frozen_at(ctx) -> set_frozen.Frozen | None:
 def _hold(ctx, frozen, planned: Sequence[SetPlanned], identity, payload, shown) -> None:
     """Freeze each planned set's rows on the run before its gate is asked (R-2634)."""
     held = {one.name: one.held for one in planned if one.held is not None}
+    taken = {
+        one.remote_id: one.said()
+        for built in planned
+        if built.planned.step is not None
+        for one in built.planned.step.take
+    }
     spec = ctx.entry.gates[0]
-    set_frozen.hold(ctx.run, spec.name, frozen, held, identity, payload["digest"], shown)
+    set_frozen.hold(
+        ctx.run, spec.name, frozen, held, identity, payload["digest"], shown, taken=taken
+    )
 
 
 def apply_planned(cfg, built: SetPlanned) -> tuple[dict[str, Any], list[dict[str, str]], bool]:
@@ -346,6 +452,8 @@ def apply_planned(cfg, built: SetPlanned) -> tuple[dict[str, Any], list[dict[str
         "added": len(done.added),
         "refused": len(done.refused),
     }
+    if planned.pruning is not None:
+        applied["taken"] = len(done.taken)
     return with_applied(built.payload, applied), warnings, True
 
 
@@ -354,8 +462,22 @@ def _settled(ctx, data, warnings, wrote: bool) -> Envelope:
     return ctx.envelope(data=data, outcome=outcome, warnings=warnings)
 
 
+def _prune_alone(ctx) -> None:
+    """``--prune`` corrects one set to one list: never the backfill's or the rename's (U1151)."""
+    if not getattr(ctx.args, "prune", False):
+        return
+    if ctx.args.tracklist is None or ctx.args.rename is not None:
+        raise prune.unsent(
+            "--prune corrects one set playlist to one tracklist, so it needs a TRACKLIST "
+            "and no --rename; nothing was planned or written",
+            "run crate export set TRACKLIST --prune",
+            {"problem": "prune-needs-tracklist"},
+        )
+
+
 def export_set(ctx) -> Envelope:
     cfg = shell.load_config("export.set_cli")
+    _prune_alone(ctx)
     if ctx.args.rename is not None:
         return _export_set_rename(ctx, cfg)
     if ctx.args.tracklist is None:
@@ -367,7 +489,7 @@ def export_set(ctx) -> Envelope:
     if not name:
         raise _unnamed(str(given))
     frozen = _frozen_at(ctx)
-    built = plan_from_wanted(cfg, name, wanted, frozen=frozen)
+    built = plan_from_wanted(cfg, name, wanted, frozen=frozen, take_off=getattr(ctx.args, "prune", False))
     shown = built.shown
     _hold(ctx, frozen, [built], built.planned.identity(), built.payload, shown)
     # THE PLAN ITSELF, so the screen shows every item the digest covers (R-693).
