@@ -563,34 +563,146 @@ def _mirror_entry(document: dict[str, Any], name: str) -> dict[str, Any]:
     return record
 
 
+def _given(record: dict[str, Any], name: str, value: str) -> None:
+    """Set one text field of a record, or drop it when ``value`` is empty."""
+    if value:
+        record[name] = value
+    else:
+        record.pop(name, None)
+
+
 def reserve_mirror_folder(
-    cfg: config.Config, name: str, create: Callable[[], str], *, adopt: str = "", stale: str = ""
+    cfg: config.Config, name: str, create: Callable[[], str], *, adopt: str = "", stale: str = "",
+    node_id: str = "",
 ) -> tuple[str, bool]:
-    """The mirrored folder (U147), creating one only if none is recorded."""
+    """The mirrored folder (U147), creating one only if none is recorded.
+
+    One made or adopted carries its own name, so no account name is kept for
+    it, and records the rekordbox node it mirrors (U1160).
+    """
+
+    def keep(document: dict[str, Any], folder_id: str, created: bool) -> None:
+        record = document["mirrors"][name]
+        record.update(folder_id=folder_id, created=created)
+        record.pop("account_name", None)
+        _given(record, "node_id", node_id or str(record.get("node_id") or ""))
+
     return _reserve_folder(
         cfg, create, adopt, stale,
         lambda document: str(_mirror_entry(document, name).get("folder_id") or ""),
-        lambda document, folder_id, created: document["mirrors"][name].update(
-            folder_id=folder_id, created=created
-        ),
+        keep,
     )
 
 
 def reserve_mirror_playlist(
-    cfg: config.Config, folder: str, name: str, create: Callable[[], str]
+    cfg: config.Config, folder: str, name: str, create: Callable[[], str], *, node_id: str = ""
 ) -> tuple[str, bool]:
-    """One mirrored playlist, ALWAYS CREATED and never adopted, so it may lose a track (R-836)."""
+    """One mirrored playlist, ALWAYS CREATED and never adopted, so it may lose a track (R-836).
+
+    It records the rekordbox node it mirrors, when there is one (U1160).
+    """
     return _reserve(
         cfg,
         lambda document: _mirror_entry(document, folder)["playlists"],
         name,
         create,
-        lambda remote_id: {"remote_id": remote_id, "refused": []},
+        lambda remote_id: {"remote_id": remote_id, "refused": [], **({"node_id": node_id} if node_id else {})},
     )
+
+
+def rekey_mirror(
+    cfg: config.Config, was: str, name: str, *, node_id: str, account_name: str,
+    playlists: Mapping[str, tuple[str, str, str, str]],
+) -> None:
+    """Key a mirrored folder's record by rekordbox's names, with its node ids (U1160).
+
+    ``playlists`` maps each title the record is keyed by to ``(title now, remote
+    id, node id, title the account carries)``. IDEMPOTENT: a record or a
+    playlist already under its new key is updated where it stands. THE
+    IDENTIFIER MUST AGREE: a playlist record moves only while it records the
+    remote id the plan read. A name or a title another record holds refuses
+    the whole write, so a record is never written over.
+    """
+    with _open(cfg) as document:
+        mirrors = document["mirrors"]
+        if was != name and was in mirrors:
+            if name in mirrors:
+                raise _refused(
+                    cfg,
+                    f"it already records a mirror named {name!r}, so the mirror recorded "
+                    f"as {was!r} cannot take that name",
+                )
+            mirrors[name] = mirrors.pop(was)
+        record = mirrors.get(name)
+        if not isinstance(record, dict):
+            return
+        held = record.setdefault("playlists", {})
+        moving: dict[str, tuple[str, dict[str, Any], str, str]] = {}
+        for then, (now, remote_id, node, shown) in playlists.items():
+            for key in dict.fromkeys((then, now)):
+                entry = held.get(key)
+                if isinstance(entry, dict) and str(entry.get("remote_id") or "") == str(remote_id):
+                    moving[key] = (now, entry, node, shown)
+                    break
+        kept = {title: entry for title, entry in held.items() if title not in moving}
+        clash = sorted(now for now, *_rest in moving.values() if now in kept)
+        if clash:
+            raise _refused(
+                cfg,
+                f"it already records the mirrored playlist(s) {', '.join(map(repr, clash))} in "
+                f"{name!r}, so a renamed one cannot take that title",
+            )
+        placed = _placements(record.get("placed"))
+        carried = {now: placed.pop(key) for key, (now, *_rest) in moving.items() if key in placed}
+        placed.update(carried)
+        for now, entry, node, shown in moving.values():
+            _given(entry, "node_id", node)
+            _given(entry, "account_title", shown)
+            kept[now] = entry
+        record["playlists"] = kept
+        if placed:
+            record["placed"] = placed
+        else:
+            record.pop("placed", None)
+        _given(record, "node_id", node_id)
+        _given(record, "account_name", account_name)
+        ledger._write(cfg, document)
+
+
+def renamed_mirror(
+    cfg: config.Config, name: str, *, folder_id: str = "", playlists: Mapping[str, str] | None = None
+) -> None:
+    """The account read back carrying rekordbox's names: drop the names it carried (U1160).
+
+    ``folder_id`` the folder read back, ``playlists`` each title read back to its
+    remote id; each only while the record still names that identifier.
+    """
+    with _open(cfg) as document:
+        record = document["mirrors"].get(name)
+        if not isinstance(record, dict):
+            return
+        wrote = False
+        if folder_id and str(record.get("folder_id") or "") == folder_id and "account_name" in record:
+            record.pop("account_name")
+            wrote = True
+        held = record.get("playlists") or {}
+        for title, remote_id in (playlists or {}).items():
+            entry = held.get(title)
+            if isinstance(entry, dict) and str(entry.get("remote_id") or "") == remote_id:
+                wrote = entry.pop("account_title", None) is not None or wrote
+        if wrote:
+            ledger._write(cfg, document)
 
 
 # AT THE FOOT, AFTER EVERY DEFINITION: ``ledger`` re-exports this module's
 # names at its own foot, so whichever of the two is imported first finds the
 # other's names already bound.
 from cratekit.modules.outbound import ledger  # noqa: E402
-from cratekit.modules.outbound.ledger import _later, _listed, _open, _refused, _rows  # noqa: E402
+from cratekit.modules.outbound.ledger import (  # noqa: E402
+    _later,
+    _listed,
+    _open,
+    _placements,
+    _refused,
+    _rows,
+)

@@ -193,11 +193,9 @@ def _by_name(row: Any) -> tuple[str, str]:
     return str(row.Name), str(row.ID)
 
 
-def _sources(name: str, titled_rows: Iterator[tuple[str, Any]]) -> tuple[mirror.Source, ...] | Cause:
-    """Each ``(title, rows)`` as a source, or the refusal of a title two of them take."""
-    from cratekit.modules.outbound import mirror
-
-    sources = tuple(mirror.Source(name=title, rows=rows) for title, rows in titled_rows)
+def _sources(name: str, read: Iterator[mirror.Source]) -> tuple[mirror.Source, ...] | Cause:
+    """Each source read, or the refusal of a title two of them take."""
+    sources = tuple(read)
     twice = sorted(one for one, count in Counter(one.name for one in sources).items() if count > 1)
     if twice:
         return _twice(name, f"its playlists {', '.join(repr(one) for one in twice)}")
@@ -219,12 +217,14 @@ def _folder(
     playlists = sorted(
         (row for row in _children(db, parent_id) if rb_writer.is_plain_playlist(row)), key=_by_name
     )
-    sources = _sources(
-        name, ((titled(str(row.Name)), _rows(db, str(row.ID), timed=timed)) for row in playlists)
-    )
+    # EACH NODE BY ITS ID (U1160), which a rename in rekordbox keeps.
+    sources = _sources(name, (
+        mirror.Source(titled(str(row.Name)), _rows(db, str(row.ID), timed=timed), node_id=str(row.ID))
+        for row in playlists
+    ))
     if isinstance(sources, Cause):
         return sources
-    return mirror.Folder(name=name, playlists=sources, edits=edits)
+    return mirror.Folder(name=name, playlists=sources, edits=edits, node_id=str(parent_id))
 
 
 def _twice(name: str, what: str) -> Cause:
@@ -276,8 +276,9 @@ def _inbox(
     except CratekitError as exc:
         return "", f"INBOX is not mirrored: {exc.cause.message}"
     name = live.root_name
+    # NO NODE IDS: INBOX and its batches tie by name (U1160), its batch rules as they were.
     sources = _sources(
-        name, ((mirror.title(name, batch), _rows(db, pid)) for pid, batch in live.batches)
+        name, (mirror.Source(mirror.title(name, batch), _rows(db, pid)) for pid, batch in live.batches)
     )
     if isinstance(sources, Cause):
         return name, sources
@@ -379,11 +380,12 @@ def _wip(cfg: config.Config, db: Any) -> mirror.Folder | Cause | str:
                 left(path, _DEEPER)
             else:
                 take(inner, path, (sub,))
-    sources = _sources(WIP, ((title, _rows(db, pid)) for title, pid in titled))
+    sources = _sources(WIP, (mirror.Source(title, _rows(db, pid), node_id=pid) for title, pid in titled))
     if isinstance(sources, Cause):
         return sources
     return mirror.Folder(
-        name=WIP, playlists=sources, edits=mirror_edits.WIP, unmirrored=tuple(unmirrored)
+        name=WIP, playlists=sources, edits=mirror_edits.WIP, unmirrored=tuple(unmirrored),
+        node_id=str(tops[0].ID),
     )
 
 
@@ -550,6 +552,13 @@ def _detail(planned: mirror.FolderPlan, folder: mirror.Folder) -> str:
             mirror.REUSE: "in its root folder",
             mirror.UNMADE: "no root folder made, since nothing goes in it",
         }[planned.folder_action]
+        if planned.renamed_from:
+            action = f"rename the root folder {planned.renamed_from!r} to {planned.name!r}"
+        renaming = planned.renaming()
+        if renaming:
+            action += f", rename {len(renaming)} playlist(s) as rekordbox did: " + "; ".join(
+                f"{one.renamed_from!r} to {one.name!r}" for one in renaming
+            )
         said = (
             f"{action}, create {counts['create playlist']} playlist(s), add "
             f"{counts['add']} track(s) and remove {counts['remove']}, "
@@ -611,6 +620,9 @@ class Reading:
     places: dict[str, Any] = field(default_factory=dict)
     #: Why edits made on the account were not read, ``""`` when they were.
     unread: str = ""
+    #: Each library folder tied to its ledger record (U1160); ``recorded`` is
+    #: keyed by the names it gives.
+    tied: Any = None
 
 
 def _every_row(library: Library) -> Iterator[mirror.Row]:
@@ -624,7 +636,7 @@ def read(
 
     Raises the refusal of the whole kind. ``one_read`` is the report's one handle (U267).
     """
-    from cratekit.modules.outbound import ledger, mirror
+    from cratekit.modules.outbound import ledger, mirror, mirror_tie
     from cratekit.modules.outbound import mirror_edits as edits
 
     started = time.monotonic()
@@ -634,7 +646,13 @@ def read(
     library = frozen.library if frozen is not None else read_library(cfg, one_read=one_read)
     # A FROZEN PLAN CARRIES EVERY ROW'S ANSWER, so it reads no landing record.
     known = landed_tracks(cfg) if frozen is None else {}
-    recorded = ledger.mirror_folders(cfg)
+    # TIED BY NODE FIRST (U1160), and a run that records keeps the tie in the
+    # ledger before any reader of the run reads a name; a report writes nothing.
+    tied = mirror_tie.tie(library.folders, ledger.mirror_folders(cfg))
+    if run is not None and run.record:
+        for one in tied.ties.values():
+            one.record_in(cfg)
+    recorded = dict(tied.view)
     if frozen is not None:
         # THE GATE'S SNAPSHOTS beside the gate's library (U222): one the
         # rekordbox area settled between the acts would read its edit as
@@ -651,7 +669,8 @@ def read(
         known=known,
     )
     reading = Reading(
-        library, recorded, account, root, matcher, started, frozen, unfrozen, decided=edits.Decided()
+        library, recorded, account, root, matcher, started, frozen, unfrozen, decided=edits.Decided(),
+        tied=tied,
     )
     _read_edits(cfg, reading, links)
     return reading
@@ -866,12 +885,19 @@ def add_steps(
     frozen, library, recorded = reading.frozen, reading.library, reading.recorded
     account, matcher = reading.account, reading.matcher
     settled: list[tuple[str, dict[str, tuple[str, frozenset[str]]]]] = []
+    from cratekit.modules.outbound import mirror_tie
+
+    tied = reading.tied if reading.tied is not None else mirror_tie.Tied()
     for folder in library.folders:
         key, title = f"{MIRROR}:{folder.name}", _title(folder.name)
+        if folder.name in tied.refused:
+            area.steps.append(refused(key, title, tied.refused[folder.name]))
+            continue
         try:
             planned = mirror.plan(
                 folder, account, recorded=recorded.get(folder.name), root=reading.root,
                 matcher=matcher, holds=holds_for(reading, folder), listings=reading.listings,
+                tie=tied.ties.get(folder.name),
             )
         except CratekitError as exc:
             area.steps.append(refused(key, title, exc.cause))
@@ -908,7 +934,8 @@ def add_steps(
         area.steps.append(_listed("inbox", "mirror INBOX onto the account", library.inbox))
     if library.wip:
         area.facts[WIP_FACT] = library.wip
-    held = {folder.name for folder in library.folders} | set(library.refused)
+    # A RECORD A REFUSED TIE HOLDS IS NOT ONE THE LIBRARY LEFT (U1160).
+    held = {folder.name for folder in library.folders} | set(library.refused) | tied.claimed
     for name in sorted(set(recorded) - held):
         area.steps.append(_listed(
             name, _title(name), f"the library no longer holds a folder named {name!r}, so its mirror "

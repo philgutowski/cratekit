@@ -46,6 +46,8 @@ PROTOCOL_METHODS = frozenset(
         "folder_folders",
         "create_folder",
         "move_to_folder",
+        # U1160. A mirrored folder renamed in rekordbox, read back from the root.
+        "rename_folder",
         # R-836. A read that names a playlist's tracks, and the one removal.
         "track_names",
         "remove_tracks",
@@ -97,6 +99,8 @@ class FakeAccount:
         #: Every retitle, in order, as ``(playlist_id, new_name)``. A list rather
         #: than a mapping so a second rename of one playlist is visible.
         self.renamed: list[tuple[str, str]] = []
+        #: U1160. Every folder retitle, in order, as ``(folder_id, new_name)``.
+        self.folders_renamed: list[tuple[str, str]] = []
         #: What each playlist is called now, for the retitle to change.
         self.titles: dict[str, str] = {}
         self.fail_after = fail_after
@@ -309,6 +313,12 @@ class FakeAccount:
         self._bump(playlist_id)
         self.placed[playlist_id] = folder_id
         self.moves.append((playlist_id, folder_id))
+
+    def rename_folder(self, folder_id: str, name: str) -> None:
+        """Retitle one root folder, keyed by identifier, one write; ``fail_on`` names the folder (U1160)."""
+        self._bump(folder_id)
+        self.folder_names[folder_id] = name
+        self.folders_renamed.append((folder_id, name))
 
     def track_names(self, playlist_id: str) -> dict[str, tuple[str, str]]:
         return {

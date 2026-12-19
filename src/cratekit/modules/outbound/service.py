@@ -222,6 +222,14 @@ class RemoteAccount(Protocol):
     def move_to_folder(self, playlist_id: str, folder_id: str) -> None:
         """Put one playlist the account holds into one folder. Idempotent."""
 
+    def rename_folder(self, folder_id: str, name: str) -> None:
+        """Retitle one root folder, keyed by its identifier, and read the root back (U1160).
+
+        Idempotent, like :meth:`rename_playlist`; an empty ``name`` is a refusal,
+        and a root that does not read the new name back refuses with nothing
+        more sent.
+        """
+
     # ── the removals (R-836, U123) ───────────────────────────────────────────
 
     def track_names(self, playlist_id: str) -> dict[str, tuple[str, str]]:
