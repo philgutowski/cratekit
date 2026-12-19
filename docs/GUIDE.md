@@ -1067,6 +1067,15 @@ shows `rehearsal_verdict`, `equal` or the lines that differ, and an apply over
 anything but an equal rehearsal of today's write code is refused
 `rehearsal-required` for every actor, naming the command that rehearses it.
 
+A visit that analysed the batch but could not give its `dyn` rows their
+Dynamic run leaves them with `--leave CONTENT_ID`, once per row (U1154):
+`crate inbox analyzed --leave 1234 --rehearse`, then the same leaves on the
+run that applies. Each row left stays in INBOX / Analyze for the next visit,
+named as left by `--leave`, and the rest clear. The rows left are in the
+plan's digest, so a rehearsal with other leaves is refused at the apply, and
+a leave naming a row INBOX / Analyze does not hold is refused
+`analyzed-leave-unmatched` before anything is planned.
+
 `analyze check` reads a copy and writes nothing: every row analysed, every
 grid one tempo (or moving on a `dyn` row), Key filled, and how often the
 title's key and tempo agree with rekordbox's. A title that differs never makes
@@ -1085,6 +1094,11 @@ strength 1 to 4, beside the file's `voxlevel` and whether the row carries the
 carries none (`absent`), and a section off the layout measured on rekordbox
 7.2.x, in any field whose value was measured, reads `unreadable`, never a guess. The reading never changes the verdict
 or the exit status.
+A row marked `dyn` whose grid reads one tempo is listed in the summary's
+`dyn_constant` and named in a warning, `analysis-check-dyn-constant`, which
+says a Dynamic run is owed for it unless the visit's record says one ran and
+names `crate inbox analyzed --leave`; it never changes the verdict or the exit
+status, since a Dynamic run can also find one tempo (U1154).
 `--pass` or `--session` names one landing.
 
 `analyze adopt` gives each analysed row whose title head names another key or
