@@ -1,4 +1,4 @@
-"""``crate playlist redate``: rename the playlists Cratekit dated before U1091 (U1097).
+"""``crate playlist redate``: rename the playlists Cratekit dated before U1091 and U1162 (U1097).
 
 The engine is :mod:`cratekit.intake.redate`. The order is every database
 writer's: the backup acknowledgment before anything is read (R-733); the plan

@@ -21,6 +21,7 @@ from cratekit.intake.native import (
     BATCH_PLAYLIST_KEY,
     DYN_NO_CATEGORY,
     DYN_VALUE,
+    FILED_BATCH_KEY,
     INBOX_JOB_KEY,
     NOT_LANDED,
     PASS_KEY,
@@ -954,6 +955,63 @@ def live_inbox_named(db: Any, name: str, root_id: str) -> bool:
         if str(getattr(row, "ParentID", "") or "") == str(root_id):
             return True
     return False
+
+
+def recorded_batch_playlist(
+    cfg: config.Config, db: Any, batch: str, root_id: str
+) -> tuple[str, str] | None:
+    """The INBOX playlist an earlier native landing of the batch ``batch`` made, its id and live name.
+
+    THE RECORD TIES THE FOLDER TO ITS PLAYLIST BY IDENTIFIER (U1162), since the
+    two are named differently and ``playlist redate`` renames the playlist: the
+    newest committed landing filed under ``batch`` whose batch playlist is live
+    directly under the root, read under the name it carries now. A set's batch
+    playlist is the set's own (U135). Every record is read, REFUSING an
+    unreadable one, which may be the batch's.
+    """
+    from cratekit.intake import batch_name  # noqa: PLC0415 - batch_name imports the landing
+
+    found = [
+        record
+        for record in batch_name.records(cfg)
+        if record.workflow == WORKFLOW
+        and _committed(record)
+        and isinstance(record.detail.get(FILED_BATCH_KEY), Mapping)
+        and record.detail[FILED_BATCH_KEY].get("batch") == batch
+        and isinstance(record.detail.get(BATCH_PLAYLIST_KEY), Mapping)
+        and record.detail[BATCH_PLAYLIST_KEY].get("id")
+        and not record.detail[BATCH_PLAYLIST_KEY].get(INBOX_JOB_KEY)
+    ]
+    for record in sorted(found, key=lambda one: one.session_id, reverse=True):
+        kept = record.detail[BATCH_PLAYLIST_KEY]
+        playlist_id = str(kept["id"])
+        row = _live_child(db, playlist_id, root_id)
+        if row is not None:
+            return playlist_id, str(getattr(row, "Name", "") or kept.get("name") or "")
+    return None
+
+
+def batch_inbox_name(
+    cfg: config.Config, db: Any, batch: str, root_id: str, *, base: str
+) -> tuple[str, str, bool]:
+    """The INBOX playlist a batch lands in: its name, its recorded id, and whether it was chosen free (U1162).
+
+    In order: the playlist a landing of this batch recorded, added to by id
+    under its live name; a live playlist named ``batch`` directly under the
+    root, added to by name as before, a batch made before U1162 landed into
+    again; else ``base``, the month at the end form :func:`batch_name.inbox_base`
+    read off a date first name, numbered past every name live anywhere under
+    the root, Archive included, so it is a new playlist no other batch shares;
+    else ``batch`` itself, a person's own name.
+    """
+    from cratekit.intake import batch_name  # noqa: PLC0415 - batch_name imports the landing
+
+    recorded = recorded_batch_playlist(cfg, db, batch, root_id)
+    if recorded is not None:
+        return recorded[1], recorded[0], False
+    if not base or live_inbox_named(db, batch, root_id):
+        return batch, "", False
+    return batch_name.free_inbox(base, inbox_held(db, root_id)), "", True
 
 
 def landed_passes(cfg: config.Config) -> tuple[str, ...]:

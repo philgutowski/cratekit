@@ -896,7 +896,7 @@ def native_planner(
     hearted: tuple[account_playlists.Hearted, ...], owned: tuple[account_playlists.HeartRow, ...],
     unfiled: str, set_job: jobs.Job | None, words: set_playlist.SetWords | None,
     reports: tuple[dict[str, Any], ...], set_planned: list[set_playlist.SetPlaylistPlan],
-    batch_without_hearts: str = "",
+    batch_without_hearts: str = "", inbox_base: str = "", inbox_base_without_hearts: str = "",
 ) -> Callable[..., Callable[[Any], native.NativePlan]]:
     """The landing's planner: given a library and its staged files, a plan made on a handle.
 
@@ -906,6 +906,11 @@ def native_planner(
     the library whose session records and files the set's reads ask, the
     config planned on unless given: a rehearsal's area holds neither, so its
     plan is given the live library's (R-2689).
+
+    ``inbox_base`` and ``inbox_base_without_hearts`` are the month at the end
+    names the batch's INBOX playlist takes (U1162), read off its folder's name
+    once on the live library, so the rehearsal and the live plan name alike;
+    each handle numbers them past what its own INBOX holds.
     """
     declared, registry = medium.declared, medium.registry
     tree_id = declared.intake.id
@@ -952,6 +957,25 @@ def native_planner(
             inbox_name, batch_playlist_id, set_job_id = planned.batch, "", ""
             leftovers: tuple[str, ...] = ()
             inbox_found_by_name = False
+            # THE BATCH'S OWN INBOX PLAYLIST (U1162): the one its record names by
+            # identifier, else the month at the end name chosen free on this
+            # handle; the folder keeps the date first name.
+            without, chosen_free = batch_without_hearts, set()
+            if set_job is None:
+                root_id = native.anchored_intake_root(db, tree_id, registry)
+                inbox_name, batch_playlist_id, free = native.batch_inbox_name(
+                    reads, db, planned.batch, root_id, base=inbox_base
+                )
+                if free:
+                    chosen_free.add(inbox_name)
+                if batch_playlist_id:
+                    # Added to by identifier, so the name is that playlist's.
+                    without = ""
+                elif inbox_base_without_hearts:
+                    without = batch_name.free_inbox(
+                        inbox_base_without_hearts, native.inbox_held(db, root_id)
+                    )
+                    chosen_free.add(without)
             if set_job is not None and words is not None:
                 set_job_id = set_job.job_id
                 root_id = native.anchored_intake_root(db, tree_id, registry)
@@ -967,7 +991,8 @@ def native_planner(
                     reads, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id
                 )
             split, emptied = _native_split(
-                db, cfg, claims, tree_id=tree_id, registry=registry, batch=inbox_name, target=target
+                db, cfg, claims, tree_id=tree_id, registry=registry, batch=inbox_name, target=target,
+                reserved=(without,) if without and set_job is None else (),
             )
             # EACH UNPAIRED ACCOUNT PLAYLIST'S TWIN (U149), on this handle.
             from cratekit.favorites import backfill, placement  # noqa: PLC0415 - toggleable
@@ -1007,9 +1032,12 @@ def native_planner(
                 twins=landing_twins,
                 old_display=inbox_order.archive_display(declared),
                 # THE BATCH NAMED FOR WHAT IT HOLDS (U1121), never a set's.
-                batch_without_hearts=batch_without_hearts if set_job is None else "",
+                batch_without_hearts=without if set_job is None else "",
             )
-            made = replace(made, folder=target, batch=planned.batch)
+            made = replace(
+                made, folder=target, batch=planned.batch,
+                playlist_named_free=made.playlist in chosen_free,
+            )
             # WHERE EACH NEW ROW WILL BE FILED (U165), digested, so the one
             # answer covers the filing after the commit.
             if unfiled:
@@ -1080,9 +1108,13 @@ def landed_warnings(
 
 def _native_split(
     db, cfg: config.Config, claims: tuple[account_playlists.Claim, ...], *, tree_id: str,
-    registry, batch: str, target: Path,
+    registry, batch: str, target: Path, reserved: tuple[str, ...] = (),
 ) -> tuple[tuple[native.PlaylistPlan, ...], tuple[tuple[str, account_playlists.Left], ...]]:
     """Each account playlist named against the database's INBOX, on the write handle.
+
+    Numbered past ``batch`` and every name ``reserved``, the name the batch
+    takes once its hearts went home (U1162), so no two share a name whichever
+    the plan keeps.
 
     AND EACH OWNED TRACK'S ROW FOUND BY PATH ON THE SAME HANDLE (U128), so the
     digest names the rows the apply adds. Answers the playlists and the left
@@ -1090,7 +1122,7 @@ def _native_split(
     """
     if not claims:
         return (), ()
-    held = native.inbox_held(db, native.anchored_intake_root(db, tree_id, registry))
+    held = (*native.inbox_held(db, native.anchored_intake_root(db, tree_id, registry)), *reserved)
     named = account_playlists.named(claims, held, batch=batch)
     names = {Path(path).name for one in named for member in one.members for path in member.paths}
     resolved, emptied = account_playlists.resolve_owned(
