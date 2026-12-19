@@ -233,6 +233,30 @@ def record_mirror_misses(
         ledger._write(cfg, document)
 
 
+def record_mirror_withdrawn(cfg: config.Config, withdrawn: Mapping[str, str]) -> None:
+    """Forget each row's link to a track the provider withdrew, and every refusal of it (U1161).
+
+    ``withdrawn`` is content row to the withdrawn track. A link is dropped only
+    while it still names that track, so a relink recorded since stands; the
+    track leaves the refused record of every mirrored playlist, so a release
+    of it put back is offered again. Nothing else is touched.
+    """
+    if not withdrawn:
+        return
+    gone = {str(one) for one in withdrawn.values() if one}
+    with _open(cfg) as document:
+        links = document["mirror_links"]
+        for content_id, remote in withdrawn.items():
+            held = links.get(str(content_id))
+            if held is not None and str(held.get("remote") or "") == str(remote):
+                del links[str(content_id)]
+        for record in document["mirrors"].values():
+            for entry in (record.get("playlists") or {}).values():
+                if "refused" in entry:
+                    entry["refused"] = [one for one in _listed(entry, "refused") if one not in gone]
+        ledger._write(cfg, document)
+
+
 def forget_mirror_playlist(cfg: config.Config, folder: str, name: str, remote_id: str) -> None:
     """Drop one mirrored playlist's record once the account no longer holds it (U150).
 
