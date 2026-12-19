@@ -297,6 +297,13 @@
         "title": "the last night pass"
       },
       {
+        "detail": "no night agent is installed, so no copy of Cratekit runs the night",
+        "key": "schedule.night_version",
+        "remedy": null,
+        "status": "info",
+        "title": "the night's Cratekit version"
+      },
+      {
         "detail": "/fixture/library/.cratekit/coupled/tree_registry.json: genre_energy is on the XML bridge, no cutover recorded; inbox is on the XML bridge, no cutover recorded; record_labels is on the XML bridge, no cutover recorded",
         "key": "tree.registry",
         "remedy": null,
@@ -326,10 +333,10 @@
       }
     ],
     "summary": {
-      "checked": 46,
+      "checked": 47,
       "counts": {
         "fail": 0,
-        "info": 15,
+        "info": 16,
         "ok": 31
       },
       "failing": 0
