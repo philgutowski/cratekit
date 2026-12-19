@@ -254,3 +254,31 @@ def test_a_recorded_playlist_rotated_out_of_inbox_is_not_added_to_again(native_l
     assert _inbox(cfg, root_id) == {"Sample Crate dec 26 2": 1}
     assert land._query(
         cfg, "SELECT COUNT(*) FROM djmdSongPlaylist WHERE PlaylistID = ?", first) == [(1,)]
+
+
+def test_a_plain_landing_never_joins_a_set_s_playlist_recorded_under_its_folder_name(
+        native_library, silence):
+    """A set landing's batch playlist is the set's own (U135), whatever folder it filed."""
+    from datetime import datetime
+
+    from tests.test_inbox_rotate import _node
+
+    cfg, root_id = native_library
+    folder = "2026-10-03 Sample Crate"
+    sets = _node(cfg, "3_25_26 Some DJ Some Set feb 26", under=root_id)
+    started = datetime(2026, 10, 3, 12).astimezone()
+    record = land.session.SessionRecord(
+        f"{started.strftime('%Y%m%dT%H%M%S')}-set", native.WORKFLOW, started.isoformat(),
+        land.session.SessionState.CLOSED,
+    )
+    record.sources = {land.INTAKE: str(land.session.SourceState.COMMITTED)}
+    record.detail = {
+        native.BATCH_PLAYLIST_KEY: {"id": sets, "name": "3_25_26 Some DJ Some Set feb 26",
+                                    native.INBOX_JOB_KEY: "a-set-job"},
+        native.FILED_BATCH_KEY: {"batch": folder, "folder": f"filed/{folder}"},
+    }
+    land.session.write_record(record, cfg)
+    land._stage(cfg, silence, "One.flac")
+    acted = land._landed_ok(["intake", "land", "--name", folder])
+    assert acted["data"]["items"][-1]["playlist"] == "Sample Crate oct 26"
+    assert _inbox(cfg, root_id) == {"3_25_26 Some DJ Some Set feb 26": 0, "Sample Crate oct 26": 1}
