@@ -1,0 +1,250 @@
+name = "u1156"
+pass_kind = "full"
+
+[[rows]]
+id = "M1_rows_bad_line"
+description = "read_rows: a line that is not a content id no longer refuses the file, it is skipped"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if bad:
+        raise refuse('''
+new = '''    if False:
+        raise refuse('''
+
+[[rows]]
+id = "M2_rows_empty"
+description = "read_rows: a file naming no row no longer refuses"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if not found:
+        raise refuse('''
+new = '''    if False:
+        raise refuse('''
+
+[[rows]]
+id = "M3_rows_comment"
+description = "read_rows: a # note is read as part of the line, so a commented file refuses"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''        said = line.split("#", 1)[0].strip()'''
+new = '''        said = line.strip()'''
+
+[[rows]]
+id = "M4_rows_partial_match"
+description = "read_rows: a line only beginning with digits passes as an id"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''        if _ROW_ID.fullmatch(said) is None:'''
+new = '''        if _ROW_ID.match(said) is None:'''
+
+[[rows]]
+id = "M5_landing_other_database"
+description = "landings: a landing record of another database names rows here"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''        if str(landed.get("database_identity") or "") != str(database_identity):
+            continue'''
+new = '''        if False:
+            continue'''
+
+[[rows]]
+id = "M6_landing_by_id_alone"
+description = "plan_unland: the landing found by content id alone, whatever UUID the row holds now"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''landing=by_landing.get((content_id, uuid)) if uuid else None,'''
+new = '''landing=next((held for (cid, _u), held in by_landing.items() if cid == content_id), None),'''
+
+[[rows]]
+id = "M7_marked_row_present"
+description = "plan_unland: a row marked removed is read as present"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''        if row is None or trees.soft_delete_marker(row):
+            planned.append(Named(content_id=content_id, answer=NO_EFFECT, why=ALREADY_REMOVED))'''
+new = '''        if row is None:
+            planned.append(Named(content_id=content_id, answer=NO_EFFECT, why=ALREADY_REMOVED))'''
+
+[[rows]]
+id = "M8_not_landed_offered"
+description = "plan_unland: a row no landing added is offered rather than refused"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''        if one.landing is None:
+            planned.append(_refused(one, NOT_LANDED))'''
+new = '''        if False:
+            planned.append(_refused(one, NOT_LANDED))'''
+
+[[rows]]
+id = "M9_keep_playlist_ignored"
+description = "_answer: a playlist under a keep folder no longer refuses the row"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if yours:
+        return _refused(one, IN_YOURS, yours)'''
+new = '''    if False:
+        return _refused(one, IN_YOURS, yours)'''
+
+[[rows]]
+id = "M10_unmeasured_ignored"
+description = "_answer: a row an unmeasured table names is offered"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if tables:
+        return _refused(one, UNMEASURED, tuple(sorted(tables)))'''
+new = '''    if False:
+        return _refused(one, UNMEASURED, tuple(sorted(tables)))'''
+
+[[rows]]
+id = "M11_keep_folders_unread"
+description = "plan_unland: the keep folders the setting names are not resolved, so none keeps and none refuses"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''        keep = removed.keep_nodes(db, cfg.library.keep_folders)'''
+new = '''        keep = removed.keep_nodes(db, ())'''
+
+[[rows]]
+id = "M12_whole_plan"
+description = "assert_whole: a plan holding a refused row no longer refuses, so the rest is taken"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if not planned.refused:
+        return'''
+new = '''    if True:
+        return'''
+
+[[rows]]
+id = "M13_apply_digest"
+description = "apply: a plan moved since its approval is written"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if again.digest != approved:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M14_apply_whole"
+description = "apply: the write handle's plan is not asked whole again (the digest covers it)"
+file = "src/cratekit/intake/unland.py"
+surface = "maintainer"
+tests = ["tests/test_intake_unland.py"]
+old = '''    assert_whole(again)
+    if not again.offered:'''
+new = '''    if not again.offered:'''
+
+[[rows]]
+id = "M15_apply_trash_asked"
+description = "apply: the Trash is not asked again on the write handle"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    deletion_run.assert_files_answerable(cfg, db, content_ids=ids, home=home)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M16_copy_trash_asked"
+description = "_planned: the files and the Trash are not asked of the copy before the gate"
+file = "src/cratekit/intake/unland_cli.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''        if planned.offered:
+            # BEFORE THE GATE'''
+new = '''        if False:
+            # BEFORE THE GATE'''
+
+[[rows]]
+id = "M17_copy_whole"
+description = "_planned: the plan is not asked whole on the copy, so the gate shows a plan holding a refused row"
+file = "src/cratekit/intake/unland_cli.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''        engine.assert_whole(planned, unreadable=unreadable)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M18_acknowledgment"
+description = "intake_unland: the backup acknowledgment is not asked before the gate"
+file = "src/cratekit/intake/unland_cli.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    session.assert_backup_acknowledged(cfg)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M19_unattended_refusal"
+description = "intake_unland: an answer the app or a phone recorded applies"
+file = "src/cratekit/intake/unland_cli.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if unattended:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M20_phone_prefix"
+description = "_unattended: a phone's answer is read as a person's"
+file = "src/cratekit/intake/unland_cli.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if ctx.gate.answered_by_app(CONFIRM_GATE) or actor.startswith(PHONE_PREFIX):'''
+new = '''    if ctx.gate.answered_by_app(CONFIRM_GATE):'''
+
+[[rows]]
+id = "M21_app_actor"
+description = "_unattended: the app's answer is read as a person's"
+file = "src/cratekit/intake/unland_cli.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if ctx.gate.answered_by_app(CONFIRM_GATE) or actor.startswith(PHONE_PREFIX):'''
+new = '''    if actor.startswith(PHONE_PREFIX):'''
+
+[[rows]]
+id = "M22_rehearsal_digest"
+description = "_rehearse_in: a copy whose plan differs from the live one is removed from and passed"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''        if there.digest != live.digest:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M23_rehearsal_integrity"
+description = "_rehearse_in: a copy failing its integrity check after the removal passes"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if not rb_writer.integrity_ok(area.database):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M24_rehearsal_skipped"
+description = "intake_unland: the rehearsal is not run, the gate shown a plan nothing rehearsed"
+file = "src/cratekit/intake/unland_cli.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    rehearsed = engine.rehearse(
+        cfg, ctx.run.run_id, planned, named, records=records, analysis_roots=roots, **asked
+    )'''
+new = '''    rehearsed = {"rehearsed": False}'''
+
+[[rows]]
+id = "M25_nothing_offered"
+description = "intake_unland: a plan offering nothing still goes to the gate"
+file = "src/cratekit/intake/unland_cli.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''    if not planned.offered:
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)'''
+new = '''    if False:
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)'''
