@@ -1,0 +1,241 @@
+name = "u1151"
+pass_kind = "full"
+
+[[rows]]
+id = "A1_no_set_refusal"
+description = "prunable: plan a prune of a name with no set recorded as a fresh set, so the prune makes one"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if recorded is None:
+        raise _not_a_set(name)
+'''
+new = '''    if recorded is None:
+        return recorded
+'''
+
+[[rows]]
+id = "A2_not_made_refusal"
+description = "prunable: drop the product made check, so a set the ledger no longer vouches for is pruned"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if not ledger.product_made(cfg, recorded.remote_id):
+        raise _not_a_set(name, recorded.remote_id)
+'''
+new = '''    if False:
+        raise _not_a_set(name, recorded.remote_id)
+'''
+
+[[rows]]
+id = "A3_refuse_before_search"
+description = "plan_from_wanted: drop the early prunable call, so a prune of no set searches every row first"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        sets.prunable(cfg, name)  # before any row is matched or searched
+'''
+new = '''        pass  # before any row is matched or searched
+'''
+
+[[rows]]
+id = "A4_leaving_ignores_matches"
+description = "_pruned: plan every recorded track to leave, matched by a line or not"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    leaving = sorted(one for one in added if one not in named and one in names)'''
+new = '''    leaving = sorted(one for one in added if one in names)'''
+
+[[rows]]
+id = "A5_leaving_off_playlist"
+description = "_pruned: plan a recorded track already off the playlist to leave, round one's finding"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    leaving = sorted(one for one in added if one not in named and one in names)'''
+new = '''    leaving = sorted(one for one in added if one not in named)'''
+
+[[rows]]
+id = "A6_leaving_beyond_ledger"
+description = "_pruned: plan every track on the playlist no line names to leave, a hand added one too"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    leaving = sorted(one for one in added if one not in named and one in names)'''
+new = '''    leaving = sorted(one for one in names if one not in named)'''
+
+[[rows]]
+id = "A7_resembles_off"
+description = "_resembles: answer no for every unmatched line, so a track a line may name is taken off"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    return bool(line) and bool(title) and (line <= title or title <= line)'''
+new = '''    return False'''
+
+[[rows]]
+id = "A8_resembles_one_way"
+description = "_resembles: keep only the line within the title direction"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    return bool(line) and bool(title) and (line <= title or title <= line)'''
+new = '''    return bool(line) and bool(title) and line <= title'''
+
+[[rows]]
+id = "A9_none_matched"
+description = "_pruned: drop the no line matched guard, so a list matching nothing takes every recorded track off"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if not named and leaving:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "A10_hand_added_named"
+description = "_pruned: name an added track as hand added too, which the left list then misstates"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        if one in names and one not in added and one not in named'''
+new = '''        if one in names and one not in named'''
+
+[[rows]]
+id = "A11_identity_take"
+description = "identity: leave the take offs out of the digest"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        if step is not None and self.prunes:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A12_writes_prune"
+description = "writes: a plan that only takes off writes nothing"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        return bool(self.add) or self.prunes'''
+new = '''        return bool(self.add)'''
+
+[[rows]]
+id = "A13_moved_guard"
+description = "apply_set: drop the check that the playlist reserved is the one the plan was read from"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        if remote_id != planned.remote_id:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A14_forget_kind"
+description = "prune.apply: record a set's take offs as an exported playlist's prune"
+file = "src/cratekit/modules/outbound/prune.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_prune.py"]
+old = '''            elif planned.kind == SET:'''
+new = '''            elif False:'''
+
+[[rows]]
+id = "A15_twice_left"
+description = "prune.step_of: take off a track held more than once"
+file = "src/cratekit/modules/outbound/prune.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_prune.py"]
+old = '''        if one in asked and copies[one] == 1'''
+new = '''        if one in asked and copies[one] >= 1'''
+
+[[rows]]
+id = "A16_apply_made_check"
+description = "prune.apply: drop the ledger's product made check before a playlist (sample of an existing guard)"
+file = "src/cratekit/modules/outbound/prune.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_prune.py"]
+old = '''        if not ledger.product_made(cfg, step.remote_id):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "A17_forget"
+description = "forget_set_tracks: forget nothing, so a track taken off reads as a person's removal"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_prune.py"]
+old = '''        gone = {str(one) for one in taken}
+        entry["added"] = [one for one in _listed(entry, "added") if one not in gone]'''
+new = '''        gone = {str(one) for one in taken}
+        entry["added"] = [one for one in _listed(entry, "added")]'''
+
+[[rows]]
+id = "A18_prune_alone_rename"
+description = "_prune_alone: allow --prune beside --rename"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if ctx.args.tracklist is None or ctx.args.rename is not None:'''
+new = '''    if ctx.args.tracklist is None:'''
+
+[[rows]]
+id = "A19_flag_passed"
+description = "export_set: never pass --prune to the plan"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''take_off=getattr(ctx.args, "prune", False))'''
+new = '''take_off=False)'''
+
+[[rows]]
+id = "A20_removes_said"
+description = "_set_shown: say removes nothing on a prune's gate"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        "removes": REMOVES_NOTHING if planned.pruning is None else _PRUNE_REMOVES,'''
+new = '''        "removes": REMOVES_NOTHING,'''
+
+[[rows]]
+id = "A21_extra_said"
+description = "_set_shown: drop the plain rerun's count of what a prune would weigh"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    elif planned.extra:'''
+new = '''    elif False:'''
+
+[[rows]]
+id = "A22_off_said"
+description = "_pruned_shown: drop the line naming recorded tracks already off as left in the record"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if planned.off:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "A23_taken_names"
+description = "_hold: freeze no names for take offs, so a stale screen names a track by its id"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        for one in built.planned.step.take
+'''
+new = '''        for one in built.planned.step.take[:0]
+'''
+
+[[rows]]
+id = "A24_moved_take_offs"
+description = "differences: name no take off that moved since the answer"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''        said += _take_offs_moved(name, old, new, called)'''
+new = '''        said += []'''
+
+[[rows]]
+id = "A25_frozen_take_shape"
+description = "_write_set: trust a frozen take list of another shape"
+file = "src/cratekit/export/set_frozen.py"
+surface = "maintainer"
+tests = ["tests/test_export_set.py"]
+old = '''        and all(_strings(one.get(key, [])) for key in ("add", *_TAKE_KEYS))'''
+new = '''        and all(_strings(one.get(key, [])) for key in ("add",))'''
