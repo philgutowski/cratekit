@@ -909,14 +909,15 @@ rekordbox's with no step to remember. `data.summary.mirror` names each
 folder's counts (playlists made, removed and renamed, tracks added and taken
 off, rows unmatched) and the calls its plan spent. The plan runs under a call
 ceiling of its own beside the pass's (R-2813), `[provider] mirror_calls`
-(1,000, so a whole plan of about 700 to 800 calls fits) held to the hour's
+(1,000, so a whole plan of about 700 to 800 calls fits), or `[provider]
+calls_per_command` where that is configured higher, held to the hour's
 budget, or a `--calls` the pass was run with (R-2817), counted from the
 mirror's first call, so a download that spent most of the pass's ceiling
 leaves the mirror its whole one; one command's ceiling, `[provider]
 calls_per_command`, keeps its 500. The hour's line and the night's budget are
 the pass's and still bound it, and under `sync night` the night's line is
 still held to one command's ceiling for the whole pass, mirror included. The
-row and `data.summary.mirror` (`ceiling`, `ceiling_raised`,
+row and `data.summary.mirror` (`ceiling`, `ceiling_raised`, `ceiling_key`,
 `ceiling_held_to_hour`) name that ceiling. The
 `sync.land.mirror` row is info while it waits and a warning
 when it could not be planned, a folder of it was refused, or another run of
@@ -927,9 +928,10 @@ plans it, and the row names when one command's ceiling set the night's line
 (`night_capped`); one its own ceiling stops says so and is recorded
 (`mirror_stop`, in the installation's state), and the next pass at a ceiling
 no higher plans nothing, a warning naming the stop (`mirror-stopped-at-ceiling`),
-until `[provider] mirror_calls` is raised, the pass is run with a higher
-`--calls`, or a plan reaches its gate or has nothing to write, which clears
-it; a stop record that cannot be read is a warning and the mirror is planned;
+until `[provider] mirror_calls` is raised or the pass is run with a higher
+`--calls`, and a pass's plan at that higher ceiling that reaches its gate or
+has nothing to write clears it (a mirror run by hand does not); a stop record
+that cannot be read is a warning and the mirror is planned;
 INBOX the mirror could not read is a
 warning, never read as nothing to write. A mirror with nothing to write asks nothing; one
 left waiting is planned again in place, and withdrawn when it plans nothing.

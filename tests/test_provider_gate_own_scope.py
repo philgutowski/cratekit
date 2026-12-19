@@ -160,6 +160,8 @@ def test_a_ceiling_of_its_own_holds_the_step_past_one_commands_ceiling(tmp_path,
     cause = stopped.cause
     assert (cause.reason, cause.detail["ceiling"], cause.detail["own"]) == (CEILING, 5, True)
     assert f"the ceiling of its own, {MIRROR_KEY}" in cause.message
+    # The gate cannot tell whether the hour held it, so it never says so.
+    assert "held to the hour" not in cause.message
     assert f"or raise {MIRROR_KEY} in the configuration for every run" in cause.remediation.steps
     assert own.stopped is cause and outer.stopped is None
 

@@ -316,8 +316,9 @@ counts calls and rate limits, and allows one call in flight. Settings are
   command at it parks and prints the command that continues. A verb another
   dispatches spends the outer's ceiling, except the account mirror a sync pass
   plans last, which runs under a ceiling of its own (`provider_gate.own_scope`,
-  R-2813), `[provider] mirror_calls` (1,000) held to the hour's budget, or the
-  pass's `--calls` (R-2817); a plan that ceiling stopped is not planned again
+  R-2813), `[provider] mirror_calls` (1,000), or `calls_per_command` where that
+  is configured higher, held to the hour's budget, or the pass's `--calls`
+  (R-2817); a plan that ceiling stopped is not planned again
   at a ceiling no higher (`mirror_stop`).
 - **Identity**: `account`, the person's session, the only one; Cratekit's own
   app credentials were retired with U1071.

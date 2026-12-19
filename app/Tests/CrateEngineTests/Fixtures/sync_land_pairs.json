@@ -94,6 +94,7 @@
         "calls": 0,
         "ceiling": 1000,
         "ceiling_held_to_hour": false,
+        "ceiling_key": "[provider] mirror_calls",
         "ceiling_raised": false,
         "gate": null,
         "job": "",

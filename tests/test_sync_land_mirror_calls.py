@@ -21,7 +21,8 @@ from tests.cli_drive import drive
 from tests.test_sync_land import _summary
 from tests.test_sync_land import machine as machine  # noqa: PLC0414 - the fixture
 from tests.test_sync_land import tail as tail  # noqa: PLC0414 - the fixture
-from tests.test_sync_land_mirror import _note
+from tests.test_sync_land_mirror import _note, _waiting
+from tests.test_sync_land_mirror import _pass as _mirror_pass
 from tests.test_sync_land_mirror_ceiling import PASS_SPENT, Account, _pass
 from tests.test_sync_land_owned_gates import Stand, _owned_whole
 from tests.test_sync_land_rotate import Rotation
@@ -159,3 +160,36 @@ def test_the_stop_record_reads_only_what_this_build_wrote(tmp_path):
     assert sync_mirror_stop.clear(target) is None
     stop = sync_mirror_stop.Stop(1000, 1000, "t")
     assert stop.blocks(1000) and stop.blocks(800) and not stop.blocks(1001)
+
+
+def test_a_raised_calls_per_command_still_holds_the_mirror_and_names_that_key(
+    machine, monkeypatch, tail, tmp_path
+):
+    """Review round one: a machine that raised one command's ceiling past the
+    mirror's own keeps it for the mirror, as before R-2817."""
+    cfg, _script = machine
+    raised = dataclasses.replace(
+        cfg, provider=dataclasses.replace(cfg.provider, calls_per_command=1500, calls_per_hour=4500))
+    config.save(raised)
+    config.reset_cache()
+    _owned_whole(raised, monkeypatch)
+    Stand(monkeypatch, tail)
+    Rotation(monkeypatch, tail)
+    stand = Account(tmp_path, monkeypatch, tail, plan=TOO_BIG, calls_per_hour=4500)
+    envelope = exited(drive(["sync", "land", "--pairs"]))
+    assert stand.stopped is None, stand.stopped
+    assert stand.mirror_calls == TOO_BIG
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["ceiling"], said["ceiling_key"]) == (
+        sync_owned_step.WAITING, 1500, "[provider] calls_per_command")
+    assert "1500 call(s), [provider] calls_per_command" in _note(envelope)["detail"]
+    assert sync_mirror_stop.read() == (None, None)
+
+
+def test_a_gate_with_a_folder_its_ceiling_refused_is_recorded_as_stopped(machine, monkeypatch, tail):
+    """A plan that waits with a folder its own ceiling refused did not finish."""
+    _stand, envelope = _mirror_pass(machine, monkeypatch, tail, first=_waiting(refused=provider_gate.CEILING))
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert said["state"] == sync_owned_step.WAITING
+    stop, why = sync_mirror_stop.read()
+    assert why is None and stop is not None and stop.ceiling == 1000

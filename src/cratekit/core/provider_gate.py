@@ -905,7 +905,7 @@ class Gate:
         if scope.raised is not None:
             where = "the ceiling raised for this run with --calls"
         elif own:
-            where = f"the ceiling of its own, {key}, held to the hour's budget"
+            where = f"the ceiling of its own, {key}"
         else:
             where = "the ceiling for one command, [provider] calls_per_command"
         # Doubled, but held to the hour's budget so the continue is never one
