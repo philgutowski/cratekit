@@ -1,7 +1,10 @@
 """``crate analyze adopt``: after the visit, a title whose key or tempo differs takes rekordbox's (U327).
 
 A title with no head is given one built from rekordbox's key and tempo, planned
-``stamped`` apart from the corrected rows, at the same gate (U342).
+``stamped`` apart from the corrected rows, at the same gate (U342). A row it
+gives ``vox`` is filed into its genre folder's ``with vox`` in the same write
+(U1158), each place shown and counted at the gate, a place it cannot make left
+and named.
 
 The engine is :mod:`cratekit.analysis.head_adopt`. THE ORDER IS ``tag rows``'S:
 the backup acknowledgment first; the plan on a read handle closed before the
@@ -17,7 +20,8 @@ tree that cannot be read refuses before the gate with its own reason, over
 INBOX / Analyze, the default scope; ``--library`` reads no intake tree.
 
 ON THE REHEARSAL RULE, ALWAYS REHEARSED (U1138): every row written rewrites a
-title, a tag or a level that was there. ``--rehearse`` plans on a copy of the
+title, a tag or a level that was there. The ``with vox`` places are in the
+plan's digest, so a copy that would file otherwise is not an equal rehearsal. ``--rehearse`` plans on a copy of the
 database in a scratch area of the run's own, with each scope row's analysis
 folder copied beside it, a folder the copy does not hold refusing rather than
 planning differently; it STOPS SHORT OF THE APPLY, since an apply on the copy
@@ -37,7 +41,7 @@ from dataclasses import replace
 from typing import Any
 
 from cratekit.analysis import head_adopt as ha
-from cratekit.analysis import head_vocal
+from cratekit.analysis import head_vocal, head_vox_filing
 from cratekit.cli import output
 from cratekit.cli.output import Envelope, approving_actor, confirm_gate, digest_of, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
@@ -69,14 +73,17 @@ ROWS_UNREAD = "adopt-rows-unread"
 
 #: rekordbox's vocal reading (U973): rows whose reading was not read, named by
 #: state; rows kept tagged ``vox`` under the cut; rows that clear the cut and do
-#: not gain ``vox``, with why; the rows that gain it, which ``route resort``
-#: files; and rows given ``vox`` that do not read back carrying it.
+#: not gain ``vox``, with why; the rows that gain it and are left out of their
+#: genre folder's ``with vox``, with why (U1158); rows given ``vox`` that do not
+#: read back carrying it; and ``with vox`` places made that do not read back.
 VOCAL_UNREAD = "adopt-vocal-unread"
 VOX_UNDER_CUT = "adopt-vox-under-cut"
 VOX_NOT_GAINED = "adopt-vox-not-gained"
 VOX_TO_FILE = "adopt-vox-to-file"
 VOX_NOT_CARRIED = "adopt-vox-not-carried"
-#: The verb that files a row that gained ``vox`` into its genre folder's ``with vox``.
+WITH_VOX_NOT_CARRIED = "adopt-with-vox-not-carried"
+#: The verb that files a row left out of its genre folder's ``with vox`` once
+#: the reason it was left is settled.
 ROUTE_RESORT = "crate route resort"
 
 #: The refusal over the files that did not take, after the rest landed.
@@ -149,12 +156,15 @@ def build(parser, entry) -> None:
 
 
 def classify(plan: ha.AdoptPlan) -> rehearsal_rule.Classified:
-    """Every row the plan writes a change: a title, a tag or a level that was there."""
+    """Every row the plan writes a change: a title, a tag or a level that was there;
+    each ``with vox`` place an add (U1158)."""
     changed = tuple(
         f"write rekordbox's answer into {_title(item)} ({item.content_id})"
         for item in plan.writes
     )
-    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)
+    return rehearsal_rule.Classified(
+        adds=len(plan.filing.adds), changes=len(changed), changed=changed
+    )
 
 
 def scope_key(plan: ha.AdoptPlan) -> dict[str, str]:
@@ -216,7 +226,8 @@ def _rehearse(ctx, cfg: config.Config, plan: ha.AdoptPlan, data, *, declared, te
                 cfg, area, (getattr(row, "AnalysisDataPath", "") for row in rows.values())
             )
             copy = ha.plan_adopt(
-                reading, db, scope, template=template, leave=list(getattr(args, "leave", None) or ())
+                reading, db, scope, template=template, declared=declared,
+                leave=list(getattr(args, "leave", None) or ()),
             )
         # THE COPY'S SHARE SPELLED AS THE LIVE ONE, so a reason naming the analysis
         # file it looked for digests as the live plan's does.
@@ -265,6 +276,7 @@ def _payload(plan: ha.AdoptPlan) -> dict[str, Any]:
         notes=dict(plan.notes),
         key_agreement=plan.relations(),
         changes=_changes(plan),
+        with_vox=plan.filing.digested(),
     )
 
 
@@ -398,20 +410,45 @@ def _vocals(plan: ha.AdoptPlan, written: ha.Written | None = None) -> list[dict[
             f"{len(missed)} row(s) clear rekordbox's vocal cut and are not given the vox "
             f"My Tag: " + named([f"{_title(item)} ({item.vocal.no_vox})" for item in missed]),
         ))
-    landed = None if written is None else frozenset(written.files.read_back)
-    gaining = [
-        item
-        for item in plan.items
-        if item.vocal.writes and item.vocal.gains_vox and (landed is None or item.content_id in landed)
-    ]
-    if gaining:
+    unfiled = _unfiled(plan, written)
+    if unfiled:
+        rows = len({place.content_id for place in unfiled})
         said.append(warning(
             VOX_TO_FILE,
-            f"{len(gaining)} row(s) gain the vox My Tag here and are not yet in their "
-            f"genre folder's with vox; {ROUTE_RESORT} files them: "
-            + named([_title(item) for item in gaining]),
+            f"{rows} row(s) gain the vox My Tag here and are left out of their genre "
+            f"folder's with vox, each for the reason named; {ROUTE_RESORT} files one "
+            f"once its reason is settled: " + named([place.shown() for place in unfiled]),
         ))
     return said
+
+
+def _unfiled(
+    plan: ha.AdoptPlan, written: ha.Written | None
+) -> list[head_vox_filing.Place]:
+    """The places of rows gaining ``vox`` that are left, before the apply those it
+    plans to leave, after it those it left or did not make (U1158).
+
+    After an apply, only a row whose file read back gained ``vox``, so a row whose
+    level did not take is named for that and not here."""
+    landed = None if written is None else frozenset(written.files.read_back)
+    gaining = {
+        item.content_id
+        for item in head_vox_filing.gaining(plan.items)
+        if landed is None or item.content_id in landed
+    }
+    made = (
+        frozenset() if written is None
+        else frozenset((place.content_id, place.playlist_id) for place in written.placed)
+    )
+    out = []
+    for place in plan.filing.places:
+        if place.content_id not in gaining:
+            continue
+        if place.reason:
+            out.append(place)
+        elif written is not None and place.adds and (place.content_id, place.playlist_id) not in made:
+            out.append(replace(place, reason=head_vox_filing.NOT_PLACED))
+    return out
 
 
 def _advisories(plan: ha.AdoptPlan, written: ha.Written | None = None) -> list[dict[str, str]]:
@@ -447,14 +484,30 @@ def _written(plan: ha.AdoptPlan, written: ha.Written) -> dict[str, str]:
         f"{written.written} row(s) in their title, "
         f"{written.read_back} read back from the database as written, the title and no "
         f"other column; {levels} file(s) carry rekordbox's vocal level, read back, and "
-        f"{written.vox_written} row(s) gained the vox My Tag; no file is renamed; a "
+        f"{written.vox_written} row(s) gained the vox My Tag, and "
+        f"{len(written.placed) - len(written.place_missing)} membership(s) were added to a "
+        f"genre folder's with vox, read back; no file is renamed; a "
         f"restore of session {written.session_id} puts the rows back and each file's "
         f"old title tag and key tag, and its old vocal level, which its record keeps, "
-        f"and the My Tags with the rows",
+        f"and the My Tags and those memberships with the rows",
     )
 
 
 def _not_carried(plan: ha.AdoptPlan, written: ha.Written) -> list[dict[str, str]]:
+    """The rows given ``vox`` that the read back does not find carrying it, and the
+    ``with vox`` places made that do not read back holding their row (U1158)."""
+    said = []
+    if written.place_missing:
+        said.append(warning(
+            WITH_VOX_NOT_CARRIED,
+            f"{len(written.place_missing)} membership(s) added to a genre folder's with vox "
+            f"do not read back after the commit; check each playlist in rekordbox: "
+            + named([place.shown() for place in written.place_missing]),
+        ))
+    return [*_vox_not_carried(plan, written), *said]
+
+
+def _vox_not_carried(plan: ha.AdoptPlan, written: ha.Written) -> list[dict[str, str]]:
     """The rows given ``vox`` that the read back does not find carrying it."""
     titles = {item.content_id: _title(item) for item in plan.items}
     if written.vox_unread:
@@ -553,7 +606,7 @@ def scope_and_plan(
         library=bool(getattr(args, "library", False)),
     )
     leave = list(getattr(args, "leave", None) or ())
-    return ha.plan_adopt(cfg, db, scope, template=template, leave=leave)
+    return ha.plan_adopt(cfg, db, scope, template=template, declared=declared, leave=leave)
 
 
 def read_plan(cfg: config.Config, args, *, declared, template: NameTemplate) -> ha.AdoptPlan:
@@ -629,7 +682,7 @@ def analyze_adopt(ctx) -> Envelope:
     written = held.get("written")
     if written is not None and needed is not None and found is not None:
         rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
-    if written is not None and (written.vox_missing or written.vox_unread):
+    if written is not None and (written.vox_missing or written.vox_unread or written.place_missing):
         answered = replace(answered, warnings=[*answered.warnings, *_not_carried(plan, written)])
     if written is None or not (written.files.failed or written.files.wrong):
         return answered
@@ -651,6 +704,7 @@ __all__ = [
     "CONFIRM_GATE", "HALF_READ", "REHEARSED", "VERB", "classify", "plan_lines",
     "rehearse_command", "scope_key", "HEADS_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
     "ROUTE_RESORT", "VOCAL_UNREAD", "VOX_NOT_CARRIED", "VOX_NOT_GAINED", "VOX_TO_FILE", "VOX_UNDER_CUT",
+    "WITH_VOX_NOT_CARRIED",
     "RECORDS_UNREAD", "ROWS_LEFT", "ROWS_UNREAD", "SCOPE_EMPTY", "UNWRITTEN", "analyze_adopt",
     "apply_plan", "build", "read_plan", "scope_and_plan",
 ]
