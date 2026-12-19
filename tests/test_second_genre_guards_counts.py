@@ -145,7 +145,7 @@ def test_the_inbox_plan_names_both_folders_of_a_two_genre_track(tmp_path, monkey
     (inbox / "two.flac").write_bytes(b"")
     entries = SimpleNamespace(derivation_source=lambda _tree: tree_registry.DerivationSource.TAXONOMY)
     monkeypatch.setattr(tree_registry, "read", lambda _cfg: entries)
-    monkeypatch.setattr(routing_cli, "_routed_trees", lambda _entries, declared: (declared.tree.id,))
+    monkeypatch.setattr(routing_cli, "routed_trees", lambda _entries, declared: (declared.tree.id,))
     monkeypatch.setattr(metadata_cli, "load_vocal_threshold", lambda _cfg: None)
     cfg = SimpleNamespace(library=SimpleNamespace(root=str(tmp_path), music_dir="Music"))
 

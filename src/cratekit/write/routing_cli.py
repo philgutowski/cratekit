@@ -76,12 +76,13 @@ RESORT_ARTIFACTS = jobs.Artifacts(final="resort-artifacts", staging="resort-stag
 
 
 
-def _routed_trees(
+def routed_trees(
     entries: tree_registry.Registry, declared: taxonomy.Taxonomy
 ) -> tuple[str, ...]:
     """Every native tree the taxonomy derivation describes, in a stable order (U219).
 
-    The items of a resort and the trees an inbox files into. A native tree the
+    The items of a resort, the trees an inbox files into, and those ``analyze
+    adopt`` files a row it gives ``vox`` into (U1158). A native tree the
     declaration names as something else, the intake flow above all, is left out.
     """
     return tuple(t for t in _native_trees(entries) if rebuild.derivable(declared, t))
@@ -197,7 +198,7 @@ def plan_inbox(cfg: config.Config, declared: taxonomy.Taxonomy) -> InboxPlan:
     entries = tree_registry.read(cfg)
     # THE ROUTED TREES, NOT EVERY NATIVE ONE (U219): filing into the native
     # intake tree put the routing tree's genre folders under INBOX.
-    native = _routed_trees(entries, declared)
+    native = routed_trees(entries, declared)
     placements: dict[str, tuple[rebuild.DeclaredPlacement, ...]] = {
         tree_id: () for tree_id in native
     }
@@ -795,7 +796,7 @@ def resort_plan(cfg: config.Config) -> ResortPlan:
     """
     declared = active_taxonomy.load(cfg)
     entries = tree_registry.read(cfg)
-    routed = _routed_trees(entries, declared)
+    routed = routed_trees(entries, declared)
     warnings = _passed_over(entries, declared)
     adds: list[dict[str, str]] = []
     # The list is recorded even when empty, since a job without it is one an

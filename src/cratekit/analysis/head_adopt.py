@@ -28,11 +28,17 @@ gains the ``vox`` My Tag when it clears rekordbox's cut, in the same file write
 and the same guarded commit (:mod:`cratekit.analysis.head_vocal`). A row whose
 head is agreed or left still takes its vocal answer; ``--leave`` holds both.
 
+AND A ROW GAINING ``vox`` IS FILED (U1158) into its genre folder's ``with vox``
+in that same commit, the places derived as ``route resort`` derives them
+(:mod:`cratekit.analysis.head_vox_filing`), only for a row whose file took its
+level, adds only, and a place that cannot be made is left and named.
+
 WHAT IS NEVER WRITTEN: ``KeyID``, the BPM column, a grid, a tempo tag or an
 average tempo, in any container, and no vocal gender. The tempo appears only
 as text in the head, as the naming engine writes it (R17). The content write is
 ``Title`` and nothing else, under :data:`cratekit.write.metadata.ADOPT_REKORDBOX_HEAD`;
-the vocal answer adds a ``vox`` My Tag association and nothing more.
+the vocal answer adds a ``vox`` My Tag association and a ``with vox`` membership
+and nothing more.
 
 THE SCOPE is ``analyze check``'s: a named pass or landing session, else INBOX /
 Analyze. When that playlist is empty the scope is empty, never the check's fall
@@ -62,7 +68,7 @@ from types import MappingProxyType
 from typing import Any
 
 from cratekit.adopt import scan as adopt_scan
-from cratekit.analysis import agreement, head_vocal
+from cratekit.analysis import agreement, head_vocal, head_vox_filing
 from cratekit.cli.output import digest_of
 from cratekit.core import (
     config,
@@ -347,6 +353,8 @@ class AdoptPlan:
     #: rekordbox's vocal strength floor and with vox cut the items were read by (U973).
     vocal_floor: int = 1
     vocal_cut: float = 10.0
+    #: Where each row gaining ``vox`` is filed, or why it is left (U1158).
+    filing: head_vox_filing.Filing = head_vox_filing.Filing()
 
     @property
     def writes(self) -> tuple[Item, ...]:
@@ -368,6 +376,7 @@ class AdoptPlan:
             "notes": dict(self.notes),
             "leave_unmatched": list(self.leave_unmatched),
             "vocal": {"floor": self.vocal_floor, "cut": float(self.vocal_cut)},
+            "with_vox": self.filing.digested(),
         }
 
     @property
@@ -591,9 +600,11 @@ def plan_adopt(
     scope: rc.Scope,
     *,
     template: NameTemplate,
+    declared: taxonomy.Taxonomy,
     leave: Iterable[str] = (),
 ) -> AdoptPlan:
-    """Read every row the scope names, once, and plan each.
+    """Read every row the scope names, once, and plan each, and where each row
+    gaining ``vox`` is filed (U1158).
 
     Only values are returned, so the handle may be a read one closed before the
     gate. Items keep the scope's order.
@@ -633,6 +644,7 @@ def plan_adopt(
         for note in item.notes:
             notes[note] += 1
     held_out = {item.content_id for item in items if item.reason == HELD_OUT}
+    filing = head_vox_filing.plan_filing(cfg, db, items, declared=declared)
     return AdoptPlan(
         scope=scope,
         items=tuple(items),
@@ -640,10 +652,15 @@ def plan_adopt(
         notes=MappingProxyType(notes),
         leave_unmatched=tuple(sorted(held - held_out)),
         changes=MappingProxyType(
-            {**changed(items, counts, template=template), "vocal": vocal_changes(items)}
+            {
+                **changed(items, counts, template=template),
+                "vocal": vocal_changes(items),
+                "with_vox": filing.counts(),
+            }
         ),
         vocal_floor=floor,
         vocal_cut=cut,
+        filing=filing,
     )
 
 
@@ -750,6 +767,9 @@ class Written(row_defaults.RowsWritten):
     vox_missing: tuple[str, ...] = ()
     #: Why the vox My Tag could not be read back after the commit, empty when it was.
     vox_unread: str = ""
+    #: The ``with vox`` places made (U1158), and those that do not read back holding their row.
+    placed: tuple[head_vox_filing.Place, ...] = ()
+    place_missing: tuple[head_vox_filing.Place, ...] = ()
 
 
 #: Every tag the apply reads back, in one container open.
@@ -866,6 +886,10 @@ def apply_adopt(
         vocal = [head_vocal.before(item.vocal) for item in writes if item.vocal.writes]
         if vocal:
             gates.record.detail[head_vocal.RECORD_KEY] = vocal
+        if plan.filing.adds:
+            gates.record.detail[head_vox_filing.RECORD_KEY] = [
+                place.digested() for place in plan.filing.adds
+            ]
         record, _capture = trees.attached_capture(gates, cfg, db)
         files = write_files(writes)
         landed = frozenset(files.read_back)
@@ -880,9 +904,12 @@ def apply_adopt(
         ids = [item.content_id for item in rowed]
         before = row_defaults.read_columns(db, ids)
         written, vox_written, committed = 0, 0, False
+        placed: tuple[head_vox_filing.Place, ...] = ()
         try:
             written = len(metadata.write_plan(changes, mapped).written)
             vox_written = head_vocal.tag_vox(cfg, db, voxed)
+            # THE PLACE FOLLOWS THE TAG, in the same commit (U1158): adds only.
+            placed = head_vox_filing.write_filing(db, plan.filing, voxed)
             rb_writer.commit_guarded(db)
             committed = True
         except BaseException:
@@ -894,6 +921,7 @@ def apply_adopt(
             if committed or witness.landed:
                 row_defaults.record_commit(record, CHANGE_KEY, written, cfg)
                 metadata_cli.record_mytags_commit(record, vox_written, cfg)
+                row_defaults.record_commit(record, head_vox_filing.CHANGE_KEY, len(placed), cfg)
         convergence.record_fingerprint(cfg, db)
         after = row_defaults.read_columns(db, ids)
         vox_missing: tuple[str, ...] = ()
@@ -906,6 +934,7 @@ def apply_adopt(
             # A READ THAT FAILED IS NOT A TAG MISSING (review round one): it is said as unread.
             if carried is not None:
                 vox_missing = tuple(one for one in voxed if one not in carried)
+        place_missing = head_vox_filing.read_back(db, placed)
         session_id = record.session_id
     wrong, moved = judge(rowed, before, after)
     return Written(
@@ -918,6 +947,8 @@ def apply_adopt(
         vox_written=vox_written,
         vox_missing=vox_missing,
         vox_unread=vox_unread,
+        placed=placed,
+        place_missing=place_missing,
     )
 
 
