@@ -237,6 +237,18 @@ class Item:
 
 
 @dataclass(frozen=True, slots=True)
+class Scope:
+    """The rows a ``--playlist`` scope holds (U1153): the paths or ids named, as
+    given, the playlist rows they reached, and the content rows those hold."""
+
+    named: tuple[str, ...]
+    playlists: tuple[str, ...]
+    content_ids: frozenset[str]
+    #: Smart or unrecorded nodes under a named folder, as paths, not taken.
+    passed: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class SuggestPlan(rows.Tallied):
     """Every candidate, the count of every outcome, and the row write itself."""
 
@@ -248,21 +260,28 @@ class SuggestPlan(rows.Tallied):
     #: ``--leave`` or ``--set`` identifiers naming no candidate, shown and digested,
     #: since a mistyped one is a row the person meant to hold or pick.
     unmatched: tuple[str, ...] = ()
+    #: The ``--playlist`` scope (U1153): what was named and the playlist rows it
+    #: reached, digested only when set, so a whole library plan keeps its digest
+    #: and a continue cannot plan another scope under the same approval.
+    scope: Scope | None = None
 
     @property
     def digest(self) -> str:
         """The fingerprint an approval is bound to: the items, counts and choices,
         nothing that names a copy, as :attr:`cratekit.tagging.rows.RowsPlan.digest`."""
-        return digest_of(
-            {
-                "kind": WORKFLOW,
-                "items": [item.digested() for item in self.items],
-                "counts": dict(self.counts),
-                "band": self.band,
-                "catalogue": self.catalogue,
-                "unmatched": list(self.unmatched),
+        digested: dict[str, Any] = {
+            "kind": WORKFLOW,
+            "items": [item.digested() for item in self.items],
+            "counts": dict(self.counts),
+            "band": self.band,
+            "catalogue": self.catalogue,
+            "unmatched": list(self.unmatched),
+        }
+        if self.scope is not None:
+            digested["scope"] = {
+                "named": list(self.scope.named), "playlists": list(self.scope.playlists),
             }
-        )
+        return digest_of(digested)
 
     def groups(self) -> list[dict[str, Any]]:
         """The candidates grouped by suggested genre and band, largest first, a
@@ -698,13 +717,16 @@ def plan_suggestions(
     progress: Callable[[str], None] | None = None,
     probe: Callable[[Path], adopt_scan.Readability] = adopt_scan.probe_readability,
     held: Placements | None = None,
+    within: Scope | None = None,
 ) -> SuggestPlan:
     """Walk the collection once and sort every live row into one outcome, as
     :func:`cratekit.tagging.rows.plan_rows` walks it. A candidate is written at or
     above ``band``, unless held or without a lookup row; a ``chosen`` genre
     whatever the band. ``held`` is the tree, as ``tag rows`` takes it (U1117):
     every candidate has no genre, so a written row leaves the fallback folder
-    where the tree holds it there.
+    where the tree holds it there. ``within`` (U1153) limits what is counted,
+    offered and written to the rows it holds; every row outside it still votes,
+    so a row in scope is suggested exactly as a whole library run suggests it.
     """
     held_out = frozenset(str(content_id) for content_id in leave)
     picks = {str(key): value for key, value in (chosen or {}).items()}
@@ -725,23 +747,27 @@ def plan_suggestions(
     census = rows.scanned(cfg, mapped, declared, probe)
     candidates: list[tuple[_Row, str]] = []
     for track in census:
+        # A ROW OUTSIDE THE SCOPE IS NEITHER COUNTED NOR OFFERED, and votes as it would.
+        inside = within is None or track.content_id in within.content_ids
+        tally = counts if inside else Counter()
         if track.genre.strip():
-            counts[ROW_HAS_GENRE] += 1
+            tally[ROW_HAS_GENRE] += 1
             continue
         if track.readability is not adopt_scan.Readability.READABLE or track.path is None:
-            counts[rows._PROBED.get(track.readability, rows.FILE_UNREADABLE)] += 1
+            tally[rows._PROBED.get(track.readability, rows.FILE_UNREADABLE)] += 1
             continue
         word, outcome = rows._file_word(Path(track.path))
         if outcome == rows.FILE_UNREADABLE:
-            counts[rows.FILE_UNREADABLE] += 1
+            tally[rows.FILE_UNREADABLE] += 1
             continue
         if word:
-            counts[FILE_HAS_GENRE] += 1
+            tally[FILE_HAS_GENRE] += 1
             # IT VOTES WITH ITS FILE'S WORD. The row lags its file, which is
             # what ``tag rows`` repairs, and the file is the newer of the two.
             live[track.content_id].genre = word
             continue
-        candidates.append((live[track.content_id], track.path))
+        if inside:
+            candidates.append((live[track.content_id], track.path))
     by_artist, by_folder = _neighbours(live)
 
     items: list[Item] = []
@@ -814,6 +840,7 @@ def plan_suggestions(
         band=band,
         catalogue=catalogue is not None,
         unmatched=tuple(sorted((held_out | set(picks)) - listed)),
+        scope=within,
     )
 
 
@@ -925,7 +952,8 @@ __all__ = [
     "LEAVE", "LEFT", "LOW", "MATCHED", "MEDIUM", "NONE", "NOT_SENT", "NO_VOTES", "OUTCOMES",
     "ROW_HAS_GENRE", "SPLIT", "STOPPED_NOTE", "STOP_AFTER_UNREAD", "TIED", "TOKEN_UNUSABLE",
     "UNREAD", "Unread", "WORKFLOW", "WRITE", "Asked", "FilesWritten", "Item", "KeptCatalogue",
-    "Lookup", "SuggestPlan", "band_of", "catalogue_counts", "catalogue_lookup", "catalogue_path",
+    "Lookup", "Scope", "SuggestPlan", "band_of", "catalogue_counts", "catalogue_lookup",
+    "catalogue_path",
     "narrowed", "plan_suggestions", "rows_plan", "sort_unread", "suggestable", "weigh",
     "write_files",
 ]
