@@ -1,7 +1,8 @@
 """Which tracks of a label's catalogue the library removed on purpose (U243).
 
-A track confirmed in ``crate delete review``, or disliked on a phone and removed
-by ``crate swipe apply``, is tombstoned. The label sweep
+A track confirmed in ``crate delete review``, disliked on a phone and removed
+by ``crate swipe apply``, or taken out as a false match by ``crate intake
+unland``, is tombstoned. The label sweep
 asks the tombstone store about a release; this asks it about each track a
 label's catalogue read carries, so ``label playlists`` never adds a removed
 track and ``label prune`` takes one off a year playlist this product made.

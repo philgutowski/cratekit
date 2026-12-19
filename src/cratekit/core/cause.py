@@ -716,6 +716,11 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "swipe-plan-incomplete": ExitCode.PRECONDITION,
         # U1059. A keep folder the setting names is at the tree's root never or twice.
         "keep-folder-unresolved": ExitCode.PRECONDITION,
+        # U1156. A rows file for intake unland that names no content id, or a line that is none.
+        "unland-rows-invalid": ExitCode.PRECONDITION,
+        # U1156. A named row intake unland may not take: no Cratekit landing added it, a keep
+        # folder playlist or an unmeasured table holds it, or the library holds no such row.
+        "unland-row-refused": ExitCode.PRECONDITION,
         # U986. A deal named a playlist id that is not a live plain playlist.
         "swipe-playlist-unknown": ExitCode.PRECONDITION,
         # U993. A revoke named a phone never paired with this library.

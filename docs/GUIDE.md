@@ -1997,6 +1997,52 @@ analyze adopt` after the visit. Neither is a warning.
 - A row landed by an older version that will not load to a deck is mended by
   `crate repair rows`.
 
+#### Undo a false match
+
+A landing that matched the wrong file adds a row you never wanted. `crate
+intake unland --rows FILE` takes such rows out of the collection and moves
+their files to the volume's Trash, with no rekordbox sitting. It is part of the
+deletion module, so it is there when deletion is on.
+
+The rows file names one rekordbox content id a line, written as rekordbox
+writes it (no leading zero); a blank line and anything after `#` are ignored,
+and any other line refuses the file:
+
+    # false matches from the night's landing
+    104233
+    104237
+
+Each row is answered on a copy of the database first:
+
+- a row already removed has no effect, so running it again after the write
+  plans nothing; an id the library holds no row for, and no removal or landing
+  ever named, refuses, so a mistyped id is said rather than read as gone;
+- a row no Cratekit landing added refuses: a landing's session record must name
+  the row under the identity it holds now, so a row you imported by hand, or one
+  a landing before landings recorded their rows made, is never taken;
+- a row a playlist under one of the keep folders holds (`library.keep_folders`)
+  refuses, naming the playlist, and a keep folder that cannot be named refuses
+  the plan, as for `crate swipe apply`;
+- every other row is offered, shown with its title, artist, file and the
+  landing that added it.
+
+**One refused row refuses them all**, each named with why, so a mistaken list
+takes nothing out. Take a row you want gone off a playlist under a keep folder
+first.
+
+The removal is rehearsed on a scratch copy before the gate, and the gate,
+`intake.unland.confirm`, is explicit: answer it with `crate run decide` as a
+person. An answer the menu bar app or a phone records refuses, since only
+`crate swipe apply` writes the database with no person at its gate. rekordbox
+and its agent must be quit and both backups under five days old, as for every
+live write. On `apply` the plan is made again; anything changed since refuses
+`decision-stale` with nothing written. The rows leave the way `crate swipe
+apply` takes a disliked row out, their links and My Tags with them, recorded in
+one session a restore reads; each file then moves to the Trash and its version
+is tombstoned, so no sync lands it again. A file the move refuses stays where it
+is and is said, and `crate delete review` offers it as any removed row's file.
+No account playlist is touched.
+
 ### Mark the account
 
 ```bash
@@ -2400,9 +2446,9 @@ Other label verbs:
 | `label held [return RELEASE_ID ...]` | Lists releases the genre gate holds back, or returns some to review. |
 | `label judge [--label NAME]` | Judges releases waiting in review by the label's kind and holds what the gate would not file. |
 | `label artists` | Puts the artist's name on open releases whose artist reads as a provider address. |
-| `label playlists LABEL [--releases]` | Keeps the label's account folder of private `<Label> <year>` playlists; adds, never removes, and never adds a track removed from the library on purpose (a tombstone `delete review` or a phone dislike's `swipe apply` wrote). `--releases` reads only what the last go took. A full build over 500 calls stops at `label.playlists.crawl` first. |
+| `label playlists LABEL [--releases]` | Keeps the label's account folder of private `<Label> <year>` playlists; adds, never removes, and never adds a track removed from the library on purpose (a tombstone `delete review`, a phone dislike's `swipe apply` or `intake unland` wrote). `--releases` reads only what the last go took. A full build over 500 calls stops at `label.playlists.crawl` first. |
 | `label mark LABEL --pass PASS` (or `--xml FILE`) | Records the year playlists a landed batch filed as taken; no title changes. |
-| `label prune LABEL` | Takes held or no longer confirmed tracks, and tracks removed from the library on purpose (tombstoned by `delete review` or `swipe apply`), off the year playlists it made; a playlist left empty is said and kept. |
+| `label prune LABEL` | Takes held or no longer confirmed tracks, and tracks removed from the library on purpose (tombstoned by `delete review`, `swipe apply` or `intake unland`), off the year playlists it made; a playlist left empty is said and kept. |
 | `label heard LABEL YEAR DATE [--release ID]` | Moves a dated `<Label> <year> new <date>` playlist's tracks into the year playlist and removes the dated one. |
 
 `crate sync labels` is retired; it only resumes a labels sweep queued before
@@ -5236,8 +5282,8 @@ answered, `session`, `app` or the name given.
   ANLZ grid, in any container. rekordbox does its own analysis.
 - **The live database** is written only through the guarded write (see [How it
   works](#how-it-works)). Verbs that only read take a copy.
-- **Files** are trashed only by `delete review` and `swipe apply`, to the
-  system Trash, never deleted.
+- **Files** are trashed only by `delete review`, `swipe apply` and `intake
+  unland`, to the system Trash, never deleted.
   Renames go through `name apply` and `repair paths --apply`, behind gates;
   `analyze run` renames nothing since U343.
 - **The account** is written behind explicit gates. Exports and label
