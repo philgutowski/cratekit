@@ -218,8 +218,10 @@ def test_a_nested_night_keeps_the_lower_line(tmp_path, clock):
         with provider_gate.night(0, 10, "n", calls_per_hour=600, settings=settings):
             with provider_gate.night(4, 100, "n", calls_per_hour=600, settings=settings) as inner:
                 assert inner.budget == 6
+                # R-2826: nor is the outer's remainder.
+                assert inner.remainder == 6
                 assert scope.night == inner
-            assert scope.night == Night(start=0, budget=10, night="n")
+            assert scope.night == Night(start=0, budget=10, night="n", whole=10)
 
 
 def test_the_line_reaches_a_child_through_the_environment_and_is_put_back(monkeypatch):
@@ -238,15 +240,22 @@ def test_a_line_one_commands_ceiling_set_is_marked_capped_and_reaches_a_child_so
     settings = GateSettings(calls_per_command=500)
     with provider_gate.command():
         with provider_gate.night(0, 1200, "n", calls_per_hour=600, settings=settings) as capped:
-            assert (capped.budget, capped.capped) == (500, True)
+            assert (capped.budget, capped.capped, capped.remainder) == (500, True, 1200)
             assert os.environ[provider_gate.NIGHT_ENV] == "0:500:1:n"
-            assert Night.from_env(capped.to_env()) == capped
+            # R-2826: THE REMAINDER NEVER RIDES TO A CHILD, which is never widened.
+            child = Night.from_env(capped.to_env())
+            assert child == Night(0, 500, "n", capped=True)
+            assert child.remainder == 500 and child.uncapped().budget == 500
             # Nested, the outer's lower remainder keeps the outer's flag.
             with provider_gate.night(100, 450, "n", calls_per_hour=600, settings=settings) as inner:
                 assert (inner.budget, inner.capped) == (400, True)
+                # The inner's own remainder, under the outer's.
+                assert inner.remainder == 450
+            with provider_gate.night(100, 1500, "n", calls_per_hour=600, settings=settings) as wide:
+                assert (wide.budget, wide.remainder) == (400, 1100)
         with provider_gate.night(0, 480, "n", calls_per_hour=600, settings=settings) as own:
-            assert (own.budget, own.capped) == (480, False)
-            assert Night.from_env(own.to_env()) == own
+            assert (own.budget, own.capped, own.remainder) == (480, False, 480)
+            assert Night.from_env(own.to_env()) == Night(0, 480, "n")
 
 
 @pytest.mark.parametrize(

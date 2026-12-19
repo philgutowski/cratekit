@@ -240,12 +240,27 @@ class Night:
     """The night pass's line (U293): ``budget`` more calls past ``start``, the
     gate's running total when the firing began, on the night named ``night``.
     ``capped`` is whether one command's ceiling set it, lower than what was
-    left of the night's budget (R-2817), so a row can name that cap."""
+    left of the night's budget (R-2817), so a row can name that cap. ``whole``
+    is what was left of the night's budget before that cap (R-2826), None when
+    it is ``budget``; it never rides the environment line, so a detached child
+    is never widened."""
 
     start: int
     budget: int
     night: str
     capped: bool = False
+    whole: int | None = None
+
+    @property
+    def remainder(self) -> int:
+        """What was left of the night's budget as the firing began, never below the line."""
+        return self.budget if self.whole is None else max(self.budget, self.whole)
+
+    def uncapped(self) -> Night:
+        """The line a step under a ceiling of its own runs under (R-2826): what
+        was left of the night's budget, its own ceiling and the hour bounding
+        the rest."""
+        return Night(start=self.start, budget=self.remainder, night=self.night)
 
     def to_env(self) -> str:
         # The flag rides between the numbers and the label, which may hold a colon.
@@ -389,7 +404,10 @@ def own_scope(calls: int | None = None, *, key: str = "") -> Iterator[Command]:
     the configuration ``key`` (R-2817), else the configured one; the caller
     holds ``calls`` to the hour's budget. The hour's budget, its class and the
     night's line are the outer's and are asked before the ceiling, so each
-    still bounds the body. The outer is put back after, its count still holding
+    still bounds the body; given ``calls``, the night's line is what was left
+    of the night's budget as the firing began, not the one ceiling cap the
+    outer's own work keeps (R-2826), so the step reaches its own ceiling and
+    never the night's remainder. The outer is put back after, its count still holding
     every call the body made, and a stop the body met is kept on this scope
     alone. Outside a command it is a command's own scope.
     """
@@ -401,9 +419,14 @@ def own_scope(calls: int | None = None, *, key: str = "") -> Iterator[Command]:
             scope.own, scope.own_key = own, key
             yield scope
         return
+    night_line = outer.night
+    if own is not None and night_line is not None:
+        # R-2826. ONLY A CEILING OF ITS OWN WIDENS IT, and never past what was
+        # left of the night's budget: the gate still asks the hour first.
+        night_line = night_line.uncapped()
     scope = Command(
         started=_PROCESS_CALLS, raised=outer.raised, reserve=outer.reserve,
-        hourly=outer.hourly, declared=outer.declared, night=outer.night,
+        hourly=outer.hourly, declared=outer.declared, night=night_line,
         own=own, own_key=key,
     )
     _COMMAND = scope
@@ -427,18 +450,23 @@ def night(
     if scope is None:
         raise RuntimeError("the night's line is opened inside a command's scope only")
     left_of_ceiling = max(0, min(ceiling(settings), settings.calls_per_command) - scope.spent())
+    remainder = max(0, int(calls))
     held = Night(
-        start=max(0, int(start)), budget=max(0, min(int(calls), left_of_ceiling)), night=label,
-        capped=left_of_ceiling < int(calls),
+        start=max(0, int(start)), budget=min(remainder, left_of_ceiling), night=label,
+        capped=left_of_ceiling < int(calls), whole=remainder,
     )
     if scope.night is not None:
-        # Nested, the outer night's remainder is never widened.
+        # Nested, the outer night's line and remainder are never widened.
         outer = scope.night
         left = outer.start + outer.budget - held.start
-        if left < held.budget:
-            held = Night(
-                start=held.start, budget=max(0, left), night=held.night, capped=outer.capped
-            )
+        budget, capped = held.budget, held.capped
+        if left < budget:
+            budget, capped = max(0, left), outer.capped
+        whole_left = max(0, outer.start + outer.remainder - held.start)
+        held = Night(
+            start=held.start, budget=budget, night=held.night, capped=capped,
+            whole=max(budget, min(remainder, whole_left)),
+        )
     hour = min(hourly(settings), max(1, int(calls_per_hour)))
     before = (scope.night, scope.hourly)
     scope.night = held
@@ -985,12 +1013,17 @@ class Gate:
                 f"stopped before the next call"
             )
         else:
+            # R-2826: a line no ceiling capped is the night's own remainder, said so.
+            line = (
+                "the lower of what was left of the night's budget, [provider] night_calls, "
+                "and of one command's ceiling, [provider] calls_per_command"
+                if held.capped
+                else "what was left of the night's budget, [provider] night_calls, as it began"
+            )
             message = (
                 f"the night pass of {held.night} has made {spent} {_calls_word(spent)} to "
                 f"the streaming provider since it began, counted from every command and "
-                f"copy that reads this gate, and its line was {held.budget}, the lower "
-                f"of what was left of the night's budget, [provider] night_calls, and "
-                f"of one command's ceiling, [provider] calls_per_command, so it "
+                f"copy that reads this gate, and its line was {held.budget}, {line}, so it "
                 f"stopped before the next call and the remaining items stay queued"
             )
         return _run_cause(
