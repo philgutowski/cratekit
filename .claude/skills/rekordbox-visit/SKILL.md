@@ -590,12 +590,14 @@ this section says.
 is in the background, so this route has no Analyze Tracks dialog. There is no
 Dynamic run, no closing Normal run and no Analyze Tracks path. So:
 
-- With no dialog, or with a dialog that is not equal, which step 2.4
-  answers Cancel, nothing is analysed on this route: quit, and leave the
-  rows for a visit with full screen control. If Cancel did not hold, wait as
-  step 2.4 says before quitting, then run the check and record it, and adopt
-  and clear nothing, since that visit's Analyze Tracks path analyses those
-  rows again on the table's fields.
+- With no dialog, with a dialog that is not equal, or with a check in step
+  1.5 that exited 27, each of which step 2.4 answers Cancel, nothing is
+  analysed on this route: quit, and leave the rows for a visit with full
+  screen control. If Cancel did not hold, wait as step 2.4 says before
+  quitting, then run the check and record it, adopt and clear nothing, and
+  record every row it analysed as owed a run on the table's fields, since
+  those rows then read analysed and the next visit's step 1.5 would skip
+  them to the clear.
 - **The clear leaves every `dyn` row**: after the check and the adopt, run
   `crate inbox analyzed` with `--leave CONTENT_ID` once for every row of
   step 1.5's `data.summary.items` whose `dyn` is true, on the rehearsal and
@@ -603,9 +605,10 @@ Dynamic run, no closing Normal run and no Analyze Tracks path. So:
   Analyze for a visit that can make their Dynamic run.
 - The record and the visit's report, the sync pass's closing report among
   them, name each row left this way, by its title, as owed a Dynamic run.
-- The record notes that the shared Analysis Mode is left on Normal, since no
-  Analyze Tracks OK ran and the dialog's OK was pressed only on a dialog
-  reading Normal.
+- The record notes the shared Analysis Mode the visit left: Normal after
+  the dialog's OK, since no Analyze Tracks OK ran and that OK was pressed
+  only on a dialog reading Normal; after a Cancel, the mode the dialog
+  showed, Dynamic included.
 
 A hand import is not measured on this route, so none is made on it; say so
 if Phillip asked for one.
@@ -646,7 +649,7 @@ wait's result and how long it took; the Dynamic run if there was one, whether
 every row marked `dyn` had it, and each row left with `--leave` and why, the
 runs in the order they ran and the Analysis Mode the last OK set; both
 processes confirmed gone; on the background route, that it ran and why,
-each `dyn` row left owed a Dynamic run, and the Analysis Mode left on Normal;
+each `dyn` row left owed a Dynamic run, and the Analysis Mode it left;
 `crate analyze check`'s verdict, grids, key
 agreement and the titles that differ; the rows with no vocal reading, each
 with its state; `crate analyze adopt`'s rehearsed and

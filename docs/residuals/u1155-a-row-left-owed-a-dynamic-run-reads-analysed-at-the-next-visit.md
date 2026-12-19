@@ -14,6 +14,12 @@ step 2 do not say to make the Dynamic run on rows a record names as owed one,
 so the next visit follows the steps only if it reads the prior record.
 `analyze check`'s `analysis-check-dyn-constant` warning names them, which
 U1154's own residual says cannot tell a row owed a run from one that had it.
+The same holds for a row the route's dialog analysed on rekordbox's own
+fields after a Cancel that did not hold: the record names it owed a run on
+the table's fields, and no step of the next visit sends it to the Analyze
+Tracks path. Vocal off being the field the dialog is expected to differ on,
+such a row would most likely carry no vocal reading, so the adopt gives it no
+level and no `vox`.
 
 **Measured cost.** Not driven: no visit has followed the route yet. At worst a
 `dyn` row keeps the constant grid a Normal run gave it and leaves INBOX /
@@ -21,6 +27,6 @@ Analyze at the next clear. Nothing is lost or written beyond what rekordbox
 wrote itself.
 
 **Closes when:** step 1.5 or step 5 of the skill says a row a prior record
-names as owed a Dynamic run takes it, on the Analyze Tracks path, before the
+names as owed a Dynamic run, or a run on the table's fields, takes it, on the Analyze Tracks path, before the
 clear, kept with `--leave` until it has. Ledger only: a wording gap in an
 attended skill, closed at a sitting.

@@ -804,15 +804,19 @@ def test_the_background_route_says_what_does_not_work_and_leaves_every_dyn_row(t
     assert "**What does not work**: Track, Analyze Track reads disabled while rekordbox is in the background" in route
     assert "There is no Dynamic run, no closing Normal run and no Analyze Tracks path." in route
     assert "nothing is analysed on this route" in route
-    assert "adopt and clear nothing" in route
+    assert "or with a check in step 1.5 that exited 27, each of which step 2.4 answers Cancel" in route
+    assert "adopt and clear nothing, and record every row it analysed as owed a run on the table's fields" in route
     assert "**The clear leaves every `dyn` row**" in route
     assert "`--leave CONTENT_ID` once for every row of step 1.5's `data.summary.items` whose `dyn` is true" in route
     assert "on the rehearsal and on the run that applies alike (U1154)" in route
     assert "name each row left this way, by its title, as owed a Dynamic run" in route
-    assert "the shared Analysis Mode is left on Normal, since no Analyze Tracks OK ran" in route
+    assert "Normal after the dialog's OK, since no Analyze Tracks OK ran" in route
+    assert "after a Cancel, the mode the dialog showed, Dynamic included" in route
     assert "A hand import is not measured on this route, so none is made on it" in route
     # The flag the route leans on is the clear's own.
     assert "``--leave CONTENT_ID``, repeatable" in analyzed_cli.__doc__
     record = _flat(text.split("\n## What to record\n", 1)[1])
     assert "on the background route, that it ran and why, each `dyn` row left owed a Dynamic run" in record
-    assert "and the Analysis Mode left on Normal" in record
+    assert "and the Analysis Mode it left" in record
+    sync = _flat((REPO_ROOT / ".claude" / "skills" / "crate-sync" / "SKILL.md").read_text())
+    assert "after the visit's background route, each row it left owed a Dynamic run" in sync
