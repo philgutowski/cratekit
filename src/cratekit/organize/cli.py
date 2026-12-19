@@ -413,6 +413,6 @@ def organize(ctx) -> Envelope:
 
 
 __all__ = [
-    "ACCOUNT_GATE", "CALLS_FACT", "INBOX_UNREAD_STEP", "KINDS", "MIRROR_COUNTS_FACT", "NOTHING_TO_WRITE", "REKORDBOX_GATE", "build",
-    "organize",
+    "ACCOUNT_GATE", "CALLS_FACT", "INBOX_UNREAD_STEP", "KINDS", "MIRROR_COUNTS_FACT",
+    "NOTHING_TO_WRITE", "REKORDBOX_GATE", "build", "organize",
 ]

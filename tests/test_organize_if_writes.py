@@ -174,3 +174,14 @@ def test_the_account_gate_names_the_calls_its_continue_needs(world, monkeypatch)
     # 677 the plan spent and the one playlist made, half again, in hundreds.
     assert fact["calls"] == 1100, fact
     assert fact["calls_per_hour"] is None or fact["calls_per_hour"] >= 1100
+
+
+def test_the_calls_a_cheap_plan_names_never_fall_under_the_configured_ceiling(world, monkeypatch):
+    from cratekit.core import config
+
+    cfg = world[0]
+    _settled(monkeypatch)
+    _made_after(cfg)
+    monkeypatch.setattr(provider_gate, "process_spend", lambda: provider_gate.Spend())
+    fact = _refused(IF_WRITES, ACCOUNT_GATE)["cause"]["detail"]["shown"][organize_cli.CALLS_FACT]
+    assert fact["calls"] == config.load().provider.calls_per_command == 500, fact
