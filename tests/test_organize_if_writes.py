@@ -135,6 +135,9 @@ def test_the_account_gate_counts_each_mirrored_folder(world, monkeypatch):
         f"0 taken off, {step['counts']['unmatched']} row(s) unmatched"
     )
     assert all(line.endswith("row(s) unmatched") for line in lines), lines
+    # A FOLDER WITH NOTHING TO WRITE BUT ROWS UNMATCHED is counted too.
+    unmatched_only = [line for line in lines if ": 0 playlist(s) made, 0 removed, 0 track(s) added, 0 taken off" in line]
+    assert unmatched_only and not unmatched_only[0].endswith(" 0 row(s) unmatched"), lines
 
 
 def test_inbox_unread_asks_nothing_and_withdraws_nothing(world, monkeypatch):

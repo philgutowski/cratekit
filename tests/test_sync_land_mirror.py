@@ -372,3 +372,24 @@ def test_inbox_the_mirror_could_not_read_is_never_nothing_to_write(machine, monk
 
 def test_the_inbox_step_names_are_the_organize_verbs_own():
     assert sync_owned_step.INBOX_UNREAD_STEP == organize_cli.INBOX_UNREAD_STEP
+
+
+def test_a_person_s_organize_waiting_at_the_database_gate_holds_no_mirror(machine, monkeypatch, tail):
+    """Only a run waiting at the account gate stands beside a second mirror there."""
+    state = _left(("organize",))
+    state.offers.pop(GATE)
+    state.offers[organize_cli.REKORDBOX_GATE] = "digest-db"
+    state.open_gate = organize_cli.REKORDBOX_GATE
+    gates.save(state)
+    stand, envelope = _pass(machine, monkeypatch, tail)
+    assert stand.calls == [ARGV]
+    assert _summary(envelope)[sync_owned_step.MIRROR_KEY]["state"] == sync_owned_step.WAITING
+
+
+def test_a_stop_at_another_gate_is_never_read_as_the_mirror_waiting(machine, monkeypatch, tail):
+    other = "cloud.sync.unreadable"
+    _stand, envelope = _pass(
+        machine, monkeypatch, tail, first=_refused(_gate(MIRROR_RUN, other), outcome="blocked"))
+    said = _summary(envelope)[sync_owned_step.MIRROR_KEY]
+    assert (said["state"], said["gate"]) == (sync_owned_step.UNPLANNED, None)
+    assert _note(envelope)["status"] == "warn"
