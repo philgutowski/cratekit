@@ -639,7 +639,8 @@ the account on the next pass's mirror rather than refusing. It writes the
 account and never the database, so no rehearsal or backup acknowledgment
 applies. A warn row says why and names any run still waiting: a folder
 refused or INBOX unread beside a waiting gate, the hour's line (with when it
-frees), the pass's call ceiling or the night's budget, or another run of
+frees), the mirror's own call ceiling (a whole command's, beside the pass's,
+which a plan over 500 calls passes at the default) or the night's budget, or another run of
 `organize` waiting at the account gate, which is answered or cleared first
 with the command the row gives. Plan again in place the run the row names;
 only when the row names none (or the pass stopped at its landing), run it
