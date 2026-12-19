@@ -16,10 +16,11 @@ KEBAB_LITERALS = {
     'intake/unland_cli.py': [
         'intake-unland-files-stayed', 'intake-unland-records-unreadable', 'refused-by-policy',
     ],
-    # 2026-12-17, U1142: playlist add's notes.
+    # 2026-12-17, U1142: playlist add's notes; 2026-12-19, U1152: its order file's ignored rows.
     'intake/playlist_add_cli.py': [
         'playlist-add-already',
         'playlist-add-nothing',
+        'playlist-add-order-ignored',
         'playlist-add-paired',
         'playlist-add-rehearsed',
         'playlist-added',
