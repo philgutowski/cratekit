@@ -25,7 +25,7 @@ from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Callable, Iterable, Iterator, Mapping, NamedTuple, Sequence
+from typing import Any, Callable, Collection, Iterable, Iterator, Mapping, NamedTuple, Sequence
 
 from cratekit.core import (
     active_taxonomy,
@@ -797,8 +797,12 @@ def vox_carrier(
     db: Any,
     rows: Sequence[trees.ContentRow],
     prefix_map: Sequence[locations.PrefixRule] | None = None,
+    vox_after: Collection[str] = (),
 ) -> Callable[[str], bool]:
     """Whether a file's ONE active row carries the vox My Tag, read off ``db`` once (R-2056).
+
+    ``vox_after`` names rows read as carrying it beside those that do, as they
+    will once the write that gives it commits (U1158).
 
     A file is matched to its row as the check matches it, so the tag and the
     membership answer for the same row; a file no single active row holds
@@ -806,7 +810,7 @@ def vox_carrier(
     tag at all carries it on no row. A tag row that cannot say whether it was
     removed refuses, through :func:`cratekit.write.vox_tag.vox_tagged`.
     """
-    tagged = vox_tag.vox_tagged(db) or frozenset()
+    tagged = (vox_tag.vox_tagged(db) or frozenset()) | frozenset(str(one) for one in vox_after)
     if not tagged:
         return lambda _location: False
     rules = trees.prefix_rules(cfg, prefix_map)
@@ -1010,11 +1014,13 @@ class _Tree:
         source: tree_registry.DerivationSource | None,
         vocal_threshold: float | None,
         truth: Iterable[Truth] | None,
+        vox_after: Collection[str] = (),
     ) -> Membership:
         """The declared membership, its vocal sub filed by the vox My Tag (R-2056).
 
         The tag is read only where it could file something: a calibrated
         library whose declaration has a vocal sub, as adoption reads it.
+        ``vox_after`` is :func:`vox_carrier`'s.
         """
         reads_tag = reads_vox_tag(self.declared, vocal_threshold)
         return declared_membership(
@@ -1025,7 +1031,9 @@ class _Tree:
             vocal_threshold=vocal_threshold,
             truth=truth,
             carries_vox=(
-                vox_carrier(self.cfg, self.db, self.rows, self.prefix_map) if reads_tag else None
+                vox_carrier(self.cfg, self.db, self.rows, self.prefix_map, vox_after)
+                if reads_tag
+                else None
             ),
         )
 
@@ -1092,6 +1100,62 @@ def report_convergence(
     return tree.compare(
         *tree.favorites(derived.placements, derived.not_compared), derived.untagged
     )
+
+
+class VoxFiling(NamedTuple):
+    """What :func:`vox_filing` found for one tree, by name."""
+
+    placements: tuple[DeclaredPlacement, ...]
+    report: ConvergenceReport
+    destinations: tuple[Destination, ...]
+    nodes: tuple[TreeNode, ...]
+    #: The names of the folders under the tree's root rekordbox has not removed,
+    #: a folder holding no playlist among them, which no node names.
+    folders: tuple[str, ...]
+
+
+def vox_filing(
+    cfg: config.Config,
+    db: Any,
+    *,
+    tree_id: str,
+    registry: tree_registry.Registry,
+    declared: taxonomy.Taxonomy,
+    rows: Iterable[trees.ContentRow],
+    root_exists: Callable[[str], bool],
+    vocal_threshold: float | None,
+    truth: Iterable[Truth],
+    vox_after: Collection[str],
+) -> VoxFiling:
+    """Where ``route resort``'s derivation files ``truth`` in one tree, the rows
+    ``vox_after`` read as carrying the vox My Tag they are about to gain (U1158).
+
+    READ ONLY, the membership and the check a resort's gate runs
+    (:func:`report_convergence`) over the readings given rather than a walk of
+    the music folder, and without the Favorites pass, which files no vocal sub;
+    beside them the destinations each placement resolves to and the tree's
+    nodes, resolved as the check resolves them, and its folders. So a write that places what
+    this reports missing in a vocal sub leaves the resort nothing to add there
+    for these rows.
+    """
+    tree = _Tree(cfg, db, tree_id, registry, declared, tuple(rows), root_exists)
+    derived = tree.membership(
+        source=registry.derivation_source(tree_id),
+        vocal_threshold=vocal_threshold,
+        truth=truth,
+        vox_after=vox_after,
+    )
+    report = tree.compare(derived.placements, derived.not_compared)
+    nodes = read_tree(db, report.root_id)
+    destinations = resolve_destinations(
+        declared, derived.placements, nodes, convergence.read(cfg).tree(tree_id)
+    )
+    folders = tuple(
+        str(folder.Name)
+        for folder in db.get_playlist(ParentID=str(report.root_id))
+        if not rb_writer.node_removed(folder)
+    )
+    return VoxFiling(derived.placements, report, destinations, nodes, folders)
 
 
 def additions(report: ConvergenceReport) -> list[dict[str, str]]:
@@ -1501,6 +1565,7 @@ __all__ = [
     "ReportedDrive",
     "TreeNode",
     "Truth",
+    "VoxFiling",
     "assert_addressable",
     "assert_no_latched_restore",
     "check",
@@ -1529,6 +1594,7 @@ __all__ = [
     "unidentified_message",
     "unidentified_warnings",
     "vox_carrier",
+    "vox_filing",
     "with_favorites",
     "with_steps",
 ]

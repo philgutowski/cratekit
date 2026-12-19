@@ -1,0 +1,220 @@
+name = "u1158"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_vox_after_read"
+description = "vox_carrier: drop the rows read as gaining vox, so the resort's derivation files none of them"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''    tagged = (vox_tag.vox_tagged(db) or frozenset()) | frozenset(str(one) for one in vox_after)'''
+new = '''    tagged = vox_tag.vox_tagged(db) or frozenset()'''
+
+[[rows]]
+id = "M02_vox_after_passed"
+description = "_Tree.membership: stop passing vox_after to the carrier"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''                vox_carrier(self.cfg, self.db, self.rows, self.prefix_map, vox_after)'''
+new = '''                vox_carrier(self.cfg, self.db, self.rows, self.prefix_map)'''
+
+[[rows]]
+id = "M03_gaining_only"
+description = "gaining: file every row whose vocal answer is written, gaining vox or not"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py", "tests/test_adopt_vocal_reading.py"]
+old = '''    return [item for item in items if item.vocal.writes and item.vocal.gains_vox]'''
+new = '''    return [item for item in items if item.vocal.writes]'''
+
+[[rows]]
+id = "M04_vocal_sub_read"
+description = "plan_filing: drop the no with vox derived guard (the derivation's own fallback names the same reason)"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "maintainer"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''    if not rebuild.reads_vox_tag(declared, threshold):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M05_no_genre_tree"
+description = "plan_filing: drop the guard of a library with no routed tree, so its rows are silently unnamed"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''    if not routed:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M06_outside_music"
+description = "plan_filing: drop the music folder guard, so a file the resort never reads is derived"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''        if not path.resolve().is_relative_to(music):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M07_removed_with_vox"
+description = "_tree_places: write into a with vox rekordbox removed"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''            if node is None or node.removed:'''
+new = '''            if node is None:'''
+
+[[rows]]
+id = "M08_folder_reason"
+description = "_tree_places: name every missing with vox as a missing genre folder"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''                reason = NO_WITH_VOX if destination.folder in folders else NO_GENRE_FOLDER'''
+new = '''                reason = NO_GENRE_FOLDER'''
+
+[[rows]]
+id = "M09_not_a_playlist"
+description = "_tree_places: plan an add into a with vox row of no recorded kind, which fails the titles at the commit"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''            elif not rb_writer.is_plain_playlist(db.get_playlist(ID=node.playlist_id)):'''
+new = '''            elif False:'''
+
+[[rows]]
+id = "M10_present"
+description = "_tree_places: never read a row as already in its with vox"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''            elif item.content_id in node.content_ids:'''
+new = '''            elif False:'''
+
+[[rows]]
+id = "M11_adds_not_present"
+description = "Place.adds: count a place already held as an add"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''        return not self.reason and not self.present'''
+new = '''        return not self.reason'''
+
+[[rows]]
+id = "M12_voxed_filter"
+description = "write_filing: place a row whose file did not take its level"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py", "tests/test_adopt_vocal_reading.py"]
+old = '''        if place.content_id in wanted:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "M13_write_called"
+description = "apply_adopt: write no place"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''            placed = head_vox_filing.write_filing(db, plan.filing, voxed)'''
+new = '''            placed = ()'''
+
+[[rows]]
+id = "M14_digest_places"
+description = "AdoptPlan.identity: leave the places out of the digest, so a rehearsal that files otherwise reads equal"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''            "with_vox": self.filing.digested(),
+'''
+new = ''''''
+
+[[rows]]
+id = "M15_record_places"
+description = "apply_adopt: keep no place in the session record"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "maintainer"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''        if plan.filing.adds:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M16_read_back_called"
+description = "apply_adopt: read no place back after the commit"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''        place_missing = head_vox_filing.read_back(db, placed)'''
+new = '''        place_missing = ()'''
+
+[[rows]]
+id = "M17_read_back_removed"
+description = "read_back: read a membership marked removed as held"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''                if not rb_writer.membership_removed(song)
+'''
+new = ''''''
+
+[[rows]]
+id = "M18_unfiled_named"
+description = "_unfiled: name no place the plan left"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py", "tests/test_adopt_vocal_reading.py"]
+old = '''        if place.reason:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M19_not_carried_said"
+description = "analyze_adopt: drop the warning of a place not read back"
+file = "src/cratekit/analysis/head_adopt_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''    if written is not None and (written.vox_missing or written.vox_unread or written.place_missing):'''
+new = '''    if written is not None and (written.vox_missing or written.vox_unread):'''
+
+[[rows]]
+id = "M20_refusal_leaves"
+description = "_tree_places: let a refusal of the derivation fail the adopt and its titles"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''    except CratekitError as exc:
+        return [replace(one, tree=tree_id) for one in _left('''
+new = '''    except ZeroDivisionError as exc:
+        return [replace(one, tree=tree_id) for one in _left('''
+
+[[rows]]
+id = "M21_left_names_folder"
+description = "Place.shown: drop the folder a place was left out of"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''            where = f"{self.folder}: " if self.folder else ""'''
+new = '''            where = ""'''
+
+[[dropped]]
+id = "D1_unmatched"
+description = "_tree_places: the unmatched file guard"
+reason = "covered by the final not-one-row branch and it by this; review round one measured each alone at zero, named in the record"
+
+[[dropped]]
+id = "D2_missing_match"
+description = "_tree_places: the add only when the check's missing entry is this row's"
+reason = "the same pair as D1, the other half"
+
+[[dropped]]
+id = "D3_playlist_gone"
+description = "write_filing: skip a playlist the handle no longer holds"
+reason = "unreachable on one handle that read it under the write lock; review round one measured zero"
+
+[[dropped]]
+id = "D4_not_placed"
+description = "_unfiled: name a planned add the write did not make"
+reason = "reached only by D3's input"
+
+[[dropped]]
+id = "D5_classify_adds"
+description = "classify: count the places as adds"
+reason = "every adopt plan is a change and rehearsed whatever its adds; no answer moves under the threshold"

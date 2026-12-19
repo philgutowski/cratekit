@@ -176,8 +176,8 @@ def test_the_json_fields_it_reads_are_the_check_s(flat):
 def test_each_gate_is_answered_by_its_own_name_and_option_the_adopt_before_the_clear(text):
     """U327 put ``analyze adopt``'s gate ahead of the clear's: the titles take
     rekordbox's answer while their rows are still in INBOX / Analyze. The
-    resort that files the rows the adopt gave ``vox`` comes last, every time
-    one gained it (Phillip, 2026-12-19)."""
+    resort comes last, when the adopt left a row it gave ``vox`` out of its
+    ``with vox`` (Phillip, 2026-12-19; U1158 files the rest in the adopt)."""
     gates = (head_adopt_cli.CONFIRM_GATE, analyzed_cli.APPROVE_GATE, "route.resort.apply")
     specs = {
         gate.name: gate for entry in registry.ENTRIES for gate in entry.gates if gate.name in gates
@@ -832,3 +832,13 @@ def test_the_background_route_says_what_does_not_work_and_leaves_every_dyn_row(t
     assert "and the Analysis Mode it left" in record
     sync = _flat((REPO_ROOT / ".claude" / "skills" / "crate-sync" / "SKILL.md").read_text())
     assert "after the visit's background route, each row it left owed a Dynamic run" in sync
+
+
+def test_the_resort_after_the_clear_is_a_check_that_the_adopt_left_nothing(text, flat):
+    """U1158: the adopt files each row it gives ``vox`` in its own write, so the
+    step after the clear checks its answer and runs a resort only when
+    ``adopt-vox-to-file`` names a row left, never for every row that gained it."""
+    assert "With no `adopt-vox-to-file` in the adopt's answer, every row was placed" in flat
+    assert "`data.totals.changes.with_vox`" in flat
+    assert "When it names a row a resort can file, run `crate route resort`" in flat
+    assert "`data.totals.changes.vocal.vox_gained` above zero" not in flat
