@@ -260,3 +260,54 @@ def test_the_folders_own_apply_drops_the_withdrawn_link_before_it_links_again(wo
     assert ledger.mirror_links(cfg)["c2"] == ("r902", "ISRC00002")
     assert "r2" not in _refused(world, "Techno", "Techno Low")
     assert world.held("Techno Low") == ["r1", "r902"]
+
+
+def _rematch(run: str = "2026-12-21T10:00:00Z-u1161") -> account_mirror.Run:
+    return account_mirror.Run(run_id=run, record=True, rematch=True)
+
+
+def test_rematch_asks_a_landed_withdrawn_row_by_its_isrc_never_its_landing(world, monkeypatch):
+    """Round one's finding: --rematch read the landing's withdrawn track again and planned its add."""
+    monkeypatch.setattr(account_mirror, "landed_tracks", lambda _cfg: {"c2": "r2"})
+    _refused_once(world, 2)
+    _withdraw(world, 2, now=None)
+    _plan(world, _shown())
+    matched = len(world.account.matches)
+    item = _low(_plan(world, _rematch()))
+    assert item["withdrawn, unmatched"] == 1 and item["add"] == 0
+    assert [one["identity"] for one in world.account.matches[matched:]] == ["c2"]
+    assert ledger.mirror_misses(world.cfg)["c2"][0].startswith(mirror.NO_RELEASE)
+    # AND A RELEASE PUT BACK SINCE IS FOUND BY THE SAME QUESTION.
+    world.account.catalog["c2"] = "r902"
+    item = _low(_plan(world, _rematch("2026-12-22T10:00:00Z-u1161")))
+    assert item["withdrawn, matched again"] == 1 and item["add"] == 1
+
+
+def test_a_landed_withdrawn_row_edited_since_is_asked_again_not_given_its_landing(world, monkeypatch):
+    monkeypatch.setattr(account_mirror, "landed_tracks", lambda _cfg: {"c2": "r2"})
+    _refused_once(world, 2)
+    _withdraw(world, 2, now=None)
+    _plan(world, _shown())
+    world.mirror(single("Techno", "Techno Low", row(1), mirror.Row("c2", "Title 2 (Edit)", "Artist 2", "ISRC00002")))
+    item = _low(_plan(world, _shown("2026-12-20T10:00:00Z-u1161")))
+    assert item["withdrawn, unmatched"] == 1 and item["add"] == 0
+
+
+def test_a_rematch_onto_another_track_found_withdrawn_this_run_is_no_current_release(world):
+    _refused_once(world, 2, 3, low=(1, 2, 3))
+    world.account.withdrawn.update({"r2", "r3"})
+    world.account.catalog["c2"] = "r902"
+    world.account.catalog["c3"] = "r2"
+    item = _low(_plan(world, _shown()))
+    assert item["withdrawn, matched again"] == 1 and item["withdrawn, unmatched"] == 1
+    assert item["add"] == 1
+
+
+def test_an_apply_with_no_recorded_plan_drops_the_withdrawn_link_before_it_remembers_the_miss(world):
+    _refused_once(world, 2)
+    _withdraw(world, 2, now=None)
+    # A FOLDER WITH SOMETHING TO WRITE, so the run's apply records every row it read.
+    world.mirror(folder("Techno", Low=(1, 2)), folder("House", Low=(3,)))
+    world.run()
+    assert "c2" not in ledger.mirror_links(world.cfg)
+    assert ledger.mirror_misses(world.cfg)["c2"][0].startswith(mirror.NO_RELEASE)

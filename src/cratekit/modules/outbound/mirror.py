@@ -256,6 +256,11 @@ class Matcher:
         self._links = dict(links)
         self._identify = identify
         self._misses = {} if rematch else dict(misses or {})
+        #: Every row the ledger remembers withdrawn with no current release,
+        #: whatever it was asked under and under ``rematch`` too (U1161).
+        self._gone_rows = frozenset(
+            str(cid) for cid, (reason, _under) in (misses or {}).items() if str(reason).startswith(NO_RELEASE)
+        )
         self._signature = signature or (lambda _row: "")
         self._seen: dict[str, tuple[str, str, str]] = dict(seen or {})
         self._known = {str(cid): str(remote) for cid, remote in (known or {}).items() if remote}
@@ -327,7 +332,9 @@ class Matcher:
         if reason is not None and reason.startswith(NO_RELEASE):
             return "remembered", ("", "", reason)
         own = self._known.get(row.content_id)
-        if own:
+        # ITS LANDING'S TRACK IS THE ONE WITHDRAWN, so a row changed since, or
+        # asked again by --rematch, is asked by its ISRC instead.
+        if own and row.content_id not in self._gone_rows:
             return "known", (own, row.isrc, "")
         if reason is not None and TIED not in reason:
             return "remembered", ("", "", reason)
@@ -352,9 +359,12 @@ class Matcher:
                 self.remembered += 1
             return answer
         remote, isrc, reason = self._ask(row)
+        withdrawn = row.content_id in self._gone_rows
         if not remote:
+            if withdrawn:
+                reason = f"{NO_RELEASE}: {reason}"
             return self._missed(row, self.under(row), reason)
-        return remote, isrc, ""
+        return remote, isrc, RELINKED if withdrawn else ""
 
     def _ask(self, row: Row) -> tuple[str, str, str]:
         """The provider's answer for one row by its ISRC, ``(track, ISRC, "")`` or ``("", "", reason)``."""
@@ -399,7 +409,8 @@ class Matcher:
         if UNREAD in reason:
             return was
         self.withdrawn[row.content_id] = gone
-        if remote and not (remote == gone or self._offered.get(remote) is False):
+        # A RELEASE ANSWERED WITHDRAWN THIS RUN, the track itself among them, is none.
+        if remote and self._offered.get(remote) is not False:
             return remote, isrc, RELINKED
         return self._missed(row, self.under(row), f"{NO_RELEASE}: {reason or NO_MATCH}")
 
