@@ -1,6 +1,6 @@
 ---
 name: crate-sync
-description: One command from the streaming account's new music to filed and analysed in rekordbox. Runs the whole sync pass in an attended session, preflight, crate sync land, the rehearsed landing, the paired playlists kept the same list, the account's marks and filing and the tracks taken off a downloaded playlist, every step that needs no screen, and only then the rekordbox visit and its check, and ends on one report, deciding by the standing rules in CLAUDE.md and asking Phillip only what no rule answers, batched at the end. Use when Phillip says /crate-sync, sync, run a pass, or bring in the new music.
+description: One command from the streaming account's new music to filed and analysed in rekordbox. Runs the whole sync pass in an attended session, preflight, crate sync land, the rehearsed landing, the paired playlists kept the same list, the account's marks and filing and the tracks taken off a downloaded playlist, every step that needs no screen, and only then the rekordbox visit and its check, then the account mirror of INBOX and the tree, and ends on one report, deciding by the standing rules in CLAUDE.md and asking Phillip only what no rule answers, batched at the end. Use when Phillip says /crate-sync, sync, run a pass, or bring in the new music.
 ---
 
 # One command sync
@@ -33,7 +33,8 @@ filing, `sync removed` and both swipe steps, none of which opens rekordbox,
 waited behind it. So the order is the landing (steps 2 and 3), the pairs
 (step 4), the account's tail (step 5), and only then the visit (step 6),
 which `crate analyze adopt`, `crate inbox analyzed`, `crate inbox rotate` and
-any `crate route resort` follow. The shipped `sync-and-publish` skill
+any `crate route resort` follow, and last the account mirror (`crate organize
+--only mirror`), so the account's INBOX and tree match rekordbox's. The shipped `sync-and-publish` skill
 (`src/cratekit/skills/assets/sync-and-publish/SKILL.md`) explains the queue,
 the cursors and the gates the pass meets; read it there rather than here.
 
@@ -604,6 +605,36 @@ run under the answered run, so the closing report names it done, never as a
 step left for Phillip. An answer from the closing report's questions that runs
 it again runs it after the report.
 
+**Last, the account mirror**, every pass, once every step above that writes
+the database is answered or stopped and reported:
+
+    crate --output json organize --only mirror
+
+It copies INBOX, the genre tree, the Favorites folder and WIP onto the
+account's folders of the same names, one private playlist per rekordbox
+playlist, adds the batches this pass landed, follows the names redate gave
+them, and removes the batches rotate moved into `Archive` (CONCEPTS' Account mirror).
+Until 2026-12-19 no step of the pass ran it (U1159, #1630, folds it into the
+pass's code), so the account's INBOX stayed as
+the 2026-12-01 run left it, without the Alex Twin, Higher companions and every
+later batch, and Phillip asked why the two INBOX folders did not match. It
+runs last because a mirror is planned from the tree as it stands when it
+plans: run any earlier and the visit's adopt, clear, rotate and resort reach
+the account one pass late
+(`docs/solutions/integration-issues/an-account-step-that-reads-the-tree-lags-the-database-areas-writes-of-the-same-organize.md`).
+Write nothing to the library between its gate and its answer, since the
+answering run plans again and refuses `decision-stale` if the tree moved. It
+writes the account and never the database, so no rehearsal or backup
+acknowledgment applies, and an account step is never rehearsed on a copy:
+read its plan, then answer as the session,
+
+    crate run decide RUN_ID organize.account.apply apply --actor session --continue
+
+It is a full listing of the account and a match for every row not yet linked,
+so run it under `nohup` and wait on its pid; a refresh plans in about half an
+hour. Report what it created, renamed and removed per folder and each row it
+names unmatched.
+
 ## 7. One closing report
 
 One message, in this order, and nothing before it except a stop:
@@ -625,6 +656,8 @@ One message, in this order, and nothing before it except a stop:
 4. **The account.** The playlists marked, by pass, and where each was filed,
    and every track `sync removed` offered, kept or left, with those it took
    out of the collection and their files, waiting for `delete review`.
+   Then the mirror: per folder, the playlists it created, renamed and
+   removed on the account, and each row it named unmatched.
 5. **What was refused or left.** Every download refused (`lossy-refused`
    above all), the genre guess (`data.summary.guess`: how many files carried a
    genre before and after it, and the ties it wrote, from the `tag-guess-split`
