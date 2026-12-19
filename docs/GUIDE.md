@@ -1388,6 +1388,20 @@ The menu bar app).
   night refused for no internet scheduled one (`schedule.retry`, `retry` in
   `--output json`, `none pending` otherwise). `remove` boots out and deletes
   the retry agent too.
+- `show` says which Cratekit the night will run (`schedule.night_version`,
+  and `schedule.retry_version` for a retry agent): it asks the agent's own
+  `crate --version`, with nothing but a `PATH`, no network and no keychain,
+  and gives up after ten seconds, then names that version beside the one you
+  are running. It is `warn` when the night's copy is older, or when its
+  `crate` is missing, not executable, prints nothing, fails, prints anything
+  but X.Y.Z or does not answer in time, each with the reason; `info` when it
+  is the same or newer, and no row with nothing installed. A warn says how to
+  bring the night level: `crate schedule install` again from the copy the
+  night should run, or upgrade the copy the agent names. It never fails
+  `show`. `crate doctor` carries the same reading as
+  `schedule.night_version`, beside `sync.night`: `fail` for older or
+  unreadable, since doctor has no warn, `ok` when level, a note with no agent
+  installed (`night_version` and `retry_version` in `--output json`).
 - `show` writes nothing. It reads whether launchd has the agent loaded, says
   so when launchd cannot be read rather than calling it not loaded, and reads
   the last night's line from the state the agent carries. It says when the
