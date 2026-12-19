@@ -1634,3 +1634,66 @@ def test_a_failed_run_keeps_what_the_client_logged_as_an_error(installed, monkey
     assert len(kept) == 1
     assert "tidalapi.request: API Response: 'Service unavailable'" in kept[0]
     assert "never kept" not in kept[0]
+
+
+# ── U1150: an account opened with no configuration says so ──────────────────
+
+
+def _over(store, cfg=None) -> tidal_account.TidalAccount:
+    """An account over the prune suite's store, opened with ``cfg`` or with none."""
+    from tests.test_prune import _Client
+
+    return tidal_account.TidalAccount(_Client(store), sleep=no_sleep, cfg=cfg)
+
+
+def _made_store(cfg, *members: str):
+    from tests.test_prune import _made, _Store
+
+    store = _Store()
+    _made(cfg, store, "mine", list(members))
+    return store
+
+
+@pytest.mark.parametrize(
+    ("change", "kept"),
+    [
+        (lambda remote: remote.remove_tracks("mine", ("b",)), "no track was taken off it"),
+        (lambda remote: remote.order_tracks("mine", ("b", "a")), "no track was moved"),
+    ],
+    ids=["removal", "move"],
+)
+def test_a_change_with_no_configuration_names_it_and_asks_the_provider_nothing(installed, change, kept):
+    """Even a playlist the ledger records is refused, as no configuration, before any call."""
+    store = _made_store(installed, "a", "b")
+    cause = refused(lambda: change(_over(store)))
+    assert cause.reason == "outbound-remove-refused"
+    assert cause.detail["problem"] == "no-configuration"
+    assert cause.detail["playlist_id"] == "mine"
+    assert cause.scope is Scope.RUN
+    assert "opened with no configuration" in cause.message
+    assert f"{kept} and the provider was not asked" in cause.message
+    assert "outbound ledger" not in cause.message
+    assert "open_account(config.load())" in " ".join(cause.remediation.steps)
+    assert store.opened == [] and store.removals == []
+    assert store.members["mine"] == ["a", "b"]
+
+
+def test_a_removal_with_a_configuration_on_a_product_made_playlist_proceeds(installed):
+    store = _made_store(installed, "a", "b", "c")
+    assert _over(store, installed).remove_tracks("mine", ("b",)) == ("b",)
+    assert store.members["mine"] == ["a", "c"]
+
+
+def test_an_unrecorded_playlist_with_a_configuration_keeps_the_ledger_reason(installed):
+    store = _made_store(installed, "a")
+    store.members["theirs"] = ["a", "b"]
+    cause = refused(lambda: _over(store, installed).remove_tracks("theirs", ("a",)))
+    assert cause.detail["problem"] == "not-product-made"
+    assert cause.scope is Scope.SOURCE
+    assert cause.message == (
+        "the outbound ledger does not record the playlist theirs as one this product "
+        "created and no playlist pair names it, so no track was taken off it and the "
+        "provider was not asked"
+    )
+    assert cause.remediation.steps == ("change the playlist by hand in the provider's own player",)
+    assert store.opened == [] and store.removals == []

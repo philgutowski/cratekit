@@ -1,0 +1,56 @@
+name = "u1150"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_no_config_branch_dropped"
+description = "_vouched: drop the no configuration branch, so a missing configuration falls to the ledger reason not-product-made"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py", "tests/test_swipe_unlist.py", "tests/test_prune.py"]
+old = '''        if self._cfg is None:
+            raise _refused(
+                f"the account was opened with no configuration'''
+new = '''        if False:
+            raise _refused(
+                f"the account was opened with no configuration'''
+
+[[rows]]
+id = "A2_no_config_code"
+description = "_vouched: the no configuration refusal carries not-product-made again"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_tidal_account.py"]
+old = '''Scope.RUN, playlist_id=identifier, problem="no-configuration",'''
+new = '''Scope.RUN, playlist_id=identifier, problem="not-product-made",'''
+
+[[rows]]
+id = "A3_no_config_scope"
+description = "_vouched: the no configuration refusal narrowed to source scope"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_tidal_account.py"]
+old = '''Scope.RUN, playlist_id=identifier, problem="no-configuration",'''
+new = '''Scope.SOURCE, playlist_id=identifier, problem="no-configuration",'''
+
+[[rows]]
+id = "A4_no_config_step"
+description = "_vouched: the no configuration refusal stops naming open_account(config.load())"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_tidal_account.py"]
+old = '''                "open the account with its configuration, open_account(config.load()), "'''
+new = '''                "open the account with its configuration, "'''
+
+[[rows]]
+id = "A5_ledger_branch_opened"
+description = "_vouched: with a configuration, an unrecorded playlist is no longer refused, so the provider is asked"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_tidal_account.py", "tests/test_sync_pair_account.py", "tests/test_swipe_unlist.py", "tests/test_prune.py"]
+old = '''            or (removal and ledger.dislike_reserved(self._cfg, identifier, removal))
+        ):
+            return'''
+new = '''            or (removal and ledger.dislike_reserved(self._cfg, identifier, removal))
+            or True
+        ):
+            return'''
