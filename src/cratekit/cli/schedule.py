@@ -375,13 +375,8 @@ def _interval(value: Any) -> tuple[int, int] | None:
     return hour, minute
 
 
-def read_agent(path: Path | None = None) -> Installed | None:
-    """The installed plist, None when there is none, ``ValueError`` when unreadable.
-
-    Every difference from the plist this build writes is a problem, judged by
-    what launchd will do, and any problem fails ``show``.
-    """
-    target = path if path is not None else plist_path()
+def _load_plist(target: Path, label: str, what: str) -> dict[str, Any] | None:
+    """The plist at ``target`` labelled ``label``, None when absent, ``ValueError`` otherwise."""
     try:
         data = target.read_bytes()
     except FileNotFoundError:
@@ -392,8 +387,21 @@ def read_agent(path: Path | None = None) -> Installed | None:
         document = plistlib.loads(data)
     except Exception:  # noqa: BLE001 - plistlib raises several unrelated types
         raise ValueError(f"{target} is not a property list") from None
-    if not isinstance(document, dict) or document.get("Label") != LABEL:
-        raise ValueError(f"{target} is not the night pass's agent")
+    if not isinstance(document, dict) or document.get("Label") != label:
+        raise ValueError(f"{target} is not {what}")
+    return document
+
+
+def read_agent(path: Path | None = None) -> Installed | None:
+    """The installed plist, None when there is none, ``ValueError`` when unreadable.
+
+    Every difference from the plist this build writes is a problem, judged by
+    what launchd will do, and any problem fails ``show``.
+    """
+    target = path if path is not None else plist_path()
+    document = _load_plist(target, LABEL, "the night pass's agent")
+    if document is None:
+        return None
     problems: list[str] = []
     keys = set(document)
     if keys != PLIST_KEYS:
@@ -523,7 +531,7 @@ def crate_version(crate: str) -> tuple[str | None, str | None]:
         return None, f"{crate} --version did not answer within {VERSION_TIMEOUT:g} seconds"
     if child.returncode != 0:
         return None, f"{crate} --version exited {child.returncode}"
-    words = out[:VERSION_READ_LIMIT].decode("utf-8", errors="replace").strip()
+    words = out[:VERSION_READ_LIMIT].decode(errors="replace").strip()
     line = words.splitlines()[0].strip() if words else ""
     if not line:
         return None, f"{crate} --version printed nothing"
@@ -615,18 +623,9 @@ def agent_version(key: str, who: str, crate: str | None, why: str | None = None)
 def read_retry_crate(path: Path | None = None) -> str | None:
     """The ``crate`` the retry agent runs, None when none is installed, ``ValueError`` when unreadable."""
     target = path if path is not None else retry_plist_path()
-    try:
-        data = target.read_bytes()
-    except FileNotFoundError:
+    document = _load_plist(target, RETRY_LABEL, "the night's retry agent")
+    if document is None:
         return None
-    except OSError as exc:
-        raise ValueError(f"{target} could not be read ({exc})") from None
-    try:
-        document = plistlib.loads(data)
-    except Exception:  # noqa: BLE001 - plistlib raises several unrelated types
-        raise ValueError(f"{target} is not a property list") from None
-    if not isinstance(document, dict) or document.get("Label") != RETRY_LABEL:
-        raise ValueError(f"{target} is not the night's retry agent")
     raw = document.get("ProgramArguments")
     if not (isinstance(raw, list) and raw and isinstance(raw[0], str) and raw[0]):
         raise ValueError(f"{target} names no crate")
