@@ -1,0 +1,107 @@
+name = "u1153"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_scope_ignored"
+description = "plan_suggestions: read every row as inside the scope, so --playlist offers the whole library"
+file = "src/cratekit/tagging/suggest.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''        inside = within is None or track.content_id in within.content_ids'''
+new = '''        inside = True'''
+
+[[rows]]
+id = "M2_outside_counted"
+description = "plan_suggestions: count rows outside the scope in the plan's outcomes"
+file = "src/cratekit/tagging/suggest.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''        tally = counts if inside else Counter()'''
+new = '''        tally = counts'''
+
+[[rows]]
+id = "M3_scope_not_digested"
+description = "SuggestPlan.digest: leave the scope out, so one approval covers any scope"
+file = "src/cratekit/tagging/suggest.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''        if self.scope is not None:
+            digested["scope"] = {'''
+new = '''        if False:
+            digested["scope"] = {'''
+
+[[rows]]
+id = "M4_removed_named"
+description = "scope_of: drop the refusal of a removed playlist named by its row id"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''        if not all(link.live for link in nodes.chain(node)):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M5_smart_named"
+description = "scope_of: drop the refusal of a smart playlist named directly"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''        if node.kind != 1:
+            raise _invalid('''
+new = '''        if False:
+            raise _invalid('''
+
+[[rows]]
+id = "M6_removed_descendant"
+description = "scope_of: take a removed playlist under a named folder"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''            if under is node or node not in chain or not all(n.live for n in chain):'''
+new = '''            if under is node or node not in chain:'''
+
+[[rows]]
+id = "M7_empty_scope"
+description = "scope_of: drop the refusal of a scope reaching no playlist, so it plans nothing in silence"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''    if not taken:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M8_removed_membership"
+description = "_members: read every membership as live, removed or unsaid"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''                    f"AND {rb_writer.SOFT_DELETE_COLUMN} = 0"'''
+new = '''                    f"AND 1 = 1"'''
+
+[[rows]]
+id = "M9_continue_widens"
+description = "_scoped: a continue with no --playlist plans the whole library"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''    return recorded
+'''
+new = '''    return given
+'''
+
+[[rows]]
+id = "M11_continue_swaps"
+description = "_scoped: drop the refusal of a continue naming another scope, so it plans the recorded one"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''    if given and given != recorded:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M10_scope_not_kept"
+description = "tag_suggest: keep no scope on the run, so a continue drops it"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_tag_campaign.py"]
+old = '''        ctx.run.frozen[CONFIRM_GATE] = {"playlists": list(scope)}'''
+new = '''        pass'''
