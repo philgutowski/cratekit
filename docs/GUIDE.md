@@ -3841,6 +3841,13 @@ repeatable, plans just those steps; a side with no kind named is not asked.
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
+- A track Tidal refused to add to a mirrored playlist is checked once each
+  organize, one read per track on the plan's request line. When Tidal no
+  longer has it or will not play it, its row is matched again by its ISRC:
+  a current release is added, counted under `withdrawn, matched again`, and
+  a row with none is named under `unmatched` and counted under `withdrawn,
+  unmatched`, not asked again until the row changes or `--rematch`. A track
+  Tidal still serves stays under `refused before`.
 - A dated label playlist older than `labels.new_playlist_age_days` (30) is
   listed; `label heard` merges it.
 
