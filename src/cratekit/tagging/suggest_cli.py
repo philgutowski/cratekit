@@ -98,7 +98,8 @@ def _invalid(message: str, detail: dict[str, Any]) -> CratekitError:
 
 
 def _members(db, playlists: list[str]) -> frozenset[str]:
-    """The content rows the playlists hold, removed memberships left out."""
+    """The content rows the playlists hold, removed memberships left out, and a
+    marker that cannot say is not live (R-758)."""
     from sqlalchemy import text  # noqa: PLC0415 - the read handle brings it
 
     found: set[str] = set()
@@ -111,7 +112,7 @@ def _members(db, playlists: list[str]) -> frozenset[str]:
                 text(
                     f"SELECT ContentID FROM {rb_writer.MEMBERSHIP_TABLE} "
                     f"WHERE CAST(PlaylistID AS TEXT) IN ({marks}) "
-                    f"AND COALESCE({rb_writer.SOFT_DELETE_COLUMN}, 0) = 0"
+                    f"AND {rb_writer.SOFT_DELETE_COLUMN} = 0"
                 ),
                 {f"p{n}": value for n, value in enumerate(chunk)},
             ).fetchall()
@@ -479,8 +480,9 @@ def tag_suggest(ctx) -> Envelope:
 
     args = ctx.args
     scope = _scoped(ctx, [str(one) for one in getattr(args, "playlist", None) or ()])
-    if scope:
-        # KEPT ON THE RUN, so a continue with no --playlist plans the same scope.
+    if scope and not getattr(args, "run", None):
+        # KEPT ON THE RUN AT ITS FIRST PLAN, so a continue with no --playlist plans
+        # the same scope, and a continue of a whole library run never keeps one.
         ctx.run.frozen[CONFIRM_GATE] = {"playlists": list(scope)}
     plan = read_plan(
         cfg,

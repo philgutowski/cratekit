@@ -861,11 +861,19 @@ _TREE = {
     "Gigs / Auto": ("713", "710", 4),
     "Smart Picks": ("720", "root", 4),
     "Empty Folder": ("730", "root", 1),
+    "Gigs / Retired": ("714", "710", 0),
+    "Gone": ("740", "root", 0),
 }
 
+#: The nodes the tree holds removed.
+_REMOVED = frozenset({"714", "740"})
 
-def _playlists(cfg: config.Config, holds: dict[str, tuple[str, ...]]) -> None:
-    """The tree above seeded, each playlist holding the rows ``holds`` names."""
+
+def _playlists(
+    cfg: config.Config, holds: dict[str, tuple[str, ...]], marks: dict[str, object] | None = None
+) -> None:
+    """The tree above seeded, each playlist holding the rows ``holds`` names, a
+    membership's removal marker ``marks[PATH + ':' + ROW]`` where given, else 0."""
     from pyrekordbox.db6 import tables
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
@@ -875,7 +883,7 @@ def _playlists(cfg: config.Config, holds: dict[str, tuple[str, ...]]) -> None:
         for seq, (path, (key, parent, kind)) in enumerate(_TREE.items(), 1):
             db_session.add(_row(
                 tables.DjmdPlaylist, ID=key, Name=path.rsplit(" / ", 1)[-1], ParentID=parent,
-                Attribute=kind, Seq=seq, rb_local_deleted=0,
+                Attribute=kind, Seq=seq, rb_local_deleted=1 if key in _REMOVED else 0,
             ))
         member = 900
         for path, content_ids in holds.items():
@@ -883,7 +891,8 @@ def _playlists(cfg: config.Config, holds: dict[str, tuple[str, ...]]) -> None:
                 member += 1
                 db_session.add(_row(
                     tables.DjmdSongPlaylist, ID=str(member), PlaylistID=_TREE[path][0],
-                    ContentID=content_id, TrackNo=number, rb_local_deleted=0,
+                    ContentID=content_id, TrackNo=number,
+                    rb_local_deleted=(marks or {}).get(f"{path}:{content_id}", 0),
                 ))
         db_session.commit()
     engine.dispose()
@@ -895,7 +904,10 @@ def _scoped_library(cfg: config.Config, silence: Path) -> dict[str, Path]:
     paths = _offered(
         cfg, silence, Track("11", artist="The Artist"), Track("12", artist="The Artist")
     )
-    _playlists(cfg, {"Batch": ("10",), "Gigs / Warmup": ("10", "11"), "Gigs / Late": ("12",)})
+    _playlists(cfg, {
+        "Batch": ("10",), "Gigs / Warmup": ("10", "11"), "Gigs / Late": ("12",),
+        "Gigs / Retired": ("11",), "Gone": ("11",),
+    })
     return paths
 
 
@@ -961,6 +973,8 @@ def test_a_scope_that_names_nothing_refuses_before_any_catalogue_call(
     monkeypatch.setattr(suggest_cli.plan_verbs, "kept", never)
     code, refused = drive([*VERB, "--catalogue", "--playlist", named])
     assert code != int(ExitCode.OK) and refused["cause"]["reason"] == reason, refused
+    if named == "Smart Picks":
+        assert refused["cause"]["detail"] == {"playlist": named, "kind": 4}
     assert calls == []
     assert not suggest.catalogue_path(cfg).exists()
 
@@ -1029,3 +1043,41 @@ def test_the_scope_is_digested_only_when_set(acknowledged, silence):
     assert suggest_cli._facts(plan)["scope"] == {
         "named": ["Gigs"], "playlists": 2, "passed": ["Gigs / Auto"],
     }
+
+
+def test_a_removed_playlist_named_by_its_row_id_refuses_and_one_under_a_folder_is_left_out(
+    acknowledged, silence
+):
+    cfg = acknowledged
+    _scoped_library(cfg, silence)
+    code, refused = drive([*VERB, "--playlist", "740"])
+    assert code != int(ExitCode.OK), refused
+    assert refused["cause"]["reason"] == "review-selection-invalid"
+    assert refused["cause"]["detail"] == {"playlist": "740"}
+    # Retired, removed under Gigs, holds row 11 alone; Late holds 12.
+    assert _read(cfg, ["Gigs"]).scope.playlists == ("711", "712")
+
+
+@pytest.mark.parametrize("marker", [1, None])
+def test_a_membership_removed_or_unsaid_is_not_in_the_scope(acknowledged, silence, marker):
+    cfg = acknowledged
+    _offered(cfg, silence, Track("11", artist="The Artist"))
+    _playlists(cfg, {"Batch": ("10", "11")}, {"Batch:11": 1})
+    if marker is None:
+        import sqlite3
+
+        with sqlite3.connect(cfg.library.db_path) as raw:
+            raw.execute(
+                "UPDATE djmdSongPlaylist SET rb_local_deleted = NULL WHERE ContentID = '11'"
+            )
+        raw.close()
+    assert _offered_ids(_read(cfg, ["Batch"])) == ["10"]
+
+
+def test_a_scoped_continue_of_a_whole_library_run_keeps_no_scope(acknowledged, silence):
+    cfg = acknowledged
+    _scoped_library(cfg, silence)
+    run_id, _ = decided(VERB, GATE)
+    code, _ = drive(["--run", run_id, *VERB, "--playlist", "Batch"])
+    assert code == int(ExitCode.DECISION_STALE)
+    assert GATE not in gates.load(run_id).frozen
