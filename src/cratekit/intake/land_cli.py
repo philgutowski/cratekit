@@ -191,10 +191,10 @@ _ARGUMENTS: tuple[tuple[str, dict[str, Any], str], ...] = (
     ("--name", {"metavar": "NAME"},
      "the batch folder under the music folder (default: the landing's date "
      "and its source, for example '2026-10-03 Tidal playlists', with ' 2' "
-     "added when that is taken); a name that opens with a date names the "
-     "batch playlist under INBOX with the month at the end, 'Tidal playlists "
-     "oct 26', numbered past what INBOX holds, and any other name names it as "
-     "given"),
+     "added when that is taken); on a database native intake tree a name "
+     "that opens with a date names the batch playlist under INBOX with the "
+     "month at the end, 'Tidal playlists oct 26', numbered past what INBOX "
+     "holds, and any other name names it as given"),
     ("--pass", {"dest": "pass_name", "metavar": "PASS"},
      "the pass these files were acquired under, as crate intake missing --run "
      "or crate label sync --go printed it; the intake file is named for it, so "

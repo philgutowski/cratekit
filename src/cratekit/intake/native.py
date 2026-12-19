@@ -733,6 +733,17 @@ def assert_names_still_free(db: Any, plan: NativePlan) -> None:
     playlist named past every INBOX name (U1162) is found by that name at the
     write, so one another landing made since would take this batch's tracks.
     """
+    if plan.makes_batch() and plan.playlist in {one.name for one in plan.playlists}:
+        # ONE NAME PER PLAYLIST THIS PLAN MAKES (U1162): two of one name would be
+        # one playlist to every reader that finds a batch by its name.
+        raise refuse(
+            "internal-error",
+            f"this landing planned the batch playlist and an account playlist both as "
+            f"{plan.playlist!r}, so nothing was written",
+            remedy=Remedy.REPORT_DEFECT,
+            origin=_ORIGIN,
+            detail={"name": plan.playlist, "root": plan.root_id},
+        )
     if not plan.playlists and not plan.playlist_named_free:
         return
     held = set(native_plan.inbox_held(db, plan.root_id))

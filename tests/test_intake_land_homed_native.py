@@ -331,3 +331,23 @@ def test_a_landing_that_joins_a_batch_already_there_keeps_the_month_it_made_as_i
     shown = dl._shown(dl._gated())
     assert shown["offered"] == 2, shown
     assert set(removed) <= set(dl._candidates(cfg))
+
+
+def test_an_account_playlist_named_as_the_batch_s_source_never_shares_its_inbox_name(
+        native_library, silence):
+    """U1162: the batch drops the hearts' word once they go home, and the account's names are
+    numbered past that name too, so no two INBOX playlists of one landing share a name."""
+    cfg, root_id = native_library
+    _home(cfg)
+    swept(cfg, {"pl-a": (batch_name.PLAYLISTS, ("One",))})
+    _stage(cfg, silence, "One")
+    _hearted(cfg, silence, {"Hearted": NOV})
+    _stage(cfg, silence, "Plain")
+    _acted(_land())
+    month = batch_name.month_word(batch_name.today())
+    assert _inbox(cfg, root_id) == {
+        f"{batch_name.PLAYLISTS} {month}": ["Plain"],
+        f"{batch_name.PLAYLISTS} {month} 2": ["One"],
+    }
+    names = [row[0] for row in _query(cfg, "SELECT Name FROM djmdPlaylist WHERE ParentID = ?", root_id)]
+    assert len(names) == len(set(names)), names

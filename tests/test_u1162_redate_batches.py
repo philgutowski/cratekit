@@ -38,7 +38,7 @@ def _landed(cfg, playlist_id: str, name: str, batch: str, landed: date, seq: int
     session.write_record(record, cfg)
 
 
-def test_recorded_batches_take_the_month_at_the_end_and_every_reader_still_finds_them(library):
+def test_recorded_batches_take_the_month_at_the_end_and_rotate_and_a_landing_still_find_them(library):
     cfg, ids = library
     crate = _node(cfg, CRATE, under=ids.inbox)
     crate_two = _node(cfg, f"{CRATE} 2", under=ids.inbox)
@@ -50,6 +50,10 @@ def test_recorded_batches_take_the_month_at_the_end_and_every_reader_still_finds
     archived = _node(cfg, "2026-11-02 Downloads", under=year, batch_folder=True)
     unproved = _node(cfg, "2026-11-03 Unproved", under=year)
     away = _node(cfg, CRATE, under=ids.elsewhere)
+    # A folder of a person's own under INBOX is no place a batch is, whatever records it.
+    picks = _node(cfg, "Lisa picks", under=ids.inbox, folder=True)
+    picked = _node(cfg, "2026-11-05 Picked", under=picks, batch_folder=True)
+    _landed(cfg, picked, "2026-11-05 Picked", "2026-11-05 Picked", date(2026, 11, 5), 0)
     for seq, (key, name) in enumerate(((crate, CRATE), (crate_two, f"{CRATE} 2"))):
         _landed(cfg, key, name, name, date(2026, 12, 18), seq)
     _landed(cfg, later, "Alex Twin crate dec 26", "2026-12-19 Alex Twin crate", date(2026, 12, 19), 0)
@@ -73,8 +77,9 @@ def test_recorded_batches_take_the_month_at_the_end_and_every_reader_still_finds
     assert _items(done, redate.REFERENCED) == {"2026-12-01 Bridged": ""}
     # No record and no folder: a person's playlist, not listed; elsewhere, not read.
     assert (after[mine], after[unproved], after[away]) == ("2026-10-03 Mine", "2026-11-03 Unproved", CRATE)
+    assert after[picked] == "2026-11-05 Picked"
     listed = {one["name"] for one in done["data"]["items"]}
-    assert not {"2026-10-03 Mine", "2026-11-03 Unproved"} & listed
+    assert not {"2026-10-03 Mine", "2026-11-03 Unproved", "2026-11-05 Picked"} & listed
     assert [one["where"] for one in done["data"]["items"] if one["name"] == CRATE] == [redate.INBOX]
 
     # EVERY READER OF A BATCH FOLLOWS ITS ID: rotate's record, and a landing into it again.

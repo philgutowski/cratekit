@@ -199,7 +199,7 @@ def test_the_gate_screen_and_the_rehearsal_name_the_month_at_the_end_alike(cfg, 
     assert code == int(ExitCode.OK), envelope
 
 
-def test_every_reader_of_a_pass_s_batch_finds_it_under_the_new_name_by_its_record(
+def test_refill_analyze_check_and_rotate_find_a_pass_s_batch_under_the_new_name_by_its_record(
         native_library, silence):
     """Refill, ``analyze check`` and rotate read the batch and its account playlists by id."""
     from cratekit.intake import rekordbox_check, rotate
@@ -223,3 +223,34 @@ def test_every_reader_of_a_pass_s_batch_finds_it_under_the_new_name_by_its_recor
         for item in ((refill.get("cause") or {}).get("detail") or {}).get("shown", {}).get("items", ())
     ]
     assert "unfound" not in actions, refill
+
+
+def test_a_batch_made_before_the_month_at_the_end_is_landed_into_by_its_name(native_library, silence):
+    """No record names it, so a live INBOX playlist of the folder's name is still joined."""
+    from tests.test_inbox_rotate import _node
+
+    cfg, root_id = native_library
+    _node(cfg, "2026-10-03 Sample Crate", under=root_id)
+    land._stage(cfg, silence, "One.flac")
+    acted = land._landed_ok(["intake", "land", "--name", "2026-10-03 Sample Crate"])
+    assert acted["data"]["items"][-1]["playlist"] == "2026-10-03 Sample Crate"
+    assert _inbox(cfg, root_id) == {"2026-10-03 Sample Crate": 1}
+
+
+def test_a_recorded_playlist_rotated_out_of_inbox_is_not_added_to_again(native_library, silence):
+    """Landed into again once its playlist was archived, the batch takes a new playlist in INBOX."""
+    from tests.test_inbox_rotate import _node
+
+    cfg, root_id = native_library
+    named = ["intake", "land", "--name", "2026-12-18 Sample Crate"]
+    land._stage(cfg, silence, "One.flac")
+    land._landed_ok(named)
+    ((first,),) = land._query(cfg, "SELECT ID FROM djmdPlaylist WHERE Name = ?", "Sample Crate dec 26")
+    archive = _node(cfg, "Archive", under=root_id, folder=True)
+    land._execute(cfg, "UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", archive, first)
+    land._stage(cfg, silence, "Two.flac")
+    acted = land._landed_ok(named)
+    assert acted["data"]["items"][-1]["playlist"] == "Sample Crate dec 26 2"
+    assert _inbox(cfg, root_id) == {"Sample Crate dec 26 2": 1}
+    assert land._query(
+        cfg, "SELECT COUNT(*) FROM djmdSongPlaylist WHERE PlaylistID = ?", first) == [(1,)]

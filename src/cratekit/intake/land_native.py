@@ -991,7 +991,8 @@ def native_planner(
                     reads, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id
                 )
             split, emptied = _native_split(
-                db, cfg, claims, tree_id=tree_id, registry=registry, batch=inbox_name, target=target
+                db, cfg, claims, tree_id=tree_id, registry=registry, batch=inbox_name, target=target,
+                reserved=(without,) if without and set_job is None else (),
             )
             # EACH UNPAIRED ACCOUNT PLAYLIST'S TWIN (U149), on this handle.
             from cratekit.favorites import backfill, placement  # noqa: PLC0415 - toggleable
@@ -1107,9 +1108,13 @@ def landed_warnings(
 
 def _native_split(
     db, cfg: config.Config, claims: tuple[account_playlists.Claim, ...], *, tree_id: str,
-    registry, batch: str, target: Path,
+    registry, batch: str, target: Path, reserved: tuple[str, ...] = (),
 ) -> tuple[tuple[native.PlaylistPlan, ...], tuple[tuple[str, account_playlists.Left], ...]]:
     """Each account playlist named against the database's INBOX, on the write handle.
+
+    Numbered past ``batch`` and every name ``reserved``, the name the batch
+    takes once its hearts went home (U1162), so no two share a name whichever
+    the plan keeps.
 
     AND EACH OWNED TRACK'S ROW FOUND BY PATH ON THE SAME HANDLE (U128), so the
     digest names the rows the apply adds. Answers the playlists and the left
@@ -1117,7 +1122,7 @@ def _native_split(
     """
     if not claims:
         return (), ()
-    held = native.inbox_held(db, native.anchored_intake_root(db, tree_id, registry))
+    held = (*native.inbox_held(db, native.anchored_intake_root(db, tree_id, registry)), *reserved)
     named = account_playlists.named(claims, held, batch=batch)
     names = {Path(path).name for one in named for member in one.members for path in member.paths}
     resolved, emptied = account_playlists.resolve_owned(

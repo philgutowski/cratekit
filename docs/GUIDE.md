@@ -1724,7 +1724,8 @@ crate route pending
 ### Land a batch
 
 `intake land` moves staged files into the library and adds them as one
-batch: a folder and an INBOX playlist of the same name. Staging must be on the
+batch: a folder named date first and an INBOX playlist named with the month
+at the end, as the table below shows. Staging must be on the
 library's volume. A file whose name is taken stays in staging and is named.
 Two landings under one batch name never run at once.
 
