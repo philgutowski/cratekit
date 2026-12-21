@@ -11,7 +11,6 @@ is a refresh of what the shared item holds (U1165).
 
 from __future__ import annotations
 
-import hashlib
 import importlib
 import json
 import os
@@ -67,8 +66,6 @@ class SessionScope:
     path: Path
     #: The session the keychain held at open, for the write back. Never in a repr.
     stored: Any = field(default=None, repr=False, compare=False)
-    #: Whether :attr:`stored` is this Python's own copy rather than the shared item (U1165).
-    own: bool = False
 
 
 #: The name every token directory starts with, followed by the process id (U274).
@@ -165,66 +162,18 @@ def _to_auth_failure(exc: secrets.CredentialError) -> AdapterAuthFailed | Adapte
     return AdapterAuthFailed(str(exc), remedy=Remedy.REAUTHENTICATE_PROVIDER)
 
 
-#: The own item's two fields (U1165): the digest of the shared session it is a
-#: refresh of, and the session itself.
-OWN_BASE = "base"
-OWN_SESSION = "session"
+#: What to do about a refresh kept nowhere, said beside its warning (U1165).
+UNSTORED_REMEDY = (
+    "if it repeats on a Mac, delete this Python's own copy in Keychain Access, the "
+    "cratekit item named provider-session@ and a digest that the refusal names, so the "
+    "next refresh adds it afresh; elsewhere, install a keychain backend this Python "
+    "can write to"
+)
 
 
-def _digest(payload: Any) -> str | None:
-    """The digest of what ``secrets.set_json`` would store, never the value."""
-    canonical = _canonical(payload)
-    if canonical is None:
-        return None
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-
-
-def _own(name: str, shared: dict) -> dict | None:
-    """This Python's kept refresh of ``shared``, or None (U1165).
-
-    None for an own copy that is absent, refused, unreadable, carries no
-    session field, or is stale: a refresh of a session other than the one the
-    shared item holds now, as after a ``crate login``.
-    """
-    raw = secrets.get_own(name)
-    if raw is None:
-        return None
-    try:
-        kept = json.loads(raw)
-    except ValueError:
-        return None
-    if not isinstance(kept, dict):
-        return None
-    base = _digest(shared)
-    if base is None or kept.get(OWN_BASE) != base:
-        return None
-    session = kept.get(OWN_SESSION)
-    if not isinstance(session, dict) or not any(name in session for name in SESSION_FIELDS):
-        return None
-    return session
-
-
-def freshest(name: str = secrets.Credential.PROVIDER_SESSION) -> tuple[dict, dict]:
-    """The session to start from and the shared one it is read against (U1165).
-
-    This Python's own copy while it is a refresh of the shared item, else the
-    shared item. Raises as ``secrets.get_json`` does, so with no shared session
-    nothing is read from an own copy.
-    """
-    shared = secrets.get_json(name)
-    kept = _own(str(name), shared)
-    return (shared if kept is None else kept), shared
-
-
-def unstored_remedy(name: str = secrets.Credential.PROVIDER_SESSION) -> str:
+def unstored_remedy() -> str:
     """What to do about a refresh kept nowhere, said beside its warning (U1165)."""
-    if not secrets.keeps_own():
-        return "install a keychain backend this Python can write to, so the next refresh is kept"
-    return (
-        f"if it repeats, unlock the login keychain at the Mac, or delete this "
-        f"Python's own copy, the keychain item {secrets.own_name(str(name))!r}, so "
-        f"the next refresh adds it afresh"
-    )
+    return UNSTORED_REMEDY
 
 
 @contextmanager
@@ -244,11 +193,7 @@ def materialised_session(
     instead of it raising (R-1694); an exception from the body is never caught.
     """
     try:
-        if fallback:
-            shared = secrets.get_json(name)
-            payload = shared
-        else:
-            payload, shared = freshest(name)
+        payload = secrets.get_json(name, shared=fallback)
     except secrets.CredentialError as exc:
         raise _to_auth_failure(exc) from exc
 
@@ -259,14 +204,12 @@ def materialised_session(
     path = directory / filename
     try:
         config.atomic_write_bytes(codec.dumps(payload), path, mode=config.PRIVATE_FILE_MODE)
-        yield SessionScope(directory=directory, path=path, stored=payload, own=payload is not shared)
+        yield SessionScope(directory=directory, path=path, stored=payload)
         if unstored is None:
-            write_back(name, path, codec=codec, stored=payload, shared=shared, replace_own=fallback)
+            write_back(name, path, codec=codec, stored=payload, replace_own=fallback)
         else:
             try:
-                write_back(
-                    name, path, codec=codec, stored=payload, shared=shared, replace_own=fallback,
-                )
+                write_back(name, path, codec=codec, stored=payload, replace_own=fallback)
             except STORE_FAILURES as exc:
                 unstored(exc)
     finally:
@@ -351,7 +294,7 @@ def _login_from(name: str, gate: provider_gate.Gate, *, fallback: bool) -> tuple
         try:
             client, refreshed, stored = _open(scope, gate)
         except AdapterAuthFailed as exc:
-            if scope.own:
+            if not fallback and _from_own(name, scope.stored):
                 raise _OwnRefused from exc
             raise
         # Only a changed session is written, so a file that cannot be written is
@@ -367,6 +310,15 @@ def _login_from(name: str, gate: provider_gate.Gate, *, fallback: bool) -> tuple
         _UNSTORED.extend(failure_label(exc) for exc in failed)
         return client, stored
     return client, refreshed
+
+
+def _from_own(name: str, stored: Any) -> bool:
+    """Whether ``stored`` was this Python's own copy rather than the shared item's."""
+    try:
+        shared = secrets.get_json(name, shared=True)
+    except secrets.CredentialError:
+        return False
+    return _canonical(shared) != _canonical(stored)
 
 
 def _open(scope: SessionScope, gate: provider_gate.Gate) -> tuple[Any, dict, dict]:
@@ -524,7 +476,7 @@ def session_for(cfg: Any = None, name: str = secrets.Credential.PROVIDER_SESSION
     if current is not None and current.name == str(name) and current.settings == settings:
         current.gate.assert_open()
         try:
-            stored, _shared = freshest(name)
+            stored = secrets.get_json(name)
         except secrets.CredentialError as exc:
             drop(current)
             raise _to_auth_failure(exc) from exc
@@ -572,14 +524,15 @@ def _canonical(payload: Any) -> str | None:
 
 def write_back(
     name: str, path: Path, *, codec: Codec = JSON, stored: dict | None = None,
-    shared: dict | None = None, replace_own: bool = False,
+    replace_own: bool = False,
 ) -> bool:
     """Return a refreshed session to the keychain, or leave it alone; True when written.
 
     An unreadable file keeps the last good credential, and an unchanged one is not
-    written (U261). A refresh the shared item holds back is kept in this Python's
-    own copy, read against ``shared`` (U1165), and ``replace_own`` writes the own
-    copy even for an unchanged session, replacing one the provider refused.
+    written (U261), unless ``replace_own``: after the provider refused this
+    Python's own copy, the session the shared item logged in with replaces it
+    (U1165). A refresh the shared item holds back is kept in the own copy by
+    ``secrets.set_json``.
     """
     try:
         raw = path.read_text(encoding="utf-8")
@@ -595,33 +548,20 @@ def write_back(
         return False
     if stored is not None:
         unchanged = _canonical(refreshed)
-        if unchanged is not None and unchanged == _canonical(stored):
-            if not replace_own or shared is None:
-                return False
-            _keep_own(name, refreshed, shared)
-            return True
-    try:
-        # A refresh, never changing an item another recorded Python reads (U1061).
-        secrets.set_json(name, refreshed, refresh=True)
-    except secrets.KeychainSaveHeld:
-        if shared is None:
-            raise
-        _keep_own(name, refreshed, shared)
+        if unchanged is not None and unchanged == _canonical(stored) and not replace_own:
+            return False
+    # A refresh, never changing an item another recorded Python reads (U1061),
+    # kept in this Python's own copy when the shared item holds it back (U1165).
+    secrets.set_json(name, refreshed, refresh=True)
     return True
-
-
-def _keep_own(name: str, session: dict, shared: dict) -> None:
-    """Keep ``session`` in this Python's own copy, as a refresh of ``shared`` (U1165)."""
-    kept = {OWN_BASE: _digest(shared), OWN_SESSION: session}
-    secrets.set_own(name, json.dumps(kept, sort_keys=True))
 
 
 __all__ = [
     "CLIENT_FACTORY", "HeldSession", "JSON", "REJECTED_STATUSES",
     "SESSION_FIELDS", "SESSION_REFUSED_STATUSES", "TOML", "Codec", "ProviderUnavailable",
     "SessionScope", "SESSION_NOT_STORED", "SESSION_PREFIX", "STORE_FAILURES", "answered_status",
-    "OWN_BASE", "OWN_SESSION",
+    "UNSTORED_REMEDY",
     "captured", "client_session", "drop", "failure_label", "failure_links",
-    "forget", "freshest", "held", "hold_to", "unstored_remedy",
+    "forget", "held", "hold_to", "unstored_remedy",
     "materialised_session", "session_for", "sweep_orphans", "unstored", "write_back",
 ]

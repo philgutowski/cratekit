@@ -52,8 +52,9 @@ class FakeSecurity:
     dialog, counted in ``dialogs``, with interaction not allowed (U1061). An
     add naming ``programs`` trusts exactly those. ``access_status``, when set,
     is the keychain refusing an add's access object, and ``add_status`` any
-    add. A ``locked`` keychain refuses an add with interaction not allowed and
-    otherwise raises its unlock dialog, counted in ``dialogs`` (U1165).
+    add. A ``locked`` keychain refuses an add or an update with interaction
+    not allowed and otherwise raises its unlock dialog, counted in
+    ``dialogs``; its reads are answered as before (U1165).
     """
 
     def __init__(self, program: str = "night") -> None:
@@ -96,6 +97,10 @@ class FakeSecurity:
         item = self.items.get(account)
         if item is None:
             return keychain_mac.ITEM_NOT_FOUND
+        if self.locked:
+            if not interaction:
+                return keychain_mac.INTERACTION_NOT_ALLOWED
+            self.dialogs += 1
         # The Mac asked for the login password once per program, unattended too.
         self.dialogs += len(programs)
         status = self._admit(item, interaction)
@@ -107,14 +112,15 @@ class FakeSecurity:
     def add(self, service, account, value, *, programs=(), interaction=True):
         self.calls.append(("add", account, interaction))
         self.saved_with = tuple(programs)
+        # As on the Mac, an access object is refused before the add meets the lock.
+        if programs and self.access_status is not None:
+            return self.access_status
         if self.locked:
             if not interaction:
                 return keychain_mac.INTERACTION_NOT_ALLOWED
             self.dialogs += 1
         if self.add_status is not None:
             return self.add_status
-        if programs and self.access_status is not None:
-            return self.access_status
         self.items[account] = {"value": value, "allowed": set(programs) or {self.program}}
         return keychain_mac.OK
 
@@ -255,7 +261,8 @@ def test_an_attended_read_lets_macos_ask_and_reads_the_value(mac, monkeypatch):
     mac.hold(SESSION, "value", "installed")
 
     assert secrets.get(SESSION) == "value"
-    assert mac.calls == [("read", SESSION, True)]
+    # Then this Python's own copy, never asking (U1165).
+    assert mac.calls == [("read", SESSION, True), ("read", secrets._own_name(SESSION), False)]
 
 
 def test_an_absent_item_is_a_missing_credential(mac):

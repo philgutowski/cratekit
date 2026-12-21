@@ -115,9 +115,9 @@ class KeychainSaveHeld(CredentialError):
 
     macOS leaves a changed item readable by its writer alone, so a refresh,
     or any save with nobody at a terminal, keeps the old value rather than
-    lock the others out; a refreshed provider session is noted as not stored
-    and the next run refreshes again. Recorded again at a terminal, a value
-    is changed and named.
+    lock the others out. A refresh is then kept in this interpreter's own
+    item instead (U1165), so only a save a person makes raises this.
+    Recorded again at a terminal, a value is changed and named.
     """
 
     remedy = Remedy.SET_CREDENTIAL
@@ -400,99 +400,125 @@ def _mac_save(
     return _mac_read(security, name, interaction)
 
 
-# This interpreter's own copy (U1165)
+# This interpreter's own copy of a refreshed value (U1165)
 
 
-#: How many hex digits of the interpreter's path digest name its own item.
-OWN_DIGITS = 16
+#: The own item's two fields: the digest of the shared value it is a refresh
+#: of, and the value itself.
+OWN_BASE = "base"
+OWN_VALUE = "value"
 
 
-def own_name(name: str) -> str:
-    """The account of this interpreter's own item for ``name`` (U1165).
+def _own_name(name: str) -> str:
+    """The account of this interpreter's own item for ``name``.
 
     The credential's name, then a digest of the interpreter's path, so each
     Python keeps its own and none reads another's. Never in the presence
     index, so nothing that lists or approves recorded items reaches it.
     """
-    digest = hashlib.sha256(interpreter().encode("utf-8")).hexdigest()[:OWN_DIGITS]
+    digest = hashlib.blake2b(interpreter().encode("utf-8"), digest_size=8).hexdigest()
     return f"{name}@{digest}"
 
 
-def keeps_own() -> bool:
-    """Whether this backend keeps an own copy per Python: the macOS one alone (U1165)."""
-    return _security() is not None
+def _base(shared: str) -> str:
+    """The digest of a shared value an own copy is a refresh of, never the value."""
+    return hashlib.sha256(shared.encode("utf-8")).hexdigest()
 
 
-def get_own(name: str) -> str | None:
-    """This interpreter's own copy of ``name``, or None (U1165).
+def _own_read(security: keychain_mac.Security, name: str, shared: str) -> str | None:
+    """This interpreter's kept refresh of ``shared``, or None.
 
-    Never asks: a read that would prompt, a Deny, an absent item, any failure
-    of the keychain and any backend but the macOS one all answer None, so the
-    caller reads the shared item as before.
+    Never asks. None for an own item that is absent, refused, unreadable or
+    stale, a refresh of a value other than the one the shared item holds now
+    (as after a ``crate login``), so the caller reads the shared value.
     """
-    security = _security()
-    if security is None:
-        return None
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
     try:
-        status, value = security.read(SERVICE, own_name(str(name)), interaction=False)
+        status, raw = security.read(SERVICE, _own_name(name), interaction=False)
     except Exception:  # noqa: BLE001 - any failure reads as no own copy, never its words
         return None
-    return value if status == keychain_mac.OK and value else None
+    if status != keychain_mac.OK or not raw:
+        return None
+    try:
+        kept = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(kept, dict) or kept.get(OWN_BASE) != _base(shared):
+        return None
+    value = kept.get(OWN_VALUE)
+    return value if isinstance(value, str) and value else None
 
 
-def set_own(name: str, value: str) -> None:
-    """Keep ``value`` in this interpreter's own item for ``name``, asking nobody (U1165).
-
-    For a value the program refreshed for itself that the shared item held
-    (:class:`KeychainSaveHeld`). Only this interpreter writes and reads the
-    item, so an absent one is added trusting its writer alone and an existing
-    one is changed in place, which U1061 measured leaves exactly that. Every
-    call runs with interaction not allowed, attended or not, so no prompt or
-    unlock dialog is raised; a refusal raises as :func:`set` does and the
-    item holds what it held. The shared item and the index are never touched.
-    """
-    if not value:
-        raise CredentialMissing(f"refusing to keep an empty value for {name!r}", name=str(name))
-    security = _security()
-    if security is None:
-        raise CredentialBackendUnavailable(
-            f"no own copy of {name!r} is kept: only the macOS keychain holds one "
-            f"per Python, and this backend's shared item takes every save",
-            name=str(name),
-        )
+def _own_refused(name: str, own: str, status: int) -> CredentialError | KeychainApprovalNeeded:
+    """The refusal of a keep, naming the item and what removes it, never the value."""
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
-    own = own_name(str(name))
-    with _index_locked("keep"):
-        try:
-            found, held = security.read(SERVICE, own, interaction=False)
-            if found == keychain_mac.OK and held == value:
-                return
-            if found == keychain_mac.ITEM_NOT_FOUND:
-                status = security.add(SERVICE, own, value, interaction=False)
-            elif found == keychain_mac.OK:
-                status = security.update(SERVICE, own, value, interaction=False)
-            else:
-                status = found
-        except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
-            raise _unavailable("keep this Python's copy of", str(name), exc) from exc
-        if status == keychain_mac.INTERACTION_NOT_ALLOWED:
-            raise _approval_needed(str(name), "keep its own copy of")
-        if status != keychain_mac.OK:
-            raise CredentialBackendUnavailable(
-                f"the keychain refused to keep this Python's own copy of {name!r} "
-                f"(Security status {status}); the shared item holds what it held",
-                name=str(name),
-                status=status,
+    if status == keychain_mac.INTERACTION_NOT_ALLOWED:
+        return KeychainApprovalNeeded(
+            Cause(
+                reason=APPROVAL_NEEDED,
+                message=(
+                    f"macOS would ask before {interpreter()} may keep its own copy of "
+                    f"{name!r}, the keychain item {own!r}, and a refresh never asks, so "
+                    f"it was kept nowhere. Nothing was changed"
+                ),
+                remediation=Remediation(
+                    remedy=ProductRemedy.ALLOW_KEYCHAIN_ACCESS,
+                    steps=(
+                        f"at the Mac, delete the item {own!r} of the service {SERVICE!r} "
+                        f"in Keychain Access, so the next refresh adds it afresh",
+                    ),
+                ),
+                scope=Scope.RUN,
+                origin=("core", "secrets"),
+                detail={"credential": name, "interpreter": interpreter(), "action": "keep"},
             )
-        if get_own(str(name)) != value:
-            raise _unavailable(
-                "keep this Python's copy of",
-                str(name),
-                RuntimeError("the keychain accepted the write and kept nothing"),
-            )
+        )
+    return CredentialBackendUnavailable(
+        f"the keychain refused to keep this Python's own copy of {name!r}, the item "
+        f"{own!r} (Security status {status}); the shared item holds what it held",
+        name=name,
+        status=status,
+    )
+
+
+def _own_keep(security: keychain_mac.Security, name: str, value: str, shared: str) -> None:
+    """Keep ``value`` in this interpreter's own item as a refresh of ``shared``, asking nobody.
+
+    For a refresh the shared item held back (:class:`KeychainSaveHeld`), or
+    one the shared item already holds while an own copy shadows it. Only this
+    interpreter writes and reads the item, so an absent one is added with no
+    access object, trusting its writer alone, and an existing one is changed
+    in place, which U1061 measured leaves exactly that. Every call runs with
+    interaction not allowed, attended or not, so no prompt or unlock dialog is
+    raised; an own item this interpreter may not read is never changed. The
+    shared item and the index are never touched. Callers hold the index lock.
+    """
+    from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
+
+    own = _own_name(name)
+    kept = json.dumps({OWN_BASE: _base(shared), OWN_VALUE: value}, sort_keys=True)
+    try:
+        found, held = security.read(SERVICE, own, interaction=False)
+        if found == keychain_mac.OK and held == kept:
+            return
+        if found == keychain_mac.ITEM_NOT_FOUND:
+            status = security.add(SERVICE, own, kept, interaction=False)
+        elif found == keychain_mac.OK:
+            status = security.update(SERVICE, own, kept, interaction=False)
+        else:
+            # Never a change to an own item this Python may not read.
+            status = found
+    except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
+        raise _unavailable("keep this Python's own copy of", name, exc) from exc
+    if status != keychain_mac.OK:
+        raise _own_refused(name, own, status)
+    if _own_read(security, name, shared) != value:
+        raise _unavailable(
+            "keep this Python's own copy of", name,
+            RuntimeError("the keychain accepted the write and kept nothing"),
+        )
 
 
 def access(*, interaction: bool) -> dict[str, Access] | None:
@@ -577,10 +603,15 @@ def environment_value(name: str) -> str | None:
     return _env_override(str(name))
 
 
-def get(name: str) -> str:
+def get(name: str, *, shared: bool = False) -> str:
     """Return the credential, or raise. Never returns None, never returns "".
 
     A None for "no keychain" would let an unauthenticated request go out.
+
+    On macOS this interpreter's own copy is answered while it is a refresh of
+    the value the shared item holds (U1165), never asking for it; ``shared``
+    answers the shared item alone, as for a login the provider refused from
+    the own copy.
     """
     override = _env_override(name)
     if override:
@@ -589,6 +620,8 @@ def get(name: str) -> str:
     security = _security()
     if security is not None:
         value = _mac_read(security, str(name), attended())
+        if value and not shared:
+            value = _own_read(security, str(name), value) or value
     else:
         try:
             value = keyring.get_password(SERVICE, str(name))
@@ -610,7 +643,9 @@ def set(name: str, value: str, *, refresh: bool = False) -> None:
     ``refresh`` says the value is one the program refreshed for itself, such
     as a provider session's new token, rather than one a person is recording:
     on macOS it never changes an item another recorded interpreter reads
-    (U1061), and raises :class:`KeychainSaveHeld` instead.
+    (U1061). Held there, it is kept in this interpreter's own item instead,
+    which :func:`get` answers while it is a refresh of the shared value
+    (U1165); only a refresh kept nowhere raises.
 
     Shadows the builtin inside this module; callers reach it as
     ``secrets.set``. An empty value is refused, since backends disagree on
@@ -636,7 +671,7 @@ def set(name: str, value: str, *, refresh: bool = False) -> None:
     with _index_locked("record"):
         security = _security()
         if security is not None:
-            stored = _mac_save(security, str(name), value, refresh=refresh)
+            stored = _mac_save_or_keep(security, str(name), value, refresh=refresh)
         else:
             try:
                 keyring.set_password(SERVICE, str(name), value)
@@ -651,6 +686,38 @@ def set(name: str, value: str, *, refresh: bool = False) -> None:
             )
         # Only after the read-back: the index never names a value not held.
         _record_name(str(name))
+
+
+def _mac_save_or_keep(
+    security: keychain_mac.Security, name: str, value: str, *, refresh: bool,
+) -> str | None:
+    """The shared save, and for a refresh this interpreter's own copy (U1165).
+
+    A refresh the shared item holds back is kept in the own item as a refresh
+    of what the shared item holds. A refresh the shared item already holds
+    replaces an own copy that would answer in its place, so :func:`get`
+    answers what was saved. Answers the value now read back.
+    """
+    from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
+
+    try:
+        stored = _mac_save(security, name, value, refresh=refresh)
+    except KeychainSaveHeld:
+        if not refresh:
+            raise
+        try:
+            status, shared = security.read(SERVICE, name, interaction=False)
+        except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
+            raise _unavailable("read", name, exc) from exc
+        if status != keychain_mac.OK or not shared:
+            raise
+        _own_keep(security, name, value, shared)
+        return value
+    if refresh and stored == value:
+        kept = _own_read(security, name, value)
+        if kept is not None and kept != value:
+            _own_keep(security, name, value, value)
+    return stored
 
 
 def delete(name: str) -> None:
@@ -671,12 +738,12 @@ def delete(name: str) -> None:
             raise _unavailable("remove", str(name), exc) from exc
 
 
-def get_json(name: str) -> dict:
-    """Read a credential stored as one JSON blob.
+def get_json(name: str, *, shared: bool = False) -> dict:
+    """Read a credential stored as one JSON blob; ``shared`` as for :func:`get`.
 
     Multi-field credentials are one entry, so a session is never half refreshed.
     """
-    raw = get(name)
+    raw = get(name, shared=shared)
     try:
         payload = json.loads(raw)
     except ValueError as exc:

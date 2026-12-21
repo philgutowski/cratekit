@@ -24,7 +24,7 @@ from cratekit.acquire.adapter import AdapterAuthFailed
 from cratekit.core import config, keychain_mac, secrets
 from tests import test_keychain_approval as approval
 from tests.cli_drive import drive
-from tests.test_keychain_approval import FakeSecurity, _index
+from tests.test_keychain_approval import CANARY, FakeSecurity, _index
 from tests.test_provider_session_hold import (
     STORED,
     Answer,
@@ -74,8 +74,13 @@ def use(monkeypatch, factory: Factory) -> Factory:
 
 
 def own(mac: FakeSecurity) -> dict | None:
-    item = mac.items.get(secrets.own_name(SESSION))
-    return None if item is None else item
+    return mac.items.get(secrets._own_name(SESSION))
+
+
+def own_session(mac: FakeSecurity) -> tuple[str, dict]:
+    """The own item's base and the session it holds."""
+    kept = json.loads(own(mac)["value"])
+    return kept["base"], json.loads(kept["value"])
 
 
 def shared_untouched(mac: FakeSecurity, value: dict = STORED) -> None:
@@ -92,81 +97,156 @@ def base_of(session: dict) -> str:
 # The own item, in core.secrets
 
 
+def keep(value: str) -> None:
+    """A refresh the shared item holds back, saved as provider_session saves it."""
+    secrets.set(SESSION, value, refresh=True)
+
+
+def own_value(mac: FakeSecurity) -> dict:
+    return json.loads(mac.items[secrets._own_name(SESSION)]["value"])
+
+
+SHARED = json.dumps(STORED, sort_keys=True)
+
+
 def test_the_own_item_is_named_per_interpreter_and_never_in_the_index(mac):
-    mine = secrets.own_name(SESSION)
+    mine = secrets._own_name(SESSION)
     mac.program = OTHER
-    theirs = secrets.own_name(SESSION)
+    theirs = secrets._own_name(SESSION)
 
     assert mine != theirs and mine.startswith(f"{SESSION}@") and theirs.startswith(f"{SESSION}@")
     mac.program = ME
-    secrets.set_own(SESSION, "kept")
+    keep("kept")
     assert secrets.recorded() == {SESSION}
     assert secrets.access(interaction=False) == {SESSION: secrets.Access.READABLE}
 
 
-def test_set_own_adds_an_absent_item_trusting_its_writer_alone_and_asks_nobody(mac):
-    secrets.set_own(SESSION, "kept")
+def test_a_held_refresh_is_added_to_the_own_item_trusting_its_writer_alone_asking_nobody(mac):
+    keep("kept")
 
-    item = mac.items[secrets.own_name(SESSION)]
-    assert item == {"value": "kept", "allowed": {ME}}
+    item = mac.items[secrets._own_name(SESSION)]
+    assert item["allowed"] == {ME}
+    assert own_value(mac) == {"base": base_of(STORED), "value": "kept"}
     assert mac.saved_with == (), "an access object raised the dialogs at sitting 118"
     assert all(call[2] is False for call in mac.calls), mac.calls
     assert mac.dialogs == 0
-    assert secrets.get_own(SESSION) == "kept"
+    assert secrets.get(SESSION) == "kept"
+    assert secrets.get(SESSION, shared=True) == SHARED
+    shared_untouched(mac)
 
 
-def test_set_own_changes_its_own_item_in_place_and_a_same_value_changes_nothing(mac):
-    secrets.set_own(SESSION, "kept")
-    secrets.set_own(SESSION, "kept again")
-    assert mac.items[secrets.own_name(SESSION)]["value"] == "kept again"
+def test_the_own_item_is_changed_in_place_and_a_same_value_changes_nothing(mac):
+    keep("kept")
+    keep("kept again")
+    assert own_value(mac)["value"] == "kept again"
     writes = [call for call in mac.calls if call[0] in ("add", "update")]
 
-    secrets.set_own(SESSION, "kept again")
+    keep("kept again")
 
     assert [call for call in mac.calls if call[0] in ("add", "update")] == writes
     assert [call[0] for call in writes] == ["add", "update"]
 
 
-def test_set_own_on_a_locked_keychain_unattended_refuses_and_raises_no_dialog(mac):
+def test_a_refresh_is_kept_on_a_locked_keychain_by_nothing_and_raises_no_dialog(mac):
     mac.locked = True
 
     with pytest.raises(secrets.KeychainApprovalNeeded):
-        secrets.set_own(SESSION, "kept")
+        keep("kept")
 
     assert mac.dialogs == 0
-    assert secrets.own_name(SESSION) not in mac.items
+    assert secrets._own_name(SESSION) not in mac.items
+    shared_untouched(mac)
 
 
-def test_set_own_never_changes_an_own_item_it_may_not_read(mac):
-    mac.hold(secrets.own_name(SESSION), "theirs", "elsewhere")
+def test_an_update_of_the_own_item_on_a_locked_keychain_raises_no_dialog(mac):
+    keep("kept")
+    mac.locked = True
 
     with pytest.raises(secrets.KeychainApprovalNeeded):
-        secrets.set_own(SESSION, "kept")
+        keep("kept again")
 
-    assert mac.items[secrets.own_name(SESSION)] == {"value": "theirs", "allowed": {"elsewhere"}}
+    assert mac.dialogs == 0
+    assert own_value(mac)["value"] == "kept"
 
 
-def test_set_own_refused_by_the_keychain_names_its_status(mac):
+def test_an_own_item_this_python_may_not_read_is_never_changed_and_named_in_the_refusal(mac):
+    mac.hold(secrets._own_name(SESSION), "theirs", "elsewhere")
+
+    with pytest.raises(secrets.KeychainApprovalNeeded) as refused:
+        keep(CANARY)
+
+    assert mac.items[secrets._own_name(SESSION)] == {"value": "theirs", "allowed": {"elsewhere"}}
+    assert not [call for call in mac.calls if call[0] == "update"]
+    steps = " ".join(refused.value.cause.remediation.steps)
+    assert secrets._own_name(SESSION) in steps and "Keychain Access" in steps
+    assert "keychain allow" not in steps, "the allow verb never reaches the own item"
+    assert CANARY not in str(refused.value) and CANARY not in repr(refused.value.cause)
+
+
+def test_an_own_item_the_keychain_refuses_names_its_status(mac):
     mac.add_status = -25293
 
     with pytest.raises(secrets.CredentialBackendUnavailable) as refused:
-        secrets.set_own(SESSION, "kept")
+        keep(CANARY)
 
     assert refused.value.status == -25293
-    assert "kept" not in str(refused.value)
+    assert CANARY not in str(refused.value)
 
 
-def test_get_own_answers_none_for_absent_refused_denied_and_failing(mac, monkeypatch):
-    assert secrets.get_own(SESSION) is None
-    mac.hold(secrets.own_name(SESSION), "theirs", "elsewhere")
-    assert secrets.get_own(SESSION) is None
-    assert all(call[2] is False for call in mac.calls), "a read of the own item asked"
+def test_an_own_item_the_keychain_takes_and_keeps_nothing_is_refused(mac, monkeypatch):
+    monkeypatch.setattr(mac, "add", lambda *args, **kwargs: keychain_mac.OK)
 
-    def broken(*args, **kwargs):
-        raise RuntimeError("the keychain daemon went away")
+    with pytest.raises(secrets.CredentialBackendUnavailable):
+        keep("kept")
 
-    monkeypatch.setattr(mac, "read", broken)
-    assert secrets.get_own(SESSION) is None
+
+def test_a_refresh_the_shared_item_already_holds_replaces_an_own_copy_answering_over_it(mac):
+    keep("kept")
+
+    keep(SHARED)
+
+    assert own_value(mac) == {"base": base_of(STORED), "value": SHARED}
+    assert secrets.get(SESSION) == SHARED
+    shared_untouched(mac)
+
+
+def test_a_save_a_person_records_is_never_kept_in_the_own_item(mac):
+    with pytest.raises(secrets.KeychainSaveHeld):
+        secrets.set(SESSION, "recorded")
+
+    assert secrets._own_name(SESSION) not in mac.items
+
+
+@pytest.mark.parametrize(
+    "spoil", ["refused", "not json", "not a dict", "no value", "not a string", "another base"],
+)
+def test_get_answers_the_shared_value_over_an_unusable_own_item_and_asks_nobody(mac, spoil):
+    good = {"base": base_of(STORED), "value": "kept"}
+    value = {
+        "refused": json.dumps(good),
+        "not json": "{",
+        "not a dict": json.dumps([good]),
+        "no value": json.dumps({"base": good["base"]}),
+        "not a string": json.dumps({**good, "value": {"access_token": "kept"}}),
+        "another base": json.dumps({**good, "base": "0" * 64}),
+    }[spoil]
+    mac.hold(secrets._own_name(SESSION), value, "elsewhere" if spoil == "refused" else ME)
+
+    assert secrets.get(SESSION) == SHARED
+    own_reads = [call for call in mac.calls if call[1] == secrets._own_name(SESSION)]
+    assert own_reads and all(call[2] is False for call in own_reads)
+
+
+def test_a_keychain_failing_on_the_own_read_answers_the_shared_value(mac, monkeypatch):
+    real = mac.read
+
+    def failing(service, account, *, interaction):
+        if account == secrets._own_name(SESSION):
+            raise RuntimeError("the keychain daemon went away")
+        return real(service, account, interaction=interaction)
+
+    monkeypatch.setattr(mac, "read", failing)
+    assert secrets.get(SESSION) == SHARED
 
 
 def test_a_first_shared_add_on_a_locked_keychain_unattended_raises_no_dialog(mac):
@@ -191,10 +271,22 @@ def test_a_first_shared_add_at_a_terminal_may_still_ask(mac, monkeypatch):
 
 
 def test_off_macos_there_is_no_own_item(monkeypatch):
+    """No seam: keyring's own calls, as before, and no own item is read."""
     monkeypatch.setattr(secrets, "_security", lambda: None)
-    assert secrets.get_own(SESSION) is None
-    with pytest.raises(secrets.CredentialBackendUnavailable):
-        secrets.set_own(SESSION, "kept")
+    secrets.set(SESSION, "first", refresh=True)
+    assert secrets.get(SESSION) == "first"
+
+
+def test_a_held_retry_add_on_a_locked_keychain_unattended_raises_no_dialog(mac):
+    """The retry without an access object is the add that meets the lock on a Mac."""
+    mac.locked = True
+    mac.access_status = -25293
+
+    with pytest.raises(secrets.KeychainApprovalNeeded):
+        secrets.set("discogs-token", "FAKE-value-6")
+
+    assert mac.dialogs == 0
+    assert [call[2] for call in mac.calls if call[0] == "add"] == [False, False]
 
 
 def test_an_unattended_add_runs_with_the_legacy_switch_off(bindings):
@@ -240,9 +332,9 @@ def test_an_unattended_refresh_with_another_python_recorded_is_kept_in_the_own_i
     assert client.access_token == REFRESHED
     assert noted() == (), "a kept refresh warns nothing"
     assert secrets.access_not_kept()[lost:] == ()
-    kept = json.loads(own(mac)["value"])
-    assert kept["session"]["access_token"] == REFRESHED
-    assert kept["base"] == base_of(STORED)
+    base, session = own_session(mac)
+    assert session["access_token"] == REFRESHED
+    assert base == base_of(STORED)
     assert own(mac)["allowed"] == {ME}
     shared_untouched(mac)
     assert mac.dialogs == 0
@@ -268,9 +360,9 @@ def test_a_second_refresh_keeps_the_base_of_the_shared_session(mac, monkeypatch,
 
     provider_session.client_session(gate=quick_gate())
 
-    kept = json.loads(own(mac)["value"])
-    assert kept["session"]["access_token"] == AGAIN
-    assert kept["base"] == base_of(STORED)
+    base, session = own_session(mac)
+    assert session["access_token"] == AGAIN
+    assert base == base_of(STORED)
     assert noted() == ()
 
 
@@ -286,24 +378,16 @@ def test_a_session_recorded_since_makes_the_own_item_stale(mac, monkeypatch):
     assert factory.built[0].logged_in_with == "FAKE-value-5"
 
 
-@pytest.mark.parametrize(
-    "spoil",
-    ["refused", "not json", "not a dict", "no session", "no fields", "another base"],
-)
-def test_an_own_item_that_is_refused_or_unreadable_falls_back_to_the_shared_one(
+@pytest.mark.parametrize("spoil", ["refused", "stale"])
+def test_an_own_item_that_is_refused_or_stale_falls_back_to_the_shared_one(
     mac, monkeypatch, spoil,
 ):
-    own_name = secrets.own_name(SESSION)
-    good = {"base": base_of(STORED), "session": {**STORED, "access_token": REFRESHED}}
-    value = {
-        "refused": json.dumps(good),
-        "not json": "{",
-        "not a dict": json.dumps([good]),
-        "no session": json.dumps({"base": good["base"]}),
-        "no fields": json.dumps({"base": good["base"], "session": {"other": 1}}),
-        "another base": json.dumps({**good, "base": "0" * 64}),
-    }[spoil]
-    mac.hold(own_name, value, "elsewhere" if spoil == "refused" else ME)
+    session = json.dumps({**STORED, "access_token": REFRESHED}, sort_keys=True)
+    base = base_of(STORED) if spoil == "refused" else "0" * 64
+    mac.hold(
+        secrets._own_name(SESSION), json.dumps({"base": base, "value": session}),
+        "elsewhere" if spoil == "refused" else ME,
+    )
 
     factory = use(monkeypatch, Factory())
     provider_session.client_session(gate=quick_gate())
@@ -324,8 +408,7 @@ def test_an_own_session_the_provider_refuses_falls_back_and_is_replaced(
 
     assert [built.logged_in_with for built in factory.built] == [REFRESHED, STORED["access_token"]]
     assert client is factory.built[1]
-    kept = json.loads(own(mac)["value"])
-    assert kept == {"base": base_of(STORED), "session": STORED}, "the refused copy was kept"
+    assert own_session(mac) == (base_of(STORED), STORED), "the refused copy was kept"
     assert noted() == ()
     shared_untouched(mac)
 
@@ -399,8 +482,8 @@ def test_a_verb_whose_refresh_is_kept_nowhere_warns_once_naming_the_remedy(
     said = not_stored(envelope)
     assert len(said) == 1, envelope.get("warnings")
     assert "-25293" in said[0]
-    assert provider_session.unstored_remedy() in said[0]
-    assert secrets.own_name(SESSION) in provider_session.unstored_remedy()
+    assert "delete this Python's own copy in Keychain Access" in said[0]
+    assert "provider-session@" in said[0]
     shown = json.dumps(envelope)
     for token in TOKENS:
         assert token not in shown
@@ -413,7 +496,7 @@ def test_no_session_value_reaches_a_log_a_file_or_a_message(
     use(monkeypatch, Factory(refresh_to=REFRESHED))
     provider_session.client_session(gate=quick_gate())
     mac.add_status = -25293
-    mac.items.pop(secrets.own_name(SESSION))
+    mac.items.pop(secrets._own_name(SESSION))
     use(monkeypatch, Factory(refresh_to=AGAIN))
     provider_session.client_session(gate=quick_gate())
 

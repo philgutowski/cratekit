@@ -81,15 +81,19 @@ terminal. The probe no longer changes an access, which
 asked for its throwaway keychain's password; it prints what each program's
 read answers after a value change, beside the decrypt and partition lists.
 
-U1165 then kept the refresh U1061 held back: each interpreter keeps it in
-an item of its own, `provider-session@` and a digest of the interpreter's
-path, added with no access object (so trusting its writer alone) and changed
-in place, every call with interaction not allowed, and never named in the
-presence index, so `crate keychain allow` and doctor never read it. It holds
-the digest of the shared session it refreshed beside the session, and a run
-starts from it only while that digest is the shared item's, so a `crate
-login` since makes it stale; anything else unusable, or a provider refusal of
-it, falls back to the shared item. An unattended add now runs under the
+U1165 then kept the refresh U1061 held back: `secrets.set(...,
+refresh=True)` keeps it in an item of the interpreter's own,
+`provider-session@` and a digest of the interpreter's path, added with no
+access object (so trusting its writer alone) and changed in place, every
+call with interaction not allowed, and never named in the presence index, so
+`crate keychain allow` and doctor never read it. It holds the digest of the
+shared value it refreshed beside the value, and `secrets.get` answers it
+only while that digest is the shared item's, so a `crate login` since makes
+it stale; an own item that is unreadable or refused reads as the shared
+value. A provider refusal of it at an account verb's login falls back to the
+shared item and replaces it; a download has no such fallback. An own item
+the keychain will not let its Python read or change is never changed, and
+its refusal names the item to delete in Keychain Access. An unattended add now runs under the
 legacy interaction switch off, so no first add raises the unlock dialog with
 nobody there.
 
@@ -101,7 +105,7 @@ nobody there.
   without a person there, and the Security double drops the others on every
   update and counts the dialogs, as the Mac does (U1061).
 - A value only one interpreter reads goes in an item only that interpreter
-  writes (`secrets.set_own`), never in the shared item, and is never listed
+  writes (the own copy behind `secrets.set` and `get`), never in the shared item, and is never listed
   in the presence index, or every allow and doctor run reads, and prompts
   for, another Python's item (U1165).
 - Never save a keychain credential through `keyring.set_password` on macOS

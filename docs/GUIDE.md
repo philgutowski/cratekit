@@ -79,9 +79,14 @@ back is kept instead in an item of the Python's own, read by that Python
 alone and never asked about by `crate keychain allow` or doctor, and the
 next run of the same Python signs in from it, warning nothing, for as long
 as it is a refresh of what the shared item holds: a session recorded since
-with `crate login` is read instead. An own copy that is unreadable, refused
-or refused by the provider falls back to the shared item, and a refused one
-is replaced. Only a refresh kept nowhere is reported
+with `crate login` is read instead. An own copy that is stale or that the
+keychain will not let it read is passed over for the shared item. One the
+provider refuses at an account verb's sign in is passed over and replaced
+by the session the shared item signs in with; a download signs in from the
+own copy alone. An own copy the keychain will not let its Python read or
+change is never replaced by Cratekit: delete it in Keychain Access, where
+it is the `cratekit` item named `provider-session@` and a digest, which the
+refusal names. Only a refresh kept nowhere is reported
 `provider-session-not-stored`, once a run, naming why and what to do; a held
 `crate login` or setup fails, and is recorded again at a terminal. A value you record at
 a terminal (`crate login`, setup) is changed, its access left as it is, and
