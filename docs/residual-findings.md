@@ -3979,3 +3979,75 @@ the quoted search is added as a second check. Ledger only.
 **Measured cost.** Five missing rows cost seven searches in the review's probe; on a long tracklist about twice the provider calls of a run with no recorded set. Not driven against a live rate limit.
 
 **Closes when:** the set's search answer is handed to the offer, or the offer reads pages as the set does and the two share one answer. Ledger only.
+
+---
+
+## R-2840. A download signs in from the own provider session copy alone, with no fallback to the shared item when the provider refuses it
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** `provider_session._login` retries from the shared item when the provider refuses this Python's own copy (`_OwnRefused`), but the vendored drive and the streamrip scope call `materialised_session()` and sign in from the file themselves (`acquire/vendored.py`, `acquire/streamrip.py`), so a refused own copy there blocks the job as a rejected session and the shared item is never tried. The next account verb's login falls back and replaces the copy.
+
+**Measured cost.** Driven on the fakes only, with a client that refuses one access token. No realistic producer was found: both copies carry the same refresh token, and with a provider that rotates refresh tokens it is the shared copy that dies, not the own one (1 candidate driven, on a fixture).
+
+**Closes when:** the download scopes retry from `secrets.get_json(name, shared=True)` on a refusal of the own copy, or a sitting sees no refusal of an own copy across a month of passes. Ledger only.
+
+---
+
+## R-2841. An own provider session copy the keychain will not let its Python read or change is never replaced, so the not stored warning repeats until it is deleted by hand
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** `secrets._own_keep` reads the own item with interaction not allowed and never changes one that answers anything but OK or absent, attended or not, so an own item this Python cannot read (a binary replaced in place at the same path, say) refuses every refresh, and each run warns `provider-session-not-stored (KeychainApprovalNeeded)`. The refusal names the item and Keychain Access; nothing in Cratekit deletes it, and `crate keychain allow` never reads it.
+
+**Measured cost.** Driven on the Security double: three refreshes over an own item allowed to another program warned three times, the shared item untouched and every login working from it. Whether macOS ever produces such an item is unmeasured.
+
+**Closes when:** a refresh at a terminal may ask for the own item and a person's Always Allow mends it, or `crate keychain allow` reaches this Python's own items too, or a sitting reads the case as never met. Ledger only.
+
+---
+
+## R-2842. An attended login whose own provider session copy the provider refuses reads the shared keychain item three times
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** After the provider refuses this Python's own copy, `provider_session._from_own` reads the shared item again to tell the own copy from the shared one, then the fallback login reads it once more, so an attended run asks the shared item three times where it asked twice before U1165. Every `secrets.get` on macOS also reads this Python's own item once, with interaction not allowed; no credential but the provider session is ever saved as a refresh, so no other credential has one.
+
+**Measured cost.** Driven on the Security double: three interactive reads, no dialog counted. An item already answered Always Allow raises none on a Mac; whether a one time Allow raises a second dialog is unmeasured, since the double does not model it.
+
+**Closes when:** the materialised scope carries whether it started from the own copy, read once, or a sitting reads no second dialog. Ledger only.
+
+---
+
+## R-2843. Whether a first keychain add with an access object succeeds unattended under the legacy interaction switch off is unmeasured on a Mac
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** U1165 runs every unattended `MacSecurity.add` under `SecKeychainSetUserInteractionAllowed(false)`, so no first add raises the unlock dialog with nobody there (R-2516's mechanism), and `_mac_save` no longer retries a first add refused as interaction not allowed. If the switch off also refuses an add with an access object on an unlocked keychain, an unattended first save that used to succeed now refuses as `keychain-approval-needed`. The add's answer to the authentication UI attribute is not used, being unmeasured.
+
+**Measured cost.** Unmeasured; no container has a keychain. A first add happens at `crate login` or setup, at a terminal, in every flow seen, so the shared item is unaffected there; the own copy's first add is the unattended one.
+
+**Closes when:** the attended sitting that reads this unit's live proof sees the night's first refresh add its own copy with no dialog, or `scripts/keychain_access_probe.py` measures an add with the switch off. Ledger only.
+
+---
+
+## R-2844. An own provider session copy outlives a delete of the shared item and a crate login, and nothing removes it
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** `secrets.delete` removes the shared item and its index entry only, and a `crate login` changes the shared value, which makes every own copy stale but leaves it in the keychain with the session it held, refresh token included. `secrets.get` never answers a stale copy or one with no shared item, so it is never read.
+
+**Measured cost.** Driven on the Security double: after a delete the own item still held its session and `get` raised `CredentialMissing`. No verb in `src` calls `secrets.delete`; the copies are removed in Keychain Access only.
+
+**Closes when:** a delete, and a login at a terminal, remove this Python's own copy, or a sitting decides the stale copies may stay. Ledger only.
+
+---
+
+## R-2845. A fallback login whose session did not change, and whose own copy could not be replaced, warns that the refreshed session could not be stored
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** After the provider refuses this Python's own copy, `_login` signs in from the shared item and `write_back(replace_own=True)` saves even an unchanged session, so the refused copy is replaced. If that save fails, the login notes it and the verb warns "the provider session this run's login refreshed could not be stored", though nothing was refreshed; the streamrip scope, which passes no tolerance, would raise it.
+
+**Measured cost.** Read from the source, not driven; it needs a provider refusal of the own copy (see the download residual) and a keychain refusal of the replacement at once.
+
+**Closes when:** the replacement's failure is noted apart from a refresh's, or the fallback is shown never met. Ledger only.
