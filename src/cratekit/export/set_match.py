@@ -176,19 +176,21 @@ def _not_chosen(answer: candidates.Answer, left: str = "") -> str:
 
 
 def _isrc_match(
-    account, identity: str, one: match.Wanted, code: str, *, agree: bool, album: str = ""
+    account, identity: str, one: match.Wanted, code: str, *, agree: bool, album: str = "",
+    whose: str = "",
 ) -> tuple[str, str]:
     """The provider track the account's own ISRC match names, or ``""`` and why not.
 
     ``agree`` for a code off the library's file, which must agree with the row;
-    ``album`` is that file's album, for the release tie break (R-572).
+    ``album`` is that file's album, for the release tie break (R-572). ``whose``
+    names where the code came from when it is neither the row's nor its file's.
     """
     remote = account.match_track(
         identity=identity, isrc=code, title=one.listed, artist=one.artist, agree=agree, album=album
     )
     if remote:
         return str(remote), ""
-    whose = "its library file's ISRC" if agree else "its ISRC"
+    whose = whose or ("its library file's ISRC" if agree else "its ISRC")
     return "", account.unmatched_reason(identity) or (
         f"the provider names no single track under {whose} {code}"
     )
@@ -221,9 +223,9 @@ def _narrowed(
     ONE PROVIDER CALL, ONLY FOR A ROW THE BOUND ALONE LEFT OPEN (U1163), with
     ``agree`` so another release must be the row's version to count. Returns the
     candidate and ``""``; ``None`` and the check that left it open; or ``None``
-    and ``""`` for a row this does not apply to. A LOOKUP THAT FAILS LEAVES THE
-    ROW OUT, never taken; a refusal the account raises refuses the run whole, as
-    a search's does.
+    and ``""`` for a row this does not apply to. A LOOKUP THAT FAILS IS NEVER
+    TAKEN: the real account raises every failure as a refusal, which refuses
+    the run whole as a search's does; anything else raised leaves the row out.
     """
     sole = candidates.bound_exact(answer)
     if sole is None:
@@ -233,7 +235,9 @@ def _narrowed(
         return None, "and its one exact match carries no ISRC to narrow the search by"
     lookup = f"the provider's ISRC lookup of {code}"
     try:
-        remote, said = _isrc_match(account, identity, one, code, agree=True)
+        remote, said = _isrc_match(
+            account, identity, one, code, agree=True, whose="its one exact match's ISRC"
+        )
     except CratekitError:
         raise
     except Exception as exc:  # noqa: BLE001 - the row is left out and the failure said

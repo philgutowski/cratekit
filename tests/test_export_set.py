@@ -619,8 +619,12 @@ def test_releases_with_no_isrc_are_one_recording_only_within_two_seconds(account
         [_release(Hit("tid-a", *SEVEN), duration=300), _release(Hit("tid-b", *SEVEN))],
         [_release(Hit("tid-a", *SEVEN), duration=300, artists=("Artist Seven",)),
          _release(Hit("tid-b", *SEVEN), duration=300, artists=("Artist Seven", "Guest Act"))],
+        [_release(Hit("tid-a", *SEVEN), isrc=ONE_ISRC, duration=300), _release(Hit("tid-b", *SEVEN))],
+        [_release(Hit("tid-a", *SEVEN), isrc=ONE_ISRC, duration=300, artists=("Artist Seven",)),
+         _release(Hit("tid-b", *SEVEN), duration=300, artists=("Artist Seven", "Guest Act"))],
     ],
-    ids=["two-isrcs", "one-isrc-thirty-seconds-apart", "a-length-unknown", "other-artists"])
+    ids=["two-isrcs", "one-isrc-thirty-seconds-apart", "a-length-unknown", "other-artists",
+         "one-carries-the-isrc-the-other-nothing", "one-carries-the-isrc-the-other-a-guest"])
 def test_releases_that_may_be_two_recordings_still_refuse(account, hits):
     row, _shown = _chosen(account, hits)
     assert row["action"] == "unmatched"
@@ -673,8 +677,10 @@ def test_one_exact_match_at_the_bound_is_taken_when_its_isrc_names_it_alone(acco
 @pytest.mark.parametrize(
     ("named", "reason", "said"),
     [("tid-other", "", "names another track, tid-other, so it was not taken"),
-     ("", "the ISRC names 2 provider tracks", "did not name it alone (the ISRC names 2 provider")],
-    ids=["names-another", "names-two"])
+     ("", "the ISRC names 2 provider tracks", "did not name it alone (the ISRC names 2 provider"),
+     ("", "", f"did not name it alone (the provider names no single track under its one "
+              f"exact match's ISRC {ONE_ISRC})")],
+    ids=["names-another", "names-two", "names-nothing"])
 def test_one_exact_match_at_the_bound_whose_isrc_names_another_refuses(
         account, named, reason, said):
     _cfg, _fake, held = account
