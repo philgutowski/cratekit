@@ -1582,6 +1582,7 @@ Turn what is missing into a download list:
 crate intake missing --job JOB_ID     # one finished intake job
 crate intake missing --run RUN_ID     # a whole sync all pass, one list
 crate intake missing --list PATH      # a text list, searched on the provider
+crate intake missing --list PATH --set NAME   # its rows export set holds under NAME not offered
 ```
 
 - Lists go to `lists/` under download staging, or `--out`. Owned, offered and
@@ -1597,6 +1598,20 @@ crate intake missing --list PATH      # a text list, searched on the provider
   version-match --kind provider-candidate`). Accept one and run again. The list
   is written as `NAME-found-DIGEST.list.json`, so a run after a review answer
   writes a new list.
+- `--list` over a tracklist `export set` has made a playlist from offers only
+  the rows that set left out (U1166). A missing line is matched as the set's
+  own rerun matches it, and passed over when the set recorded adding that
+  track and its playlist still holds it, counted as `on_set`. A track taken
+  off the playlist by hand, or one a line matched to nothing, is offered as
+  before (or listed, when an earlier run closed its item with it). An open
+  review item for a passed over line is closed as accepted
+  with the set's track when it offers that track (`on_set_closed`), so the
+  next `export set` reads the line as matched; one that does not offer it is
+  left open and named (`on_set_left_open`). The set is looked up by the
+  tracklist's own name, or by `--set NAME` for one made with `export set
+  --name`; a `--set` naming no recorded set is refused. A tracklist with no
+  recorded set asks the account nothing. Items are closed last, so a refused
+  run has closed none.
 - A missing track already sitting in download staging (same ISRC) is counted
   `staged` and not listed. `--staging FOLDER` reads that folder instead, such
   as a set's own under `intake land-set`, so a file in staging itself is not

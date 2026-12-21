@@ -3931,3 +3931,51 @@ the card's evidence was the right track on inspection.
 **Closes when:** an attended sitting reads, for the rows `export set` now
 takes as `narrowed`, whether a quoted search returns a short page; if it does,
 the quoted search is added as a second check. Ledger only.
+
+---
+
+## R-2836. An item intake missing closed with a set's track stays accepted after a person takes that track off the playlist
+
+**Found:** at the review of #1653, U1166, 2026-12-21.
+
+**The mechanism.** `set_left_out.close` answers a skipped row's open review item accepted with the track the set holds, as the card asks. If a person later takes that track off the set playlist, the next `intake missing --list` no longer skips the row, reads the acceptance as any answer, and lists the track for download as "accepted in review", while `export set` reports it as taken off and not put back. No person chose it.
+
+**Measured cost.** Driven by the review on fakes: one track listed for download that the person had removed from the set. A row with no item gets the same listing today, so the cost is the wording and the download of a removed track, not a new kind of write.
+
+**Closes when:** a machine closed item is cleared or held when its track leaves the playlist, or the listing names it as the set's answer rather than a person's. Ledger only.
+
+---
+
+## R-2837. A provider search that fails inside intake missing's set match refuses in export set's words
+
+**Found:** at the review of #1653, U1166, 2026-12-21.
+
+**The mechanism.** `set_match._searched` refuses with "so the set could not be matched; nothing was written" and origin `export.set`; reached through `set_left_out.on_set` it says that inside an `intake missing --list` run.
+
+**Measured cost.** Wording only: nothing is written before it, which the refusal says truly. Driven by the review.
+
+**Closes when:** the match takes the caller's origin and wording. Ledger only.
+
+---
+
+## R-2838. intake missing --list finds a set made under export set --name only when told --set
+
+**Found:** at the review of #1653, U1166, 2026-12-21.
+
+**The mechanism.** The ledger records a set by its playlist name, not by the tracklist it was made from, so `intake missing --list` looks the set up by the tracklist's own name, as `export set` names it by default. A set made with `--name` is found only when the same name is given as `--set`; without it the tracklist reads as having no recorded set and every row is offered as before.
+
+**Measured cost.** Not driven live. The safe half holds: an unknown `--set` is refused, and no recorded set means no account call and the old behaviour.
+
+**Closes when:** the ledger records a set's tracklist, or a run of `export set` is found by its list. Ledger only.
+
+---
+
+## R-2839. intake missing --list on a recorded set searches its rows once for the set's match and again for its own offer
+
+**Found:** at the review of #1653, U1166, 2026-12-21.
+
+**The mechanism.** `set_left_out.on_set` matches every missing row through `set_match.match_rows`, a provider search per row with no identifier, so it can tell a row the set holds. A row not passed over is then searched again by `intake missing`'s own offer, which reads one page where the set reads several.
+
+**Measured cost.** Five missing rows cost seven searches in the review's probe; on a long tracklist about twice the provider calls of a run with no recorded set. Not driven against a live rate limit.
+
+**Closes when:** the set's search answer is handed to the offer, or the offer reads pages as the set does and the two share one answer. Ledger only.
