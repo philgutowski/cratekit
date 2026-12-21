@@ -34,7 +34,7 @@ _TAKE_OFFS = (("take", "takes off"),)
 _TAKE_KEYS = tuple(key for key, _verb in _TAKE_OFFS)
 
 #: A row's text fields, every one a string; ``position`` is the one integer.
-_ROW_TEXT = ("artist", "title", "remote_id", "how", "reason")
+_ROW_TEXT = ("artist", "title", "remote_id", "how", "reason", "chosen")
 
 
 @dataclass(frozen=True, slots=True)

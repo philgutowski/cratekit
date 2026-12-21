@@ -48,7 +48,7 @@ KEBAB_LITERALS = {
         'taken-off',
     ],
     'export/set_common.py': ['credential-missing', 'intake-list-unusable', 'internal-error'],
-    'export/set_match.py': ['library-isrc', 'unavailable-transient'],
+    'export/set_match.py': ['library-isrc', 'same-recording', 'unavailable-transient'],
     'export/set_rename.py': [
         'export-set-rename-unresolved',
         'intake-list-unusable',

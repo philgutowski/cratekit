@@ -90,10 +90,14 @@ class SetRow:
     artist: str
     title: str
     remote_id: str = ""
-    #: How it was matched: ``ref``, ``isrc``, ``library-isrc``, ``accepted`` or ``search``.
+    #: How it was matched: ``ref``, ``isrc``, ``library-isrc``, ``accepted``, ``search``,
+    #: ``same-recording`` or ``narrowed`` (U1163).
     how: str = ""
     #: Why it was not, in words for a person. Empty for a matched row.
     reason: str = ""
+    #: How a matched row's track was chosen when the search held more than one
+    #: release or filled its page bound, in words for the gate (U1163); else empty.
+    chosen: str = ""
 
     @property
     def matched(self) -> bool:
