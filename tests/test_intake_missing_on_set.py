@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.acquire import match
+from cratekit.acquire import listdoc, match
 from cratekit.core import review
 from cratekit.core.exit_codes import ExitCode
 from cratekit.export import set_left_out
@@ -276,4 +276,18 @@ def test_an_account_whose_playlist_cannot_be_read_refuses_with_nothing_written(b
     code, envelope = drive(["intake", "missing", "--list", str(path)])
     assert code != int(ExitCode.OK), envelope
     assert envelope["cause"]["detail"]["name"] == NAME
+    assert _item(cfg, item_id).verdict is None
+
+
+def test_a_list_that_cannot_be_written_closes_no_item(built, monkeypatch):
+    cfg, fake, _held, path = built
+    item_id = _open_item(cfg, ROWS[0], "tid-1", "tid-1x")
+    fake.searches[FIVE] = [Hit("tid-5", *FIVE)]
+
+    def full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(listdoc, "write", full)
+    code, _envelope = drive(["intake", "missing", "--list", str(path)])
+    assert code != int(ExitCode.OK)
     assert _item(cfg, item_id).verdict is None
