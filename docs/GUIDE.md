@@ -1576,7 +1576,8 @@ crate intake missing --list PATH      # a text list, searched on the provider
   with the reason.
 - `--list` checks every line against the library first, then searches the
   provider. A line is listed only on one exact match in artist, title and
-  version; otherwise its candidates become review items (`review list --queue
+  version, or on the earliest of several releases proven one recording;
+  otherwise its candidates become review items (`review list --queue
   version-match --kind provider-candidate`). Accept one and run again. The list
   is written as `NAME-found-DIGEST.list.json`, so a run after a review answer
   writes a new list.
@@ -2657,7 +2658,11 @@ land` does, never a landing's gate.
 
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score; the rest are named on
-the gate. With no tracklist it backfills INSPIRATION playlists that have no
+the gate. Several exact matches that are releases of one recording (one ISRC,
+or the same artists, title and version and lengths within 2 seconds) take the
+earliest release, or the one the set already added, and a search that reaches
+its page bound with one exact match takes it only when the provider's ISRC
+lookup of it names no other; the gate says how each such row was chosen. With no tracklist it backfills INSPIRATION playlists that have no
 account playlist, and fills a recorded one still empty on the account with
 nothing asked for, as an apply broken on its first add leaves it, never making
 it twice (one the account cannot read is named for a later sitting); `--rename
