@@ -26,6 +26,7 @@ credentials is a CLI command (D2), not this module's.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -357,10 +358,13 @@ def _mac_save(
         if found == keychain_mac.OK and held == value:
             return held
         if found == keychain_mac.ITEM_NOT_FOUND:
-            status = security.add(SERVICE, name, value, programs=_keep())
-            if status not in (keychain_mac.OK, keychain_mac.USER_CANCELED):
+            # Unattended, never the unlock dialog either (R-2516).
+            status = security.add(SERVICE, name, value, programs=_keep(), interaction=interaction)
+            if status not in (
+                keychain_mac.OK, keychain_mac.USER_CANCELED, keychain_mac.INTERACTION_NOT_ALLOWED,
+            ):
                 kept = f"{name} with Security status {status}"
-                status = security.add(SERVICE, name, value)
+                status = security.add(SERVICE, name, value, interaction=interaction)
         elif found == keychain_mac.INTERACTION_NOT_ALLOWED and not interaction:
             # Never an update this program may not read: its reach is unmeasured.
             status = found
@@ -394,6 +398,101 @@ def _mac_save(
     if kept is not None:
         _ACCESS_NOT_KEPT.append(kept)
     return _mac_read(security, name, interaction)
+
+
+# This interpreter's own copy (U1165)
+
+
+#: How many hex digits of the interpreter's path digest name its own item.
+OWN_DIGITS = 16
+
+
+def own_name(name: str) -> str:
+    """The account of this interpreter's own item for ``name`` (U1165).
+
+    The credential's name, then a digest of the interpreter's path, so each
+    Python keeps its own and none reads another's. Never in the presence
+    index, so nothing that lists or approves recorded items reaches it.
+    """
+    digest = hashlib.sha256(interpreter().encode("utf-8")).hexdigest()[:OWN_DIGITS]
+    return f"{name}@{digest}"
+
+
+def keeps_own() -> bool:
+    """Whether this backend keeps an own copy per Python: the macOS one alone (U1165)."""
+    return _security() is not None
+
+
+def get_own(name: str) -> str | None:
+    """This interpreter's own copy of ``name``, or None (U1165).
+
+    Never asks: a read that would prompt, a Deny, an absent item, any failure
+    of the keychain and any backend but the macOS one all answer None, so the
+    caller reads the shared item as before.
+    """
+    security = _security()
+    if security is None:
+        return None
+    from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
+
+    try:
+        status, value = security.read(SERVICE, own_name(str(name)), interaction=False)
+    except Exception:  # noqa: BLE001 - any failure reads as no own copy, never its words
+        return None
+    return value if status == keychain_mac.OK and value else None
+
+
+def set_own(name: str, value: str) -> None:
+    """Keep ``value`` in this interpreter's own item for ``name``, asking nobody (U1165).
+
+    For a value the program refreshed for itself that the shared item held
+    (:class:`KeychainSaveHeld`). Only this interpreter writes and reads the
+    item, so an absent one is added trusting its writer alone and an existing
+    one is changed in place, which U1061 measured leaves exactly that. Every
+    call runs with interaction not allowed, attended or not, so no prompt or
+    unlock dialog is raised; a refusal raises as :func:`set` does and the
+    item holds what it held. The shared item and the index are never touched.
+    """
+    if not value:
+        raise CredentialMissing(f"refusing to keep an empty value for {name!r}", name=str(name))
+    security = _security()
+    if security is None:
+        raise CredentialBackendUnavailable(
+            f"no own copy of {name!r} is kept: only the macOS keychain holds one "
+            f"per Python, and this backend's shared item takes every save",
+            name=str(name),
+        )
+    from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
+
+    own = own_name(str(name))
+    with _index_locked("keep"):
+        try:
+            found, held = security.read(SERVICE, own, interaction=False)
+            if found == keychain_mac.OK and held == value:
+                return
+            if found == keychain_mac.ITEM_NOT_FOUND:
+                status = security.add(SERVICE, own, value, interaction=False)
+            elif found == keychain_mac.OK:
+                status = security.update(SERVICE, own, value, interaction=False)
+            else:
+                status = found
+        except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
+            raise _unavailable("keep this Python's copy of", str(name), exc) from exc
+        if status == keychain_mac.INTERACTION_NOT_ALLOWED:
+            raise _approval_needed(str(name), "keep its own copy of")
+        if status != keychain_mac.OK:
+            raise CredentialBackendUnavailable(
+                f"the keychain refused to keep this Python's own copy of {name!r} "
+                f"(Security status {status}); the shared item holds what it held",
+                name=str(name),
+                status=status,
+            )
+        if get_own(str(name)) != value:
+            raise _unavailable(
+                "keep this Python's copy of",
+                str(name),
+                RuntimeError("the keychain accepted the write and kept nothing"),
+            )
 
 
 def access(*, interaction: bool) -> dict[str, Access] | None:

@@ -51,7 +51,9 @@ class FakeSecurity:
     ``programs`` at sitting 118, where each program also raised a password
     dialog, counted in ``dialogs``, with interaction not allowed (U1061). An
     add naming ``programs`` trusts exactly those. ``access_status``, when set,
-    is the keychain refusing an add's access object.
+    is the keychain refusing an add's access object, and ``add_status`` any
+    add. A ``locked`` keychain refuses an add with interaction not allowed and
+    otherwise raises its unlock dialog, counted in ``dialogs`` (U1165).
     """
 
     def __init__(self, program: str = "night") -> None:
@@ -61,6 +63,8 @@ class FakeSecurity:
         self.calls: list[tuple[str, str, bool | None]] = []
         self.status: int | None = None
         self.access_status: int | None = None
+        self.add_status: int | None = None
+        self.locked = False
         self.dialogs = 0
 
     def hold(self, name: str, value: str, *allowed: str) -> None:
@@ -100,9 +104,15 @@ class FakeSecurity:
             item["allowed"] = {self.program}
         return status
 
-    def add(self, service, account, value, *, programs=()):
-        self.calls.append(("add", account, None))
+    def add(self, service, account, value, *, programs=(), interaction=True):
+        self.calls.append(("add", account, interaction))
         self.saved_with = tuple(programs)
+        if self.locked:
+            if not interaction:
+                return keychain_mac.INTERACTION_NOT_ALLOWED
+            self.dialogs += 1
+        if self.add_status is not None:
+            return self.add_status
         if programs and self.access_status is not None:
             return self.access_status
         self.items[account] = {"value": value, "allowed": set(programs) or {self.program}}
@@ -643,7 +653,7 @@ def bindings(monkeypatch):
         return keychain_mac.OK
 
     def _add(query, result):
-        framework.calls.append(("SecItemAdd", query))
+        framework.calls.append(("SecItemAdd", query, framework.allowed))
         value = query.get("kSecValueData")
         if not framework.is_data(value):
             return keychain_mac.PARAM

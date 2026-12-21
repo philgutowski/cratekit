@@ -59,8 +59,14 @@ class Security(Protocol):
     def update(self, service: str, account: str, value: str, *, interaction: bool) -> int:
         """Replace the value of an existing item, never its access (U1061)."""
 
-    def add(self, service: str, account: str, value: str, *, programs: tuple[str, ...] = ()) -> int:
-        """Add an item that does not exist yet, trusting ``programs`` when given."""
+    def add(
+        self, service: str, account: str, value: str, *,
+        programs: tuple[str, ...] = (), interaction: bool = True,
+    ) -> int:
+        """Add an item that does not exist yet, trusting ``programs`` when given.
+
+        With ``interaction`` False no dialog is raised, the keychain's unlock
+        dialog included (U1165)."""
 
 
 class MacSecurity:
@@ -182,7 +188,10 @@ class MacSecurity:
         with self._asking(interaction):
             return int(self._update(query, change))
 
-    def add(self, service: str, account: str, value: str, *, programs: tuple[str, ...] = ()) -> int:
+    def add(
+        self, service: str, account: str, value: str, *,
+        programs: tuple[str, ...] = (), interaction: bool = True,
+    ) -> int:
         api = self._api
         try:
             access = self._access(programs)
@@ -196,7 +205,11 @@ class MacSecurity:
         }
         if access is not None:
             fields["kSecAttrAccess"] = access
-        return int(api.SecItemAdd(api.create_query(**fields), None))
+        # The legacy switch alone, since the add's answer to the authentication
+        # UI attribute is unmeasured; it is what governs the unlock dialog of
+        # the file based login keychain (R-2516).
+        with self._asking(interaction):
+            return int(api.SecItemAdd(api.create_query(**fields), None))
 
 
 __all__ = [
