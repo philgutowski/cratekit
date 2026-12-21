@@ -222,7 +222,8 @@ def _narrowed(
     ``agree`` so another release must be the row's version to count. Returns the
     candidate and ``""``; ``None`` and the check that left it open; or ``None``
     and ``""`` for a row this does not apply to. A LOOKUP THAT FAILS LEAVES THE
-    ROW OUT, never taken.
+    ROW OUT, never taken; a refusal the account raises refuses the run whole, as
+    a search's does.
     """
     sole = candidates.bound_exact(answer)
     if sole is None:
@@ -233,6 +234,8 @@ def _narrowed(
     lookup = f"the provider's ISRC lookup of {code}"
     try:
         remote, said = _isrc_match(account, identity, one, code, agree=True)
+    except CratekitError:
+        raise
     except Exception as exc:  # noqa: BLE001 - the row is left out and the failure said
         return None, f"and {lookup} failed ({exc}), so it was not taken"
     if remote == sole.track.ref:

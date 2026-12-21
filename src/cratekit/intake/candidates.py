@@ -226,14 +226,15 @@ def _length_of(row: object) -> float | None:
 def _released_of(row: object) -> str:
     """The day the row's release came out, ``YYYY-MM-DD``, or ``""``. Never a guess.
 
-    The track's own date, else its album's. A year alone, or text of another
-    shape, is no day and reads as none.
+    The track's own date, else its album's, else the day the provider listed
+    it. A year alone, or text of another shape, is no day and reads as none.
     """
     album = _value(row, "album")
     for held in (
-        _value(row, "release_date"), _value(row, "tidal_release_date"),
+        _value(row, "release_date"),
         _value(album, "release_date") if album is not None else None,
         _value(album, "releaseDate") if album is not None else None,
+        _value(row, "tidal_release_date"),
     ):
         text = held.isoformat() if hasattr(held, "isoformat") else held
         if isinstance(text, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", text.strip()[:10]):

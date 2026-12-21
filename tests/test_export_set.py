@@ -701,6 +701,22 @@ def test_a_lookup_that_fails_at_the_bound_leaves_the_row_out(account, monkeypatc
         row["why"])
 
 
+def test_a_refusal_the_account_raises_at_the_bound_refuses_the_run_whole(account, monkeypatch):
+    cfg, fake, held = account
+
+    def parked(**_asked):
+        raise refuse("unavailable-transient", "the provider asked for a pause", origin=("test",))
+
+    monkeypatch.setattr(held, "match_track", parked)
+    pages, page = candidates.SEARCH_PAGES, catalogue.TRACK_SEARCH_PAGE
+    fake.searches[SEVEN] = [_release(Hit("tid-7", *SEVEN), isrc=ONE_ISRC),
+                            *_filler(pages * page + 20 - 1)]
+    code, said = drive(["export", "set", str(_tracklist(cfg, rows=(SEVEN,), name="parked.txt"))])
+    assert code != int(ExitCode.OK)
+    assert said["cause"]["reason"] == "unavailable-transient", said
+    assert held.created == []
+
+
 def test_one_exact_match_at_the_bound_with_no_isrc_asks_nothing(account):
     _cfg, _fake, held = account
     held.catalog["set-row-1"] = "tid-7"
@@ -736,6 +752,25 @@ def test_a_rerun_adds_nothing_twice_even_when_an_earlier_release_appears(account
     assert (later["id"], later["action"]) == ("200", "already")
     assert "the release this set already added" in later["chosen"]
     assert done["data"]["totals"]["add"] == 0
+
+
+def test_what_a_provider_row_says_of_its_release_is_read_and_never_guessed():
+    from datetime import date, datetime
+
+    (wanted,) = match.read_text_lines(f"{SEVEN[0]} - {SEVEN[1]}\n")
+    dated = _release(Hit("1", *SEVEN), isrc="qz-abc-26-00071", duration=301.5,
+                     artists=("Artist Seven", "Guest Act"))
+    dated.album = {"name": "An Album", "releaseDate": "2009-06-01T00:00:00"}
+    dated.tidal_release_date = datetime(2015, 1, 1)
+    listed = _release(Hit("2", *SEVEN), duration=True)
+    listed.tidal_release_date = date(2015, 1, 1)
+    yearly = _release(Hit("3", *SEVEN), duration=0, released="2009")
+    one, two, three = candidates.read_answer(wanted, (dated, listed, yearly)).candidates
+    assert (one.isrc, one.length, one.released) == (ONE_ISRC, 301.5, "2009-06-01")
+    assert one.artists == {"artist seven", "guest act"}
+    assert (two.isrc, two.length, two.released) == ("", None, "2015-01-01")
+    assert two.artists == {"artist seven"}, "a row billing no list is its own artist"
+    assert (three.length, three.released) == (None, ""), "a year alone was read as a day"
 
 
 def test_a_chosen_row_round_trips_through_the_frozen_record():
