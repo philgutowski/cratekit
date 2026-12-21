@@ -1576,8 +1576,13 @@ crate intake missing --list PATH      # a text list, searched on the provider
   with the reason.
 - `--list` checks every line against the library first, then searches the
   provider. A line is listed only on one exact match in artist, title and
-  version; otherwise its candidates become review items (`review list --queue
-  version-match --kind provider-candidate`). Accept one and run again. The list
+  version. Exact reads the credits as a set, so `A & B`, `B, A`, `A x B` and
+  `A feat. B` (in the artist or the title) are one credit, a remixer the version
+  names may be billed as an artist on either side, `Original Mix` is no version
+  and `Extended Version` is `Extended Mix`; an edit, a radio edit, a dub, another
+  remixer and an extended mix stay apart, and it is never a score. Otherwise
+  its candidates become review items (`review list --queue version-match
+  --kind provider-candidate`). Accept one and run again. The list
   is written as `NAME-found-DIGEST.list.json`, so a run after a review answer
   writes a new list.
 - A missing track already sitting in download staging (same ISRC) is counted
@@ -2656,8 +2661,9 @@ backup is running, and answers only `name apply`'s confirm inline, as `sync
 land` does, never a landing's gate.
 
 `export set` lists a row by its provider id, its ISRC, an accepted review
-candidate, or one exact catalogue match, never a score; the rest are named on
-the gate. With no tracklist it backfills INSPIRATION playlists that have no
+candidate, or one exact catalogue match, never a score, exact as `intake missing
+--list` reads it (credits as a set, a billed remixer, the version spellings it
+names); the rest are named on the gate. With no tracklist it backfills INSPIRATION playlists that have no
 account playlist, and fills a recorded one still empty on the account with
 nothing asked for, as an apply broken on its first add leaves it, never making
 it twice (one the account cannot read is named for a later sitting); `--rename
