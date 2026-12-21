@@ -196,7 +196,7 @@ def materialised_session(
     instead of it raising (R-1694); an exception from the body is never caught.
     """
     try:
-        payload = secrets.get_json(name, shared=fallback)
+        payload = secrets.get_json(name, shared=True) if fallback else secrets.get_json(name)
     except secrets.CredentialError as exc:
         raise _to_auth_failure(exc) from exc
 

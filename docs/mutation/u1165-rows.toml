@@ -246,7 +246,7 @@ description = "materialised_session: start a fallback from the own copy again"
 file = "src/cratekit/acquire/provider_session.py"
 surface = "user"
 tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
-old = '''        payload = secrets.get_json(name, shared=fallback)'''
+old = '''        payload = secrets.get_json(name, shared=True) if fallback else secrets.get_json(name)'''
 new = '''        payload = secrets.get_json(name)'''
 
 [[rows]]

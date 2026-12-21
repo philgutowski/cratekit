@@ -453,7 +453,7 @@ def _own_read(security: keychain_mac.Security, name: str, shared: str) -> str | 
 
     Never asks. None for an own item that is absent, refused, unreadable or
     stale, a refresh of a value other than the one the shared item holds now
-    (as after a ``crate login``), so the caller reads the shared value.
+    (as after a login recorded since), so the caller reads the shared value.
     """
     kept = _own_kept(security, name)
     if kept is None or kept.get(OWN_BASE) != _base(shared):
@@ -731,7 +731,7 @@ def _mac_save_or_keep(
     A refresh the shared item holds back is kept in the own item as a refresh
     of what the shared item holds, but only while that is what it refreshed:
     with ``refresh_of``, the value the run started from, a shared item changed
-    since (a ``crate login`` while the run was open) holds the refresh back,
+    since (a login recorded while the run was open) holds the refresh back,
     kept nowhere, rather than let it answer over the newer value. A refresh
     the shared item already holds replaces an own copy that would answer in
     its place, so :func:`get` answers what was saved. Answers the value now
