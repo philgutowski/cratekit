@@ -190,6 +190,7 @@ def _row_items(planned: sets.SetPlan) -> list[dict[str, Any]]:
                 "title": row.title,
                 "action": action,
                 **({"how": row.how} if row.how else {}),
+                **({"chosen": row.chosen} if row.chosen else {}),
                 **({"why": why} if why else {}),
             }
         )
@@ -266,6 +267,9 @@ def _set_shown(planned: sets.SetPlan) -> dict[str, Any]:
         "left out": _left_out(planned),
         "removes": REMOVES_NOTHING if planned.pruning is None else _PRUNE_REMOVES,
     }
+    chosen = [f"{row.artist} - {row.title}: {row.chosen}" for row in planned.rows if row.chosen]
+    if chosen:
+        shown["how chosen"] = chosen
     if planned.pruning is not None:
         shown.update(_pruned_shown(planned))
     elif planned.extra:
@@ -401,7 +405,10 @@ def plan_from_wanted(
     remote = _Deferred(cfg)
     held = frozen.rows_for(name, wanted) if frozen is not None else None
     if held is None:
-        rows = match_rows(cfg, wanted, remote)
+        recorded = ledger.set_playlist(cfg, name)
+        rows = match_rows(
+            cfg, wanted, remote, prefer=recorded.added if recorded is not None else frozenset()
+        )
         made = year or str(datetime.now().year)
         held = set_frozen.Held(rows, made, set_frozen.listed(wanted))
     planned = sets.plan_set(cfg, name, held.rows, remote, year=held.year, take_off=take_off)

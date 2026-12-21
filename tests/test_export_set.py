@@ -534,6 +534,233 @@ def test_an_exact_match_with_no_identifier_is_not_said_to_resemble_nothing(accou
     assert "none resembles it" not in row["why"]
 
 
+# U1163: a song the provider lists under several releases, or one exact match at the page bound.
+def _release(
+    hit: Hit, *, isrc: str = "", duration: float | None = None, released: str = "",
+    artists: tuple[str, ...] = (),
+) -> Hit:
+    """``hit`` carrying what a provider row says of its release."""
+    hit.isrc = isrc
+    if duration is not None:
+        hit.duration = duration
+    if released:
+        hit.release_date = released
+    if artists:
+        hit.artists = [{"name": name} for name in artists]
+    return hit
+
+
+def _chosen(account, hits: list) -> tuple[dict, dict]:
+    """``SEVEN``'s row planned over ``hits`` and declined, and what its gate showed.
+
+    The row is read from the continue, so what it says came through the frozen record.
+    """
+    cfg, fake, _held = account
+    fake.searches[SEVEN] = hits
+    argv = ["export", "set", str(_tracklist(cfg, rows=(SEVEN,), name="releases.txt"))]
+    refused = _asked(argv)
+    code, done = _continue(refused, argv, "abort")
+    assert code == int(ExitCode.OK), done
+    (row,) = _tracks(done)
+    return row, refused["cause"]["detail"]["shown"]
+
+
+ONE_ISRC = "QZABC2600071"
+
+
+@pytest.mark.parametrize(
+    ("hits", "taken"),
+    [
+        ([_release(Hit("200", *SEVEN), isrc=ONE_ISRC, released="2012-03-01"),
+          _release(Hit("100", *SEVEN), isrc="QZ-ABC-26-00071", released="2009-06-01")], "100"),
+        ([_release(Hit("100", *SEVEN), isrc=ONE_ISRC, released="2014-01-01"),
+          _release(Hit("200", *SEVEN), isrc=ONE_ISRC, released="2009-06-01")], "200"),
+        ([_release(Hit("100", *SEVEN), isrc=ONE_ISRC), _release(Hit("99", *SEVEN), isrc=ONE_ISRC)],
+         "99"),
+        ([_release(Hit("100", *SEVEN), isrc=ONE_ISRC),
+          _release(Hit("300", *SEVEN), isrc=ONE_ISRC, released="2020-01-01")], "300"),
+    ],
+    ids=["earliest-first-served-last", "earliest-served-last", "lowest-id-numerically",
+         "a-dated-release-before-an-undated-one"])
+def test_releases_sharing_an_isrc_are_one_recording_and_take_the_earliest(account, hits, taken):
+    row, shown = _chosen(account, hits)
+    assert (row["id"], row["how"], row["action"]) == (taken, "same-recording", "add")
+    assert row["chosen"] == (
+        f"chosen from 2 releases of one recording, all under the ISRC {ONE_ISRC}: the "
+        f"earliest release, then the lowest provider id")
+    assert shown["how chosen"] == [f"{SEVEN[0]} - {SEVEN[1]}: {row['chosen']}"]
+
+
+@pytest.mark.parametrize(
+    ("apart", "one"),
+    [(0, True), (2, True), (2.5, False), (30, False)],
+    ids=["same-length", "two-seconds-apart", "past-two-seconds", "thirty-seconds-apart"])
+def test_releases_with_no_isrc_are_one_recording_only_within_two_seconds(account, apart, one):
+    hits = [_release(Hit("tid-b", *SEVEN), duration=300 + apart, released="2015-01-01"),
+            _release(Hit("tid-a", *SEVEN), duration=300, released="2011-01-01")]
+    row, _shown = _chosen(account, hits)
+    if one:
+        assert (row["id"], row["how"]) == ("tid-a", "same-recording")
+        assert "with the same artists, title and version and lengths within 2 seconds" in (
+            row["chosen"])
+    else:
+        assert row["action"] == "unmatched" and "chosen" not in row
+        assert "several match it exactly, 2 distinct tracks" in row["why"]
+        assert "how chosen" not in _shown
+
+
+@pytest.mark.parametrize(
+    "hits",
+    [
+        [_release(Hit("tid-a", *SEVEN), isrc=ONE_ISRC, duration=300),
+         _release(Hit("tid-b", *SEVEN), isrc="QZABC2600072", duration=300)],
+        [_release(Hit("tid-a", *SEVEN), isrc=ONE_ISRC, duration=300),
+         _release(Hit("tid-b", *SEVEN), isrc=ONE_ISRC, duration=330)],
+        [_release(Hit("tid-a", *SEVEN), duration=300), _release(Hit("tid-b", *SEVEN))],
+        [_release(Hit("tid-a", *SEVEN), duration=300, artists=("Artist Seven",)),
+         _release(Hit("tid-b", *SEVEN), duration=300, artists=("Artist Seven", "Guest Act"))],
+    ],
+    ids=["two-isrcs", "one-isrc-thirty-seconds-apart", "a-length-unknown", "other-artists"])
+def test_releases_that_may_be_two_recordings_still_refuse(account, hits):
+    row, _shown = _chosen(account, hits)
+    assert row["action"] == "unmatched"
+    assert "several match it exactly, 2 distinct tracks, so none was chosen" in row["why"]
+
+
+def test_a_version_word_still_separates_releases_under_one_isrc(account):
+    """One ISRC can carry the radio edit too, which is not the row's version."""
+    hits = [_release(Hit("tid-a", *SEVEN), isrc=ONE_ISRC, released="2011-01-01"),
+            _release(Hit("tid-edit", *SEVEN, version="Radio Edit"), isrc=ONE_ISRC,
+                     released="2001-01-01"),
+            _release(Hit("tid-b", *SEVEN), isrc=ONE_ISRC, released="2016-01-01")]
+    row, _shown = _chosen(account, hits)
+    assert (row["id"], row["how"]) == ("tid-a", "same-recording")
+    assert row["chosen"].startswith("chosen from 2 releases of one recording")
+
+
+def test_releases_of_one_recording_read_on_past_a_full_page_and_a_second_recording_refuses(
+        account):
+    one = [_release(Hit("tid-a", *SEVEN), isrc=ONE_ISRC), _release(Hit("tid-b", *SEVEN), isrc=ONE_ISRC)]
+    row, fake = _paged(account, [*one, *_filler(48), *_filler(3, start=48)])
+    assert (row["id"], row["how"]) == ("tid-a", "same-recording")
+    assert len(fake.pages_asked) == 2, "one recording on a full page was read as settled"
+    other = _release(Hit("tid-c", *SEVEN), isrc="QZABC2600072")
+    row, _fake = _paged(account, [*one, *_filler(48), other])
+    assert row["action"] == "unmatched" and "3 distinct tracks" in row["why"]
+
+
+def _bound(account, hit: Hit) -> tuple[dict, FakeCatalogue]:
+    """``SEVEN``'s row whose search fills its page bound with ``hit`` its one exact match."""
+    pages, page = candidates.SEARCH_PAGES, catalogue.TRACK_SEARCH_PAGE
+    return _paged(account, [hit, *_filler(pages * page + 20 - 1)])
+
+
+def test_one_exact_match_at_the_bound_is_taken_when_its_isrc_names_it_alone(account):
+    _cfg, _fake, held = account
+    held.catalog["set-row-1"] = "tid-7"
+    row, fake = _bound(account, _release(Hit("tid-7", *SEVEN), isrc=ONE_ISRC))
+    assert (row["id"], row["how"], row["action"]) == ("tid-7", "narrowed", "add")
+    assert row["chosen"] == (
+        f"the one exact match when the search reached its page bound, taken because the "
+        f"provider's ISRC lookup of {ONE_ISRC} names it alone among the releases agreeing "
+        f"with the row")
+    assert held.matches == [{"identity": "set-row-1", "isrc": ONE_ISRC, "title": SEVEN[1],
+                             "artist": SEVEN[0], "album": ""}]
+    assert held.agreeing == ["set-row-1"], "the lookup was not held to the row's version"
+    assert len(fake.pages_asked) == candidates.SEARCH_PAGES
+
+
+@pytest.mark.parametrize(
+    ("named", "reason", "said"),
+    [("tid-other", "", "names another track, tid-other, so it was not taken"),
+     ("", "the ISRC names 2 provider tracks", "did not name it alone (the ISRC names 2 provider")],
+    ids=["names-another", "names-two"])
+def test_one_exact_match_at_the_bound_whose_isrc_names_another_refuses(
+        account, named, reason, said):
+    _cfg, _fake, held = account
+    if named:
+        held.catalog["set-row-1"] = named
+    held.reasons["set-row-1"] = reason
+    row, _fake = _bound(account, _release(Hit("tid-7", *SEVEN), isrc=ONE_ISRC))
+    assert row["action"] == "unmatched"
+    assert "the page bound was reached with one exact match that may not be the only one" in (
+        row["why"])
+    assert f"the provider's ISRC lookup of {ONE_ISRC} {said}" in row["why"]
+
+
+def test_a_lookup_that_fails_at_the_bound_leaves_the_row_out(account, monkeypatch):
+    _cfg, _fake, held = account
+
+    def broken(**_asked):
+        raise RuntimeError("the provider timed out")
+
+    monkeypatch.setattr(held, "match_track", broken)
+    row, _fake = _bound(account, _release(Hit("tid-7", *SEVEN), isrc=ONE_ISRC))
+    assert row["action"] == "unmatched"
+    assert f"the provider's ISRC lookup of {ONE_ISRC} failed (the provider timed out)" in (
+        row["why"])
+
+
+def test_one_exact_match_at_the_bound_with_no_isrc_asks_nothing(account):
+    _cfg, _fake, held = account
+    held.catalog["set-row-1"] = "tid-7"
+    row, _fake = _bound(account, Hit("tid-7", *SEVEN))
+    assert row["action"] == "unmatched"
+    assert "its one exact match carries no ISRC to narrow the search by" in row["why"]
+    assert held.matches == []
+
+
+def test_releases_of_one_recording_at_the_bound_ask_nothing_and_say_so(account):
+    _cfg, _fake, held = account
+    one = [_release(Hit("tid-a", *SEVEN), isrc=ONE_ISRC), _release(Hit("tid-b", *SEVEN), isrc=ONE_ISRC)]
+    pages, page = candidates.SEARCH_PAGES, catalogue.TRACK_SEARCH_PAGE
+    row, _fake = _paged(account, [*one, *_filler(pages * page + 20 - 2)])
+    assert row["action"] == "unmatched"
+    assert "the page bound was reached with 2 releases of one recording" in row["why"]
+    assert held.matches == []
+
+
+def test_a_rerun_adds_nothing_twice_even_when_an_earlier_release_appears(account):
+    cfg, fake, held = account
+    rows = (SEVEN,)
+    fake.searches[SEVEN] = [_release(Hit("200", *SEVEN), isrc=ONE_ISRC, released="2012-01-01"),
+                            _release(Hit("300", *SEVEN), isrc=ONE_ISRC, released="2014-01-01")]
+    path = _tracklist(cfg, rows=rows, name="releases.txt")
+    (first,) = _tracks(_built(path))
+    assert (first["id"], first["action"]) == ("200", "add")
+    (again,) = _tracks(_built(path, "abort"))
+    assert (again["id"], again["action"]) == ("200", "already")
+    fake.searches[SEVEN].append(_release(Hit("100", *SEVEN), isrc=ONE_ISRC, released="2001-01-01"))
+    done = _built(path, "abort")
+    (later,) = _tracks(done)
+    assert (later["id"], later["action"]) == ("200", "already")
+    assert "the release this set already added" in later["chosen"]
+    assert done["data"]["totals"]["add"] == 0
+
+
+def test_a_chosen_row_round_trips_through_the_frozen_record():
+    rows = (sets.SetRow(1, "A", "One", "t-1", "same-recording", chosen="chosen from 2"),)
+    held = {"N": set_frozen.Held(rows, "2026", "f1")}
+    raw = json.loads(json.dumps(set_frozen.freeze(held, {}, {})))
+    again = set_frozen.thawed(raw)
+    assert again is not None and again.sets == held
+    del raw["sets"]["N"]["rows"][0]["chosen"]
+    assert set_frozen.thawed(raw) is None, "a row of the old shape was trusted"
+
+
+def test_intake_missing_lists_one_recording_under_several_releases(account):
+    (wanted,) = match.read_text_lines(f"{SEVEN[0]} - {SEVEN[1]}\n")
+    hits = (_release(Hit("200", *SEVEN), isrc=ONE_ISRC, released="2012-01-01"),
+            _release(Hit("100", *SEVEN), isrc=ONE_ISRC, released="2009-01-01"))
+    with review.open_store(account[0]) as items:
+        said = candidates.propose(
+            items, wanted, candidates.read_answer(wanted, hits), handler_key="intake.missing")
+    assert (said.state, said.track.ref) == (candidates.LISTED, "100")
+    assert said.reason.startswith(
+        "the provider's search holds 2 releases of one recording matching it, and the "
+        "earliest was taken, ")
+
+
 def _walk(line: str, hits: list) -> tuple[candidates.Answer, list[int]]:
     """``search_pages`` over ``hits`` served a page at a time, and the offsets asked."""
     (wanted,) = match.read_text_lines(f"{line}\n")

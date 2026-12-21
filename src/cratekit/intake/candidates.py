@@ -15,6 +15,11 @@ doubt lands on the offer side:
   shorter than the seam's page, and the row's title reads one way only. A full
   page is read on to the next within a bound (R-879). Anything that could hide
   a second exact candidate sends the row to review.
+- SEVERAL EXACT IDENTIFIERS ARE ONE ROW'S TRACK only when they are proven
+  releases of ONE RECORDING (U1163): one ISRC, or failing that the same
+  artists, title and version and known lengths within :data:`SAME_LENGTH`.
+  The earliest release is taken, then the lowest provider identifier, and a
+  release the caller already holds before either. Never a score.
 - Anything else with a candidate worth showing is OFFERED into the review
   queue, exact candidates first and then by score, keyed on the folded row.
 - A SCORE NEVER LISTS ANYTHING. It orders the screen and drops hits that do
@@ -30,6 +35,7 @@ Layer: modules. Nothing here writes a file or composes a download.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -57,6 +63,14 @@ CANDIDATE_FLOOR = 60.0
 
 #: The most rows the provider's client says one search serves, across pages.
 SEARCH_CEILING = 300
+
+#: How far apart, in seconds, two releases of one recording may say they run
+#: (U1163): a provider rounds a length, and another master runs longer.
+SAME_LENGTH = 2.0
+
+#: How several exact releases were proven one recording (:func:`one_recording`).
+BY_ISRC = "isrc"
+BY_TRACK = "track"
 
 
 def __getattr__(name: str) -> int:
@@ -100,6 +114,13 @@ class Candidate:
     exact: bool
     score: float
     album: str = ""
+    #: What the provider row says of its release, read and never guessed (U1163):
+    #: its ISRC folded, ``""`` for none; its length in seconds, ``None`` for none;
+    #: its release day ``YYYY-MM-DD``, ``""`` for none; every artist it bills, folded.
+    isrc: str = ""
+    length: float | None = None
+    released: str = ""
+    artists: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +211,48 @@ def _album_of(row: object) -> str:
     return name.strip() if isinstance(name, str) else ""
 
 
+def _value(row: object, name: str) -> Any:
+    return row.get(name) if isinstance(row, Mapping) else getattr(row, name, None)
+
+
+def _length_of(row: object) -> float | None:
+    """The row's length in seconds, or ``None`` when it states none that can be read."""
+    held = _value(row, "duration")
+    if isinstance(held, bool) or not isinstance(held, (int, float)):
+        return None
+    return float(held) if held > 0 else None
+
+
+def _released_of(row: object) -> str:
+    """The day the row's release came out, ``YYYY-MM-DD``, or ``""``. Never a guess.
+
+    The track's own date, else its album's. A year alone, or text of another
+    shape, is no day and reads as none.
+    """
+    album = _value(row, "album")
+    for held in (
+        _value(row, "release_date"), _value(row, "tidal_release_date"),
+        _value(album, "release_date") if album is not None else None,
+        _value(album, "releaseDate") if album is not None else None,
+    ):
+        text = held.isoformat() if hasattr(held, "isoformat") else held
+        if isinstance(text, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", text.strip()[:10]):
+            return text.strip()[:10]
+    return ""
+
+
+def _artists_of(row: object, track: match.Wanted) -> frozenset[str]:
+    """Every artist the row bills, folded, or the one it was read as when it lists none."""
+    held = _value(row, "artists")
+    names: set[str] = set()
+    if isinstance(held, (list, tuple)):
+        for entry in held:
+            name = entry if isinstance(entry, str) else _value(entry, "name")
+            if isinstance(name, str) and match.fold(name):
+                names.add(match.fold(name))
+    return frozenset(names or {match.fold(track.artist)})
+
+
 def read_answer(wanted: match.Wanted, rows: tuple[Any, ...]) -> Answer:
     """The provider's rows as candidates, in the provider's order.
 
@@ -209,7 +272,11 @@ def read_answer(wanted: match.Wanted, rows: tuple[Any, ...]) -> Answer:
             continue
         score = round(float(fuzz.token_sort_ratio(wanted.recording, track.recording)), 1)
         exact = (track.distinct, track.version_key) in exact_tokens
-        candidates.append(Candidate(track=track, exact=exact, score=score, album=_album_of(row)))
+        candidates.append(Candidate(
+            track=track, exact=exact, score=score, album=_album_of(row),
+            isrc=match.isrc_token(track.isrc), length=_length_of(row),
+            released=_released_of(row), artists=_artists_of(row, track),
+        ))
     return Answer(candidates=tuple(candidates), hits=len(rows), unreadable=unreadable,
                   ambiguous=wanted.other_reading is not None)
 
@@ -231,7 +298,7 @@ def _settled_early(answer: Answer) -> bool:
         answer.ambiguous
         or bool(answer.unreadable)
         or any(not one.track.ref for one in exact)
-        or len(answer.exact_refs) > 1
+        or (len(answer.exact_refs) > 1 and not one_recording(releases(answer)))
     )
 
 
@@ -256,21 +323,96 @@ def search_pages(search: Callable[[int], Iterable[Any]], wanted: match.Wanted, *
             return answer
 
 
-def sole_exact(answer: Answer) -> Candidate | None:
+def releases(answer: Answer) -> tuple[Candidate, ...]:
+    """The exact candidates, the first of each identifier, in the provider's order."""
+    held: dict[str, Candidate] = {}
+    for one in answer.candidates:
+        if one.exact and one.track.ref and one.track.ref not in held:
+            held[one.track.ref] = one
+    return tuple(held.values())
+
+
+def one_recording(exact: Sequence[Candidate]) -> str:
+    """How several exact releases were proven ONE RECORDING, or ``""`` when they were not.
+
+    Its own function, so a later normaliser of artists and versions replaces
+    only the comparison (U1163, U1164). Neither route is a score:
+
+    - :data:`BY_ISRC`: every release carries the one ISRC;
+    - :data:`BY_TRACK`: failing that, every release bills the same artists under
+      the same title and version and states its length;
+
+    and in both no two releases carry different ISRCs and no two stated lengths
+    are more than :data:`SAME_LENGTH` apart. Another master, a radio edit filed
+    under the album's code, or two codes, are two recordings.
+    """
+    if len(exact) < 2:
+        return ""
+    codes = {one.isrc for one in exact if one.isrc}
+    if len(codes) > 1:
+        return ""
+    lengths = [one.length for one in exact if one.length is not None]
+    if lengths and max(lengths) - min(lengths) > SAME_LENGTH:
+        return ""
+    if codes and all(one.isrc for one in exact):
+        return BY_ISRC
+    if len(lengths) != len(exact):
+        return ""
+    if len({(one.artists, one.track.distinct, one.track.version_key) for one in exact}) != 1:
+        return ""
+    return BY_TRACK
+
+
+def _release_order(one: Candidate) -> tuple[bool, str, int, int, str]:
+    """The earliest release first, an undated one last, then the lowest provider id."""
+    ref = one.track.ref
+    number = int(ref) if ref.isdigit() else 0
+    return (not one.released, one.released, not ref.isdigit(), number, ref)
+
+
+def _identified(answer: Answer) -> list[Candidate] | None:
+    """The exact candidates of an answer whose every row could be listed, else ``None``.
+
+    One reading of the title, every row read, an exact candidate at all, and
+    every one identified.
+    """
+    exact = [one for one in answer.candidates if one.exact]
+    if answer.ambiguous or answer.unreadable or not exact:
+        return None
+    if any(not one.track.ref for one in exact):
+        return None
+    return exact
+
+
+def sole_exact(answer: Answer, *, prefer: frozenset[str] = frozenset()) -> Candidate | None:
     """The one candidate the row may be listed as without a person, or ``None``.
 
     FIVE CONDITIONS, EACH REMOVABLE ALONE: one reading of the title, a last page
     that did not fill (a second exact one could sit past the cut), every row
-    read, every exact candidate identified, and those identifiers one.
+    read, every exact candidate identified, and those identifiers one, or
+    releases of one recording (:func:`one_recording`, U1163). Of those, a
+    release in ``prefer`` (what the caller already wrote, so a rerun never
+    takes a second release of one recording), else the earliest.
     """
-    exact = [one for one in answer.candidates if one.exact]
-    if answer.ambiguous or answer.full:
+    exact = _identified(answer)
+    if exact is None or answer.full:
         return None
-    if answer.unreadable or not exact:
+    held = releases(answer)
+    if len(held) == 1:
+        return exact[0]
+    if not one_recording(held):
         return None
-    if any(not one.track.ref for one in exact):
-        return None
-    if len({one.track.ref for one in exact}) != 1:
+    return min([one for one in held if one.track.ref in prefer] or held, key=_release_order)
+
+
+def bound_exact(answer: Answer) -> Candidate | None:
+    """The one exact candidate an answer left open ONLY by filling its page bound.
+
+    For a caller that can narrow the question another way (U1163); ``None``
+    for anything else, releases of one recording at the bound included.
+    """
+    exact = _identified(answer)
+    if exact is None or not answer.full or len(answer.exact_refs) != 1:
         return None
     return exact[0]
 
@@ -386,8 +528,14 @@ def propose(items: review.ReviewStore, wanted: match.Wanted, answer: Answer, *,
     """List the row, offer its candidates, or say there are none. Never pick."""
     sole = sole_exact(answer)
     if sole is not None:
-        return Proposal(wanted, LISTED, f"the provider's search holds exactly one track "
-                        f"matching it, {_summary(sole)}", track=sole.track)
+        several = len(answer.exact_refs)
+        said = (
+            f"the provider's search holds exactly one track matching it, {_summary(sole)}"
+            if several == 1
+            else f"the provider's search holds {several} releases of one recording matching "
+            f"it, and the earliest was taken, {_summary(sole)}"
+        )
+        return Proposal(wanted, LISTED, said, track=sole.track)
     offered = shown(answer)
     if not offered:
         # A MATCH WITH NO IDENTIFIER IS SAID AS THAT, not as "none resembles it",
@@ -423,9 +571,11 @@ def propose(items: review.ReviewStore, wanted: match.Wanted, answer: Answer, *,
 
 
 __all__ = [
-    "ACCEPTED", "ASKED", "CANDIDATE_FLOOR", "HELD", "KIND", "LISTED", "NAMED", "NO_CANDIDATES",
-    "OFFERED", "OFFER_LIMIT", "QUEUE", "REJECTED", "SEARCH_CEILING",
+    "ACCEPTED", "ASKED", "BY_ISRC", "BY_TRACK", "CANDIDATE_FLOOR", "HELD", "KIND", "LISTED",
+    "NAMED", "NO_CANDIDATES", "OFFERED", "OFFER_LIMIT", "QUEUE", "REJECTED", "SAME_LENGTH",
+    "SEARCH_CEILING",
     "SEARCH_PAGES",  # noqa: F822 - served by __getattr__
-    "STALLED", "WAITING", "Answer", "Candidate", "Proposal", "identity", "item_id", "propose",
-    "query_title", "read_answer", "read_pages", "search_pages", "settled", "shown", "sole_exact",
+    "STALLED", "WAITING", "Answer", "Candidate", "Proposal", "bound_exact", "identity", "item_id",
+    "one_recording", "propose", "query_title", "read_answer", "read_pages", "releases",
+    "search_pages", "settled", "shown", "sole_exact",
 ]
