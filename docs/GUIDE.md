@@ -74,9 +74,22 @@ was run from once every item reads. macOS leaves a changed item readable by
 the Python that changed it alone, so while another recorded Python is on
 disk an existing item is never changed by a refresh (a provider session's
 new token, from any run) or by any save with nobody at a terminal: the item
-keeps its value. A held refresh is reported `provider-session-not-stored`
-(`KeychainSaveHeld`) and the next run refreshes again; a held `crate login`
-or setup fails, and is recorded again at a terminal. A value you record at
+keeps its value. A refreshed provider session that the shared item holds
+back is kept instead in an item of the Python's own, read by that Python
+alone and never asked about by `crate keychain allow` or doctor, and the
+next run of the same Python signs in from it, warning nothing, for as long
+as it is a refresh of what the shared item holds: a session recorded since
+with `crate login` is read instead. An own copy that is stale or that the
+keychain will not let it read is passed over for the shared item. One the
+provider refuses at an account verb's sign in is passed over and replaced
+by the session the shared item signs in with; a download signs in from the
+own copy alone. An own copy the keychain will not let its Python read or
+change is never replaced by Cratekit: delete it in Keychain Access, where
+it is the `cratekit` item named `provider-session@` and a digest, which the
+refusal and the warning name. A refresh of a session a `crate login`
+replaced while the run was open is kept nowhere, so the login is read. Only a refresh kept nowhere is reported
+`provider-session-not-stored`, once a run, naming why and what to do; a held
+`crate login` or setup fails, and is recorded again at a terminal. A value you record at
 a terminal (`crate login`, setup) is changed, its access left as it is, and
 the run warns `keychain-access-not-kept` naming the item; a first save adds
 the item naming every recorded Python, and warns the same way with the
@@ -134,7 +147,10 @@ outage to wait out; the session is kept. A session the provider refreshed at
 sign in that the keychain cannot take is not stored, and the verb goes on: it
 says so in a `provider-session-not-stored` warning beside its own answer,
 naming the failure and, when the macOS keychain refused it, its Security
-status number, and the next run signs in again from the stored session.
+status number and what to do, and the next run signs in again from the
+stored session. On macOS a refresh the shared item holds back is first kept
+in the Python's own item (above), so this warning means it could be kept
+nowhere.
 
 A library is bound to the streaming account its account state describes: its
 paired playlists, the marks a pass wrote, the outbound ledger and the playlist
@@ -1566,6 +1582,7 @@ Turn what is missing into a download list:
 crate intake missing --job JOB_ID     # one finished intake job
 crate intake missing --run RUN_ID     # a whole sync all pass, one list
 crate intake missing --list PATH      # a text list, searched on the provider
+crate intake missing --list PATH --set NAME   # its rows export set holds under NAME not offered
 ```
 
 - Lists go to `lists/` under download staging, or `--out`. Owned, offered and
@@ -1576,16 +1593,31 @@ crate intake missing --list PATH      # a text list, searched on the provider
   with the reason.
 - `--list` checks every line against the library first, then searches the
   provider. A line is listed only on one exact match in artist, title and
-  version. Exact reads the credits as a set, so `A & B`, `B, A`, `A and B`,
-  `A x B`, `A feat. B`, `A ft. B` and `A featuring B` (in the artist or the
-  title) are one credit, though a name the split repeats stays one act; a
-  remixer the version names may be billed as an artist on either side,
-  `Original Mix` is no version and `Extended Version` is `Extended Mix`; an edit, a radio edit, a dub, another
-  remixer and an extended mix stay apart, and it is never a score. Otherwise
-  its candidates become review items (`review list --queue version-match
-  --kind provider-candidate`). Accept one and run again. The list
+  version, or on the earliest of several releases proven one recording.
+  Exact reads the credits as a set, so `A & B`, `B, A`, `A and B`, `A x B`,
+  `A feat. B`, `A ft. B` and `A featuring B` (in the artist or the title) are
+  one credit, though a name the split repeats stays one act; a remixer the
+  version names may be billed as an artist on either side, `Original Mix` is
+  no version and `Extended Version` is `Extended Mix`; an edit, a radio edit,
+  a dub, another remixer and an extended mix stay apart, and it is never a
+  score. Otherwise its candidates become review items (`review list --queue
+  version-match --kind provider-candidate`). Accept one and run again. The list
   is written as `NAME-found-DIGEST.list.json`, so a run after a review answer
   writes a new list.
+- `--list` over a tracklist `export set` has made a playlist from offers only
+  the rows that set left out (U1166). A missing line is matched as the set's
+  own rerun matches it, and passed over when the set recorded adding that
+  track and its playlist still holds it, counted as `on_set`. A track taken
+  off the playlist by hand, or one a line matched to nothing, is offered as
+  before (or listed, when an earlier run closed its item with it). An open
+  review item for a passed over line is closed as accepted
+  with the set's track when it offers that track (`on_set_closed`), so the
+  next `export set` reads the line as matched; one that does not offer it is
+  left open and named (`on_set_left_open`). The set is looked up by the
+  tracklist's own name, or by `--set NAME` for one made with `export set
+  --name`; a `--set` naming no recorded set is refused. A tracklist with no
+  recorded set asks the account nothing. Items are closed last, so a refused
+  run has closed none.
 - A missing track already sitting in download staging (same ISRC) is counted
   `staged` and not listed. `--staging FOLDER` reads that folder instead, such
   as a set's own under `intake land-set`, so a file in staging itself is not
@@ -2664,7 +2696,12 @@ land` does, never a landing's gate.
 `export set` lists a row by its provider id, its ISRC, an accepted review
 candidate, or one exact catalogue match, never a score, exact as `intake missing
 --list` reads it (credits as a set, a billed remixer, the version spellings it
-names); the rest are named on the gate. With no tracklist it backfills INSPIRATION playlists that have no
+names); the rest are named on the gate. Several exact matches that are releases
+of one recording (one ISRC, or the same artists, title and version and lengths
+within 2 seconds) take the earliest release, or the one the set already added,
+and a search that reaches its page bound with one exact match takes it only
+when the provider's ISRC lookup of it names no other; the gate says how each
+such row was chosen. With no tracklist it backfills INSPIRATION playlists that have no
 account playlist, and fills a recorded one still empty on the account with
 nothing asked for, as an apply broken on its first add leaves it, never making
 it twice (one the account cannot read is named for a later sitting); `--rename

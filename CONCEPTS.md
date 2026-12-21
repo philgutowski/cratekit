@@ -593,7 +593,9 @@ as unlisted.
 ### Provider candidate
 A provider search result for a missing row nothing names exactly: a proposal,
 never a pick. Listed without a person only on one distinct exact candidate in a
-complete answer; otherwise a review item of kind `provider-candidate` on the
+complete answer, or the earliest of several exact releases proven one recording
+(one ISRC, or the same artists, title and version and lengths within 2
+seconds); otherwise a review item of kind `provider-candidate` on the
 `version-match` queue. Its score only orders the screen. Exact is the fold's
 test or one normal form (`candidates.normal_form`, U1164): credits as a set
 over every joiner, a featured credit counted and a remixer the version names

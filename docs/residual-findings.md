@@ -3827,3 +3827,227 @@ record spent tens of calls on a pass with nothing new.
 read off the gate as the plan would be paced, is below the last whole plan's
 calls, said on the row as the hour's line. Ledger only: no data is lost and
 the row says what stopped it.
+
+---
+
+## R-2831. A DJ mix or radio show release of one recording is not told apart from the original when export set takes the earliest
+
+**Found:** at the build of #1650, U1163, 2026-12-21.
+
+**The mechanism.** `candidates.one_recording` groups exact releases by one
+ISRC, or by the same artists, title, version and length, and `sole_exact`
+takes the earliest release, then the lowest provider id. A compilation, DJ mix
+or radio show episode that carries the original's ISRC and length is one of
+the group, and is taken only when it is dated earlier than every other release
+or none is dated. The card's evidence asks that such a release never be the
+one picked; the case it named carried two ISRCs and still refuses.
+
+**Measured cost.** Not driven: no fixture or recorded answer shows a mix
+release dated before its original under one ISRC. The audio is the same
+recording, so the playlist plays the right track under another album's name.
+
+**Closes when:** the provider's album type (a compilation, a mix) is read onto
+the candidate and a release of that type is taken only when no other release
+of the recording is in the group. Ledger only.
+
+---
+
+## R-2832. A rerun of export set takes a sibling release of one recording once the release it added has left the search
+
+**Found:** at the review of #1650, U1163, 2026-12-21.
+
+**The mechanism.** `match_rows` hands `sole_exact` the set's recorded adds as
+`prefer`, so a rerun keeps the release of one recording it took before. The
+ledger records added ids, not which row added them, so when the provider stops
+serving that release, the rerun groups the releases still served and takes
+the earliest of them, a second copy of the recording on the playlist.
+
+**Measured cost.** Driven on fakes by the round one review: run one added
+release 200 of 200 and 300; run two, served 300 and 400 with 200 withdrawn,
+added 300, leaving both on the playlist. A withdrawn release was only faked.
+A one release form of this, a track's id changing, predates the unit.
+
+**Closes when:** the ledger records the row each add was made for, and a row
+whose recorded add the search no longer lists refuses rather than takes a
+sibling. Ledger only.
+
+---
+
+## R-2833. Several releases of one recording at the page bound still refuse, since the narrowing asks about one exact candidate only
+
+**Found:** at the build of #1650, U1163, 2026-12-21.
+
+**The mechanism.** `candidates.bound_exact` names a candidate only when the
+answer that filled its page bound holds one exact identifier, as the brief
+says. A row whose bound holds two releases of one recording is left out,
+saying the page bound was reached with that many releases of one recording.
+
+**Measured cost.** Driven on fakes
+(`test_releases_of_one_recording_at_the_bound_ask_nothing_and_say_so`): the
+row is left out and named on the gate. A person answers it through
+`intake missing --list` as before.
+
+**Closes when:** the narrowing is widened to a group by asking the ISRC route
+with `any_agreeing` and checking the track it names is one of the group, if a
+sitting shows such rows. Ledger only.
+
+---
+
+## R-2834. setbuild --from-sets shows no picked words for a row export set's matching chose among releases or narrowed
+
+**Found:** at the review of #1650, U1163, 2026-12-21.
+
+**The mechanism.** `setbuilder/from_sets.py` builds each `Pick` from
+`set_match.match_rows`'s rows and carries `how`, so its gate names the row as
+`matched: same-recording` or `narrowed`, but not `SetRow.chosen`, so its
+`picked` field is empty for those rows.
+
+**Measured cost.** Read, not driven. The gate still names how the row matched;
+only the words saying which release and why are missing there.
+
+**Closes when:** `from_sets` carries `chosen` into its pick's `picked` text.
+Ledger only.
+
+---
+
+## R-2835. The page bound narrowing rules out other releases under the candidate's own ISRC, not another recording past the cut
+
+**Found:** at the build of #1650, U1163, 2026-12-21.
+
+**The mechanism.** `set_match._narrowed` takes the one exact candidate of a
+search that filled its page bound when the account's ISRC route, with
+`agree`, names that candidate alone. That proves no other release of the same
+code agrees with the row; it cannot see an exact match under another code that
+the provider served past the bound, such as a later re-recording billed under
+the same title and version. The brief's other narrowing, the search asked
+again with the version words quoted, was not built, since the provider's
+quoting is not known in the cloud.
+
+**Measured cost.** Driven on fakes by the round one review (one exact match served
+alone across the bound, another code's exact match just past it, taken as
+`narrowed`); not driven against the provider. Every page bound row in
+the card's evidence was the right track on inspection.
+
+**Closes when:** an attended sitting reads, for the rows `export set` now
+takes as `narrowed`, whether a quoted search returns a short page; if it does,
+the quoted search is added as a second check. Ledger only.
+
+---
+
+## R-2836. An item intake missing closed with a set's track stays accepted after a person takes that track off the playlist
+
+**Found:** at the review of #1653, U1166, 2026-12-21.
+
+**The mechanism.** `set_left_out.close` answers a skipped row's open review item accepted with the track the set holds, as the card asks. If a person later takes that track off the set playlist, the next `intake missing --list` no longer skips the row, reads the acceptance as any answer, and lists the track for download as "accepted in review", while `export set` reports it as taken off and not put back. No person chose it.
+
+**Measured cost.** Driven by the review on fakes: one track listed for download that the person had removed from the set. A row with no item gets the same listing today, so the cost is the wording and the download of a removed track, not a new kind of write.
+
+**Closes when:** a machine closed item is cleared or held when its track leaves the playlist, or the listing names it as the set's answer rather than a person's. Ledger only.
+
+---
+
+## R-2837. A provider search that fails inside intake missing's set match refuses in export set's words
+
+**Found:** at the review of #1653, U1166, 2026-12-21.
+
+**The mechanism.** `set_match._searched` refuses with "so the set could not be matched; nothing was written" and origin `export.set`; reached through `set_left_out.on_set` it says that inside an `intake missing --list` run.
+
+**Measured cost.** Wording only: nothing is written before it, which the refusal says truly. Driven by the review.
+
+**Closes when:** the match takes the caller's origin and wording. Ledger only.
+
+---
+
+## R-2838. intake missing --list finds a set made under export set --name only when told --set
+
+**Found:** at the review of #1653, U1166, 2026-12-21.
+
+**The mechanism.** The ledger records a set by its playlist name, not by the tracklist it was made from, so `intake missing --list` looks the set up by the tracklist's own name, as `export set` names it by default. A set made with `--name` is found only when the same name is given as `--set`; without it the tracklist reads as having no recorded set and every row is offered as before.
+
+**Measured cost.** Not driven live. The safe half holds: an unknown `--set` is refused, and no recorded set means no account call and the old behaviour.
+
+**Closes when:** the ledger records a set's tracklist, or a run of `export set` is found by its list. Ledger only.
+
+---
+
+## R-2839. intake missing --list on a recorded set searches its rows once for the set's match and again for its own offer
+
+**Found:** at the review of #1653, U1166, 2026-12-21.
+
+**The mechanism.** `set_left_out.on_set` matches every missing row through `set_match.match_rows`, a provider search per row with no identifier, so it can tell a row the set holds. A row not passed over is then searched again by `intake missing`'s own offer, which reads one page where the set reads several.
+
+**Measured cost.** Five missing rows cost seven searches in the review's probe; on a long tracklist about twice the provider calls of a run with no recorded set. Not driven against a live rate limit.
+
+**Closes when:** the set's search answer is handed to the offer, or the offer reads pages as the set does and the two share one answer. Ledger only.
+
+---
+
+## R-2840. A download signs in from the own provider session copy alone, with no fallback to the shared item when the provider refuses it
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** `provider_session._login` retries from the shared item when the provider refuses this Python's own copy (`_OwnRefused`), but the vendored drive and the streamrip scope call `materialised_session()` and sign in from the file themselves (`acquire/vendored.py`, `acquire/streamrip.py`), so a refused own copy there blocks the job as a rejected session and the shared item is never tried. The next account verb's login falls back and replaces the copy.
+
+**Measured cost.** Driven on the fakes only, with a client that refuses one access token. No realistic producer was found: both copies carry the same refresh token, and with a provider that rotates refresh tokens it is the shared copy that dies, not the own one (1 candidate driven, on a fixture).
+
+**Closes when:** the download scopes retry from `secrets.get_json(name, shared=True)` on a refusal of the own copy, or a sitting sees no refusal of an own copy across a month of passes. Ledger only.
+
+---
+
+## R-2841. An own provider session copy the keychain will not let its Python read or change is never replaced, so the not stored warning repeats until it is deleted by hand
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** `secrets._own_keep` reads the own item with interaction not allowed and never changes one that answers anything but OK or absent, attended or not, so an own item this Python cannot read (a binary replaced in place at the same path, say) refuses every refresh, and each run warns `provider-session-not-stored (KeychainApprovalNeeded)`. The refusal names the item and Keychain Access; nothing in Cratekit deletes it, and `crate keychain allow` never reads it.
+
+**Measured cost.** Driven on the Security double: three refreshes over an own item allowed to another program warned three times, the shared item untouched and every login working from it. Whether macOS ever produces such an item is unmeasured.
+
+**Closes when:** a refresh at a terminal may ask for the own item and a person's Always Allow mends it, or `crate keychain allow` reaches this Python's own items too, or a sitting reads the case as never met. Ledger only.
+
+---
+
+## R-2842. An attended login whose own provider session copy the provider refuses reads the shared keychain item three times
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** After the provider refuses this Python's own copy, `provider_session._from_own` reads the shared item again to tell the own copy from the shared one, then the fallback login reads it once more, so an attended run asks the shared item three times where it asked twice before U1165. Every `secrets.get` on macOS also reads this Python's own item once, with interaction not allowed; no credential but the provider session is ever saved as a refresh, so no other credential has one.
+
+**Measured cost.** Driven on the Security double: three interactive reads, no dialog counted. An item already answered Always Allow raises none on a Mac; whether a one time Allow raises a second dialog is unmeasured, since the double does not model it.
+
+**Closes when:** the materialised scope carries whether it started from the own copy, read once, or a sitting reads no second dialog. Ledger only.
+
+---
+
+## R-2843. Whether a first keychain add with an access object succeeds unattended under the legacy interaction switch off is unmeasured on a Mac
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** U1165 runs every unattended `MacSecurity.add` under `SecKeychainSetUserInteractionAllowed(false)`, so no first add raises the unlock dialog with nobody there (R-2516's mechanism), and `_mac_save` no longer retries a first add refused as interaction not allowed. If the switch off also refuses an add with an access object on an unlocked keychain, an unattended first save that used to succeed now refuses as `keychain-approval-needed`. The add's answer to the authentication UI attribute is not used, being unmeasured.
+
+**Measured cost.** Unmeasured; no container has a keychain. A first add happens at `crate login` or setup, at a terminal, in every flow seen, so the shared item is unaffected there; the own copy's first add is the unattended one.
+
+**Closes when:** the attended sitting that reads this unit's live proof sees the night's first refresh add its own copy with no dialog, or `scripts/keychain_access_probe.py` measures an add with the switch off. Ledger only.
+
+---
+
+## R-2844. An own provider session copy outlives a delete of the shared item and a crate login, and nothing removes it
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** `secrets.delete` removes the shared item and its index entry only, and a `crate login` changes the shared value, which makes every own copy stale but leaves it in the keychain with the session it held, refresh token included. `secrets.get` never answers a stale copy or one with no shared item, so it is never read.
+
+**Measured cost.** Driven on the Security double: after a delete the own item still held its session and `get` raised `CredentialMissing`. No verb in `src` calls `secrets.delete`; the copies are removed in Keychain Access only.
+
+**Closes when:** a delete, and a login at a terminal, remove this Python's own copy, or a sitting decides the stale copies may stay. Ledger only.
+
+---
+
+## R-2845. A fallback login whose session did not change, and whose own copy could not be replaced, warns that the refreshed session could not be stored
+
+**Found:** at the review of #1652, U1165, 2026-12-21.
+
+**The mechanism.** After the provider refuses this Python's own copy, `_login` signs in from the shared item and `write_back(replace_own=True)` saves even an unchanged session, so the refused copy is replaced. If that save fails, the login notes it and the verb warns "the provider session this run's login refreshed could not be stored", though nothing was refreshed; the streamrip scope, which passes no tolerance, would raise it.
+
+**Measured cost.** Read from the source, not driven; it needs a provider refusal of the own copy (see the download residual) and a keychain refusal of the replacement at once.
+
+**Closes when:** the replacement's failure is noted apart from a refresh's, or the fallback is shown never met. Ledger only.

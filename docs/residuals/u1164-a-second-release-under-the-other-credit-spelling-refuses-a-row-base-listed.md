@@ -19,5 +19,7 @@ it exactly, 2 distinct tracks" on the branch; the reason is true and the
 review queue recovers it. A real provider listing a remix under two credits
 was not driven.
 
-**Closes when:** #1650 (U1163) groups exact candidates into one recording, so
-two releases of the same recording are one choice. Ledger only.
+**Closes when:** `candidates.one_recording`, which U1163 (#1650) landed to take
+several exact releases of one recording, compares `normal_form` rather than
+the fold's artists, title and version, so the two credit spellings of one
+recording group as one. Ledger only.

@@ -680,7 +680,9 @@ def _with_unstored(envelope: Envelope, before: int, said: _Spans = ()) -> Envelo
 
     The login went on, so the verb's answer stands. The failure's class is
     named, with its Security status when the keychain refused it (U1052),
-    never its words.
+    never its words, and what to do (U1165). On macOS a refresh the shared
+    item holds back is kept in this Python's own copy first, so the line
+    means it was kept nowhere.
     """
     module = sys.modules.get("cratekit.acquire.provider_session")
     if module is None:
@@ -693,7 +695,7 @@ def _with_unstored(envelope: Envelope, before: int, said: _Spans = ()) -> Envelo
         "message": (
             f"the provider session this run's login refreshed could not be stored "
             f"({', '.join(dict.fromkeys(met))}), so the next run logs in again from "
-            f"the stored session"
+            f"the stored session; {module.unstored_remedy()}"
         ),
     }
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, entry))

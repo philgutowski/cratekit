@@ -114,7 +114,9 @@ prompt nobody saw).
   `~/Library/LaunchAgents/cratekit.sync-night.plist`). macOS approves each
   program per item, and a changed item keeps only the program that changed
   it, so a token refresh, wherever it runs, and any save with nobody at a
-  terminal leave an item another recorded interpreter reads untouched:
+  terminal leave an item another recorded interpreter reads untouched (a
+  refreshed provider session is kept in an item of that interpreter's own
+  instead, which nothing lists and the touch never reads):
   `keychain_touch.py` records the one
   running it once every item reads, and prints `approved`. A copy from
   before the keychain allow record records nothing, so a save by another

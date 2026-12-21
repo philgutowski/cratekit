@@ -1,0 +1,268 @@
+name = "u1165"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_get_reads_no_own"
+description = "get: never answer the own copy, so a kept refresh is never read and every run refreshes again"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        if value and not shared:
+            value = _own_read(security, str(name), value) or value'''
+new = '''        if False:
+            value = _own_read(security, str(name), value) or value'''
+
+[[rows]]
+id = "M2_get_shared_ignored"
+description = "get: answer the own copy even when the shared item alone is asked, so a refused own copy is tried again in the fallback"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        if value and not shared:'''
+new = '''        if value:'''
+
+[[rows]]
+id = "M3_own_read_asks"
+description = "_own_read: read the own item with interaction allowed, so a run may raise a prompt for it"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        status, raw = security.read(SERVICE, _own_name(name), interaction=False)'''
+new = '''        status, raw = security.read(SERVICE, _own_name(name), interaction=True)'''
+
+[[rows]]
+id = "M4_own_read_failure_raises"
+description = "_own_read: let a keychain failure on the own read raise, so a broken own item fails every read of the credential"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''    except Exception:  # noqa: BLE001 - any failure reads as no own copy, never its words
+        return None
+    if status != keychain_mac.OK or not raw:'''
+new = '''    except ImportError:  # noqa: BLE001 - any failure reads as no own copy, never its words
+        return None
+    if status != keychain_mac.OK or not raw:'''
+
+[[rows]]
+id = "M5_own_read_no_base"
+description = "_own_read: accept an own copy of any base, so a session recorded since is shadowed by a stale refresh"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''    if kept is None or kept.get(OWN_BASE) != _base(shared):
+        return None
+    return kept[OWN_VALUE]'''
+new = '''    if kept is None:
+        return None
+    return kept[OWN_VALUE]'''
+
+[[rows]]
+id = "M6_own_read_refused_status"
+description = "_own_read: take a refused read's answer as a value, so an own item this Python may not read is answered"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''    if status != keychain_mac.OK or not raw:'''
+new = '''    if not raw:'''
+
+[[rows]]
+id = "M7_own_name_one_for_all"
+description = "_own_name: one item for every interpreter, so a refresh by one locks the others out of the own copy"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''    digest = hashlib.blake2b(interpreter().encode("utf-8"), digest_size=8).hexdigest()'''
+new = '''    digest = hashlib.blake2b(b"cratekit", digest_size=8).hexdigest()'''
+
+[[rows]]
+id = "M8_keep_add_with_access"
+description = "_own_keep: add the own item with an access object, the call that raised the dialogs at sitting 118"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''            status = security.add(SERVICE, own, kept, interaction=False)'''
+new = '''            status = security.add(SERVICE, own, kept, programs=_keep(), interaction=False)'''
+
+[[rows]]
+id = "M9_keep_add_asks"
+description = "_own_keep: add with interaction allowed, so a locked keychain raises its unlock dialog unattended"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''            status = security.add(SERVICE, own, kept, interaction=False)'''
+new = '''            status = security.add(SERVICE, own, kept, interaction=True)'''
+
+[[rows]]
+id = "M10_keep_update_asks"
+description = "_own_keep: update with interaction allowed, so a locked keychain raises its unlock dialog unattended"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''            status = security.update(SERVICE, own, kept, interaction=False)'''
+new = '''            status = security.update(SERVICE, own, kept, interaction=True)'''
+
+[[rows]]
+id = "M11_keep_updates_unreadable"
+description = "_own_keep: update an own item this Python may not read"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        elif found == keychain_mac.OK:
+            status = security.update(SERVICE, own, kept, interaction=False)'''
+new = '''        elif True:
+            status = security.update(SERVICE, own, kept, interaction=False)'''
+
+[[rows]]
+id = "M12_keep_no_read_back"
+description = "_own_keep: drop the read back, so a keychain that kept nothing reads as kept"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''    if _own_read(security, name, shared) != value:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M13_keep_refusal_names_allow"
+description = "_own_refusal: point an unreadable own item's refusal at the allow verb, which never reaches it"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        step = (
+            f"at the Mac, delete the item {own!r} of the service {SERVICE!r} in "
+            f"Keychain Access, so the next refresh adds it afresh"
+        )'''
+new = '''        step = (
+            f"at the Mac, run {allow_command()} and answer Always Allow "
+            f"for each item it asks about"
+        )'''
+
+[[rows]]
+id = "M14_held_refresh_not_kept"
+description = "_mac_save_or_keep: let a held refresh raise, as before U1165, so every run warns not stored"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        if not refresh:
+            raise
+        try:
+            status, shared = security.read(SERVICE, name, interaction=False)'''
+new = '''        if True:
+            raise
+        try:
+            status, shared = security.read(SERVICE, name, interaction=False)'''
+
+[[rows]]
+id = "M15_held_save_kept"
+description = "_mac_save_or_keep: keep a held save a person makes in the own copy too, so a held login reads as recorded"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        if not refresh:
+            raise
+        try:'''
+new = '''        if False:
+            raise
+        try:'''
+
+[[rows]]
+id = "M16_keep_base_is_value"
+description = "_mac_save_or_keep: keep a held refresh as a refresh of itself, so the next run reads it stale"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        _own_keep(security, name, value, shared)
+        return value'''
+new = '''        _own_keep(security, name, value, value)
+        return value'''
+
+[[rows]]
+id = "M17_no_shadow_replace"
+description = "_mac_save_or_keep: leave an own copy that shadows the value the shared item holds, so a refused copy stays"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''    if refresh and stored == value:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M18_first_add_asks"
+description = "_mac_save: a first shared add with interaction allowed unattended, so it may raise the unlock dialog (R-2516)"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''            status = security.add(SERVICE, name, value, programs=_keep(), interaction=interaction)'''
+new = '''            status = security.add(SERVICE, name, value, programs=_keep())'''
+
+[[rows]]
+id = "M19_retry_add_asks"
+description = "_mac_save: the retry add without an access object with interaction allowed unattended"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''                status = security.add(SERVICE, name, value, interaction=interaction)'''
+new = '''                status = security.add(SERVICE, name, value)'''
+
+[[rows]]
+id = "M20_add_switch_on"
+description = "MacSecurity.add: leave the legacy switch on unattended, so the unlock dialog may show"
+file = "src/cratekit/core/keychain_mac.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        with self._asking(interaction):
+            return int(api.SecItemAdd(api.create_query(**fields), None))'''
+new = '''        with self._asking(True):
+            return int(api.SecItemAdd(api.create_query(**fields), None))'''
+
+[[rows]]
+id = "M21_no_fallback"
+description = "_login_from: never fall back when the provider refuses the own copy"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''            if not fallback and _from_own(name, scope.stored):'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M22_keep_over_a_login"
+description = "_mac_save_or_keep: keep a held refresh whatever the run started from, so a login landing mid run is answered over by the stale refresh (round two's BLOCKING)"
+file = "src/cratekit/core/secrets.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        if refresh_of is not None and refresh_of != shared:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M23_no_replace"
+description = "write_back: skip an unchanged session after a fallback, so the refused own copy is never replaced"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        if unchanged is not None and unchanged == _canonical(stored) and not replace_own:'''
+new = '''        if unchanged is not None and unchanged == _canonical(stored):'''
+
+[[rows]]
+id = "M24_fallback_reads_own"
+description = "materialised_session: start a fallback from the own copy again"
+file = "src/cratekit/acquire/provider_session.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''        payload = secrets.get_json(name, shared=True) if fallback else secrets.get_json(name)'''
+new = '''        payload = secrets.get_json(name)'''
+
+[[rows]]
+id = "M25_warning_no_remedy"
+description = "_with_unstored: drop the remedy from the not stored warning"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_provider_session_own_copy.py", "tests/test_keychain_access_kept.py", "tests/test_keychain_approval.py", "tests/test_provider_session_unstored.py", "tests/test_provider_session_hold.py"]
+old = '''            f"the stored session; {module.unstored_remedy()}"'''
+new = '''            f"the stored session"'''
+[[dropped]]
+id = "D1_fallback_flag"
+description = "_login_from: retry even when the refused session was the shared one (drop `not fallback and`)"
+reason = "equivalent: in the fallback the stored session is the shared one, so _from_own answers False; round two measured 0 deaths, and M21 measures the guard it sits in"
+
+[[dropped]]
+id = "D2_own_empty_value"
+description = "_own_kept: accept an empty kept value"
+reason = "ranked below the cap: an empty value is never kept, since set refuses one before any save"

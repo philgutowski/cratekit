@@ -221,18 +221,20 @@ def test_an_attended_save_the_person_denies_is_never_asked_twice(mac, monkeypatc
 
 
 def test_a_refresh_at_a_terminal_is_held_too(mac, monkeypatch):
-    """Review round one: a person's account verb refreshing the session keeps the night reading."""
+    """Review round one: a person's account verb refreshing the session keeps the night reading.
+
+    U1165: the refresh the shared item holds back is kept in the checkout's own copy.
+    """
     mac.hold(SESSION, "old", *PROGRAMS)
     _index(SESSION)
     secrets.approve("night")
     mac.program = "checkout"
     monkeypatch.setattr(secrets, "attended", lambda: True)
 
-    with pytest.raises(secrets.KeychainSaveHeld) as held:
-        secrets.set(SESSION, "refreshed", refresh=True)
+    secrets.set(SESSION, "refreshed", refresh=True)
 
-    assert "a refresh" in str(held.value)
     assert mac.items[SESSION] == {"value": "old", "allowed": set(PROGRAMS)}
+    assert secrets.get(SESSION) == "refreshed", "the checkout reads its own copy"
     assert _readable_by(mac, "night") == {SESSION: secrets.Access.READABLE}
 
 
@@ -249,9 +251,9 @@ def test_a_provider_refresh_at_a_terminal_is_noted_not_stored_and_the_night_stil
     path = tmp_path / "refreshed.json"
     path.write_text(json.dumps({"access_token": "b", "refresh_token": "r"}))
 
-    with pytest.raises(secrets.KeychainSaveHeld):
-        provider_session.write_back(SESSION, path)
+    assert provider_session.write_back(SESSION, path)
 
+    assert secrets.get_json(SESSION)["access_token"] == "b", "kept in the checkout's own copy"
     mac.program = "night"
     assert secrets.get_json(SESSION) == {"access_token": "a", "refresh_token": "r"}
 
@@ -282,12 +284,13 @@ def test_a_recorded_interpreter_on_disk_holds_a_refresh_and_a_removed_one_does_n
     _index(SESSION)
     secrets.approve(str(installed))
 
-    with pytest.raises(secrets.KeychainSaveHeld):
-        secrets.set(SESSION, "refreshed", refresh=True)
-    installed.unlink()
     secrets.set(SESSION, "refreshed", refresh=True)
+    assert mac.items[SESSION]["value"] == "old", "held, and kept in the own copy (U1165)"
+    installed.unlink()
+    secrets.set(SESSION, "again", refresh=True)
 
-    assert mac.items[SESSION]["value"] == "refreshed"
+    assert mac.items[SESSION]["value"] == "again"
+    assert secrets.get(SESSION) == "again", "the stale own copy answers nothing"
 
 
 def test_a_held_login_names_no_keychain_backend_to_install(mac, tmp_path):

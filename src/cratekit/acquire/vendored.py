@@ -922,7 +922,8 @@ def drive() -> Iterator[_Drive]:
                     "message": (
                         f"the provider session this download refreshed could not be "
                         f"stored ({provider_session.failure_label(exc)}), so the next "
-                        f"run logs in again from the stored session"
+                        f"run logs in again from the stored session; "
+                        f"{provider_session.unstored_remedy()}"
                     ),
                 }
             )

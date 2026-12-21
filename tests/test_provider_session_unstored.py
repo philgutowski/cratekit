@@ -356,7 +356,7 @@ class _RefusingSecurity:
         self.saves.append("update")
         return self.status
 
-    def add(self, service, account, value, *, programs=()):
+    def add(self, service, account, value, *, programs=(), interaction=True):
         self.saves.append("add")
         return self.status
 

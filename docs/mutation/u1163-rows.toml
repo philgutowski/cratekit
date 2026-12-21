@@ -1,0 +1,235 @@
+name = "u1163"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_two_isrcs_are_two_recordings"
+description = "one_recording: drop the refusal of releases carrying two different ISRCs, so another recording of one title and length is taken"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if len(codes) > 1:
+        return ""'''
+new = '''    if False:
+        return ""'''
+
+[[rows]]
+id = "C2_lengths_apart_are_two_recordings"
+description = "one_recording: drop the length check, so another master or edit under one ISRC is taken"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if lengths and max(lengths) - min(lengths) > SAME_LENGTH:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "C3_two_seconds_is_one_recording"
+description = "one_recording: the tolerance read as strictly under 2 seconds, so a provider's rounding refuses a row"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if lengths and max(lengths) - min(lengths) > SAME_LENGTH:'''
+new = '''    if lengths and max(lengths) - min(lengths) >= SAME_LENGTH:'''
+
+[[rows]]
+id = "C4_isrc_route_needs_every_release"
+description = "one_recording: the ISRC route taken when only one release carries the code, so an unlengthed release with no code joins it"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if codes and all(one.isrc for one in exact):'''
+new = '''    if codes:'''
+
+[[rows]]
+id = "C5_track_route_needs_every_length"
+description = "one_recording: the track route taken with a length unknown, so an unproven pair is one recording"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if len(lengths) != len(exact):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "C6_track_route_needs_the_same_artists"
+description = "one_recording: drop the same artists, title and version check, so a release billing a guest act joins the group"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if len({(one.artists, one.track.distinct, one.track.version_key) for one in exact}) != 1:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "C7_undated_release_sorts_last"
+description = "_release_order: an undated release sorts before a dated one, so the earliest is not the one taken"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    return (not one.released, one.released, not ref.isdigit(), number, ref)'''
+new = '''    return (False, one.released, not ref.isdigit(), number, ref)'''
+
+[[rows]]
+id = "C8_lowest_id_numerically"
+description = "_release_order: provider ids compared as text, so id 100 is taken before id 99"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    number = int(ref) if ref.isdigit() else 0'''
+new = '''    number = 0'''
+
+[[rows]]
+id = "C9_prefer_what_the_set_added"
+description = "sole_exact: ignore prefer, so a rerun takes a newly listed earlier release and adds a second copy of one recording"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    return min([one for one in held if one.track.ref in prefer] or held, key=_release_order)'''
+new = '''    return min(held, key=_release_order)'''
+
+[[rows]]
+id = "C10_several_need_one_recording"
+description = "sole_exact: drop the one recording proof, so any several exact releases take the earliest"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if not one_recording(held):
+        return None'''
+new = '''    if False:
+        return None'''
+
+[[rows]]
+id = "C11_one_recording_reads_on"
+description = "_settled_early: stop at two exact identifiers even when one recording, so a full first page refuses the row"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''        or (len(answer.exact_refs) > 1 and not one_recording(releases(answer)))'''
+new = '''        or len(answer.exact_refs) > 1'''
+
+[[rows]]
+id = "C12_bound_needs_one_exact"
+description = "bound_exact: name the first of several releases at the bound, so a group is narrowed by one release's ISRC"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if exact is None or not answer.full or len(answer.exact_refs) != 1:'''
+new = '''    if exact is None or not answer.full:'''
+
+[[rows]]
+id = "C13_existing_unreadable_guard"
+description = "_identified: drop the unreadable row refusal, the existing R-879 guard sampled, so an exact match beside an unreadable row lists"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if answer.ambiguous or answer.unreadable or not exact:'''
+new = '''    if answer.ambiguous or not exact:'''
+
+[[rows]]
+id = "C14_isrc_folded"
+description = "read_answer: the candidate's ISRC kept as spelled, so one code written with hyphens reads as two recordings"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''            isrc=match.isrc_token(track.isrc), length=_length_of(row),'''
+new = '''            isrc=track.isrc or "", length=_length_of(row),'''
+
+[[rows]]
+id = "C15_a_year_is_no_day"
+description = "_released_of: read any text starting with four digits as a day, so a year alone sorts as a date"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''        if isinstance(text, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", text.strip()[:10]):'''
+new = '''        if isinstance(text, str) and re.match(r"\d{4}", text.strip()[:10]):'''
+
+[[rows]]
+id = "S1_narrowed_names_the_candidate"
+description = "_narrowed: take the candidate whenever the ISRC route names any track, so a lookup naming another still lists it"
+file = "src/cratekit/export/set_match.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_setbuild_from_sets.py", "tests/test_u129_set_account_playlist.py"]
+old = '''    if remote == sole.track.ref:'''
+new = '''    if remote:'''
+
+[[rows]]
+id = "S2_no_isrc_asks_nothing"
+description = "_narrowed: ask the account with no code, so a candidate with no ISRC is matched by the row's identity"
+file = "src/cratekit/export/set_match.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_setbuild_from_sets.py", "tests/test_u129_set_account_playlist.py"]
+old = '''    if not code:
+        return None, "and its one exact match carries no ISRC to narrow the search by"'''
+new = '''    if False:
+        return None, "and its one exact match carries no ISRC to narrow the search by"'''
+
+[[rows]]
+id = "S3_failed_lookup_takes_nothing"
+description = "_narrowed: a lookup that fails takes the candidate instead of leaving the row out"
+file = "src/cratekit/export/set_match.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_setbuild_from_sets.py", "tests/test_u129_set_account_playlist.py"]
+old = '''        return None, f"and {lookup} failed ({exc}), so it was not taken"'''
+new = '''        return sole, ""'''
+
+[[rows]]
+id = "S4_account_refusal_refuses_whole"
+description = "_narrowed: swallow a refusal the account raises, so a pacing park or a lapsed session plans a set with the row left out"
+file = "src/cratekit/export/set_match.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_setbuild_from_sets.py", "tests/test_u129_set_account_playlist.py"]
+old = '''    except CratekitError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - the row is left out and the failure said'''
+new = '''    except Exception as exc:  # noqa: BLE001 - the row is left out and the failure said'''
+
+[[rows]]
+id = "S5_narrowing_agrees_with_the_row"
+description = "_narrowed: ask the ISRC route without agree, so a lone track under the code need not be the row's version"
+file = "src/cratekit/export/set_match.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_setbuild_from_sets.py", "tests/test_u129_set_account_playlist.py"]
+old = '''        remote, said = _isrc_match(account, identity, one, code, agree=True)'''
+new = '''        remote, said = _isrc_match(account, identity, one, code, agree=False)'''
+
+[[rows]]
+id = "S6_same_recording_said"
+description = "match_rows: a row taken from several releases recorded as a plain search, so the gate never says it was chosen"
+file = "src/cratekit/export/set_match.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_setbuild_from_sets.py", "tests/test_u129_set_account_playlist.py"]
+old = '''            if sole is not None and len(answer.exact_refs) > 1:'''
+new = '''            if sole is not None and len(answer.exact_refs) > 99:'''
+
+[[rows]]
+id = "S7_group_at_the_bound_said"
+description = "_not_chosen: releases of one recording at the bound said as several distinct tracks, a false reason"
+file = "src/cratekit/export/set_match.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_setbuild_from_sets.py", "tests/test_u129_set_account_playlist.py"]
+old = '''    elif exact > 1 and not (one and answer.full):'''
+new = '''    elif exact > 1:'''
+
+[[rows]]
+id = "S8_prefer_wired_from_the_ledger"
+description = "plan_from_wanted: hand match_rows nothing the set added, so a rerun adds a second release of one recording"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py"]
+old = '''            cfg, wanted, remote, prefer=recorded.added if recorded is not None else frozenset()'''
+new = '''            cfg, wanted, remote, prefer=frozenset()'''
+
+[[rows]]
+id = "S9_gate_shows_how_chosen"
+description = "_set_shown: drop the how chosen line, so the gate's screen never names a row taken from several releases or narrowed"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py"]
+old = '''        shown["how chosen"] = chosen'''
+new = '''        pass'''
+
+[[rows]]
+id = "S10_chosen_frozen_with_the_row"
+description = "set_frozen: leave chosen out of the frozen row, so the continue applies a row without how it was chosen"
+file = "src/cratekit/export/set_frozen.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_export_set_rename.py", "tests/test_u129_set_account_playlist.py"]
+old = '''_ROW_TEXT = ("artist", "title", "remote_id", "how", "reason", "chosen")'''
+new = '''_ROW_TEXT = ("artist", "title", "remote_id", "how", "reason")'''

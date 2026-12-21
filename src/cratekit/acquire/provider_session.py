@@ -4,7 +4,9 @@ The keychain is the system of record. For one invocation, or one drive of a job
 (U274), the session is materialised into a private file (P1) that is erased on every
 exit path, and a validated refresh goes back to the keychain. The catalogue and the
 account share one login per process through :func:`session_for` (U261), and a
-refresh the keychain cannot take never fails that login (R-1694).
+refresh the keychain cannot take never fails that login (R-1694). A refresh the
+shared item holds back is kept in this Python's own item and read first while it
+is a refresh of what the shared item holds (U1165).
 """
 
 from __future__ import annotations
@@ -144,8 +146,11 @@ def failure_label(exc: BaseException) -> str:
     """A store failure as a warning names it: its class, and the keychain's
     Security status when one refused it (U1052), never its words."""
     status = getattr(exc, "status", None)
+    item = getattr(exc, "item", None)
     name = type(exc).__name__
-    return name if status is None else f"{name} with Security status {status}"
+    label = name if status is None else f"{name} with Security status {status}"
+    # The own copy's item name, never a value (U1165).
+    return label if item is None else f"{label} for the keychain item {item!r}"
 
 
 def unstored() -> tuple[str, ...]:
@@ -160,18 +165,38 @@ def _to_auth_failure(exc: secrets.CredentialError) -> AdapterAuthFailed | Adapte
     return AdapterAuthFailed(str(exc), remedy=Remedy.REAUTHENTICATE_PROVIDER)
 
 
+#: What to do about a refresh kept nowhere, said beside its warning (U1165).
+UNSTORED_REMEDY = (
+    "on a Mac, unlock the login keychain if it was locked, and if it repeats "
+    "unlocked, delete the keychain item named above, this Python's own copy, in "
+    "Keychain Access, so the next refresh adds it afresh; elsewhere, install a "
+    "keychain backend this Python can write to"
+)
+
+
+def unstored_remedy() -> str:
+    """What to do about a refresh kept nowhere, said beside its warning (U1165)."""
+    return UNSTORED_REMEDY
+
+
 @contextmanager
 def materialised_session(
     name: str = secrets.Credential.PROVIDER_SESSION, *, filename: str = "session.json",
     codec: Codec = JSON, unstored: Callable[[BaseException], None] | None = None,
+    fallback: bool = False,
 ) -> Iterator[SessionScope]:
     """Yield a private, short-lived file holding the stored provider session.
+
+    The session is this Python's own copy while it is a refresh of the shared
+    item, else the shared one (U1165); ``fallback`` starts from the shared one
+    and replaces the own copy with what the login holds, after the provider
+    refused the own copy.
 
     ``unstored``, when given, receives a write back failure of :data:`STORE_FAILURES`
     instead of it raising (R-1694); an exception from the body is never caught.
     """
     try:
-        payload = secrets.get_json(name)
+        payload = secrets.get_json(name, shared=True) if fallback else secrets.get_json(name)
     except secrets.CredentialError as exc:
         raise _to_auth_failure(exc) from exc
 
@@ -184,10 +209,10 @@ def materialised_session(
         config.atomic_write_bytes(codec.dumps(payload), path, mode=config.PRIVATE_FILE_MODE)
         yield SessionScope(directory=directory, path=path, stored=payload)
         if unstored is None:
-            write_back(name, path, codec=codec, stored=payload)
+            write_back(name, path, codec=codec, stored=payload, replace_own=fallback)
         else:
             try:
-                write_back(name, path, codec=codec, stored=payload)
+                write_back(name, path, codec=codec, stored=payload, replace_own=fallback)
             except STORE_FAILURES as exc:
                 unstored(exc)
     finally:
@@ -249,51 +274,32 @@ def client_session(
     return _login(name, gate or provider_gate.Gate())[0]
 
 
+class _OwnRefused(Exception):
+    """The provider refused this Python's own copy, so the shared one is tried (U1165)."""
+
+
 def _login(name: str, gate: provider_gate.Gate) -> tuple[Any, dict]:
     """:func:`client_session`'s login, and the session the keychain holds for its
-    client: the refresh written back, or the stored one when it could not be (R-1694)."""
+    client: the refresh written back, or the stored one when it could not be (R-1694).
+
+    A refusal of this Python's own copy logs in from the shared item instead, as
+    before the own copy existed, and replaces the refused copy (U1165)."""
+    try:
+        return _login_from(name, gate, fallback=False)
+    except _OwnRefused:
+        return _login_from(name, gate, fallback=True)
+
+
+def _login_from(name: str, gate: provider_gate.Gate, *, fallback: bool) -> tuple[Any, dict]:
     gate.assert_open()
     failed: list[BaseException] = []
-    with materialised_session(name, unstored=failed.append) as scope:
-        stored = JSON.loads(scope.path.read_text(encoding="utf-8"))
-        if not isinstance(stored, dict) or not stored.get("access_token"):
-            raise AdapterAuthFailed(
-                "the stored provider session carries no access token",
-                remedy=Remedy.REAUTHENTICATE_PROVIDER,
-            )
-        client = CLIENT_FACTORY()
-        gate.attach(client)
+    with materialised_session(name, unstored=failed.append, fallback=fallback) as scope:
         try:
-            authorised = client.load_oauth_session(
-                stored.get("token_type") or "Bearer",
-                stored["access_token"],
-                stored.get("refresh_token"),
-                stored.get("expiry_time"),
-                is_pkce=True,
-            )
-        except CratekitError:
-            # The gate's own refusal passes through as itself (R-705).
+            client, refreshed, stored = _open(scope, gate)
+        except AdapterAuthFailed as exc:
+            if not fallback and _from_own(name, scope.stored):
+                raise _OwnRefused from exc
             raise
-        except Exception as exc:  # noqa: BLE001 - translated, never swallowed
-            if _rejected(exc):
-                raise AdapterAuthFailed(
-                    f"the provider rejected the stored session ({exc})",
-                    remedy=Remedy.REAUTHENTICATE_PROVIDER,
-                ) from exc
-            raise ProviderUnavailable(
-                f"the provider could not be reached to open the stored session ({exc})",
-                remedy=Remedy.RETRY_LATER,
-            ) from exc
-        if not authorised:
-            raise AdapterAuthFailed(
-                "the stored provider session is no longer valid",
-                remedy=Remedy.REAUTHENTICATE_PROVIDER,
-            )
-        refreshed = dict(stored)
-        for session_field in SESSION_FIELDS:
-            value = getattr(client, session_field, None)
-            if value is not None:
-                refreshed[session_field] = _epoch(value)
         # Only a changed session is written, so a file that cannot be written is
         # never reported over a session with nothing to store.
         if _canonical(refreshed) != _canonical(stored):
@@ -307,6 +313,60 @@ def _login(name: str, gate: provider_gate.Gate) -> tuple[Any, dict]:
         _UNSTORED.extend(failure_label(exc) for exc in failed)
         return client, stored
     return client, refreshed
+
+
+def _from_own(name: str, stored: Any) -> bool:
+    """Whether ``stored`` was this Python's own copy rather than the shared item's."""
+    try:
+        shared = secrets.get_json(name, shared=True)
+    except (secrets.CredentialError, CratekitError):
+        # Unread: the refusal the login met stands.
+        return False
+    return _canonical(shared) != _canonical(stored)
+
+
+def _open(scope: SessionScope, gate: provider_gate.Gate) -> tuple[Any, dict, dict]:
+    """Log a client in from the scope's file: the client, its session, and the file's."""
+    stored = JSON.loads(scope.path.read_text(encoding="utf-8"))
+    if not isinstance(stored, dict) or not stored.get("access_token"):
+        raise AdapterAuthFailed(
+            "the stored provider session carries no access token",
+            remedy=Remedy.REAUTHENTICATE_PROVIDER,
+        )
+    client = CLIENT_FACTORY()
+    gate.attach(client)
+    try:
+        authorised = client.load_oauth_session(
+            stored.get("token_type") or "Bearer",
+            stored["access_token"],
+            stored.get("refresh_token"),
+            stored.get("expiry_time"),
+            is_pkce=True,
+        )
+    except CratekitError:
+        # The gate's own refusal passes through as itself (R-705).
+        raise
+    except Exception as exc:  # noqa: BLE001 - translated, never swallowed
+        if _rejected(exc):
+            raise AdapterAuthFailed(
+                f"the provider rejected the stored session ({exc})",
+                remedy=Remedy.REAUTHENTICATE_PROVIDER,
+            ) from exc
+        raise ProviderUnavailable(
+            f"the provider could not be reached to open the stored session ({exc})",
+            remedy=Remedy.RETRY_LATER,
+        ) from exc
+    if not authorised:
+        raise AdapterAuthFailed(
+            "the stored provider session is no longer valid",
+            remedy=Remedy.REAUTHENTICATE_PROVIDER,
+        )
+    refreshed = dict(stored)
+    for session_field in SESSION_FIELDS:
+        value = getattr(client, session_field, None)
+        if value is not None:
+            refreshed[session_field] = _epoch(value)
+    return client, refreshed, stored
 
 
 #: Statuses that judge the session on a call after login; 400 there is about the
@@ -466,11 +526,17 @@ def _canonical(payload: Any) -> str | None:
         return None
 
 
-def write_back(name: str, path: Path, *, codec: Codec = JSON, stored: dict | None = None) -> bool:
+def write_back(
+    name: str, path: Path, *, codec: Codec = JSON, stored: dict | None = None,
+    replace_own: bool = False,
+) -> bool:
     """Return a refreshed session to the keychain, or leave it alone; True when written.
 
     An unreadable file keeps the last good credential, and an unchanged one is not
-    written (U261).
+    written (U261), unless ``replace_own``: after the provider refused this
+    Python's own copy, the session the shared item logged in with replaces it
+    (U1165). A refresh the shared item holds back is kept in the own copy by
+    ``secrets.set_json``.
     """
     try:
         raw = path.read_text(encoding="utf-8")
@@ -486,10 +552,11 @@ def write_back(name: str, path: Path, *, codec: Codec = JSON, stored: dict | Non
         return False
     if stored is not None:
         unchanged = _canonical(refreshed)
-        if unchanged is not None and unchanged == _canonical(stored):
+        if unchanged is not None and unchanged == _canonical(stored) and not replace_own:
             return False
-    # A refresh, never changing an item another recorded Python reads (U1061).
-    secrets.set_json(name, refreshed, refresh=True)
+    # A refresh, never changing an item another recorded Python reads (U1061),
+    # kept in this Python's own copy when the shared item holds it back (U1165).
+    secrets.set_json(name, refreshed, refresh=True, refresh_of=stored)
     return True
 
 
@@ -497,7 +564,8 @@ __all__ = [
     "CLIENT_FACTORY", "HeldSession", "JSON", "REJECTED_STATUSES",
     "SESSION_FIELDS", "SESSION_REFUSED_STATUSES", "TOML", "Codec", "ProviderUnavailable",
     "SessionScope", "SESSION_NOT_STORED", "SESSION_PREFIX", "STORE_FAILURES", "answered_status",
+    "UNSTORED_REMEDY",
     "captured", "client_session", "drop", "failure_label", "failure_links",
-    "forget", "held", "hold_to",
+    "forget", "held", "hold_to", "unstored_remedy",
     "materialised_session", "session_for", "sweep_orphans", "unstored", "write_back",
 ]

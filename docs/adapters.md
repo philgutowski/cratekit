@@ -146,7 +146,11 @@ that cannot be written, never fails the run: the stored session still logs
 in (the environment's on the opt in for a machine with no keychain; otherwise
 the one the keychain held, or the refresh when only the index refused after
 the keychain took it), and the run says so in a
-`provider-session-not-stored` warning. A download says it when its drive
+`provider-session-not-stored` warning, naming what to do. On macOS a refresh
+the shared keychain item holds back for the other recorded Pythons is kept
+first in an item of this Python's own, which its next run starts from while
+it is a refresh of what the shared item holds (U1165), so the warning means
+it was kept nowhere. A download says it when its drive
 finishes; a verb that opened the catalogue or the account says it whatever its
 answer, and keeps the logged in client for the rest of the process. A
 rejected or expired session still fails as rejected.

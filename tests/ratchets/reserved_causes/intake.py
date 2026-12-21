@@ -238,6 +238,8 @@ KEBAB_LITERALS = {
         'intake-list-unusable',
         'job-unknown',
         'library-volume-unmounted',
+        # 2026-12-21, U1166: the check naming the rows a recorded set holds.
+        'on-set',
         'unavailable-transient',
         'utf-8',
     ],
