@@ -3,7 +3,10 @@
 A row takes the first that applies: a list document's provider identifier; its
 ISRC, or its library file's ISRC and album, through the account's own match; a
 candidate a person accepted in review; the search's one distinct exact
-candidate, never a score. Anything else is left out with its reason.
+candidate, or the earliest of several releases proven one recording (U1163);
+the one exact candidate of a search that filled its page bound, only when the
+account's own ISRC route names it alone (U1163). Never a score. Anything else
+is left out with its reason.
 
 Layer: modules.
 """
@@ -27,6 +30,13 @@ if TYPE_CHECKING:
 
 #: How a row was matched when the ISRC came off the library's own file.
 LIBRARY_ISRC = "library-isrc"
+
+#: How a row was matched when its search held several releases of one recording (U1163).
+SAME_RECORDING = "same-recording"
+
+#: How a row was matched when its search filled its page bound with one exact
+#: candidate and the account's ISRC route named that candidate alone (U1163).
+NARROWED = "narrowed"
 
 #: Where a person can answer a row the search did not settle.
 _REVIEW_ROUTE = (
@@ -120,18 +130,22 @@ def search_answer(found: catalogue.Catalogue, one: match.Wanted) -> candidates.A
     return _searched(found, one)
 
 
-def _not_chosen(answer: candidates.Answer) -> str:
-    """Why a search answer named no track, in words for a person (R-879)."""
+def _not_chosen(answer: candidates.Answer, left: str = "") -> str:
+    """Why a search answer named no track, in words for a person (R-879).
+
+    ``left`` is the check that left a row at the page bound open (U1163).
+    """
     if not answer.hits:
         return "the provider's search returned nothing for it"
     read = f"the provider's search returned {answer.hits} hit(s) over {answer.pages} page(s)"
     exact = len(answer.exact_refs)
+    one = exact > 1 and bool(candidates.one_recording(candidates.releases(answer)))
     if answer.ambiguous and (exact or answer.full):
         said = (
             f"{read} and its title reads two ways, as a version or as the end of "
             f"the title, so no candidate can be called the exact one"
         )
-    elif exact > 1:
+    elif exact > 1 and not (one and answer.full):
         said = f"{read} and several match it exactly, {exact} distinct tracks, so none was chosen"
     elif answer.unreadable:
         said = (
@@ -141,10 +155,16 @@ def _not_chosen(answer: candidates.Answer) -> str:
     elif any(one.exact and not one.track.ref for one in answer.candidates):
         said = f"{read} and an exact match among them carries no identifier, so none was chosen"
     elif answer.full:
+        reached = (
+            f"{exact} releases of one recording that may not be all that match"
+            if one
+            else "one exact match that may not be the only one"
+            if exact
+            else "no exact match found"
+        )
         said = (
             f"{read}, the most read for one row, and the listing goes on past them, "
-            f"so the page bound was reached with "
-            + ("one exact match that may not be the only one" if exact else "no exact match found")
+            f"so the page bound was reached with {reached}" + (f", {left}" if left else "")
         )
     else:
         said = f"{read} and none matches it exactly"
@@ -156,30 +176,96 @@ def _not_chosen(answer: candidates.Answer) -> str:
 
 
 def _isrc_match(
-    account, identity: str, one: match.Wanted, code: str, *, agree: bool, album: str = ""
+    account, identity: str, one: match.Wanted, code: str, *, agree: bool, album: str = "",
+    whose: str = "",
 ) -> tuple[str, str]:
     """The provider track the account's own ISRC match names, or ``""`` and why not.
 
     ``agree`` for a code off the library's file, which must agree with the row;
-    ``album`` is that file's album, for the release tie break (R-572).
+    ``album`` is that file's album, for the release tie break (R-572). ``whose``
+    names where the code came from when it is neither the row's nor its file's.
     """
     remote = account.match_track(
         identity=identity, isrc=code, title=one.listed, artist=one.artist, agree=agree, album=album
     )
     if remote:
         return str(remote), ""
-    whose = "its library file's ISRC" if agree else "its ISRC"
+    whose = whose or ("its library file's ISRC" if agree else "its ISRC")
     return "", account.unmatched_reason(identity) or (
         f"the provider names no single track under {whose} {code}"
     )
 
 
+def _among_releases(
+    answer: candidates.Answer, sole: candidates.Candidate, prefer: frozenset[str]
+) -> str:
+    """The gate's words for a row taken from several releases of one recording."""
+    held = candidates.releases(answer)
+    proven = (
+        f"all under the ISRC {sole.isrc}"
+        if candidates.one_recording(held) == candidates.BY_ISRC
+        else f"with the same artists, title and version and lengths within "
+        f"{candidates.SAME_LENGTH:g} seconds"
+    )
+    rule = (
+        "the release this set already added"
+        if sole.track.ref in prefer
+        else "the earliest release, then the lowest provider id"
+    )
+    return f"chosen from {len(held)} releases of one recording, {proven}: {rule}"
+
+
+def _narrowed(
+    account, identity: str, one: match.Wanted, answer: candidates.Answer
+) -> tuple[candidates.Candidate | None, str]:
+    """The one exact candidate at the page bound that the account's ISRC route names alone.
+
+    ONE PROVIDER CALL, ONLY FOR A ROW THE BOUND ALONE LEFT OPEN (U1163), with
+    ``agree`` so another release must be the row's version to count. Returns the
+    candidate and ``""``; ``None`` and the check that left it open; or ``None``
+    and ``""`` for a row this does not apply to. A LOOKUP THAT FAILS IS NEVER
+    TAKEN: the real account raises every failure as a refusal, which refuses
+    the run whole as a search's does; anything else raised leaves the row out.
+    """
+    sole = candidates.bound_exact(answer)
+    if sole is None:
+        return None, ""
+    code = sole.isrc
+    if not code:
+        return None, "and its one exact match carries no ISRC to narrow the search by"
+    lookup = f"the provider's ISRC lookup of {code}"
+    try:
+        remote, said = _isrc_match(
+            account, identity, one, code, agree=True, whose="its one exact match's ISRC"
+        )
+    except CratekitError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - the row is left out and the failure said
+        return None, f"and {lookup} failed ({exc}), so it was not taken"
+    if remote == sole.track.ref:
+        return sole, ""
+    if remote:
+        return None, f"and {lookup} names another track, {remote}, so it was not taken"
+    return None, f"and {lookup} did not name it alone ({said}), so it was not taken"
+
+
+def _narrowed_said(sole: candidates.Candidate) -> str:
+    return (
+        f"the one exact match when the search reached its page bound, taken because the "
+        f"provider's ISRC lookup of {sole.isrc} names it alone among the releases agreeing "
+        f"with the row"
+    )
+
+
 def match_rows(
-    cfg: config.Config, wanted: Sequence[match.Wanted], account, *, open_items_block: bool = True
+    cfg: config.Config, wanted: Sequence[match.Wanted], account, *,
+    prefer: frozenset[str] = frozenset(), open_items_block: bool = True,
 ) -> tuple[sets.SetRow, ...]:
     """Each row of the set, matched to one provider track or left out with why.
 
     The catalogue is resolved only when a row has to be searched for.
+    ``prefer`` is what the set already added, so a rerun takes the release of
+    one recording it took before rather than a second one (U1163).
     ``open_items_block`` False matches past a row's unanswered review item, for
     ``intake missing`` closing an item the set had matched (U1166); an answer
     still decides the row.
@@ -225,10 +311,22 @@ def match_rows(
 
                 held.append(catalogue.resolve(cfg))
             answer = _searched(held[0], one)
-            sole = candidates.sole_exact(answer)
+            sole = candidates.sole_exact(answer, prefer=prefer)
+            if sole is not None and len(answer.exact_refs) > 1:
+                decided.append(sets.SetRow(
+                    **row, remote_id=sole.track.ref, how=SAME_RECORDING,
+                    chosen=_among_releases(answer, sole, prefer),
+                ))
+                continue
             if sole is not None:
                 decided.append(sets.SetRow(**row, remote_id=sole.track.ref, how="search"))
                 continue
-            reason = _not_chosen(answer)
+            sole, left = _narrowed(account, identity, one, answer)
+            if sole is not None:
+                decided.append(sets.SetRow(
+                    **row, remote_id=sole.track.ref, how=NARROWED, chosen=_narrowed_said(sole)
+                ))
+                continue
+            reason = _not_chosen(answer, left)
             decided.append(sets.SetRow(**row, reason=f"{said}; {reason}" if said else reason))
     return tuple(decided)

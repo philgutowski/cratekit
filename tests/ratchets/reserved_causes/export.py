@@ -50,7 +50,7 @@ KEBAB_LITERALS = {
     'export/set_common.py': ['credential-missing', 'intake-list-unusable', 'internal-error'],
     # 2026-12-21, U1166: the set playlist intake missing reads could not be read.
     'export/set_left_out.py': ['unavailable-transient'],
-    'export/set_match.py': ['library-isrc', 'unavailable-transient'],
+    'export/set_match.py': ['library-isrc', 'same-recording', 'unavailable-transient'],
     'export/set_rename.py': [
         'export-set-rename-unresolved',
         'intake-list-unusable',

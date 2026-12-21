@@ -109,7 +109,8 @@ def on_set(cfg: config.Config, given: str, missing: Sequence[match.Wanted]) -> O
     if not missing or not recorded.added:
         return OnSet(name, recorded=True)
     account = _Deferred(cfg)
-    rows = match_rows(cfg, missing, account, open_items_block=False)
+    # AS THE RERUN MATCHES, preferring the release the set already added (U1163).
+    rows = match_rows(cfg, missing, account, prefer=recorded.added, open_items_block=False)
     try:
         planned = sets.plan_set(cfg, name, rows, account, year=recorded.year)
     except CratekitError:
