@@ -186,3 +186,21 @@ def test_the_ledger_is_read_and_never_written(built):
     before = ledger._load(cfg)
     _missing(path)
     assert ledger._load(cfg) == before
+
+
+def test_a_row_answered_in_review_with_the_sets_track_is_skipped_and_left_as_answered(built):
+    cfg, fake, held, path = built
+    item_id = _open_item(cfg, ROWS[0], "tid-1", "tid-1x")
+    with review.open_store(cfg) as items:
+        review.resolve(items, item_id, review.Verdict.ACCEPTED, option="tid-1", actor="a-person")
+    fake.searches[FIVE] = [Hit("tid-5", *FIVE)]
+    summary = _summary(_missing(path))
+    assert summary["on_set"] == 4 and summary["on_set_closed"] == []
+    assert _item(cfg, item_id).actor == "a-person"
+
+
+def test_export_set_alone_still_reads_an_open_item_as_waiting(built):
+    cfg, fake, held, path = built
+    _open_item(cfg, ROWS[0], "tid-1", "tid-1x")
+    first = _tracks(_built(path, "abort"))[0]
+    assert first["action"] == "unmatched" and first["id"] in (None, "")

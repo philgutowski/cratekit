@@ -1,0 +1,74 @@
+name = "u1166"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_recorded_added"
+description = "on_set: pass over a row whose track the playlist holds though the set never recorded adding it"
+file = "src/cratekit/export/set_left_out.py"
+surface = "user"
+tests = ["tests/test_intake_missing_on_set.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py"]
+old = '''    held = planned.on_playlist & recorded.added'''
+new = '''    held = planned.on_playlist'''
+
+[[rows]]
+id = "A2_on_the_playlist"
+description = "on_set: pass over every matched row, so a track taken off by hand is not offered again"
+file = "src/cratekit/export/set_left_out.py"
+surface = "user"
+tests = ["tests/test_intake_missing_on_set.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py"]
+old = '''        if row.matched and row.remote_id in held'''
+new = '''        if row.matched'''
+
+[[rows]]
+id = "A3_option_offered"
+description = "_close: answer an open item with the set's track though it is not a candidate the item offers"
+file = "src/cratekit/export/set_left_out.py"
+surface = "user"
+tests = ["tests/test_intake_missing_on_set.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py"]
+old = '''            if track not in {option.option_id for option in held.options}:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "A4_answered_left"
+description = "_close: answer an item a person already answered"
+file = "src/cratekit/export/set_left_out.py"
+surface = "user"
+tests = ["tests/test_intake_missing_on_set.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py"]
+old = '''            if held is None or held.resolved:'''
+new = '''            if held is None:'''
+
+[[rows]]
+id = "B1_open_item_passed"
+description = "match_rows: an open item leaves the row out even for intake missing, so its item is never closed"
+file = "src/cratekit/export/set_match.py"
+surface = "user"
+tests = ["tests/test_intake_missing_on_set.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py"]
+old = '''            if answered is not None and not open_items_block and answered.state == candidates.WAITING:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "B2_default_blocks"
+description = "match_rows: export set itself matches past an open item"
+file = "src/cratekit/export/set_match.py"
+surface = "user"
+tests = ["tests/test_intake_missing_on_set.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py"]
+old = '''    cfg: config.Config, wanted: Sequence[match.Wanted], account, *, open_items_block: bool = True'''
+new = '''    cfg: config.Config, wanted: Sequence[match.Wanted], account, *, open_items_block: bool = False'''
+
+[[rows]]
+id = "C1_rest_taken"
+description = "_missing_for_list: offer the rows the set holds as before"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_missing_on_set.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py"]
+old = '''    missing = on_set.rest(missing)'''
+new = '''    missing = list(missing)'''
+
+[[rows]]
+id = "C2_set_flag"
+description = "_missing_for_list: ignore --set and look the set up by the tracklist's name"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_missing_on_set.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py"]
+old = '''    given = ctx.args.set_name if ctx.args.set_name is not None else set_cli.name_of(path)'''
+new = '''    given = set_cli.name_of(path)'''
