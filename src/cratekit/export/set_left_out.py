@@ -11,7 +11,7 @@ tracklist with no recorded set asks nothing of the account.
 
 One difference from the set's own match: a row's OPEN review item does not
 leave it out here, since an item opened for a row the set had matched is what
-this closes. It is answered accepted with the matched track, and only when
+this closes, by :func:`close` once nothing can refuse. It is answered accepted with the matched track, and only when
 that track is one of the candidates it offers, so the set's next run reads
 the row as the same track rather than as waiting. A rejected or stalled answer
 still leaves the row out and offered as now.
@@ -24,7 +24,7 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from cratekit.acquire import match
 from cratekit.core import config, review
@@ -73,12 +73,18 @@ def _playlist_unread(name: str, remote_id: str, exc: Exception) -> CratekitError
     )
 
 
-def _close(cfg: config.Config, skipped: Sequence[tuple[match.Wanted, str]]):
-    """Answer each skipped row's open item with its track, where the item offers it."""
+def close(cfg: config.Config, found: OnSet) -> OnSet:
+    """Answer each skipped row's open item with its track, where the item offers it.
+
+    THE CALLER'S LAST WRITE, after every path that can refuse, so a refused run
+    has answered nothing it does not say.
+    """
+    if not found.skipped:
+        return found
     closed: list[str] = []
     left: list[str] = []
     with review.open_store(cfg) as items:
-        for one, track in skipped:
+        for one, track in found.skipped:
             held = review.find(items, candidates.item_id(one))
             if held is None or held.resolved:
                 continue
@@ -87,11 +93,15 @@ def _close(cfg: config.Config, skipped: Sequence[tuple[match.Wanted, str]]):
                 continue
             review.resolve(items, held.item_id, review.Verdict.ACCEPTED, option=track, actor=ACTOR)
             closed.append(held.item_id)
-    return tuple(closed), tuple(left)
+    return replace(found, closed=tuple(closed), left_open=tuple(left))
 
 
 def on_set(cfg: config.Config, given: str, missing: Sequence[match.Wanted]) -> OnSet:
-    """The missing rows the set recorded under ``given`` already holds, its items closed."""
+    """The missing rows the set recorded under ``given`` already holds. Writes nothing.
+
+    Each row is searched here as the set's rerun searches it, so a row not
+    passed over is searched again by the caller's own offer (a residual).
+    """
     name = set_name(given)
     recorded = ledger.set_playlist(cfg, name) if name else None
     if recorded is None:
@@ -114,8 +124,7 @@ def on_set(cfg: config.Config, given: str, missing: Sequence[match.Wanted]) -> O
         for one, row in zip(missing, rows, strict=True)
         if row.matched and row.remote_id in held
     )
-    closed, left = _close(cfg, skipped) if skipped else ((), ())
-    return OnSet(name, recorded=True, skipped=skipped, closed=closed, left_open=left)
+    return OnSet(name, recorded=True, skipped=skipped)
 
 
-__all__ = ["ACTOR", "OnSet", "on_set"]
+__all__ = ["ACTOR", "OnSet", "close", "on_set"]

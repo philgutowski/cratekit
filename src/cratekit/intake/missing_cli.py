@@ -1226,18 +1226,25 @@ def _missing_for_list(ctx, given: str) -> Envelope:
     counts, missing, view = _resolved(ctx, cfg, path, subject)
     from cratekit.export import set_cli, set_left_out
 
-    # THE ROWS EXPORT SET ALREADY HOLDS BEFORE ANY ROW IS NAMED OR OFFERED
-    # (U1166), so a row on the set's playlist spends no search and opens no item.
-    given = ctx.args.set_name if ctx.args.set_name is not None else set_cli.name_of(path)
-    on_set = set_left_out.on_set(cfg, given, missing)
-    missing = on_set.rest(missing)
-    named: list[match.Wanted] = []
-    by_isrc = 0
-    proposals: list[candidates.Proposal] = []
     out: Path | None = None
     if missing:
         # THE FOLDER BEFORE THE PROVIDER, so a bad --out spends no lookup.
         out = _out_dir(ctx, subject)
+    # THE ROWS EXPORT SET ALREADY HOLDS BEFORE ANY ROW IS NAMED OR OFFERED
+    # (U1166), so a row on the set's playlist opens no item and is not listed.
+    given = ctx.args.set_name if ctx.args.set_name is not None else set_cli.name_of(path)
+    on_set = set_left_out.on_set(cfg, given, missing)
+    if ctx.args.set_name is not None and not on_set.recorded:
+        # A NAME THAT NAMES NO SET IS REFUSED, or a typo offers every row again.
+        raise _unusable(f"--set names {on_set.name!r}, and no set playlist is recorded under "
+                        f"it, so no row could be told from one the set already holds",
+                        "name the set as export set made it, or drop --set",
+                        set_name=on_set.name, **subject)
+    missing = on_set.rest(missing)
+    named: list[match.Wanted] = []
+    by_isrc = 0
+    proposals: list[candidates.Proposal] = []
+    if missing:
         # ONLY THE PROVIDER'S OWN IDENTIFIER NAMES A ROW, the emitter's rule: a
         # row carrying another service's id is written with none, so it is bare.
         resolve = _catalogue_once(cfg)
@@ -1272,7 +1279,7 @@ def _missing_for_list(ctx, given: str) -> Envelope:
                       source_ref=str(path)) for row in rows}
         written = _written_or_refuse(out, found_name(path, rows, provenance), rows, provenance,
                                      subject)
-    return _found_report(ctx, path, subject, counts, by_isrc, proposals, written, on_set)
+    return _found_report(ctx, cfg, path, subject, counts, by_isrc, proposals, written, on_set)
 
 
 def _on_set_check(on_set) -> dict[str, Any]:
@@ -1291,7 +1298,7 @@ def _on_set_check(on_set) -> dict[str, Any]:
     return _check("on-set", "info", said)
 
 
-def _found_report(ctx, path, subject, counts, by_isrc, proposals, written, on_set) -> Envelope:
+def _found_report(ctx, cfg, path, subject, counts, by_isrc, proposals, written, on_set) -> Envelope:
     """The ``--list`` refusal for nothing routed, then its checks and summary."""
     listed = len(written.listed)
 
@@ -1305,7 +1312,7 @@ def _found_report(ctx, path, subject, counts, by_isrc, proposals, written, on_se
     unfound = of(candidates.NO_CANDIDATES, candidates.REJECTED, candidates.STALLED)
     unfound_said = "; ".join(f"{one.wanted.artist} - {one.wanted.listed}: {one.reason}"
                              for one in unfound)
-    if unfound and not listed and not asked:
+    if unfound and not listed and not asked and not on_set.skipped:
         # MISSING TRACKS, NOTHING WRITTEN AND NOTHING ASKED IS NOT NOTHING TO DO.
         raise _unusable(
             f"{len(unfound)} missing track(s) and the provider has a route to none of "
@@ -1315,6 +1322,10 @@ def _found_report(ctx, path, subject, counts, by_isrc, proposals, written, on_se
             "a rejected or stalled row is asked again after: crate review clear ITEM_ID",
             tracks=[one.to_json() for one in unfound], **subject,
         )
+    from cratekit.export import set_left_out
+
+    # THE ITEMS CLOSED LAST, once nothing left can refuse (U1166).
+    on_set = set_left_out.close(cfg, on_set)
     command = _command("acquire", "download", path=written.list_path)
     again = _command("intake", "missing", "--list", path=path)
     review_command = f"crate review list --queue {candidates.QUEUE} --kind {candidates.KIND}"
@@ -1323,9 +1334,10 @@ def _found_report(ctx, path, subject, counts, by_isrc, proposals, written, on_se
     elif asked:
         said = f"nothing listed yet: {len(asked)} row(s) are waiting in review; answer them, " \
             f"then run: {again}"
-    elif on_set.skipped and not proposals:
-        said = (f"nothing listed: every missing track of this list is on the set playlist "
-                f"{on_set.name!r} already")
+    elif on_set.skipped:
+        said = (f"nothing listed: {len(on_set.skipped)} missing track(s) of this list are on "
+                f"the set playlist {on_set.name!r} already"
+                + ("; the rest have no route to a download" if unfound else ""))
     else:
         said = "nothing listed: no track in this list is missing"
     checks = [

@@ -204,3 +204,76 @@ def test_export_set_alone_still_reads_an_open_item_as_waiting(built):
     _open_item(cfg, ROWS[0], "tid-1", "tid-1x")
     first = _tracks(_built(path, "abort"))[0]
     assert first["action"] == "unmatched" and first["id"] in (None, "")
+
+
+def test_the_rows_a_set_left_out_with_no_route_still_say_the_skip(built):
+    # The fifth row has no search hit, as when export set left it out.
+    cfg, _fake, _held, path = built
+    item_id = _open_item(cfg, ROWS[0], "tid-1", "tid-1x")
+    envelope = _missing(path)
+    summary = _summary(envelope)
+    assert (summary["on_set"], summary["written"], summary["unfound"]) == (4, 0, 1)
+    assert summary["on_set_closed"] == [item_id]
+    assert envelope["outcome"] == "no_op"
+    assert _check(envelope, "unfound")["status"] == "fail"
+    assert "4 missing track(s) of this list are on the set playlist" in _check(
+        envelope, "written")["detail"]
+
+
+def test_a_bad_out_is_refused_before_the_account_and_closes_nothing(built, monkeypatch, tmp_path):
+    cfg, fake, _held, path = built
+    item_id = _open_item(cfg, ROWS[0], "tid-1", "tid-1x")
+
+    def never(cfg):
+        raise AssertionError("a bad --out spends no lookup")
+
+    monkeypatch.setattr(account_module, "resolve", never)
+    blocked = tmp_path / "a-file"
+    blocked.write_text("", encoding="utf-8")
+    code, _envelope = drive(["intake", "missing", "--list", str(path), "--out", str(blocked)])
+    assert code != int(ExitCode.OK)
+    assert fake.searched_for == [] and _item(cfg, item_id).verdict is None
+
+
+def test_a_later_search_failure_closes_no_item(built):
+    cfg, fake, _held, path = built
+    item_id = _open_item(cfg, ROWS[0], "tid-1", "tid-1x")
+    fake.searches[FIVE] = [Hit("tid-5", *FIVE)]
+    real = fake.search_tracks
+
+    def failing(artist, title, **kwargs):
+        if fake.searched_for.count(FIVE) >= 1 and (artist, title) == FIVE:
+            raise RuntimeError("the provider went away")
+        return real(artist, title, **kwargs)
+
+    fake.search_tracks = failing
+    code, _envelope = drive(["intake", "missing", "--list", str(path)])
+    assert code != int(ExitCode.OK)
+    assert _item(cfg, item_id).verdict is None
+
+
+def test_a_set_name_that_names_no_recorded_set_is_refused(built):
+    _cfg, _fake, _held, path = built
+    code, envelope = drive(["intake", "missing", "--list", str(path), "--set", "No Such Set"])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    assert "No Such Set" in envelope["cause"]["message"]
+
+
+def test_set_without_list_is_refused(built):
+    code, envelope = drive(["intake", "missing", "--job", "J1", "--set", NAME])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    assert "--set" in envelope["cause"]["message"]
+
+
+def test_an_account_whose_playlist_cannot_be_read_refuses_with_nothing_written(built):
+    cfg, fake, held, path = built
+    item_id = _open_item(cfg, ROWS[0], "tid-1", "tid-1x")
+
+    def unreadable(playlist_id):
+        raise RuntimeError("the account went away")
+
+    held.playlist_tracks = unreadable
+    code, envelope = drive(["intake", "missing", "--list", str(path)])
+    assert code != int(ExitCode.OK), envelope
+    assert envelope["cause"]["detail"]["name"] == NAME
+    assert _item(cfg, item_id).verdict is None

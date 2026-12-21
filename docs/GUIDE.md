@@ -1586,12 +1586,15 @@ crate intake missing --list PATH --set NAME   # its rows export set holds under 
   own rerun matches it, and passed over when the set recorded adding that
   track and its playlist still holds it, counted as `on_set`. A track taken
   off the playlist by hand, or one a line matched to nothing, is offered as
-  before. An open review item for a passed over line is closed as accepted
+  before (or listed, when an earlier run closed its item with it). An open
+  review item for a passed over line is closed as accepted
   with the set's track when it offers that track (`on_set_closed`), so the
   next `export set` reads the line as matched; one that does not offer it is
   left open and named (`on_set_left_open`). The set is looked up by the
   tracklist's own name, or by `--set NAME` for one made with `export set
-  --name`. A tracklist with no recorded set asks the account nothing.
+  --name`; a `--set` naming no recorded set is refused. A tracklist with no
+  recorded set asks the account nothing. Items are closed last, so a refused
+  run has closed none.
 - A missing track already sitting in download staging (same ISRC) is counted
   `staged` and not listed. `--staging FOLDER` reads that folder instead, such
   as a set's own under `intake land-set`, so a file in staging itself is not
