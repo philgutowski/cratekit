@@ -74,9 +74,22 @@ was run from once every item reads. macOS leaves a changed item readable by
 the Python that changed it alone, so while another recorded Python is on
 disk an existing item is never changed by a refresh (a provider session's
 new token, from any run) or by any save with nobody at a terminal: the item
-keeps its value. A held refresh is reported `provider-session-not-stored`
-(`KeychainSaveHeld`) and the next run refreshes again; a held `crate login`
-or setup fails, and is recorded again at a terminal. A value you record at
+keeps its value. A refreshed provider session that the shared item holds
+back is kept instead in an item of the Python's own, read by that Python
+alone and never asked about by `crate keychain allow` or doctor, and the
+next run of the same Python signs in from it, warning nothing, for as long
+as it is a refresh of what the shared item holds: a session recorded since
+with `crate login` is read instead. An own copy that is stale or that the
+keychain will not let it read is passed over for the shared item. One the
+provider refuses at an account verb's sign in is passed over and replaced
+by the session the shared item signs in with; a download signs in from the
+own copy alone. An own copy the keychain will not let its Python read or
+change is never replaced by Cratekit: delete it in Keychain Access, where
+it is the `cratekit` item named `provider-session@` and a digest, which the
+refusal and the warning name. A refresh of a session a `crate login`
+replaced while the run was open is kept nowhere, so the login is read. Only a refresh kept nowhere is reported
+`provider-session-not-stored`, once a run, naming why and what to do; a held
+`crate login` or setup fails, and is recorded again at a terminal. A value you record at
 a terminal (`crate login`, setup) is changed, its access left as it is, and
 the run warns `keychain-access-not-kept` naming the item; a first save adds
 the item naming every recorded Python, and warns the same way with the
@@ -134,7 +147,10 @@ outage to wait out; the session is kept. A session the provider refreshed at
 sign in that the keychain cannot take is not stored, and the verb goes on: it
 says so in a `provider-session-not-stored` warning beside its own answer,
 naming the failure and, when the macOS keychain refused it, its Security
-status number, and the next run signs in again from the stored session.
+status number and what to do, and the next run signs in again from the
+stored session. On macOS a refresh the shared item holds back is first kept
+in the Python's own item (above), so this warning means it could be kept
+nowhere.
 
 A library is bound to the streaming account its account state describes: its
 paired playlists, the marks a pass wrote, the outbound ledger and the playlist
