@@ -259,13 +259,16 @@ def _narrowed_said(sole: candidates.Candidate) -> str:
 
 def match_rows(
     cfg: config.Config, wanted: Sequence[match.Wanted], account, *,
-    prefer: frozenset[str] = frozenset(),
+    prefer: frozenset[str] = frozenset(), open_items_block: bool = True,
 ) -> tuple[sets.SetRow, ...]:
     """Each row of the set, matched to one provider track or left out with why.
 
     The catalogue is resolved only when a row has to be searched for.
     ``prefer`` is what the set already added, so a rerun takes the release of
     one recording it took before rather than a second one (U1163).
+    ``open_items_block`` False matches past a row's unanswered review item, for
+    ``intake missing`` closing an item the set had matched (U1166); an answer
+    still decides the row.
     """
     held: list[catalogue.Catalogue] = []
     library = _Library(cfg)
@@ -286,6 +289,8 @@ def match_rows(
                     continue
             # A PERSON'S ANSWER BEFORE THE LIBRARY'S FILE, never overridden by a tag.
             answered = candidates.settled(items, one)
+            if answered is not None and not open_items_block and answered.state == candidates.WAITING:
+                answered = None
             if answered is not None:
                 if answered.state == candidates.ACCEPTED and answered.track is not None:
                     decided.append(sets.SetRow(**row, remote_id=answered.track.ref, how="accepted"))
