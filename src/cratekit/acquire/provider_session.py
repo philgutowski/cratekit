@@ -146,8 +146,11 @@ def failure_label(exc: BaseException) -> str:
     """A store failure as a warning names it: its class, and the keychain's
     Security status when one refused it (U1052), never its words."""
     status = getattr(exc, "status", None)
+    item = getattr(exc, "item", None)
     name = type(exc).__name__
-    return name if status is None else f"{name} with Security status {status}"
+    label = name if status is None else f"{name} with Security status {status}"
+    # The own copy's item name, never a value (U1165).
+    return label if item is None else f"{label} for the keychain item {item!r}"
 
 
 def unstored() -> tuple[str, ...]:
@@ -164,10 +167,10 @@ def _to_auth_failure(exc: secrets.CredentialError) -> AdapterAuthFailed | Adapte
 
 #: What to do about a refresh kept nowhere, said beside its warning (U1165).
 UNSTORED_REMEDY = (
-    "if it repeats on a Mac, delete this Python's own copy in Keychain Access, the "
-    "cratekit item named provider-session@ and a digest that the refusal names, so the "
-    "next refresh adds it afresh; elsewhere, install a keychain backend this Python "
-    "can write to"
+    "on a Mac, unlock the login keychain if it was locked, and if it repeats "
+    "unlocked, delete the keychain item named above, this Python's own copy, in "
+    "Keychain Access, so the next refresh adds it afresh; elsewhere, install a "
+    "keychain backend this Python can write to"
 )
 
 
@@ -316,7 +319,8 @@ def _from_own(name: str, stored: Any) -> bool:
     """Whether ``stored`` was this Python's own copy rather than the shared item's."""
     try:
         shared = secrets.get_json(name, shared=True)
-    except secrets.CredentialError:
+    except (secrets.CredentialError, CratekitError):
+        # Unread: the refusal the login met stands.
         return False
     return _canonical(shared) != _canonical(stored)
 
@@ -552,7 +556,7 @@ def write_back(
             return False
     # A refresh, never changing an item another recorded Python reads (U1061),
     # kept in this Python's own copy when the shared item holds it back (U1165).
-    secrets.set_json(name, refreshed, refresh=True)
+    secrets.set_json(name, refreshed, refresh=True, refresh_of=stored)
     return True
 
 

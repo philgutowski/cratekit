@@ -425,12 +425,10 @@ def _base(shared: str) -> str:
     return hashlib.sha256(shared.encode("utf-8")).hexdigest()
 
 
-def _own_read(security: keychain_mac.Security, name: str, shared: str) -> str | None:
-    """This interpreter's kept refresh of ``shared``, or None.
+def _own_kept(security: keychain_mac.Security, name: str) -> dict | None:
+    """This interpreter's own item for ``name`` as its two fields, or None.
 
-    Never asks. None for an own item that is absent, refused, unreadable or
-    stale, a refresh of a value other than the one the shared item holds now
-    (as after a ``crate login``), so the caller reads the shared value.
+    Never asks. None for an own item that is absent, refused or unreadable.
     """
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
@@ -444,16 +442,51 @@ def _own_read(security: keychain_mac.Security, name: str, shared: str) -> str | 
         kept = json.loads(raw)
     except ValueError:
         return None
-    if not isinstance(kept, dict) or kept.get(OWN_BASE) != _base(shared):
+    if not isinstance(kept, dict):
         return None
     value = kept.get(OWN_VALUE)
-    return value if isinstance(value, str) and value else None
+    return kept if isinstance(value, str) and value else None
 
 
-def _own_refused(name: str, own: str, status: int) -> CredentialError | KeychainApprovalNeeded:
-    """The refusal of a keep, naming the item and what removes it, never the value."""
+def _own_read(security: keychain_mac.Security, name: str, shared: str) -> str | None:
+    """This interpreter's kept refresh of ``shared``, or None.
+
+    Never asks. None for an own item that is absent, refused, unreadable or
+    stale, a refresh of a value other than the one the shared item holds now
+    (as after a ``crate login``), so the caller reads the shared value.
+    """
+    kept = _own_kept(security, name)
+    if kept is None or kept.get(OWN_BASE) != _base(shared):
+        return None
+    return kept[OWN_VALUE]
+
+
+def _own_refused(
+    name: str, own: str, status: int, *, absent: bool,
+) -> CredentialError | KeychainApprovalNeeded:
+    """The refusal of a keep, naming the item and what mends it, never the value.
+
+    The item's name rides on the refusal as ``item``, so a warning that names
+    the failure by its class names the item too.
+    """
+    refused = _own_refusal(name, own, status, absent=absent)
+    refused.item = own
+    return refused
+
+
+def _own_refusal(
+    name: str, own: str, status: int, *, absent: bool,
+) -> CredentialError | KeychainApprovalNeeded:
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
+    if absent:
+        # An add the keychain would ask about: locked, with nobody to unlock it.
+        step = "at the Mac, unlock the login keychain, so the next refresh adds it"
+    else:
+        step = (
+            f"at the Mac, delete the item {own!r} of the service {SERVICE!r} in "
+            f"Keychain Access, so the next refresh adds it afresh"
+        )
     if status == keychain_mac.INTERACTION_NOT_ALLOWED:
         return KeychainApprovalNeeded(
             Cause(
@@ -465,10 +498,7 @@ def _own_refused(name: str, own: str, status: int) -> CredentialError | Keychain
                 ),
                 remediation=Remediation(
                     remedy=ProductRemedy.ALLOW_KEYCHAIN_ACCESS,
-                    steps=(
-                        f"at the Mac, delete the item {own!r} of the service {SERVICE!r} "
-                        f"in Keychain Access, so the next refresh adds it afresh",
-                    ),
+                    steps=(step,),
                 ),
                 scope=Scope.RUN,
                 origin=("core", "secrets"),
@@ -513,7 +543,7 @@ def _own_keep(security: keychain_mac.Security, name: str, value: str, shared: st
     except Exception as exc:  # see _unavailable: the keychain's failures are open-ended
         raise _unavailable("keep this Python's own copy of", name, exc) from exc
     if status != keychain_mac.OK:
-        raise _own_refused(name, own, status)
+        raise _own_refused(name, own, status, absent=found == keychain_mac.ITEM_NOT_FOUND)
     if _own_read(security, name, shared) != value:
         raise _unavailable(
             "keep this Python's own copy of", name,
@@ -637,7 +667,7 @@ def get(name: str, *, shared: bool = False) -> str:
     return value
 
 
-def set(name: str, value: str, *, refresh: bool = False) -> None:
+def set(name: str, value: str, *, refresh: bool = False, refresh_of: str | None = None) -> None:
     """Record a credential and note its NAME in the presence index.
 
     ``refresh`` says the value is one the program refreshed for itself, such
@@ -645,7 +675,9 @@ def set(name: str, value: str, *, refresh: bool = False) -> None:
     on macOS it never changes an item another recorded interpreter reads
     (U1061). Held there, it is kept in this interpreter's own item instead,
     which :func:`get` answers while it is a refresh of the shared value
-    (U1165); only a refresh kept nowhere raises.
+    (U1165), when ``refresh_of``, the value it refreshed, is what the shared
+    item or this interpreter's own copy still answers; only a refresh kept
+    nowhere raises.
 
     Shadows the builtin inside this module; callers reach it as
     ``secrets.set``. An empty value is refused, since backends disagree on
@@ -671,7 +703,9 @@ def set(name: str, value: str, *, refresh: bool = False) -> None:
     with _index_locked("record"):
         security = _security()
         if security is not None:
-            stored = _mac_save_or_keep(security, str(name), value, refresh=refresh)
+            stored = _mac_save_or_keep(
+                security, str(name), value, refresh=refresh, refresh_of=refresh_of,
+            )
         else:
             try:
                 keyring.set_password(SERVICE, str(name), value)
@@ -690,13 +724,18 @@ def set(name: str, value: str, *, refresh: bool = False) -> None:
 
 def _mac_save_or_keep(
     security: keychain_mac.Security, name: str, value: str, *, refresh: bool,
+    refresh_of: str | None = None,
 ) -> str | None:
     """The shared save, and for a refresh this interpreter's own copy (U1165).
 
     A refresh the shared item holds back is kept in the own item as a refresh
-    of what the shared item holds. A refresh the shared item already holds
-    replaces an own copy that would answer in its place, so :func:`get`
-    answers what was saved. Answers the value now read back.
+    of what the shared item holds, but only while that is what it refreshed:
+    with ``refresh_of``, the value the run started from, a shared item changed
+    since (a ``crate login`` while the run was open) holds the refresh back,
+    kept nowhere, rather than let it answer over the newer value. A refresh
+    the shared item already holds replaces an own copy that would answer in
+    its place, so :func:`get` answers what was saved. Answers the value now
+    read back.
     """
     from cratekit.core import keychain_mac  # noqa: PLC0415 - loaded with the seam
 
@@ -711,6 +750,11 @@ def _mac_save_or_keep(
             raise _unavailable("read", name, exc) from exc
         if status != keychain_mac.OK or not shared:
             raise
+        if refresh_of is not None and refresh_of != shared:
+            kept = _own_kept(security, name)
+            if kept is None or kept.get(OWN_BASE) != _base(shared):
+                # The shared item changed since the run read it.
+                raise
         _own_keep(security, name, value, shared)
         return value
     if refresh and stored == value:
@@ -760,9 +804,14 @@ def get_json(name: str, *, shared: bool = False) -> dict:
     return payload
 
 
-def set_json(name: str, payload: dict, *, refresh: bool = False) -> None:
+def set_json(
+    name: str, payload: dict, *, refresh: bool = False, refresh_of: dict | None = None,
+) -> None:
     """Store a multi-field credential as one blob, sorted so rewrites are stable."""
-    set(name, json.dumps(payload, sort_keys=True), refresh=refresh)
+    set(
+        name, json.dumps(payload, sort_keys=True), refresh=refresh,
+        refresh_of=None if refresh_of is None else json.dumps(refresh_of, sort_keys=True),
+    )
 
 
 # Presence, without retrieval

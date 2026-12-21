@@ -150,10 +150,15 @@ def test_the_own_item_is_changed_in_place_and_a_same_value_changes_nothing(mac):
 def test_a_refresh_is_kept_on_a_locked_keychain_by_nothing_and_raises_no_dialog(mac):
     mac.locked = True
 
-    with pytest.raises(secrets.KeychainApprovalNeeded):
+    with pytest.raises(secrets.KeychainApprovalNeeded) as refused:
         keep("kept")
 
     assert mac.dialogs == 0
+    steps = " ".join(refused.value.cause.remediation.steps)
+    assert "unlock the login keychain" in steps and "delete" not in steps, (
+        "round two: no item exists to delete"
+    )
+    assert refused.value.item == secrets._own_name(SESSION)
     assert secrets._own_name(SESSION) not in mac.items
     shared_untouched(mac)
 
@@ -179,6 +184,7 @@ def test_an_own_item_this_python_may_not_read_is_never_changed_and_named_in_the_
     assert not [call for call in mac.calls if call[0] == "update"]
     steps = " ".join(refused.value.cause.remediation.steps)
     assert secrets._own_name(SESSION) in steps and "Keychain Access" in steps
+    assert "unlock" not in steps
     assert "keychain allow" not in steps, "the allow verb never reaches the own item"
     assert CANARY not in str(refused.value) and CANARY not in repr(refused.value.cause)
 
@@ -456,7 +462,10 @@ def test_a_refresh_kept_nowhere_is_noted_once_with_the_own_items_refusal(mac, mo
     client = provider_session.client_session(gate=quick_gate())
 
     assert client.access_token == REFRESHED
-    assert noted() == ("CredentialBackendUnavailable with Security status -25293",)
+    assert noted() == (
+        "CredentialBackendUnavailable with Security status -25293 for the keychain item "
+        f"{secrets._own_name(SESSION)!r}",
+    )
     shared_untouched(mac)
     assert own(mac) is None
 
@@ -482,8 +491,9 @@ def test_a_verb_whose_refresh_is_kept_nowhere_warns_once_naming_the_remedy(
     said = not_stored(envelope)
     assert len(said) == 1, envelope.get("warnings")
     assert "-25293" in said[0]
-    assert "delete this Python's own copy in Keychain Access" in said[0]
-    assert "provider-session@" in said[0]
+    assert f"for the keychain item {secrets._own_name(SESSION)!r}" in said[0], said[0]
+    assert "unlock the login keychain" in said[0]
+    assert "delete the keychain item named above" in said[0]
     shown = json.dumps(envelope)
     for token in TOKENS:
         assert token not in shown
@@ -510,3 +520,96 @@ def test_no_session_value_reaches_a_log_a_file_or_a_message(
         if path.is_file():
             data = path.read_bytes()
             assert not any(token.encode() in data for token in TOKENS), path
+
+
+# Round two
+
+
+def _login_meanwhile(mac: FakeSecurity, recorded: dict):
+    """A person's crate login, at a terminal, by this Python, landing while a run is open."""
+
+    def login() -> None:
+        mac.hold(SESSION, json.dumps(recorded, sort_keys=True), ME, OTHER)
+
+    return login
+
+
+class Overlapped(Client):
+    """A client whose sign in lets a crate login land before the run writes back."""
+
+    meanwhile = None
+
+    def load_oauth_session(self, *args, **kwargs) -> bool:
+        answered = super().load_oauth_session(*args, **kwargs)
+        if Overlapped.meanwhile is not None:
+            Overlapped.meanwhile()
+            Overlapped.meanwhile = None
+        return answered
+
+
+class OverlappedFactory(Factory):
+    def __call__(self) -> Client:
+        self.built.append(Overlapped(**self.client))
+        return self.built[-1]
+
+
+@pytest.mark.parametrize("first", ["shared", "own"])
+def test_a_login_recorded_while_a_run_is_open_is_never_answered_over_by_its_refresh(
+    mac, monkeypatch, noted, first,
+):
+    """Round two's BLOCKING: the run's refresh is of a session the login replaced."""
+    if first == "own":
+        use(monkeypatch, Factory(refresh_to=REFRESHED))
+        provider_session.client_session(gate=quick_gate())
+    recorded = {**STORED, "access_token": "FAKE-value-9"}
+    monkeypatch.setattr(Overlapped, "meanwhile", _login_meanwhile(mac, recorded))
+    use(monkeypatch, OverlappedFactory(refresh_to=AGAIN))
+
+    provider_session.client_session(gate=quick_gate())
+
+    assert noted() == ("KeychainSaveHeld",), "the stale refresh is kept nowhere, and said"
+    assert secrets.get_json(SESSION) == recorded
+    factory = use(monkeypatch, Factory())
+    provider_session.client_session(gate=quick_gate())
+    assert factory.built[0].logged_in_with == "FAKE-value-9"
+
+
+def test_a_refresh_by_another_run_of_this_python_since_still_keeps(mac, monkeypatch, noted):
+    """Two runs of one Python: the later write back is still a refresh of the shared value."""
+    secrets.set(SESSION, "other run", refresh=True, refresh_of=SHARED)
+
+    secrets.set(SESSION, "this run", refresh=True, refresh_of=SHARED)
+
+    assert secrets.get(SESSION) == "this run"
+
+
+def test_a_held_refresh_whose_shared_item_cannot_be_read_again_is_kept_nowhere(
+    mac, monkeypatch,
+):
+    """Attended, over a shared item this Python may not read without asking."""
+    mac.hold(SESSION, SHARED, OTHER)
+    monkeypatch.setattr(secrets, "attended", lambda: True)
+
+    with pytest.raises(secrets.KeychainSaveHeld):
+        keep("kept")
+
+    assert secrets._own_name(SESSION) not in mac.items
+
+
+def test_a_shared_read_refused_after_a_refused_own_copy_leaves_the_login_refusal(
+    mac, monkeypatch,
+):
+    use(monkeypatch, Factory(refresh_to=REFRESHED))
+    provider_session.client_session(gate=quick_gate())
+    monkeypatch.setattr(Picky, "dead", REFRESHED)
+    use(monkeypatch, PickyFactory())
+
+    def refused(name, *, shared=False):
+        raise secrets.KeychainApprovalNeeded(secrets._approval_needed(name, "read").cause)
+
+    monkeypatch.setattr(secrets, "get_json", lambda name, *, shared=False: (
+        refused(name) if shared else json.loads(secrets.get(name))
+    ))
+
+    with pytest.raises(AdapterAuthFailed):
+        provider_session.client_session(gate=quick_gate())

@@ -86,7 +86,8 @@ by the session the shared item signs in with; a download signs in from the
 own copy alone. An own copy the keychain will not let its Python read or
 change is never replaced by Cratekit: delete it in Keychain Access, where
 it is the `cratekit` item named `provider-session@` and a digest, which the
-refusal names. Only a refresh kept nowhere is reported
+refusal and the warning name. A refresh of a session a `crate login`
+replaced while the run was open is kept nowhere, so the login is read. Only a refresh kept nowhere is reported
 `provider-session-not-stored`, once a run, naming why and what to do; a held
 `crate login` or setup fails, and is recorded again at a terminal. A value you record at
 a terminal (`crate login`, setup) is changed, its access left as it is, and

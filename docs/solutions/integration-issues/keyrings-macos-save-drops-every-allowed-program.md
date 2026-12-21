@@ -93,7 +93,11 @@ it stale; an own item that is unreadable or refused reads as the shared
 value. A provider refusal of it at an account verb's login falls back to the
 shared item and replaces it; a download has no such fallback. An own item
 the keychain will not let its Python read or change is never changed, and
-its refusal names the item to delete in Keychain Access. An unattended add now runs under the
+its refusal, and the warning, name the item to delete in Keychain Access.
+The base is the shared value the run refreshed from, never the one at write
+time: a `crate login` landing while a run is open would otherwise stamp the
+run's stale refresh as a refresh of the login, answered over it (round two
+of the review). An unattended add now runs under the
 legacy interaction switch off, so no first add raises the unlock dialog with
 nobody there.
 
