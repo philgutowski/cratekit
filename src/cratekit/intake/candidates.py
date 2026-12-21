@@ -185,8 +185,9 @@ def _tokens(wanted: match.Wanted) -> frozenset[tuple[str, str]]:
 
 #: What joins two credited artists in a typed or provider artist string. Each
 #: is whole: ``x`` and ``and`` only between spaces, ``feat`` only as a word.
+#: Only what the brief names; ``vs`` joins a mashup, which is not one credit.
 _JOINERS = re.compile(
-    r"\s*(?:,|&|\+|\s(?:and|x|vs\.?)\s|\b(?:feat|ft)\b\.?|\bfeaturing\b)\s*", re.IGNORECASE
+    r"\s*(?:,|&|\s(?:and|x)\s|\b(?:feat|ft)\b\.?|\bfeaturing\b)\s*", re.IGNORECASE
 )
 
 #: A bracketed group anywhere in a title, read for a featured credit.
@@ -210,7 +211,15 @@ class NormalForm:
 
 
 def _names(text: str) -> set[str]:
-    return {folded for part in _JOINERS.split(str(text)) if (folded := match.fold(part))}
+    """The names one credit string joins, or the whole string when a name repeats.
+
+    ``Years & Years`` is one act, never one ``years``: a split that names the
+    same artist twice is not a list, so the string stays whole.
+    """
+    parts = [folded for part in _JOINERS.split(str(text)) if (folded := match.fold(part))]
+    if len(set(parts)) < len(parts):
+        return {match.fold(text)}
+    return set(parts)
 
 
 def _featured(spelled: str) -> set[str]:
@@ -290,7 +299,8 @@ def read_answer(wanted: match.Wanted, rows: tuple[Any, ...]) -> Answer:
             unreadable += 1
             continue
         score = round(float(fuzz.token_sort_ratio(wanted.recording, track.recording)), 1)
-        # THE FOLD'S TEST, OR ONE NORMAL FORM (U1164): exact either way, never a score.
+        # THE FOLD'S TEST, OR ONE NORMAL FORM (U1164): exact either way, never a score,
+        # so two entries that normalise alike under two ids both count and refuse.
         exact = (track.distinct, track.version_key) in exact_tokens or (
             normal_form(track, _billed(row)) in exact_forms
         )

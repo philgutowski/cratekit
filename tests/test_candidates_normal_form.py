@@ -146,3 +146,15 @@ def test_a_remixer_who_is_the_only_artist_stays_the_artist():
 def test_a_joiner_inside_a_word_does_not_split_a_name():
     track = _row("Saxandra Loftin - Andante")
     assert candidates.normal_form(track).artists == frozenset({"saxandra loftin"})
+
+
+def test_a_name_the_split_repeats_is_one_act_not_one_artist():
+    """Round one: ``Dux & Dux`` is not the artist ``Dux``."""
+    assert candidates.normal_form(_row("Dux & Dux - Crown Line")).artists == frozenset({"dux dux"})
+    assert _exact("Dux & Dux - Crown Line", _hit("a", "Dux", "Crown Line")) == [False]
+
+
+def test_a_mashup_credit_is_not_a_joined_credit():
+    """Round one: ``vs`` joins nothing, as the brief does not name it."""
+    assert _exact("Vesper vs Kalt - Pleasure Dome",
+                  _hit("a", "Vesper, Kalt", "Pleasure Dome")) == [False]

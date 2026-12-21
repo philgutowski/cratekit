@@ -17,3 +17,7 @@ when two identifiers are exact.
 
 **Closes when:** a card decides whether the normal form replaces the fold
 test outright, with the rows that would stop matching measured. Ledger only.
+
+A version naming one of the row's own artists is subtracted as a remixer is:
+`Lumen & Orrin - X (Lumen Edit)` is exact against `Orrin - X (Lumen Edit)`,
+which the review read as fitting the rule; no table holds the opposite case.

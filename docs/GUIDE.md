@@ -1576,10 +1576,11 @@ crate intake missing --list PATH      # a text list, searched on the provider
   with the reason.
 - `--list` checks every line against the library first, then searches the
   provider. A line is listed only on one exact match in artist, title and
-  version. Exact reads the credits as a set, so `A & B`, `B, A`, `A x B` and
-  `A feat. B` (in the artist or the title) are one credit, a remixer the version
-  names may be billed as an artist on either side, `Original Mix` is no version
-  and `Extended Version` is `Extended Mix`; an edit, a radio edit, a dub, another
+  version. Exact reads the credits as a set, so `A & B`, `B, A`, `A and B`,
+  `A x B`, `A feat. B`, `A ft. B` and `A featuring B` (in the artist or the
+  title) are one credit, though a name the split repeats stays one act; a
+  remixer the version names may be billed as an artist on either side,
+  `Original Mix` is no version and `Extended Version` is `Extended Mix`; an edit, a radio edit, a dub, another
   remixer and an extended mix stay apart, and it is never a score. Otherwise
   its candidates become review items (`review list --queue version-match
   --kind provider-candidate`). Accept one and run again. The list
