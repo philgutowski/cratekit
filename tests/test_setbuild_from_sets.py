@@ -1211,12 +1211,10 @@ SAVED_ARGV = [*ARGV, "--saved-pages", str(SAVED_C), "--saved-pages", str(SAVED_D
 
 #: The searches the saved sets add: a featured artist row, a title on two releases.
 LOOSE_SEARCHES = {
-    ("Thistle feat. Ivy Rook", "Lantern Extended Mix"): [
-        Hit("t-lantern-ext", "Thistle, Ivy Rook", "Lantern", version="Extended Mix")
-    ],
-    ("Thistle feat. Ivy Rook", "Lantern"): [
-        Hit("t-lantern", "Thistle, Ivy Rook", "Lantern")
-    ],
+    # The full credit's search finds nothing, so the row reaches the loose pick:
+    # a credit it answers is matched strictly since U1164 (the test below).
+    ("Thistle feat. Ivy Rook", "Lantern Extended Mix"): [],
+    ("Thistle feat. Ivy Rook", "Lantern"): [],
     ("Thistle", "Lantern"): [
         Hit("t-lantern-vip", "Thistle, Ivy Rook", "Lantern", version="VIP Mix"),
         Hit("t-lantern-comp", "Thistle, Ivy Rook", "Lantern", version="Extended Mix",
@@ -1595,3 +1593,15 @@ def test_a_title_tail_spelling_the_same_cut_short_is_still_picked():
                             version="Extended Mix")
     found = loose.pick("Birch", "Low Tide", "", [SimpleNamespace(track=track, album="")])
     assert found is not None and found.pick.ref == "t-ext"
+
+
+def test_a_featured_credit_the_catalogue_bills_as_artists_is_matched_strictly(saved):
+    """U1164: ``feat. Ivy Rook`` against ``Thistle, Ivy Rook`` is one artist set, no loose pick."""
+    saved.catalogue.searches[("Thistle feat. Ivy Rook", "Lantern Extended Mix")] = [
+        Hit("t-lantern-ext", "Thistle, Ivy Rook", "Lantern", version="Extended Mix")
+    ]
+    refused, code, _done = _saved_acts(SAVED_ARGV)
+    assert code == int(ExitCode.OK)
+    loose_lines = refused["cause"]["detail"]["shown"]["loose picks"]
+    assert not any(line.startswith("Thistle") for line in loose_lines), loose_lines
+    assert "t-lantern-ext" in world_playlist(saved, "Night Garden related")

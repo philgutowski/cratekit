@@ -1521,3 +1521,17 @@ def test_a_removal_failing_after_the_adds_names_both_halves(named):
     assert failed["cause"]["detail"]["taken"] == []
     record = _set_record(cfg)
     assert "tid-5" in record.added and "tid-3" in record.added
+
+
+def test_a_row_crediting_its_remixer_is_matched_to_the_catalogues_credit(account):
+    """U1164: the row bills the remixer as an artist, the catalogue credits the original alone."""
+    cfg, fake, _held = account
+    line = ("Lumen & Orrin", "Cloudy Harbour (Orrin Remix)")
+    fake.searches[("Lumen & Orrin", "Cloudy Harbour Orrin Remix")] = [
+        Hit("tid-remix", "Lumen", "Cloudy Harbour", version="Orrin Remix"),
+        Hit("tid-other", "Lumen", "Cloudy Harbour", version="Pell Remix"),
+    ]
+    done = _built(_tracklist(cfg, (*ROWS[:4], line)), "abort")
+    fifth = _tracks(done)[4]
+    assert fifth["action"] == "add", fifth
+    assert done["data"]["totals"]["unmatched"] == 0

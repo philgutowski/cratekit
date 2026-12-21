@@ -30,6 +30,7 @@ Layer: modules. Nothing here writes a file or composes a download.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -182,6 +183,86 @@ def _tokens(wanted: match.Wanted) -> frozenset[tuple[str, str]]:
     return frozenset((one.distinct, one.version_key) for one in wanted.readings)
 
 
+#: What joins two credited artists in a typed or provider artist string. Each
+#: is whole: ``x`` and ``and`` only between spaces, ``feat`` only as a word.
+_JOINERS = re.compile(
+    r"\s*(?:,|&|\+|\s(?:and|x|vs\.?)\s|\b(?:feat|ft)\b\.?|\bfeaturing\b)\s*", re.IGNORECASE
+)
+
+#: A bracketed group anywhere in a title, read for a featured credit.
+_GROUP = re.compile(r"[(\[]([^()\[\]]*)[)\]]")
+
+#: Words that open a bracketed credit, as the title reader drops them.
+_CREDIT_OPENERS = frozenset({"feat", "ft", "featuring", "with"})
+
+#: Versions spelled two ways for one cut. Short on purpose: a pair joined here is
+#: two releases read as one, so only what the brief names.
+_SAME_VERSION = {"extended version": "extended mix"}
+
+
+@dataclass(frozen=True, slots=True)
+class NormalForm:
+    """A recording as the second exact test reads it (U1164): artists as a set."""
+
+    artists: frozenset[str]
+    title: str
+    version: str
+
+
+def _names(text: str) -> set[str]:
+    return {folded for part in _JOINERS.split(str(text)) if (folded := match.fold(part))}
+
+
+def _featured(spelled: str) -> set[str]:
+    named: set[str] = set()
+    for group in _GROUP.findall(str(spelled)):
+        words = match.fold(group).split()
+        if words and words[0] in _CREDIT_OPENERS:
+            named |= _names(re.sub(r"^\W*\w+\.?", "", group.strip()))
+    return named
+
+
+def _remixers(version: str) -> set[str]:
+    words = match.fold(version).split()
+    while words and words[-1] in match.VERSION_WORDS:
+        words.pop()
+    return _names(" ".join(words)) if words else set()
+
+
+def normal_form(track: match.Wanted, artists: Iterable[str] = ()) -> NormalForm:
+    """One recording's artists, title and version, spelled one way (U1164).
+
+    EXACT ON THE RESULT, NEVER A SCORE. Artists are a set, whatever joins them,
+    with a title's featured credit and every name in ``artists`` added, and a
+    remixer the version names taken out unless nobody would be left. The title
+    is its :func:`match.title_identity`; the version its token, with
+    :data:`_SAME_VERSION` read as one.
+    """
+    named = _names(track.artist) | _featured(track.listed)
+    for one in artists:
+        named |= _names(one)
+    version = match.version_token(track.version)
+    kept = named - _remixers(track.version)
+    return NormalForm(frozenset(kept or named), match.title_identity(track.title),
+                      _SAME_VERSION.get(version, version))
+
+
+def _forms(wanted: match.Wanted) -> frozenset[NormalForm]:
+    """Every reading's :func:`normal_form`, the ambiguous one too, as :func:`_tokens` reads."""
+    return frozenset(normal_form(one) for one in wanted.readings)
+
+
+def _billed(row: object) -> tuple[str, ...]:
+    """Every artist name a provider row's ``artists`` list carries, for :func:`normal_form`."""
+    listed = row.get("artists") if isinstance(row, Mapping) else getattr(row, "artists", None)
+    if not isinstance(listed, (list, tuple)):
+        return ()
+    names = (one if isinstance(one, str) else (
+        one.get("name") if isinstance(one, Mapping) else getattr(one, "name", None))
+        for one in listed)
+    return tuple(name for name in names if isinstance(name, str))
+
+
 def _album_of(row: object) -> str:
     album = row.get("album") if isinstance(row, Mapping) else getattr(row, "album", None)
     if isinstance(album, str):
@@ -199,6 +280,7 @@ def read_answer(wanted: match.Wanted, rows: tuple[Any, ...]) -> Answer:
     from rapidfuzz import fuzz
 
     exact_tokens = _tokens(wanted)
+    exact_forms = _forms(wanted)
     candidates: list[Candidate] = []
     unreadable = 0
     for position, row in enumerate(rows, start=1):
@@ -208,7 +290,10 @@ def read_answer(wanted: match.Wanted, rows: tuple[Any, ...]) -> Answer:
             unreadable += 1
             continue
         score = round(float(fuzz.token_sort_ratio(wanted.recording, track.recording)), 1)
-        exact = (track.distinct, track.version_key) in exact_tokens
+        # THE FOLD'S TEST, OR ONE NORMAL FORM (U1164): exact either way, never a score.
+        exact = (track.distinct, track.version_key) in exact_tokens or (
+            normal_form(track, _billed(row)) in exact_forms
+        )
         candidates.append(Candidate(track=track, exact=exact, score=score, album=_album_of(row)))
     return Answer(candidates=tuple(candidates), hits=len(rows), unreadable=unreadable,
                   ambiguous=wanted.other_reading is not None)
@@ -424,8 +509,9 @@ def propose(items: review.ReviewStore, wanted: match.Wanted, answer: Answer, *,
 
 __all__ = [
     "ACCEPTED", "ASKED", "CANDIDATE_FLOOR", "HELD", "KIND", "LISTED", "NAMED", "NO_CANDIDATES",
-    "OFFERED", "OFFER_LIMIT", "QUEUE", "REJECTED", "SEARCH_CEILING",
+    "NormalForm", "OFFERED", "OFFER_LIMIT", "QUEUE", "REJECTED", "SEARCH_CEILING",
     "SEARCH_PAGES",  # noqa: F822 - served by __getattr__
-    "STALLED", "WAITING", "Answer", "Candidate", "Proposal", "identity", "item_id", "propose",
+    "STALLED", "WAITING", "Answer", "Candidate", "Proposal", "identity", "item_id", "normal_form",
+    "propose",
     "query_title", "read_answer", "read_pages", "search_pages", "settled", "shown", "sole_exact",
 ]
