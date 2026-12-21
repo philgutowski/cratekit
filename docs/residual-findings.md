@@ -4051,3 +4051,96 @@ the quoted search is added as a second check. Ledger only.
 **Measured cost.** Read from the source, not driven; it needs a provider refusal of the own copy (see the download residual) and a keychain refusal of the replacement at once.
 
 **Closes when:** the replacement's failure is noted apart from a refresh's, or the fallback is shown never met. Ledger only.
+
+---
+
+## R-2846. A one word dash version such as Title - Edit still reads two ways and is never listed without a person
+
+**Found:** at the build of #1651, U1164, 2026-12-21.
+
+**The mechanism.** The brief asks that `Title - Edit`, `Title (Edit)` and
+`Title [Edit]` be one title and version. Brackets of either kind, and a dash
+tail of two words or more (`Title - Radio Edit`), already are. A one word
+dash tail is `match.split_ambiguous`'s reading, kept both ways, and
+`candidates.sole_exact` refuses any row with two readings, so the row is
+offered for review rather than listed. U1164 left the gate unchanged.
+
+**Measured cost.** Driven on fakes
+(`test_a_one_word_dash_version_still_reads_two_ways_and_is_not_listed`): one
+review answer per such row; nothing wrong is listed.
+
+**Closes when:** `sole_exact` lists a row with two readings when exactly one
+reading has exact candidates under one identifier, or the brief drops the
+one word dash case. Ledger only.
+
+---
+
+## R-2847. A row billing more artists than the catalogue credits is still not exact, so the subset rule asked for on #1651 is unbuilt
+
+**Found:** at the build of #1651, U1164, 2026-12-21.
+
+**The mechanism.** `candidates.normal_form` compares artist sets for
+equality. A comment on #1651 asks for a looser rule as well: a row whose
+artists are a superset of the catalogue entry's, with the first artist the
+same, taken only when exactly one catalogue entry passes. It was left out,
+since the brief makes each rule exact on the normalised form and the same
+comment's near misses show the subset joining a solo album cut to a
+collaboration.
+
+**Measured cost.** Driven on fakes: `A & B - T` against a catalogue `A - T`
+is not exact and is named as unmatched by `export set` and offered for review
+by `intake missing --list`, where a person accepts it once.
+
+**Closes when:** a card decides the subset rule and its refusals, for
+example a second test that lists only a single passing entry. Ledger only:
+the review queue finishes the workflow.
+
+---
+
+## R-2848. A second release of one recording under the other credit spelling now refuses a row base listed
+
+**Found:** at the review of #1651, U1164, round one, 2026-12-21.
+
+**The mechanism.** `candidates.read_answer` marks a candidate exact by the
+fold's test or by `normal_form`. When the provider lists one recording twice,
+once credited as the row spells it and once under the other spelling (the
+remixer billed, or not), both are exact, and `sole_exact` refuses two
+identifiers. On base only the verbatim one was exact and the row was listed.
+Letting the fold's test win was tried and refused: it lists a row the brief
+says must refuse, two entries that normalise alike under two identifiers.
+
+**Measured cost.** Driven by the review on fakes through `export set`
+(`Lumen & Orrin - Cloudy Harbour (Orrin Remix)` against hits credited
+`Lumen & Orrin` and `Lumen`): `add` on base, `unmatched` with "several match
+it exactly, 2 distinct tracks" on the branch; the reason is true and the
+review queue recovers it. A real provider listing a remix under two credits
+was not driven.
+
+**Closes when:** `candidates.one_recording`, which U1163 (#1650) landed to take
+several exact releases of one recording, compares `normal_form` rather than
+the fold's artists, title and version, so the two credit spellings of one
+recording group as one. Ledger only.
+
+---
+
+## R-2849. The fold's artist test is kept beside the normal form, so a primary artist alone and a joined credit spelled as one name still read exact
+
+**Found:** at the build of #1651, U1164, 2026-12-21.
+
+**The mechanism.** `candidates.read_answer` marks a candidate exact when the
+old fold test holds or the normal forms agree, so no row exact before U1164
+stops being exact. The fold test compares the provider row's primary artist
+alone, and folds `A & B` and an artist named `A B` alike, so both stay exact
+under it though the normal form tells them apart.
+
+**Measured cost.** Not driven against a live catalogue. On fakes a row
+`A - T` is exact against a catalogue entry crediting `A` and `B`, which a
+person may or may not call the same recording; `sole_exact` still refuses
+when two identifiers are exact.
+
+**Closes when:** a card decides whether the normal form replaces the fold
+test outright, with the rows that would stop matching measured. Ledger only.
+
+A version naming one of the row's own artists is subtracted as a remixer is:
+`Lumen & Orrin - X (Lumen Edit)` is exact against `Orrin - X (Lumen Edit)`,
+which the review read as fitting the rule; no table holds the opposite case.
