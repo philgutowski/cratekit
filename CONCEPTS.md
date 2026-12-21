@@ -596,7 +596,10 @@ never a pick. Listed without a person only on one distinct exact candidate in a
 complete answer, or the earliest of several exact releases proven one recording
 (one ISRC, or the same artists, title and version and lengths within 2
 seconds); otherwise a review item of kind `provider-candidate` on the
-`version-match` queue. Its score only orders the screen.
+`version-match` queue. Its score only orders the screen. Exact is the fold's
+test or one normal form (`candidates.normal_form`, U1164): credits as a set
+over every joiner, a featured credit counted and a remixer the version names
+taken out, the version token with `Extended Version` read as `Extended Mix`.
 
 ### Fallback candidate
 A SoundCloud or YouTube upload `crate acquire fallback` found for a missing row

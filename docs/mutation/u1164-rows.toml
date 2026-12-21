@@ -1,0 +1,94 @@
+name = "u1164"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_joiner_ampersand"
+description = "_JOINERS: drop the ampersand, so A & B reads as one name and no longer matches B, A"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    r"\s*(?:,|&|\s(?:and|x)\s|\b(?:feat|ft)\b\.?|\bfeaturing\b)\s*", re.IGNORECASE'''
+new = '''    r"\s*(?:,|\s(?:and|x)\s|\b(?:feat|ft)\b\.?|\bfeaturing\b)\s*", re.IGNORECASE'''
+
+[[rows]]
+id = "M2_joiner_words"
+description = "_JOINERS: drop the word joiners and and x, so A x B is one name"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    r"\s*(?:,|&|\s(?:and|x)\s|\b(?:feat|ft)\b\.?|\bfeaturing\b)\s*", re.IGNORECASE'''
+new = '''    r"\s*(?:,|&|\b(?:feat|ft)\b\.?|\bfeaturing\b)\s*", re.IGNORECASE'''
+
+[[rows]]
+id = "M3_featured_credit"
+description = "_featured: return no names, so a feat. credit in the title is no artist"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''            named |= _names(re.sub(r"^\W*\w+\.?", "", group.strip()))'''
+new = '''            pass'''
+
+[[rows]]
+id = "M4_remixer_subtraction"
+description = "normal_form: keep every name, so a remixer billed as an artist is never taken out"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    kept = named - _remixers(track.version)'''
+new = '''    kept = named'''
+
+[[rows]]
+id = "M5_remixer_empty_guard"
+description = "normal_form: keep the empty set when the remixer was the only artist"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    return NormalForm(frozenset(kept or named), match.title_identity(track.title),'''
+new = '''    return NormalForm(frozenset(kept), match.title_identity(track.title),'''
+
+[[rows]]
+id = "M6_remixer_version_words"
+description = "_remixers: keep the version words, so Orrin Remix names nobody billed as Orrin"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    while words and words[-1] in match.VERSION_WORDS:'''
+new = '''    while False:'''
+
+[[rows]]
+id = "M7_same_version"
+description = "normal_form: read Extended Version apart from Extended Mix"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''                      _SAME_VERSION.get(version, version))'''
+new = '''                      version)'''
+
+[[rows]]
+id = "M8_billed_artists"
+description = "normal_form: ignore the provider row's artists list"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    for one in artists:
+        named |= _names(one)'''
+new = '''    for one in ():
+        named |= _names(one)'''
+
+[[rows]]
+id = "M9_second_test_wired"
+description = "read_answer: drop the normal form test, the fold's test alone marks exact"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''            normal_form(track, _billed(row)) in exact_forms'''
+new = '''            False'''
+
+[[rows]]
+id = "M10_repeated_name"
+description = "_names: drop the repeated name guard, so Dux & Dux collapses to the artist Dux"
+file = "src/cratekit/intake/candidates.py"
+surface = "user"
+tests = ["tests/test_candidates_normal_form.py", "tests/test_export_set.py", "tests/test_intake_missing_search.py", "tests/test_setbuild_from_sets.py"]
+old = '''    if len(set(parts)) < len(parts):'''
+new = '''    if False:'''

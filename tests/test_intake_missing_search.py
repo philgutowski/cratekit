@@ -724,3 +724,14 @@ def test_the_written_check_a_person_reads_names_the_next_command(
     code, text = drive_human(["intake", "missing", "--list", str(path)])
     assert code == int(ExitCode.OK), text
     assert said in text
+
+
+def test_a_row_whose_artists_are_joined_otherwise_is_listed_as_the_one_exact_track(
+        cfg, tmp_path, monkeypatch):
+    """U1164: intake missing reads the same normal form export set does."""
+    path = tracklist(tmp_path, "Mira Vale x Nova Reef - Glass Hour (Extended Version)")
+    asked = ("Mira Vale x Nova Reef", "Glass Hour Extended Version")
+    hit = Hit("7101", "Nova Reef", "Glass Hour", version="Extended Mix")
+    hit.artists = [{"name": "Nova Reef"}, {"name": "Mira Vale"}]
+    searching(monkeypatch, {asked: [hit, Hit("7102", "Nova Reef", "Glass Hour", version="Edit")]})
+    assert ids(ok(path)[1]) == ["7101"]
