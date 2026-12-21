@@ -173,6 +173,12 @@ def build_missing(parser, entry) -> None:
         "whose missing tracks to find on the provider and list",
     )
     parser.add_argument(
+        "--set", dest="set_name", metavar="NAME",
+        help="with --list, the account playlist export set made from it, when export set "
+        "was given --name; its rows already on that playlist are not offered "
+        "(default: the tracklist's own name)",
+    )
+    parser.add_argument(
         "--skip-failed", action="store_true", dest="skip_failed",
         help="with --run, leave out a job that failed or was cancelled and say so",
     )
@@ -1218,6 +1224,13 @@ def _missing_for_list(ctx, given: str) -> Envelope:
     subject = {"list_in": str(path)}
     cfg = intake_cli._load()
     counts, missing, view = _resolved(ctx, cfg, path, subject)
+    from cratekit.export import set_cli, set_left_out
+
+    # THE ROWS EXPORT SET ALREADY HOLDS BEFORE ANY ROW IS NAMED OR OFFERED
+    # (U1166), so a row on the set's playlist spends no search and opens no item.
+    given = ctx.args.set_name if ctx.args.set_name is not None else set_cli.name_of(path)
+    on_set = set_left_out.on_set(cfg, given, missing)
+    missing = on_set.rest(missing)
     named: list[match.Wanted] = []
     by_isrc = 0
     proposals: list[candidates.Proposal] = []
@@ -1259,10 +1272,26 @@ def _missing_for_list(ctx, given: str) -> Envelope:
                       source_ref=str(path)) for row in rows}
         written = _written_or_refuse(out, found_name(path, rows, provenance), rows, provenance,
                                      subject)
-    return _found_report(ctx, path, subject, counts, by_isrc, proposals, written)
+    return _found_report(ctx, path, subject, counts, by_isrc, proposals, written, on_set)
 
 
-def _found_report(ctx, path, subject, counts, by_isrc, proposals, written) -> Envelope:
+def _on_set_check(on_set) -> dict[str, Any]:
+    """What the recorded set of the tracklist took off the offer (U1166)."""
+    if not on_set.recorded:
+        return _check("on-set", "info", f"no set playlist is recorded under {on_set.name!r}")
+    said = (f"{len(on_set.skipped)} row(s) {on_set.name!r} already holds, matched by export "
+            f"set and still on its playlist, not offered")
+    if on_set.closed:
+        said += (f"; {len(on_set.closed)} open review item(s) for them closed as answered by "
+                 f"that track: " + ", ".join(on_set.closed))
+    if on_set.left_open:
+        said += (f"; {len(on_set.left_open)} open review item(s) for them left open, since the "
+                 f"track the set holds is not a candidate they offer: "
+                 + ", ".join(on_set.left_open) + "; answer each with crate review resolve")
+    return _check("on-set", "info", said)
+
+
+def _found_report(ctx, path, subject, counts, by_isrc, proposals, written, on_set) -> Envelope:
     """The ``--list`` refusal for nothing routed, then its checks and summary."""
     listed = len(written.listed)
 
@@ -1294,11 +1323,15 @@ def _found_report(ctx, path, subject, counts, by_isrc, proposals, written) -> En
     elif asked:
         said = f"nothing listed yet: {len(asked)} row(s) are waiting in review; answer them, " \
             f"then run: {again}"
+    elif on_set.skipped and not proposals:
+        said = (f"nothing listed: every missing track of this list is on the set playlist "
+                f"{on_set.name!r} already")
     else:
         said = "nothing listed: no track in this list is missing"
     checks = [
         _check("written", "ok" if listed else "info", said),
         _check("owned", "info", f"{counts['owned']} already in the library, not listed"),
+        _on_set_check(on_set),
         _check("offered", "info", f"{counts['offered']} held in another version, offered for "
                f"review and not listed until answered; see: crate review list"),
         _check("suppressed", "info", f"{counts['suppressed']} deleted on purpose, not listed"),
@@ -1329,6 +1362,8 @@ def _found_report(ctx, path, subject, counts, by_isrc, proposals, written) -> En
         "by_review": by_review, "in_library": len(in_library), "candidates_offered": len(asked),
         "unfound": len(unfound), "review_next": review_command if asked else None,
         "rows": [one.to_json() for one in proposals],
+        "on_set": len(on_set.skipped), "on_set_name": on_set.name if on_set.recorded else None,
+        "on_set_closed": list(on_set.closed), "on_set_left_open": list(on_set.left_open),
     }
 
     return ctx.envelope(
@@ -1474,6 +1509,11 @@ def due(run_id: str) -> bool:
 
 def intake_missing(ctx) -> Envelope:
     """List the missing tracks of one finished intake job or one sync pass, or say why not."""
+    if ctx.args.set_name is not None and ctx.args.text_list is None:
+        # A FLAG THAT WOULD MEAN NOTHING IS REFUSED, not ignored (U1166).
+        raise _unusable("--set names the set playlist a text list was made into and means "
+                        "nothing without --list", "drop --set, or name the tracklist with --list",
+                        set_name=str(ctx.args.set_name))
     if ctx.args.sync_run is not None:
         return _missing_for_run(ctx, str(ctx.args.sync_run))
     if ctx.args.text_list is not None:
