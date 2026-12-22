@@ -6,7 +6,8 @@ name: macOS battery
 # tools the suite proves against, prints the standing battery's one line verdict into the job
 # log, uploads it with the junit report as an artifact named for the commit,
 # and fails the run when any of the three is red, which shows on the commit
-# without blocking a pull request. The report is written OUTSIDE the checkout:
+# without blocking a pull request. The line also names the failing ids new and
+# gone since the run before (U1175), read from a cache entry each run saves. The report is written OUTSIDE the checkout:
 # the scan reads untracked files, and pytest writes the runner's hostname into
 # every junit report, which the scan rightly calls a personal identifier.
 #
@@ -46,17 +47,18 @@ jobs:
         id: venv
         with:
           path: .venv
-          key: macos-battery-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('pyproject.toml') }}
+          key: macos-battery-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-dev-analysis-${{ hashFiles('pyproject.toml') }}
       # The tools the suite proves against; a test reads ffmpeg's absence as a
       # failure on purpose (tests/_containers.py), so the runner must have it.
       - name: Tools
         run: brew install ffmpeg rclone
-      # docs/DEVELOPING.md's Mac install, with the dev extras. The install runs
-      # on a cache hit too, so the editable link names this checkout.
+      # docs/DEVELOPING.md's Mac install, with the dev and analysis extras, so
+      # the analysis tests the Mac runs run here too (U1175, R-2319). The
+      # install runs on a cache hit too, so the editable link names this checkout.
       - name: Install
         run: |
           [ -x .venv/bin/python ] || python3.12 -m venv .venv
-          .venv/bin/pip install -e '.[dev]'
+          .venv/bin/pip install -e '.[dev,analysis]'
       - uses: actions/cache/save@v4
         if: steps.venv.outputs.cache-hit != 'true'
         with:
@@ -76,6 +78,17 @@ jobs:
         id: scan
         continue-on-error: true
         run: .venv/bin/python scripts/scan_repo.py
+      # The failing ids the run before kept (U1175). The key is this run's own
+      # and never saved yet, so the newest entry under the prefix is restored:
+      # on main the night before, on a branch its own last run or else main's.
+      # Nothing restored reads as no comparison, never as nothing new.
+      - uses: actions/cache/restore@v4
+        id: previous-ids
+        if: always()
+        with:
+          path: ${{ runner.temp }}/macos-battery-ids
+          key: macos-battery-ids-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: macos-battery-ids-
       - name: Summary
         if: always()
         env:
@@ -83,16 +96,27 @@ jobs:
           RUFF: ${{ steps.ruff.outcome }}
           SUITE: ${{ steps.suite.outcome }}
           SCAN: ${{ steps.scan.outcome }}
+          IDS: ${{ runner.temp }}/macos-battery-ids
         # The line goes to the job log as well, which a cloud session reads
         # over REST (actions/jobs/<id>/logs) where the artifact is out of reach.
+        # The earlier record is read before this run's is written over it.
         run: |
           set -o pipefail
           OUT="$RUNNER_TEMP/macos-battery"
           mkdir -p "$OUT"
           .venv/bin/python scripts/macos_battery_summary.py "$OUT/junit.xml" \
             --sha "$SHA" --ruff "$RUFF" --suite "$SUITE" --scan "$SCAN" \
+            --previous "$IDS/failing-ids.txt" --ids-out "$IDS/failing-ids.txt" \
             | tee "$OUT/summary.txt"
           cat "$OUT/summary.txt" >> "$GITHUB_STEP_SUMMARY"
+      # Saved per run, so the next run reads this one's ids; a cache entry
+      # needs no permission beyond contents: read.
+      - uses: actions/cache/save@v4
+        id: save-ids
+        if: always()
+        with:
+          path: ${{ runner.temp }}/macos-battery-ids
+          key: macos-battery-ids-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
