@@ -145,7 +145,8 @@ def settle(
                 moved.append((copy, _move(copy.path, _folder(cfg, pass_name))))
                 del seen[copy.path]
         except Exception as exc:  # noqa: BLE001 - whatever fails, the naming verb's refusal stands
-            named = [path.name for path in paths if path not in {one.path for one, _to in moved}]
+            gone = {one.path for one, _to in moved}
+            named = [path.name for path in paths if path not in gone]
             outcome.left.append(Left(tuple(named), str(exc) or type(exc).__name__))
         finally:
             if moved and kept is not None:
