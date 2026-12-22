@@ -102,6 +102,8 @@ that test passes on Linux.
 **Beside.** R-1788, R-1942, R-2660 and R-2816 name the same test for its cost
 or its intermittence; this is a refusal that fails it every time.
 
+**Closed 2026-12-22, U1173 (issue #1688).** The adopt move and sync removal scenarios rehearse before they apply (`tests/behaviour/adopt.py`, `tests/behaviour/sync.py`), as do the verbs' own suites since U1178, and the version pin scenario rehearses its favorites order since U1193 (`tests/behaviour/core_gates.py`); every scenario is recorded and two captures of one commit compare equal on Linux.
+
 ---
 
 ## R-2905. A queued resort refused for its backups' age is gated again, not resumed
@@ -282,3 +284,27 @@ the gate asks again when it moved. Ledger only: nothing unrehearsed is written.
 **Measured cost.** Driven at the review on one such file with 2,000 bytes zeroed: a digest and no error, where the same damage in a FLAC with a length is refused. For a sync pass to act on it, two downloads must be damaged to the very same samples, and then one of two equally damaged files is moved aside and none is lost. Whether any real download lacks the length is not measured.
 
 **Closes when:** a real download is found to declare no length and the check reads the frames instead, or the downloads are measured and all declare one. Ledger only.
+
+---
+
+## R-2914. The behaviour compare's byte count rule reads every key ending in bytes, not only the rehearsal's, and never checks the counted files hold the process words
+
+**Found:** at the review of #1688, U1173, 2026-12-22.
+
+**The mechanism.** `scripts/behaviour_compare.py`'s `explained_by_lengths` reads a byte count's change as explained when it is a sum of at most `MOST_TIMES` (four) of the process words' length changes. The rule reads any number under a JSON key ending in `bytes`, in what a command prints, a written file or a table's row, so a count that has nothing to do with the rehearsal's copied state (an export's or a restore's printed `bytes`) may move by up to four times the pid's length change, when the two captures' pids differ in digit count, and read as none. It never checks that the files a count was taken over hold the words at all. `BYTE_COUNT` also accepts a key with one quote escaped and the other not, which only matters where both texts hold the same key.
+
+**Measured cost.** Driven at the review: with pids 1910 and 10002 a printed count moved by 4 reads as the same, by 5 as a difference. A real regression of one to four bytes in a printed or stored count, on a compare whose pids differ in digit count, would be missed. No such regression has been seen. Maintainer facing.
+
+**Closes when:** the capture records, per file, how many times it holds each process word and the rule reads counts by those, or the rule is limited to the rehearsal's own keys. Ledger only.
+
+---
+
+## R-2915. A ledger archive at its 5000 line limit has no room for a closing paragraph, so closing an entry there fails the ledger test
+
+**Found:** at the battery of #1688, U1173, 2026-12-22.
+
+**The mechanism.** `docs/ledger/R-2282-R-2602.md` stood at 4997 lines on main, and closing R-2507 and R-2568 there added four, so `tests/test_restart_and_residual_files.py::test_the_shipped_ledger_holds_every_heading_once_in_files_within_the_limit` failed at 5001. This unit joined two wrapped lines of R-2568's last paragraph to land at 5000, the limit; the next closing paragraph in that file fails the test again, and `board.py` has no step that splits a full archive.
+
+**Measured cost.** A unit that closes an entry in a full archive reads one test newly failing and must find a line to save, as here. Maintainer facing.
+
+**Closes when:** `board.py` splits an archive past its limit into two files named by what they hold, or a closing paragraph is allowed past the limit. Ledger only.
