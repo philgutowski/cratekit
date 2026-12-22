@@ -55,7 +55,7 @@ PLIST_NAME = f"{LABEL}.plist"
 #: The words the agent runs after the absolute ``crate``. Exactly these.
 NIGHT_ARGV: tuple[str, ...] = ("sync", "night")
 
-#: The retry agent a firing refused for no internet writes (U1140): its label,
+#: The retry agent a firing refused for no internet or a drive away writes (U1140): its label,
 #: its plist's file name, and the words it runs after the absolute ``crate``.
 RETRY_LABEL = f"{LABEL}-retry"
 RETRY_PLIST_NAME = f"{RETRY_LABEL}.plist"
@@ -912,7 +912,7 @@ def _retry_refused(message: str, **detail: Any) -> Exception:
 
 
 def install_retry(at: Sequence[datetime], *, run_id: str) -> Path:
-    """Write and load the retry agent at slots ``at`` for a night refused offline (U1140).
+    """Write and load the retry agent at slots ``at`` for a night refused so (U1140).
 
     Only on macOS, never as root, and only beside the night's own agent as
     install writes it, whose crate, log and environment it carries, so a retry
