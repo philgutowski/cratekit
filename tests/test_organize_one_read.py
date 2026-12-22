@@ -16,6 +16,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import rotate
 from cratekit.organize import account as account_area
 from cratekit.organize import own
+from tests import test_organize
 from tests.cli_drive import drive
 from tests.test_organize import (
     SET_NAME,
@@ -98,8 +99,9 @@ def test_the_report_opens_the_database_once_and_closes_it_once(world, monkeypatc
         opens = Opens(patched)
         _without_sharing(patched)
         separate = _report()
-        # THE COMPARISON IS AGAINST THE OLD SHAPE, measured: seven opens.
-        assert len(opens.opened) == 7 and opens.each_closed_once()
+        # THE COMPARISON IS AGAINST THE OLD SHAPE, measured: seven opens, and the
+        # rehearsal rule's read of the adoption's gaps (U1194).
+        assert len(opens.opened) == 8 and opens.each_closed_once()
     assert _said(shared) == _said(separate)
     for area in ("rekordbox", "account"):
         assert _steps(shared, area) == _steps(separate, area)
@@ -162,8 +164,10 @@ def test_a_failure_nobody_expected_still_closes_the_handle(world, monkeypatch):
 # The run that answers a gate is not changed
 
 #: The applying run's opens on the base, in order: who opened, and whether to write.
-#: The reads of one plan, in the order the run makes them.
-_PLAN = ("read_collection", "_read_tree", "planned", "reading", "read_library", "add_step", "_yours")
+#: The reads of one plan, in the order the run makes them, the last the rehearsal
+#: rule's of the adoption's gaps (U1194).
+_PLAN = ("read_collection", "_read_tree", "planned", "reading", "read_library", "add_step", "_yours",
+         "reading")
 APPLYING = (
     *((caller, False) for caller in _PLAN * 2),
     *((caller, False) for caller in _PLAN if caller != "read_library"),
@@ -176,6 +180,9 @@ def test_the_applying_run_opens_exactly_as_it_did(world, monkeypatch):
     def never(*_args, **_kwargs):
         raise AssertionError("a run that answers a gate made a shared read")
 
+    # REHEARSED BEFORE THE COUNT, since an approved plan is only written once it is (U1194).
+    test_organize._rehearsed([*VERB])
+    monkeypatch.setattr(test_organize, "_rehearsed", lambda _argv: None)
     opens = Opens(monkeypatch)
     monkeypatch.setattr(rb_writer, "SharedRead", never)
     code, done, _first = _answered()

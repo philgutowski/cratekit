@@ -13,16 +13,17 @@ from pathlib import Path
 
 import pytest
 
+from cratekit.cli.verbs import repair_rows
 from cratekit.core import config, preflight, rb_writer, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.write import row_defaults, row_defaults_cli
+from cratekit.write import row_defaults
 from tests.cli_drive import drive
 from tests.test_config import valid_data
 from tests.test_rb_writer_db import RECORDED_APP_VERSION, _build_disposable_database
 
 VERB = ["repair", "rows"]
-GATE = row_defaults_cli.CONFIRM_GATE
+GATE = repair_rows.CONFIRM_GATE
 DEFAULTS = rb_writer.CONTENT_ROW_DEFAULTS
 FILE_ID = rb_writer.FILE_ID_COLUMN
 
@@ -243,7 +244,10 @@ def _apply(cfg: config.Config, plan: row_defaults.DefaultsPlan) -> row_defaults.
 
 
 def _two_acts() -> tuple[int, dict, dict]:
-    """R34's two acts against the explicit gate, then the acting drive."""
+    """The plan rehearsed on a copy (U1180), R34's two acts against the explicit gate,
+    then the acting drive."""
+    code, rehearsed = drive([*VERB, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
     code, refused = drive(VERB)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
@@ -306,17 +310,73 @@ def test_a_random_id_on_a_row_with_every_default_is_an_item_of_its_own(machine):
     assert plan.fills == 0 and plan.renumbers == 1
 
 
-def test_an_id_above_the_bound_that_is_the_files_inode_is_not_random(machine):
-    """Past the bound, reading the file is what tells its own inode from a random id."""
+def _inode_above_the_bound(monkeypatch, path: Path, allocated: int | None = None) -> int:
+    """Give the plan ``path``'s inode above the bound, through the stat it reads files by.
+
+    The allocator hands out what it likes (U1173): near 600,000 on the cloud
+    container's ext4, in the thousands on its memory filesystem, near
+    9,700,000 on APFS. So the inode ``row_defaults._file_inode`` reads for this
+    one path is the bound plus the one allocated, ``allocated`` standing in
+    for it when given, with the real file's device and mode; every other path
+    meets the real ``os.stat``.
+    """
+    real_stat = os.stat
+    real = real_stat(path)
+    inode = BOUND + (real.st_ino if allocated is None else allocated)
+    target = os.path.realpath(path)
+
+    def stat_of(name, *args, **kwargs):
+        found = real_stat(name, *args, **kwargs)
+        if isinstance(name, int) or os.path.realpath(name) != target:
+            return found
+        fields = list(found)
+        fields[1] = inode
+        return os.stat_result(fields)
+
+    monkeypatch.setattr(row_defaults.os, "stat", stat_of)
+    return inode
+
+
+@pytest.mark.parametrize("allocated", [None, 600_000, 9_700_000], ids=["real", "allocated-600000", "allocated-9700000"])
+def test_an_id_above_the_bound_that_is_the_files_inode_is_not_random(
+    machine, monkeypatch, allocated
+):
+    """Past the bound, reading the file is what tells its own inode from a random id.
+
+    The inode is above the bound by construction, given through the stat seam,
+    so the test holds whatever the filesystem allocated (U1173).
+    """
     build(machine, landed=(), missing=())
     path = _file(machine, "801")
-    _row(machine, "801", "matching", path=str(path), file_id=path.stat().st_ino)
+    inode = _inode_above_the_bound(monkeypatch, path, allocated)
+    assert inode > BOUND and os.stat(path).st_dev == os.stat(machine.library.root).st_dev
+    _row(machine, "801", "matching", path=str(path), file_id=inode)
     _whole(machine, "801")
 
     plan = _planned(machine)
 
     assert plan.items == () and plan.unrenumbered == ()
     assert plan.within_bound == 2 and plan.matched == 1
+
+
+def test_the_stat_seam_gives_every_other_path_the_real_stat(machine, monkeypatch):
+    """A row naming a missing file, beside the seam's one file, still reads FILE_MISSING."""
+    build(machine, landed=(), missing=("601",))
+    path = _file(machine, "801")
+    stale = Path(machine.library.root) / "Music" / "row 401.flac"
+    unpatched = os.stat(stale)
+    inode = _inode_above_the_bound(monkeypatch, path)
+    _row(machine, "801", "matching", path=str(path), file_id=inode)
+    _whole(machine, "801")
+    assert tuple(row_defaults.os.stat(stale)) == tuple(unpatched)
+    assert row_defaults.os.stat(path).st_ino == inode != os.lstat(path).st_ino
+
+    plan = _planned(machine)
+
+    assert [(one.content_id, one.why) for one in plan.unrenumbered] == [
+        ("601", row_defaults.FILE_MISSING)
+    ]
+    assert plan.items == () and plan.within_bound == 2 and plan.matched == 1
 
 
 def test_a_path_that_does_not_resolve_leaves_the_row_and_names_why(machine):
@@ -450,7 +510,7 @@ def test_the_two_acts_fill_every_null_default_and_move_no_other_column(acknowled
     for content_id in UNTOUCHED:
         assert after[content_id] == before[content_id], content_id
     codes = [warning["code"] for warning in acted["warnings"]]
-    assert codes == [row_defaults_cli.DEFAULTS_WRITTEN, row_defaults_cli.UNRENUMBERED]
+    assert codes == [repair_rows.DEFAULTS_WRITTEN, repair_rows.UNRENUMBERED]
     assert "601" in acted["warnings"][1]["message"]
     assert acted["data"]["totals"]["unrenumbered"][0]["content_id"] == "601"
     assert acted["data"]["totals"]["bound"] == BOUND
@@ -488,7 +548,7 @@ def test_a_library_with_no_row_missing_a_default_still_asks_and_then_writes_noth
     assert code == int(ExitCode.OK), acted
     assert refused["cause"]["detail"]["shown"]["count"] == 0
     assert acted["outcome"] == "no_op"
-    assert [warning["code"] for warning in acted["warnings"]] == [row_defaults_cli.NOTHING_TO_WRITE]
+    assert [warning["code"] for warning in acted["warnings"]] == [repair_rows.NOTHING_TO_WRITE]
     assert _content(acknowledged) == before
 
 
@@ -497,8 +557,8 @@ def test_a_row_whose_file_is_gone_is_named_on_a_run_that_writes_nothing(acknowle
     code, acted, _refused = _two_acts()
     assert code == int(ExitCode.OK), acted
     assert [warning["code"] for warning in acted["warnings"]] == [
-        row_defaults_cli.NOTHING_TO_WRITE,
-        row_defaults_cli.UNRENUMBERED,
+        repair_rows.NOTHING_TO_WRITE,
+        repair_rows.UNRENUMBERED,
     ]
     assert row_defaults.FILE_MISSING in acted["warnings"][1]["message"]
 
@@ -523,8 +583,8 @@ def test_past_the_bindings_range_the_gate_says_why_no_id_is_renumbered(acknowled
         "renumbered": 0,
     }
     assert [warning["code"] for warning in acted["warnings"]] == [
-        row_defaults_cli.DEFAULTS_WRITTEN,
-        row_defaults_cli.BOUND_UNDECIDABLE,
+        repair_rows.DEFAULTS_WRITTEN,
+        repair_rows.BOUND_UNDECIDABLE,
     ]
     after = _content(acknowledged)
     for content_id in ("101", "102"):
@@ -534,19 +594,40 @@ def test_past_the_bindings_range_the_gate_says_why_no_id_is_renumbered(acknowled
         assert after[content_id] == before[content_id], content_id
 
 
-def test_the_real_bound_is_a_fresh_files_inode_and_leaves_no_file_behind(machine):
+def test_the_real_bound_is_a_fresh_files_inode_and_leaves_no_file_behind(machine, monkeypatch):
+    """The bound measures a file it makes in the library's state directory, then removes it.
+
+    It reads the inode, the device and the filesystem off that file, and leaves
+    the directory as it found it, on every filesystem. That a fresh inode is
+    above every earlier one is what APFS's single counter promises and ext4 and
+    tmpfs do not, so that ordering is asserted only where the filesystem reads
+    ``apfs``, the premise the bound rests on (U1173).
+    """
     state = config.library_state_dir(machine)
     state.mkdir(parents=True, exist_ok=True)
     probe = state / "older"
     probe.write_bytes(b"")
     before = sorted(p.name for p in state.iterdir())
+    made: list[tuple[Path, os.stat_result]] = []
+    real_temporary = row_defaults.tempfile.NamedTemporaryFile
+
+    def temporary(*args, **kwargs):
+        handle = real_temporary(*args, **kwargs)
+        made.append((Path(handle.name), os.fstat(handle.fileno())))
+        return handle
+
+    monkeypatch.setattr(row_defaults.tempfile, "NamedTemporaryFile", temporary)
 
     bound = REAL_INODE_BOUND(machine)
 
-    assert bound.inode > probe.stat().st_ino
-    assert bound.device == probe.stat().st_dev
+    [(made_path, measured)] = made
+    assert made_path.parent == state and not made_path.exists()
+    assert bound.inode == measured.st_ino
+    assert bound.device == measured.st_dev == probe.stat().st_dev
     # The filesystem is read off the mount table; off APFS it reads undecidable.
     assert bound.filesystem == row_defaults.filesystem_of(state)
+    if bound.filesystem == row_defaults.APFS:
+        assert bound.inode > probe.stat().st_ino
     assert sorted(p.name for p in state.iterdir()) == before
 
 
@@ -619,6 +700,8 @@ def test_a_row_changed_since_the_plan_refuses_stale_and_writes_nothing(acknowled
 def test_rekordbox_running_refuses_at_the_apply_and_writes_nothing(acknowledged, monkeypatch):
     build(acknowledged)
     before = _content(acknowledged)
+    code, rehearsed = drive([*VERB, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
     _code, refused = drive(VERB)
     run_id = refused["run_id"]
     drive(["run", "decide", run_id, GATE, "apply", "--actor", "a-person"])

@@ -46,7 +46,7 @@ def _rating_not_landable(owed: int) -> list[dict[str, str]]:
     }]
 
 
-def _plan(items: list[dict[str, str]], *, kind: str, **totals: Any) -> dict:
+def plan_data(items: list[dict[str, str]], *, kind: str, **totals: Any) -> dict:
     """The plan envelope, with the digest taken over the ITEMS alone.
 
     The extra totals carry what this run did, not what it offered, so they stay
@@ -61,7 +61,7 @@ def _plan(items: list[dict[str, str]], *, kind: str, **totals: Any) -> dict:
     }
 
 
-def _native_trees(entries: tree_registry.Registry) -> tuple[str, ...]:
+def native_trees(entries: tree_registry.Registry) -> tuple[str, ...]:
     """Every tree that has cut over, in a stable order. The items of a resort."""
     return tuple(sorted(t for t in entries.tree_ids() if entries.is_database_native(t)))
 
@@ -714,14 +714,14 @@ def route_inbox_export(ctx, cfg: config.Config, export: Path) -> Envelope:
         plan_export(cfg, export, declared=declared)
     )
     unrated = _rating_not_landable(owed)
-    offered = _plan(items, kind="inbox-export")
+    offered = plan_data(items, kind="inbox-export")
     facts = _export_facts(items, export, gaps, vox_created, [*warnings, *unrated])
     from cratekit.write import routing_cli  # the gate tests patch there
 
-    option = routing_cli._apply_gate(ctx, _named(offered, names), facts)
+    option = routing_cli.apply_gate(ctx, _named(offered, names), facts)
     if option != "apply":
         return ctx.envelope(
-            data=_plan(items, kind="inbox-export", applied=False),
+            data=plan_data(items, kind="inbox-export", applied=False),
             outcome=Outcome.NO_OP,
             warnings=[*warnings, *unrated],
         )
@@ -743,7 +743,7 @@ def route_inbox_export(ctx, cfg: config.Config, export: Path) -> Envelope:
     # this medium can land one (R-688).
     reason = _route_reason(destination, warnings)
     warnings += unrated
-    data = _plan(
+    data = plan_data(
         items,
         kind="inbox-export",
         applied=destination is not None,
@@ -797,7 +797,7 @@ def unplaced_items(cfg: config.Config) -> tuple[list[dict[str, str]], dict[str, 
     not compared, and the totals say so.
     """
     entries = tree_registry.read(cfg)
-    native = _native_trees(entries)
+    native = native_trees(entries)
     if not native:
         return [], {"compared": False, "reason": "no-native-tree", "collection": 0}
     handle = rb_writer.open_db(cfg=cfg)
@@ -972,7 +972,7 @@ def route_unplaced_export(ctx, cfg: config.Config, export: Path) -> Envelope:
     # "NOTHING TO ROUTE" ONLY WHEN NOTHING WAS LEFT BEHIND, the inbox sweep's
     # rule: it says the tree already holds every track.
     reason = _route_reason(destination, warnings)
-    data = _plan(
+    data = plan_data(
         items,
         kind="unplaced-export",
         applied=destination is not None,

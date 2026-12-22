@@ -398,6 +398,7 @@ def test_route_inbox_files_into_the_routing_tree_only(both_native, monkeypatch):
         "read_truth",
         lambda path: rebuild.Truth(location=str(path), genre=GENRE_SUB, energy=5),
     )
+    _exited(_drive(["route", "inbox", "--rehearse"]))
     _exited(_drive(["-d", "route.inbox.apply=apply", "route", "inbox"]))
     assert _below(cfg, both_native["intake"]) == {BATCH: {"1", "2"}}, "route inbox wrote INBOX"
     assert _below(cfg, both_native["genre"])[f"{BUCKET_FOLDER} / {GENRE_SUB}"] == {"2"}

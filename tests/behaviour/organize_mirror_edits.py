@@ -35,6 +35,8 @@ def test_a_track_moved_on_the_account_is_retagged_and_refiled_in_the_library(
     machine.take_off("Deep House Low", "r1")
     machine.put_in("Tech House Med", "r1")
 
+    # REHEARSED FIRST, as a sitting does, since the rekordbox side always is (U1194).
+    assert stage.json(*VERB, "--rehearse").code == OK
     assert stage.crate(*VERB).code == DECISION
     refused = stage.json(*VERB)
     assert refused.code == DECISION, refused.stdout

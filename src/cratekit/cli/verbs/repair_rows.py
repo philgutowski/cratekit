@@ -8,8 +8,14 @@ gate (R-733), the plan made on a read handle closed before the gate, the gate
 asked even over an empty plan, and only ``apply`` over a plan that writes
 opens the database to write. The second invocation rebuilds the plan, so a
 row filled in between refuses ``decision-stale``. The gate takes no inline
-answer (R34). Layer: write; it names :mod:`cratekit.cli.output` and nothing
-else from the command-line layer.
+answer (R34).
+
+ON THE REHEARSAL RULE, ALWAYS REHEARSED (U1180): every row it writes is one
+the library already holds, so a plan that writes is
+refused ``rehearsal-required``, for every actor, until ``--rehearse`` wrote the
+same plan on a copy with today's write code. The shell sits a layer above its
+engine, :mod:`cratekit.write.row_defaults`, since the write layer sits below the
+rehearsal area.
 """
 
 from __future__ import annotations
@@ -19,7 +25,16 @@ from typing import Any
 from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import analysis_store, config, locations, rb_writer, session
 from cratekit.core.cause import Outcome
+from cratekit.intake import rehearsal_ask, rehearsal_rule, rehearsal_verbs
 from cratekit.write import row_defaults
+
+#: The verb on the rehearsal rule, as its records and refusals name it.
+#: This shell counts as its write code, as it did in the write package it left.
+VERB = rehearsal_verbs.Verb(
+    name="repair rows",
+    rehearse="crate repair rows --rehearse",
+    sources=(*rehearsal_verbs.WRITE_SOURCES, "cli/verbs/repair_rows.py"),
+)
 
 #: The explicit gate a write is asked behind.
 CONFIRM_GATE = "repair.rows.confirm"
@@ -37,13 +52,38 @@ BOUND_UNDECIDABLE = "rows-file-id-undecidable"
 #: Rows above the bound whose file could not be read, so they keep their id.
 UNRENUMBERED = "rows-file-id-unrenumbered"
 
-_ORIGIN = ("write", "row_defaults_cli")
+#: The rows written on a copy and recorded.
+REHEARSED = "rows-defaults-rehearsed"
+
+_ORIGIN = ("cli", "repair_rows")
 
 
 def build(parser, entry) -> None:
-    """Declare the verb. It takes no argument: the plan is every live row lacking a default."""
+    """Declare the verb. The plan is every live row lacking a default, so no argument narrows it."""
     del entry
+    rehearsal_ask.add_arguments(parser, writes="every row's defaults and file ids")
     parser.set_defaults(_handler=repair_rows)
+
+
+def classify(plan: row_defaults.DefaultsPlan) -> rehearsal_rule.Classified | None:
+    """Every row planned a change, a row the library holds written into; None when none is."""
+    if not plan.items:
+        return None
+    changed = tuple(
+        f"write the row {one.content_id}: "
+        + ", ".join(
+            [
+                *(f"fill {column}" for column in one.columns),
+                *(
+                    [f"{row_defaults.FILE_ID} {one.file_id_was} to {one.file_id}"]
+                    if one.renumbers
+                    else []
+                ),
+            ]
+        )
+        for one in plan.items
+    )
+    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)
 
 
 def _payload(plan: row_defaults.DefaultsPlan) -> dict[str, Any]:
@@ -182,24 +222,61 @@ def _write(cfg: config.Config, plan: row_defaults.DefaultsPlan) -> row_defaults.
         rb_writer.close_db(db)
 
 
+def _rehearse(ctx, cfg: config.Config, plan: row_defaults.DefaultsPlan, asked, data) -> Envelope:
+    """``--rehearse``: the rows written on a copy, read back and recorded."""
+
+    def write(area_cfg: config.Config, db: Any) -> dict[str, Any]:
+        written = row_defaults.apply_rows(
+            area_cfg, db, plan, analysis_roots=analysis_store.watch_roots(area_cfg)
+        )
+        row_defaults.assert_read_back(written)
+        return {
+            "written": written.written, "renumbered": written.renumbered,
+            "read_back": written.read_back,
+        }
+
+    def done(facts) -> dict[str, str]:
+        return {
+            "code": REHEARSED,
+            "message": (
+                f"the row defaults were rehearsed on a copy: {facts['written']} row(s) written, "
+                f"{facts['renumbered']} of them given a file id, {facts['read_back']} read back "
+                f"and the copy checked; nothing in the library was written, so run "
+                f"{rehearsal_ask.applies(asked.verb)} to apply it"
+            ),
+        }
+
+    return rehearsal_ask.answer(
+        ctx, cfg, asked, data=data, lines=[str(one) for one in data["items"]], write=write,
+        nothing=_nothing(plan), done=done, notes=_notes(plan),
+    )
+
+
 def repair_rows(ctx) -> Envelope:
     """Plan every live row lacking a default, ask, then fill them and read them back."""
-    cfg = load_config(("write.row_defaults_cli",))
+    cfg = load_config(_ORIGIN)
     spec = confirm_gate(ctx.entry, CONFIRM_GATE, origin=_ORIGIN)
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
     session.assert_backup_acknowledged(cfg)
 
     plan = _plan(cfg)
     data = _payload(plan)
-    if ctx.gate.require(spec, plan=data, context=_facts(plan)) != "apply":
+    asked = rehearsal_ask.judged(cfg, VERB, plan.digest, classify(plan))
+    if rehearsal_ask.wanted(ctx.args):
+        return _rehearse(ctx, cfg, plan, asked, data)
+    if ctx.gate.require(spec, plan=data, context={**_facts(plan), **asked.facts()}) != "apply":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=_notes(plan))
     if not plan.items:
         return ctx.envelope(
             data=data, outcome=Outcome.NO_OP, warnings=[_nothing(plan), *_notes(plan)]
         )
+    # ANY ANSWER ONLY OVER AN EQUAL REHEARSAL, before a handle is opened to write.
+    rehearsal_ask.assert_may_apply(ctx, spec, asked)
 
     written = _write(cfg, plan)
     row_defaults.assert_read_back(written)
+    # PROVEN ONLY BY A WRITE THAT READ BACK (U1094).
+    asked.prove(ctx.run.run_id)
     data["totals"] = {
         **data["totals"],
         "written": written.written,
@@ -210,6 +287,6 @@ def repair_rows(ctx) -> Envelope:
 
 
 __all__ = [
-    "BOUND_UNDECIDABLE", "CONFIRM_GATE", "DEFAULTS_WRITTEN", "NOTHING_TO_WRITE", "UNRENUMBERED",
-    "build", "repair_rows",
+    "BOUND_UNDECIDABLE", "CONFIRM_GATE", "DEFAULTS_WRITTEN", "NOTHING_TO_WRITE", "REHEARSED",
+    "UNRENUMBERED", "VERB", "build", "classify", "repair_rows",
 ]

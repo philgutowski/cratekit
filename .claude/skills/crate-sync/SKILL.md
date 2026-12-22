@@ -147,7 +147,10 @@ status:
   as the session, as CLAUDE.md's backup acknowledgment rule says, in one
   command (U184). It reads both ages itself and refuses unless both are under
   five days, asks no gate, and reports a valid acknowledgment rather than
-  minting a second:
+  minting a second while both ages stay under five days. Every write over it
+  reads the ages again (U1177), so a step refused
+  `backup-acknowledgment-backup-too-old` later in the pass takes `crate backup
+  run` first, then this command and the step again:
 
       crate session ack --as session
 
@@ -191,7 +194,9 @@ status:
 
 Write down for the report: `data.summary.download_refused` (a lossy only track,
 above all), `data.summary.land_name` (the pass's name, which step 5 marks by),
-`data.summary.staging`, and `data.summary.refused` when present: the files
+`data.summary.staging`, `data.summary.set_aside` when present (each second
+copy of one recording the pass moved out of staging, where it went and the copy
+kept, U1198), and `data.summary.refused` when present: the files
 Discogs could not tag while every other catalogue refused this machine, which
 land with no genre under needs genre, and the refusing catalogues with the date
 each began refusing (U284). Name each of them in the report. A pass that

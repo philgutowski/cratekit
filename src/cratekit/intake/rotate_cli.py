@@ -300,6 +300,18 @@ def _rehearsed_write(cfg: config.Config, declared, approved: rotate.RotationPlan
     return write
 
 
+def written_on_copy(
+    area_cfg: config.Config, cfg: config.Config, declared, plan: rotate.RotationPlan
+) -> dict[str, Any]:
+    """The rotation written on a rehearsal's copy for ``crate organize`` (U1194), through a
+    handle of its own, as :func:`written` opens one live."""
+    db = rb_writer.open_db(rb_writer.live_db_path(area_cfg), require_closed=True, cfg=area_cfg)
+    try:
+        return _rehearsed_write(cfg, declared, plan)(area_cfg, db)
+    finally:
+        rb_writer.close_db(db)
+
+
 def _rehearse(ctx, cfg, declared, plan, data, warnings, needed) -> Envelope:
     """``--rehearse``: the plan written on a copy and recorded; the library is not touched."""
     if not plan.writes:

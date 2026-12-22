@@ -1507,6 +1507,50 @@ def _stale(approved: Planned, now: Planned) -> None:
         )
 
 
+#: What a rehearsal says of an edit it does not write (U1194): its row would stand
+#: ahead of the file's tags, which a rehearsal never writes.
+NOT_WRITTEN = (
+    "an edit made on the account may write its track's file ahead of its row and a "
+    "rehearsal writes no file, so the step is planned again on the copy and not written there"
+)
+
+
+def _peaks_alone(planned: Planned) -> bool:
+    """Whether every change is a peak move, the one kind a rehearsal writes with no file."""
+    return all(one.outcome == PEAK for one in planned.changes)
+
+
+def _changed(change: Change) -> str:
+    """One change in words, as the rehearsal rule names it."""
+    leaves = [f"leaves {folder} / {name}" for _pid, folder, name in change.leave]
+    joins = [f"joins {folder} / {name}" for _pid, folder, name in (*change.join, *change.make)]
+    return f"{change.shown} ({change.outcome}): " + (", ".join([*leaves, *joins]) or "its tags alone")
+
+
+def _rehearsed(
+    area_cfg: config.Config, declared: Any, decided: Any, approved: Planned, threshold: float | None
+) -> dict[str, Any]:
+    """The step on a rehearsal's copy (U1194): planned again there and compared, and written
+    with no file touched when it is peak moves alone. No edit is settled, since the
+    account is not read or written there."""
+    from cratekit.core import rb_writer, tree_registry
+
+    registry = tree_registry.read(area_cfg)
+    handle = rb_writer.open_db(rb_writer.live_db_path(area_cfg), require_closed=True, cfg=area_cfg)
+    try:
+        now = plan(area_cfg, handle, declared, registry, decided, threshold)
+        _stale(approved, now)
+        if not _peaks_alone(now):
+            return {"planned again": len(now.changes), "written": 0}
+        done = write(
+            area_cfg, handle, now, tree_id=declared.tree.id, registry=registry,
+            intake_id=declared.intake.id, files=False,
+        )
+    finally:
+        rb_writer.close_db(handle)
+    return {"planned again": len(now.changes), "written": len(done.taken), **done.totals()}
+
+
 def add_step(
     cfg: config.Config, declared: Any, registry: Any, shared: Any, *, one_read: Any = None
 ) -> Step:
@@ -1583,6 +1627,9 @@ def add_step(
             return done.totals()
 
         step.apply = apply
+        step.changes = [_changed(one) for one in planned.changes]
+        step.rehearse = lambda area_cfg: _rehearsed(area_cfg, declared, decided, planned, threshold)
+        step.unrehearsed = "" if _peaks_alone(planned) else NOT_WRITTEN
     return step
 
 

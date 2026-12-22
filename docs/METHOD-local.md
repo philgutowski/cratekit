@@ -52,9 +52,15 @@ backup; its Library section says while one runs or what an owed one waits
 for. **The backup acknowledgment** is one
 command since U184, `crate session ack --as session`, with no gate and no run
 left waiting; since U138 the verb accepts that answer with no controlling
-terminal and itself refuses unless both ages are under five days. Until the
-installed copy carries U184, use the gate; until it carries U138, run it
-under `script -q /dev/null`. Answer as `session` either way.
+terminal and itself refuses unless both ages are under five days. Since
+U1177 the ages are read again at every live write an acknowledgment the
+ages rule minted answers for, so a sitting that runs past the moment a
+backup turns five days is refused `backup-acknowledgment-backup-too-old` at
+its next write: run `crate backup run`, then the same command again, which
+also refuses over a valid record while an age is five days or more and
+leaves that record as it is. Until the installed copy carries U184, use the
+gate; until it carries U138, run it under `script -q /dev/null`. Answer as
+`session` either way.
 
 **A rehearsal is read off the gate, not assumed** (U1092, decided by Phillip
 on 2026-12-09): a landing's gate says in `rehearsal requirement` whether its
@@ -76,8 +82,21 @@ rehearsing only when the rule asks, and `favorites split` and `order` are
 always rehearsed (U1193), each by its own `--rehearse`. So are `tag rows`, `tag
 suggest` and `tag set` (U1179): run `crate --run RUN tag set GENRE --row ID
 --rehearse`, the verb with its own flags under the run its gate showed, before
-answering. It writes the rows on a copy and no music file. A verb not
+answering. It writes the rows on a copy and no music file. So are `repair
+numbers`, `repair rows` and `repair link`, by their own `--rehearse`, and
+`metadata mytags-vocals`, `inbox refill` and `intake inspiration` read
+`skipped` or are rehearsed by theirs (U1180). So are
+`organize`'s rekordbox side, `intake shelve`, `route inbox` and `route pending`
+(U1194), each by the same command with `--rehearse`: `route pending` asks
+nothing and refuses instead, a shelve's folder renames and the organize steps
+named `not written by a rehearsal` are what the live run does first, and
+`intake file` reads `skipped` when it only adds. A verb not
 yet on the rule is rehearsed every time, as CLAUDE.md says.
+
+**The two recoveries are exempt from that refusal on purpose** (U1196):
+`restore run` and `rebuild` are never refused for want of a rehearsal, and a
+sitting still walks them first. The restore's gate names its own `--dry-run`
+command under `dry run`, and a rebuild is run on a disposable copy by hand.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
 `crate swipe serve` runs `crate swipe apply --unattended` after each batch a

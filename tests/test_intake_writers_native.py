@@ -154,7 +154,13 @@ def _xml_anywhere(cfg: config.Config, tmp_path: Path) -> list[str]:
 
 
 def _two_acts(verb: list[str]) -> tuple[int, dict, dict]:
-    """R34's two acts against this verb's explicit gate, then the acting drive."""
+    """R34's two acts against this verb's explicit gate, then the acting drive.
+
+    Rehearsed first where the rule asks for it, as a sitting does (U1194).
+    """
+    if verb[:2] == ["intake", "file"]:
+        code, envelope = drive([*verb, "--rehearse", "--if-required"])
+        assert code == int(ExitCode.OK), envelope
     return land._two_acts(verb, GATE)
 
 

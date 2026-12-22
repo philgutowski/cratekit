@@ -38,7 +38,7 @@ from cratekit.adopt.scan import Disposition
 from cratekit.core import config, rb_writer, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError
 from cratekit.intake import rehearsal_rule
-from cratekit.write import genre_favorites, numbers
+from cratekit.write import filing, genre_favorites, numbers
 from cratekit.write.routing_pass import destination
 
 #: One gap a commit closes: ``(playlist id, membership id, place now, place after)``.
@@ -160,7 +160,7 @@ def _inserted(db: Any, root_id: str, pairs: Pairs) -> tuple[int, tuple[str, ...]
     adds = 0
     into: list[str] = []
     for (folder_display, sub_display), rows in sorted(pairs.items()):
-        found = _found(db, root, folder_display, sub_display)
+        found = filing.found(db, root, folder_display, sub_display)
         new = [
             one for one in rows
             if one is None or not found or not all(str(one) in live(pl) for pl in found)
@@ -169,22 +169,6 @@ def _inserted(db: Any, root_id: str, pairs: Pairs) -> tuple[int, tuple[str, ...]
         if new:
             into.extend(found)
     return adds, tuple(dict.fromkeys(into))
-
-
-def _found(db: Any, root: str, folder_display: str, sub_display: str) -> list[str]:
-    """Every playlist the writer's find could answer for one pair, under the root, removed or not."""
-    folders = {
-        str(row.ID)
-        for row in db.get_playlist(Name=folder_display)
-        if rb_writer.is_folder(row) and str(getattr(row, "ParentID", "")) == root
-    }
-    if not folders:
-        return []
-    return [
-        str(row.ID)
-        for row in db.get_playlist(Name=sub_display)
-        if not rb_writer.is_folder(row) and str(getattr(row, "ParentID", "")) in folders
-    ]
 
 
 def _genre_into(

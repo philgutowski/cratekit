@@ -214,10 +214,13 @@ def _mint_by_ages(ctx, actor: str) -> Envelope:
     """``crate session ack --as session`` (U184) or ``--as app`` (U962): one command.
 
     No gate is asked. The engine's ages rule is the only age check, and
-    ``actor`` is recorded as ``decided_by``. A valid acknowledgment on record is
-    reported and not minted again; an unreadable one is not valid and is
-    replaced. Off a volume the mount rule could not establish it refuses before
-    reading either (R-2096).
+    ``actor`` is recorded as ``decided_by``. A valid acknowledgment on record,
+    of either rule, is reported and not minted again only while every portion
+    reads under five days now (U1177): over an older one the mint is asked,
+    which refuses before it writes, so the record is left as it is, since the
+    app and the session answer only by the ages. An unreadable one is not valid and is replaced. Off a
+    volume the mount rule could not establish it refuses before reading either
+    (R-2096).
     """
     cfg = load_config(("session", "cli"))
     now = datetime.now(timezone.utc)
@@ -228,7 +231,9 @@ def _mint_by_ages(ctx, actor: str) -> Envelope:
         recorded = session.read_acknowledgment(cfg)
     except CratekitError:
         recorded = None
-    if recorded is not None and recorded.valid_at(now):
+    # A valid record over a portion five days old or more is not reported: the
+    # mint below judges the ages again and refuses before it writes (U1177).
+    if recorded is not None and recorded.valid_at(now) and not session.stale_portions(cfg, now):
         return ctx.envelope(
             data={
                 "checks": [_expiry_row(recorded, minted=False)],
