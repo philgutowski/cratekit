@@ -536,6 +536,12 @@ def apply(
     admitting the playlist and membership tables alone, and no quarter is
     retired until every member it holds reads back live in its month.
     """
+    # THE READING BEFORE IS TAKEN FIRST, with the automatic flush suspended
+    # (U1174, as U1104 did for the twins): SQLAlchemy 2.1 flushes on the textual
+    # reads in the recheck, the gates and the capture, and 2.0 does not, so a
+    # reading after them held work pending on the handle on one version only.
+    with rb_writer._no_autoflush(getattr(db, "session", None)):
+        before = rb_writer.node_tables(db)
     watched, planned = spine.prepared(
         cfg, db, analysis_roots, lambda: replan(db, approved, source=source), approved,
         "the quarter playlists are not as the approved plan read them, so nothing was written",
@@ -574,7 +580,6 @@ def apply(
                         origin=_ORIGIN,
                         detail={"folder": home.folder_id},
                     )
-            before = rb_writer.node_tables(db)
             for name, ids in planned.months.items():
                 row, fresh = placement.month_row(db, name, parent, source_id=home.source_id)
                 rows[name] = str(row.ID)
@@ -597,6 +602,10 @@ def apply(
             convergence.record_fingerprint(cfg, db)
 
         # ── the retirements, behind the additions ──────────────────────────
+        # Their reading before is taken first too, before the read of the
+        # months that may flush (U1174).
+        with rb_writer._no_autoflush(getattr(db, "session", None)):
+            before = rb_writer.node_tables(db)
         unemptied = _unemptied(db, planned, rows)
         if unemptied:
             raise refuse(
@@ -609,7 +618,6 @@ def apply(
         with spine.witnessed(
             db, lambda: _record_split_commit(record, added=0, retired=len(retired), cfg=cfg)
         ):
-            before = rb_writer.node_tables(db)
             for one in planned.quarters:
                 rb_writer.remove_playlist_node(db, db.get_playlist(ID=one.playlist_id))
                 retired.append(one.name)
