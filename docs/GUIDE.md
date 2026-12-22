@@ -31,6 +31,14 @@ crate doctor
   configuration kept. Every gated
   session refuses the same two, and a library that records no volume gains
   the record at its next gated session.
+- Doctor's `install.dependency_versions` row names the SQLAlchemy and
+  rapidfuzz this copy runs against the ranges Cratekit declares, read from
+  the installed package's own metadata (U1174). A version outside them, or a
+  copy installed before the ranges were declared, is a note opening `warn:`
+  with the reinstall command (`pipx reinstall cratekit`, or the checkout's
+  `pip install -e '.[dev]'`), never a failure: every battery measures only
+  those ranges. A pre or development release, which no battery runs, is a
+  note saying its version could not be read against the range.
 - Linking Discogs is a step of its own. Setup says what Discogs does for
   genre tagging, that it is free with a Discogs account, and where to make a
   personal access token (discogs.com/settings/developers, Generate new

@@ -33,7 +33,7 @@ commit", where Linux reached the guarded commit's checks.
 
 ## The cause
 
-Nothing pins SQLAlchemy, so each venv resolves its own: the Mac had 2.0.51,
+Nothing pinned SQLAlchemy then (U1174 bounds it), so each venv resolved its own: the Mac had 2.0.51,
 the cloud container 2.1.10. SQLAlchemy 2.1 autoflushes the session on
 `Session.execute(text(...))`; 2.0 autoflushes only for ORM statements. The
 tests rewrite a row and leave it pending before `twins.write`. On 2.1,
@@ -51,10 +51,23 @@ The twins write takes its reading before first, inside the session's
 work pending on the handle is judged with the write. A test forces a flush
 inside `recheck` so the order is pinned on 2.0 as well.
 
+U1174 moved the five other writers with the same shape to it
+(`sync/pair_reverse.py`, `favorites/split.py` for both its commits,
+`favorites/order.py`, `intake/redate.py`, `intake/rotate.py`), each with a test
+that leaves a rename pending on the handle and forces a flush in its recheck.
+They suspend the flush through `db.session.no_autoflush`, as the twins do,
+since `rb_writer._no_autoflush` is private to core and a public name for it
+would pass the import ceiling. And it bounded SQLAlchemy itself,
+`SQLAlchemy>=2.1.10,<2.2` declared in `pyproject.toml`, so the Mac, the
+container and the nightly runner run one minor; `crate doctor`'s
+`install.dependency_versions` row names a venv outside it.
+
 ## Do this
 
 - Take a reading before as the first thing a write does, with the automatic
   flush suspended; a read in between may flush, depending on the version.
+- Bound a dependency whose minor changes behaviour to the minor the batteries
+  measure, beside a comment saying why, and let doctor read the bound back.
 - When a refusal differs between platforms, compare the resolved versions of
   every unpinned dependency (`python -c "import sqlalchemy; print(sqlalchemy.__version__)"`)
   before reading the code for an OS difference.
