@@ -54,6 +54,9 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "analyze.adopt",
         "route.resort",
         "tag.peak",
+        "tag.rows",
+        "tag.suggest",
+        "tag.set",
         "playlist.redate",
         "playlist.add",
         "organize",
@@ -82,14 +85,10 @@ class Exempt:
     card: str = ""
 
 
-_TAG_VERBS = "U1179, the tag verbs card"
 _REPAIR_VERBS = "U1180, the repair and metadata card"
 
 #: Each verb that writes the database and is rehearsed by hand, by session procedure.
 EXEMPT: Mapping[str, Exempt] = {
-    "tag.rows": Exempt("its gate carries no rehearsal verdict", _TAG_VERBS),
-    "tag.suggest": Exempt("its gate carries no rehearsal verdict", _TAG_VERBS),
-    "tag.set": Exempt("its gate carries no rehearsal verdict", _TAG_VERBS),
     "repair.numbers": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
     "repair.rows": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
     "repair.link": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),

@@ -748,10 +748,12 @@ One message, in this order, and nothing before it except a stop:
    not decide. His answer to a word is one command, rehearsed on a copy and
    then approved at its explicit gate as the session, like any gate here:
    `crate taxonomy alias WORD GENRE` for an alias, then `crate tag rows` and
-   `crate route resort` (`tag rows` also writes files, the genre and hand mark
-   of a row changed by hand in rekordbox, U1026, and a copy's library root is
-   the live one, so its rehearsal stops at the gate and reads the plan's
-   `copy-to-file` items rather than applying them on the copy); or `crate taxonomy folder WORD` for a folder of its
+   `crate route resort` (`tag rows` rehearses itself, U1179: `crate --run RUN
+   tag rows --rehearse` under the run its gate showed writes the rows on a
+   copy and no music file, and its live gate refuses an apply no equal
+   rehearsal covers; its `copy-to-file` items, the genre and hand mark of a
+   row changed by hand in rekordbox, U1026, are counted there as `files not
+   written there`); or `crate taxonomy folder WORD` for a folder of its
    own, then `crate route resort`. `crate route resort` rehearses itself:
    `crate route resort --rehearse` writes the adds on a copy of the database
    and the library state, records the digest and removes the area, queueing

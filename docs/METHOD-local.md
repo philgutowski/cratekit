@@ -73,7 +73,10 @@ rehearsed (U1178): run `crate --run RUN sync removed --rehearse` under the run
 its gate showed, or `crate adopt move --rehearse`, before answering. `favorites
 refresh` and `backfill` read the same lines, `--rehearse --if-required`
 rehearsing only when the rule asks, and `favorites split` and `order` are
-always rehearsed (U1193), each by its own `--rehearse`. So are
+always rehearsed (U1193), each by its own `--rehearse`. So are `tag rows`, `tag
+suggest` and `tag set` (U1179): run `crate --run RUN tag set GENRE --row ID
+--rehearse`, the verb with its own flags under the run its gate showed, before
+answering. It writes the rows on a copy and no music file. So are
 `organize`'s rekordbox side, `intake shelve`, `route inbox` and `route pending`
 (U1194), each by the same command with `--rehearse`: `route pending` asks
 nothing and refuses instead, a shelve's folder renames and the organize steps

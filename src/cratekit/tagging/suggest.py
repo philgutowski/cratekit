@@ -32,8 +32,8 @@ from cratekit.adopt import scan as adopt_scan
 from cratekit.adopt.plan import Placements
 from cratekit.cli.output import digest_of
 from cratekit.core import config, tags, taxonomy
-from cratekit.core.cause import CratekitError
-from cratekit.tagging import rows, searchers
+from cratekit.core.cause import CratekitError, refuse
+from cratekit.tagging import file_half, rows, searchers
 from cratekit.tagging.tag import PublishedGenre, Searcher, SearchHit
 from cratekit.write import hand_marks, metadata, trees
 
@@ -443,6 +443,23 @@ def catalogue_lookup(searcher: Searcher, published: PublishedGenre | None = None
         return once(artist, title, isrc)
 
     return lookup
+
+
+def kept_only(artist: str, title: str, isrc: str) -> Asked:
+    """The lookup a rehearsal is given (U1179): IT ASKS NOBODY. Reached for a row
+    whose answer is not kept, or is one a live run would ask again, so the plan
+    is refused rather than read without it."""
+    del isrc
+    raise refuse(
+        "decision-stale",
+        f"the catalogues' answer for {artist!r}, {title!r} is not kept, or is one a run "
+        f"would ask again today, and a rehearsal asks no catalogue, so nothing was "
+        f"rehearsed; run the verb without --rehearse, which asks them, and rehearse the "
+        f"plan its gate shows",
+        steps=("run the verb again without --rehearse, then rehearse the plan it shows",),
+        origin=("tagging", "suggest"),
+        detail={"artist": artist, "title": title},
+    )
 
 
 def catalogue_path(cfg: config.Config) -> Path:
@@ -864,7 +881,8 @@ def write_files(plan: SuggestPlan, *, on: date | None = None) -> FilesWritten:
     """Write each planned genre onto its file and read it back, a ``--set`` pick
     with its hand mark for ``on``, today when not given. EACH FILE IS READ
     AGAIN FIRST, and one carrying a genre by now is named and left. Nothing
-    raises for one file."""
+    raises for one file. REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1179)."""
+    file_half.assert_free(len(plan.writes))
     read_back: list[str] = []
     moved: list[str] = []
     failed: list[str] = []
@@ -953,7 +971,7 @@ __all__ = [
     "ROW_HAS_GENRE", "SPLIT", "STOPPED_NOTE", "STOP_AFTER_UNREAD", "TIED", "TOKEN_UNUSABLE",
     "UNREAD", "Unread", "WORKFLOW", "WRITE", "Asked", "FilesWritten", "Item", "KeptCatalogue",
     "Lookup", "Scope", "SuggestPlan", "band_of", "catalogue_counts", "catalogue_lookup",
-    "catalogue_path",
+    "catalogue_path", "kept_only",
     "narrowed", "plan_suggestions", "rows_plan", "sort_unread", "suggestable", "weigh",
     "write_files",
 ]
