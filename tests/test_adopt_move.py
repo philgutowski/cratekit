@@ -934,14 +934,20 @@ def _shown(verb: list[str]) -> dict:
     return refused["cause"]["detail"]["shown"]
 
 
-def _approve_and_run() -> tuple[str, int, dict]:
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+def _approve_and_run(*, rehearse: bool = True) -> tuple[str, int, dict]:
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=rehearse)
     code, resumed = drive(_resume(job_id))
     return job_id, code, resumed
 
 
 def _decided(answer: str) -> tuple[int, dict]:
-    """Meet the gate, answer it as a person, and run the verb again on that run."""
+    """Meet the gate, answer it as a person, and run the verb again on that run.
+
+    An approval is rehearsed first, as the rehearsal rule requires of every move (U1178).
+    """
+    if answer == "approve":
+        rehearsed, envelope = drive([*VERB, "--rehearse"])
+        assert rehearsed == OK, envelope
     _code, refused = drive(VERB)
     run_id = refused["run_id"]
     decided, _ = drive(["run", "decide", run_id, GATE, answer, "--actor", "a-person"])
@@ -1057,7 +1063,7 @@ def test_with_no_acknowledgment_the_verb_refuses_before_the_gate(moved, monkeypa
     assert code == int(ExitCode.ACK_REQUIRED), refused
     assert refused["cause"]["detail"]["expired"] is True
 
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     session.ack_path(moved).unlink()
     before = _rows(moved)
 
@@ -1140,6 +1146,9 @@ def test_an_approved_move_adds_the_new_sub_and_removes_the_old(moved, monkeypatc
     def never(*_args, **_kwargs):
         raise AssertionError("the move verb read the vocals")
 
+    # The rehearsal first (U1178), so the capture counted is the live apply's own.
+    rehearsed, envelope = drive([*VERB, "--rehearse"])
+    assert rehearsed == OK, envelope
     captured = []
     real_capture = snapshot.capture
     with monkeypatch.context() as patched:
@@ -1148,7 +1157,7 @@ def test_an_approved_move_adds_the_new_sub_and_removes_the_old(moved, monkeypatc
         patched.setattr(
             snapshot, "capture", lambda *a, **k: captured.append(1) or real_capture(*a, **k)
         )
-        job_id, code, resumed = _approve_and_run()
+        job_id, code, resumed = _approve_and_run(rehearse=False)
     assert code == OK, resumed
     assert len(captured) == 1
     after, removed = _live(moved), _removed(moved)
@@ -1265,7 +1274,7 @@ def _fails(*_args, **_kwargs):
 
 def test_a_failure_after_the_add_leaves_the_track_in_both_and_a_resume_finishes(moved, monkeypatch):
     before = _live(moved)
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     with monkeypatch.context() as patched:
         patched.setattr(rb_writer, "remove_memberships", _fails)
         code, failed = drive(_resume(job_id))
@@ -1307,7 +1316,7 @@ def test_a_failure_after_the_add_leaves_the_track_in_both_and_a_resume_finishes(
 def test_a_removal_that_did_not_take_fails_the_job_though_nothing_raised(moved, monkeypatch):
     """The read back is the verdict. A writer that reports no failure over
     tracks still in both subs must not drive the job to succeeded."""
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     monkeypatch.setattr(rb_writer, "remove_memberships", lambda *_args, **_kwargs: [])
 
     code, failed = drive(_resume(job_id))
@@ -1325,7 +1334,7 @@ def test_a_removal_that_did_not_take_fails_the_job_though_nothing_raised(moved, 
 
 def test_a_failure_in_the_additions_writes_nothing_at_all(moved, monkeypatch):
     before = _rows(moved)
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     monkeypatch.setattr(rb_writer, "add_memberships", _fails)
     code, failed = drive(_resume(job_id))
     assert code != OK, failed
@@ -1404,7 +1413,7 @@ def test_a_sub_held_only_through_a_removed_playlist_is_not_planned_for_removal(m
 def test_a_refusal_at_the_second_commit_keeps_its_own_cause_and_the_job_says_in_both(
     moved, monkeypatch
 ):
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
 
     def opened(_what):
         raise rb_writer._running("rekordbox was opened while this ran")
@@ -1479,7 +1488,7 @@ def _plan_of(job_id: str) -> dict:
 
 
 def test_a_job_another_verb_queued_is_never_driven_through_this_gate(moved):
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     with jobs.open_store() as store:
         mine = jobs.get(store, job_id)
         other = jobs.enqueue(
@@ -1517,7 +1526,7 @@ def test_a_parked_move_leaves_blocked_and_non_zero(moved, monkeypatch):
         raise jobs.Parked(refuse("provider-blocked", "the run must stop", origin=("test",)).cause)
 
     before = _rows(moved)
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     monkeypatch.setattr(handlers, "resolve", lambda _key: parks)
 
     code, envelope = drive(_resume(job_id))
@@ -1532,7 +1541,7 @@ def test_a_parked_move_leaves_blocked_and_non_zero(moved, monkeypatch):
 
 def test_a_cancelled_move_exits_with_its_own_cause_and_not_ok(moved):
     before = _rows(moved)
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     with jobs.open_store() as store:
         jobs.cancel(store, job_id, stage="interrupted")
 
@@ -1585,7 +1594,7 @@ def _file_in(cfg, content_id: str, sub_id: str) -> None:
 
 
 def test_a_track_filed_somewhere_nobody_was_shown_is_a_stale_decision(moved):
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     _file_in(moved, "m-med-reads-high", LOW)
     cause = _worker_refuses(moved, job_id)
     assert set(cause.detail["moved_under"]) == {"m-med-reads-high"}
@@ -1594,7 +1603,7 @@ def test_a_track_filed_somewhere_nobody_was_shown_is_a_stale_decision(moved):
 def test_a_reading_that_changed_after_the_approval_is_a_stale_decision(moved):
     from cratekit.core import tags
 
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     music = Path(moved.library.root) / "Music"
     assert tags.write_tags(music / "m-med-reads-high.flac", {"energylevel": "1"}) is True
     collection.reset_cache()
@@ -1603,7 +1612,7 @@ def test_a_reading_that_changed_after_the_approval_is_a_stale_decision(moved):
 
 def test_a_track_approved_as_in_its_target_that_left_it_is_a_stale_decision(moved):
     """Its one live place would otherwise be removed."""
-    _run_id, job_id = approve_and_queue(VERB, GATE)
+    _run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     _sql(
         moved,
         "UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE ContentID = ? "
@@ -1629,7 +1638,7 @@ def _requeued(job_id: str, **changed):
 
 
 def test_the_worker_refuses_rows_that_are_not_approved_and_a_job_naming_nobody(moved):
-    run_id, job_id = approve_and_queue(VERB, GATE)
+    run_id, job_id = approve_and_queue(VERB, GATE, rehearse=True)
     with jobs.open_store() as store:
         payload = jobs.get(store, job_id).payload
     # The actor travels in the payload; the resume carries the approving run.
