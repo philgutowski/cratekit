@@ -455,7 +455,14 @@ the one line verdict `scripts/macos_battery_summary.py` writes, followed by
 the failing ids new and gone since the run before (U1175), whose ids each run
 saves in an Actions cache entry `macos-battery-ids-<run>` that the next
 restores by prefix, and its `macos-battery-<sha>` artifact holds that line and
-the junit report.
+the junit report. `.github/workflows/release.yml` (U1181) starts only when
+dispatched by hand, with a `bump`, the `sha` it was judged on and `cut`, false
+by default. It writes `release.py plan` into its summary, calls the battery
+workflow above as it stands (`workflow_call`), and only when `cut` is true and
+the battery is green runs `release.py cut` on `main`, in the one job holding
+`contents: write`. `--expect SHA` refuses any other HEAD, and `--battery-line
+FILE` reads the first line `scripts/macos_battery_summary.py` wrote, refusing
+all but a green one for HEAD.
 
 ## Deferred guards
 

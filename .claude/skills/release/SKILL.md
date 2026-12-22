@@ -10,12 +10,20 @@ never raw `main` (U159). A release is cut when Phillip asks, never on a
 schedule and never on a session's own initiative. The releases section of
 `docs/METHOD-local.md` is the rule; this is the procedure.
 
-**A cloud session cannot cut.** Its git proxy refuses a tag push and the
-REST git tags path, and the releases API refuses "this session type", all
-measured on 2026-10-28. A cloud session asked for a release runs steps 1 to 3,
-reports the bump it judged, and hands the cut to Phillip's Mac: an attended
-card carrying `scripts/release.py cut --bump <kind> --mac-battery`. The Mac's
-own git and `gh` credentials permit both.
+**Two routes cut it, and Phillip's word starts either.** The Mac's own git and
+`gh` credentials permit `scripts/release.py cut --bump <kind> --mac-battery`
+in a local session. The release workflow, `.github/workflows/release.yml`
+(U1181), runs the battery and the same cut on a GitHub macOS runner, so no
+sitting is needed (step 4b). A cloud session cannot
+cut in its own container: its git proxy refuses a tag push and the REST git
+tags path, and the releases API refuses "this session type", all measured on
+2026-10-28. Asked for a release, it runs steps 1 and 3, then dispatches the
+workflow, or hands the cut to an attended card if the dispatch is refused.
+
+**Who may dispatch it.** On its own a session dispatches only a dry run,
+`cut` false, which publishes nothing. It dispatches a cut only when Phillip
+asked for that release in his own words, on the decisions page or a card;
+otherwise he dispatches it himself from the Actions page.
 
 ## 1. Be on a clean, current main
 
@@ -50,7 +58,7 @@ or changes behaviour, **patch** when it only repairs. While the version is
 below 1.0.0, a breaking change is a minor bump with the break said first in
 the notes, never a jump to 1.0.0; that number is Phillip's to choose.
 
-## 4. Cut
+## 4. Cut, on the Mac
 
     .venv/bin/python scripts/release.py cut --bump minor
 
@@ -69,10 +77,39 @@ landed: run the one `gh api` command `cut` printed, which publishes the notes
 it kept. A shallow clone is refused; `git fetch --unshallow --tags origin`
 first.
 
+## 4b. Or cut through the release workflow
+
+Judge the bump on `main`'s tip (steps 1 and 3), then dispatch with that
+commit. This is a dry run, the default:
+
+    SHA=$(git rev-parse origin/main)
+    gh api -X POST repos/<owner>/<repo>/actions/workflows/release.yml/dispatches \
+      -f ref=main -f 'inputs[bump]=minor' -f "inputs[sha]=$SHA" -f 'inputs[cut]=false'
+
+Its first job refuses a run on another branch, or a `sha` that is not the
+commit the run started on, and writes the plan into the run summary. The
+nightly battery then runs on that commit, up to 90 minutes, and a red one ends
+the run. With `inputs[cut]=true`, and only over a green battery, the last job
+runs `cut --expect SHA --battery-line FILE` on a fresh checkout of `main`: it
+refuses if `main` moved since the bump was judged, and reads the standing
+battery line this same run measured. A cut needs no dry run before it, since
+it runs the whole battery itself. A landing while it runs makes it refuse, so
+dispatch it when no card is about to merge.
+
+The run summary carries the plan, the battery's line and, after a cut, the
+line `released vX.Y.Z: URL`; a cloud session reads the same words in the job
+logs (`actions/runs/<id>/jobs`, then `actions/jobs/<id>/logs`). A push made by
+the workflow's token starts no other workflow, so neither CI nor the board
+sync runs on the release commit. If the summary says the tag is pushed but the
+GitHub release was refused, the notes file it names went with the runner: on
+the Mac, write them again with `plan --since <last tag> --tip vX.Y.Z --notes`
+and publish that file with the `gh api` command it printed.
+
 ## 5. Report
 
 Tell Phillip the version, the tag, the release URL `cut` printed, and the
 notes. If a card asked for the release, comment on it under the heading
-`Release` with the same three facts. `crate doctor` on an installed copy reads
+`Release` with the same three facts, and after a workflow cut with the
+battery's line, which the next local session records in `docs/cutover.md`. `crate doctor` on an installed copy reads
 the new tag and prints the upgrade command, which is how the release reaches
 the people using it.
