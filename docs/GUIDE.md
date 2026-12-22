@@ -1536,6 +1536,7 @@ Pick the verb by what you hold:
 ```bash
 crate intake playlist https://tidal.com/playlist/PLAYLIST_UUID
 crate intake playlist favorites          # every heart on the account
+crate intake playlist --job JOB          # continue a queued playlist job from its own source
 crate intake file /path/to/one-track.aiff
 crate intake set /path/to/recording.wav  # or a mix URL
 crate intake identify /path/to/recording.wav
@@ -1558,6 +1559,11 @@ crate match run /path/to/tracklist.txt
   artist's `💧` beside a held `🔥` is offered for review rather than called
   owned, and an answer about one such title settles no other. It downloads
   nothing and writes nothing to the account.
+- `intake playlist --job JOB` continues a job already queued from the
+  source it froze, so the URL need not be typed again. Given with `--job`,
+  a playlist other than the job's own is refused, naming both; the same
+  playlist, by its URL, share link or identifier, or `favorites` in any case
+  for a hearts job, still continues it.
 - `intake file` plans one file. On the xml bridge it writes only with
   `--export`; once the intake tree is native it takes no export, plans one
   collection row and one INBOX playlist for the file where it sits (it must be
@@ -1649,13 +1655,17 @@ Download and audit:
 ```bash
 crate acquire download LIST
 crate acquire download LIST --into FOLDER   # into a folder of its own inside download staging
+crate acquire download LIST --into set-NAME # a bare name is that folder inside download staging
 crate acquire audit                # files that break the lossless policy
 ```
 
 `acquire download` fetches into download staging through the configured
 adapter, paced. `--into` names a folder of its own directly inside download
 staging, which the job freezes, so a landing of that folder takes this
-download alone; a folder anywhere else, or with `--job`, is refused. A track refused for good is skipped and named in an
+download alone. It is an absolute path, or a bare name with no separator,
+read as that folder inside download staging wherever the command is typed; a
+relative path with a separator, a dot name, a folder anywhere else, or
+`--into` with `--job`, is refused. A track refused for good is skipped and named in an
 `acquire-refused` warning. The provider answers a track the account may not
 stream with the same 401 as a session it rejects, so the vendored adapter reads
 a 401 on a track's stream, right after the lookup of that same track succeeded,

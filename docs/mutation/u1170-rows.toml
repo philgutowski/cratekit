@@ -1,0 +1,94 @@
+name = "u1170"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_bare_not_joined"
+description = "own_folder: never read a bare name inside staging, so it resolves against the working directory as before"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''        folder = root / given
+'''
+new = '''        folder = Path(given).absolute()
+'''
+
+[[rows]]
+id = "M2_separator_ignored"
+description = "own_folder: read every name as bare, so a relative path with a separator is joined to staging"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    bare = not _has_separator(given) and not given.startswith("~")'''
+new = '''    bare = not given.startswith("~")'''
+
+[[rows]]
+id = "M4_new_job_no_source"
+description = "intake_playlist: drop the refusal of a new job with no source"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/intake/test_workers.py"]
+old = '''    if not ctx.args.job and (given is None or not str(given).strip()):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M5_differing_source_accepted"
+description = "_same_source_or_refuse: accept any source, so a differing URL drives the job"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/intake/test_workers.py"]
+old = '''    if _playlist_key(given) == _playlist_key(frozen):
+        return
+    raise _unusable(
+        f"job {job.job_id} lists the playlist it froze'''
+new = '''    if True:
+        return
+    raise _unusable(
+        f"job {job.job_id} lists the playlist it froze'''
+
+[[rows]]
+id = "M6_source_check_skipped"
+description = "intake_playlist: never compare the named source with the job's"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/intake/test_workers.py"]
+old = '''            _same_source_or_refuse(given, jobs.get(store, ctx.args.job), ctx.entry.handler_key)
+'''
+new = ''''''
+
+[[rows]]
+id = "M7_favorites_not_folded"
+description = "_same_source_or_refuse: compare favorites as typed, so another spelling of the frozen hearts refuses"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/intake/test_workers.py"]
+old = '''    given = FAVORITES if is_favorites(str(named)) else str(named).strip()'''
+new = '''    given = str(named).strip()'''
+
+[[rows]]
+id = "M9_source_required_again"
+description = "build_playlist: make source required again, so --job alone is refused by the parser"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/intake/test_workers.py"]
+old = '''        "source", nargs="?", default=None,'''
+new = '''        "source",'''
+
+[[rows]]
+id = "M8_playlist_key_as_typed"
+description = "_playlist_key: compare as typed, so a job frozen as a bare id refuses its own URL"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/intake/test_workers.py"]
+old = '''        return catalogue.playlist_id(reference)
+    except'''
+new = '''        return reference
+    except'''
+
+[[rows]]
+id = "M3_tilde_read_bare"
+description = "own_folder: read a leading tilde as a bare name, so --into ~ is a folder named ~ inside staging"
+file = "src/cratekit/acquire/cli.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''    bare = not _has_separator(given) and not given.startswith("~")'''
+new = '''    bare = not _has_separator(given)'''
