@@ -43,6 +43,9 @@ def test_owned_hearts_placed_behind_the_gate(stage, native_library, silence, mon
     assert stage.crate(*VERB).code == int(ExitCode.DECISION_REQUIRED)
     refused = stage.json(*VERB)
     assert refused.code == int(ExitCode.DECISION_REQUIRED), refused.stdout
+    # What it changes is rehearsed on a copy before any answer applies (U1193).
+    rehearsed = stage.json(*VERB, "--rehearse")
+    assert rehearsed.code == OK, rehearsed.stdout
     run_id = refused.envelope["run_id"]
     assert stage.decide(run_id, GATE, "approve").code == OK
     placed = stage.crate("--run", run_id, *VERB)

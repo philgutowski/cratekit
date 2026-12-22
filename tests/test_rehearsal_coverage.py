@@ -42,6 +42,10 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "sync.pair",
         "sync.removed",
         "favorites.add",
+        "favorites.refresh",
+        "favorites.backfill",
+        "favorites.split",
+        "favorites.order",
         "adopt.apply",
         "adopt.move",
         "inbox.rotate",
@@ -80,7 +84,6 @@ class Exempt:
 
 _TAG_VERBS = "U1179, the tag verbs card"
 _REPAIR_VERBS = "U1180, the repair and metadata card"
-_FAVORITES = "its spine.run is given no admit, so no rehearsal verdict reaches its gate"
 
 #: Each verb that writes the database and is rehearsed by hand, by session procedure.
 EXEMPT: Mapping[str, Exempt] = {
@@ -96,10 +99,6 @@ EXEMPT: Mapping[str, Exempt] = {
     "tag.campaign": Exempt(
         "it shows a --rehearsed digest beside its plan but refuses nothing (R-1810)"
     ),
-    "favorites.refresh": Exempt(_FAVORITES),
-    "favorites.backfill": Exempt(_FAVORITES),
-    "favorites.split": Exempt(_FAVORITES),
-    "favorites.order": Exempt(_FAVORITES),
     "analyze.restamp": Exempt(
         "its worker writes the energy level file tag and no database row, every report "
         "saying db_written false (U58), though the registry declares db_metadata"
