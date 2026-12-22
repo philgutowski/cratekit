@@ -765,7 +765,15 @@ def declared_membership(
         declared, readings, vocal_threshold=vocal_threshold, tools=tools,
         carries_vox=carries_vox,
     )
-    if not placements:
+    left = tuple(
+        (entry.location, why)
+        for entry in readings
+        if (why := left_alone(entry, tools=tools)) is not None
+    )
+    # EVERY FILE READ LEFT ALONE IS AN ANSWER (U1169): an intake folder of
+    # separators places nothing, and says why, rather than refusing as a walk
+    # that read nothing. ``derived`` stays zero, so no flag clears on it.
+    if not placements and (not readings or len(left) < len(readings)):
         raise refuse(
             "rebuild-derivation-empty",
             f"deriving this tree's declared membership from "
@@ -791,11 +799,6 @@ def declared_membership(
         )
     untagged = _untagged(
         declared, readings, placements, vocal_threshold, derive, carries_vox, tools
-    )
-    left = tuple(
-        (entry.location, why)
-        for entry in readings
-        if (why := left_alone(entry, tools=tools)) is not None
     )
     return Membership(placements, gaps, untagged, left)
 

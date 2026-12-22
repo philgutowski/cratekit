@@ -749,3 +749,36 @@ def test_a_separator_adds_nothing_to_the_digest(both_native, monkeypatch):
     without = _offered()["cause"]["detail"]["shown"]["digest"]
     _second_as(cfg, monkeypatch, SEPARATOR, HYPHENS, None)
     assert _offered()["cause"]["detail"]["shown"]["digest"] == without
+
+
+def test_a_divider_with_a_real_genre_in_the_tools_folder_is_left_alone(both_native, monkeypatch):
+    """The tools half alone: a genre the tree files, and still nothing planned."""
+    cfg = config.load()
+    _second_as(cfg, monkeypatch, "Tools/divider.flac", GENRE_SUB, 5)
+    shown = _offered()["cause"]["detail"]["shown"]
+    assert _items(shown) == _first_only(cfg), shown
+    assert (
+        "left alone: Music/Tools/divider.flac, not filed into the genre tree, since it "
+        "is in the tools folder"
+    ) in shown["left alone"], shown["left alone"]
+
+
+def test_route_inbox_over_separators_alone_files_nothing_and_refuses_nothing(
+    both_native, monkeypatch
+):
+    """Review round one, finding 2: every file left alone is an answer, not a walk that
+    read nothing, so the verb neither refuses nor writes."""
+    cfg = config.load()
+    intake = Path(cfg.library.root) / taxonomy.default_taxonomy().intake.display
+    intake.mkdir(parents=True, exist_ok=True)
+    arrived = intake / "separator-false-start.flac"
+    arrived.write_bytes(b"")
+    with contextlib.closing(sqlite3.connect(Path(cfg.library.db_path))) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '2'", (str(arrived),))
+        conn.commit()
+    monkeypatch.setattr(
+        rebuild, "read_truth", lambda path: rebuild.Truth(location=str(path), genre=HYPHENS)
+    )
+    _exited(_drive(["-d", "route.inbox.apply=apply", "route", "inbox"]))
+    assert _below(cfg, both_native["genre"]) == {}, "a separator was filed"
+    assert _below(cfg, both_native["intake"]) == {BATCH: {"1", "2"}}

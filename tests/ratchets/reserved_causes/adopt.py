@@ -64,7 +64,8 @@ KEBAB_LITERALS = {
         'utf-8',
     ],
     # 2026-11-23, U956: the census names a row outside the library root.
-    'adopt/scan.py': ['needs-genre', 'not-a-path', 'online-only', 'outside-root'],
+    # 2026-12-22, U1169: and a row the genre tree leaves alone.
+    'adopt/scan.py': ['left-alone', 'needs-genre', 'not-a-path', 'online-only', 'outside-root'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'adopt/scan_cli.py': [
         'adopt-item-absent',
@@ -78,7 +79,8 @@ NAMED_WITH_OWN = {
     # 2026-11-22, U310: revert.py split into revert_record.py and revert_changed.py.
     'adopt/revert_changed.py': ['a-different-size', 'not-a-regular-file', 'took-too-long'],
     # 2026-11-23, U956: the census names a row outside the library root.
-    'adopt/scan.py': ['needs-genre', 'not-a-path', 'online-only', 'outside-root'],
+    # 2026-12-22, U1169: and a row the genre tree leaves alone.
+    'adopt/scan.py': ['left-alone', 'needs-genre', 'not-a-path', 'online-only', 'outside-root'],
 }
 
 NAMED_WITH_INTEGER = frozenset({

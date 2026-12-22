@@ -131,8 +131,9 @@ def test_the_export_decision_names_both_folders_of_a_two_genre_track(monkeypatch
     _read_as_two_genres(monkeypatch)
     monkeypatch.setattr(routing_export, "_readable_file", lambda location, _cfg: Path(location))
     warnings: list[dict[str, str]] = []
+    cfg = SimpleNamespace(library=SimpleNamespace(tools_folder="/m/Tools"))
     decision = routing_export._decide(
-        None, DECLARED, [("11", {"Location": "/m/two.flac"})], None, warnings
+        cfg, DECLARED, [("11", {"Location": "/m/two.flac"})], None, warnings
     )
     assert decision.destined == {"11": "Deep House/High; Tech House/High"}
     assert warnings == []
@@ -147,7 +148,11 @@ def test_the_inbox_plan_names_both_folders_of_a_two_genre_track(tmp_path, monkey
     monkeypatch.setattr(tree_registry, "read", lambda _cfg: entries)
     monkeypatch.setattr(routing_cli, "routed_trees", lambda _entries, declared: (declared.tree.id,))
     monkeypatch.setattr(metadata_cli, "load_vocal_threshold", lambda _cfg: None)
-    cfg = SimpleNamespace(library=SimpleNamespace(root=str(tmp_path), music_dir="Music"))
+    cfg = SimpleNamespace(
+        library=SimpleNamespace(
+            root=str(tmp_path), music_dir="Music", tools_folder=str(tmp_path / "Music" / "Tools")
+        )
+    )
 
     planned = routing_cli.plan_inbox(cfg, DECLARED)
     assert [(item["name"], item["destination"]) for item in planned.items] == [

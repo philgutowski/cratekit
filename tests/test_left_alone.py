@@ -329,7 +329,8 @@ def test_a_mirror_refile_of_a_separator_keeps_every_place_it_holds(monkeypatch):
 @pytest.fixture
 def separated(library, monkeypatch):
     """A cut over library holding one ordinary track, a separator in the tools
-    folder and a hyphen genre track beside the ordinary one."""
+    folder, a hyphen genre track beside the ordinary one, and a divider in the
+    tools folder whose genre adoption would file."""
     resolved = _configured(library)
     config.save(resolved)
     config.reset_cache()
@@ -339,6 +340,8 @@ def separated(library, monkeypatch):
             adopt_fixtures.Track("r-one", "ordinary.flac", "Deep House"),
             adopt_fixtures.Track("s-sep", "Tools/separator-false-start.flac", HYPHENS),
             adopt_fixtures.Track("s-hyp", "hyphen-genre.flac", HYPHENS),
+            # The tools half alone: a genre adoption files, in the tools folder.
+            adopt_fixtures.Track("s-div", "Tools/divider.flac", "Deep House"),
         ),
     )
     collection.reset_cache()
@@ -359,8 +362,9 @@ def test_the_adoption_gate_names_what_it_leaves_alone_and_the_apply_files_none(s
     assert [(row["content_id"], row["path"]) for row in shown["left_alone"]] == [
         ("s-sep", str(music / "Tools" / "separator-false-start.flac")),
         ("s-hyp", str(music / "hyphen-genre.flac")),
+        ("s-div", str(music / "Tools" / "divider.flac")),
     ]
-    assert shown["counts"]["left-alone"] == 2
+    assert shown["counts"]["left-alone"] == 3
     assert {item["content_id"] for item in shown["items"]} == {"r-one"}
 
     _run_id, job_id = approve_and_queue(APPLY, GATE)
@@ -368,4 +372,4 @@ def test_the_adoption_gate_names_what_it_leaves_alone_and_the_apply_files_none(s
     assert code == int(ExitCode.OK), resumed
     members = {member for rows in _memberships(separated).values() for member in rows}
     assert "r-one" in members
-    assert not members & {"s-sep", "s-hyp"}
+    assert not members & {"s-sep", "s-hyp", "s-div"}
