@@ -538,14 +538,16 @@ def _from_playlists(ctx, cfg: config.Config) -> Envelope:
     return playlists.from_playlists(ctx, cfg, cut=cut, reader=metadata_cli.read_vocal_level)
 
 
-def excluded_folders(cfg: config.Config) -> tuple[Path, Path]:
+def excluded_folders(cfg: config.Config) -> tuple[Path, Path, Path]:
     """The folders under the library that hold copies, not the library's music.
 
-    The library state folder and the download staging folder, read from the
-    configuration and never from a name. One not under the root excludes nothing.
+    The library state folder, the download staging folder and the folder beside
+    it for copies a sync pass set aside (U1198), read from the configuration and
+    never from a name. One not under the root excludes nothing.
     """
     # ``~`` expanded, or the staging folder would name no folder and exclude nothing.
-    return (config.library_state_dir(cfg), Path(cfg.paths.download_staging).expanduser())
+    staging = Path(cfg.paths.download_staging).expanduser()
+    return (config.library_state_dir(cfg), staging, cfg.paths.set_aside)
 
 
 def _refuse_if_excluded(candidate: Path, cfg: config.Config, root: Path) -> None:
@@ -562,6 +564,11 @@ def _refuse_if_excluded(candidate: Path, cfg: config.Config, root: Path) -> None
         where = (
             f"Cratekit's own state folder {holder}, which holds Cratekit's "
             f"working copies rather than the library's music"
+        )
+    elif holder == folders[2]:
+        where = (
+            f"the folder for copies set aside {holder}, which holds second copies "
+            f"of recordings a sync pass kept one of"
         )
     else:
         where = (

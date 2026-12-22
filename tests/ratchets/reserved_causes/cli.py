@@ -233,6 +233,8 @@ KEBAB_LITERALS = {
         'intake-list-unusable',  # 2026-11-11, R-1499: a staging folder it cannot list.
         'job-driver-held',
         'job-unknown',  # 2026-11-01, U183: a --pass-run that names no pass.
+        'left-in-place',  # 2026-12-22, U1198: the row of files held for one name and not settled.
+        'one-recording',  # 2026-12-22, U1198: the row of a second copy set aside.
         'outbound-export-required',
         'refused-by-policy',  # 2026-11-11, R-1499: a pass beside another download.
         'sync-land-download-refused',
