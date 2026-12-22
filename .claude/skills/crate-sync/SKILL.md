@@ -147,7 +147,10 @@ status:
   as the session, as CLAUDE.md's backup acknowledgment rule says, in one
   command (U184). It reads both ages itself and refuses unless both are under
   five days, asks no gate, and reports a valid acknowledgment rather than
-  minting a second:
+  minting a second while both ages stay under five days. Every write over it
+  reads the ages again (U1177), so a step refused
+  `backup-acknowledgment-backup-too-old` later in the pass takes `crate backup
+  run` first, then this command and the step again:
 
       crate session ack --as session
 
