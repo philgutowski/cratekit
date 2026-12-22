@@ -348,7 +348,10 @@ named as meeting the board bar, file its issue (METHOD's board bar):
 For each live check the OWED paragraph names (the live library, the account,
 rekordbox), file one attended card, `A<N>: <the check>` (METHOD's local
 work), labelled `attended` alone, its body opening `**Depends on:** #<the
-release card or this card>` and saying what to run and when it is done, by
+release card or this card>`, then directly under it the `**Needs:**` line
+(U1185) listing what the sitting must have at hand, comma separated, from
+account, database, rekordbox, phone and hands as the file-card skill defines
+them, or `none` for the Mac alone, and saying what to run and when it is done, by
 these rules (decided by Phillip on 2026-11-24, after the attended queue grew
 with every landing):
 
