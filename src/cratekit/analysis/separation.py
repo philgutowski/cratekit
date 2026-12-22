@@ -38,6 +38,12 @@ N_FFT = 2048
 BLOCK_COLUMNS = 1024
 
 
+#: The librosa release from which ``hpss`` takes the percussive mask of a margin
+#: of one as the harmonic mask's complement, ``1.0 - mask``, rather than a second
+#: softmask; the two differ in the last bit, so the pair follows the installed
+#: release (U1175, read on the nightly macOS run with librosa 1.0.1).
+COMPLEMENT_FROM = (1, 0, 1)
+
 #: How many frequency bins are copied out contiguous, filtered along time, and
 #: copied back at once. Memory, not result.
 BLOCK_ROWS = 64
@@ -88,6 +94,24 @@ def _median_along_frequency(block: Any, *, kernel: int = KERNEL) -> Any:
     return _median_of_each_row(np.ascontiguousarray(block.T), kernel=kernel).T
 
 
+def complements_the_percussive_mask(version: str) -> bool:
+    """Whether librosa ``version`` takes a margin of one's percussive mask as the
+    harmonic mask's complement; a version it cannot read is taken as the newest."""
+    import re
+
+    parts = []
+    for piece in version.split(".")[:3]:
+        digits = re.match(r"\d+", piece)
+        if digits is None:
+            break
+        parts.append(int(digits.group()))
+        if digits.group() != piece:
+            break
+    if not parts:
+        return True
+    return tuple(parts + [0] * (3 - len(parts))) >= COMPLEMENT_FROM
+
+
 def _separate(
     samples: Any, *, margin: Any, percussive: bool, block_columns: int
 ) -> tuple[Any, Any | None]:
@@ -108,6 +132,7 @@ def _separate(
     # librosa splits a bin both medians call silent only when neither side is
     # favoured, which is a margin of exactly one.
     split_zeros = margin == 1
+    complement = split_zeros and complements_the_percussive_mask(librosa.__version__)
     for start in range(0, magnitude.shape[1], block_columns):
         columns = slice(start, start + block_columns)
         part = magnitude[:, columns]
@@ -125,8 +150,10 @@ def _separate(
             along_time, along_frequency * margin, power=POWER, split_zeros=split_zeros
         )
         if other is not None:
-            other_mask = librosa.util.softmask(
-                along_frequency, along_time * margin, power=POWER, split_zeros=split_zeros
+            other_mask = (
+                1.0 - mask if complement else librosa.util.softmask(
+                    along_frequency, along_time * margin, power=POWER, split_zeros=split_zeros
+                )
             )
             other[:, columns] = (part * other_mask) * phase
         # OVERWRITTEN LAST, after the phase and both masks have read it.
@@ -171,9 +198,11 @@ def harmonic_percussive(samples: Any, *, block_columns: int = BLOCK_COLUMNS) -> 
 __all__ = [
     "BLOCK_COLUMNS",
     "BLOCK_ROWS",
+    "COMPLEMENT_FROM",
     "KERNEL",
     "N_FFT",
     "POWER",
+    "complements_the_percussive_mask",
     "harmonic",
     "harmonic_percussive",
 ]

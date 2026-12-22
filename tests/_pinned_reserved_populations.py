@@ -266,6 +266,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'snapshot-store-full',
     'soft-delete-marker-unreadable',
     'staging-held',  # 2026-11-21, U293: one pass stages at a time.
+    'status-owed-unreadable',  # 2026-12-22, U1188: crate status --owed could not read a source.
     'swipe-batch-invalid',  # 2026-12-01, U985: a phone's batch refused whole.
     'swipe-cap-invalid',  # 2026-12-01, U1003: a phone's cap named neither remove nor mark.
     'swipe-person-invalid',  # 2026-12-07, U1066: a phone's person named none of the three.

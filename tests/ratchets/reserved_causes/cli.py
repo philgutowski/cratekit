@@ -243,6 +243,9 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-25, U960: crate status's glance, whose attention word is no cause.
     'cli/status_glance.py': ['backup-due', 'swipes-waiting'],
+    # 2026-12-22, U1188: crate status --owed's reason and its five kinds, no cause.
+    'cli/status.py': ['status-owed-unreadable'],
+    'cli/status_owed.py': ['held-back', 'label-held', 'pairs-waiting', 'resort-due', 'review-open'],
     # 2026-11-01, U179: the Bandcamp source of the same driver, its fetch verb's
     # words and the closing report's three warnings.
     'cli/sync_bandcamp.py': [
@@ -398,6 +401,7 @@ LITERAL_HOLDERS = {
     'cli/night_retry.py': ['library-volume-not-mounted'],
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
     'cli/restore_prune.py': ['internal-error', 'restore-prune-session-open'],  # 2026-12-10, U1101
+    'cli/status.py': ['status-owed-unreadable'],  # 2026-12-22, U1188
     # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
     'cli/verbs/account.py': [
         'internal-error', 'provider-account-mismatch', 'provider-account-rebind-held',
@@ -527,6 +531,7 @@ LITERAL_HOLDERS = {
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'cli/verbs/adopt_backfill.py',  # 2026-12-12, U1117: how many entries did not read back.
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
+    'cli/status.py',  # 2026-12-22, U1188: crate status's open runs and folded gates.
     'cli/fork.py',  # 2026-11-30, U981: a volume name's length limits.
     'cli/schedule.py',  # 2026-11-21, U295: launchctl's not found code and its timeout.
     'cli/output.py',

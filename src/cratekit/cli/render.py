@@ -799,6 +799,35 @@ def render_pairings(envelope: Envelope) -> list[str]:
     return lines
 
 
+def render_owed(envelope: Envelope) -> list[str]:
+    """``crate status --owed``'s list (U1188): one line per entry under ``Owed``, or nothing.
+
+    Gated on the payload, never the verb's name, as the attention line is. An
+    entry that could not be read says so on its line; ``Nothing is owed`` only
+    when the list holds no entry at all.
+    """
+    if not envelope.schema.startswith("diagnostic/"):
+        return []
+    summary = envelope.data.get("summary")
+    found = summary.get("owed") if isinstance(summary, Mapping) else None
+    if not isinstance(found, (list, tuple)):
+        return []
+    if not found:
+        return ["", "Nothing is owed"]
+    lines = ["", "Owed"]
+    for entry in found:
+        if not isinstance(entry, Mapping):
+            lines.append(f"  {_shown_value(entry)}")
+        elif _unread(entry):
+            lines.append(f"  {entry.get('kind')}: could not be read: {entry.get('unreadable')}")
+        else:
+            lines.append(
+                f"  {entry.get('kind')} ({entry.get('count')}): {entry.get('detail')}; "
+                f"{entry.get('command')}"
+            )
+    return lines
+
+
 def _review_item_line(item: Any) -> str:
     """One review item as a person should read it."""
     if not isinstance(item, Mapping):
@@ -822,6 +851,7 @@ def render(envelope: Envelope, *, drive: Sequence[str] | None = None) -> str:
     else:
         lines.append(f"{envelope.verb}: {envelope.outcome} ({envelope.exit_code.name})")
     lines += render_attention(envelope)
+    lines += render_owed(envelope)
 
     pending = envelope.pending_human_action
     if pending is not None:
@@ -1052,6 +1082,7 @@ __all__ = [
     "render",
     "render_cause",
     "render_attention",
+    "render_owed",
     "render_checks",
     "render_gate",
     "render_import_proof",
