@@ -105,9 +105,10 @@ of a JSON key whose name ends in `bytes` (`"library state bytes": 374580`),
 and two files that read the same past the words but for their byte counts are
 the same when each count's change is a sum of whole multiples of the process
 words' length changes, the second capture's word's length less the first's,
-and every other character agrees. A count off by anything else, a count where
-no process word changed length, a key spelled differently, or one file holding
-more counts than the other, is a difference. Standard output, standard error
+no count moving by more than `MOST_EXPLAINED` bytes, and every other character
+agrees. A count off by anything else, a count where no process word changed
+length, a key spelled differently, or one file holding more counts than the
+other, is a difference. Standard output, standard error
 and database rows are read by the words alone.
 
 Exit codes

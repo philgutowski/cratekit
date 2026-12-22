@@ -333,7 +333,7 @@ def _inode_above_the_bound(monkeypatch, path: Path, allocated: int | None = None
     return inode
 
 
-@pytest.mark.parametrize("allocated", [None, 600_000, 9_700_000], ids=["real", "ext4", "apfs"])
+@pytest.mark.parametrize("allocated", [None, 600_000, 9_700_000], ids=["real", "allocated-600000", "allocated-9700000"])
 def test_an_id_above_the_bound_that_is_the_files_inode_is_not_random(
     machine, monkeypatch, allocated
 ):
@@ -359,11 +359,13 @@ def test_the_stat_seam_gives_every_other_path_the_real_stat(machine, monkeypatch
     """A row naming a missing file, beside the seam's one file, still reads FILE_MISSING."""
     build(machine, landed=(), missing=("601",))
     path = _file(machine, "801")
+    stale = Path(machine.library.root) / "Music" / "row 401.flac"
+    unpatched = os.stat(stale)
     inode = _inode_above_the_bound(monkeypatch, path)
     _row(machine, "801", "matching", path=str(path), file_id=inode)
     _whole(machine, "801")
-    stale = Path(machine.library.root) / "Music" / "row 401.flac"
-    assert os.stat(stale).st_ino == stale.stat().st_ino == _inode(machine, "401")
+    assert tuple(row_defaults.os.stat(stale)) == tuple(unpatched)
+    assert row_defaults.os.stat(path).st_ino == inode != os.lstat(path).st_ino
 
     plan = _planned(machine)
 
