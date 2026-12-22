@@ -16,7 +16,6 @@ KEBAB_LITERALS = {
         'analysis-write-failed',
         'internal-error',
         'job-unknown',
-        'module-extras-missing',
         'none-unscored',  # 2026-11-01, U181
         'source-missing',
     ],
@@ -28,7 +27,6 @@ LITERAL_HOLDERS = {
         'analysis-write-failed',
         'internal-error',
         'job-unknown',
-        'module-extras-missing',
         'source-missing',
     ],
 }
