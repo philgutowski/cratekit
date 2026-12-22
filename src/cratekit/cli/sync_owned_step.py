@@ -111,6 +111,9 @@ GATES = {
     MIRROR: "organize.account.apply",
 }
 ABORT = "abort"
+#: U1172. The warning ``sync twins`` names each twin it leaves unmade by, why
+#: beside it (``twins_cli.LEFT``, named here so this layer imports no module's verb).
+TWINS_LEFT = "sync-twins-left"
 #: The rotation's command line, as a run's record keeps it: no empty gate is left.
 ROTATE_ARGV = ("inbox", "rotate", "--if-writes")
 ROTATE_NOTE = "rotate"
@@ -307,6 +310,8 @@ def _plan(
             "message": (
                 f"{_command(verb, job_id)} plans nothing now, so run {reuse.run_id} waits no "
                 f"more at {reuse.gate}, its offer withdrawn"
+                # U1172. A TWIN LEFT UNMADE SAYS WHY, as the line it replaces did.
+                + (f": {record['left']}" if record.get("left") else "")
             ),
         }
     if record["state"] == WAITING and verb in REHEARSED_WITH:
@@ -730,9 +735,14 @@ def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict
     command = _command(verb, job_id)
     if cause is None:
         if code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
+            left = _left_said(envelope) if verb == TWIN else ""
+            if left:
+                return _record(
+                    verb, job_id, SAME, left=left,
+                    message=f"{command} made no twin, so no gate waits: {left}",
+                )
             return _record(
-                verb, job_id, SAME,
-                message=f"{command} had nothing to plan, so no gate waits",
+                verb, job_id, SAME, message=f"{command} had nothing to plan, so no gate waits",
             )
         return _record(
             verb, job_id, UNPLANNED, reason="unreadable",
@@ -754,6 +764,20 @@ def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict
         verb, job_id, UNPLANNED, reason=reason,
         message=f"{command} was not planned, {reason}" + (f": {said}" if said else ""),
     )
+
+
+def _left_said(envelope: Mapping[str, Any]) -> str:
+    """Why ``sync twins`` left a twin unmade, as its warning says it, or empty (U1172).
+
+    Two folders of the year's name at the top leave it no folder to make it in,
+    which the pass's line says rather than that there was nothing to plan.
+    """
+    said = [
+        str(one.get("message") or "")
+        for one in envelope.get("warnings") or ()
+        if isinstance(one, Mapping) and one.get("code") == TWINS_LEFT
+    ]
+    return "; ".join(one for one in said if one)
 
 
 def rehearse(chain: tail.Chain, record: dict[str, Any]) -> dict[str, Any]:

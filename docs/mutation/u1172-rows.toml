@@ -1,0 +1,62 @@
+name = "u1172"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_left_twin_is_not_had"
+description = "sync_twins: say every named job's playlist has its twin already when a twin was left unplaceable, the line U1172 corrected"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_u1172_year_folder_once.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py", "tests/test_twin_homes_move.py"]
+old = '''                        if plan.left
+                        else ('''
+new = '''                        if False
+                        else ('''
+
+[[rows]]
+id = "M2_owned_step_says_why"
+description = "sync_owned_step.read: drop the left twin's why, so the pass's line says there was nothing to plan"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_u1172_year_folder_once.py", "tests/test_sync_land_owned_gates.py", "tests/test_owned_whole_twins.py"]
+old = '''            left = _left_said(envelope) if verb == TWIN else ""'''
+new = '''            left = ""'''
+
+[[rows]]
+id = "M3_owned_step_left_is_the_twins_alone"
+description = "sync_owned_step.read: read a left warning on the mark's answer too, so a mark's line borrows a twin's why"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_u1172_year_folder_once.py", "tests/test_sync_land_owned_gates.py", "tests/test_owned_whole_twins.py"]
+old = '''            left = _left_said(envelope) if verb == TWIN else ""'''
+new = '''            left = _left_said(envelope)'''
+
+[[rows]]
+id = "M4_left_said_reads_the_left_code"
+description = "_left_said: read the nothing warning beside the left one, so a paired twin's line reads as one left unmade"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_u1172_year_folder_once.py", "tests/test_sync_land_owned_gates.py", "tests/test_owned_whole_twins.py"]
+old = '''        if isinstance(one, Mapping) and one.get("code") == TWINS_LEFT'''
+new = '''        if isinstance(one, Mapping) and one.get("code") in (TWINS_LEFT, "sync-twins-nothing")'''
+
+[[rows]]
+id = "M5_two_year_folders_place_nothing"
+description = "find_folder: take the first of two top level folders of the year's name, so both plans make their twins in one a person never chose"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_u1172_year_folder_once.py", "tests/test_sync_twins.py", "tests/test_intake_land_twins.py", "tests/test_twin_homes_move.py"]
+old = '''    name = folder_name(year)
+    found = _live_top_folders(db, name)
+    if len(found) > 1:'''
+new = '''    name = folder_name(year)
+    found = _live_top_folders(db, name)
+    if len(found) > 2:'''
+
+[[rows]]
+id = "M6_landing_twins_take_the_calendars_year"
+description = "land_native: name the landing's twin folder by the pass's day, so a pass begun on New Year's Eve puts its twins in last year's folder beside an owned twin in this year's"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_u1172_year_folder_once.py", "tests/test_u1146_pass_day.py", "tests/test_intake_land_twins.py"]
+old = '''                db, accounts, year=batch_name.calendar_today().year, paired=paired,'''
+new = '''                db, accounts, year=batch_name.today().year, paired=paired,'''
