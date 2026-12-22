@@ -40,10 +40,11 @@ to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`). With ``--pairs``, a
 pass that ends with no landing waiting at its gate, after its landing has
 landed or with nothing to land, also leaves ``inbox rotate`` waiting at its
 own gate, rehearsed, so INBOX keeps moving batches into Archive at 30 days and
-reads newest first (U1119), and last ``organize --only mirror`` waiting at
-the account gate, so the account's INBOX and genre tree follow rekordbox's
+reads newest first (U1119), then ``organize --only sets`` waiting at the
+account gate, so a set playlist whose tracks the library holds leaves the
+account's root (U1202), and last ``organize --only mirror`` waiting at the same gate, so the account's INBOX and genre tree follow rekordbox's
 with no step to remember (U1159); one whose landing waits or failed
-dispatches neither.
+dispatches none of them.
 
 ``--only PLAYLIST`` (U1167) hands each named account playlist to ``sync all``,
 the pass's one source filter before queuing, and changes nothing after it: the
@@ -2124,6 +2125,8 @@ def _sync_land(ctx: Context) -> Envelope:
                 # U1119. NO LANDING WAITS, so the rotation is planned on INBOX as
                 # it stands, and nothing answered later moves it under the plan.
                 sync_owned_step.plan_rotate(report)
+                # U1202. THE SETS WHOSE TRACKS THE LIBRARY NOW HOLDS leave the root.
+                sync_owned_step.plan_sets(report)
                 # U1159. THE ACCOUNT MIRROR LAST, after every write the pass
                 # made, so its plan reads the tree those writes left.
                 sync_owned_step.plan_mirror(report, provider_gate.GateSettings.from_config(cfg))

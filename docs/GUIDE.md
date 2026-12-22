@@ -967,6 +967,14 @@ none, so a landing answered later never moves INBOX under its plan. Answer it
 in the approval window, or as the `crate-sync` skill says; it is never
 answered on rekordbox quit.
 
+After the rotation the same pass leaves the set archive waiting (U1202):
+`crate organize --only sets --if-writes` under a run of its own at
+`organize.account.apply`, so a set playlist whose download is proven leaves
+the top of the account for `Downloaded Sets <year>` with no step to remember.
+`data.summary.sets` names the sets to file and, under `left`, each still
+waiting with how many of its tracks the library holds and which it lacks; a
+library that could not be read is a warning and files nothing.
+
 Last, the same pass leaves the account mirror waiting (U1159): `crate
 organize --only mirror --if-writes` under a run of its own at
 `organize.account.apply`, planned after the rotation and every write the pass
@@ -997,8 +1005,9 @@ row and `data.summary.mirror` (`ceiling`, `ceiling_raised`, `ceiling_key`,
 `ceiling_held_to_hour`) name that ceiling. The
 `sync.land.mirror` row is info while it waits and a warning
 when it could not be planned, a folder of it was refused, or another run of
-`organize` waits at the account gate, in which case none is planned beside
-it, or two of the pass's own wait at once. A plan the hour's line stops says
+`organize` than the pass's own set archive waits at the account gate, in
+which case none is planned beside it, or two of the pass's own mirrors wait at
+once. A plan the hour's line stops says
 when the line frees; one the night's budget stops says so, and the next pass
 plans it. The calls of the last plan that reached its gate or had nothing to
 write, with no folder refused, are recorded (`mirror_whole`, in the
@@ -2923,7 +2932,21 @@ screen's `changed since it was shown` line names each playlist and track that
 moved since the answer; a run started by a build before this one has no frozen
 rows and names nothing.
 `export archive` with no name archives every recorded set whose download is
-proven.
+proven, as `crate organize --only sets` does, by the same three proofs asked
+in this order: an intake file named for the set at the library root, a
+playlist of its name in the INSPIRATION folder, or, for a list you typed and
+landed from a folder, the library holding every track on its playlist (U1202).
+A set short of a track stays where it is, and its line names each track the
+library lacks and how many it holds. Four kinds of track are not waited for,
+each named on the plan: one you deleted on purpose, one you took off the
+playlist, one the service answers it no longer offers, and one it would not
+add when the set was made. A set `export set` stopped part way through waits
+until that command is run again on its tracklist, corrected or not. A set you
+put in a folder of your own, nested or not, is left there by this proof. A library that cannot be read archives nothing by that
+proof and says so. Once a typed list is archived, `crate organize`'s
+`inspiration` step reads it as a downloaded set too, so it plans an
+INSPIRATION playlist for it behind its own gate. A list made before
+this version names a track that has since left the playlist by its number.
 
 ### Keep custom playlists in rekordbox
 
@@ -4204,7 +4227,7 @@ rehearsal.
 | rekordbox | `mirror-edits` | Carries your edits to mirrored playlists on the account back into the library (genre, energy, favourites, INBOX batches); an edit to a WIP playlist stays on the account. |
 | rekordbox | `mirror-downloads` | Queues once each track you added to a mirrored playlist, other than a WIP one, that the library lacks; the next new `sync land` pass takes the download. |
 | account | `labels` | Builds missing label folders and year playlists, and plans each label's dated `<Label> <year> new <date>` playlist of releases a go took that day. |
-| account | `sets` | Archives every set whose download is proven into `Downloaded Sets <year>`. |
+| account | `sets` | Archives every set whose download is proven into `Downloaded Sets <year>`, and names what each other set still lacks. |
 | account | `marks` | Marks every landed sync pass. |
 | account | `file` | Files each playlist a sync marked at the root into its `<year>` folder. |
 | account | `root` | Removes label debris whose tracks are all downloaded and empty root playlists, and empties legacy `<year> Custom Playlists` folders, each named on the gate. |
