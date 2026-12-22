@@ -61,6 +61,12 @@ def build_phones(parser: argparse.ArgumentParser, entry: Any) -> None:
     parser.add_argument("--person", nargs=2, metavar=("PHONE", "PERSON"), default=None,
                         help="assign this phone to phil (Blue favourites), lisa (Purple) "
                         "or general (Pink)")
+    # U1187: off for every phone until turned on here; no route of the service changes it.
+    parser.add_argument("--landing-on", metavar="PHONE", default=None,
+                        help="let this phone approve a landing waiting at its gate, under the "
+                        "menu bar app's rule")
+    parser.add_argument("--landing-off", metavar="PHONE", default=None,
+                        help="stop this phone approving a landing, as every phone starts")
     parser.set_defaults(_handler=list_phones)
 
 
@@ -111,6 +117,10 @@ def list_phones(ctx: Any) -> Envelope:
         if ctx.args.person is not None:
             phone, person = ctx.args.person
             phones.set_person(held, phone.strip(), person.strip())
+        if ctx.args.landing_on is not None:
+            phones.set_landing(held, ctx.args.landing_on.strip(), True)
+        if ctx.args.landing_off is not None:
+            phones.set_landing(held, ctx.args.landing_off.strip(), False)
         listed = phones.listed(held)
         holding = store.holding(held.conn, now=_now(), waits=deal_cli.waits(cfg))
     items = [{**p.to_json(), "held": len(holding.get(p.phone, ()))} for p in listed]

@@ -36,12 +36,45 @@ def offered(run_id: str, gate: str) -> str | None:
     return gates.load(run_id).offers.get(gate)
 
 
+def landings() -> tuple[list[dict[str, Any]], list[str]]:
+    """Every run waiting at a gate, read off its kept screen, and each record unread (U1187).
+
+    For a phone's Approve of a landing, which keeps only a run waiting at the
+    landing's own gate. A gate with no current screen is listed with no digest
+    and no facts, so it is never read as a landing with nothing to land; a
+    record that cannot be read is named, never skipped.
+    """
+    found: list[dict[str, Any]] = []
+    unreadable: list[str] = []
+    try:
+        records = sorted(gates.run_dir().glob("*.json"))
+    except OSError:
+        return [], ["the run records"]
+    for path in records:
+        try:
+            state = gates.load(path.stem)
+            waits = gates.waiting(state)
+        except Exception:  # noqa: BLE001 - an unread record is said, never skipped
+            unreadable.append(path.stem)
+            continue
+        if waits is None:
+            continue
+        screen = waits.screen
+        found.append({
+            "run_id": state.run_id, "verb": state.verb, "gate": waits.gate,
+            "digest": screen.digest if screen is not None else None,
+            "shown": screen.shown if screen is not None else None,
+        })
+    return found, unreadable
+
+
 def wiring() -> Any:
     """What the unattended apply is handed. The feature package is imported here,
     inside the function, so the command line builds with the module off."""
     from cratekit.swipe import auto_apply
 
-    return auto_apply.Wiring(dispatch=dispatch, offered=offered, actor=session.APP_ACTOR)
+    return auto_apply.Wiring(
+        dispatch=dispatch, offered=offered, actor=session.APP_ACTOR, landings=landings)
 
 
 def apply_waiting(ctx: Any) -> Any:
