@@ -11,6 +11,8 @@ read goes through a real provider gate. D1 applies.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 
 from cratekit.core import config
@@ -206,6 +208,59 @@ def test_a_store_that_refuses_the_let_go_says_so_and_names_the_file(
         f"delete {store} so every paired playlist is read from the account"
     )
     assert second in _held_doc(cfg)
+
+
+
+# R-2783. A list read at its pinned stamp with another shortfall or other
+# unreadable tracks, on a plain pair and on one part written by this run.
+
+
+#: What the check says of each, so each case is read on its own branch.
+WITHHELD_SAID = "withholds a different number of tracks than the plan read"
+UNREAD_SAID = "lists a different set of tracks it cannot read than the plan read"
+
+
+def _withholding(stamped, pinned, account: str) -> None:
+    """``account`` counts one track more than it serves, at the same stamp."""
+    pinned.setdefault(account, stamped.stamp(account))
+    stamped.withheld[account] = 1
+
+
+def _unreadable(stamped, pinned, account: str) -> None:
+    """``account`` gains a track listed with no title, at the same stamp."""
+    pinned.setdefault(account, stamped.stamp(account))
+    stamped.unreadable.add("t8")
+    stamped.account.playlists[account].append("t8")
+
+
+def _part_written(run_id: str, account: str) -> None:
+    """``account``'s write begun by this run: its account step marked before the first call."""
+    steps, why = held_plan.load_steps(run_id, _digest(run_id))
+    assert why == "", why
+    steps.mark(account, pair_cli.STEP_ACCOUNT, datetime.now(UTC).isoformat())
+
+
+@pytest.mark.parametrize(
+    ("moved", "said"),
+    [(_withholding, WITHHELD_SAID), (_unreadable, UNREAD_SAID)],
+    ids=["withheld", "unread"],
+)
+@pytest.mark.parametrize("part_written", [False, True], ids=["plain", "part_written"])
+def test_a_list_moved_at_its_stamp_only_in_what_it_cannot_read_is_let_go(
+    stamped, pinned, two, cfg, moved, said, part_written
+):
+    first, second, _rb = two
+    _asked_first, envelope = _planned(stamped)
+    run_id = _to_the_write(envelope)
+    if part_written:
+        _part_written(run_id, second)
+    moved(stamped, pinned, second)
+    refused = exited(drive(["--run", run_id, *VERB]), STALE)
+    cause = refused["cause"]
+    assert [one["playlist_id"] for one in cause["detail"]["moved"]] == [second]
+    assert said in cause["detail"]["moved"][0]["why"], cause["detail"]["moved"]
+    assert cause["detail"]["let_go"] == [second]
+    assert set(_held_doc(cfg)) == {first}
 
 
 # The store's drop

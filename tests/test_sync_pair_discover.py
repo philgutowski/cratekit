@@ -60,10 +60,15 @@ class LivePlaylist:
         members = self.world.account.playlists.get(self.playlist_id, [])
         # U231. A playlist the provider serves as it was, every read alike.
         members = self.world.account.served.get(self.playlist_id, members)
-        return [
+        listed = [
             Listed(one, self.world.codes.get(one, ""), self.world.dates.get(one))
             for one in members[offset : offset + size]
         ]
+        for one in listed:
+            if one.id in self.world.unreadable:
+                # R-2783. A row the reader sets aside: listed with no title.
+                one.name = ""
+        return listed
 
 
 class LiveCatalogue(FakeCatalogue):
@@ -98,6 +103,10 @@ class World:
         self.codes = {remote(one): isrc(one) for one in ROWS}
         #: U202. When the account says each track was added, by track id.
         self.dates: dict = {}
+        #: R-2783. Tracks the account lists with no title, so the reader sets them aside.
+        self.unreadable: set[str] = set()
+        #: R-2783. Tracks a playlist counts beyond what it serves, by playlist id.
+        self.withheld: dict[str, int] = {}
         self.catalogue = LiveCatalogue(self)
         monkeypatch.setattr(catalogue, "resolve", catalogue_factory(self.catalogue))
         monkeypatch.setattr(account_module, "resolve", outbound_fakes.account_factory(self.account))

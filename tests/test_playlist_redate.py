@@ -1263,6 +1263,25 @@ def test_an_exported_set_copy_its_export_ledger_records_is_renamed_and_its_recor
     assert drive([*VERB, "--account"])[1]["outcome"] == "no_op"
 
 
+def test_an_exported_copy_whose_record_is_already_under_its_new_name_says_so_at_the_gate(
+    library, remote
+):
+    """R-2637: the record stays where it is, so the gate never names a move onto itself."""
+    cfg, ids = library
+    _node(cfg, NEW_SET, under=ids.inspiration)
+    _succeeded_set_job(cfg, NEW_SET)
+    moved = f"INSPIRATION/{NEW_SET}"
+    remote_id = _exported(cfg, remote, key=moved)
+    code, asked = drive([*VERB, "--account"])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    (line,) = asked["cause"]["detail"]["shown"]["account playlists"]
+    assert line == (
+        f"{remote_id}: {OLD_SET} -> {NEW_SET} "
+        f"(an export's copy in {EXPORTS}, its record already {moved})"
+    )
+    assert f"{moved} -> {moved}" not in line
+
+
 @pytest.mark.parametrize("when", ["earlier", "this run"])
 def test_an_unrecorded_exported_set_copy_follows_its_twin_and_records_nothing(
     library, remote, when

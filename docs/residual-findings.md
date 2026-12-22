@@ -573,6 +573,8 @@ run whose gate passed and applied. Ledger only.
 
 **Closes when:** a test reads the gate's context for that line, and the apply reads the mark and the Exports titles again. Ledger only.
 
+**Amended 2026-12-22, U1189 (issue #1678).** The test half is held: `tests/test_playlist_redate.py::test_an_exported_copy_whose_record_is_already_under_its_new_name_says_so_at_the_gate` reads the gate's line and that it never names a move onto itself (row D1 of `docs/mutation/u1189.md`, killed). The code half, the apply reading the archive mark and the Exports titles again, stays open here.
+
 ---
 
 ## R-2638. A backfill apply that breaks after creating a set's playlist leaves it recorded and empty, and the backfill never fills it
@@ -1152,6 +1154,8 @@ the same kill and it is filed as the base's. Ledger only.
 
 **Closes when:** a mutation table over the guards reads every row killed, with a sync land continuation test among them. Ledger only.
 
+**Closed 2026-12-22, U1189 (issue #1678).** Each guard fails a test with it alone removed: the header comparison, the empty list check and the job's handler key, library and list path in `tests/test_intake_missing.py`, `written_file`'s suffix exclusion in `tests/test_adapter_contract.py` (on a filesystem that tells case apart), and `tests/test_sync_land.py::test_a_pass_continued_over_its_kept_copy_retries_its_download_and_reaches_its_gate` drives `sync land --pass-run` over a kept copy (rows B2 to B8 of `docs/mutation/u1189.md`, killed). The manifest check was already killed by `test_only_a_list_that_lost_tracks_keeps_the_copy`.
+
 ---
 
 ## R-2664. A kept copy's manifest rewritten by hand under the same ids is accepted
@@ -1175,6 +1179,8 @@ the same kill and it is filed as the base's. Ledger only.
 **Measured cost.** None measured. The review's mutations M6, M7 and M9 left 407 tests passing; its driven run of a stopped pair's misses showed the next plan asking only the row not yet asked, as intended.
 
 **Closes when:** a test reads a carried entry under a bumped reader and under a read naming fewer tracks, a test reads a discovery stop's message, and a test reads a stopped pair's miss reused. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** `tests/test_sync_pair_held.py` reads a carried entry under a bumped reader and under a read naming fewer tracks (rows C5, C6), a discovery stop's message with none left out, through the verb and on the planner (C7), and a stopped pair's miss not asked again (C8). C6 to C8 are in `docs/mutation/u1189.md`, C5 past its cap, all killed.
 
 ---
 
@@ -1734,6 +1740,8 @@ unsupported heart case changes only the batch's name.
 
 **Closes when:** a test lands a set with a heart beside it and a pass whose
 only unplaced heart stays in staging. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** `tests/test_u135_set_inbox_join.py` lands a set with a heart beside it through `intake land` (row A7) and a set whose every file an account playlist claims (A10), and `tests/test_intake_land_homed_native.py` a pass whose only unplaced heart stays in staging (A8). The set half of the batch write (A9) is driven at `native.apply_rows` directly, since no verb produces a set plan with every row homed (two candidates driven, neither does). A7 to A9 are in `docs/mutation/u1189.md`, A10 past its cap, all killed.
 
 ---
 
@@ -2952,6 +2960,8 @@ or the floor is held above zero. Ledger only.
 
 **Closes when:** `_continue_command` takes the pass's own flags at every call, and a test reads one `closed_again` row after a rehearsal that found nothing in a `--pairs` pass. Ledger only: no named cost was driven.
 
+**Amended 2026-12-22, U1189 (issue #1678).** The test half is held: `tests/test_sync_land_rekordbox_open.py::test_a_pairs_pass_whose_rehearsal_found_nothing_carries_one_closed_again_row` reads one `closed_again` row (row B9 of `docs/mutation/u1189.md`, killed). The code half, `_continue_command` keeping a pass's own flags at every call, stays open here.
+
 ---
 
 ## R-2777. A long pass's tag guess and name apply read the live database in place while rekordbox may be open
@@ -3035,6 +3045,8 @@ or the floor is held above zero. Ledger only.
 **Measured cost.** None today; the branches behave as designed. A later change that dropped one would leave that list's held read trusted, so the next plan would refuse again at about 850 calls a check.
 
 **Closes when:** the fixture world serves a shortfall and unread tracks at a pinned stamp, and a test drives each branch to a let go. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** The fixture world serves unread tracks and a shortfall at a pinned stamp (`World.unreadable`, `World.withheld`), and `tests/test_sync_pair_let_go.py::test_a_list_moved_at_its_stamp_only_in_what_it_cannot_read_is_let_go` drives the withheld and unread branches, plain and part written, to a let go (rows C1 to C3 of `docs/mutation/u1189.md`, C4 past its cap, all killed). The part written cases mark the pair's account step by hand rather than stop a write between its gates.
 
 ---
 
@@ -3180,6 +3192,8 @@ the second is covered by the layer before it and the one after.
 **Closes when:** a test drives a removal that fails before any chunk lands and
 asserts the clause is absent, and a direct `plan_set(take_off=True)` call on no
 set asserts the refusal. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** `tests/test_export_set.py` drives a removal that fails before any chunk lands and reads no taken off clause (row D2 of `docs/mutation/u1189.md`), and calls `plan_set(take_off=True)` on no set and reads the refusal (D3, past the cap), both killed.
 
 ---
 
@@ -3530,6 +3544,8 @@ attended skill, closed at a sitting.
 **Measured cost.** None driven: with a second active row for one file, that row is left `not-one-row` and the other placed (review probe), and the unmatched path answers the same reason. A maintainer facing gap.
 
 **Closes when:** a test drives a file matched to another single active row with the unmatched guard removed, or the two branches become one. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** `tests/test_adopt_vox_filing.py` holds the unmatched branch and the final branch each alone (rows D4, D5 of `docs/mutation/u1189.md`, killed), by editing the resort check's report, since a second active row in the fixture library reads as ambiguous and never reaches the final branch.
 
 ---
 
@@ -4517,3 +4533,73 @@ the wrong group of `board.py local`, its body still read whole at the sitting.
 
 **Closes when:** the line is read only where the brief puts it, the line after
 `**Depends on:**`, or fenced blocks are skipped before the search. Ledger only.
+
+---
+
+## R-2870. Seven of U1189's guard tests reach their guard through a seam rather than a state a verb produces
+
+**Found:** at the review of #1678, U1189, 2026-12-22.
+
+**The mechanism.** U1189 holds each guard its card names with a test that fails with that guard alone removed, but seven of them hand the guard its input instead of building it. `tests/test_filing_rehearsal.py`'s tests for rows A1, A2 and A4 replace `genre_favorites.refresh_additive` with a fixed adds only refusal and wrap `apply_cli._write_memberships` to report a skipped row, rather than drive the guarded writer's refusal and a tree that cannot place a row on the copy. `tests/test_adopt_vox_filing.py`'s rows D4 and D5 edit the resort check's report (an unmatched file, a missing entry pointed at another row) rather than build a second active row for one file, which the fixture's library reads as ambiguous and so never reaches the final branch. `tests/test_u135_set_inbox_join.py`'s row A9 hands `native.apply_rows` a set plan with every row homed, since no verb produces one (two candidates driven, a set whose only file is held in staging and a set whose files an account playlist claims, and neither does). `tests/test_intake_missing.py`'s row B3 calls `_earlier_copy_kept` with an empty list directly, and `tests/test_sync_pair_let_go.py`'s part written cases mark the pair's account step in the run by hand rather than stop a write between its gates.
+
+**Measured cost.** Maintainer facing: each test is tied to the shape of the seam it patches, so a refactor of that seam can leave the guard unheld with the test still green. No user cost; the guards behave as designed.
+
+**Closes when:** each of those tests builds its input through the fixture library or the verb, or the record of the unit that does so names the seam as the only producer. Ledger only.
+
+---
+
+## R-2871. The guards verb's temporary place check and its baseline place kill no test, and a machine that cannot give the place reads red, not refused
+
+**Found:** at the review of the U1183 branch, U1183, 2026-12-22.
+
+**The mechanism.** `cmd_guards` in `scripts/cloud_battery.py` checks
+`refusal_for(place)` and takes the baseline's place, disk or memory, before
+it runs the guard files. Removing the check (the run directory then refuses
+on its own, with another message) or forcing the place to disk killed no
+test in `tests/test_cloud_battery.py`, since every test baseline is on disk.
+A machine that cannot give the place prints `guards red` and exits 1, where
+`compare` exits 2 for the same condition.
+
+**Measured cost.** None to a person: `guards` is a builder's early check and
+never a verdict a merge, a cut or the driver reads, and the full `compare`
+refuses the same machine on its own. Driven by the review, two zero kills.
+
+**Closes when:** a test drives `guards` against a memory baseline and a
+refused place, and the refusal says `REFUSED` with its own exit code. Ledger
+only.
+
+---
+
+## R-2872. Discogs' second question reads one act named with a spaced "&" or a comma as several artists, and a title's "Ft" for feet as a credit
+
+**Found:** at the review of #1700, U1197, 2026-12-22.
+
+**The mechanism.** After a miss `titles.first_credited` splits a credit at a spaced "&" or a comma, and nothing in the text tells the duo "Salt & Harbor", or "Marlow, The Potter", from two artists. The second question asks "Salt", and a release by an artist called exactly "Salt" that carries the same title passes the shared matcher and the whole name guard. In the same way `titles.without_feature_credit` reads the "Ft" of "Ten Ft Tall" as a feature credit, as the shared matcher does, and asks "Ten".
+
+**Measured cost.** Driven with fakes through `tag folder`: the file takes the other recording's genre, where it stayed untagged before U1197. Whether Discogs holds such a release for a real file was not measured, since no container calls it. The file's record says `question: second` and what was asked, so a pass can be read for it.
+
+**Closes when:** a pass's matches with `question` `second` are read at a sitting and either none is wrong this way, or the acts it names are guarded. Ledger only, since the producer is unmeasured.
+
+---
+
+## R-2873. test_an_id_above_the_bound_that_is_the_files_inode_is_not_random assumes a temporary file's inode is above the two million bound, so it fails on a filesystem that hands out lower ones
+
+**Found:** at the battery of #1684, U1182, 2026-12-22.
+
+**The mechanism.** `tests/test_repair_rows.py`'s test writes a row whose file id is its file's own inode and expects the plan to read it as past the bound (`bound=2000000`) and matched. On a cloud container whose temporary filesystem gave inodes near 712,000, the id is within the bound, so the plan counts three within bound and none matched, and the test fails alone and in the suite. It passed at the base's baseline on the same container an hour earlier, and neither the test nor `src` changed between the two runs: the inode numbers moved.
+
+**Measured cost.** None to a DJ: the planner is right, the fixture's premise is the machine's. A cloud battery reads it as newly failing when the container's inodes fall below the bound.
+
+**Closes when:** the test makes a file id above the bound that equals what the planner reads as the file's inode (by faking the stat it reads, or choosing a bound under the fixture's inode), so it no longer depends on where the filesystem is in its inode table. Ledger only.
+
+---
+
+## R-2874. The release cut's README read back in write_version kills no test, since it reruns the regexes the write just used
+
+**Found:** at the review of #1684, U1182, 2026-12-22.
+
+**The mechanism.** `scripts/release.py`'s `write_version` reads the README back after writing it and refuses when `readme_version_problem` finds a pin other than the new version. The read runs the same `README_PIN_RES` the substitution used, so it can disagree only if the file write itself fails without raising. The review replaced the check with `problem = None` and all 49 tests in `tests/test_release.py` still passed.
+
+**Measured cost.** None reached: no input the review built produces a read back that differs, so it is a defensive line, not a guard. A maintainer might read it as a tested guarantee.
+
+**Closes when:** a test drives a write that lands a different text (a fake filesystem whose write is lost), or the line is dropped and the record says the substitution is its own proof. Ledger only.

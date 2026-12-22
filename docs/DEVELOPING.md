@@ -66,6 +66,13 @@ Nothing merges until all three are clean:
   baseline when it is for the same commit, on a tree clean then and now, on this machine,
   with the same known failures file (U271); `--measure-baseline` measures
   regardless.
+  `scripts/cloud_battery.py guards` (U1183) runs ruff, the scan and the
+  guard files named in its `GUARD_FILES` alone, about a minute on a cloud
+  container, read against the baseline when there is one and saying so when
+  there is none; it prints `guards clean` or `guards red` with each failing
+  id, exits 0 or 1, and writes neither `last-compare.txt` nor
+  `verdict.json`, so a merge, a release cut and the mutation driver never
+  read it as the battery.
   Each run keeps its temporary files in a fresh
   directory of one place, disk unless `baseline --temp memory` names the
   memory filesystem, and `compare` runs where the baseline did, refusing a

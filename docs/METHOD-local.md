@@ -143,9 +143,10 @@ over the whole range and not only its first parent line, so a landing behind
 a local `Merge branch 'main' of ...` is counted (U215), and proposes a
 semantic version bump with a reason for each; the session judges
 it; `scripts/release.py cut --bump <kind>` refuses off a clean `main` equal
-to `origin/main` and without a clean battery on that commit, then writes the
-version into `pyproject.toml` and `src/cratekit/__init__.py` together, commits
-`release: vX.Y.Z`, tags it, pushes `main` and the tag, and publishes the
+to `origin/main`, without a clean battery on that commit, or with no README
+install line naming a tag, then writes the version into three files together,
+`pyproject.toml`, `src/cratekit/__init__.py` and the README's install lines
+(U1182), reads all three back, commits `release: vX.Y.Z`, tags it, pushes `main` and the tag, and publishes the
 GitHub release with its notes. The release commit is the one commit that
 reaches `main` without a pull request, because it carries nothing but the
 version. `crate doctor`'s `install.release` check tells an installed copy
