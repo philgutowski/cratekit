@@ -118,7 +118,9 @@ per file, the artist and the title read past the naming verb's head and marker
 for a file with no title tag its name past the older naming's `_PN` tail
 (`titles.name_title`, R-1724); Discogs also takes a release only when it
 writes a mix the file's title names by its maker (`titles.named_versions`,
-U318), a maker being the mix's words that are neither version words nor
+U318), and asks a file it missed once more by its first credited artist with a
+feature credit left out (`titles.first_credited`, `titles.without_feature_credit`,
+U1197), a maker being the mix's words that are neither version words nor
 `titles.MIX_DESCRIPTIONS`, folded as a name is, accents off and "ø", "æ",
 "œ", "ß", "đ", "ł" and "þ" spelled plain (U324).
 Traxsource and Bandcamp, which answered a bot check, are no longer searched
