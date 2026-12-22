@@ -719,6 +719,35 @@ def test_a_byte_count_off_by_one_more_than_the_pid_moves_it_is_a_difference(tmp_
     assert found.startswith("write/route: file state/rehearsal.json: bytes differ")
 
 
+
+def _counted_elsewhere(process: list[str], off: int = 0):
+    """The counts a rehearsal derives, as a command prints them and a job's row holds them."""
+    counted = 374580 + (len(process[0]) - len(WRAPPED_FIRST[0])) + off
+    printed = json.dumps({"rehearsal": {"library state bytes": counted, "pid": int(process[0])}})
+
+    def change(world: Path) -> None:
+        connection = sqlite3.connect(world / "library" / "db" / "master.db")
+        connection.execute("INSERT INTO tracks VALUES (3, ?)", (printed,))
+        connection.commit()
+        connection.close()
+
+    commands = [{"argv": ["route", "resort", "--rehearse"], "exit": 0, "stdout": printed + "\n", "stderr": ""}]
+    return change, commands
+
+
+@pytest.mark.parametrize(("off", "found"), [(0, []), (-1, ["stdout", "tracks: 1 row(s) only in the first", "tracks: 1 row(s) only in the second"])])
+def test_a_byte_count_a_command_prints_and_a_row_holds_moves_only_by_the_pid(tmp_path, off, found):
+    """The resort's printed rehearsal and the job's state carry the same counts as its record."""
+    change, commands = _counted_elsewhere(WRAPPED_FIRST)
+    first = _capture(tmp_path / "first", process=WRAPPED_FIRST, change=change, commands=commands)
+    change, commands = _counted_elsewhere(WRAPPED_SECOND, off)
+    second = _capture(tmp_path / "second", process=WRAPPED_SECOND, change=change, commands=commands)
+    differences = _differences(first, second)
+    assert len(differences) == len(found)
+    for line, where in zip(differences, found):
+        assert line.startswith("write/route: ") and where in line
+
+
 #: The holder's two words paired, the pid five digits against three.
 PROCESS_PAIRS = [("24450", "527"), ("1795265299.040", "1795265311.350")]
 
