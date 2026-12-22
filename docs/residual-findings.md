@@ -4348,3 +4348,63 @@ say so.
 **Closes when:** Phillip chooses between keeping it (the recommended reading,
 the one seam the card asks for) and an `intake missing --run` flag that leaves
 the owed rows out of a filtered pass, a second seam. Ledger only.
+
+---
+
+## R-2861. inbox split finds a batch no landing record ties to its playlist only by a date first name and its folder
+
+**Found:** at the review of #1664, U1171, 2026-12-22.
+
+**The mechanism.** `split.batch_playlist` finds a batch through a committed landing record that names its batch playlist and its folder. Failing that, it takes the one live playlist directly under INBOX of the date first name typed that no record names an account or set playlist, and only while the batch folder of that name is under the music folder (`rotate.batch_folder_there`), as rotate and `playlist redate` prove a batch. A landing between U111 and U164 recorded its batch playlist but not its folder, and the filing after a landing moves the folder away, so such a batch refuses `inbox-split-batch-unfound`; and a playlist made by hand named exactly as a batch folder still on the volume would be taken as that batch.
+
+**Measured cost.** The first was driven by rewriting a landing's record: the split refuses, nothing is written. Such batches have most likely rotated already. The second needs a person to name a playlist exactly as a dated folder; not driven.
+
+**Closes when:** every landing that made a batch is read by its record, its folder recorded or read from its filing record. Ledger only.
+
+---
+
+## R-2862. A landing with --jobs refuses a hand made playlist of a planned name rather than adopting it
+
+**Found:** at the build of #1664, U1171, 2026-12-22.
+
+**The mechanism.** The card asks that a hand made INBOX playlist of the planned name be adopted. `inbox split` adopts it; `intake land --jobs` refuses `inbox-split-name-held` instead (`split.refuse_hand_made`, called from `land_native`), since a landing is on the rehearsal rule as adds only and adopting rewrites a playlist that existed. The refusal names the route: land without `--jobs`, then `inbox split`.
+
+**Measured cost.** Two commands where one would do, at a sitting that made the playlist by hand first. Nothing is doubled or lost.
+
+**Closes when:** the landing classifies an adoption as a change, so its gate asks a rehearsal, and adopts in the same commit. Ledger only.
+
+---
+
+## R-2863. intake land --jobs refuses an intake tree on the xml bridge
+
+**Found:** at the build of #1664, U1171, 2026-12-22.
+
+**The mechanism.** `land_cli._intake_land` refuses `--jobs` when the intake tree is not database native, since a bridge landing writes no database and its playlists are an XML file's. `inbox split` reads and writes the database alone.
+
+**Measured cost.** None on Phillip's library, whose intake tree is native. A bridge library lands hand jobs as one batch, as before.
+
+**Closes when:** a bridge library needs it, by the bridge writing one playlist per claim as a pass's bridge landing does. Ledger only.
+
+---
+
+## R-2864. inbox rotate ages a split's playlists from the day of the split, not the day the batch landed
+
+**Found:** at the review of #1664, U1171, 2026-12-22.
+
+**The mechanism.** `rotate.landings` ages each playlist identifier by the `started` time of the earliest record naming it. A split's playlists are first named by the split's own record, and an adopted playlist is named first there too, so a batch split weeks after it landed rotates into Archive that much later than a pass batch of the same day.
+
+**Measured cost.** Not driven, since it needs the clock moved across the rotation's window. A split playlist sits in INBOX longer than its landing would have kept it; nothing is lost.
+
+**Closes when:** the split records the batch's landing day beside each entry and rotate ages by it. Ledger only.
+
+---
+
+## R-2865. The hand route note in the local memory still points at the catch all batch, out of a cloud session's reach
+
+**Found:** at the build of #1664, U1171, 2026-12-22.
+
+**The mechanism.** The card asks that "the hand route note in memory points here". That note lives in a local session's memory on Phillip's machine, which no cloud session can read or write; GUIDE and the crate-sync skill name both forms (`intake land --jobs`, `inbox split`) and were corrected in the same pull request.
+
+**Measured cost.** Not driven. A local session reading the old note may land hand taken playlists as one batch until it is corrected, which `inbox split` then puts right.
+
+**Closes when:** a local session points the note at GUIDE's two U1171 paragraphs. Ledger only.
