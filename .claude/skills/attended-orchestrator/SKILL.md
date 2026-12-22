@@ -150,7 +150,7 @@ prompt nobody saw).
   restart the service before a phone card's check.
 
 **2. Triage every open attended card by what it waits on.** Read each
-card's `**Needs:**` line first where it carries one (U1185), as `board.py
+card's `**Needs:**` line first where it carries one, as `board.py
 local` groups them (account, database, rekordbox, phone, hands, or none for
 the Mac alone), and only then its body; a card under `Needs not stated` is
 read from its body. For each card
