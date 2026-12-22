@@ -333,12 +333,16 @@ def apply_set(
         cfg, planned.name, planned.year, lambda: account.create_playlist(planned.name)
     )
     done.remote_id, done.created = remote_id, made
+    called = {row.remote_id: f"{row.artist} - {row.title}" for row in planned.rows if row.matched}
     for start in range(0, len(planned.add), CHUNK):
         chunk = planned.add[start : start + CHUNK]
         held = set(account.add_tracks(remote_id, chunk))
         added = [one for one in chunk if one in held]
         refused = [one for one in chunk if one not in held]
-        ledger.record_set_tracks(cfg, planned.name, added=added, refused=refused)
+        ledger.record_set_tracks(
+            cfg, planned.name, added=added, refused=refused,
+            names={one: called[one] for one in added if one in called},
+        )
         done.added.extend(added)
         done.refused.extend(refused)
     if planned.pruning is not None and planned.prunes:

@@ -87,7 +87,8 @@ def test_it_runs_the_steps_the_brief_names_in_order(flat):
         "crate job list --state running", "crate --output json sync land",
         "`data.summary.rehearsal.verdict`", "intake.land.native apply --actor session --continue",
         "crate --output json sync pair", "review list --queue version-match",
-        "organize --only marks", "organize --only file", "crate --output json sync removed",
+        "organize --only marks", "RUN_ID organize --only sets --if-writes",
+        "organize --only file", "crate --output json sync removed",
         "crate --output json swipe unlist", "crate --output json swipe unheart",
         "Ask whether Phillip is at the Mac** as", "`rekordbox-visit` skill",
         "inbox rotate --rehearse", "Then the swipe steps once more", "One closing report",
@@ -178,13 +179,15 @@ def test_the_organize_kinds_it_runs_exist_and_root_is_never_run(text, flat):
     assert {account_area.MARKS, account_area.FILE} <= set(organize_cli.KINDS)
     runs_of = [line for line in _commands(text) if " organize " in f" {line} " and "decide" not in line]
     kinds = {line.split("--only", 1)[1].split()[0] for line in runs_of}
-    # U1159: and the mirror the pass leaves waiting, planned again in place.
-    assert kinds == {account_area.MARKS, account_area.FILE, account_area.MIRROR}
+    # U1159, U1202: and the mirror and the sets the pass leaves waiting, planned again in place.
+    left_waiting = {account_area.MIRROR, account_area.SETS}
+    assert kinds == {account_area.MARKS, account_area.FILE} | left_waiting
     parser = build_parser()
     for line in runs_of:
-        if f"--only {account_area.MIRROR}" in line:
+        kind = line.split("--only", 1)[1].split()[0]
+        if kind in left_waiting:
             args = parser.parse_args(line.split()[1:])
-            assert args.only == [account_area.MIRROR] and args.if_writes, line
+            assert args.only == [kind] and args.if_writes, line
     assert f"**Never `crate organize --only {account_area.ROOT}`**" in flat
 
 

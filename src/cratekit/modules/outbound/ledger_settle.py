@@ -125,12 +125,15 @@ def record_label_tracks(
 
 
 def record_set_tracks(
-    cfg: config.Config, name: str, *, added: Iterable[str] = (), refused: Iterable[str] = ()
+    cfg: config.Config, name: str, *, added: Iterable[str] = (), refused: Iterable[str] = (),
+    names: Mapping[str, str] | None = None,
 ) -> None:
-    """Remember tracks written to one set playlist, and ones the provider refused."""
+    """Remember tracks written to one set playlist, what each is called, and ones the provider refused."""
     with _open(cfg) as document:
         entry = _found(cfg, document["sets"].get(name), f"set playlist named {name!r}")
         _extend(entry, added=added, refused=refused)
+        if names:
+            entry["names"] = {**ledger._rows(entry, "names"), **names}
         ledger._write(cfg, document)
 
 

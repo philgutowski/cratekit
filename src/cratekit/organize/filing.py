@@ -40,7 +40,11 @@ LEFT = "left"
 
 #: Why a playlist at the root is left there, one sentence each.
 LABEL_STEP = "a label playlist, which the label step files"
-SET_STEP = "a set playlist, which the set archive files"
+SET_STEP = (
+    "a set playlist, which waits for proof of its download: an intake file named for it, "
+    "an INSPIRATION playlist of its name, or the library holding its tracks; crate organize "
+    "--only sets files it once proven, and names each track it lacks"
+)
 WORKING = "one of the product's own working playlists, kept at the root"
 PRODUCT_MADE = "made by the product and not a custom playlist"
 #: The three a root playlist is left for, the last kept at the root (U143).

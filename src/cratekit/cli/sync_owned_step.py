@@ -44,6 +44,14 @@ left waiting from an earlier pass is withdrawn so. Whoever answers the pass's
 gates answers it; nothing here makes it answerable by the app on rekordbox
 quit. ``summary["rotate"]`` says what came of it, under the note ``rotate``.
 
+THE SETS ARE ARCHIVED THE SAME WAY (U1202): after the rotation, ``organize
+--only sets --if-writes`` is dispatched under its own run with no answer and
+left waiting at ``organize.account.apply``, so a set playlist whose tracks the
+library holds leaves the account's root with no step to remember. It asks no
+rehearsal, writing the account alone. Never beside a waiting landing, whose
+tracks are what a set waits for. ``summary["sets"]`` says what came of it, with
+each set still waiting and what it lacks, under the note ``sets``.
+
 THE ACCOUNT MIRROR IS PLANNED LAST (U1159): after the rotation, so after
 every database write the pass itself makes, ``organize --only mirror
 --if-writes`` is dispatched under its own run with no answer and left waiting
@@ -103,12 +111,17 @@ TWIN = "twins"
 ROTATE = "rotate"
 #: U1159. The account mirror, for no job: its own note and summary key.
 MIRROR = "mirror"
-VERBS = {MARK: "sync.mark", TWIN: "sync.twins", ROTATE: "inbox.rotate", MIRROR: "organize"}
+#: U1202. The set archive, for no job: its own note and summary key.
+SETS = "sets"
+VERBS = {
+    MARK: "sync.mark", TWIN: "sync.twins", ROTATE: "inbox.rotate", MIRROR: "organize",
+    SETS: "organize",
+}
 #: Each verb's one gate and the option that answers it writing nothing.
 GATES = {
     MARK: "sync.mark.confirm", TWIN: "sync.twins.approve", ROTATE: "inbox.rotate.approve",
     # ``organize_cli.ACCOUNT_GATE``, named here so this layer imports no module's verb.
-    MIRROR: "organize.account.apply",
+    MIRROR: "organize.account.apply", SETS: "organize.account.apply",
 }
 ABORT = "abort"
 #: U1172. The warning ``sync twins`` names each twin it leaves unmade by, why
@@ -122,6 +135,12 @@ ROTATE_KEY = "rotate"
 MIRROR_ARGV = ("organize", "--only", "mirror", "--if-writes")
 MIRROR_NOTE = "mirror"
 MIRROR_KEY = "mirror"
+#: The set archive's command line, as a run's record keeps it: no empty gate is left.
+SETS_ARGV = ("organize", "--only", "sets", "--if-writes")
+SETS_NOTE = "sets"
+SETS_KEY = "sets"
+#: The kinds its steps' keys start with: one per set, or the one that says why there is none.
+SETS_KINDS = ("archive", "sets")
 #: ``reason`` of a mirror not planned since another run of it waits at its gate.
 MIRROR_HELD = "mirror-run-waiting"
 #: R-2817. ``reason`` of a mirror not planned since its last plan stopped at a
@@ -183,6 +202,8 @@ def argv_of(verb: str, job_id: str) -> tuple[str, ...]:
         return ROTATE_ARGV
     if verb == MIRROR:
         return MIRROR_ARGV
+    if verb == SETS:
+        return SETS_ARGV
     return ("sync", verb, "--job", job_id)
 
 
@@ -328,18 +349,35 @@ def plan_rotate(chain: tail.Chain) -> dict[str, Any]:
     while all is well, a warn row when it could not be planned, its rehearsal
     failed, or a run record could not be read. Never the pass's failure.
     """
-    record, unread = _plan(chain, ROTATE, "")
+    return _plan_alone(chain, ROTATE, ROTATE_NOTE, ROTATE_KEY, "a rotation")
+
+
+def plan_sets(chain: tail.Chain) -> dict[str, Any]:
+    """The set archive planned to its gate, in place when a run of it waits unanswered (U1202).
+
+    Kept on the pass under ``summary["sets"]`` and said as one row: info while
+    all is well, a warn row when it could not be planned, a set could not be
+    read, or a run record could not be. Never the pass's failure.
+    """
+    return _plan_alone(chain, SETS, SETS_NOTE, SETS_KEY, "a set archive", reader=read_sets)
+
+
+def _plan_alone(
+    chain: tail.Chain, verb: str, note: str, key: str, called: str, *, reader: Any = None
+) -> dict[str, Any]:
+    """One verb of no job planned to its gate, kept under ``key`` and said as one row."""
+    record, unread = _plan(chain, verb, "", reader=reader)
     failed = record["state"] == UNPLANNED or (record.get("rehearsal") or {}).get("verdict") == FAILED
     said = record["message"]
     if unread:
         # ABSENCE IS NOT READ AS ABSENCE: a waiting run among them was not looked for.
         said += (
-            f"; {len(unread)} run record(s) could not be read, so a rotation among them "
+            f"; {len(unread)} run record(s) could not be read, so {called} among them "
             f"waiting at its gate was not looked for: {', '.join(unread)}"
         )
         record = {**record, "unread_runs": list(unread)}
-    chain.summary[ROTATE_KEY] = record
-    chain.note(ROTATE_NOTE, "warn" if failed or unread else "info", said)
+    chain.summary[key] = record
+    chain.note(note, "warn" if failed or unread or record.get("refused") else "info", said)
     return record
 
 
@@ -350,7 +388,8 @@ def mirror_held() -> tuple[list[tuple[Waiting, str]], list[str]]:
     holding an answer that no longer binds its offer; or every run of the
     pass's own when more than one waits, which planning one in place would
     leave beside it. The pass plans no mirror while any is held, so it never
-    stands a second waiting run beside one. A run whose answer still binds
+    stands a second waiting run beside one. The pass's own set archive waits at
+    the same gate (U1202) and is no mirror, so it holds nothing back. A run whose answer still binds
     its offer waits no more by :func:`gates.waiting`, whether or not its
     continue ran, and is not seen here (U1159's record names it a residual).
     """
@@ -361,7 +400,7 @@ def mirror_held() -> tuple[list[tuple[Waiting, str]], list[str]]:
         if state.verb != VERBS[MIRROR]:
             continue
         waits = gates.waiting(state)
-        if waits is None or waits.gate != GATES[MIRROR]:
+        if waits is None or waits.gate != GATES[MIRROR] or tuple(state.argv or ()) == SETS_ARGV:
             continue
         one = Waiting(state.run_id, waits.gate, bool(state.decisions))
         if one.answered:
@@ -641,8 +680,49 @@ def read_mirror(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) 
     )
 
 
-def _mirror_steps(envelope: Mapping[str, Any], cause: Mapping[str, Any] | None) -> list[Mapping[str, Any]]:
-    """The mirror's steps, off the gate's screen or the summary's account area."""
+def read_sets(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict[str, Any]:
+    """What ``organize --only sets --if-writes`` answered, as the pass's sets entry (U1202)."""
+    raw = envelope.get("cause")
+    steps = _mirror_steps(envelope, raw if isinstance(raw, dict) else None, SETS_KINDS)
+    record = read(verb, job_id, code, envelope)
+    # A STEP THAT CARRIES A REASON WAS NOT READ, waiting or refused alike.
+    refused = [
+        {"step": str(one.get("step")), "reason": str(one["reason"]), "message": str(one.get("detail") or "")}
+        for one in steps if one.get("reason")
+    ]
+    left = [
+        {"step": str(one.get("step")), "counts": dict(one.get("counts") or {}),
+         "message": str(one.get("detail") or "")}
+        for one in steps if one.get("state") == "listed" and not one.get("reason")
+    ]
+    said = record["message"]
+    planned = [str(one.get("step")).partition(":")[2] for one in steps if one.get("state") == "planned"]
+    if planned and record["state"] == WAITING:
+        said += f"; to file: {', '.join(planned)}"
+    if left:
+        said += "; still at the root, waiting: " + "; ".join(_set_left(one) for one in left)
+    if refused:
+        named = ", ".join(one["step"].partition(":")[2] or one["step"] for one in refused)
+        said += f"; not read whole: {named}: {refused[0]['message']}"
+        if record["state"] == SAME:
+            # NOT NOTHING TO WRITE, and the verb withdrew no offer over it.
+            record = {**record, "state": UNPLANNED, "reason": refused[0]["reason"]}
+    return {**record, "sets": planned, "left": left, "refused": refused, "message": said}
+
+
+def _set_left(one: Mapping[str, Any]) -> str:
+    """One waiting set in a few words; the entry's ``message`` names each track it lacks."""
+    name = one["step"].partition(":")[2] or one["step"]
+    counts = one["counts"]
+    if not counts:
+        return name
+    return f"{name} (the library holds {counts.get('held')} of {counts.get('listed')}, lacks {counts.get('lacks')})"
+
+
+def _mirror_steps(
+    envelope: Mapping[str, Any], cause: Mapping[str, Any] | None, kinds: Sequence[str] = (MIRROR_KIND,)
+) -> list[Mapping[str, Any]]:
+    """The account area's steps of ``kinds``, the mirror's by default, off the gate's screen or the summary."""
     if cause is not None:
         detail = cause.get("detail") if isinstance(cause.get("detail"), dict) else {}
         shown = detail.get("shown") if isinstance(detail.get("shown"), dict) else {}
@@ -655,7 +735,7 @@ def _mirror_steps(envelope: Mapping[str, Any], cause: Mapping[str, Any] | None) 
         items = area.get("steps")
     return [
         one for one in (items if isinstance(items, list) else ())
-        if isinstance(one, dict) and str(one.get("step") or "").split(":")[0] == MIRROR_KIND
+        if isinstance(one, dict) and str(one.get("step") or "").split(":")[0] in kinds
     ]
 
 
@@ -883,8 +963,8 @@ def _said(chain: tail.Chain, planned: list[dict[str, Any]], unread: list[str]) -
 __all__ = [
     "ABORT", "FAILED", "GATES", "MARK", "MIRROR", "MIRROR_ARGV", "MIRROR_HELD", "MIRROR_KEY",
     "MIRROR_NOTE", "NOTE", "REHEARSED", "ROTATE", "ROTATE_ARGV", "ROTATE_KEY",
-    "ROTATE_NOTE", "SAME", "SKIPPED", "SUMMARY_KEY",
+    "ROTATE_NOTE", "SAME", "SETS", "SETS_ARGV", "SETS_KEY", "SETS_NOTE", "SKIPPED", "SUMMARY_KEY",
     "TWIN", "UNPLANNED", "VERBS", "WAITING", "WITHDRAWN", "Waiting", "argv_of", "left_waiting",
-    "mirror_held", "plan_mirror", "plan_owned", "plan_rotate", "read", "read_mirror",
+    "mirror_held", "plan_mirror", "plan_owned", "plan_rotate", "plan_sets", "read", "read_mirror", "read_sets",
     "rehearse", "waiting_runs",
 ]
