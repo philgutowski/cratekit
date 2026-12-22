@@ -638,13 +638,12 @@ RESTART_HEAD = (
     "\n"
 )
 
-#: The sections no unit owns.
+#: The sections no unit owns; U1182 moved the retired relay section to docs/history/.
 RESTART_SECTIONS = frozenset({
     "## Main, verify before trusting it",
     "## What is open",
     "## Do this first",
     "## The branches",
-    "## When a relay run is cut off mid unit",
     "## Standing decisions",
 })
 

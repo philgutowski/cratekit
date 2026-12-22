@@ -55,8 +55,10 @@ the notes, never a jump to 1.0.0; that number is Phillip's to choose.
     .venv/bin/python scripts/release.py cut --bump minor
 
 It refuses off `main`, on a dirty tree, behind or ahead of `origin/main`, and
-without a clean battery on the commit. Otherwise it writes the version into
-`pyproject.toml` and `src/cratekit/__init__.py`, commits `release: vX.Y.Z`,
+without a clean battery on the commit, and when the README has no install line
+naming a release tag. Otherwise it writes the version into three files,
+`pyproject.toml`, `src/cratekit/__init__.py` and the README's install lines
+(U1182), reads all three back, commits them alone as `release: vX.Y.Z`,
 makes the annotated tag, pushes `main` and the tag, and publishes the GitHub
 release with the notes over REST. `main` and the tag go in one atomic push,
 so either both land or neither does. If that push is refused because `main`
