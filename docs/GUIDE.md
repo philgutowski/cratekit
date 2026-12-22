@@ -4434,7 +4434,7 @@ Electronica / Other.
 | Verb | Does |
 |---|---|
 | `tag backlog [--catalogue]` | Sorts every row adoption leaves under needs genre, and any such row whose file is outside the library root, by cause, names the verb that settles each and one question per genre word no folder takes; writes nothing. |
-| `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. |
+| `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearse] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. An apply needs `--rehearse` first. |
 | `tag rows [--leave ID] [--rehearse]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. A row it moves out of a genre folder, Electronica / Other for one that had no genre or one too coarse, is recorded for `adopt move`. |
 | `tag suggest [--band] [--leave ID] [--set ID=GENRE] [--catalogue] [--playlist PATH] [--rehearse]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues, across the library or only the rows named playlists or folders hold; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID] [--rehearse]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
@@ -4468,8 +4468,8 @@ own tag is the one part only the apply does. `tag suggest --catalogue
 `decision-stale` when one is no longer kept. A plan that has changed since its
 run's gate refuses `decision-stale` too, and a plan with nothing to write
 rehearses nothing. An apply after an equal rehearsal that wrote every file and
-row records the verb as proven. `tag campaign` and `swipe apply` write genres
-through their own gates, and nothing here changes them.
+row records the verb as proven. `tag campaign` writes genres through its own
+gate and needs its own rehearsal, below; `swipe apply` writes through its own.
 
 **Giving chosen tracks another genre.** `tag set GENRE` is for tracks you
 decide belong in another genre folder, whatever genre they carry now. Name the
@@ -4726,8 +4726,9 @@ are bound by the backlog's digest and counted in the campaign's steps. Its diges
 covers the backlog, the answers and those files, by their path under the
 root, and names no copy, so a library, an answer or a file that moved
 between the plan and the approval refuses as stale, and a rehearsal on
-a disposable copy digests equal to the live plan (`--rehearsed DIGEST` sets
-the rehearsal's digest beside the live one at the gate). Then each step runs
+a disposable copy digests equal to the live plan. The answer also holds only
+for the database file its gate showed, so the same plan over another copy of
+the library refuses as stale. Then each step runs
 through its own verb, planned on the library the steps before it left: `tag
 rows` for the rows the backlog served, `tag suggest` at the floor for the
 proposals it showed with the genre it showed, each settled word's one answer
@@ -4743,6 +4744,34 @@ and a second run plans only what is left. The report gives needs genre before
 the campaign and after each step, as measured. Filing the tracks into BY
 GENRE + ENERGY is left to `route resort`, which shows every add and asks its
 own gate.
+
+**Rehearse the campaign before you apply it.** Every part of a campaign
+rewrites a genre a row or a file already had, or your taxonomy copy, so an
+apply is refused `rehearsal-required`, whoever answered the gate and before the
+first step runs, until the same plan was rehearsed. The refusal names the
+command, with the answers you gave:
+
+```
+crate tag campaign --alias "WORD=GENRE"                      # shows the plan and its gate
+crate --run RUN tag campaign --alias "WORD=GENRE" --rehearse # the steps on a copy, recorded
+crate run decide RUN tag.campaign.approve apply
+crate --run RUN tag campaign --alias "WORD=GENRE"            # writes it
+```
+
+The rehearsal plans the campaign again on a copy of the database and refuses,
+naming the lines that differ, if that plan is not the one read on your library.
+Then it runs the same steps there: the rows `tag rows` and `tag suggest` write,
+and each answered word saved to the copy's own taxonomy. It writes no music
+file and nothing in your library. **One part cannot be rehearsed, and the
+report says so**: a row that follows a file an alias retags is read from that
+file, and a rehearsal retags none, so those rows are listed as planned and not
+rehearsed. Rows a `--folder` answer files are rehearsed, since their files are
+left as they are. With `--catalogue` a rehearsal asks no catalogue: it reads
+the answers the plan kept, and refuses `decision-stale` when one is no longer
+kept. Another answer, another proposal, one more file carrying a word, or a
+Cratekit whose write code changed needs a new rehearsal. `--rehearsed DIGEST`
+only sets a digest you type beside the plan's at the gate, and never stands for
+a rehearsal.
 
 **Removing tracks.** `crate delete review` offers the files behind rows you
 removed in rekordbox; confirmed ones go to the system Trash only. Its gate names every file a `trash` answer moves, by artist, title and size, and counts apart a file you already rejected, which it keeps. It refuses
