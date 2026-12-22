@@ -466,3 +466,19 @@ def test_local_waiting_cards_show_their_needs(board, monkeypatch, capsys):
     assert "  #4    A4: waits typo  [needs not stated: phnoe]  (after #1)" in out
     assert "  #5    A5: waits mac  [needs nothing but the Mac]  (after #1)" in out
     assert "#6" not in out
+
+
+def test_local_puts_rekordbox_and_database_after_more_needs_without_them(board, monkeypatch,
+                                                                          capsys):
+    # Round one of U1185's review: a card needing the database alone still waits
+    # behind one needing more that is free of rekordbox and the database.
+    issues = [
+        _attended(20, "A20: database alone", "database"),
+        _attended(21, "A21: rekordbox alone", "rekordbox"),
+        _attended(22, "A22: account, phone and hands", "account, phone, hands"),
+    ]
+    _wire(board, monkeypatch, issues)
+    assert board.cmd_local(None) == 0
+    out = capsys.readouterr().out
+    order = [int(m) for m in re.findall(r"^    #(\d+)", out, re.MULTILINE)]
+    assert order == [22, 20, 21], out
