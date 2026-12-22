@@ -16,6 +16,8 @@ export const PATHS = {
   approval: `${PREFIX}/approval`,
   shares: `${PREFIX}/shares`,
   approve: `${PREFIX}/approve`,
+  landing: `${PREFIX}/landing`,
+  land: `${PREFIX}/land`,
 };
 
 const TOKEN_KEY = "swipe.token";
@@ -173,3 +175,9 @@ export const shares = () => call(PATHS.shares);
 
 /** Approve the plan those counts were read from; the Mac refuses one that changed since. */
 export const approve = (digest) => call(PATHS.approve, { method: "POST", body: { digest } });
+
+/** U1187: the landing waiting at its gate, shown only to a phone the Mac turned landing approval on for. */
+export const landing = () => call(PATHS.landing);
+
+/** Approve that landing, by its run and the digest its counts were read from; never sent automatically. */
+export const land = (runId, digest) => call(PATHS.land, { method: "POST", body: { run_id: runId, digest } });

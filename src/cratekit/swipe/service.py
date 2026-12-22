@@ -57,7 +57,18 @@ from urllib.parse import parse_qs, urlsplit
 from cratekit.cli.output import timestamp
 from cratekit.core import active_taxonomy, config
 from cratekit.core.cause import CratekitError
-from cratekit.swipe import answers, approve, auto_apply, clips, deck, phones, rules, status, store
+from cratekit.swipe import (
+    answers,
+    approve,
+    auto_apply,
+    clips,
+    deck,
+    landing,
+    phones,
+    rules,
+    status,
+    store,
+)
 
 #: The routes' version and the prefix every route but the app's files is under.
 VERSION = 1
@@ -258,6 +269,8 @@ class App:
         self._one_apply = self.runner.guard if self.runner is not None else threading.Lock()
         #: U1058. Each digest a phone's Approve applied, to that phone, held under the lock.
         self._applied: dict[str, str] = {}
+        #: U1187. Each landing, by run and digest, a phone's Approve landed, to that phone.
+        self._landed: dict[tuple[str, str], str] = {}
 
     # ── the one entry point ──────────────────────────────────────────────────
 
@@ -307,6 +320,7 @@ class App:
             ("/history", "GET", self._history), ("/status", "GET", self._status),
             ("/approval", "GET", self._approval), ("/approve", "POST", self._approve),
             ("/shares", "GET", self._shares),
+            ("/landing", "GET", self._landing), ("/land", "POST", self._land),
         ):
             if path == name:
                 if method != verb:
@@ -499,6 +513,32 @@ class App:
             return _reply(409, {"error": {"code": approve.WAITS, "message": message},
                                 "reason": approve.status_code(found.reason)})
         return _reply(200, {"outcome": done.outcome, "run_id": "" if found is None else found.run_id})
+
+    def _landing(self, *, phone: str, **_ignored: Any) -> Response:
+        """The one landing waiting at its gate, for a phone with landing approval on (U1187);
+        nothing of it for any other phone. Changes nothing."""
+        return _reply(200, landing.shown(self.cfg, phone, self.wiring))
+
+    def _land(self, *, phone: str, body: bytes, **_ignored: Any) -> Response:
+        """Approve the landing the phone was shown, as the phone, under the app's rule (U1187)."""
+        sent = self._json(body)
+        if not isinstance(sent, dict):
+            raise _bad("an approval of a landing is an object naming its run and digest")
+        if self.wiring is None:
+            return _error(503, SERVICE_FAILED, "this service cannot land, so nothing was approved")
+        done = landing.approve(self.cfg, phone, sent.get("run_id"), sent.get("digest"),
+                               wiring=self.wiring, lock=self._one_apply, applied=self._landed)
+        if done.outcome == landing.REVOKED:
+            return _REFUSED
+        if done.outcome == landing.APPLIED:
+            return _reply(200, {"outcome": done.outcome, "run_id": done.run_id})
+        code, reason = landing.HTTP[done.outcome]
+        error: dict[str, Any] = {"error": {"code": reason, "message": done.message}}
+        if done.applied_by:
+            error["applied_by"] = done.applied_by
+        if done.outcome == landing.WAITS:
+            error["reason"] = done.reason
+        return _reply(code, error)
 
     def _reason(self, row: answers.Recorded, last: store.UnattendedRun | None,
                 by: Mapping[int, store.AppliedBy]) -> str:
