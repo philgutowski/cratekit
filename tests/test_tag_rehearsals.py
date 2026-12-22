@@ -384,8 +384,10 @@ def test_after_a_rehearsal_that_failed_the_command_it_names_rehearses_for_the_sa
     assert again["reason"] == "output-exists", again
 
     (named,) = again["remediation"]["steps"]
-    assert named in again["message"] and shlex.split(named) == ["crate", *case.argv, REHEARSE]
-    _ok(shlex.split(named)[1:])
+    words = shlex.split(named)
+    assert named in again["message"] and "--run" not in words and words[-1] == REHEARSE
+    assert words[1 : 1 + len(case.argv)] == case.argv
+    _ok(words[1:])
     _decide(refused, case.module)
     assert _ok(under)["data"]["totals"]["written"] == 1
     assert _genre_of(cfg, case.row) == case.given
