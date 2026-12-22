@@ -40,6 +40,9 @@ CODE_SECONDS = 300
 CODE_TRIES = 5
 
 
+#: What ``phones.landing`` holds for a phone the Mac turned landing approval on for (U1187).
+LANDING_ON = "on"
+
 #: The longest label a phone may give itself; a longer one is cut.
 NAME_LIMIT = 64
 
@@ -59,13 +62,17 @@ class Phone:
     #: Whose favourites it makes (U1066), ``phil`` or ``lisa``; ``general`` for a
     #: phone assigned to nobody, a phone paired before people among them.
     person: str = whose.GENERAL
+    #: U1187: whether this phone may approve a landing waiting at its gate. Off for
+    #: every phone until the Mac turns it on, and no route of the service changes it.
+    landing: bool = False
 
-    def to_json(self) -> dict[str, str | None]:
+    def to_json(self) -> dict[str, str | bool | None]:
         # ``label``, never ``name``: the human listing shows a ``name`` alone, and
         # the id a revoke needs and whether the phone is revoked would be lost.
         return {"phone": self.phone, "label": self.name, "cap": self.cap,
                 "person": self.person, "paired_at": self.paired_at,
-                "revoked_at": self.revoked_at, "last_synced": self.last_synced}
+                "revoked_at": self.revoked_at, "last_synced": self.last_synced,
+                "landing": self.landing}
 
 
 def stamp(now: datetime) -> str:
@@ -215,7 +222,7 @@ def _instant(text: str) -> datetime | None:
 def listed(store: AnswerStore) -> tuple[Phone, ...]:
     """Every phone ever paired, in the order paired, with when it last synced."""
     rows = store.conn.execute(
-        "SELECT phone, name, paired_at, revoked_at, cap, person, "
+        "SELECT phone, name, paired_at, revoked_at, cap, person, landing, "
         "(SELECT recorded_at FROM answers AS a WHERE a.phone = phones.phone "
         " ORDER BY a.arrival DESC LIMIT 1) AS answered, "
         "(SELECT MAX(dealt_at) FROM dealt AS d WHERE d.phone = phones.phone) AS dealt "
@@ -224,7 +231,8 @@ def listed(store: AnswerStore) -> tuple[Phone, ...]:
         Phone(r["phone"], r["name"], r["paired_at"], r["revoked_at"],
               r["cap"] if r["cap"] in rules.CAPS else rules.UNRECORDED_CAP,
               _later(r["answered"], r["dealt"]),
-              r["person"] if r["person"] in whose.PEOPLE else whose.GENERAL)
+              r["person"] if r["person"] in whose.PEOPLE else whose.GENERAL,
+              r["landing"] == LANDING_ON)
         for r in rows
     )
 
@@ -261,6 +269,16 @@ def set_person(store: AnswerStore, phone: str, person: str) -> Phone:
     return next(one for one in listed(store) if one.phone == phone)
 
 
+def set_landing(store: AnswerStore, phone: str, on: bool) -> Phone:
+    """Turn landing approval on or off for one phone (U1187). Off for every phone until
+    this turns it on. Only the Mac calls this; no route of the service does."""
+    with store.immediate() as conn:
+        _known(conn, phone, "changed")
+        conn.execute("UPDATE phones SET landing = ? WHERE phone = ?",
+                     (LANDING_ON if on else None, phone))
+    return next(one for one in listed(store) if one.phone == phone)
+
+
 def revoke(store: AnswerStore, phone: str, now: datetime) -> Phone:
     """Revoke one phone for good. Revoking a revoked phone changes nothing.
 
@@ -277,7 +295,7 @@ def revoke(store: AnswerStore, phone: str, now: datetime) -> Phone:
 
 
 __all__ = [
-    "CODE_DIGITS", "CODE_SECONDS", "CODE_TRIES", "NAME_LIMIT", "REVOKED", "Phone", "code_of",
-    "exchange", "listed", "name_of", "new_code", "phone_for", "revoke", "set_cap", "set_person",
-    "stamp",
+    "CODE_DIGITS", "CODE_SECONDS", "CODE_TRIES", "LANDING_ON", "NAME_LIMIT", "REVOKED", "Phone",
+    "code_of", "exchange", "listed", "name_of", "new_code", "phone_for", "revoke", "set_cap",
+    "set_landing", "set_person", "stamp",
 ]
