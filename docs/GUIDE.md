@@ -4288,7 +4288,8 @@ crate inbox rotate
   is queued, and the queued job is held to the same rule.
 - `converge` only reports. `rebuild` is the one repair for an unconverged
   tree, except a tree whose differences are `untagged` (below), which no
-  rebuild repairs; naming INBOX asks `rebuild.accept`. A driven rebuild names what it
+  rebuild repairs; naming INBOX asks `rebuild.accept`. The code asks no rehearsal
+  of a rebuild, because it is recovery (U1196). A driven rebuild names what it
   left behind and every playlist it could not compare, as `route resort` does.
 - The `vox` My Tag files a track into its genre folder's `with vox` on a
   calibrated library, the same for `adopt apply`, `rebuild`, `route resort`,
@@ -5414,6 +5415,16 @@ needs `--discard SESSION_ID` for each.
   mirror carried that record, which it does from the second backup sent to
   it; a library recovered after only one, refused again, backs up to empty
   folders instead.
+
+**A restore needs no rehearsal** (U1196). Many verbs that change what the
+library holds refuse an apply no rehearsal on a copy matched; `restore run`
+and `rebuild` never do, because both are what you reach for when the library
+is already wrong. The restore's gate says so under `rehearsal requirement`,
+and names under `dry run` the command that walks this same restore first, its
+session, its discards and, for a pull, its snapshot spelled in it. The walk
+asks the same question, passes the same checks and performs no step. Everything
+else a restore asks stays: the gate, each discard named, the backup
+acknowledgment, and rekordbox closed.
 
 **The snapshots each write leaves.** Every guarded write first copies the
 database into the library's snapshot store (about 280 MB at 11,000 tracks),

@@ -146,7 +146,10 @@ hunt what a green suite cannot see, as METHOD lists.
   inspiration` classify their plans on the rule (U1180); every other verb rehearses
   every write, and `crate swipe apply` always. `tests/test_rehearsal_coverage.py`
   fails the build on a verb the registry says writes the database that is
-  neither on the rule in code nor on its named exemption list (U1178). Never relaxed: `rekordbox`
+  neither on the rule in code nor on its named exemption list (U1178). The code
+  refuses neither `crate restore run` nor `crate rebuild` for want of a
+  rehearsal, because both are recovery, and a session still rehearses them by
+  hand (U1196). Never relaxed: `rekordbox`
   and `rekordboxAgent` confirmed gone before any write, the guarded writer and its integrity check after commit,
   both backups under five days old before a live write, the beat grid suites
   and the keep folders.
