@@ -292,9 +292,6 @@ public struct GateScreen: Equatable, Sendable {
             return "No screen of this gate can be shown (\(missing.reason)); show it again with \(missing.command)"
         }
         guard options.contains(option) else { return "\(option) is not one of this gate's options" }
-        if writesDatabase, !isNoAnswer(option), let held = backupHold?.holdsApproval {
-            return held
-        }
         if let verdict, !isNoAnswer(option), !verdict.appMayApply {
             return "\(option) is unavailable: \(verdict.words.lowercasedFirst), and the app"
                 + " applies a landing only over a rehearsal that is equal or differs only in paths"
