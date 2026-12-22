@@ -1,0 +1,242 @@
+name = "r2917"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_order"
+description = "an edit to a due batch: the rotation is not made to wait, so it goes first as it did"
+file = "src/cratekit/organize/rekordbox.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    if not edited.writes or not any(batch.playlist_id in edited.rows_after for batch in plan.moves):'''
+new = '''    if True:'''
+
+[[rows]]
+id = "M02_only_due"
+description = "the edits go first for an edit to any batch, one the rotation keeps among them"
+file = "src/cratekit/organize/rekordbox.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    if not edited.writes or not any(batch.playlist_id in edited.rows_after for batch in plan.moves):'''
+new = '''    if not edited.writes or not edited.rows_after:'''
+
+[[rows]]
+id = "M03_holding"
+description = "the rotation is planned over the batches as they stand before the edits"
+file = "src/cratekit/organize/rekordbox.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''rotate.holding(plan, edited.rows_after))'''
+new = '''plan)'''
+
+[[rows]]
+id = "M04_waits_on"
+description = "the rotation goes behind the edits and does not wait on them"
+file = "src/cratekit/organize/rekordbox.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    waiting.waits_on = edited
+'''
+new = '''    waiting.waits_on = None
+'''
+
+[[rows]]
+id = "M05_once"
+description = "the edits step moved in front is planned again in its old place"
+file = "src/cratekit/organize/rekordbox.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''            if not waited:
+'''
+new = '''            if True:
+'''
+
+[[rows]]
+id = "M06_yours"
+description = "a rotation planned for the listing alone takes the edits step's place"
+file = "src/cratekit/organize/rekordbox.py"
+surface = "maintainer"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''                rotating is not None and area.wants(ROTATE)
+'''
+new = '''                rotating is not None
+'''
+
+[[rows]]
+id = "M07_live_wait"
+description = "live: a step runs though the one it waits on did not land"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''            if step.waits_on is not None and step.waits_on.applied is None:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M08_copy_wait"
+description = "rehearsal: a step runs though the one it waits on was refused there"
+file = "src/cratekit/organize/rehearsed.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''                if step.waits_on is not None and step.waits_on.key in refused:'''
+new = '''                if False:'''
+
+[[rows]]
+id = "M09_moves_counted"
+description = "the count the edits leave is not taken for the batches moved"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''moves=counted(plan.moves), kept'''
+new = '''moves=plan.moves, kept'''
+
+[[rows]]
+id = "M10_kept_counted"
+description = "the count the edits leave is not taken for the batches kept"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''kept=counted(plan.kept))'''
+new = '''kept=plan.kept)'''
+
+[[rows]]
+id = "M11_digest"
+description = "the plan over the edited batches keeps the digest it had"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    return replace(held, digest=digest_of(identity(held)))'''
+new = '''    return held'''
+
+[[rows]]
+id = "M12_twice"
+description = "a track taken off a batch that holds it twice is counted off once"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''            held[pid] = [one for one in held[pid] if one != change.content_id]'''
+new = '''            held[pid].remove(change.content_id)'''
+
+[[rows]]
+id = "M13_fileless_inbox"
+description = "a rehearsal writes no INBOX join or leave"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    return change.outcome == PEAK or change.tree == edits.INBOX'''
+new = '''    return change.outcome == PEAK'''
+
+[[rows]]
+id = "M14_fileless_all"
+description = "a write with no file half admits a favourite"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    return change.outcome == PEAK or change.tree == edits.INBOX'''
+new = '''    return change.outcome == PEAK or change.tree != edits.GENRE'''
+
+[[rows]]
+id = "M15_subset"
+description = "a rehearsal hands the writer every change, one that writes a file among them"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''        taken = replace(now, changes=tuple(filter(_fileless, now.changes)))'''
+new = '''        taken = now if any(map(_fileless, now.changes)) else replace(now, changes=())'''
+
+[[rows]]
+id = "M16_partly_named"
+description = "a rehearsal that leaves part of the edits unwritten says it wrote them"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    return PARTLY_WRITTEN if any(map(_fileless, planned.changes)) else NOT_WRITTEN'''
+new = '''    return "" if any(map(_fileless, planned.changes)) else NOT_WRITTEN'''
+
+[[rows]]
+id = "M17_guard"
+description = "a playlist holding an edit not taken is planned for removal"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''        elif line := left_behind(
+            name, folder.name, entry, lambda one: listings.get(one) or account.playlist_listing(one),
+            placed=entry.remote_id in inside,
+        ):'''
+new = '''        elif line := "":'''
+
+[[rows]]
+id = "M18_put"
+description = "a track put in the playlist on the account is not read as an edit"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    if put:
+        said.append('''
+new = '''    if False:
+        said.append('''
+
+[[rows]]
+id = "M19_taken_off"
+description = "a track taken off the playlist on the account is not read as an edit"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    elif lacking > unlisted:'''
+new = '''    elif False:'''
+
+[[rows]]
+id = "M20_unlisted"
+description = "a listing that leaves out more than the snapshot explains reads as whole"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    if unlisted is None or unlisted > lacking:'''
+new = '''    if unlisted is None:'''
+
+[[rows]]
+id = "M21_never_agreed"
+description = "a playlist with no snapshot is removed"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    if entry.agreed is None:
+        return "no snapshot says what the mirror last agreed on it, so an edit on it cannot be told"'''
+new = '''    if entry.agreed is None:
+        return ""'''
+
+[[rows]]
+id = "M22_unread"
+description = "a playlist in its folder that cannot be read is removed"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''        if not placed and exc.cause.reason == "unavailable-transient":
+            return ""'''
+new = '''        if exc.cause.reason == "unavailable-transient":
+            return ""'''
+
+[[rows]]
+id = "M23_gone"
+description = "a playlist gone from the account is kept for ever"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''        if not placed and exc.cause.reason == "unavailable-transient":'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M24_named_edits"
+description = "the edits step says nothing was changed over an edit left behind"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''named=(*planned.named, *reading.left_behind))'''
+new = '''named=planned.named)'''
+
+[[rows]]
+id = "M25_named_mirror"
+description = "the mirror's step keeps the playlist and does not say why on its line"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_edits_before_rotation.py"]
+old = '''    if planned.untaken:'''
+new = '''    if False:'''

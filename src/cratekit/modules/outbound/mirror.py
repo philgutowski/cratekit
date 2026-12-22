@@ -540,6 +540,9 @@ class FolderPlan:
     withdrawn: Mapping[str, str] = field(default_factory=dict)
     #: Mirrored playlists to remove, ``(title, remote id)`` (U150).
     retire: tuple[tuple[str, str], ...] = ()
+    #: Each mirrored playlist whose batch left and which may hold an edit no
+    #: organize took, named with why, never retired (R-2917); in ``left`` too.
+    untaken: tuple[str, ...] = ()
     #: The name the account folder carries, retitled to ``name`` (U1160), or ``""``.
     renamed_from: str = ""
     #: The rekordbox folder it mirrors, recorded with a folder made (U1160).
@@ -719,6 +722,62 @@ def _reused(
     )
 
 
+def departed(folder: Folder, recorded: ledger.MirrorFolder | None) -> tuple[tuple[str, Any], ...]:
+    """Each recorded playlist whose batch left a retiring folder, ``(title, record)`` (U150)."""
+    if recorded is None or not folder.retire:
+        return ()
+    there = {source.name for source in folder.playlists} | folder.present
+    return tuple((name, entry) for name, entry in sorted(recorded.playlists.items()) if name not in there)
+
+
+def untaken(entry: ledger.MirrorPlaylist, listing: PlaylistListing) -> str:
+    """Why a playlist whose batch left may hold an edit no organize took, ``""`` for none (R-2917).
+
+    Told by its snapshot, as the edit rule tells an edit. A track the provider counts
+    and does not list explains one the snapshot holds and the listing lacks, no more.
+    """
+    if entry.agreed is None:
+        return "no snapshot says what the mirror last agreed on it, so an edit on it cannot be told"
+    said: list[str] = []
+    put = [f"{artist} - {title}" for one, (artist, title) in listing.names.items() if one not in entry.agreed]
+    if put:
+        said.append(f"{len(put)} track(s) were put in it on the account ({'; '.join(put)})")
+    lacking = len(entry.agreed - set(listing.names))
+    unlisted = None if listing.declared is None else max(0, listing.declared - listing.listed)
+    if unlisted is None or unlisted > lacking:
+        said.append("the account does not list every track it holds")
+    elif lacking > unlisted:
+        said.append(f"{lacking - unlisted} track(s) were taken off it on the account")
+    return " and ".join(said)
+
+
+def left_behind(
+    name: str, folder: str, entry: ledger.MirrorPlaylist, read: Callable[[str], PlaylistListing], *,
+    placed: bool = True,
+) -> str:
+    """The line naming a playlist whose batch left and that is not to be removed, else ``""`` (R-2917).
+
+    ``placed`` is whether the account folder holds it. One that is not there and holds
+    nothing, or cannot be read, was removed on the account, so its record goes as before;
+    any other that cannot be read may hold an edit, and is left.
+    """
+    try:
+        listing = read(entry.remote_id)
+    except CratekitError as exc:
+        if not placed and exc.cause.reason == "unavailable-transient":
+            return ""
+        why = f"it could not be read, so whether it holds an edit is not known ({exc.cause.message})"
+    else:
+        why = "" if not placed and not listing.names and not listing.declared else untaken(entry, listing)
+    if not why:
+        return ""
+    return (
+        f"{name} ({entry.remote_id}): its batch left {folder} and {why}; no organize takes an edit "
+        f"to a batch that left, so it is left on the account as it is. Make the change to the batch "
+        f"in rekordbox if you want it, then delete this playlist on the account"
+    )
+
+
 def plan(
     folder: Folder,
     account: RemoteAccount,
@@ -818,6 +877,7 @@ def plan(
     rows = [row for source in folder.playlists for row in source.rows]
     left = [f"{label}: not mirrored, {reason}" for label, reason in folder.unmirrored]
     retire: list[tuple[str, str]] = []
+    behind: list[str] = []
     for name, entry in sorted(made.items()):
         if name in declared:
             continue
@@ -832,6 +892,13 @@ def plan(
                 f"{name} ({entry.remote_id}): still in {folder.name} in rekordbox but no "
                 f"longer read as one to mirror, so it is left on the account as it is"
             )
+        elif line := left_behind(
+            name, folder.name, entry, lambda one: listings.get(one) or account.playlist_listing(one),
+            placed=entry.remote_id in inside,
+        ):
+            # AN EDIT IS NEVER REMOVED WITH THE PLAYLIST THAT HOLDS IT (R-2917).
+            behind.append(line)
+            left.append(line)
         else:
             retire.append((name, entry.remote_id))
     return FolderPlan(
@@ -844,6 +911,7 @@ def plan(
         links=matcher.links_of(rows),
         withdrawn=matcher.withdrawn_of(rows),
         retire=tuple(retire),
+        untaken=tuple(behind),
         renamed_from=renamed,
         node_id=folder.node_id,
         tie=tie,
@@ -1040,5 +1108,5 @@ __all__ = [
     "ADOPT", "AMBIGUOUS_REASON", "Applied", "CHUNK", "CREATE", "Counted", "Folder",
     "FolderPlan", "Identity", "LEFT", "Matcher", "NO_ISRC", "NO_MATCH", "NO_RELEASE", "PlaylistPlan",
     "RELINKED", "RENAME", "RETIRE", "REUSE", "Row", "Source", "UNMADE", "UNREAD", "UNREADABLE", "WIP", "WITHDRAWN", "ambiguous", "apply",
-    "plan", "settled", "title",
+    "departed", "left_behind", "plan", "settled", "title", "untaken",
 ]

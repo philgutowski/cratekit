@@ -63,7 +63,8 @@ MIRROR_DOWNLOADS = mirror_downloads.KIND
 
 #: Every step kind this area plans, in its order, each one ``--only`` may name.
 #: The mirror edits (U201) run after adoption, whose worker plans again and
-#: would refuse a tree moved under it.
+#: would refuse a tree moved under it, and just before the rotation when one is to
+#: a batch it moves (R-2917), which it would otherwise file away with the edit untaken.
 STEPS = (ADOPT, ROTATE, RECORD_LABELS, INSPIRATION, MIRROR_EDITS, MIRROR_DOWNLOADS, YOURS)
 
 #: The module that archives sets, whose sets the INSPIRATION step reads.
@@ -180,13 +181,12 @@ def _adoption(
 def _rotation(
     cfg: config.Config, declared, today: date, area: Area,
     one_read: rb_writer.SharedRead | None = None,
-) -> Step:
-    title = f"rotate {declared.intake.display}"
+) -> tuple[Step, rotate.RotationPlan | None]:
+    """The step and its plan, ``None`` when it refused; what it leaves goes into ``area``."""
     try:
         plan = rotate_cli.planned(cfg, declared, today, one_read=one_read)
     except CratekitError as exc:
-        return refused(ROTATE, title, exc.cause)
-    shown = rotate_cli.plan_payload(plan)
+        return refused(ROTATE, f"rotate {declared.intake.display}", exc.cause), None
     for node in plan.left:
         # ARCHIVE AND ITS YEARS ARE THE ROTATION'S OWN, not the author's (U214, U1120).
         if node.kind in (rotate.LEFT_ARCHIVE, rotate.LEFT_YEAR):
@@ -205,6 +205,11 @@ def _rotation(
             area.suggested.append(
                 {"name": batch.name, "playlist_id": batch.playlist_id, "suggestion": suggestion}
             )
+    return _rotation_step(cfg, declared, plan), plan
+
+
+def _rotation_step(cfg: config.Config, declared, plan: rotate.RotationPlan) -> Step:
+    shown = rotate_cli.plan_payload(plan)
 
     def apply(_step: Step) -> dict[str, Any]:
         rotated = rotate_cli.written(cfg, declared, plan)
@@ -218,7 +223,7 @@ def _rotation(
 
     totals = shown["totals"]
     step = planned_step(
-        ROTATE, title, plan.writes,
+        ROTATE, f"rotate {declared.intake.display}", plan.writes,
         f"move {len(plan.moves)} batch(es) into the years of {plan.archive_display} and "
         f"file {len(plan.filed)}, removing nothing, and reposition {plan.repositioned} "
         f"row(s) so INBOX, {plan.archive_display} and each year read newest first"
@@ -234,6 +239,23 @@ def _rotation(
     )
     step.warnings.extend(rotate_cli.records_warnings(plan))
     return step
+
+
+def _edits_first(cfg: config.Config, declared, area: Area, plan: rotate.RotationPlan, edited: Step) -> bool:
+    """Put ``edited`` just before the rotation in ``area`` when an edit in it is to a batch the
+    rotation moves, which then waits on it (R-2917); whether it did.
+
+    THE ROTATION IS PLANNED OVER THE BATCHES AS THE EDITS LEAVE THEM, so the plan its write
+    takes again after them is the one approved. With no such edit nothing here changes.
+    """
+    if not edited.writes or not any(batch.playlist_id in edited.rows_after for batch in plan.moves):
+        return False
+    waiting = _rotation_step(cfg, declared, rotate.holding(plan, edited.rows_after))
+    waiting.waits_on = edited
+    waiting.detail += ", once the edits made on the account to a batch it moves are taken"
+    (at,) = [index for index, step in enumerate(area.steps) if step.key == ROTATE]
+    area.steps[at : at + 1] = [edited, waiting]
+    return True
 
 
 def _record_labels(declared) -> Step:
@@ -407,11 +429,12 @@ def plan_area(
         return area
     if area.wants(ADOPT):
         area.steps.append(_adoption(cfg, declared, registry, ctx, gate, area, one_read))
+    rotating = None
     # THE ROTATION IS PLANNED FOR ``yours`` TOO, since what it leaves under INBOX
     # is the author's; its step is shown when selected, or when it refused,
     # since a refusal is why that listing is short.
     if area.wants(ROTATE) or area.wants(YOURS):
-        rotation = _rotation(cfg, declared, today, area, one_read)
+        rotation, rotating = _rotation(cfg, declared, today, area, one_read)
         if area.wants(ROTATE) or rotation.cause is not None:
             area.steps.append(rotation)
     if area.wants(RECORD_LABELS):
@@ -425,7 +448,12 @@ def plan_area(
         else:
             edited = mirror_edits.add_step(cfg, declared, registry, shared, one_read=one_read)
             area.deletes.extend(mirror_edits.deletes(edited.items))
-            area.steps.append(edited)
+            waited = (
+                rotating is not None and area.wants(ROTATE)
+                and _edits_first(cfg, declared, area, rotating, edited)
+            )
+            if not waited:
+                area.steps.append(edited)
     if area.wants(MIRROR_DOWNLOADS):
         if shared is None:
             said = "no account mirror was read on this run, so nothing is queued"
