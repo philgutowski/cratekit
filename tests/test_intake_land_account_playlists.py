@@ -41,9 +41,18 @@ def pinned_day(monkeypatch):
     monkeypatch.setattr(batch_name, "today", lambda: DAY)
 
 
+#: A file named with a mix that holds brackets of its own, and the title and version
+#: fields the account carries it as (U1200).
+NESTED = "Tide Line (Orla (Sund) Remix)"
+APART = {NESTED: ("Tide Line", "Orla (Sund) Remix")}
+
+
 def _track(title: str) -> dict:
     """One frozen track as a sweep freezes it, keyed by a provider id of its own."""
-    return {"artist": "Probe", "title": title, "origin": match.TIDAL, "ref": f"tid-{title}"}
+    named, version = APART.get(title, (title, ""))
+    return {
+        "artist": "Probe", "title": named, "version": version, "origin": match.TIDAL,
+        "ref": f"tid-{title}"}
 
 
 def swept(
@@ -164,6 +173,16 @@ def test_two_swept_playlists_land_as_two_inbox_playlists_under_their_exact_names
         {"action": "playlist", "playlist": "Sunset Warmup oct 26", "account": "pl-a", "count": 2},
         {"action": "playlist", "playlist": "Deep Cuts oct 26", "account": "pl-b", "count": 2},
     ]
+
+
+def test_a_file_whose_mix_name_holds_brackets_lands_in_both_playlists_that_ask_for_it(
+        cfg, silence, export):
+    """U1200: it was left out of both as neither owned nor landed."""
+    listed = {"pl-a": ("Sunset Warmup", ("One", NESTED)), "pl-b": ("Deep Cuts", (NESTED,))}
+    envelope = _swept_and_landed(cfg, silence, export, listed, "One", NESTED)
+    assert _held(envelope) == {
+        "Sunset Warmup oct 26": ["One", NESTED], "Deep Cuts oct 26": [NESTED]}
+    assert not _left(envelope)
 
 
 def test_a_second_landing_of_one_playlist_the_next_week_counts_within_its_month(

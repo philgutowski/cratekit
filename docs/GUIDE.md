@@ -1817,7 +1817,8 @@ crate route pending
   `Sunshine Hotel`; a title tag ending in `_PN` is asked as written, and so
   is a name whose last part is `_PN` alone, as before. Each file's record names the artist and the title read
   past the head, and how they were read, under `asked`; Discogs is sent that
-  title with a round bracketed group it ends with set aside, as before. When
+  title with the round bracketed group it ends with set aside, any brackets
+  inside that group with it. When
   that finds nothing and the file credits several artists, or its title
   carries a featured artist, Discogs is asked once more by the first artist
   alone with the featured artist left out, so "Aurora Bloom, Tide" is asked
