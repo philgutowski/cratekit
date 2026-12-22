@@ -222,7 +222,7 @@ _ARGUMENTS: tuple[tuple[str, dict[str, Any], str], ...] = (
      "sync mark finds the pass, and the batch is named for the pass's sources"),
     ("--jobs", {"dest": "job_ids", "nargs": "+", "metavar": "JOB"},
      "the succeeded intake playlist jobs these files were downloaded for when no "
-     "pass queued them, as crate jobs list names them; each becomes its own INBOX "
+     "pass queued them, as crate job list names them; each becomes its own INBOX "
      "playlist in the same commit, named and recorded as a pass's account playlist "
      "is, and a job that is not a succeeded playlist job on this library is refused "
      "(database native intake trees only; not with --pass or --set)"),

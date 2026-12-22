@@ -61,7 +61,7 @@ def build(parser, entry) -> None:
         metavar="JOB",
         help=(
             "in place of a pass, the intake playlist jobs a landing or crate inbox split "
-            "gave INBOX playlists, as crate jobs list names them"
+            "gave INBOX playlists, as crate job list names them"
         ),
     )
     parser.set_defaults(_handler=inbox_refill)

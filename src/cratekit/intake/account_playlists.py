@@ -644,7 +644,7 @@ def _job_refused(job_id: str, why: str, *, flag: str = "--jobs") -> Exception:
         f"{flag} named {job_id!r}, which {why}, so nothing was planned or moved",
         remedy=Remedy.FIX_COMMAND_LINE,
         steps=(
-            "name only succeeded intake playlist jobs of this library, as crate jobs list "
+            "name only succeeded intake playlist jobs of this library, as crate job list "
             "names them, one per account playlist",
         ),
         origin=("intake.account_playlists",),

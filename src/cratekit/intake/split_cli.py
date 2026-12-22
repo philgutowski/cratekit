@@ -76,7 +76,7 @@ def build(parser, entry) -> None:
         metavar="JOB",
         help=(
             "the succeeded intake playlist jobs these files were downloaded for, as crate "
-            "jobs list names them; each becomes one INBOX playlist in its account playlist's "
+            "job list names them; each becomes one INBOX playlist in its account playlist's "
             "order, and a job that is not a succeeded playlist job on this library is refused"
         ),
     )
