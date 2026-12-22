@@ -1,0 +1,83 @@
+name = "u1183"
+pass_kind = "light"
+
+[[rows]]
+id = "G1_baseline_subtraction"
+description = "cmd_guards: read no id as the machine's, so a failure the baseline holds turns guards red"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py", "tests/test_mutation_driver.py"]
+old = '''    machine = sorted(ids & base.ids) if base is not None else []'''
+new = '''    machine = []'''
+
+[[rows]]
+id = "G2_static_checks_first"
+description = "cmd_guards: skip ruff and the scan, so a red static check reaches pytest and can read clean"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py", "tests/test_mutation_driver.py"]
+old = '''    if not static_checks():
+        print("guards red: ruff or the scan")'''
+new = '''    if False:
+        print("guards red: ruff or the scan")'''
+
+[[rows]]
+id = "G3_unshallow_first"
+description = "cmd_guards: never unshallow, so a shallow clone runs the guards on a cut history"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py", "tests/test_mutation_driver.py"]
+old = '''    if (reason := ensure_full_history()) is not None:
+        print(f"history: REFUSED, {reason}")
+        print("guards red: the history could not be read")'''
+new = '''    if (reason := None) is not None:
+        print(f"history: REFUSED, {reason}")
+        print("guards red: the history could not be read")'''
+
+[[rows]]
+id = "G4_missing_file_refusal"
+description = "cmd_guards: run on with a guard file missing, so a renamed guard is silently dropped"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py", "tests/test_mutation_driver.py"]
+old = '''    if missing:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "G5_missing_file_reader"
+description = "missing_guard_files: report nothing missing, so a rename passes the existence test"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py", "tests/test_mutation_driver.py"]
+old = '''    return [name for name in GUARD_FILES if not (root / name).is_file()]'''
+new = '''    return []'''
+
+[[rows]]
+id = "G6_red_exit_code"
+description = "cmd_guards: exit 0 on a red guard, so a script reading the exit code reads it clean"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py", "tests/test_mutation_driver.py"]
+old = '''        print(f"guards red{note}: {', '.join(yours)}")
+        return 1'''
+new = '''        print(f"guards red{note}: {', '.join(yours)}")
+        return 0'''
+
+[[rows]]
+id = "G7_records_no_verdict"
+description = "cmd_guards: write compare's verdict file on a clean run, so a release cut reads guards as the battery"
+file = "scripts/cloud_battery.py"
+surface = "user"
+tests = ["tests/test_cloud_battery.py", "tests/test_mutation_driver.py"]
+old = '''    print(f"guards clean{note}")'''
+new = '''    record_verdict("clean", tree_state())
+    print(f"guards clean{note}")'''
+
+[[rows]]
+id = "G8_guard_subset_passed"
+description = "cmd_guards: run the suite without the guard files, so the whole suite runs as the guards"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py", "tests/test_mutation_driver.py"]
+old = '''    report, summary, _ = _run_suite(place, GUARD_FILES)'''
+new = '''    report, summary, _ = _run_suite(place)'''

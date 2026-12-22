@@ -164,11 +164,21 @@ writes the standing battery's line (below).
 **Work only Phillip's Mac can do is an attended card**, titled `A<N>:` and
 labelled `attended`, so the cloud never offers it. `board.py local` lists
 them, ready first, and a local Claude Code session shows that list when it
-starts. A cloud worker files one card per live check its landing owes, rather
-than leaving it in a comment. A whole attended sitting, every open attended
-card at once with worker sessions the orchestrator launches itself, runs by the project's
-`attended-orchestrator` skill (U316), which closes each card by the steps
-below.
+starts. **Each carries a `**Needs:**` line** under its `**Depends on:**` line
+(U1185), what the sitting must have at hand from `account` (the streaming
+account or a shop, signed in), `database` (the live rekordbox database, so
+both backups under five days and rekordbox confirmed gone), `rekordbox`
+(rekordbox opened and driven by desktop control), `phone` (a paired phone in
+hand) and `hands` (a person's ear, choice or physical act no stand in
+replaces), or `none` for the Mac alone; `board.py local` groups the ready
+cards by it, those needing neither rekordbox nor the database first, a card
+with no line or an unknown word last under `Needs not stated`, and shows each
+waiting card's needs, so a short sitting without rekordbox or the phone knows
+what it can close. A cloud worker files one card per live check its landing
+owes, rather than leaving it in a comment. A whole attended sitting, every
+open attended card at once with worker sessions the orchestrator launches
+itself, runs by the project's `attended-orchestrator` skill (U316), which
+closes each card by the steps below.
 
 **How a local session takes one without colliding with the cloud**, which
 writes `main` at any hour:

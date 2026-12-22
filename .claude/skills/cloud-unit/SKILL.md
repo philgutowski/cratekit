@@ -179,14 +179,23 @@ Guard first; commit in units of meaning named for the unit, `feat(u57): ...`,
 subject and body only, running the test files for what you touched as you go.
 Register what a later unit owes in `tests/_pending.py`, never in a docstring.
 Push at each commit of meaning (`git push -u origin cloud/N-<slug>`), so a
-session that dies leaves its work where the next one resumes it. Post
-`Progress` when it is built.
+session that dies leaves its work where the next one resumes it. At the end
+of the build run the guards, ruff, the scan and the guard files a new verb,
+literal or write most often trips, in about a minute (U1183):
+
+    .venv/bin/python scripts/cloud_battery.py guards     # its last line: guards clean, or guards red with each id
+
+Fix a red guard before the review and before the full battery; an id the
+baseline holds is the machine's and leaves it clean. It writes no verdict, so
+it is never the battery: step 7's `compare` is the only battery that merges.
+Post `Progress` when it is built.
 
 ## 5. Review, to the merge bar
 
 Run the `fable-reviewer` agent on the branch, telling it the card's size, and
 drive its findings rather than arguing with them. Commit the fixes as
-`fix(uN): ...`, push, and note the head round one reviewed. Whether there is a
+`fix(uN): ...`, run `cloud_battery.py guards` again and fix what it reddens,
+push, and note the head round one reviewed. Whether there is a
 round two, and what it reads, is METHOD's merge bar and card sizes; tell the
 agent round one's head. At most two fix rounds; what is still open becomes a
 residual file. Post `Progress` after each round, naming what it drove. Then
@@ -240,7 +249,9 @@ removed or named there as a listed cleanup.
 
     .venv/bin/python scripts/cloud_battery.py compare
 
-Run it on the head the rows were committed on, before the driver; a card with
+This is the only battery that merges: a clean `guards` is not one, and
+`release.py cut` and `mutate.py` read `compare`'s verdict alone. Run it on
+the head the rows were committed on, before the driver; a card with
 no table runs it after the review. CI does not run the suite, so if anything
 under `src`, `tests` or `scripts` changed since, run it again on the final
 head. Ruff and the scan must be clean. Every test under `NEWLY FAILING, yours`
@@ -332,6 +343,12 @@ push `main`, and file the refusal as a residual unless one records it. Then:
     git add docs/residual-findings.md docs/ledger docs/residuals && git commit -m "docs(residuals): number what landed"   # only if it numbered any
     git push origin main
 
+`--land` ends with any warning that a new entry names a test or symbol an
+open entry already names (U1191); it changed nothing landed, so read those
+entries before filing a card for the new one, and cite the open one there.
+Run plain `board.py residuals` on the branch at step 8 to see the same
+warning while the file can still be amended.
+
 If the push is refused because `main` moved, fetch, merge `origin/main` into
 `main` and push again; the numbering commit carries no code, so the battery
 need not run for it. Never force push `main`. For each residual `--land`
@@ -342,7 +359,10 @@ named as meeting the board bar, file its issue (METHOD's board bar):
 For each live check the OWED paragraph names (the live library, the account,
 rekordbox), file one attended card, `A<N>: <the check>` (METHOD's local
 work), labelled `attended` alone, its body opening `**Depends on:** #<the
-release card or this card>` and saying what to run and when it is done, by
+release card or this card>`, then directly under it the `**Needs:**` line
+(U1185) listing what the sitting must have at hand, comma separated, from
+account, database, rekordbox, phone and hands as the file-card skill defines
+them, or `none` for the Mac alone, and saying what to run and when it is done, by
 these rules (decided by Phillip on 2026-11-24, after the attended queue grew
 with every landing):
 

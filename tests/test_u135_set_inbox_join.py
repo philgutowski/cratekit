@@ -293,3 +293,76 @@ def test_a_hand_made_inbox_playlist_in_the_name_form_before_u1091_is_found_not_m
     assert shown["inbox playlist"] == old
     assert _members(cfg, handmade_id) == [_row_ids_by_name(cfg)["One"]]
     assert NAME not in _inbox_under(cfg, root_id)
+
+
+def test_a_set_landed_with_a_heart_beside_it_keeps_the_heart_in_its_inbox_playlist(
+    native_library, silence
+):
+    """U1189, R-2700: a set's INBOX playlist stays whole (U135) though a heart beside it goes home.
+
+    The set landed with ``--pass`` naming a hearts job over one of its tracks:
+    the heart is placed in All Favorites and its month, and the set's INBOX
+    playlist still holds it in set order, recorded as the set's batch.
+    """
+    from tests.test_intake_land_hearts_native import NOV, PASS, _favorites, _home, hearts_swept
+
+    cfg, root_id = native_library
+    folder_id, _source = _home(cfg)
+    job_id = _set(cfg, silence, ("Zebra", "Apple"), "Apple", "Zebra")
+    hearts_swept(cfg, {"Apple": NOV})
+    _shown(_land("--pass", PASS, "--set", job_id, *WORDS))
+    assert _inbox_under(cfg, root_id)[NAME] == ["Zebra", "Apple"]
+    assert _favorites(cfg, folder_id)["2026-11"] == ["Apple"]
+    (kept,) = _batch_records(cfg)
+    assert kept["name"] == NAME and kept[native.INBOX_JOB_KEY] == job_id
+
+
+def test_a_set_landing_with_nothing_left_for_its_batch_still_writes_its_inbox_playlist(
+    native_library, silence, monkeypatch
+):
+    """U1189, R-2700: the set half of the batch write, ``apply_rows``'s own guard behind the plan's.
+
+    No planner produces this input: a set's plan homes nothing (U135), so its
+    batch always holds its rows. The writer is driven directly with the plan a
+    broken planner would hand it, every row homed, to read that a set still
+    gets its INBOX playlist, recorded as its batch, when nothing is left for it.
+    """
+    from dataclasses import replace
+
+    from tests.test_intake_land_hearts_native import NOV, PASS, _home, hearts_swept
+
+    cfg, root_id = native_library
+    _home(cfg)
+    job_id = _set(cfg, silence, ("Apple",), "Apple")
+    hearts_swept(cfg, {"Apple": NOV})
+    real = native.apply_rows
+
+    def homed_all(cfg_, db, plan, **kwargs):
+        return real(cfg_, db, replace(plan, homed=tuple(str(row.target) for row in plan.rows)), **kwargs)
+
+    monkeypatch.setattr(native, "apply_rows", homed_all)
+    _shown(_land("--pass", PASS, "--set", job_id, *WORDS))
+    assert _inbox_under(cfg, root_id)[NAME] == []
+    (kept,) = _batch_records(cfg)
+    assert kept["name"] == NAME and kept[native.INBOX_JOB_KEY] == job_id
+
+
+def test_a_set_whose_every_file_an_account_playlist_claims_records_no_batch_of_a_pass(
+    native_library, silence
+):
+    """U1189, R-2700: a set landing that wrote no INBOX playlist is never recorded as a pass's no batch.
+
+    Every staged file claimed by an account playlist of the pass the set
+    landed with, so its batch holds nothing and is not written; the record
+    then says neither a batch nor ``no batch``, which is a pass's alone (U1121).
+    """
+    from tests.test_intake_land_account_playlists_native import PASS, swept
+
+    cfg, root_id = native_library
+    job_id = _set(cfg, silence, ("Zebra",), "Zebra")
+    swept(cfg, {"pl-a": ("Sunset Warmup", ("Zebra",))})
+    _shown(_land("--pass", PASS, "--set", job_id, *WORDS))
+    assert NAME not in _inbox_under(cfg, root_id)
+    (record,) = [one for one in session.records(config.load()) if one.workflow == native.WORKFLOW]
+    assert native.NO_BATCH_KEY not in record.detail
+    assert native.BATCH_PLAYLIST_KEY not in record.detail

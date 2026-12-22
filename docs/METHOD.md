@@ -38,6 +38,11 @@ options, and the conservative one is taken.
 6. **Merge** by Committing and merging below, then on `main`
    `board.py residuals --land`, commit what it numbered, push, delete the
    local branch, `board.py audit`, and file each issue `--land` names.
+   Both `--land` and the plain `board.py residuals` a unit runs on its branch
+   warn when a new residual names, in backticks, a test or a symbol an open
+   entry or another waiting file already names (U1191): amend that entry or
+   cite it in the file before the merge, and read it before filing a card.
+   The warning never refuses and changes no number.
 
 ## Card sizes, decided by Phillip on 2026-11-02
 
@@ -403,7 +408,11 @@ driver's baseline is green net of them and its table says so. Both need the
 full history (U200) and compare failing ids whole (U268), refusing a baseline
 whose header does not end `history full ids whole`; `--temp memory` is not
 for a merge battery until Phillip answers #702 (U273). `docs/DEVELOPING.md`
-has the mechanics. Nothing is skipped or marked, a newly failing test is the
+has the mechanics. `cloud_battery.py guards` (U1183)
+runs ruff, the scan and the guard files alone in about a minute, after the
+build and after each fix round, so a red guard is fixed before the full run;
+it records no verdict and is never the battery, which is `compare` alone.
+Nothing is skipped or marked, a newly failing test is the
 branch's, and one that fails only under a parallel run on ext4 is rerun alone
 before it is called either. The macOS battery is owed by `main`, never by a
 unit: a record's OWED paragraph names it, no card is filed for it, and

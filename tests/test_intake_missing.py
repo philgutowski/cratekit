@@ -21,8 +21,8 @@ from cratekit.core.cause import Cause, Remediation
 from cratekit.core.exit_codes import ExitCode
 from cratekit.deletion import stores
 from cratekit.deletion.library import RemovedRow
+from cratekit.intake import beside, missing_cli
 from cratekit.intake import cli as intake_cli
-from cratekit.intake import missing_cli
 from cratekit.label import catalogue
 from tests._containers import tagged_container
 from tests.acquire_fakes import FAKE_ADAPTER, FAKE_DECLARATION, FakeAdapter, Landing, Script
@@ -1028,6 +1028,79 @@ def test_only_a_list_that_lost_tracks_keeps_the_copy(cfg, library, monkeypatch):
     manifest = out / f"{name}{listdoc.MANIFEST_SUFFIX}"
     manifest.write_text(json.dumps({"manifest": 1, "list": listed.name, "rows": {"205": {}}}))
     assert missing_cli._earlier_copy_kept(out, name, [row], ()) is None
+
+
+# U1189 (R-2663): each guard of the kept copy, removed alone, fails one of these.
+
+
+def test_a_copy_whose_header_is_not_the_lists_own_is_not_kept(cfg, library, monkeypatch):
+    """The copy's header (its version and origin) must be the one the list read again
+    writes; a copy of another kind under the same name is somebody else's file."""
+    _job, listed, _before, _download = _listed_then_downloading(cfg, library, monkeypatch)
+    out, name = listed.parent, listed.name.removesuffix(listdoc.LIST_SUFFIX)
+    row = listdoc.Row("205", "Kite Harbor", "Low Tide Signal")
+    assert missing_cli._earlier_copy_kept(out, name, [row], ()) is not None, "the control"
+    earlier = json.loads(listed.read_text())
+    earlier["origin"] = "an-earlier-origin"
+    listed.write_text(json.dumps(earlier))
+    assert missing_cli._earlier_copy_kept(out, name, [row], ()) is None
+
+
+def test_a_list_read_again_with_no_track_left_never_keeps_the_copy(cfg, library, monkeypatch):
+    """Every track the copy names was skipped, so all may have left the list; a list with
+    none left is not the copy's continuation, and the copy is not kept for it."""
+    _job, listed, _before, download_id = _listed_then_downloading(cfg, library, monkeypatch)
+    _item_state(download_id, "205", jobs.ItemState.SKIPPED)
+    out, name = listed.parent, listed.name.removesuffix(listdoc.LIST_SUFFIX)
+    row = listdoc.Row("205", "Kite Harbor", "Low Tide Signal")
+    assert missing_cli._earlier_copy_kept(out, name, [row], ()) is not None, "the control"
+    assert missing_cli._earlier_copy_kept(out, name, [], ()) is None
+
+
+def _decoy(cfg, listed: Path, which: str) -> str:
+    """A job queued after the copy's own download, newest, which skipped 204: the copy's
+    own download failed it, so only a job read in its place would keep the copy."""
+    handler, payload, frozen = (
+        beside.DOWNLOAD_KEY,
+        {acquire_cli.LIST: str(listed)},
+        cfg,
+    )
+    if which == "another verb":
+        handler = registry.entry("intake.missing").handler_key
+    elif which == "another library":
+        frozen = dataclasses.replace(
+            cfg, library=dataclasses.replace(cfg.library, volume_id="another-volume-0000"))
+    elif which == "another list":
+        payload = {acquire_cli.LIST: str(listed.with_name("another.list.json"))}
+    with jobs.open_store() as store:
+        job = jobs.enqueue(
+            store, handler_key=handler, payload=payload, cfg=frozen, item_ids=("204", "205"))
+        with store.immediate() as conn:
+            # NEWEST BY ITS STAMP, whatever second both were queued in.
+            conn.execute(
+                "UPDATE jobs SET created = ? WHERE job_id = ?", ("9999-12-31T23:59:59Z", job.job_id))
+    _item_state(job.job_id, "204", jobs.ItemState.SKIPPED)
+    return job.job_id
+
+
+@pytest.mark.parametrize(
+    "which", ["another verb", "another library", "another list", "this download"])
+def test_only_this_librarys_download_over_this_copy_settles_what_left_it(
+        cfg, library, monkeypatch, which):
+    """``_settled_by_download_over`` reads the newest job that is a download, of this
+    library, over this copy's path: a newer job missing any one of the three is not the
+    one ``sync land`` retries, so what it skipped settles nothing. The last case is the
+    control: a newer download that is all three is read, and keeps the copy."""
+    job_id, listed, before, _download = _listed_then_downloading(
+        cfg, library, monkeypatch, jobs.ItemState.FAILED)
+    _decoy(cfg, listed, which)
+    if which == "this download":
+        _envelope, summary = ok(job_id)
+        assert summary["list"] == str(listed) and summary["written"] == 1
+    else:
+        envelope = refused(job_id)
+        assert envelope["cause"]["reason"] == "intake-list-unusable"
+    assert listed.read_bytes() == before
 
 
 # U1141: a question a pass raises is listed under the pass its listing prints.
