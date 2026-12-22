@@ -610,7 +610,9 @@ def assert_gates(
     is what makes it an undo (R-12). The record opens here, between the lock
     and the analysis watch, so a watch refusal closes it abandoned.
 
-    ``intent=RECOVERY`` skips only the two latches, whose remedy is a recovery.
+    ``intent=RECOVERY`` skips only the two latches, whose remedy is a recovery,
+    and the backup ages an ages rule acknowledgment is judged by at a write
+    (U1177), so the way back is never refused by an age.
     ``analysis_roots`` arms the runtime half of R17's fifth surface: analysis
     files beneath them are fingerprinted and a moved one refuses. Empty by
     default, guarded against the unit that owes the roots (P5).
