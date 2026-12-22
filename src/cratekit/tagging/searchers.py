@@ -413,6 +413,7 @@ def _answers(
             answer=said[source].answer.value,
             source_genre=said[source].source_genre,
             note=said[source].note,
+            question=said[source].question,
         )
         if source in said
         else SourceAnswer(source=source, answer=NOT_ASKED, note=why.get(source, ""))
