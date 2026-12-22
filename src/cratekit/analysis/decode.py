@@ -341,7 +341,7 @@ def pcm_digest(path: Any) -> str:
         raise DecodeFailed(f"{DECODER} decoded no samples")
     channels, rate = struct.unpack("<HI", head[22:28])
     seconds = (size - data - 8) / (4 * channels * rate)
-    declared = tags.audio_seconds(Path(path))
+    declared = tags.audio_shape(Path(path))[0]
     slack = 0.5 / rate if Path(path).suffix.lower() in _COUNTED else _PADDING_SECONDS
     if declared is not None and declared - seconds > slack:
         raise DecodeFailed(

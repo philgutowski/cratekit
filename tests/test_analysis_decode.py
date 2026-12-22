@@ -466,6 +466,32 @@ def test_a_flac_with_a_frame_ffmpeg_drops_unsaid_has_no_digest(tmp_path):
         decode.pcm_digest(damaged)
 
 
+def test_one_dropped_flac_frame_is_enough(tmp_path):
+    """Far under a tenth of a second, which only a header counting samples can show."""
+    out = tmp_path / "whole.flac"
+    ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-frame_size", "576", str(out))
+    data = bytearray(out.read_bytes())
+    middle = len(data) // 2
+    data[middle : middle + 40] = bytes(40)
+    damaged = tmp_path / "damaged.flac"
+    damaged.write_bytes(bytes(data))
+    with pytest.raises(decode.DecodeFailed, match="its header declares 2.000 s"):
+        decode.pcm_digest(damaged)
+
+
+@pytest.mark.parametrize("ending", ["echo 'invalid residual' >&2", "exit 1"])
+def test_a_whole_length_with_a_complaint_or_a_failing_exit_has_no_digest(
+    tmp_path, monkeypatch, ending
+):
+    source = write_wav(tmp_path / "source.wav", pcm16(0.2))
+    whole = tmp_path / "whole.wav"
+    ffmpeg("-i", str(source), "-c:a", "pcm_s32le", "-bitexact", str(whole))
+    script = f"cat '{whole}'; {ending}"
+    monkeypatch.setattr(decode, "_command", lambda _path, _codec: ["sh", "-c", script])
+    with pytest.raises(decode.DecodeFailed, match="could not decode the file"):
+        decode.pcm_digest(source)
+
+
 def test_a_file_cut_short_or_holding_no_sample_has_no_digest(tmp_path):
     whole = _encoded(tmp_path, "whole.flac", pcm16(2.0))
     cut = tmp_path / "cut.flac"

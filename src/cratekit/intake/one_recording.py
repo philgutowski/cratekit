@@ -130,23 +130,20 @@ def settle(
     be shown to be one recording is left, with why.
     """
     outcome = Outcome()
-    for paths, why in _groups(items):
+    for paths in _groups(items):
         moved: list[tuple[Copy, Path]] = []
         kept: Copy | None = None
         try:
-            if why:
-                raise _Unsettled(why)
             copies, asked = _own(cfg, pass_name, own, paths)
             kept, *others = sorted(copies, key=lambda one: one.rank)
             seen = {copy.path: beside.identity(copy.path) for copy in copies}
             _answers(cfg, kept, copies, asked)
             _same_audio(copies)
             _unreferenced(cfg, paths)
-            folder = _folder(cfg, pass_name)
             for copy in others:
                 if any(beside.identity(path) != was for path, was in seen.items()):
                     raise _Unsettled("a file changed while they were compared")
-                moved.append((copy, _move(copy.path, folder)))
+                moved.append((copy, _move(copy.path, _folder(cfg, pass_name))))
                 del seen[copy.path]
         except Exception as exc:  # noqa: BLE001 - whatever fails, the naming verb's refusal stands
             named = [path.name for path in paths if path not in {one.path for one, _to in moved}]
@@ -156,28 +153,22 @@ def settle(
     return outcome
 
 
-def _groups(items: Iterable[Mapping[str, Any]]) -> list[tuple[list[Path], str]]:
-    """The files held back for each name, one already holding it included, and
-    why a group cannot be asked about at all."""
-    planned = [item for item in items if item.get("path")]
+def _groups(items: Iterable[Mapping[str, Any]]) -> list[list[Path]]:
+    """The files held back for each name, with one already holding it."""
     held: dict[str, tuple[Path, list[Path]]] = {}
-    for item in planned:
-        if item.get("action") == naming_cli.COLLIDES and item.get("to"):
+    for item in items:
+        if item.get("action") == naming_cli.COLLIDES:
             path = Path(str(item["path"]))
             target = path.with_name(str(item["to"]))
             key = locations.norm_for_compare(str(target)).casefold()
             held.setdefault(key, (target, []))[1].append(path)
-    moving = {str(item["path"]) for item in planned}
-    groups: list[tuple[list[Path], str]] = []
-    for target, paths in held.values():
-        why = ""
-        if target.exists() and not any(target.samefile(path) for path in paths if path.exists()):
-            # A file with a name of its own to take is not one that renders to this one.
-            if str(target) in moving:
-                why = f"{target.name} is held by a file with another name to take"
-            paths = [*paths, target]
-        groups.append((paths, why))
-    return groups
+    return [
+        # On a volume that ignores case the name may be held by one of them.
+        [*paths, target]
+        if target.exists() and not any(path.exists() and target.samefile(path) for path in paths)
+        else paths
+        for target, paths in held.values()
+    ]
 
 
 def _own(
@@ -199,8 +190,6 @@ def _own(
             raise _Unsettled(f"{path.name} is not a download of this pass at its download name")
         date = _RELEASED.match((tags.read_tag(path, "date") or "").strip())
         copies.append(Copy(path=path, ref=next(iter(found)), released=date[0] if date else ""))
-    if len({beside.resolved(copy.path) for copy in copies}) < 2:
-        raise _Unsettled("only one file is there to compare")
     # The list's rows, which hold what an earlier pass left owed too, and the
     # playlists' and the hearts' own, which the landing files by.
     asked = [row for one in sorted(listed - {""}) for row in match_cli.read_list(Path(one))]

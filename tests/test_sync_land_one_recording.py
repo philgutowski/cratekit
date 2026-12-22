@@ -15,9 +15,11 @@ from pathlib import Path
 
 import pytest
 
+from cratekit.acquire import match
+from cratekit.analysis import decode
 from cratekit.cli import sync_land
 from cratekit.cli import tail as tail_chain
-from cratekit.core import binaries, config, tags
+from cratekit.core import binaries, config, jobs, tags
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import account_playlists, landing, one_recording
@@ -30,6 +32,7 @@ from tests.intake.test_workers import Track
 from tests.test_sync_all import _playlist, bind_playlists
 from tests.test_sync_land import (  # noqa: F401 - fixtures by name
     _by_key,
+    _refused,
     _staged,
     _summary,
     machine,
@@ -65,12 +68,13 @@ class Release:
     tone: int = 440
     level: int = 5
     title: str = TITLE
+    artist: str = ARTIST
     #: The title the file is tagged with, the listed one unless said.
     tagged: str = ""
     broken: bool = False
 
     def track(self) -> Track:
-        return Track(self.ref, ARTIST, self.title, isrc=self.isrc)
+        return Track(self.ref, self.artist, self.title, isrc=self.isrc)
 
     def write(self, path: Path) -> None:
         data = bytearray(_flac(path.parent, self.tone, self.level))
@@ -116,7 +120,7 @@ def account(machine, monkeypatch, tail):
     def lists(**playlists: tuple[Release, ...]) -> None:
         for release in (one for held in playlists.values() for one in held):
             known[release.ref] = release
-            script.landings[release.ref] = Landing()
+            script.landings.setdefault(release.ref, Landing())
         bind_playlists(monkeypatch, *(
             (_playlist(f"pl-{name}", name), [one.track() for one in held])
             for name, held in playlists.items()
@@ -479,3 +483,121 @@ def test_a_tail_given_no_settling_never_settles(machine, account, tail):
         tail_chain.name(report, staging, cfg)
     assert stopped.value.error.cause.reason == "rename-incomplete"
     assert _names(staging) == ["1002.flac", "9001.flac"]
+
+
+#: A row the later release's file answers by its ISRC and the single's does not.
+GUEST = Release("5000", isrc=ISRC, artist="Nova Reef")
+
+
+def test_a_row_only_the_other_file_answers_by_its_isrc_moves_nothing(machine, account, tail):
+    """Its own download was refused, and the landing would file the other's file for it."""
+    cfg, script = machine
+    script.landings[GUEST.ref] = Landing(kind="lossy", offer_lossless=False)
+    account(Warmup=(SINGLE, COMPILATION), Peak=(GUEST,))
+    envelope = _stopped_as_today(cfg, tail, "1002.flac", "9001.flac")
+    assert "alone would not answer Nova Reef - Sun Path" in _row(envelope, "left-in-place")
+
+
+def test_an_open_question_the_other_file_would_answer_moves_nothing(machine, account, tail):
+    """A row still offered is on no list, and the landing files by it all the same."""
+    cfg, _script = machine
+    (Path(cfg.library.root) / "Music" / "Nova Reef - Sun Path (Dub).flac").write_bytes(b"")
+    account(Warmup=(SINGLE, COMPILATION), Peak=(GUEST,))
+    envelope = _stopped_as_today(cfg, tail, "1002.flac", "9001.flac")
+    listed = Path(_summary(envelope)["list"]).read_text()
+    assert GUEST.ref not in listed
+    assert "alone would not answer Nova Reef - Sun Path" in _row(envelope, "left-in-place")
+
+
+def test_a_heart_the_other_file_would_answer_moves_nothing(machine, account, tail, monkeypatch):
+    cfg, _script = machine
+    account(Warmup=(SINGLE, COMPILATION))
+    heart = account_playlists.HeartRow(
+        wanted=match.Wanted(artist="Nova Reef", title=TITLE, isrc=ISRC, ref=GUEST.ref),
+        hearted=None, ref=GUEST.ref, job_id="hearts",
+    )
+    monkeypatch.setattr(account_playlists, "hearts", lambda *_args, **_kwargs: (heart,))
+    envelope = _stopped_as_today(cfg, tail, "1002.flac", "9001.flac")
+    assert "alone would not answer Nova Reef - Sun Path" in _row(envelope, "left-in-place")
+
+
+def _held_plan(cfg: config.Config) -> list[dict]:
+    return [
+        {"action": naming_cli.COLLIDES, "path": str(_staged(cfg) / name), "to": NAMED}
+        for name in ("1002.flac", "9001.flac")
+    ]
+
+
+def _own_jobs() -> list[str]:
+    return [job.job_id for job in _by_key("acquire.download")]
+
+
+def test_a_row_an_earlier_pass_left_owed_is_read_off_the_list(machine, account, tail):
+    """It is in no job of this pass, so only the list the download froze names it."""
+    cfg, _script = machine
+    account(Warmup=(SINGLE, dataclasses.replace(COMPILATION, title="Night Ferry", tagged=TITLE)))
+    exited(drive(["sync", "land"]), ExitCode.PRECONDITION)
+    found = one_recording.settle(cfg, "a-pass-with-no-job", _own_jobs(), _held_plan(cfg))
+    assert not found.settled
+    assert "alone would not answer Aurora Bloom - Night Ferry" in found.left[0].why
+
+
+def test_a_file_that_changes_while_it_is_compared_is_not_moved(
+    machine, account, tail, monkeypatch
+):
+    cfg, _script = machine
+    account(Warmup=(SINGLE, COMPILATION))
+    real = decode.pcm_digest
+
+    def digest(path):
+        found = real(path)
+        os.utime(path, ns=(1, 1))
+        return found
+
+    monkeypatch.setattr(decode, "pcm_digest", digest)
+    envelope = _stopped_as_today(cfg, tail, "1002.flac", "9001.flac")
+    assert "a file changed while they were compared" in _row(envelope, "left-in-place")
+
+
+def test_a_link_to_one_of_the_downloads_is_not_one_of_them(machine, account, tail):
+    """It resolves to a download of the pass, and is a file from outside all the same."""
+    cfg, _script = machine
+    account(Warmup=(SINGLE, COMPILATION))
+    link = _staged(cfg) / "0.flac"
+    tail.work[sync_land.RESTAMP] = lambda _job, _item: (
+        None if link.is_symlink() else link.symlink_to(_staged(cfg) / "1002.flac")
+    )
+    envelope = _stopped_as_today(cfg, tail, "0.flac", "1002.flac", "9001.flac")
+    assert "0.flac is not a download of this pass" in _row(envelope, "left-in-place")
+
+
+def test_an_unfinished_item_names_no_file_as_the_passes_own(machine, account, tail, monkeypatch):
+    cfg, _script = machine
+    account(Warmup=(SINGLE, COMPILATION))
+    real = jobs.items
+
+    def items(store, job_id):
+        return tuple(
+            dataclasses.replace(one, state=jobs.ItemState.FAILED)
+            if one.item_id == "1002" else one
+            for one in real(store, job_id)
+        )
+
+    exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    (_staged(cfg) / NAMED).rename(_staged(cfg) / "9001.flac")
+    COMPILATION.write(_staged(cfg) / "1002.flac")
+    monkeypatch.setattr(jobs, "items", items)
+    found = one_recording.settle(cfg, "a-pass", _own_jobs(), _held_plan(cfg))
+    assert not found.settled
+    assert "1002.flac is not a download of this pass" in found.left[0].why
+
+
+def test_only_an_incomplete_rename_is_handed_on_to_be_settled(machine, tail, monkeypatch):
+    """Any other refusal of the naming verb is the chain's end, its plan never read."""
+    cfg, _script = machine
+    refused = refuse("collection-unreadable", "the collection could not be read", origin=("test",))
+    monkeypatch.setattr(tail_chain, "dispatch", lambda _argv: _refused(refused.cause))
+    handed: list = []
+    with pytest.raises(tail_chain.Stop):
+        tail_chain.name(sync_land._report(None), _staged(cfg), cfg, handed.append)
+    assert handed == []
