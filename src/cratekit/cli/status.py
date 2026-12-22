@@ -17,11 +17,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from cratekit.cli import gates, registry
+from cratekit.cli import gates, output, registry
 from cratekit.cli.findings import Finding, Status
 from cratekit.cli.output import Envelope
 from cratekit.core import config, session, tree_registry
-from cratekit.core.cause import CratekitError, Outcome
+from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
 
 if TYPE_CHECKING:
@@ -29,6 +29,15 @@ if TYPE_CHECKING:
 
 
 def build_status(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
+    parser.add_argument(
+        "--owed", action="store_true",
+        help=(
+            "also list what is still owed, each with its count and the command that clears "
+            "it: sync pair runs waiting at a gate, trees a resort owes, open review "
+            "questions, rows held back playlists owe, and releases the label genre gate "
+            "holds; reads only"
+        ),
+    )
     parser.set_defaults(_handler=status)
 
 
@@ -312,7 +321,42 @@ def status(ctx: "Context") -> Envelope:
             "glance": status_glance.glance(cfg, runs=records),
         },
     }
+    if getattr(ctx.args, "owed", False):
+        return _with_owed(ctx, cfg, data, records)
     return ctx.envelope(data=data, outcome=Outcome.OK if findings else Outcome.NO_OP)
+
+
+def _with_owed(
+    ctx: "Context", cfg: config.Config, data: dict, records: list | Exception
+) -> Envelope:
+    """``--owed``'s list under ``summary.owed`` (U1188), its outcome failed while a source is unread.
+
+    Imported here, so plain status loads none of the readers it projects.
+    """
+    from cratekit.cli import status_owed  # noqa: PLC0415 - read only behind its flag
+
+    found = status_owed.owed(cfg, runs=records)
+    data["summary"]["owed"] = found
+    unread = status_owed.unreadable_kinds(found)
+    if not unread:
+        return ctx.envelope(data=data, outcome=Outcome.OK)
+    # Never a clean list over a source nobody could read (METHOD's first pattern).
+    cause = refuse(
+        "status-owed-unreadable",
+        f"what is owed could not be read for {', '.join(unread)}, so the list is not "
+        f"whole and nothing it leaves out reads as nothing owed",
+        steps=tuple(
+            f"{entry['kind']}: {entry[status_owed.UNREADABLE]}"
+            for entry in found if status_owed.is_unreadable(entry)
+        ),
+        origin=("status",),
+        detail={"unreadable": unread},
+    ).cause
+    return output.build(
+        verb=ctx.entry.name, run_id=ctx.run.run_id,
+        schema=ctx.entry.output_schema or output.current_schema("diagnostic"),
+        started=ctx.started, outcome=Outcome.FAILED, code=cause.code, data=data, cause=cause,
+    )
 
 
 __all__ = [

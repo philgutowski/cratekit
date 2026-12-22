@@ -663,6 +663,9 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "link-majority-unclear": ExitCode.LIBRARY_PREREQUISITE,
         # ── This installation ──
         "doctor-check-failed": ExitCode.PRECONDITION,
+        # U1188. ``crate status --owed`` could not read a source of what is owed,
+        # so its list is not whole; never shown as nothing owed.
+        "status-owed-unreadable": ExitCode.PRECONDITION,
         # One slug for every unusable configuration; the remedy token says which.
         "config-unusable": ExitCode.PRECONDITION,
         # R-414. A rating cut that is neither an export byte nor a star, so the
