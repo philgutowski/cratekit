@@ -18,6 +18,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.favorites import refresh_cli
 from cratekit.write import genre_favorites, rebuild, trees
+from tests import _rehearsed_acts
 from tests.cli_drive import drive
 from tests.test_rb_writer_db import _build_disposable_database
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -178,6 +179,8 @@ def _two_acts(verb: list[str]) -> tuple[int, dict, dict]:
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
     assert detail["gate"] == APPROVE and detail["explicit"] is True
+    # Rehearsed where the rule asks it, as a removal always is (U1193).
+    _rehearsed_acts.rehearsed_where_required(refused, verb)
     run_id = refused["run_id"]
     decided, envelope = drive(["run", "decide", run_id, APPROVE, "approve", "--actor", "a-person"])
     assert decided == int(ExitCode.OK), envelope
@@ -783,6 +786,7 @@ def test_the_verb_reports_an_interrupted_refresh_with_the_additions_that_committ
     tree, monkeypatch):
     _hand_added(tree)
     _closed(tree.db)
+    _rehearsed_acts.rehearsed(VERB)
     _broken_removal(monkeypatch)
     code, acted, _ = _two_acts(VERB)
     assert code != int(ExitCode.OK)

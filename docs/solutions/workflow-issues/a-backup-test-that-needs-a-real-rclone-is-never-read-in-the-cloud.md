@@ -18,9 +18,10 @@ symptoms:
 
 **The cause was not where it looked.** Not the platform and not a real process read: whether rclone resolves. Where it does not, `rotate_after_backup` raises inside its own catch before the runner is asked, so the listing never shows; where it does, the listing reaches the injected runner. The third test's own lister reported rekordbox after the copy, which U1102's watch now stops at, the same on any machine.
 
-**How to read it in the container.** Fetch a real rclone off PATH and put it first on PATH for the backup test files only, never for the battery, whose baseline was measured without it:
+**How it is read in the container now (U1176).** The session hook, `scripts/cloud_session.sh`, fetches the distribution's rclone at every cloud session start and puts it first on PATH for the whole session, the battery included: when no `rclone` resolves it refreshes the package lists if they are empty (a fresh container has none, so `apt-get download` alone answers "Unable to locate package rclone"), then, from the checkout's root,
 
-    apt-get download rclone && dpkg -x rclone_*.deb <scratch>/x
-    PATH=<scratch>/x/usr/bin:$PATH .venv/bin/python -m pytest -n 0 tests/test_backup_quick.py tests/test_backup_cli.py tests/test_backup_on_quit.py
+    apt-get update -qq        # only when /var/lib/apt/lists holds no package lists
+    mkdir -p .cloud-rclone/deb && (cd .cloud-rclone/deb && apt-get download -qq rclone)
+    dpkg -x .cloud-rclone/deb/rclone_*.deb .cloud-rclone      # extracted, never installed
 
-The base reproduced the Mac's three failures exactly. A unit that changes `backup.py`, `backup_rotation.py` or `backup_watch.py` reads those files this way before its review, and the `macos-battery` workflow, dispatched on the branch, reads the rest.
+and writes `export PATH=<checkout>/.cloud-rclone/usr/bin:$PATH` to `CLAUDE_ENV_FILE`. Every step is bounded, and a fetch that fails says so in one line and leaves the session as it was. `cloud_battery.py baseline` records the rclone it measured with in its header, and `compare` and `mutate.py --known-failures` refuse a run with another, so a baseline measured with rclone never reads the backup and restore tests as the machine's, and a session whose fetch failed never reads them as the branch's. A session that started before U1176, or whose fetch failed, runs the same commands by hand and either appends `export PATH="$(pwd -P)/.cloud-rclone/usr/bin:$PATH"` to `CLAUDE_ENV_FILE` or prefixes `PATH="$(pwd -P)/.cloud-rclone/usr/bin:$PATH"` to every battery and driver command, since a PATH set in one shell call lasts only that call. The `macos-battery` workflow keeps Homebrew's rclone.
