@@ -48,9 +48,13 @@ from cratekit.core.cause import Outcome
 from cratekit.intake import rehearsal_ask, rehearsal_rule, rehearsal_verbs
 from cratekit.write import metadata_cli, row_baseline, trees, vox_tag
 
-#: The verb on the rehearsal rule, as its records and refusals name it.
+#: The verb on the rehearsal rule, as its records and refusals name it. The hand
+#: answers decide what is written, so the two modules that read them are its write
+#: code beside the landing's net.
 VERB = rehearsal_verbs.Verb(
-    name="metadata mytags-vocals", rehearse="crate metadata mytags-vocals --rehearse"
+    name="metadata mytags-vocals",
+    rehearse="crate metadata mytags-vocals --rehearse",
+    sources=(*rehearsal_verbs.WRITE_SOURCES, "swipe/vocals.py", "vocals/mytags.py"),
 )
 
 #: The gate ``--apply`` stops at, the write layer's own name for it.

@@ -178,6 +178,14 @@ def test_an_equal_rehearsal_does_not_carry_to_a_second_plan(case, monkeypatch):
     assert out["cause"]["reason"] == rehearsal_verbs.REHEARSAL_REQUIRED
 
 
+def test_the_shell_is_its_verbs_own_write_code(case):
+    """It writes, and it left the write package the net names, so the net names it."""
+    verb, _cfg = case
+    shell = Path(verb.module.__file__)
+    assert f"cli/verbs/{shell.name}" in verb.module.VERB.sources
+    assert set(rehearsal_verbs.WRITE_SOURCES) < set(verb.module.VERB.sources)
+
+
 def test_a_rehearsal_of_other_write_code_is_no_rehearsal_of_this(case, monkeypatch):
     verb, cfg = case
     _rehearse(verb)

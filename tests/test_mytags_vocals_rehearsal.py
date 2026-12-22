@@ -6,6 +6,8 @@ or over the threshold is refused until ``--rehearse`` wrote it on a copy.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from cratekit.core import rb_writer, session
@@ -90,6 +92,14 @@ def test_a_plan_over_the_threshold_is_refused_until_rehearsed(ready, monkeypatch
     _rehearsed("--if-required")
     _applied()
     assert _carried(cfg, db_path) == TAGS
+
+
+def test_the_modules_that_read_the_hand_answers_are_the_verbs_write_code():
+    """A change to who is tagged by hand rehearses again, as a change to the write does."""
+    assert set(rehearsal_verbs.WRITE_SOURCES) < set(mytags.VERB.sources)
+    root = Path(mytags.__file__).parent.parent
+    for source in ("vocals/mytags.py", "swipe/vocals.py"):
+        assert source in mytags.VERB.sources and (root / source).is_file()
 
 
 def test_a_rehearsal_records_no_hand_change_live(ready, monkeypatch):

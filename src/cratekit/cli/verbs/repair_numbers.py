@@ -28,7 +28,12 @@ from cratekit.intake import rehearsal_ask, rehearsal_rule, rehearsal_verbs
 from cratekit.write import numbers
 
 #: The verb on the rehearsal rule, as its records and refusals name it.
-VERB = rehearsal_verbs.Verb(name="repair numbers", rehearse="crate repair numbers --rehearse")
+#: This shell counts as its write code, as it did in the write package it left.
+VERB = rehearsal_verbs.Verb(
+    name="repair numbers",
+    rehearse="crate repair numbers --rehearse",
+    sources=(*rehearsal_verbs.WRITE_SOURCES, "cli/verbs/repair_numbers.py"),
+)
 
 #: The explicit gate a write is asked behind.
 CONFIRM_GATE = "repair.numbers.confirm"
