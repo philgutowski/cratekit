@@ -1,0 +1,155 @@
+name = "u1196"
+pass_kind = "light"
+
+# The restore's gate lines
+
+[[rows]]
+id = "G1_no_requirement_line"
+description = "perform_restore: leave the rehearsal requirement off the gate"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py"]
+old = '''    shown["rehearsal requirement"] = NO_REHEARSAL_REQUIRED
+'''
+new = ''''''
+
+[[rows]]
+id = "G2_no_command"
+description = "perform_restore: tell every run it is the dry run, naming no command"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py"]
+old = '''        if ctx.args.dry_run
+        else _dry_run_command('''
+new = '''        if True
+        else _dry_run_command('''
+
+[[rows]]
+id = "G3_lines_digested"
+description = "perform_restore: digest the shown lines, so an answer recorded before them is stale"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py"]
+old = '''    option = ctx.gate.require(spec, digest=offered["digest"], context=shown)'''
+new = '''    offered["digest"] = digest_of({"offer": offered["digest"], "shown": shown})
+    option = ctx.gate.require(spec, digest=offered["digest"], context=shown)'''
+
+[[rows]]
+id = "G4_typed_not_offered_session"
+description = "_dry_run_command: spell the session typed, so a bare run names none"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py"]
+old = '''    if chosen is not None:
+        words.append(chosen.session_id)
+    for discarded'''
+new = '''    if args.session_id is not None:
+        words.append(args.session_id)
+    for discarded'''
+
+[[rows]]
+id = "G5_no_discards"
+description = "_dry_run_command: leave the discards out, so the walk is refused as undeclared"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py"]
+old = '''        words += ["--discard", discarded]'''
+new = '''        words += []'''
+
+[[rows]]
+id = "G6_newest_snapshot"
+description = "_dry_run_command: name no stamp, so the walk takes whatever is newest then"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py"]
+old = '''        words += ["--from-backup", "--snapshot", pulling.stamp]'''
+new = '''        words += ["--from-backup"]'''
+
+[[rows]]
+id = "G7_target_as_typed"
+description = "_dry_run_command: spell the target as typed, so the walk lands wherever it is run from"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py"]
+old = '''            words += ["--target", str(target)]'''
+new = '''            words += ["--target", str(args.target)]'''
+
+# The exemption itself, by behaviour
+
+[[rows]]
+id = "E1_restore_demands"
+description = "perform_restore: refuse an answered restore when the installation keeps no rehearsal"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py"]
+old = '''    report = restore_under_one_session(
+        cfg,
+        session_id=chosen.session_id if chosen is not None else None,'''
+new = '''    if not config.state_path("rehearsals").exists():
+        raise _verb_refusal("rehearsal-required", "no rehearsal was kept", "rehearse it")
+    report = restore_under_one_session(
+        cfg,
+        session_id=chosen.session_id if chosen is not None else None,'''
+
+[[rows]]
+id = "E2_rebuild_demands"
+description = "handle: refuse a queued rebuild when the installation keeps no rehearsal"
+file = "src/cratekit/cli/rebuild.py"
+surface = "user"
+tests = ["tests/test_routing_workers.py"]
+old = '''    tree_id = str(item.item_id)
+'''
+new = '''    tree_id = str(item.item_id)
+    if not config.state_path("rehearsals").exists():
+        raise refuse("rehearsal-required", "no rehearsal was kept", steps=("rehearse it",))
+'''
+
+[[rows]]
+id = "E3_restamp_writes_database"
+description = "handle_restamp: write a row of the database beside the file tag"
+file = "src/cratekit/analysis/cli.py"
+surface = "user"
+tests = ["tests/test_analysis_workers.py"]
+old = '''    path = _item_path(job, item, "restamp")
+'''
+new = '''    path = _item_path(job, item, "restamp")
+    import sqlite3
+    if config.state_path("rekordbox_db", cfg).exists():
+        row = sqlite3.connect(config.state_path("rekordbox_db", cfg))
+        row.execute("UPDATE djmdContent SET Title = 'x' WHERE FolderPath = ?", (str(path),))
+        row.commit()
+        row.close()
+'''
+
+# The guard's table
+
+[[rows]]
+id = "T1_no_reason"
+description = "problems: accept a verb exempt on purpose with no reason"
+file = "tests/test_rehearsal_coverage.py"
+surface = "maintainer"
+tests = ["tests/test_rehearsal_coverage.py"]
+old = '''        if within == ["ON_PURPOSE"] and not on_purpose[name].reason.strip():'''
+new = '''        if False:'''
+
+[[rows]]
+id = "T2_demand_unseen"
+description = "problems: accept a verb exempt on purpose whose module demands a rehearsal"
+file = "tests/test_rehearsal_coverage.py"
+surface = "maintainer"
+tests = ["tests/test_rehearsal_coverage.py"]
+old = '''        if within == ["ON_PURPOSE"] and (has_verb or refuses(module)):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "T3_a_fourth_verb"
+description = "ON_PURPOSE: move route.inbox off the owed list and onto it"
+file = "tests/test_rehearsal_coverage.py"
+surface = "maintainer"
+tests = ["tests/test_rehearsal_coverage.py"]
+old = '''TABLES = ("ON_THE_RULE", "OWN_PATH", "EXEMPT", "ON_PURPOSE")
+'''
+new = '''TABLES = ("ON_THE_RULE", "OWN_PATH", "EXEMPT", "ON_PURPOSE")
+EXEMPT = {name: why for name, why in EXEMPT.items() if name != "route.inbox"}
+ON_PURPOSE = {**ON_PURPOSE, "route.inbox": Exempt("why")}
+'''

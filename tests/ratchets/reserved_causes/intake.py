@@ -190,6 +190,8 @@ KEBAB_LITERALS = {
         'not-imported',
         'path-permission-denied',
     ],
+    # 2026-12-22, U1180: the set's playlist written on a copy, and one with nothing to rehearse.
+    'intake/inspiration_cli.py': ['inspiration-nothing', 'inspiration-rehearsed'],
     'intake/ingest.py': [
         'intake-export-is-stub',
         'intake-list-unusable',
@@ -296,6 +298,7 @@ KEBAB_LITERALS = {
         'refill-nothing-planned',
         'refill-playlist-unfound',
         'refill-records-unreadable',
+        'refill-rehearsed',  # 2026-12-22, U1180: the refill written on a copy.
     ],
     'intake/repair.py': ['path-repair'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.

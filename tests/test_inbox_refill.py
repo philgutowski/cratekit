@@ -60,7 +60,10 @@ def _two_acts(verb: list[str]) -> tuple[int, dict, dict]:
 
 
 def _acted() -> tuple[dict, dict]:
-    """The refill's two acts and the acting drive, which must succeed."""
+    """The refill rehearsed when the rule requires it, as an emptied playlist's removed
+    rows make it (U1180), its two acts and the acting drive, which must succeed."""
+    code, rehearsed = drive([*_refill(), "--if-required"])
+    assert code == int(ExitCode.OK), rehearsed
     code, acted, refused = _two_acts(_refill())
     assert code == int(ExitCode.OK), acted
     return acted, refused

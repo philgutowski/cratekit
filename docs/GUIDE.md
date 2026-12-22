@@ -639,7 +639,13 @@ per kind of change with a count above zero, then each track with its removal,
 favourite, genre, vocals answer, or energy band and folder move in words.
 Everything else the gate carries, the prompt, the digest, whether the gate is
 explicit and writes the database, every fact in key order and the cut when the
-run kept the screen short, sits under **Details**, closed by default. Any
+run kept the screen short, sits under **Details**, closed by default. Before
+it shows a gate that writes the database the window runs `crate --output json
+session ack --as app` (U1177), and when that neither mints nor finds an
+acknowledgment it offers no answer but Dismiss and says in its place what is
+missing: `Approve waits for a backup` when a backup is five days old or of
+unknown age, `Approve waits for the library drive` when the volume is away,
+with the check's ages and the engine's message under Details. Any
 other gate says it has no summary there, with its facts under Details too and
 any option it cannot answer said in view. A gate with no screen to show says
 so, its reason and the command that shows it again under Details, and offers
@@ -2313,9 +2319,16 @@ analyze adopt` after the visit. Neither is a warning.
   `crate intake inspiration --job JOB` does the same for a set landed without
   it. The gate's `set tracks` is the count the playlist will hold: two heard
   versions resolving to one library row are held once, and a `set merged`
-  line says how many were (`1 heard twice, held once`).
+  line says how many were (`1 heard twice, held once`). `intake inspiration` is
+  on the rehearsal rule (U1180): its gate shows `plan writes`, `rehearsal
+  requirement` and `rehearsal_verdict`, each track it adds, the playlist and
+  the folder where it makes them an add, and each track the playlist already
+  holds that the write renumbers a change. A plan that only adds reads
+  `skipped` and is answered at once; an apply the rule requires a rehearsal for
+  is refused `rehearsal-required` until the same command with `--rehearse`
+  wrote it on a copy (`--if-required` rehearses only when the rule asks).
 - A row landed by an older version that will not load to a deck is mended by
-  `crate repair rows`.
+  `crate repair rows`, rehearsed first (`crate repair rows --rehearse`, below).
 
 #### Undo a false match
 
@@ -2831,7 +2844,10 @@ FOLDER --set JOB`, which stops at `intake.land.native`. Each set has a folder
 of its own, `set-JOB` inside download staging, so a set lands as its own batch
 with its own INSPIRATION playlist and a file another download left in
 staging is never moved or landed by it. A set whose every track is owned
-plans `intake inspiration --job JOB` to its gate instead. A refusal (two
+plans `intake inspiration --job JOB` to its gate instead, rehearsed on a copy
+first when the rule requires one (U1180), so the gate waits reading `equal` or
+`skipped`; a rehearsal it could not make is a warning naming the command that
+makes it. A refusal (two
 files `name apply` would give one name, a rehearsal that fails) ends that set
 alone, the files named and left in its folder, and the next set goes on; a
 track refused for good at the download is named and the set still lands. The
@@ -4280,7 +4296,8 @@ crate report library EXPORT
 crate report intake-aging EXPORT
 crate report genres
 crate repair paths
-crate repair numbers [--playlist NAME]
+crate repair numbers [--playlist NAME] [--rehearse]
+crate repair rows [--rehearse]
 crate inbox rotate
 ```
 
@@ -4321,7 +4338,8 @@ crate inbox rotate
   is queued, and the queued job is held to the same rule.
 - `converge` only reports. `rebuild` is the one repair for an unconverged
   tree, except a tree whose differences are `untagged` (below), which no
-  rebuild repairs; naming INBOX asks `rebuild.accept`. A driven rebuild names what it
+  rebuild repairs; naming INBOX asks `rebuild.accept`. The code asks no rehearsal
+  of a rebuild, because it is recovery (U1196). A driven rebuild names what it
   left behind and every playlist it could not compare, as `route resort` does.
 - The `vox` My Tag files a track into its genre folder's `with vox` on a
   calibrated library, the same for `adopt apply`, `rebuild`, `route resort`,
@@ -4388,7 +4406,15 @@ crate inbox rotate
   takes out the row whose stored number equals the row's shown position, so a
   playlist numbered with gaps loses the wrong track when you remove one by
   hand. Each playlist is shown with its row count and how far its numbers run,
-  at `repair.numbers.confirm`; no track joins or leaves. A playlist holding a
+  at `repair.numbers.confirm`; no track joins or leaves. It is rehearsed before
+  every apply that writes, as `repair rows` and `repair link` are (U1180):
+  `crate repair numbers --rehearse` writes the same plan on a copy of the
+  database, reads it back, checks the copy and records the digest, nothing in
+  the library written; each gate shows `plan writes`, `rehearsal requirement`
+  and `rehearsal_verdict`, and an approval no equal rehearsal of today's code
+  covers is refused `rehearsal-required`, whoever answered, naming the command
+  that rehearses it. A plan that writes nothing is asked as before and needs
+  none. A playlist holding a
   row whose removal mark cannot be read is shown and left alone. `crate
   doctor`'s `library.playlist_numbers` line counts the playlists it would
   number. Every track Cratekit adds to or removes from a playlist (`adopt
@@ -4421,7 +4447,13 @@ crate inbox rotate
   `--if-writes` ends a plan that writes nothing with no question. `inbox refill --pass
   PASS` refills a pass's mirrored INBOX playlists from the account, and `inbox
   refill --jobs JOB [JOB ...]` those a landing or `inbox split` gave jobs
-  named by hand (U1171). `crate
+  named by hand (U1171). It is on the rehearsal rule (U1180): each track it adds
+  is an add, and each row its playlist already holds that the write renumbers a
+  change, a removed row among them, so a playlist you emptied by hand in
+  rekordbox is refilled after `crate inbox refill --pass PASS --rehearse`, and
+  one that only gains tracks reads `skipped`. A track you take off the
+  playlist after a rehearsal makes a gap that rehearsal never closed, so the
+  gate asks for another, as `intake inspiration`'s does. `crate
   report intake-aging` reads every playlist in INBOX's Archive and its years,
   or in an `Old` not yet moved over, as `kept`, never stale, expired, undated
   or failed, whatever its age or date.
@@ -4856,7 +4888,7 @@ crate analyze vocals /path/to/folder [--recursive] [--unscored]
 crate analyze restamp /path/to/folder [--recursive] [--scored-by RUN_JOB_ID]
 crate analyze calibrate LIBRARY_ROOT --recursive
 crate analyze validate /path/to/labelled-folder
-crate metadata mytags-vocals [--apply]
+crate metadata mytags-vocals [--apply | --rehearse [--if-required]]
 ```
 
 - `analyze run` needs the `analysis` extra; `analyze vocals` needs the
@@ -4961,7 +4993,11 @@ crate metadata mytags-vocals [--apply]
   which plans again and writes nothing if the digest moved. A plan that names
   no value, none at all or a No vocals answer alone, asks nothing; values
   already on their rows are still shown and asked, and the apply counts them
-  `already`. Without
+  `already`. It is on the rehearsal rule (U1180): every tag it writes is new, so
+  its gate reads `skipped` unless it adds more than `gates.rehearsal_threshold`
+  tags or its write is unproven or changed since its last equal rehearsal, when
+  `crate metadata mytags-vocals --rehearse` writes them on a copy first and an
+  approval without it is refused `rehearsal-required`. Without
   a current backup acknowledgment `--apply` refuses before the gate.
 
 ### Build a set, master a recording
@@ -5430,6 +5466,16 @@ needs `--discard SESSION_ID` for each.
   it; a library recovered after only one, refused again, backs up to empty
   folders instead.
 
+**A restore needs no rehearsal** (U1196). Many verbs that change what the
+library holds refuse an apply no rehearsal on a copy matched; `restore run`
+and `rebuild` never do, because both are what you reach for when the library
+is already wrong. The restore's gate says so under `rehearsal requirement`,
+and names under `dry run` the command that walks this same restore first, its
+session, its discards and, for a pull, its snapshot spelled in it. The walk
+asks the same question, passes the same checks and performs no step. Everything
+else a restore asks stays: the gate, each discard named, the backup
+acknowledgment, and rekordbox closed.
+
 **The snapshots each write leaves.** Every guarded write first copies the
 database into the library's snapshot store (about 280 MB at 11,000 tracks),
 the undo `restore run` spends. The store keeps the newest five and every one
@@ -5776,8 +5822,10 @@ crate session ack --as app
 
 It mints only while both backup ages are under five days, and refuses
 otherwise, or when either age is unknown, as
-`backup-acknowledgment-backup-too-old`; an acknowledgment already valid is
-reported, not minted again. When it can tell the library volume is not at
+`backup-acknowledgment-backup-too-old`; an acknowledgment already valid, of
+either rule, is reported, not minted again, only while both ages read under
+five days now, and over an older one it refuses the same way and leaves the
+record as it is (U1177). When it can tell the library volume is not at
 the configured root, every way of minting, from a terminal or in one
 command, refuses before it reads an age or writes
 anything, as `library-volume-unmounted` or `library-volume-mismatch`, and
@@ -5793,6 +5841,24 @@ system's mount folders. The app is held to the ages even at a terminal,
 and so is an answer to the gate given `--actor app`. The record says which
 rule minted it, `session-ages` or `terminal`, and in `decided_by` who
 answered, `session`, `app` or the name given.
+
+**The ages are read again at the write** (U1177). An acknowledgment minted
+by the ages rule, by a session, the app or a phone, answers for its twelve
+hours only while both backups stay under five days: every live write reads
+both ages again, after the library volume is checked and before the session
+lock is taken, and refuses `backup-acknowledgment-backup-too-old` with the
+remedy `run-backup` once either is five days old or of unknown age, so
+nothing is written, the session log included. Run `crate backup run`, which
+no age ever refuses, then answer again. An acknowledgment a person gave at a
+terminal is judged by its twelve hours alone, as before, and a restore or
+the rebuild's membership recovery reads no age at all. Every gate of a verb
+that writes the database shows the ages under `backup_ages`, as read when
+the gate stopped: each portion's age, the acknowledgment's rule, who decided
+it and when it expires, and for one the ages rule minted, `refuses_from`,
+when the oldest backup turns five days. It is for reading only: the gate's
+digest and what its answer binds to never include it. Each session record
+names the rule its acknowledgment was minted by and who decided it, in
+`acknowledgment_rule` and `acknowledgment_decided_by`.
 
 ## Safety
 
