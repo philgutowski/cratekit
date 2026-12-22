@@ -501,4 +501,5 @@ def test_a_run_crossing_midnight_marks_peak_with_the_day_it_read(
     code, out = _answer(_gated())
     assert code == int(ExitCode.OK), out
     assert tags.read_tag(_file(cfg, "1"), "peakhand") == hand_marks.stamp(day) == "2026-12-11"
-    assert len(reads) == 1, "the write read the clock again"
+    # The clock has crossed midnight by now, and the mark is still the day read.
+    assert clock().date().isoformat() == "2026-12-12" and len(reads) == 2

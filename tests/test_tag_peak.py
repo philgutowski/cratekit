@@ -11,6 +11,7 @@ import dataclasses
 import shutil
 import sqlite3
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -703,3 +704,13 @@ def test_a_library_that_moves_after_the_gate_read_it_is_refused_on_the_write_han
     assert "the handle opened to write" in out["cause"]["message"]
     assert {row: _file(cfg, row).read_bytes() for row in ("1", "2", "3")} == files
     assert _playlist(cfg, DEEP.display, PEAK) is None and _members(cfg, ids["Med"]) == {"1", "3"}
+
+
+def test_a_run_crossing_midnight_marks_peak_with_the_day_it_read(filed, monkeypatch):
+    """U1175: the day read at 23:59:59 and the write at 00:00:01 read one day."""
+    readings = iter([datetime(2026, 12, 11, 23, 59, 59), datetime(2026, 12, 12, 0, 0, 1)])
+    day = _today.pin(monkeypatch, lambda: next(readings))
+    cfg, _ids = filed
+    _applied("1")
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == hand_marks.stamp(day) == "2026-12-11"
+    assert next(readings).date().isoformat() == "2026-12-12", "the clock has crossed midnight"

@@ -394,8 +394,7 @@ owed, decided by Phillip on 2026-11-12, unless the session judges the Opus
 review missed something, and then it files a residual naming what to look at.
 
 **The battery on Linux is read against the base's own failures**, about 180
-tests bound to the machine (no `rclone`, no `hdiutil`, the timing calibration
-pinned to one Mac, darwin paths); root no longer reads every directory, since
+tests bound to the machine (no `rclone`, no `hdiutil`, darwin paths); root no longer reads every directory, since
 each test's thread meets the mode bits an ordinary account does (U1006): `cloud_battery.py
 baseline` measures them on the base before the first edit, `compare` reads the
 branch against them, and `mutate.py --known-failures` subtracts them, so the
