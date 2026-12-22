@@ -421,6 +421,7 @@ def _discovered(cfg: config.Config, reader: _Reader, db: Any, document) -> tuple
         mirrored=pair_discover.mirrored_wip(cfg),
         catalog=reader.catalog,
         sift=reader.sift,
+        twin_tops=cfg.outbound.twin_homes.values(),
     )
     listed = list(discovery.listed)
     if not discovery.found:
@@ -606,6 +607,7 @@ def _discovered_back(cfg: config.Config, reader: _Reader, db: Any, document) -> 
                 tops=reader.tops,
                 favorites=favorites,
                 skip=cfg.outbound.pair_skip_folders,
+                twin_tops=cfg.outbound.twin_homes.values(),
             )
             if isinstance(home, str):
                 left(account_id, title, folder, pair_discover.TAKEN, home)

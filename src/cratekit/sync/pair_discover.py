@@ -23,7 +23,8 @@ found by the rows the answers store records for each role, as
 ``swipe.marks`` finds them and never by name, so a playlist of your own
 named either still pairs; a store that cannot be read lists every playlist
 named as a role is (:func:`sift_marks`). A playlist under a skipped folder
-(``outbound.pair_skip_folders``) or under the label catalogue tree, whatever
+(``outbound.pair_skip_folders``), under a top folder the twins' homes sit in
+(``outbound.twin_homes``, U1204) or under the label catalogue tree, whatever
 rekordbox calls it (U1118, ``pair_model.catalog_tree``), a smart playlist, one whose account side a
 person deleted, and two that would take one account title, since a name
 cannot decide which one the account copies.
@@ -76,13 +77,16 @@ BEFORE = "before"
 COPY = "copy"
 #: U1132. Sift's Liked or Disliked playlist, another writer's list.
 SIFT = "sift"
+#: U1204. Under a top folder ``outbound.twin_homes`` keeps twins in, held by no pair.
+MAPPED = "mapped"
 
 #: Every reason a playlist is listed, in the order the gate shows them.
-LISTED_KINDS = (SKIPPED, SIFT, SMART, RELEASED, TWICE, TAKEN, BEFORE, COPY)
+LISTED_KINDS = (SKIPPED, MAPPED, SIFT, SMART, RELEASED, TWICE, TAKEN, BEFORE, COPY)
 
 #: How a warning counts each kind.
 SAID = {
     SKIPPED: "skipped",
+    MAPPED: "left, under a folder outbound.twin_homes keeps twins in, held by no pair",
     SIFT: "left, a playlist crate swipe apply keeps of Sift's answers",
     SMART: "smart playlist(s) listed and not paired",
     RELEASED: "released, its account playlist deleted",
@@ -269,6 +273,7 @@ def discover(
     mirrored: Iterable[str] = (),
     catalog: tuple[frozenset[str], str] = (frozenset(), ""),
     sift: SiftMarks | None = None,
+    twin_tops: Iterable[str] = (),
 ) -> Discovery:
     """Walk the live playlist tree once and say what a sync of every pair should make.
 
@@ -278,7 +283,8 @@ def discover(
     those whose account side was deleted, and ``mirrored`` the WIP titles the
     account mirror made (:func:`mirrored_wip`), and ``catalog`` the label
     catalogue tree's roots and declared display (``pair_model.catalog_tree``),
-    and ``sift`` Sift's Liked and Disliked playlists (:func:`sift_marks`).
+    and ``sift`` Sift's Liked and Disliked playlists (:func:`sift_marks`),
+    and ``twin_tops`` the top folders ``outbound.twin_homes`` maps to (U1204).
     """
     from cratekit.core import active_taxonomy
     from cratekit.modules.outbound import mirror
@@ -286,6 +292,7 @@ def discover(
     roots, names = tops
     catalog_roots, catalog_name = catalog
     skipped = frozenset(str(one) for one in skip)
+    mapped = tuple(str(one) for one in twin_tops)
     held = frozenset(str(one) for one in paired)
     gone = frozenset(str(one) for one in released)
     copied = frozenset(str(one) for one in mirrored)
@@ -318,7 +325,9 @@ def discover(
     found: list[Found] = []
     listed: list[Listed] = []
 
-    def walk(row: Any, path: tuple[str, ...], skip_why: str) -> None:
+    def walk(
+        row: Any, path: tuple[str, ...], skip_why: str, skip_kind: str = SKIPPED
+    ) -> None:
         node_id = str(row.ID)
         name = str(getattr(row, "Name", "") or "")
         if path and node_id in catalog_roots:
@@ -339,7 +348,7 @@ def discover(
         attribute = _attribute(row)
         if attribute == FOLDER:
             for child in sorted(children.get(node_id, ()), key=_order):
-                walk(child, here, skip_why)
+                walk(child, here, skip_why, skip_kind)
             return
         if node_id in held:
             return
@@ -350,7 +359,7 @@ def discover(
             listed.append(Listed(node_id, name, here, SIFT, sifted))
             return
         if skip_why:
-            listed.append(Listed(node_id, name, here, SKIPPED, skip_why))
+            listed.append(Listed(node_id, name, here, skip_kind, skip_why))
             return
         if attribute != PLAIN:
             listed.append(
@@ -407,6 +416,9 @@ def discover(
                 f"it sits under {top_name!r}, a folder outbound.pair_skip_folders names, "
                 f"so it stays in rekordbox only"
             )
+        elif _attribute(top) == FOLDER and _is_mapped_top(top_name, mapped):
+            walk(top, (), "it stays in rekordbox only", MAPPED)
+            continue
         walk(top, (), why)
 
     # TWO PLAYLISTS TAKING ONE TITLE REFUSE THAT TITLE, and only that one.
@@ -430,6 +442,13 @@ def discover(
         else:
             kept.append(one)
     return Discovery(found=tuple(kept), listed=tuple(listed))
+
+
+def _is_mapped_top(name: str, twin_tops: Iterable[str]) -> bool:
+    """Whether a top folder is one ``outbound.twin_homes`` maps to, matched as a home is (U1204)."""
+    from cratekit.sync import removed
+
+    return any(removed.same_name(name, one) for one in twin_tops)
 
 
 def mirrored_wip(cfg: Any) -> frozenset[str]:
@@ -487,6 +506,7 @@ def home_of(
     tops: tuple[frozenset[str], frozenset[str]],
     favorites: str,
     skip: Iterable[str],
+    twin_tops: Iterable[str] = (),
 ) -> Home | str:
     """Where an account playlist in one root folder goes in rekordbox, or why it goes nowhere.
 
@@ -518,6 +538,11 @@ def home_of(
             return (
                 f"its folder {folder!r} is one outbound.pair_skip_folders names, so it "
                 f"stays on the account only"
+            )
+        if _is_mapped_top(folder, twin_tops):
+            return (
+                f"rekordbox's {folder!r} is a folder outbound.twin_homes keeps twins in, so "
+                f"no playlist of a pair is made in it"
             )
         if folder in declared or TWIN_FOLDER.fullmatch(folder):
             return (
@@ -734,7 +759,7 @@ def by_kind(listed: Iterable[Listed]) -> Mapping[str, tuple[Listed, ...]]:
 
 
 __all__ = [
-    "BEFORE", "BY_HAND", "COPY", "FOLDER", "LISTED_KINDS", "PLAIN", "RELEASED", "ROOT_FOLDER",
+    "BEFORE", "BY_HAND", "COPY", "FOLDER", "LISTED_KINDS", "MAPPED", "PLAIN", "RELEASED", "ROOT_FOLDER",
     "SIFT", "SKIPPED", "SAID", "SMART", "TAKEN", "TWICE", "TWIN_FOLDER", "Discovery", "Found",
     "Home", "Listed", "SiftMarks", "adoption_moment", "before_adoption", "by_kind",
     "copy_candidates", "discover", "downloaded_copy", "home_of", "left_behind", "name_of",

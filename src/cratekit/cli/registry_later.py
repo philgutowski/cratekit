@@ -942,12 +942,13 @@ LATER_VERBS: tuple[Entry, ...] = (
         summary=(
             "give every downloaded custom playlist on the account its permanent "
             "twin in rekordbox's Custom Playlists <year> folder, or in the folder its "
-            "account folder names, paired to stay one list, and move a twin there once it has one"
+            "account folder names or is mapped to, paired to stay one list, and move a twin "
+            "there once it has one"
         ),
         module="cratekit.sync.twins_cli", builder="build", handler_key="sync.twins",
         # No feature row: the source kept no rekordbox copy.
         emits=frozenset({"plan"}), output_schema="plan/1",
-        #: The tree only: year folders, twin playlists and memberships, and a
+        #: The tree only: the twins' folders, twin playlists and memberships, and a
         #: twin moved to its home (U1133). Not destructive: it removes nothing.
         writes=frozenset({"db_tree"}),
         doctor_checks=(

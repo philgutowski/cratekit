@@ -185,6 +185,7 @@ KEBAB_LITERALS = {
         'whitelist-violation',
     ],
     'sync/twins_cli.py': [
+        'sync-twins-folder-absent',  # 2026-12-22, U1204: a mapped folder the account does not hold.
         'sync-twins-left',
         'sync-twins-listing-short',
         'sync-twins-made',

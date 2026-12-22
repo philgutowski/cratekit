@@ -44,6 +44,13 @@ left waiting from an earlier pass is withdrawn so. Whoever answers the pass's
 gates answers it; nothing here makes it answerable by the app on rekordbox
 quit. ``summary["rotate"]`` says what came of it, under the note ``rotate``.
 
+A TWIN'S MOVE IS PLANNED THE SAME WAY (U1204), just before the rotation and
+only while ``outbound.twin_homes`` maps a folder: ``sync twins --moves`` under
+its own run, rehearsed under it and left waiting at ``sync.twins.approve``, or
+no gate when no twin's home changed. Beside a landing waiting at its gate none
+is planned, since that landing may make the same folders. ``summary["twin_moves"]``
+says what came of it, under the note ``twin_moves``.
+
 THE ACCOUNT MIRROR IS PLANNED LAST (U1159): after the rotation, so after
 every database write the pass itself makes, ``organize --only mirror
 --if-writes`` is dispatched under its own run with no answer and left waiting
@@ -103,10 +110,16 @@ TWIN = "twins"
 ROTATE = "rotate"
 #: U1159. The account mirror, for no job: its own note and summary key.
 MIRROR = "mirror"
-VERBS = {MARK: "sync.mark", TWIN: "sync.twins", ROTATE: "inbox.rotate", MIRROR: "organize"}
+#: U1204. The twins whose home changed, for no job: its own note and summary key.
+MOVES = "twin_moves"
+VERBS = {
+    MARK: "sync.mark", TWIN: "sync.twins", MOVES: "sync.twins", ROTATE: "inbox.rotate",
+    MIRROR: "organize",
+}
 #: Each verb's one gate and the option that answers it writing nothing.
 GATES = {
-    MARK: "sync.mark.confirm", TWIN: "sync.twins.approve", ROTATE: "inbox.rotate.approve",
+    MARK: "sync.mark.confirm", TWIN: "sync.twins.approve", MOVES: "sync.twins.approve",
+    ROTATE: "inbox.rotate.approve",
     # ``organize_cli.ACCOUNT_GATE``, named here so this layer imports no module's verb.
     MIRROR: "organize.account.apply",
 }
@@ -114,6 +127,13 @@ ABORT = "abort"
 #: U1172. The warning ``sync twins`` names each twin it leaves unmade by, why
 #: beside it (``twins_cli.LEFT``, named here so this layer imports no module's verb).
 TWINS_LEFT = "sync-twins-left"
+#: U1204. The warnings ``sync twins --moves`` names what it did not move by: a
+#: twin it left, and a mapped folder the account does not hold.
+MOVES_LEFT = ("sync-twins-not-moved", "sync-twins-folder-absent")
+#: The moves' command line, as a run's record keeps it.
+MOVES_ARGV = ("sync", "twins", "--moves")
+MOVES_NOTE = "twin_moves"
+MOVES_KEY = "twin_moves"
 #: The rotation's command line, as a run's record keeps it: no empty gate is left.
 ROTATE_ARGV = ("inbox", "rotate", "--if-writes")
 ROTATE_NOTE = "rotate"
@@ -144,8 +164,11 @@ INBOX_UNREAD = "inbox-unread"
 #: Each verb rehearsed under its waiting run, the words that rehearse it, and
 #: what its messages call what it writes: the twin when the rule requires,
 #: the rotation always, since every write of it is a change.
-REHEARSED_WITH = {TWIN: ("--rehearse", "--if-required"), ROTATE: ("--rehearse",)}
-CALLED = {TWIN: "the twin", ROTATE: "the rotation"}
+REHEARSED_WITH = {
+    TWIN: ("--rehearse", "--if-required"), MOVES: ("--rehearse", "--if-required"),
+    ROTATE: ("--rehearse",),
+}
+CALLED = {TWIN: "the twin", MOVES: "the move", ROTATE: "the rotation"}
 
 #: ``summary["owned_gates"][n]["state"]``: its gate waits under ``run``; there
 #: was nothing to plan, the playlist already marked or twinned; the run left
@@ -181,6 +204,8 @@ def argv_of(verb: str, job_id: str) -> tuple[str, ...]:
     """The command line of ``verb`` for one job, as a run's record keeps it; the rotation's has none."""
     if verb == ROTATE:
         return ROTATE_ARGV
+    if verb == MOVES:
+        return MOVES_ARGV
     if verb == MIRROR:
         return MIRROR_ARGV
     return ("sync", verb, "--job", job_id)
@@ -328,18 +353,34 @@ def plan_rotate(chain: tail.Chain) -> dict[str, Any]:
     while all is well, a warn row when it could not be planned, its rehearsal
     failed, or a run record could not be read. Never the pass's failure.
     """
-    record, unread = _plan(chain, ROTATE, "")
+    return _plan_alone(chain, ROTATE, key=ROTATE_KEY, note=ROTATE_NOTE, called="a rotation")
+
+
+def plan_twin_moves(chain: tail.Chain) -> dict[str, Any]:
+    """The twins whose home changed planned to their gate, as :func:`plan_rotate` plans INBOX's rotation (U1204).
+
+    A warn row too while a twin could not move or a mapped folder is not on
+    the account, which the row names.
+    """
+    return _plan_alone(chain, MOVES, key=MOVES_KEY, note=MOVES_NOTE, called="a move of twins")
+
+
+def _plan_alone(
+    chain: tail.Chain, verb: str, *, key: str, note: str, called: str
+) -> dict[str, Any]:
+    """One verb of no job planned to its gate, kept under ``key`` and said as the row ``note``."""
+    record, unread = _plan(chain, verb, "")
     failed = record["state"] == UNPLANNED or (record.get("rehearsal") or {}).get("verdict") == FAILED
     said = record["message"]
     if unread:
         # ABSENCE IS NOT READ AS ABSENCE: a waiting run among them was not looked for.
         said += (
-            f"; {len(unread)} run record(s) could not be read, so a rotation among them "
+            f"; {len(unread)} run record(s) could not be read, so {called} among them "
             f"waiting at its gate was not looked for: {', '.join(unread)}"
         )
         record = {**record, "unread_runs": list(unread)}
-    chain.summary[ROTATE_KEY] = record
-    chain.note(ROTATE_NOTE, "warn" if failed or unread else "info", said)
+    chain.summary[key] = record
+    chain.note(note, "warn" if failed or unread or record.get("left") else "info", said)
     return record
 
 
@@ -735,11 +776,12 @@ def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict
     command = _command(verb, job_id)
     if cause is None:
         if code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
-            left = _left_said(envelope) if verb == TWIN else ""
+            left = _left_said(envelope, _LEFT_CODES.get(verb, ()))
             if left:
+                did = "moved" if verb == MOVES else "made"
                 return _record(
                     verb, job_id, SAME, left=left,
-                    message=f"{command} made no twin, so no gate waits: {left}",
+                    message=f"{command} {did} no twin, so no gate waits: {left}",
                 )
             return _record(
                 verb, job_id, SAME, message=f"{command} had nothing to plan, so no gate waits",
@@ -766,8 +808,12 @@ def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict
     )
 
 
-def _left_said(envelope: Mapping[str, Any]) -> str:
-    """Why ``sync twins`` left a twin unmade, as its warning says it, or empty (U1172).
+#: The warnings that say why each verb left a twin as it was.
+_LEFT_CODES = {TWIN: (TWINS_LEFT,), MOVES: MOVES_LEFT}
+
+
+def _left_said(envelope: Mapping[str, Any], codes: Collection[str]) -> str:
+    """Why ``sync twins`` left a twin unmade or unmoved, as its warnings say it, or empty (U1172).
 
     Two folders of the year's name at the top leave it no folder to make it in,
     which the pass's line says rather than that there was nothing to plan.
@@ -775,7 +821,7 @@ def _left_said(envelope: Mapping[str, Any]) -> str:
     said = [
         str(one.get("message") or "")
         for one in envelope.get("warnings") or ()
-        if isinstance(one, Mapping) and one.get("code") == TWINS_LEFT
+        if isinstance(one, Mapping) and one.get("code") in codes
     ]
     return "; ".join(one for one in said if one)
 
@@ -882,9 +928,9 @@ def _said(chain: tail.Chain, planned: list[dict[str, Any]], unread: list[str]) -
 
 __all__ = [
     "ABORT", "FAILED", "GATES", "MARK", "MIRROR", "MIRROR_ARGV", "MIRROR_HELD", "MIRROR_KEY",
-    "MIRROR_NOTE", "NOTE", "REHEARSED", "ROTATE", "ROTATE_ARGV", "ROTATE_KEY",
+    "MIRROR_NOTE", "MOVES", "MOVES_ARGV", "MOVES_KEY", "MOVES_NOTE", "NOTE", "REHEARSED", "ROTATE", "ROTATE_ARGV", "ROTATE_KEY",
     "ROTATE_NOTE", "SAME", "SKIPPED", "SUMMARY_KEY",
     "TWIN", "UNPLANNED", "VERBS", "WAITING", "WITHDRAWN", "Waiting", "argv_of", "left_waiting",
-    "mirror_held", "plan_mirror", "plan_owned", "plan_rotate", "read", "read_mirror",
+    "mirror_held", "plan_mirror", "plan_owned", "plan_rotate", "plan_twin_moves", "read", "read_mirror",
     "rehearse", "waiting_runs",
 ]
