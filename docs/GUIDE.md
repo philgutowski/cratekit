@@ -325,7 +325,8 @@ where the account stands in the hour and any cooldown.
 4. `crate status`: one `attention` line first, then open runs, each source's
    sync state, and any tree whose membership no longer matches the database.
    Gates idle over a week are summarised in one line with the command that
-   retires them.
+   retires them. `crate status --owed` adds what is still
+   owed, each with the command that clears it.
 
 ## Where it stands
 
@@ -359,6 +360,25 @@ never an empty list, `never-recorded` or `closed`; the backup ages read
 unreadable while the library root is absent, or is not on the volume recorded
 for it, since their record is on that volume. It only reads, and
 `tests/schemas/status_glance.v1.json` is its shape.
+
+**`crate status --owed`** adds what Cratekit still owes, each with its count
+and the command that clears it (U1188), under an `Owed` heading, or `Nothing
+is owed`, and for a script as `data.summary.owed`, a list of `{kind, count,
+detail, command}`: `pairs-waiting`, one per `sync pair` run waiting at
+`sync.pair.rekordbox` or `sync.pair.account` (`crate run show RUN`);
+`resort-due`, the trees the convergence record marks blocking (`crate route
+resort`); `review-open`, open review items per queue (`crate review list
+--queue QUEUE`, and `crate review list` for items in a queue this build does
+not declare); `held-back`, the rows playlists held back by an earlier pass
+still owe (`crate sync land`, whose listing joins them); and `label-held`,
+releases the label genre gate holds (`crate label held`), only while the
+labels module is on. A source it could not read is `{kind, unreadable}` and
+fails the call as `status-owed-unreadable`, never a zero; every kind but
+`pairs-waiting` is read from the library volume, so while the volume cannot be
+established each of those is unreadable. It only reads: a
+queue never made is not created, and the job and review queues are opened
+read only. Plain `crate status`, which the menu bar app polls, carries no
+`owed` key, and `tests/schemas/status_owed.v1.json` is the list's shape.
 
 ### The menu bar app
 
