@@ -1,0 +1,261 @@
+name = "u1177"
+pass_kind = "light"
+
+[[rows]]
+id = "R01_no_recheck"
+description = "assert_backup_acknowledged: never judge an ages rule record again at the write (R-2544 as it was)"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''        if acknowledgment.rule == RULE_SESSION_AGES and intent != RECOVERY_INTENT:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "R02_recovery_rechecks"
+description = "assert_backup_acknowledged: drop the recovery exemption, so a restore over old backups is refused"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''        if acknowledgment.rule == RULE_SESSION_AGES and intent != RECOVERY_INTENT:'''
+new = '''        if acknowledgment.rule == RULE_SESSION_AGES:'''
+
+[[rows]]
+id = "R03_terminal_rechecks"
+description = "assert_backup_acknowledged: judge a terminal record's ages too, against the conservative reading"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''        if acknowledgment.rule == RULE_SESSION_AGES and intent != RECOVERY_INTENT:'''
+new = '''        if intent != RECOVERY_INTENT:'''
+
+[[rows]]
+id = "R04_recheck_skips_the_mount_rule"
+description = "assert_backup_acknowledged: read the ages without asking the mount rule first (R-2096)"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''            # Through the session at call time, as the mint reads it (U300).
+            _session().assert_backup_record_reachable(
+                cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+            )
+'''
+new = '''            pass
+'''
+
+[[rows]]
+id = "R05_recheck_drops_the_seams"
+description = "assert_backup_acknowledged: ask the mount rule without the gate's own seams"
+file = "src/cratekit/core/session_ack.py"
+surface = "maintainer"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''            _session().assert_backup_record_reachable(
+                cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+            )
+            judge_ages'''
+new = '''            _session().assert_backup_record_reachable(cfg)
+            judge_ages'''
+
+[[rows]]
+id = "R06_judge_never_refuses"
+description = "judge_ages: never refuse, so neither the mint nor the write is held to the ages"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''    if stale:
+        raise refuse('''
+new = '''    if False:
+        raise refuse('''
+
+[[rows]]
+id = "R07_judge_remedy"
+description = "judge_ages: name acknowledge-backup as the remedy instead of run-backup"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''            remedy=Remedy.RUN_BACKUP,'''
+new = '''            remedy=Remedy.ACKNOWLEDGE_BACKUP,'''
+
+[[rows]]
+id = "R08_sample_strict_five_days"
+description = "_too_old_for_a_session (existing guard, sampled): let a portion of exactly five days through"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''        elif entry.age_seconds >= limit:'''
+new = '''        elif entry.age_seconds > limit:'''
+
+[[rows]]
+id = "R09_recovery_intent_value"
+description = "RECOVERY_INTENT: a value session.Intent.RECOVERY does not equal, so a recovery reads the ages"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''RECOVERY_INTENT = "recovery"'''
+new = '''RECOVERY_INTENT = "recovered"'''
+
+[[rows]]
+id = "R10_gate_ages_skips_the_mount_rule"
+description = "gate_ages: read the ages off a volume the mount rule could not establish"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_app_gate_fixtures.py", "tests/test_app_pair_fixtures.py", "tests/test_swipe_review_waiting.py", "tests/test_run_show_gate.py", "tests/test_routing_workers.py"]
+old = '''        _session().assert_backup_record_reachable(cfg)
+        ages = _shown_ages(cfg, moment)'''
+new = '''        ages = _shown_ages(cfg, moment)'''
+
+[[rows]]
+id = "R11_refuses_from_for_any_rule"
+description = "gate_ages: show a refusal time on a terminal record, which never refuses on ages"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_app_gate_fixtures.py", "tests/test_app_pair_fixtures.py", "tests/test_swipe_review_waiting.py", "tests/test_run_show_gate.py", "tests/test_routing_workers.py"]
+old = '''    if recorded.rule == RULE_SESSION_AGES:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "R12_refuses_from_youngest"
+description = "gate_ages: count the refusal time from the youngest portion, not the oldest"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_app_gate_fixtures.py", "tests/test_app_pair_fixtures.py", "tests/test_swipe_review_waiting.py", "tests/test_run_show_gate.py", "tests/test_routing_workers.py"]
+old = '''timedelta(seconds=max(known))'''
+new = '''timedelta(seconds=min(known))'''
+
+[[rows]]
+id = "R13_refuses_from_over_unknown"
+description = "gate_ages: give a refusal time while a portion's age is unknown"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_app_gate_fixtures.py", "tests/test_app_pair_fixtures.py", "tests/test_swipe_review_waiting.py", "tests/test_run_show_gate.py", "tests/test_routing_workers.py"]
+old = '''            if ages and len(known) == len(ages)'''
+new = '''            if ages and known'''
+
+[[rows]]
+id = "R14_gates_drop_intent"
+description = "assert_gates: do not pass the intent, so a recovery reads the ages"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''        now=now,
+        intent=intent,
+        identity_provider=identity_provider,
+        mount_enumerator=mount_enumerator,
+    )
+    watched'''
+new = '''        now=now,
+        identity_provider=identity_provider,
+        mount_enumerator=mount_enumerator,
+    )
+    watched'''
+
+[[rows]]
+id = "R15_gates_drop_seams"
+description = "assert_gates: do not pass the volume seams to the acknowledgment's mount rule"
+file = "src/cratekit/core/session.py"
+surface = "maintainer"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''        now=now,
+        intent=intent,
+        identity_provider=identity_provider,
+        mount_enumerator=mount_enumerator,
+    )
+    watched'''
+new = '''        now=now,
+        intent=intent,
+    )
+    watched'''
+
+[[rows]]
+id = "R16_record_without_rule"
+description = "assert_gates: open the session record without the acknowledgment's rule (R-1006)"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''                acknowledgment_rule=acknowledgment.rule,'''
+new = '''                acknowledgment_rule=None,'''
+
+[[rows]]
+id = "R17_record_key_renamed"
+description = "SessionRecord.to_json: write the rule under another key"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''            "acknowledgment_rule": self.acknowledgment_rule,'''
+new = '''            "acknowledgment_rules": self.acknowledgment_rule,'''
+
+[[rows]]
+id = "R18_record_reads_no_rule"
+description = "SessionRecord.from_json: read no rule back"
+file = "src/cratekit/core/session.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''            acknowledgment_rule=data.get("acknowledgment_rule"),'''
+new = '''            acknowledgment_rule=None,'''
+
+[[rows]]
+id = "R19_ack_reports_over_old_ages"
+description = "session ack --as: report a valid record over a portion five days old (R-2645's check)"
+file = "src/cratekit/session/cli.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''    if recorded is not None and recorded.valid_at(now) and not session.stale_portions(cfg, now):'''
+new = '''    if recorded is not None and recorded.valid_at(now):'''
+
+[[rows]]
+id = "R20_no_ages_on_any_gate"
+description = "Gates.require: never add the backup ages to a gate's screen"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_app_gate_fixtures.py", "tests/test_app_pair_fixtures.py", "tests/test_swipe_review_waiting.py", "tests/test_run_show_gate.py", "tests/test_routing_workers.py"]
+old = '''        context = self._with_backup_ages(context)'''
+new = '''        context = context'''
+
+[[rows]]
+id = "R21_ages_overwrite_a_verbs_fact"
+description = "Gates._with_backup_ages: overwrite a verb's own fact of that name"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_app_gate_fixtures.py", "tests/test_app_pair_fixtures.py", "tests/test_swipe_review_waiting.py", "tests/test_run_show_gate.py", "tests/test_routing_workers.py"]
+old = '''        if self.backup_ages is None or (context is not None and BACKUP_AGES_KEY in context):'''
+new = '''        if self.backup_ages is None:'''
+
+[[rows]]
+id = "R22_ages_on_every_verb"
+description = "_backup_ages: read the ages at the gates of verbs that write no database"
+file = "src/cratekit/cli/__init__.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_app_gate_fixtures.py", "tests/test_app_pair_fixtures.py", "tests/test_swipe_review_waiting.py", "tests/test_run_show_gate.py", "tests/test_routing_workers.py"]
+old = '''    if not entry.writes & registry.DB_WRITE_SURFACES:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R23_resort_reads_no_age"
+description = "rebuild_governed_tree: route resort's write reads no age (round one's BLOCKING)"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''    if workflow != REBUILD_WORKFLOW:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "R25_phone_named_as_the_rule"
+description = "_who: name a phone's refusal as the ages rule's"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''    return "a phone" if is_phone_actor(decided_by) else "the ages rule"'''
+new = '''    return "the ages rule"'''
+
+[[rows]]
+id = "R26_rebuild_reads_the_ages_too"
+description = "rebuild_governed_tree: crate rebuild, the exempt membership recovery, reads the ages too (round two)"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
+old = '''    if workflow != REBUILD_WORKFLOW:'''
+new = '''    if True:'''
+
+[[dropped]]
+id = "R24_rebuild_reads_resort_not"
+description = "rebuild_governed_tree: the rebuild reads the ages and route resort does not"
+reason = "ranked below the light pass cap of 25: it is R23 and R26 at once, the resort's guard dropped and the rebuild's exemption read, so a death of both implies this one"

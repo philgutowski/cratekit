@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from cratekit.acquire import match, match_cli
 from cratekit.core import config, jobs, session
@@ -333,6 +333,12 @@ def _plan_index(files: Sequence[Path], template: Any):
     """The match index over the planned files, each resolved path's file, and its place."""
     index = match.index_paths(files, template=template)
     return index, {path.resolve(): path for path in files}, {p: i for i, p in enumerate(files)}
+
+
+def answering(files: Sequence[Path], template: Any) -> Callable[[match.Wanted], list[Path]]:
+    """Which of ``files`` answer a row, by the rule :func:`claims` files a landing by (U1198)."""
+    index, planned, order = _plan_index(files, template)
+    return lambda wanted: _tied(wanted, index, planned, order)
 
 
 def hearted(

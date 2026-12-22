@@ -233,6 +233,8 @@ KEBAB_LITERALS = {
         'intake-list-unusable',  # 2026-11-11, R-1499: a staging folder it cannot list.
         'job-driver-held',
         'job-unknown',  # 2026-11-01, U183: a --pass-run that names no pass.
+        'left-in-place',  # 2026-12-22, U1198: the row of files held for one name and not settled.
+        'one-recording',  # 2026-12-22, U1198: the row of a second copy set aside.
         'outbound-export-required',
         'refused-by-policy',  # 2026-11-11, R-1499: a pass beside another download.
         'sync-land-download-refused',
@@ -296,6 +298,25 @@ KEBAB_LITERALS = {
         'decision-stale', 'inbox-empty', 'inbox-rehearsed', 'no-native-tree', 'nothing-to-file',
     ],
     'cli/verbs/route_pending.py': ['no-native-tree', 'nothing-to-place', 'pending-rehearsed'],
+    # 2026-12-22, U1180: the three repair shells, moved above the write layer to rehearse.
+    'cli/verbs/repair_link.py': [
+        'rows-link-nothing-to-write',
+        'rows-link-rehearsed',
+        'rows-link-written',
+    ],
+    'cli/verbs/repair_numbers.py': [
+        'numbers-held',
+        'numbers-nothing-to-write',
+        'numbers-rehearsed',
+        'numbers-written',
+    ],
+    'cli/verbs/repair_rows.py': [
+        'rows-defaults-nothing-to-write',
+        'rows-defaults-rehearsed',
+        'rows-defaults-written',
+        'rows-file-id-undecidable',
+        'rows-file-id-unrenumbered',
+    ],
     # 2026-12-17, U1138: route resort's shell, moved above the write layer to rehearse.
     'cli/verbs/route_resort.py': [
         'no-derivable-tree',

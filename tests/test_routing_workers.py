@@ -29,6 +29,7 @@ from cratekit.cli import rebuild as rebuild_verb
 from cratekit.core import (
     active_taxonomy,
     config,
+    convergence,
     jobs,
     locations,
     preflight,
@@ -734,6 +735,38 @@ def _failed_item() -> jobs.Item:
     assert item.state == jobs.ItemState.FAILED
     assert item.cause is not None, item
     return item
+
+
+def test_a_tree_a_restore_marked_is_rebuilt_with_no_rehearsal_ever_kept(acknowledged, native):
+    """U1196: held by behaviour, since a refusal here would leave a marked tree with no exit."""
+    exited(_queue_and_resume()[1:])
+    recorded = convergence.read(acknowledged).fingerprint
+    assert recorded is not None and recorded.local_usn
+    # An older database came back out of band, as a restore off the mirror brings it.
+    _set_row(
+        acknowledged,
+        "UPDATE AgentRegistry SET int_1 = ? WHERE registry_id = 'localUpdateCount'",
+        recorded.local_usn - 1,
+    )
+    _set_row(acknowledged, "DELETE FROM djmdSongPlaylist")
+    rebuild.detect_restore(acknowledged)
+    assert convergence.read(acknowledged).blocking_trees() == (TREE_ID,)
+    assert _membership(acknowledged, native) == set()
+    assert not config.state_path("rehearsals").exists()
+
+    job_id, code, envelope = _queue_and_resume()
+
+    assert code == int(ExitCode.OK), envelope
+    assert [item.state for item in _items(job_id)] == [jobs.ItemState.DONE]
+    assert _membership(acknowledged, native) == {"1"}
+    assert convergence.read(acknowledged).blocking_trees() == ()
+    assert not config.state_path("rehearsals").exists()
+
+
+def test_a_rebuild_with_no_named_person_is_refused_and_queues_nothing(acknowledged, native):
+    for argv in (["rebuild"], ["rebuild", "--actor", " "]):
+        assert _fails(_drive(argv))["cause"]["reason"] == "rebuild-actor-required"
+    assert _queued_jobs() == ()
 
 
 def test_a_driven_rebuild_without_an_acknowledgment_refuses_through_the_real_gates(
@@ -3409,3 +3442,69 @@ def test_the_unplaced_export_names_a_genre_sub_beside_the_band_and_files_both(
     written = _placed(export).read_bytes()
     assert _sub_keys(written, "Minimal / Deep Tech", "Rominimal") == ("11",)
     assert _sub_keys(written, "Minimal / Deep Tech", "Low Energy") == ("11",)
+
+
+def test_a_resort_whose_backups_turn_five_days_after_its_gate_writes_nothing(
+    configured, native, monkeypatch
+):
+    """U1177, the review's round one: route resort writes through the rebuild engine's
+    recovery intent, and still reads the ages an ages rule acknowledgment answers for.
+    Minted as the session over backups four days twenty hours old, rehearsed and
+    approved, then both five days two hours old when the queued job runs."""
+    from datetime import UTC, datetime, timedelta
+
+    from cratekit.core import backup_facts
+
+    def aged(old: timedelta) -> None:
+        now = datetime.now(UTC)
+        for portion in backup_facts.Portion:
+            backup_facts.record(configured, portion, completed_at=now - old, destination="/backups/probe")
+
+    _identity_agrees(configured, monkeypatch)
+    aged(timedelta(days=4, hours=20))
+    minted = session.record_acknowledgment(configured, decided_by=session.SESSION_ACTOR)
+    assert minted.rule == session.RULE_SESSION_AGES
+    stopped, document = _drive_once(["route", "resort"])
+    assert stopped == int(ExitCode.DECISION_REQUIRED), document
+    run_id = document["run_id"]
+    assert document["cause"]["detail"]["shown"]["backup_ages"]["acknowledgment"]["refuses_from"]
+    assert _drive_once(["route", "resort", "--rehearse"])[0] == int(ExitCode.OK)
+    decided, envelope = _drive_once(["run", "decide", run_id, RESORT_GATE, "apply", "--actor", "a-person"])
+    assert decided == int(ExitCode.OK), envelope
+    before = _membership(configured, native)
+    aged(timedelta(days=5, hours=2))
+    queued = exited(_drive_once(["--run", run_id, "route", "resort"]))
+    job_id = queued["data"]["job_id"]
+    code, ran = _drive(["route", "resort", "--job", job_id])
+    assert "backup-acknowledgment-backup-too-old" in json.dumps(ran), ran
+    assert [item.state for item in _items(job_id)] != [jobs.ItemState.DONE]
+    assert _membership(configured, native) == before
+
+
+def test_a_rebuild_whose_backups_turn_six_days_after_its_gate_still_writes(
+    configured, native, monkeypatch
+):
+    """U1177, the review's round two: `crate rebuild` is the membership recovery the
+    card exempts, so the ages an ages rule acknowledgment answers for are not read
+    again at its write. Minted over backups four days twenty hours old, the queued
+    job runs over backups six days old and writes the tree."""
+    from datetime import UTC, datetime, timedelta
+
+    from cratekit.core import backup_facts
+
+    def aged(old: timedelta) -> None:
+        now = datetime.now(UTC)
+        for portion in backup_facts.Portion:
+            backup_facts.record(configured, portion, completed_at=now - old, destination="/backups/probe")
+
+    _identity_agrees(configured, monkeypatch)
+    aged(timedelta(days=4, hours=20))
+    minted = session.record_acknowledgment(configured, decided_by=session.SESSION_ACTOR)
+    assert minted.rule == session.RULE_SESSION_AGES
+    before = _membership(configured, native)
+    _, queued = _drive(["rebuild", "--actor", "a-person"])
+    job_id = queued["data"]["job_id"]
+    aged(timedelta(days=6))
+    _drive(["rebuild", "--actor", "a-person", "--job", job_id])
+    assert [item.state for item in _items(job_id)] == [jobs.ItemState.DONE]
+    assert _membership(configured, native) != before

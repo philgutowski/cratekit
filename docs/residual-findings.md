@@ -101,3 +101,210 @@ that test passes on Linux.
 
 **Beside.** R-1788, R-1942, R-2660 and R-2816 name the same test for its cost
 or its intermittence; this is a refusal that fails it every time.
+
+**Closed 2026-12-22, U1173 (issue #1688).** The adopt move and sync removal scenarios rehearse before they apply (`tests/behaviour/adopt.py`, `tests/behaviour/sync.py`), as do the verbs' own suites since U1178, and the version pin scenario rehearses its favorites order since U1193 (`tests/behaviour/core_gates.py`); every scenario is recorded and two captures of one commit compare equal on Linux.
+
+---
+
+## R-2905. A queued resort refused for its backups' age is gated again, not resumed
+
+**Found:** at the review of #1692, U1177, 2026-12-22, round two.
+
+**The mechanism.** A queued `route resort` job whose backups turned five days
+old after its gate fails its item with `backup-acknowledgment-backup-too-old`.
+The item is FAILED for good: `--job` after a fresh backup and a new mint says
+the failed items cannot succeed on resume. Every queued job that meets an ages
+refusal at its gates behaves the same way.
+
+**Measured cost.** Driven at review: running `crate route resort` again reuses
+the kept rehearsal, its verdict `equal`, and after one more gate answer the new
+job writes the tree. One extra gate answer, nothing written by the refused job.
+
+**Closes when:** a job item refused for a remedy the person can act on (run a
+backup) is resumable after the remedy, or the refusal says to run the verb
+again. Ledger only.
+
+---
+
+## R-2906. A restore's gate shows the ages rule's refusal time, and the app would hold its Approve over old backups, though a recovery reads no age
+
+**Found:** at the review of #1692, U1177, 2026-12-22.
+
+**The mechanism.** `session_ack.gate_ages` knows the acknowledgment's rule
+but not the verb's intent, so on `restore run`, which declares database write
+surfaces, an ages rule record shows `refuses_from` though a restore enters the
+gates as a recovery and reads no age. The app's `GateSession` asks `session
+ack --as app` before any screen whose gate writes the database, so over old
+backups it would hold Approve on a restore gate, the remedy itself.
+
+**Measured cost.** Not driven: whether a restore gate is ever answered in the
+app was not established. A person is shown a refusal time that never comes,
+and a restore from the app would wait for a backup; the terminal still answers
+it.
+
+**Closes when:** a verb's gate knows whether its write is a recovery (a
+declaration beside its write surfaces), `gate_ages` leaves `refuses_from` off
+it, and the app asks no backup check before a recovery's Approve. Ledger only.
+
+---
+
+## R-2907. Doctor reports an ages rule acknowledgment valid until its expiry while every write over it refuses on a backup's age
+
+**Found:** at the review of #1692, U1177, 2026-12-22.
+
+**The mechanism.** `doctor_backup._check_backup_acknowledgment` says an
+acknowledgment on record is valid until its expiry and which rule minted it.
+Since U1177 a write over an ages rule record also needs both backups under
+five days at that moment, which the row does not say.
+
+**Measured cost.** Read, not driven. Low: the two backup age rows beside it say
+the backup is due, and the write's refusal names the portion and the remedy.
+
+**Closes when:** the row says, for an ages rule record, that writes over it
+refuse from the moment the oldest portion turns five days, as the gate's
+`backup_ages.acknowledgment.refuses_from` does. Ledger only.
+
+---
+
+## R-2908. A person's terminal acknowledgment still carries a live write over a backup five days old or more, pending Phillip's answer
+
+**Found:** at the build of #1692, U1177, 2026-12-22.
+
+**The mechanism.** U1177 judges an ages rule acknowledgment (the session's, the
+app's or a phone's) again at every live write, and leaves one minted at a
+terminal judged by its twelve hour window alone, as before, the conservative
+reading of the standing rules. The card asked Phillip whether a terminal
+acknowledgment may carry a write over a backup five days old or more; the
+question is on #1692, and the build took the recommended answer, yes,
+unchanged, with both ages now shown on every database writing gate.
+
+**Measured cost.** None driven: it is the shipped behaviour kept. A person at
+a terminal can write over an old backup by choice, having been shown its age.
+
+**Closes when:** Phillip answers. Yes closes it as recorded; no files a follow
+up card that makes the terminal rule refuse at the write too, recovery still
+exempt. Ledger only: the decision is Phillip's.
+
+---
+
+## R-2909. A resort reads the backup ages before the tree's derivation, not at its commit
+
+**Found:** at the review of #1692, U1177, 2026-12-22, round two.
+
+**The mechanism.** `rebuild_governed_tree` reads the ages once, after opening
+the database and before deriving the tree; the recovery gates inside the engine
+do not read them again. A live tree whose backups turn five days old while its
+derivation runs still writes.
+
+**Measured cost.** Not driven: the window is one tree's derivation time, not
+measured on a real library. Backups at five days and a few seconds, against a
+rule of five days.
+
+**Closes when:** the ages are read again at the engine's commit gate for a
+non rebuild workflow, or the window is measured and named as accepted. Ledger
+only.
+
+---
+
+## R-2910. The app's backup check before Approve runs when the gate screen opens, not again at the tap
+
+**Found:** at the review of #1692, U1177, 2026-12-22.
+
+**The mechanism.** `GateSession.shown` runs `crate session ack --as app` once,
+when it reads a writing gate's screen, and holds Approve over a check that did
+not mint; `answer` does not run it again. Since that check mints a fresh
+acknowledgment when none is valid, R-2645's case, an acknowledgment expired
+before the window opened, now shows Approve over a record minted at the open.
+A window left open past twelve hours, or past the moment a backup turns five
+days, still offers Approve, and the write then refuses
+`backup-acknowledgment-backup-too-old` or `backup-acknowledgment-missing` with
+its remedy.
+
+**Measured cost.** Not driven, no Swift toolchain in the container: one refused
+answer, with the remedy, nothing written.
+
+**Closes when:** the answer's task runs the check before it sends `run decide`
+and shows the held screen instead when it does not mint, the call not counted
+as sent. Ledger only.
+
+---
+
+## R-2911. An answer a phone sends while a verb rehearses fails the rehearsal and is named a defect to report
+
+**Found:** at the review of #1683, U1180, 2026-12-22.
+
+**The mechanism.** A rehearsal that witnesses the live state folder
+(`rehearsal_verbs.rehearse` with `witness_state`, U1178) lists every live state
+file before and after and refuses any difference as its own defect. It leaves out
+only what a backup writes. The phone service keeps each answer in the swipe
+answers store in that folder, so an answer that arrives while the copy is written
+is a difference the rehearsal did not make. The six verbs U1180 put on the rule
+witness the folder too, `metadata mytags-vocals` the longest, since it reads the
+library's tags inside that window.
+
+**Measured cost.** Driven on a fixture, the phone's write simulated from a second
+connection: the rehearsal exits 1 naming `local/swipe/answers.db-wal` and says to
+report it, the copy is kept, and nothing live was written. A store only held open
+does not trip it. Running the command again succeeds. No real phone was driven.
+
+**Closes when:** the listing leaves the answers store out, or the refusal says
+another writer may have made the change and to run the rehearsal again. Ledger
+only: it fails safe and a second run clears it.
+
+---
+
+## R-2912. An approval given over a plan that only adds still applies after a rehearsal of the same digest that moves held rows
+
+**Found:** at the review of #1683, U1180, 2026-12-22.
+
+**The mechanism.** An approval is bound to the gate's digest. `inbox refill`,
+`intake inspiration` and `adopt apply` leave a playlist's gaps out of that digest
+and keep them in the rehearsal's alone (`rehearsal_ask.rehearsal_digest`,
+`adopt.apply_cli.rehearsal_digest`), so a gate shown and approved at no change
+answers the same digest as the plan that renumbers a held row once a gap opens.
+
+**Measured cost.** Driven on a fixture with `inbox refill`: approved at 0 changes,
+a gap opened, the act refused `rehearsal-required` as it should be, `--rehearse`
+run, and the act on the old approval then applied and renumbered one held row. The
+change was rehearsed, so the rule held; only the count the person read was old. The
+refusal says to answer the gate again, and nothing enforces it. `adopt apply` reads
+the same way and was not driven.
+
+**Closes when:** the approval is bound to the count of changes the screen showed, or
+the gate asks again when it moved. Ledger only: nothing unrehearsed is written.
+
+---
+
+## R-2913. Two copies damaged alike read as one recording when their headers declare no length
+
+**Found:** at the review of #1701, U1198, 2026-12-22.
+
+**The mechanism.** `decode.pcm_digest` finds a frame ffmpeg dropped without a word by holding the decoded samples to the length the header declares. A FLAC copied by ffmpeg out of a fragmented MP4 declares none, so that check has nothing to read and the damaged file has a digest like any other.
+
+**Measured cost.** Driven at the review on one such file with 2,000 bytes zeroed: a digest and no error, where the same damage in a FLAC with a length is refused. For a sync pass to act on it, two downloads must be damaged to the very same samples, and then one of two equally damaged files is moved aside and none is lost. Whether any real download lacks the length is not measured.
+
+**Closes when:** a real download is found to declare no length and the check reads the frames instead, or the downloads are measured and all declare one. Ledger only.
+
+---
+
+## R-2914. The behaviour compare's byte count rule reads every key ending in bytes, not only the rehearsal's, and never checks the counted files hold the process words
+
+**Found:** at the review of #1688, U1173, 2026-12-22.
+
+**The mechanism.** `scripts/behaviour_compare.py`'s `explained_by_lengths` reads a byte count's change as explained when it is a sum of at most `MOST_TIMES` (four) of the process words' length changes. The rule reads any number under a JSON key ending in `bytes`, in what a command prints, a written file or a table's row, so a count that has nothing to do with the rehearsal's copied state (an export's or a restore's printed `bytes`) may move by up to four times the pid's length change, when the two captures' pids differ in digit count, and read as none. It never checks that the files a count was taken over hold the words at all. `BYTE_COUNT` also accepts a key with one quote escaped and the other not, which only matters where both texts hold the same key.
+
+**Measured cost.** Driven at the review: with pids 1910 and 10002 a printed count moved by 4 reads as the same, by 5 as a difference. A real regression of one to four bytes in a printed or stored count, on a compare whose pids differ in digit count, would be missed. No such regression has been seen. Maintainer facing.
+
+**Closes when:** the capture records, per file, how many times it holds each process word and the rule reads counts by those, or the rule is limited to the rehearsal's own keys. Ledger only.
+
+---
+
+## R-2915. A ledger archive at its 5000 line limit has no room for a closing paragraph, so closing an entry there fails the ledger test
+
+**Found:** at the battery of #1688, U1173, 2026-12-22.
+
+**The mechanism.** `docs/ledger/R-2282-R-2602.md` stood at 4997 lines on main, and closing R-2507 and R-2568 there added four, so `tests/test_restart_and_residual_files.py::test_the_shipped_ledger_holds_every_heading_once_in_files_within_the_limit` failed at 5001. This unit joined two wrapped lines of R-2568's last paragraph to land at 5000, the limit; the next closing paragraph in that file fails the test again, and `board.py` has no step that splits a full archive.
+
+**Measured cost.** A unit that closes an entry in a full archive reads one test newly failing and must find a line to save, as here. Maintainer facing.
+
+**Closes when:** `board.py` splits an archive past its limit into two files named by what they hold, or a closing paragraph is allowed past the limit. Ledger only.

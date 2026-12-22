@@ -17,18 +17,24 @@ ANALYSED TODAY CHANGES:
 ffmpeg rather than a bound on librosa: the downloader needs it already. An
 older librosa still decodes an M4A through its own fallback (U263's record).
 
+:func:`pcm_digest` is the one other reading (U1198): two files' decoded audio
+compared for equality, always through ffmpeg, and needing none of the extras.
+
 Layer: modules. librosa, soundfile and numpy are imported inside the
 functions, so a slim install can still import the package.
 """
 
 from __future__ import annotations
 
+import hashlib
 import struct
 import subprocess
+import tempfile
+import threading
 from pathlib import Path
 from typing import Any
 
-from cratekit.core import binaries
+from cratekit.core import binaries, tags
 
 #: The binary a file libsndfile cannot open is decoded through.
 DECODER = "ffmpeg"
@@ -36,6 +42,14 @@ DECODER = "ffmpeg"
 #: How long one decode may take. A two hour set decodes in seconds; a decoder
 #: still running after this is stuck, and its file is undecodable.
 DECODE_TIMEOUT_SECONDS = 600
+
+#: The containers whose header counts the very samples that decode, and how much
+#: longer any other may say it runs, an AAC or MP3 header counting its padding.
+_COUNTED = frozenset({".flac", ".wav"})
+_PADDING_SECONDS = 0.1
+
+#: How much of the decoded audio is read off the pipe at a time.
+_BLOCK = 1 << 20
 
 #: The decoders ffmpeg's MP4 reader gives a cover image; a complaint from one
 #: says nothing about the audio (U263).
@@ -232,29 +246,9 @@ def _ffmpeg_samples(path: Any) -> tuple[Any, int]:
     """
     import numpy as np
 
-    binary = binaries.find(DECODER)
-    if binary is None:
-        raise DecoderMissing(
-            f"{Path(str(path)).name} needs {DECODER} to decode, and {DECODER} was not found"
-        )
-    command = [
-        binary,
-        "-nostdin",
-        "-hide_banner",
-        "-v", "error",
-        "-xerror",
-        "-i", f"file:{path}",
-        "-map", "0:a:0",
-        "-map_metadata", "-1",
-        "-fflags", "+bitexact",
-        "-flags:a", "+bitexact",
-        "-c:a", "pcm_f32le",
-        "-f", "wav",
-        "-",
-    ]
     try:
         proc = subprocess.run(
-            command,
+            _command(path, "pcm_f32le"),
             capture_output=True,
             timeout=DECODE_TIMEOUT_SECONDS,
             env=binaries.subprocess_env(),
@@ -278,6 +272,82 @@ def _ffmpeg_samples(path: Any) -> tuple[Any, int]:
     if channels == 1:
         native = native[0]
     return native.astype(np.float32, copy=False), native_rate
+
+
+def _command(path: Any, codec: str) -> list[str]:
+    """ffmpeg decoding the first audio stream of ``path`` to a WAV of ``codec`` on a pipe."""
+    binary = binaries.find(DECODER)
+    if binary is None:
+        raise DecoderMissing(
+            f"{Path(str(path)).name} needs {DECODER} to decode, and {DECODER} was not found"
+        )
+    return [
+        binary,
+        "-nostdin",
+        "-hide_banner",
+        "-v", "error",
+        "-xerror",
+        "-i", f"file:{path}",
+        "-map", "0:a:0",
+        "-map_metadata", "-1",
+        "-fflags", "+bitexact",
+        "-flags:a", "+bitexact",
+        "-c:a", codec,
+        "-f", "wav",
+        "-",
+    ]
+
+
+def pcm_digest(path: Any) -> str:
+    """One digest of the decoded audio of ``path``: its samples, rate and channels (U1198).
+
+    Two files with one digest hold the same audio, whatever their container,
+    compression or tags. The samples are 32 bit integers, which hold a 16 or a
+    24 bit sample exactly, and are hashed off the pipe, so a long file is never
+    held whole. Raises as :func:`_ffmpeg_samples` does, on any complaint about
+    the audio and on no sample at all, and also WHEN FEWER SAMPLES DECODE THAN
+    THE HEADER DECLARES: ffmpeg drops a damaged FLAC frame and says nothing, so
+    two files damaged alike would hold one digest. A header that declares no
+    length makes no claim to hold the samples to.
+    """
+    command = _command(path, "pcm_s32le")
+    digest = hashlib.sha256()
+    head, size = b"", 0
+    with tempfile.TemporaryFile() as said:
+        try:
+            proc = subprocess.Popen(
+                command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=said,
+                env=binaries.subprocess_env(),
+            )
+        except OSError as exc:
+            raise DecodeFailed(f"{DECODER} did not start: {exc}") from exc
+        # Killed at the bound, which leaves a failing exit code to read.
+        stuck = threading.Timer(DECODE_TIMEOUT_SECONDS, proc.kill)
+        stuck.start()
+        try:
+            with proc:
+                while block := proc.stdout.read(_BLOCK):
+                    head = head or block
+                    size += len(block)
+                    digest.update(block)
+        finally:
+            stuck.cancel()
+        said.seek(0)
+        faults = _audio_faults(said.read().decode("utf-8", "replace"))
+    if proc.returncode != 0 or faults:
+        raise DecodeFailed(f"{DECODER} could not decode the file: {faults[-400:]}")
+    data = head.find(b"data")
+    if data < 0 or size <= data + 8:
+        raise DecodeFailed(f"{DECODER} decoded no samples")
+    channels, rate = struct.unpack("<HI", head[22:28])
+    seconds = (size - data - 8) / (4 * channels * rate)
+    declared = tags.audio_shape(Path(path))[0]
+    slack = 0.5 / rate if Path(path).suffix.lower() in _COUNTED else _PADDING_SECONDS
+    if declared is not None and declared - seconds > slack:
+        raise DecodeFailed(
+            f"{seconds:.3f} s of audio decoded where its header declares {declared:.3f} s"
+        )
+    return digest.hexdigest()
 
 
 def _audio_faults(stderr: str) -> str:

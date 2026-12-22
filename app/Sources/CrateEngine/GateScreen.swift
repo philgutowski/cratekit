@@ -89,6 +89,10 @@ public struct GateScreen: Equatable, Sendable {
     /// The root `--calls` (and `--calls-per-hour`) the screen says the
     /// continued verb needs (U1089), empty when it names none.
     public var callArguments: [String] = []
+    /// The backup check this screen was read with when it holds Approve (U1177):
+    /// set by `GateSession` on a screen whose gate writes the database when
+    /// `crate session ack --as app` neither minted nor found an acknowledgment.
+    public var backupHold: AcknowledgmentOutcome? = nil
 
     /// The landing's own gate (`tail.LAND_GATE`), the one that carries a verdict.
     public static let landingGate = SyncEnding.landingGate
@@ -306,6 +310,9 @@ public struct GateScreen: Equatable, Sendable {
         guard options.contains(option) else { return "\(option) is not one of this gate's options" }
         if let what = neverApplied, !isNoAnswer(option) {
             return "\(what) is answered only by a person at the terminal: \(terminalCommand(option))"
+        }
+        if writesDatabase, !isNoAnswer(option), let held = backupHold?.holdsApproval {
+            return held
         }
         if let verdict, !isNoAnswer(option), !mayApply(verdict) {
             if name == Self.pairRekordboxGate {
