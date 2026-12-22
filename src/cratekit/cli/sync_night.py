@@ -208,6 +208,7 @@ class _Firing:
             "land_name": None,
             "downloaded": None,
             "download_refused": [],
+            "set_aside": [],
             # U1089. The pass's pair step: the pairs waiting at a pair gate,
             # its run and gate, and its state; None when it planned no pairs.
             "pairs_waiting": None,
@@ -630,6 +631,13 @@ def _pass_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
             for row in summary.get("download_refused") or ()
             if isinstance(row, dict)
         ],
+        # The second copies of one recording the pass moved out (U1198).
+        "set_aside": [
+            {"file": str(copy.get("file")), "moved_to": str(copy.get("moved_to")),
+             "kept": (one.get("kept") or {}).get("file")}
+            for one in summary.get("set_aside") or ()
+            for copy in one.get("aside") or ()
+        ],
         **_pair_fields(summary),
         **_move_fields(summary),
         # The tracks the pass left behind and the log that names them (U1088).
@@ -763,6 +771,14 @@ def _show_last(ctx: Context) -> Envelope:
         )
         rows.append({"key": "sync.night.download_refused", "title": "download refused",
                      "status": "info", "detail": refused, "remedy": None})
+    if record and record.get("set_aside"):
+        moved = "; ".join(
+            f"{row.get('file')} is now {row.get('moved_to')}"
+            + (f", {row['kept']} kept" if row.get("kept") else "")
+            for row in record["set_aside"]
+        )
+        rows.append({"key": "sync.night.set_aside", "title": "second copies set aside",
+                     "status": "info", "detail": moved, "remedy": None})
     if record and record.get("leftovers"):
         rows.append({"key": "sync.night.leftovers", "title": "left behind", "status": "info",
                      "detail": f"{record['leftovers']} track(s), named by crate sync leftovers "
@@ -1033,6 +1049,8 @@ def _ended(
         spend += f"; {len(refused)} track(s) refused by the download: " + ", ".join(
             f"{row['item_id']} ({row['reason']})" for row in refused
         )
+    if aside := firing.fields.get("set_aside"):
+        spend += f"; {len(aside)} second copy(s) of one recording set aside"
     spend += _pair_words(firing) + _move_words(firing)
     head = firing.head
     if continued:

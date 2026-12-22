@@ -123,6 +123,13 @@ class PathsConfig:
     #: round-trips into the acquisition adapter's setting (KTD20).
     download_staging: Path
 
+    @property
+    def set_aside(self) -> Path:
+        """Beside the staging folder, where a pass sets aside a second copy of one
+        recording (U1198): never the library's music, wherever staging sits."""
+        staging = Path(self.download_staging).expanduser().absolute().resolve()
+        return staging.with_name(f"{staging.name}-duplicates")
+
 
 @dataclass(frozen=True, slots=True)
 class ProfileConfig:

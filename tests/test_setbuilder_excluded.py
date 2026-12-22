@@ -254,8 +254,10 @@ def assert_nothing_from(document: dict, folder: Path) -> None:
 
 @pytest.mark.parametrize(
     ("state_dirname", "where"),
-    [(None, "state"), ("Cratekit State", "state"), (None, "staging"), (None, "tilde-staging")],
-    ids=["state-folder", "renamed-state-folder", "download-staging", "tilde-staging"],
+    [(None, "state"), ("Cratekit State", "state"), (None, "staging"), (None, "tilde-staging"),
+     (None, "set-aside")],
+    ids=["state-folder", "renamed-state-folder", "download-staging", "tilde-staging",
+         "copies-set-aside"],
 )
 def test_setbuild_ranks_around_the_library_file_and_names_no_copy(
     configure, library, place, monkeypatch, state_dirname, where
@@ -269,6 +271,8 @@ def test_setbuild_ranks_around_the_library_file_and_names_no_copy(
     folder = (
         config.library_state_dir(cfg) / "local" / "rehearsals" / "X" / "staging"
         if where == "state"
+        else library / "Downloads-duplicates" / "2026-01-01_synced"  # U1198
+        if where == "set-aside"
         else Path(cfg.paths.download_staging).expanduser()
     )
     if where == "tilde-staging":
@@ -303,14 +307,15 @@ def test_a_companion_held_only_in_staging_is_left_out_of_the_set(configure, libr
     assert titles == {"Same Key Lower", "Neighbour Up"}
 
 
-@pytest.mark.parametrize("where", ["state", "staging"])
+@pytest.mark.parametrize("where", ["state", "staging", "set-aside"])
 def test_an_anchor_inside_an_excluded_folder_is_refused_naming_the_folder(
     configure, library, place, where
 ):
     cfg = configure()
     state = config.library_state_dir(cfg)
     rehearsal = state / "local" / "rehearsals" / "X" / "staging"
-    folder = rehearsal if where == "state" else Path(cfg.paths.download_staging)
+    aside = library / "Downloads-duplicates"
+    folder = {"state": rehearsal, "set-aside": aside}.get(where, Path(cfg.paths.download_staging))
     held = a_library_with_staging_copies(place, folder.relative_to(library))
 
     document = exited(envelope_of(["setbuild", str(held["staged"])]), ExitCode.PRECONDITION)
@@ -318,7 +323,10 @@ def test_an_anchor_inside_an_excluded_folder_is_refused_naming_the_folder(
     assert cause["reason"] == "setbuild-anchor-not-indexed"
     named = str(state) if where == "state" else str(folder)
     assert cause["detail"]["excluded_by"] == named
-    words = "Cratekit's own state folder" if where == "state" else "download staging folder"
+    words = {
+        "state": "Cratekit's own state folder", "staging": "download staging folder",
+        "set-aside": "folder for copies set aside",
+    }[where]
     assert words in cause["message"], cause["message"]
     assert named in cause["message"]
     assert "is not in the library index" not in cause["message"]
