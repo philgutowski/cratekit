@@ -311,4 +311,73 @@ final class GateTests: XCTestCase {
         XCTAssertTrue(outcome.lines.contains { $0.text == "remedy: run-backup" })
         XCTAssertNil(outcome.continuing("id-fixture-1", availability: .available(passRun: nil)))
     }
+
+    // MARK: the backup check before Approve (U1177)
+
+    /// A session over `fixture` whose backup check answers `ack`, counting its asks.
+    private final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        func ask() { lock.lock(); count += 1; lock.unlock() }
+        var times: Int { lock.lock(); defer { lock.unlock() }; return count }
+    }
+
+    private func checked(_ fixture: String, ack: String) async throws -> (GateSession, Fake, Asked) {
+        let fake = Fake([try result(fixture)])
+        let outcome = AcknowledgmentOutcome(try result(ack))
+        let asked = Asked()
+        let made = GateSession(run: { call, _ in fake.run(call) }, acknowledge: {
+            asked.ask()
+            return outcome
+        })
+        _ = await made.open("run-fixture")?.value
+        return (made, fake, asked)
+    }
+
+    func testAWritingGateHoldsEveryAnswerButNoWhenTheBackupCheckRefuses() async throws {
+        let (made, fake, asked) = try await checked("run_show_cut", ack: "ack_too_old")
+        let read = try XCTUnwrap(made.phase.shownScreen)
+        XCTAssertTrue(read.writesDatabase)
+        XCTAssertEqual(asked.times, 1)
+        let held = try XCTUnwrap(read.backupHold?.holdsApproval)
+        XCTAssertTrue(held.contains("Make a backup"), held)
+        for option in read.options where !read.isNoAnswer(option) {
+            XCTAssertEqual(read.unavailable(option), held, option)
+            guard case .refused(let why) = made.answer(option, confirmedOn: read) else {
+                return XCTFail("\(option) was sent over a backup too old")
+            }
+            XCTAssertEqual(why, held)
+        }
+        XCTAssertNil(read.defaultOption)
+        XCTAssertEqual(fake.seen.count, 1, "an answer was sent")
+        XCTAssertTrue(made.answersSent.isEmpty)
+    }
+
+    func testAWritingGateOffersItsAnswersWhenTheBackupCheckMints() async throws {
+        let (made, _, asked) = try await checked("run_show_cut", ack: "ack_minted")
+        let read = try XCTUnwrap(made.phase.shownScreen)
+        XCTAssertEqual(asked.times, 1)
+        XCTAssertNil(read.backupHold)
+        let plain = try screen("run_show_cut")
+        XCTAssertEqual(read, plain)
+        for option in read.options { XCTAssertEqual(read.unavailable(option), plain.unavailable(option), option) }
+    }
+
+    func testAGateThatWritesNoDatabaseAsksNoBackupCheck() async throws {
+        let (made, _, asked) = try await checked("run_show_other_verb", ack: "ack_too_old")
+        let read = try XCTUnwrap(made.phase.shownScreen)
+        XCTAssertFalse(read.writesDatabase)
+        XCTAssertEqual(asked.times, 0)
+        XCTAssertNil(read.backupHold)
+    }
+
+    func testTheHoldSaysWhatIsMissing() {
+        let drive = AcknowledgmentOutcome.refused(
+            message: "the library volume is not mounted", remedy: "mount-library-volume", steps: [], ages: [])
+        XCTAssertEqual(drive.holdsApproval,
+                       "Approve waits for the library drive: connect it, then open this approval again.")
+        let failed = AcknowledgmentOutcome.failed("crate session ack was stopped after 30 seconds")
+        XCTAssertTrue(try XCTUnwrap(failed.holdsApproval).contains("could not run"))
+        XCTAssertNil(AcknowledgmentOutcome.minted(ages: [], already: true).holdsApproval)
+    }
 }

@@ -82,6 +82,10 @@ public struct GateScreen: Equatable, Sendable {
     /// The root `--calls` (and `--calls-per-hour`) the screen says the
     /// continued verb needs (U1089), empty when it names none.
     public var callArguments: [String] = []
+    /// The backup check this screen was read with when it holds Approve (U1177):
+    /// set by `GateSession` on a screen whose gate writes the database when
+    /// `crate session ack --as app` neither minted nor found an acknowledgment.
+    public var backupHold: AcknowledgmentOutcome? = nil
 
     /// The landing's own gate (`tail.LAND_GATE`), the one that carries a verdict.
     public static let landingGate = SyncEnding.landingGate
@@ -288,6 +292,9 @@ public struct GateScreen: Equatable, Sendable {
             return "No screen of this gate can be shown (\(missing.reason)); show it again with \(missing.command)"
         }
         guard options.contains(option) else { return "\(option) is not one of this gate's options" }
+        if writesDatabase, !isNoAnswer(option), let held = backupHold?.holdsApproval {
+            return held
+        }
         if let verdict, !isNoAnswer(option), !verdict.appMayApply {
             return "\(option) is unavailable: \(verdict.words.lowercasedFirst), and the app"
                 + " applies a landing only over a rehearsal that is equal or differs only in paths"
