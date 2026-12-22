@@ -4767,3 +4767,39 @@ modules calls its function on its apply path.
 
 **Closes when:** the guard parses each own path verb's module for a call of
 the named function, as it does for `assert_may_apply`. Ledger only.
+
+---
+
+## R-2883. A rehearsed first landing of a year approved after its owned twin is refused to the app until the next pass rehearses it again
+
+**Found:** at the review of #1687, U1172, 2026-12-22.
+
+**The mechanism.** A landing on the rehearsal rule is rehearsed on a copy that holds no `Custom Playlists <year>`. If the pass's owned twin is approved first and makes that folder, the landing refuses `decision-stale`. Planned again, its plan names the folder's row, which its rehearsal did not, so its verdict is `differs-in-writes` (`twins.folder.folder_id`). The app never applies that verdict (`land_cli.assert_app_may_apply`). The next rehearsal makes it equal, and the landing then writes into the one folder.
+
+**Measured cost.** Driven in `tests/test_u1172_year_folder_once.py` with the threshold set to 0. The app's Approve is refused with a message naming the differing field and `crate run decide`, nothing is written, and no second folder is made. A landing that only adds is not on the rule and goes straight through, which is the usual first landing of a year. A DJ answering in the app waits for one more Sync.
+
+**Closes when:** the landing's rehearsal verdict reads a year folder made since the rehearsal, holding none of the landing's twin names, as a path difference. Or Phillip decides one more pass is enough. Ledger only.
+
+---
+
+## R-2884. A landing refused stale because an owned twin made the year folder since its plan does not say the folder is why
+
+**Found:** at the review of #1687, U1172, 2026-12-22.
+
+**The mechanism.** When a pass's owned twin is approved first and makes `Custom Playlists <year>`, the landing approved after it refuses `decision-stale` at its gate. The message is the gate layer's own, "the decision on 'intake.land.native' was made against a plan that has since changed". Its `custom playlist twins` line reads `Custom Playlists <year> / <name>` before and after, since the folder's row is in the plan's identity and not on its screen. So the screen a person approves again looks the same as the one they approved.
+
+**Measured cost.** Driven at U1172's round one on a disposable database: nothing is written, nothing is lost, and the second approval writes into the folder the twin made. A person is shown a refusal and an identical plan, with no reason given.
+
+**Closes when:** the landing's screen says whether it makes the year folder or finds it, so a stale refusal over a folder made since reads differently, or the stale refusal names the folder. Ledger only: a wording gap, no false claim.
+
+---
+
+## R-2885. Two processes answering a landing's gate and its owned twin's gate at the same moment are not driven
+
+**Found:** at the review of #1687, U1172, 2026-12-22.
+
+**The mechanism.** U1172 drives the two gates answered one after the other, in both orders. The second always refuses stale, so one `Custom Playlists <year>` is made. Reading `twins.write` and the landing's write, each rechecks the folder (`twins.recheck`, `twins.recheck_landing`, `_refind`) inside its own guarded transaction before it commits. Two commits racing between one write's recheck and its commit were not driven.
+
+**Measured cost.** Not driven, so neither reachability nor cost is measured. The app answers one gate at a time, and the pass runs one verb at a time.
+
+**Closes when:** a test drives both writes from two processes, each held between its recheck and its commit, and reads one folder. Or a lock shared by the two writers is shown to serialize them. Ledger only.
