@@ -175,13 +175,23 @@ def opened(cfg: config.Config, path=None, **kwargs):
         rb_writer.close_db(db)
 
 
+#: The gates of the tag verbs whose every write needs an equal rehearsal (U1179).
+REHEARSED_GATES = frozenset({"tag.rows.confirm", "tag.suggest.confirm", "tag.set.confirm"})
+
+
 def decided(verb: list[str], gate: str = GATE, answer: str = "apply") -> tuple[str, dict]:
-    """The verb refused at its explicit gate and ``answer`` recorded: the run and the refusal."""
+    """The verb refused at its explicit gate and ``answer`` recorded: the run and the refusal.
+
+    A plan that writes, about to be applied, is rehearsed under its run first
+    where the rule holds the verb (U1179)."""
     code, refused = drive(verb)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
     assert detail["gate"] == gate and detail["explicit"] is True
     run_id = refused["run_id"]
+    if answer == "apply" and gate in REHEARSED_GATES and detail["shown"]["plan writes"]["changes"]:
+        code, envelope = drive(["--run", run_id, *verb, "--rehearse"])
+        assert code == int(ExitCode.OK), envelope
     code, envelope = drive(["run", "decide", run_id, gate, answer, "--actor", "a-person"])
     assert code == int(ExitCode.OK), envelope
     return run_id, refused
@@ -1082,8 +1092,13 @@ def test_the_plan_is_read_with_rekordbox_open_and_the_write_refuses(
     cfg = acknowledged
     build(cfg, silence, Track("30", OLD, MELODIC))
     monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: True)
+    code, offered = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), offered
+    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: False)
+    run_id, _refused = decided(VERB)
 
-    code, running, _refused = acts(VERB)
+    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: True)
+    code, running = drive(["--run", run_id, *VERB])
     assert code != int(ExitCode.OK), running
     assert running["cause"]["reason"] == "rekordbox-running", running
     assert _genre_of(cfg, "30") == OLD and session.records(cfg) == ()
@@ -1140,6 +1155,8 @@ def test_a_person_reads_the_counts_and_the_pairs_at_the_gate_and_after_the_write
     assert "takes no inline answer" in screen
 
     run_id = screen.rsplit("crate run decide ", 1)[1].split()[0]
+    code, text = drive_human(["--run", run_id, *VERB, "--rehearse"])
+    assert code == int(ExitCode.OK) and "rehearsed on a copy" in text, text
     decided_code, envelope = drive(["run", "decide", run_id, GATE, "apply", "--actor", "a-person"])
     assert decided_code == int(ExitCode.OK), envelope
     code, text = drive_human(["--run", run_id, *VERB])

@@ -46,6 +46,9 @@ def test_row_genres_written_from_their_files(stage, acknowledged, silence):
     refused = stage.json(*VERB)
     assert refused.code == int(ExitCode.DECISION_REQUIRED), refused.stdout
     run_id = refused.envelope["run_id"]
+    # REHEARSED FIRST (U1179): the rows on a copy, nothing real written.
+    assert stage.json("--run", run_id, *VERB, "--rehearse").code == OK
+    assert _genre_of(cfg, "30") == OLD
     assert stage.decide(run_id, GATE, "apply").code == OK
 
     written = stage.json("--run", run_id, *VERB)

@@ -273,6 +273,9 @@ def test_suggest_written_behind_its_gate_and_then_nothing_left(stage, machine, s
 
     assert stage.crate(*SUGGEST).code == DECISION
     run_id = first_act(stage, *SUGGEST)
+    # REHEARSED FIRST (U1179): the rows on a copy, no file and no real row written.
+    assert stage.json("--run", run_id, *SUGGEST, "--rehearse").code == OK
+    assert not tags.read_genre_from_file(paths["10"]) and genre_of(machine, "10") == ""
     assert stage.decide(run_id, GATE, "apply").code == OK
     written = stage.json("--run", run_id, *SUGGEST)
     assert written.code == OK, written.stdout
@@ -308,9 +311,16 @@ def test_suggest_refusals(stage, machine, silence, monkeypatch):
     assert tags.write_tags(paths["11"], {"genre": DEEP})
     assert stage.json("--run", run_id, *SUGGEST).code != OK
 
-    # rekordbox running: the plan is read and the write refused.
-    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: True)
+    # Never rehearsed: the write is refused.
     run_id = first_act(stage, *SUGGEST)
+    assert stage.decide(run_id, GATE, "apply").code == OK
+    assert stage.json("--run", run_id, *SUGGEST).code != OK
+    assert genre_of(machine, "10") == ""
+
+    # rekordbox running: the plan is read and the write refused.
+    run_id = first_act(stage, *SUGGEST)
+    assert stage.json("--run", run_id, *SUGGEST, "--rehearse").code == OK
+    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: True)
     assert stage.decide(run_id, GATE, "apply").code == OK
     assert stage.crate("--run", run_id, *SUGGEST).code != OK
     assert genre_of(machine, "10") == ""
@@ -324,6 +334,7 @@ def test_suggest_asks_the_catalogue_once_across_the_two_acts(
     asked = recorded(monkeypatch, {"track 10": SearchHit(genre=DEEP, source="beatport")})
 
     run_id = first_act(stage, *SUGGEST, "--catalogue")
+    assert stage.json("--run", run_id, *SUGGEST, "--catalogue", "--rehearse").code == OK
     assert stage.decide(run_id, GATE, "apply").code == OK
     written = stage.json("--run", run_id, *SUGGEST, "--catalogue")
     assert written.code == OK, written.stdout
