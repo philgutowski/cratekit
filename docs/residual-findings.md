@@ -561,6 +561,8 @@ run whose gate passed and applied. Ledger only.
 
 **Closes when:** a test reads the gate's context for that line, and the apply reads the mark and the Exports titles again. Ledger only.
 
+**Amended 2026-12-22, U1189 (issue #1678).** The test half is held: `tests/test_playlist_redate.py::test_an_exported_copy_whose_record_is_already_under_its_new_name_says_so_at_the_gate` reads the gate's line and that it never names a move onto itself (row D1 of `docs/mutation/u1189.md`, killed). The code half, the apply reading the archive mark and the Exports titles again, stays open here.
+
 ---
 
 ## R-2638. A backfill apply that breaks after creating a set's playlist leaves it recorded and empty, and the backfill never fills it
@@ -1140,6 +1142,8 @@ the same kill and it is filed as the base's. Ledger only.
 
 **Closes when:** a mutation table over the guards reads every row killed, with a sync land continuation test among them. Ledger only.
 
+**Closed 2026-12-22, U1189 (issue #1678).** Each guard fails a test with it alone removed: the header comparison, the empty list check and the job's handler key, library and list path in `tests/test_intake_missing.py`, `written_file`'s suffix exclusion in `tests/test_adapter_contract.py` (on a filesystem that tells case apart), and `tests/test_sync_land.py::test_a_pass_continued_over_its_kept_copy_retries_its_download_and_reaches_its_gate` drives `sync land --pass-run` over a kept copy (rows B2 to B8 of `docs/mutation/u1189.md`, killed). The manifest check was already killed by `test_only_a_list_that_lost_tracks_keeps_the_copy`.
+
 ---
 
 ## R-2664. A kept copy's manifest rewritten by hand under the same ids is accepted
@@ -1163,6 +1167,8 @@ the same kill and it is filed as the base's. Ledger only.
 **Measured cost.** None measured. The review's mutations M6, M7 and M9 left 407 tests passing; its driven run of a stopped pair's misses showed the next plan asking only the row not yet asked, as intended.
 
 **Closes when:** a test reads a carried entry under a bumped reader and under a read naming fewer tracks, a test reads a discovery stop's message, and a test reads a stopped pair's miss reused. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** `tests/test_sync_pair_held.py` reads a carried entry under a bumped reader and under a read naming fewer tracks (rows C5, C6), a discovery stop's message with none left out, through the verb and on the planner (C7), and a stopped pair's miss not asked again (C8). C6 to C8 are in `docs/mutation/u1189.md`, C5 past its cap, all killed.
 
 ---
 
@@ -1722,6 +1728,8 @@ unsupported heart case changes only the batch's name.
 
 **Closes when:** a test lands a set with a heart beside it and a pass whose
 only unplaced heart stays in staging. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** `tests/test_u135_set_inbox_join.py` lands a set with a heart beside it through `intake land` (row A7) and a set whose every file an account playlist claims (A10), and `tests/test_intake_land_homed_native.py` a pass whose only unplaced heart stays in staging (A8). The set half of the batch write (A9) is driven at `native.apply_rows` directly, since no verb produces a set plan with every row homed (two candidates driven, neither does). A7 to A9 are in `docs/mutation/u1189.md`, A10 past its cap, all killed.
 
 ---
 
@@ -2940,6 +2948,8 @@ or the floor is held above zero. Ledger only.
 
 **Closes when:** `_continue_command` takes the pass's own flags at every call, and a test reads one `closed_again` row after a rehearsal that found nothing in a `--pairs` pass. Ledger only: no named cost was driven.
 
+**Amended 2026-12-22, U1189 (issue #1678).** The test half is held: `tests/test_sync_land_rekordbox_open.py::test_a_pairs_pass_whose_rehearsal_found_nothing_carries_one_closed_again_row` reads one `closed_again` row (row B9 of `docs/mutation/u1189.md`, killed). The code half, `_continue_command` keeping a pass's own flags at every call, stays open here.
+
 ---
 
 ## R-2777. A long pass's tag guess and name apply read the live database in place while rekordbox may be open
@@ -3023,6 +3033,8 @@ or the floor is held above zero. Ledger only.
 **Measured cost.** None today; the branches behave as designed. A later change that dropped one would leave that list's held read trusted, so the next plan would refuse again at about 850 calls a check.
 
 **Closes when:** the fixture world serves a shortfall and unread tracks at a pinned stamp, and a test drives each branch to a let go. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** The fixture world serves unread tracks and a shortfall at a pinned stamp (`World.unreadable`, `World.withheld`), and `tests/test_sync_pair_let_go.py::test_a_list_moved_at_its_stamp_only_in_what_it_cannot_read_is_let_go` drives the withheld and unread branches, plain and part written, to a let go (rows C1 to C3 of `docs/mutation/u1189.md`, C4 past its cap, all killed). The part written cases mark the pair's account step by hand rather than stop a write between its gates.
 
 ---
 
@@ -3168,6 +3180,8 @@ the second is covered by the layer before it and the one after.
 **Closes when:** a test drives a removal that fails before any chunk lands and
 asserts the clause is absent, and a direct `plan_set(take_off=True)` call on no
 set asserts the refusal. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** `tests/test_export_set.py` drives a removal that fails before any chunk lands and reads no taken off clause (row D2 of `docs/mutation/u1189.md`), and calls `plan_set(take_off=True)` on no set and reads the refusal (D3, past the cap), both killed.
 
 ---
 
@@ -3518,6 +3532,8 @@ attended skill, closed at a sitting.
 **Measured cost.** None driven: with a second active row for one file, that row is left `not-one-row` and the other placed (review probe), and the unmatched path answers the same reason. A maintainer facing gap.
 
 **Closes when:** a test drives a file matched to another single active row with the unmatched guard removed, or the two branches become one. Ledger only.
+
+**Closed 2026-12-22, U1189 (issue #1678).** `tests/test_adopt_vox_filing.py` holds the unmatched branch and the final branch each alone (rows D4, D5 of `docs/mutation/u1189.md`, killed), by editing the resort check's report, since a second active row in the fixture library reads as ambiguous and never reaches the final branch.
 
 ---
 
