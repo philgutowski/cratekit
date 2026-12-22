@@ -614,3 +614,49 @@ def test_a_stale_rewording_fails_rather_than_excusing_nothing(entry, says):
     problems = _lost(_fragments(), REWORDINGS + (entry._replace(unit="U0"),))
     assert len(problems) == 1
     assert says in problems[0]
+
+
+def test_a_landing_that_warns_writes_byte_for_byte_what_it_would_without(tmp_path, board):
+    """U1191: the warning reads the ledger as it stood and changes nothing landed."""
+    shared = "Kills `tests/test_x.py::test_y` in `pair.plan()`.\n"
+    files = {
+        "u1-a": _residual("Names the open entry's test") + shared,
+        "u1-b": _residual("Names the first one's symbol") + "Also `pair.plan`.\n",
+    }
+    ledger_text = LEDGER_TEXT + "\nThe open one kills `tests/test_x.py::test_y`.\n"
+    runs = {}
+    for warned in (False, True):
+        root = tmp_path / str(warned)
+        root.mkdir()
+        ledger, folder = _folder(root, **files)
+        ledger.write_text(ledger_text)
+        overlaps = [] if warned else None
+        landed = board.land_residuals(ledger, folder, overlaps=overlaps)
+        runs[warned] = (landed, ledger.read_bytes(), sorted(p.name for p in folder.iterdir()))
+        if warned:
+            assert overlaps == [
+                (13, "tests/test_x.py::test_y", 12, "The highest, past a gap"),
+                (14, "pair.plan", 13, "Names the open entry's test"),
+            ]
+    assert runs[True] == runs[False]
+    assert runs[True][2] == []
+
+
+def test_the_landing_prints_its_warnings_after_the_numbers_and_exits_0(
+    tmp_path, monkeypatch, capsys, board
+):
+    root = tmp_path / "repo"
+    run = _seed(root)
+    ledger = root / "docs" / "residual-findings.md"
+    ledger.write_text(LEDGER_TEXT + "\nNames `crate_sync.land`.\n")
+    folder = root / "docs" / "residuals"
+    (folder / "u9-a.md").write_text(_residual("A second about the same") + "`crate_sync.land`\n")
+    _commit(run, "u9")
+    monkeypatch.setattr(board, "LEDGER", ledger)
+    monkeypatch.setattr(board, "RESIDUALS_DIR", folder)
+    assert board.cmd_residuals(SimpleNamespace(land=True)) == 0
+    out = capsys.readouterr().out
+    assert out.index("R-13. A second about the same") < out.index(
+        "R-13 names `crate_sync.land`, as R-12 does: The highest, past a gap"
+    )
+    assert "read those entries before filing a card" in out

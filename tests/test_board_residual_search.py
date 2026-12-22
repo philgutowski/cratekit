@@ -103,3 +103,119 @@ def test_a_search_reads_every_archive_and_says_where_each_hit_is(board, tmp_path
         1: "The oldest token leak", 2: "A heart is dropped", 3: "A middle token expiry",
         4: "Sync reads nothing", 5: "The newest token refresh",
     }
+
+
+# U1191: a new residual naming what an open entry already names is warned on.
+
+
+def _entry(number: int, body: str, closed: bool = False) -> str:
+    shut = "**Closed 2026-12-20, by a later unit.** Done.\n\n" if closed else ""
+    return f"\n---\n\n## R-{number}. Entry {number}\n\n**Found:** U{number}.\n\n{shut}{body}\n"
+
+
+def _ledger(*entries: str) -> str:
+    return "# Residual findings\n" + "".join(entries)
+
+
+def _new(title: str, body: str) -> str:
+    return f"---\ntitle: {title}\nfound: at a review, U1, 2026-12-22.\n---\n\n{body}\n"
+
+
+def test_a_new_entry_naming_an_open_entrys_test_is_warned_once(board):
+    test = "tests/test_x.py::test_y"
+    ledger = _ledger(_entry(4, f"Kills `{test}` and `test_y`."), _entry(5, "Unrelated `a_b`."))
+    rows = board.shared_identifiers([(9, _new("New", f"Names `{test}` and `test_y()`."))], [ledger])
+    assert rows == [(9, "test_y", 4, "Entry 4"), (9, test, 4, "Entry 4")]
+    lines = board.overlap_lines(rows, lambda key: f"R-{key}")
+    assert lines == [f"R-9 names `test_y`, `{test}`, as R-4 does: Entry 4"]
+
+
+def test_a_closed_entry_and_a_common_identifier_are_never_warned_on(board):
+    closed = _ledger(_entry(4, "Names `mod.func`.", closed=True))
+    assert board.shared_identifiers([(9, "Names `mod.func`.")], [closed]) == []
+    six = _ledger(*(_entry(n, "Names `jobs.drive`.") for n in range(1, 7)))
+    assert board.shared_identifiers([(9, "Names `jobs.drive`.")], [six]) == []
+    five = _ledger(*(_entry(n, "Names `jobs.drive`.") for n in range(1, 6)))
+    assert len(board.shared_identifiers([(9, "Names `jobs.drive`.")], [five])) == 5
+    # Every file of the ledger counts toward the cap, the archives included.
+    split = [_ledger(*(_entry(n, "`jobs.drive`") for n in range(1, 4))),
+             _ledger(*(_entry(n, "`jobs.drive`") for n in range(4, 7)))]
+    assert board.shared_identifiers([(9, "Names `jobs.drive`.")], split) == []
+
+
+@pytest.mark.parametrize(
+    ("span", "named"),
+    [
+        ("crate sync land", None),
+        ("apply", None),
+        ("README.md", None),
+        ("docs/METHOD.md", None),
+        ("--known-failures", None),
+        ("v0.24.0", None),
+        ("land_residuals()", "land_residuals"),
+        ("Class.method", "Class.method"),
+        ("_private", "_private"),
+        ("test_thing", "test_thing"),
+        ("scripts/board.py", "scripts/board.py"),
+        ("src/cratekit/x.py::f", "src/cratekit/x.py::f"),
+        ("tests/test_x.py", "tests/test_x.py"),
+    ],
+)
+def test_only_a_whole_span_shaped_as_a_test_or_symbol_is_an_identifier(board, span, named):
+    assert board.identifiers(f"See `{span}` here.") == (set() if named is None else {named})
+
+
+def test_two_waiting_files_sharing_a_symbol_warn_on_each_other(board):
+    rows = board.shared_identifiers(
+        [("u1-a.md", _new("First", "In `pair.plan`.")), ("u1-b.md", _new("Second", "`pair.plan`"))],
+        [_ledger(_entry(4, "Nothing named."))],
+    )
+    assert rows == [("u1-b.md", "pair.plan", "u1-a.md", "First")]
+
+
+def _listing(board, monkeypatch, tmp_path, ledger_text, files):
+    ledger = tmp_path / "residual-findings.md"
+    if ledger_text is not None:
+        ledger.write_text(ledger_text)
+    folder = tmp_path / "residuals"
+    folder.mkdir()
+    for name, text in files.items():
+        (folder / name).write_text(text)
+    monkeypatch.setattr(board, "LEDGER", ledger)
+    monkeypatch.setattr(board, "RESIDUALS_DIR", folder)
+    before = {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    code = board.cmd_residuals(SimpleNamespace(land=False))
+    assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+    return code
+
+
+def test_the_listing_prints_the_warnings_and_writes_nothing(board, monkeypatch, tmp_path, capsys):
+    files = {"u1-a.md": _new("A new one", "Kills `tests/test_x.py::test_y`.")}
+    ledger = _ledger(_entry(4, "Kills `tests/test_x.py::test_y`."))
+    assert _listing(board, monkeypatch, tmp_path, ledger, files) == 0
+    out = capsys.readouterr().out
+    assert "docs/residuals/u1-a.md names `tests/test_x.py::test_y`, as R-4 does: Entry 4" in out
+    assert out.rstrip().endswith("before the merge.")
+
+
+def test_a_listing_with_no_overlap_prints_no_warning(board, monkeypatch, tmp_path, capsys):
+    files = {"u1-a.md": _new("A new one", "Kills `tests/test_z.py`.")}
+    assert _listing(board, monkeypatch, tmp_path, _ledger(_entry(4, "`a.b`")), files) == 0
+    assert "names" not in capsys.readouterr().out
+
+
+def test_a_missing_or_unreadable_ledger_refuses_never_reads_as_no_overlap(
+    board, monkeypatch, tmp_path, capsys
+):
+    gone = tmp_path / "gone"
+    gone.mkdir()
+    assert _listing(board, monkeypatch, gone, None, {"u1-a.md": _new("A new one", "`a.b`")}) == 2
+    assert "no residual ledger at" in capsys.readouterr().err
+    with pytest.raises(FileNotFoundError, match="no residual ledger"):
+        board.ledger_texts(tmp_path / "nowhere.md")
+    ledger = tmp_path / "residual-findings.md"
+    ledger.write_text(_ledger())
+    (tmp_path / "ledger").mkdir()
+    (tmp_path / "ledger" / "R-0001-R-0002.md").write_bytes(b"\xff\xfe not text")
+    with pytest.raises(OSError, match="R-0001-R-0002.md"):
+        board.ledger_texts(ledger)
