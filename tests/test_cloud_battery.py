@@ -633,6 +633,8 @@ def test_each_place_is_given_only_where_it_is_what_it_names(places, monkeypatch)
 def test_a_memory_run_whose_disk_rerun_cannot_be_given_is_refused_before_it_runs(
         places, tmp_path, monkeypatch, capsys):
     """The disk the rerun needs is checked first, never after a whole run in memory."""
+    # The list is empty on main since U1173, so a listed test stands in.
+    monkeypatch.setattr(battery, "ON_DISK", (NEEDS_A_DISK,))
     monkeypatch.setattr(battery, "disk_root", lambda: places[0])
     _refuse_runs(monkeypatch)
     assert battery.main(["baseline", "--temp", "memory"]) == 1
