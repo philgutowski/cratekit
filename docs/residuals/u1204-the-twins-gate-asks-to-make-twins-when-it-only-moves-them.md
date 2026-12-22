@@ -14,7 +14,8 @@ right, and the digest binds them.
 **Measured cost.** Driven on a fixture library: the question reads wrong over
 a correct screen, and nothing is written that the screen does not name.
 Changing it in U1204 would have changed the screen of an installation that
-maps no folder, which that card forbids.
+maps no folder, which that card forbids. R-2669 names the same gate for another
+reason, an offer that outlives its playlist, and is not this.
 
 **Closes when:** the prompt covers both plans, or a gate's question can be
 chosen by its plan. Ledger only.
