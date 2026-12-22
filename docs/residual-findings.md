@@ -4603,3 +4603,50 @@ only.
 **Measured cost.** None reached: no input the review built produces a read back that differs, so it is a defensive line, not a guard. A maintainer might read it as a tested guarantee.
 
 **Closes when:** a test drives a write that lands a different text (a fake filesystem whose write is lost), or the line is dropped and the record says the substitution is its own proof. Ledger only.
+
+---
+
+## R-2875. Doctor notes a pre release below its bound as unread rather than outside, and its version readers take any Unicode digit
+
+**Found:** at the review of #1689, U1174, 2026-12-22.
+
+**The mechanism.** `_release_of` in `src/cratekit/cli/doctor_library.py`
+returns None for a pre or development release, so `install.dependency_versions`
+reads SQLAlchemy `2.1.0b1` against `>=2.1.10,<2.2` as "in a shape this check
+cannot read", a note with no `warn:` and no reinstall command, though PEP 440
+puts it outside. Both `_release_of` and `doctor_model._parse_release` test
+`str.isdigit`, so a fullwidth digit reads as a number and a superscript one
+raises, which the report turns into a failed check.
+
+**Measured cost.** Driven by the review: a real `2.1.0b1` installed to a
+scratch target reads the unread note, never ok. The Unicode digits come only
+from a hand edited dist-info, since pip refuses such versions; reachability
+unmeasured. Of 35 valid version shapes driven, none reads ok while outside.
+
+**Closes when:** a pre release is decided exactly (outside when its release
+is at or below the lower bound or at or above the upper), and both readers
+pair `isascii` with `isdigit`. Ledger only.
+
+---
+
+## R-2876. The favourites split's second reading suspends a flush that no test can reach, so its no_autoflush kills nothing
+
+**Found:** at the review of #1689, U1174, 2026-12-22.
+
+**The mechanism.** U1174 moved the retirements' reading before in
+`favorites/split.py` ahead of `_unemptied`, inside `db.session.no_autoflush`.
+That point always follows the additions' commit, or, when nothing was added,
+`spine.confined`'s own flush, so the session holds no pending work there and
+suspending the flush changes nothing today.
+
+**Measured cost.** Maintainer facing: the review instrumented the point over
+`tests/test_favorites_split.py` and `tests/test_inbox_split.py`, 17 passes,
+and found the session's new and dirty sets empty every time; deleting the
+`no_autoflush` alone kills 0 of 35 tests. Moving the reading back after
+`_unemptied` is killed by the new retirement test. No producer of work
+pending at that point was found.
+
+**Closes when:** a change puts work on the handle between the additions and
+the retirements, and a test holds the suspension then; or the block is kept
+as the twins' shape on purpose and this is read as an equivalent mutant.
+Ledger only.
