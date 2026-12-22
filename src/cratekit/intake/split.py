@@ -10,8 +10,8 @@ the account mirror and a rerun read it as a pass batch.
 THE SAME CLAIMS AS A LANDING: :func:`cratekit.intake.account_playlists.claims`
 over the batch's own files, the new members, and the collection found by path
 for the owned ones, :func:`account_playlists.resolve_owned`. The names are the
-landing's (:func:`batch_name.inbox_names`), on the day the batch's name opens
-with, so a split made weeks later names the month the batch landed in.
+landing's (:func:`batch_name.inbox_names`), on the day the batch landed, read
+from its landing's record, so a split made weeks later names that month.
 
 A PLAYLIST OF THE PLANNED NAME MADE BY HAND IS ADOPTED, never doubled: one
 live ordinary playlist directly under INBOX that no landing record names, its
@@ -273,10 +273,8 @@ def _landing_day(record: session.SessionRecord, landed: str) -> date | None:
     day = batch_day(landed)
     if day is not None:
         return day
-    try:
-        return date.fromisoformat(str(record.started)[:10])
-    except ValueError:
-        return None
+    # THE LOCAL CALENDAR'S DAY, as the landing named by and rotate reads it.
+    return rotate._local_date(str(record.started))
 
 
 def _batch_landings(records: Iterable[session.SessionRecord]) -> list[tuple[session.SessionRecord, str, str]]:
@@ -320,12 +318,14 @@ def batch_playlist(cfg: config.Config, db: Any, batch: str, root_id: str) -> Bat
     In order: the playlist the newest landing filed under the folder ``batch``
     recorded (U1162); the one landing's batch playlist live under the name
     ``batch`` now; a live playlist of a date first name ``batch`` directly
-    under INBOX that no intake record names, a batch landed before U1162. So
+    under INBOX that no record names an account or a set playlist, a batch
+    landed before U1162, proved one by its folder under the music folder. So
     Analyze, a playlist made by hand, an account or a set playlist is never a
     batch, and its removal is never planned. Anything else refuses by name,
     before a report is read.
     """
-    records, _unreadable = session.scan_log(cfg)
+    # EVERY RECORD READ, REFUSING an unreadable one, which may be the batch's.
+    records = batch_name.records(cfg)
     landings = _batch_landings(records)
     for record, playlist_id, landed in landings:
         if landed == batch:
@@ -347,24 +347,49 @@ def batch_playlist(cfg: config.Config, db: Any, batch: str, root_id: str) -> Bat
     if named:
         ((playlist_id, (record, landed)),) = named.items()
         return Batch(db.get_playlist(ID=playlist_id), landed, _landing_day(record, landed))
-    recorded = recorded_playlists(records)
+    claimed = _claimed_playlists(records)
     found = [
-        row for row in _named_children(db, batch, root_id) if str(row.ID) not in recorded
+        row for row in _named_children(db, batch, root_id) if str(row.ID) not in claimed
     ]
-    if batch_day(batch) is not None and len(found) == 1:
-        return Batch(found[0], batch, batch_day(batch))
-    if batch_day(batch) is not None and found:
+    if batch_day(batch) is not None and len(found) > 1:
         raise _batch_unfound(
             batch,
             f"{len(found)} live playlists directly under INBOX are named {batch!r}, so neither is the one",
             [str(row.ID) for row in found],
         )
+    if batch_day(batch) is not None and found:
+        # A DATE FIRST NAME IS A BATCH ONLY WITH ITS FOLDER (round two), as
+        # rotate's dated name and playlist redate prove one, so a playlist made
+        # by hand of that shape is never split and removed.
+        there = rotate.batch_folder_there(cfg, batch)
+        if there is None:
+            raise _batch_unfound(
+                batch,
+                f"the music folder could not be read, so {batch!r} is not proved a batch by its folder",
+            )
+        if there:
+            return Batch(found[0], batch, batch_day(batch))
     raise _batch_unfound(
         batch,
         f"no landing made a batch playlist live under INBOX for {batch!r}, as its folder or "
         f"its playlist's name, and no batch before U1162 directly under INBOX carries that "
         f"date first name",
     )
+
+
+def _claimed_playlists(records: Iterable[session.SessionRecord]) -> frozenset[str]:
+    """Every account and set playlist an intake record names, which is never a batch to split."""
+    ids: set[str] = set()
+    for record in records:
+        if record.workflow != ingest.INTAKE_WORKFLOW:
+            continue
+        kept = record.detail.get(native.BATCH_PLAYLIST_KEY)
+        if isinstance(kept, Mapping) and kept.get("id") and kept.get(native.INBOX_JOB_KEY):
+            ids.add(str(kept["id"]))
+        for entry in record.detail.get(ingest.INBOX_PLAYLISTS_KEY) or ():
+            if isinstance(entry, Mapping) and entry.get("id"):
+                ids.add(str(entry["id"]))
+    return frozenset(ids)
 
 
 def recorded_playlists(records: Iterable[session.SessionRecord]) -> frozenset[str]:
@@ -543,10 +568,18 @@ def _targets(
     if not claims:
         return (), ()
     bases = [batch_name.dated(one.source.name, batch_name.today()) for one in claims]
+    # ADOPTED ONLY AS THE ONE NODE OF ITS NAME DIRECTLY UNDER INBOX (round
+    # two): beside a recorded namesake it would make two live playlists of one
+    # name there, so the plan numbers past both instead.
+    beside = [
+        str(getattr(row, "Name", "") or "")
+        for row in native.inbox_nodes(db, root_id)
+        if str(getattr(row, "ParentID", "") or "") == str(root_id)
+    ]
     adoptable = {
         name: row
         for name, row in hand_made(cfg, db, root_id, bases).items()
-        if str(row.ID) != str(getattr(batch, "ID", ""))
+        if str(row.ID) != str(getattr(batch, "ID", "")) and beside.count(name) == 1
     }
     # THE ADOPTED PLAYLIST FREES ITS NAME wherever under INBOX it is held, an
     # Archive namesake included, so the plan names it and never ``<name> 2``.

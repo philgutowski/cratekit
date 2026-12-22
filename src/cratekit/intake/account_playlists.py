@@ -644,8 +644,8 @@ def _job_refused(job_id: str, why: str, *, flag: str = "--jobs") -> Exception:
         f"{flag} named {job_id!r}, which {why}, so nothing was planned or moved",
         remedy=Remedy.FIX_COMMAND_LINE,
         steps=(
-            "name only succeeded intake playlist jobs of this library, as crate job list "
-            "names them, one per account playlist",
+            "name only succeeded intake playlist jobs of this library queued by hand, as "
+            "crate job list names them, one per account playlist; a pass's jobs take --pass",
         ),
         origin=("intake.account_playlists",),
         detail={"job": job_id},
@@ -670,7 +670,8 @@ def named_jobs(cfg: config.Config, job_ids: Sequence[str]) -> tuple[tuple[jobs.J
 
     THE SECOND SOURCE OF CLAIMS beside a pass's jobs: the same jobs a pass would
     have queued, named by hand. EACH REFUSES BY NAME unless it is a SUCCEEDED
-    account playlist job of this library with a recorded name, so a landing or
+    account playlist job of this library with a recorded name, queued by hand
+    and so carrying no run (a pass's job is its pass's claim), so a landing or
     a split never guesses which playlist its files came from. In the order the
     jobs were queued, as a pass's are, so the order typed is never another plan.
     """

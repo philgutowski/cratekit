@@ -575,3 +575,87 @@ def test_a_read_back_that_is_not_the_plan_is_never_vouched_for():
         with pytest.raises(Exception) as caught:
             split.assert_read_back(plan, bad)
         assert getattr(caught.value, "cause").reason == "session-committed-unverified"
+
+
+# ── round two of the review: a date first name, a namesake, a record ──────
+
+
+def _rewrite_landing(cfg: config.Config, mutate) -> None:
+    """The plain landing's record of ``BATCH``, handed to ``mutate(path, data)``."""
+    import json
+
+    for path in sorted(Path(session.log_dir(cfg)).glob("*.json")):
+        data = json.loads(path.read_text())
+        filed = (data.get("detail") or {}).get(native.FILED_BATCH_KEY) or {}
+        if data.get("workflow") == native.WORKFLOW and filed.get("batch") == BATCH:
+            mutate(path, data)
+            return
+    raise AssertionError("no landing record of the batch")
+
+
+def test_a_hand_made_date_first_playlist_is_a_batch_only_with_its_folder(
+        native_library, silence, offline):
+    from cratekit.intake import landing
+
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    _landed(["intake", "land"])
+    named = "2026-10-20 Gig Prep"
+    batch_id = _playlist_id(cfg, root_id, BATCH_PLAYLIST)
+    with _handle(cfg) as handle:
+        made = handle.create_playlist(named, parent=handle.get_playlist(ID=root_id))
+        for song in list(handle.get_playlist_songs(PlaylistID=batch_id)):
+            handle.add_to_playlist(made, str(song.ContentID))
+        handle.session.commit()
+    before = (_inbox(cfg, root_id), _outside_inbox(cfg, root_id))
+    _refused(_split_verb(ids, named), split.BATCH_UNFOUND)
+    assert (_inbox(cfg, root_id), _outside_inbox(cfg, root_id)) == before
+    # ITS FOLDER UNDER THE MUSIC FOLDER proves it a batch landed before U1162.
+    landing.target_dir(cfg, named).mkdir(parents=True)
+    code, rehearsed = drive([*_split_verb(ids, named), "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+
+
+def test_a_set_playlist_is_never_a_batch_to_split(native_library, silence, offline):
+    cfg, _root_id = native_library
+    _two_playlists(cfg, silence)
+    _landed(["intake", "land"])
+    (record,) = [r for r in session.records(cfg)
+                 if (r.detail.get(native.BATCH_PLAYLIST_KEY) or {}).get("name") == BATCH_PLAYLIST]
+    assert split._batch_landings([record])
+    kept = {**record.detail[native.BATCH_PLAYLIST_KEY], native.INBOX_JOB_KEY: "set-job-1"}
+    as_set = session.SessionRecord.from_json(
+        {**record.to_json(), "detail": {**record.detail, native.BATCH_PLAYLIST_KEY: kept}})
+    assert split._batch_landings([as_set]) == []
+    assert str(kept["id"]) in split._claimed_playlists([as_set])
+
+
+def test_an_unreadable_record_refuses_the_split(native_library, silence, offline):
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    _landed(["intake", "land"])
+    _rewrite_landing(cfg, lambda path, data: path.write_text("{not json"))
+    before = _inbox(cfg, root_id)
+    refused = _refused(_split_verb(ids), "internal-error")
+    assert "no batch name can be called free" in refused["cause"]["message"]
+    assert _inbox(cfg, root_id) == before
+
+
+def test_a_hand_made_namesake_beside_a_recorded_one_is_numbered_past_never_adopted(
+        native_library, silence, offline):
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    _landed(["intake", "land", "--jobs", *ids])
+    with _handle(cfg) as handle:
+        handle.create_playlist(WARMUP, parent=handle.get_playlist(ID=root_id))
+        handle.session.commit()
+    again = _hand_jobs(cfg, {"pl-warm-b": ("Sunset Warmup", ("New3",))})
+    _stage(cfg, silence, "New3")
+    _landed(["intake", "land"])
+    (second,) = [r.detail[native.FILED_BATCH_KEY]["batch"] for r in session.records(cfg)
+                 if r.detail.get(native.BATCH_PLAYLIST_KEY) and r.detail.get(native.FILED_BATCH_KEY)
+                 and r.detail[native.FILED_BATCH_KEY]["batch"].startswith(BATCH)]
+    acted, _refused_first = _split(again, second)
+    (made,) = [one for one in acted["data"]["items"] if one["action"] == "playlist"]
+    assert made["playlist"] == f"{WARMUP} 2" and made["how"] == split.NEW
+    assert _inbox(cfg, root_id)[f"{WARMUP} 2"] == ["New3"]

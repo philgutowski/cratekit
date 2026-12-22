@@ -1939,8 +1939,9 @@ inbox split BATCH --jobs JOB [JOB ...]` gives a batch already landed the
 playlists `--jobs` would have made: BATCH is its folder's name, `2026-12-01
 Downloads`, or the name its INBOX playlist carries now, and its playlists are
 named for the month the batch landed in, whenever it is split. Only a batch a
-landing made is split: Analyze, a playlist made by hand, and an account or a
-set playlist refuse by name, as does a job a pass queued, whose landing takes
+landing made is split, a batch older than its landing record found by its
+date first name only while its folder is under the music folder: Analyze, a
+playlist made by hand, and an account or a set playlist refuse by name, as does a job a pass queued, whose landing takes
 `--pass`. Each track the jobs claim leaves the
 batch's playlist, and a batch left holding nothing is removed, memberships
 and that one playlist only, never a track or a file. An INBOX playlist of a

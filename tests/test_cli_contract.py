@@ -1406,13 +1406,15 @@ def _finished_account_playlist_pass_on_a_native_tree() -> list[str]:
 
 
 def _an_empty_batch_and_a_hand_job_on_a_native_tree() -> list[str]:
-    """The intake tree native, an empty batch playlist under its root, one hand job run (U1171)."""
+    """The intake tree native, an empty batch and its folder under the root, one hand job run (U1171)."""
     from cratekit.acquire import match
     from cratekit.core import jobs, rb_writer
     from cratekit.intake import cli as intake_cli
+    from cratekit.intake import landing
     from tests import cutover_fixtures
     _intake_cut_over()
     cfg = config.load()
+    landing.target_dir(cfg, "2026-10-03 Downloads").mkdir(parents=True, exist_ok=True)
     root_id = cutover_fixtures.one_root(cfg, taxonomy.default_taxonomy().intake.display)
     handle = rb_writer.open_db(rb_writer.live_db_path(cfg), cfg=cfg)
     try:
