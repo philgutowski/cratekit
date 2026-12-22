@@ -1778,14 +1778,39 @@ def _one_recording(
             own = _own_downloads(store, name, cfg)
     except (CratekitError, OSError):
         return False
-    found = one_recording.settle(cfg, name, own, plan.get("items") or ())
-    if found.settled:
-        report.summary[one_recording.SET_ASIDE_KEY] = [one.to_json() for one in found.settled]
-        said = "; ".join(one.sentence() for one in found.settled)
-        report.note("one-recording", "info", said)
-    if found.left:
-        report.note("left-in-place", "info", "; ".join(one.sentence() for one in found.left))
+    found = one_recording.Outcome()
+    try:
+        one_recording.settle(cfg, name, own, plan.get("items") or (), found)
+    finally:
+        # Said even when an interrupt ends it: a copy moved is out of the count.
+        if found.settled:
+            report.summary[one_recording.SET_ASIDE_KEY] = [
+                one.to_json() for one in found.settled
+            ]
+            said = "; ".join(one.sentence() for one in found.settled)
+            report.note("one-recording", "info", said)
+        if found.left:
+            said = "; ".join(one.sentence() for one in found.left)
+            report.note("left-in-place", "info", said)
     return bool(found.settled)
+
+
+def _set_aside_before(report: _Pass, cfg: config.Config, name: str) -> None:
+    """Name the copies an earlier run of this pass set aside and could not report."""
+    from cratekit.intake import one_recording  # noqa: PLC0415 - one module's reading
+
+    folder = one_recording.aside_folder(cfg, name)
+    ours = {
+        copy["moved_to"] for one in report.summary.get(one_recording.SET_ASIDE_KEY) or ()
+        for copy in one["aside"]
+    }
+    try:
+        earlier = sorted(p.name for p in folder.iterdir() if str(p) not in ours)
+    except OSError:
+        return
+    if earlier:
+        said = f"{len(earlier)} file(s) this pass set aside before it was continued are in {folder}"
+        report.note("one-recording", "info", f"{said}: {', '.join(earlier)}")
 
 
 def _less_set_aside(
@@ -2037,6 +2062,7 @@ def _sync_land(ctx: Context) -> Envelope:
                 folder = tail.through_name(report, staging, cfg, name, settle)
             finally:
                 before = _less_set_aside(report, before)
+                _set_aside_before(report, cfg, name)
             # Nothing may have arrived while the tail ran.
             changed = _arrived(cfg, staging, name, before)
             if changed is not None:

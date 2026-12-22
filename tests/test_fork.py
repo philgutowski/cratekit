@@ -265,6 +265,9 @@ class Library:
         (self.root / ".DS_Store").write_bytes(b"clutter")
         (self.root / "staging").mkdir()
         (self.root / "staging" / "fresh.flac").write_bytes(b"the first person's download")
+        # A second copy a sync pass set aside beside the staging folder (U1198).
+        (self.root / "staging-duplicates" / "a-pass").mkdir(parents=True)
+        (self.root / "staging-duplicates" / "a-pass" / "1002.flac").write_bytes(b"a second copy")
         self.live = self.root / "db" / "master.db"
         self.live.write_bytes(b"the live database")
         # Taken after the live database was last written, as a backup is.
@@ -443,7 +446,7 @@ def test_each_answer_read_back_file_by_file(library):
     for relative, data in library.music.items():
         assert on_target[relative] == data
     assert ".DS_Store" not in on_target
-    assert not any(name.startswith("staging/") for name in on_target)
+    assert not any(name.startswith("staging") for name in on_target)
     assert library_identity.recorded_volume(forked) == SECOND
     assert library_identity.fork_state(forked) is library_identity.ForkState.FINISHED
     assert "source" not in library_identity.fork_record(forked)

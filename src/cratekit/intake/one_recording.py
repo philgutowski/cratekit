@@ -10,9 +10,10 @@ with why, for the refusal as it stood:
 
 1. every file of it, one already holding the name included, is a finished item
    of the pass's own download at its download path, never a file from outside;
-2. the kept file alone answers every row of the pass that asked for any of
-   them, by the match rule the playlists, the hearts and the next pass's library
-   reading use, so each playlist holds it and no pass downloads the other again;
+2. with the others gone, the kept file answers every row of the pass that asked
+   for any of them and no row gains a different file, by the match rule the
+   playlists, the hearts and the next pass's library reading use, so each
+   playlist holds it and no pass downloads the other again;
 3. every file decodes whole, and to the same samples, rate and channels;
 4. the collection, read fresh, references none of them.
 
@@ -37,11 +38,8 @@ from typing import Any
 from cratekit.acquire import cli as acquire_cli
 from cratekit.acquire import match, match_cli
 from cratekit.core import config, jobs, locations, naming, tags
-from cratekit.intake import account_playlists, beside
+from cratekit.intake import account_playlists, beside, landing
 from cratekit.write import naming_cli
-
-#: What the staging folder's name gains to name the folder copies are set aside in.
-ASIDE_SUFFIX = "-duplicates"
 
 #: The key a pass's summary names what was settled under.
 SET_ASIDE_KEY = "set_aside"
@@ -117,19 +115,20 @@ class _Unsettled(Exception):
 
 def aside_folder(cfg: config.Config, pass_name: str) -> Path:
     """Where the copies ``pass_name`` sets aside go, beside the staging folder."""
-    staging = beside.resolved(cfg.paths.download_staging)
-    return staging.with_name(f"{staging.name}{ASIDE_SUFFIX}") / pass_name
+    return cfg.paths.set_aside / pass_name
 
 
 def settle(
-    cfg: config.Config, pass_name: str, own: Collection[str], items: Iterable[Mapping[str, Any]]
+    cfg: config.Config, pass_name: str, own: Collection[str],
+    items: Iterable[Mapping[str, Any]], outcome: Outcome | None = None,
 ) -> Outcome:
     """Settle each group of the naming plan's held ``items`` that is one recording.
 
     ``own`` is the pass's own download jobs. Nothing raises: a group that cannot
-    be shown to be one recording is left, with why.
+    be shown to be one recording is left, with why. An ``outcome`` handed in
+    names every copy moved even when an interrupt ends the settling part way.
     """
-    outcome = Outcome()
+    outcome = Outcome() if outcome is None else outcome
     for paths in _groups(items):
         moved: list[tuple[Copy, Path]] = []
         kept: Copy | None = None
@@ -148,8 +147,9 @@ def settle(
         except Exception as exc:  # noqa: BLE001 - whatever fails, the naming verb's refusal stands
             named = [path.name for path in paths if path not in {one.path for one, _to in moved}]
             outcome.left.append(Left(tuple(named), str(exc) or type(exc).__name__))
-        if moved and kept is not None:
-            outcome.settled.append(Settled(kept=kept, aside=tuple(moved)))
+        finally:
+            if moved and kept is not None:
+                outcome.settled.append(Settled(kept=kept, aside=tuple(moved)))
     return outcome
 
 
@@ -201,17 +201,27 @@ def _own(
 def _answers(
     cfg: config.Config, kept: Copy, copies: Sequence[Copy], asked: Iterable[match.Wanted]
 ) -> None:
-    """Refuse unless ``kept`` alone answers every row any of ``copies`` answers or was fetched for."""
+    """Refuse unless, of the staged files, ``kept`` answers every row any of ``copies``
+    answers or was fetched for, and no such row gains a file that is not ``kept``."""
     template = match_cli.library_template(cfg)
     refs = {copy.ref for copy in copies}
-    by_any = account_playlists.answering([copy.path for copy in copies], template)
-    by_kept = account_playlists.answering([kept.path], template)
+    ours = {copy.path for copy in copies}
+    held = {beside.resolved(path) for path in ours}
+    others = [
+        path for path in landing.listing(kept.path.parent) if beside.resolved(path) not in held
+    ]
+    today = account_playlists.answering([*sorted(ours), *others], template)
+    after = account_playlists.answering([kept.path, *others], template)
     for row in asked:
-        if (str(row.ref or "") in refs or by_any(row)) and not by_kept(row):
-            raise _Unsettled(
-                f"{kept.path.name} alone would not answer {row.artist} - {row.title}, which "
-                f"the pass asked for"
-            )
+        was, now = set(today(row)), set(after(row))
+        if str(row.ref or "") not in refs and not was & ours:
+            continue
+        named = f"{row.artist} - {row.title}, which the pass asked for"
+        if kept.path not in now:
+            raise _Unsettled(f"{kept.path.name} alone would not answer {named}")
+        if gained := now - was - {kept.path}:
+            files = ", ".join(sorted(path.name for path in gained))
+            raise _Unsettled(f"without the other copies {files} would also answer {named}")
 
 
 def _same_audio(copies: Sequence[Copy]) -> None:
@@ -259,5 +269,5 @@ def _move(path: Path, folder: Path) -> Path:
 
 
 __all__ = [
-    "ASIDE_SUFFIX", "SET_ASIDE_KEY", "Copy", "Left", "Outcome", "Settled", "aside_folder", "settle",
+    "SET_ASIDE_KEY", "Copy", "Left", "Outcome", "Settled", "aside_folder", "settle",
 ]

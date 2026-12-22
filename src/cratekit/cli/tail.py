@@ -709,6 +709,7 @@ def name(
     second copy of one recording names the passes that downloaded it (U212);
     ``cfg`` keeps that to this library's jobs.
     """
+    earlier = 0
     try:
         try:
             envelope = required(chain, NAME, name_argv(folder))
@@ -716,10 +717,15 @@ def name(
             held = stop.error.cause.reason == RENAME_INCOMPLETE
             if settle is None or not held or not settle(stop.data):
                 raise
+            earlier = int((stop.data.get("totals") or {}).get("renamed") or 0)
             envelope = required(chain, NAME, name_argv(folder))
     except Stop as stop:
         raise second_copies(stop, cfg) from None
-    totals = (envelope.get("data") or {}).get("totals") or {}
+    totals = dict((envelope.get("data") or {}).get("totals") or {})
+    if earlier:
+        # What the run before the settling renamed is this step's work too.
+        for key in ("count", "renamed"):
+            totals[key] = int(totals.get(key) or 0) + earlier
     chain.check(NAME, "ok", f"name apply ran over {folder}: {json.dumps(totals, sort_keys=True)}")
 
 

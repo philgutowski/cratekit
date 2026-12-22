@@ -17,7 +17,7 @@ import pytest
 
 from cratekit.acquire import match
 from cratekit.analysis import decode
-from cratekit.cli import sync_land
+from cratekit.cli import sync_land, sync_night
 from cratekit.cli import tail as tail_chain
 from cratekit.core import binaries, config, jobs, tags
 from cratekit.core.cause import refuse
@@ -32,6 +32,7 @@ from tests.intake.test_workers import Track
 from tests.test_sync_all import _playlist, bind_playlists
 from tests.test_sync_land import (  # noqa: F401 - fixtures by name
     _by_key,
+    _land_runs,
     _refused,
     _staged,
     _summary,
@@ -571,16 +572,21 @@ def test_a_link_to_one_of_the_downloads_is_not_one_of_them(machine, account, tai
     assert "0.flac is not a download of this pass" in _row(envelope, "left-in-place")
 
 
-def test_an_unfinished_item_names_no_file_as_the_passes_own(machine, account, tail, monkeypatch):
+@pytest.mark.parametrize("change", [
+    lambda one: (dataclasses.replace(one, state=jobs.ItemState.FAILED),),
+    lambda one: (one, dataclasses.replace(one, item_id="77")),
+], ids=["unfinished", "claimed-by-two"])
+def test_an_item_that_does_not_settle_whose_file_it_is_names_none(
+    machine, account, tail, monkeypatch, change
+):
     cfg, _script = machine
     account(Warmup=(SINGLE, COMPILATION))
     real = jobs.items
 
     def items(store, job_id):
         return tuple(
-            dataclasses.replace(one, state=jobs.ItemState.FAILED)
-            if one.item_id == "1002" else one
-            for one in real(store, job_id)
+            each for one in real(store, job_id)
+            for each in (change(one) if one.item_id == "1002" else (one,))
         )
 
     exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
@@ -601,3 +607,95 @@ def test_only_an_incomplete_rename_is_handed_on_to_be_settled(machine, tail, mon
     with pytest.raises(tail_chain.Stop):
         tail_chain.name(sync_land._report(None), _staged(cfg), cfg, handed.append)
     assert handed == []
+
+
+def test_an_interrupt_after_a_copy_moved_loses_neither_the_pass_nor_the_copy(
+    machine, account, tail, monkeypatch
+):
+    """The tail's record is kept, less that copy, so the pass continues and names it."""
+    cfg, script = machine
+    tides = [Release(ref, title="Tide", tone=500, level=n) for ref, n in (("51", 0), ("52", 5))]
+    account(Warmup=(SINGLE, COMPILATION, *tides, Release("60", title="Glass Hour", tone=700)))
+    real = decode.pcm_digest
+
+    def interrupted(path):
+        if path.name == "52.flac":
+            raise KeyboardInterrupt
+        return real(path)
+
+    monkeypatch.setattr(decode, "pcm_digest", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        drive(["sync", "land"])
+    assert _names(_staged(cfg)) == ["51.flac", "52.flac", "9001.flac", f"{ARTIST} - Glass Hour.flac"]
+    monkeypatch.setattr(decode, "pcm_digest", real)
+
+    (run,) = _land_runs()
+    envelope = _to_the_gate("--pass-run", run)
+    assert len(script.fetched) == 5, "the continued pass downloaded again"
+    assert _names(_aside(cfg, envelope)) == ["1002.flac", "52.flac"]
+    assert len(_names(_staged(cfg))) == 3
+    rows = [row["detail"] for row in envelope["data"]["checks"] if row["key"].endswith("one-recording")]
+    assert any("set aside before it was continued" in row and "1002.flac" in row for row in rows)
+    assert not any("before it was continued" in row and "52.flac" in row for row in rows)
+
+
+def test_a_row_that_would_gain_another_recording_moves_nothing(machine, account, tail):
+    """The compilation's row is tied by its ISRC. The single's file carries none, so
+    the row would fall to its names and take a third, different file as well."""
+    cfg, _script = machine
+    mix = Release("70", title="Sun Path (Original Mix)", tone=610)
+    account(Warmup=(SINGLE, mix), Peak=(COMPILATION,))
+    envelope = exited(drive(["sync", "land"]), ExitCode.PRECONDITION)
+    assert envelope["cause"]["reason"] == "rename-incomplete"
+    assert not _aside(cfg, envelope).exists()
+    assert "would also answer Aurora Bloom - Sun Path" in _row(envelope, "left-in-place")
+
+
+def test_names_differing_only_in_case_are_one_name(machine, account, tail):
+    cfg, _script = machine
+    account(Warmup=(SINGLE, dataclasses.replace(COMPILATION, title="SUN PATH")))
+    envelope = _to_the_gate()
+    assert _names(_staged(cfg)) == [NAMED]
+    assert _names(_aside(cfg, envelope)) == ["1002.flac"]
+
+
+def test_a_file_already_under_its_name_in_another_spelling_is_one_file(machine, account, tail):
+    """A volume that ignores case answers for the target with the file itself: never a second copy."""
+    cfg, _script = machine
+    account(Warmup=(SINGLE, COMPILATION))
+    exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN)
+    staged = _staged(cfg)
+    os.link(staged / NAMED, staged / "9001.flac")
+    found = one_recording.settle(cfg, "a-pass", _own_jobs(), _held_plan(cfg)[1:])
+    assert (found.settled, found.left) == ([], [])
+    assert _names(staged) == ["9001.flac", NAMED]
+
+
+def test_the_name_row_counts_what_both_runs_renamed(machine, account, tail):
+    cfg, _script = machine
+    account(Warmup=(
+        SINGLE, COMPILATION, Release("60", title="Glass Hour", tone=700),
+        Release("61", title="Tide", tone=500),
+    ))
+    row = _row(_to_the_gate(), "name")
+    assert '"renamed": 3' in row and '"count": 3' in row, row
+
+
+def test_a_download_queue_that_cannot_be_read_settles_nothing(machine, monkeypatch):
+    cfg, _script = machine
+
+    def unreadable(*_args):
+        raise refuse("collection-unreadable", "the queue is not there", origin=("test",))
+
+    monkeypatch.setattr(sync_land, "_own_downloads", unreadable)
+    assert sync_land._one_recording(sync_land._report(None), cfg, "a-pass", {}) is False
+
+
+def test_a_night_record_names_each_copy_and_where_it_went(machine, account, tail):
+    cfg, _script = machine
+    account(Warmup=(SINGLE, COMPILATION))
+    envelope = _to_the_gate()
+    (row,) = sync_night._pass_fields(_summary(envelope))["set_aside"]
+    where = str(_aside(cfg, envelope) / "1002.flac")
+    assert row == {"file": "1002.flac", "moved_to": where, "kept": "9001.flac"}
+    assert sync_night._pass_fields({})["set_aside"] == []

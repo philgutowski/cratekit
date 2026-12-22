@@ -1067,14 +1067,17 @@ them under `pair_downloads_taken`.
   the kept one, and no later pass downloads the other. Nothing is deleted: the
   others move to a folder beside download staging, `<staging>-duplicates/<pass>/`,
   where you may delete them, and the report's `one-recording` row and
-  `data.summary.set_aside` name each copy, where it went and which was kept.
+  `data.summary.set_aside` name each copy, where it went and which was kept,
+  as `crate sync night --last` does for a pass run at night. A pass
+  interrupted while it settles continues as usual and names the copies it had
+  already moved.
 - Any other two staged files of one name, or with one ISRC, stop at `name
   apply` as before; keep one, move the other out, and continue. The pass's
   `left-in-place` row says why it settled nothing: the audio differs, a file
   does not decode whole, one is not this pass's own download or is in the
-  collection, or the kept copy would not answer every row that asked. `name
-  apply` run by hand, `label sync --go`, `intake land-set` and `sync bandcamp`
-  never settle one.
+  collection, the kept copy would not answer every row that asked, or a row
+  would gain another file. `name apply` run by hand, `label sync --go`,
+  `intake land-set` and `sync bandcamp` never settle one.
 - `crate sync land` says where its time went (U1127): `data.summary.timings`
   holds one row a step in the order it ran, `step`, `started`, `ended` and
   `seconds`, kept when a step refuses. A continued pass appends its rows to
@@ -4800,10 +4803,11 @@ crate master /path/to/REC001.wav /path/to/REC002.wav --lufs -16 --output-dir /pa
 ```
 
 `setbuild` ranks owned tracks compatible with the anchor in key and energy,
-offline. It reads the library itself and never Cratekit's own state folder or
-the download staging folder, so a rehearsal's working copy or a download not
-yet filed is never an anchor or a pick; an anchor given inside either, where
-it sits under the library, is refused saying which.
+offline. It reads the library itself and never Cratekit's own state folder,
+the download staging folder or the `<staging>-duplicates` folder beside it, so
+a rehearsal's working copy, a download not yet filed or a second copy a sync
+pass set aside is never an anchor or a pick; an anchor given inside any of
+them, where it sits under the library, is refused saying which.
 
 `setbuild --from-sets` answers a different question: what DJs actually played
 around the anchor. It takes the anchor the same three ways (a path,

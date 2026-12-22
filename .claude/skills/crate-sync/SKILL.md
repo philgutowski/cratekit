@@ -191,7 +191,9 @@ status:
 
 Write down for the report: `data.summary.download_refused` (a lossy only track,
 above all), `data.summary.land_name` (the pass's name, which step 5 marks by),
-`data.summary.staging`, and `data.summary.refused` when present: the files
+`data.summary.staging`, `data.summary.set_aside` when present (each second
+copy of one recording the pass moved out of staging, where it went and the copy
+kept, U1198), and `data.summary.refused` when present: the files
 Discogs could not tag while every other catalogue refused this machine, which
 land with no genre under needs genre, and the refusing catalogues with the date
 each began refusing (U284). Name each of them in the report. A pass that

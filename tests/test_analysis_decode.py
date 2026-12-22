@@ -514,5 +514,19 @@ def test_a_decode_that_never_ends_is_killed_and_has_no_digest(tmp_path, monkeypa
     whole = _encoded(tmp_path, "whole.flac", pcm16(1.0))
     monkeypatch.setattr(decode, "_command", lambda _path, _codec: ["sleep", "30"])
     monkeypatch.setattr(decode, "DECODE_TIMEOUT_SECONDS", 0.05)
-    with pytest.raises(decode.DecodeFailed):
+    with pytest.raises(decode.DecodeFailed, match="could not decode"):
         decode.pcm_digest(whole)
+
+
+@pytest.mark.parametrize(("suffix", "short"), [("wav", 0.01), ("m4a", 0.3)])
+def test_a_decode_shorter_than_its_header_has_no_digest(tmp_path, monkeypatch, suffix, short):
+    """A counted header is held to the sample, a padded one to a tenth of a second."""
+    source = write_wav(tmp_path / "source.wav", pcm16(1.0))
+    if suffix == "m4a":
+        source = encode_m4a(tmp_path, source, "aac")
+    less = tmp_path / "less.out"
+    ffmpeg("-i", str(write_wav(tmp_path / "less.wav", pcm16(1.0 - short))),
+           "-c:a", "pcm_s32le", "-bitexact", "-f", "wav", str(less))
+    monkeypatch.setattr(decode, "_command", lambda _path, _codec: ["cat", str(less)])
+    with pytest.raises(decode.DecodeFailed, match="its header declares"):
+        decode.pcm_digest(source)
