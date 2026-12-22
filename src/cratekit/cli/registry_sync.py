@@ -62,7 +62,8 @@ SYNC_VERBS: tuple[Entry, ...] = (
             "run the sync pass unattended, for a schedule at any hour: refuses beside "
             "rekordbox, a running job or another pass, holds the night's provider "
             "budget, answers no gate and stops at the landing's gate; refused for no "
-            "internet, it retries hourly in its own window, --retry running the retry"
+            "internet or a drive that is away, it retries hourly in its own window, "
+            "--retry running the retry"
         ),
         module="cratekit.cli.sync_night", builder="build", handler_key="sync.night",
         feature_rows=(25,),
