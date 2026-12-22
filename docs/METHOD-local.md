@@ -68,7 +68,10 @@ hearts alone read the same lines (U1093), and `favorites add` (U1094).
 Phillip on 2026-12-17): its plan that only adds, at or under
 `gates.rehearsal_threshold`, reads `skipped` before its first rehearsed apply
 and after its write code changes, so a small add by hand is answered with no
-copy. A verb not yet on the rule is rehearsed every time, as CLAUDE.md says.
+copy. `sync removed` and `adopt move` read the same lines and are always
+rehearsed (U1178): run `crate --run RUN sync removed --rehearse` under the run
+its gate showed, or `crate adopt move --rehearse`, before answering. A verb not
+yet on the rule is rehearsed every time, as CLAUDE.md says.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
 `crate swipe serve` runs `crate swipe apply --unattended` after each batch a
@@ -143,9 +146,10 @@ over the whole range and not only its first parent line, so a landing behind
 a local `Merge branch 'main' of ...` is counted (U215), and proposes a
 semantic version bump with a reason for each; the session judges
 it; `scripts/release.py cut --bump <kind>` refuses off a clean `main` equal
-to `origin/main` and without a clean battery on that commit, then writes the
-version into `pyproject.toml` and `src/cratekit/__init__.py` together, commits
-`release: vX.Y.Z`, tags it, pushes `main` and the tag, and publishes the
+to `origin/main`, without a clean battery on that commit, or with no README
+install line naming a tag, then writes the version into three files together,
+`pyproject.toml`, `src/cratekit/__init__.py` and the README's install lines
+(U1182), reads all three back, commits `release: vX.Y.Z`, tags it, pushes `main` and the tag, and publishes the
 GitHub release with its notes. The release commit is the one commit that
 reaches `main` without a pull request, because it carries nothing but the
 version. `crate doctor`'s `install.release` check tells an installed copy
@@ -208,6 +212,11 @@ release cut (`--mac-battery`), and recorded in `docs/cutover.md` as one line
 in this form, so the next session finds the last one with a grep:
 
     macOS battery green at <full sha>: N passed, N skipped, ruff and scan clean
+
+Before it runs, the venv is reinstalled with `.venv/bin/pip install -e
+'.[dev]'` whenever `pyproject.toml` moved since the venv was built, so it holds
+the SQLAlchemy minor and the rapidfuzz major every battery measures (U1174);
+`crate doctor`'s `install.dependency_versions` row reads ok when it does.
 
 A failure is not recorded as green: the line reads `red` and names each
 failing test id, and each failure is a card by the `file-card` skill. No

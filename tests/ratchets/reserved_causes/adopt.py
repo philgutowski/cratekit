@@ -42,6 +42,7 @@ KEBAB_LITERALS = {
         'decision-stale',
         'internal-error',
         'move-nothing-planned',
+        'move-rehearsed',  # 2026-12-22, U1178: what --rehearse moved on the copy.
         'no-op',
     ],
     'adopt/plan.py': [

@@ -1,0 +1,229 @@
+name = "u1178"
+pass_kind = "light"
+
+# sync removed (U1178)
+
+[[rows]]
+id = "S1_apply_refusal"
+description = "sync_removed: drop the refusal of an unrehearsed apply, so an apply lands with no rehearsal"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py", "tests/test_sync_removed.py"]
+old = '''    rehearsal_verbs.assert_may_apply(
+        _verb(ctx), spec.name, ruled, needed, actor=approving_actor(ctx, spec)
+    )'''
+new = '''    pass'''
+
+[[rows]]
+id = "S2_classified_as_adds"
+description = "classified: read every removal as an add, so the rule reads the plan skipped"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py", "tests/test_sync_removed.py"]
+old = '''    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)'''
+new = '''    return rehearsal_rule.Classified(adds=len(changed), changes=0, changed=())'''
+
+[[rows]]
+id = "S3_frozen_not_kept"
+description = "sync_removed: keep nothing frozen on the run, so a rehearsal has no rows to take"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py"]
+old = '''    ctx.run.frozen[CONFIRM_GATE] = frozen(plan)'''
+new = '''    pass'''
+
+[[rows]]
+id = "S4_frozen_digest_check"
+description = "_thawed: accept a frozen plan whose digest is not the gate's offer"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py"]
+old = '''        or digest != offered'''
+new = '''        or False'''
+
+[[rows]]
+id = "S5_rehearse_ack"
+description = "rehearse_removed: drop the backup acknowledgment before the copy"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py"]
+old = '''    # BEFORE ANYTHING IS COPIED (R-733), as the apply asks it.
+    session.assert_backup_acknowledged(cfg)'''
+new = '''    # BEFORE ANYTHING IS COPIED (R-733), as the apply asks it.
+    pass'''
+
+[[rows]]
+id = "S6_state_unwitnessed"
+description = "rehearse_removed: stop witnessing the live library state"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py"]
+old = '''        folders=[Path(one) for one in folders], witness_state=True,
+    )
+    items'''
+new = '''        folders=[Path(one) for one in folders], witness_state=False,
+    )
+    items'''
+
+[[rows]]
+id = "S7_retire_rehearse_together"
+description = "build_removed: let --retire and --rehearse be given together"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py"]
+old = '''    either = parser.add_mutually_exclusive_group()'''
+new = '''    either = parser'''
+
+[[rows]]
+id = "S8_no_proof"
+description = "sync_removed: record no proof after a live apply"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py"]
+old = '''    rehearsal_verbs.prove(_verb(ctx), ctx.run.run_id, ruled, needed)'''
+new = '''    pass'''
+
+# adopt move (U1178)
+
+[[rows]]
+id = "M1_enqueue_refusal"
+description = "move_adoption: drop the refusal before a job is queued"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_move_rehearsal.py", "tests/test_adopt_move.py"]
+old = '''    rehearsal_verbs.assert_may_apply(VERB, spec.name, found, needed, actor=actor)'''
+new = '''    pass'''
+
+[[rows]]
+id = "M2_no_rule_key"
+description = "move_adoption: queue the job without the rule's key, so the worker never checks"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_move_rehearsal.py", "tests/test_adopt_move.py"]
+old = '''                RULE_KEY: True,'''
+new = '''                RULE_KEY: False,'''
+
+[[rows]]
+id = "M3_worker_refusal"
+description = "handle: drop the worker's refusal of a keyed job with no equal rehearsal"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_move_rehearsal.py", "tests/test_adopt_move.py"]
+old = '''    if needed is not None:
+        rehearsal_verbs.assert_may_apply(VERB, _GATE, ruled, needed, actor=actor)'''
+new = '''    if False:
+        rehearsal_verbs.assert_may_apply(VERB, _GATE, ruled, needed, actor=actor)'''
+
+[[rows]]
+id = "M4_unfinished_on_copy"
+description = "_rehearse: accept moves that did not finish on the copy"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_move_rehearsal.py"]
+old = '''        if unfinished:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M5_state_unwitnessed"
+description = "_rehearse: stop witnessing the live library state"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_move_rehearsal.py"]
+old = '''        own_handles=True, folders=[Path(one) for one in folders], witness_state=True,'''
+new = '''        own_handles=True, folders=[Path(one) for one in folders], witness_state=False,'''
+
+[[rows]]
+id = "M6_folders_unwitnessed"
+description = "_rehearse: witness no music folder"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_move_rehearsal.py"]
+old = '''        own_handles=True, folders=[Path(one) for one in folders], witness_state=True,'''
+new = '''        own_handles=True, folders=[], witness_state=True,'''
+
+[[rows]]
+id = "M7_proof_after_failure"
+description = "handle: record proof though a move failed"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_move_rehearsal.py"]
+old = '''    if needed is not None and written is not None and not failed:'''
+new = '''    if needed is not None and written is not None:'''
+
+[[rows]]
+id = "M8_resume_facts"
+description = "_resume: show no rule facts on a keyed job's gate"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_move_rehearsal.py"]
+old = '''            ruled = rehearsal_verbs.facts(*judged(cfg, document))'''
+new = '''            ruled = None'''
+
+[[rows]]
+id = "M9_rehearse_ack"
+description = "move_adoption: drop the backup acknowledgment before --rehearse copies"
+file = "src/cratekit/adopt/move_cli.py"
+surface = "user"
+tests = ["tests/test_adopt_move_rehearsal.py"]
+old = '''    # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
+    session.assert_backup_acknowledged(cfg)'''
+new = '''    # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
+    pass'''
+
+# the shared rehearsal (U1178)
+
+[[rows]]
+id = "R1_state_listing_off"
+description = "rehearse: never list the live state, so witness_state checks nothing"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py", "tests/test_adopt_move_rehearsal.py", "tests/test_rehearsal_scoped.py"]
+old = '''    state_before = rehearsal_scoped.state_listing(cfg) if witness_state else None'''
+new = '''    state_before = None'''
+
+[[rows]]
+id = "R2_folders_off"
+description = "rehearse: witness no folder the caller named"
+file = "src/cratekit/intake/rehearsal_verbs.py"
+surface = "user"
+tests = ["tests/test_sync_removed_rehearsal.py", "tests/test_adopt_move_rehearsal.py"]
+old = '''    before = rehearsal.witness(cfg, tuple(dict.fromkeys(Path(one) for one in folders)))'''
+new = '''    before = rehearsal.witness(cfg, ())'''
+
+# the coverage guard (U1178)
+
+[[rows]]
+id = "G1_unlisted_verb"
+description = "problems: report nothing for a verb in no table"
+file = "tests/test_rehearsal_coverage.py"
+surface = "maintainer"
+tests = ["tests/test_rehearsal_coverage.py"]
+old = '''        if not within:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "G2_planned_in_population"
+description = "population: count planned verbs too"
+file = "tests/test_rehearsal_coverage.py"
+surface = "maintainer"
+tests = ["tests/test_rehearsal_coverage.py"]
+old = '''        if entry.writes & registry.DB_WRITE_SURFACES and entry.planned_in is None'''
+new = '''        if entry.writes & registry.DB_WRITE_SURFACES'''
+
+[[rows]]
+id = "G3_refusal_check"
+description = "problems: accept a verb on the rule whose module never refuses"
+file = "tests/test_rehearsal_coverage.py"
+surface = "maintainer"
+tests = ["tests/test_rehearsal_coverage.py"]
+old = '''        if within == ["ON_THE_RULE"] and has_verb and not refuses(module):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "G4_refuses_always"
+description = "refuses_unrehearsed: answer yes for every module"
+file = "tests/test_rehearsal_coverage.py"
+surface = "maintainer"
+tests = ["tests/test_rehearsal_coverage.py"]
+old = '''    tree = ast.parse(inspect.getsource(importlib.import_module(module)))'''
+new = '''    return True'''
