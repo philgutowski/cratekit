@@ -101,6 +101,10 @@ class Fake {
     this.approval = { waiting: false, digest: null, counts: { remove: 0, favourite: 0, genres: 0, vocals: 0 } };
     this.approveReplies = [];
     this.approvals = [];
+    // U1187: a landing's reply, none by default (an older Mac's 404), and each Approve landing.
+    this.landingReply = null;
+    this.landReplies = [];
+    this.lands = [];
     // Each playlist's members as the tree names them, changed by a test as a person edits a playlist.
     this.members = { 11: [...MEMBERS[11]], 13: [...MEMBERS[13]], 14: [...MEMBERS[14]] };
   }
@@ -217,6 +221,18 @@ class Fake {
     if (url.pathname === "/api/v1/shares") {
       const found = this.shares && this.shares[phone];
       return found ? json(200, { version: 1, ...found }) : refuse(404, "not-found");
+    }
+    if (url.pathname === "/api/v1/landing") {
+      return this.landingReply ? json(200, { version: 1, ...this.landingReply }) : refuse(404, "not-found");
+    }
+    if (url.pathname === "/api/v1/land") {
+      this.lands.push(request.postDataJSON());
+      const [code, error, reason, appliedBy] = this.landReplies.shift() || [200, null];
+      if (error) {
+        return json(code, { version: 1, error: { code: error, message: `refused: ${error}` },
+          ...(reason ? { reason } : {}), ...(appliedBy ? { applied_by: appliedBy } : {}) });
+      }
+      return json(200, { version: 1, outcome: "applied", run_id: "land-run" });
     }
     if (url.pathname === "/api/v1/approve") {
       this.approvals.push({ ...request.postDataJSON(), ...(phone !== PHONE ? { phone } : {}) });
@@ -1468,6 +1484,65 @@ const scenarios = {
     await send(page);
     await line("3 answers waiting until rekordbox is closed");
     await shot(page, "mac-blockers");
+    return page;
+  },
+
+  async phone_landing(browser) {
+    // U1187: a landing is shown only while the Mac offers it to this phone, its counts
+    // and playlists, and one Approve landing sent with its run and digest, never alone.
+    const fake = new Fake();
+    const page = await open(browser, fake, { origin: SECURE });
+    await controlled(page);
+    await startDeck(page);
+    await page.waitForFunction(() => !document.querySelector("#mac-status").hidden);
+    assert.equal(await page.$eval("#landing", (el) => el.hidden), true, "an older Mac's 404 shows nothing");
+    // Off for this phone: nothing of a landing.
+    fake.landingReply = { enabled: false, waiting: false, run_id: null, digest: null, counts: null, playlists: [], note: "" };
+    await packed(page, 40);
+    await swipe(page, "like");
+    await send(page);
+    for (let tries = 0; tries < 100 && !fake.log.some((r) => r.path === "/api/v1/landing"); tries += 1) {
+      await page.waitForTimeout(20);
+    }
+    assert.ok(fake.log.some((r) => r.path === "/api/v1/landing"), "the landing is read at a status read");
+    await openStats(page);
+    assert.equal(await page.$eval("#landing", (el) => el.hidden), true, "a phone it is off for is shown nothing");
+    await closeStats(page);
+    // On, one landing waits.
+    fake.landingReply = { enabled: true, waiting: true, run_id: "land-run", digest: "L1",
+      counts: { land: 12, set_aside: 1, present: 2 }, playlists: ["2026-12-01_fixture under INBOX (row 7)"], note: "" };
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForFunction(() => !document.querySelector("#landing").hidden);
+    await openStats(page);
+    assert.equal(await page.$eval("#landing-counts", (el) => el.textContent),
+      "Landing waits: 12 tracks to land, 1 set aside, 2 already in the library; into 2026-12-01_fixture under INBOX (row 7)");
+    assert.deepEqual(fake.lands, [], "nothing is approved without a tap");
+    // The Mac's rules refuse: the reason stays in the card, and the landing is read again.
+    fake.landReplies.push([409, "landing-waits", "rekordbox_open"]);
+    await page.click("#land-button");
+    await page.waitForFunction(() => /^Landing not approved: refused: landing-waits$/.test(document.querySelector("#landing-note").textContent));
+    assert.deepEqual(fake.lands, [{ run_id: "land-run", digest: "L1" }]);
+    assert.equal(await page.$eval("#landing", (el) => el.hidden), false, "still waiting, it is offered again");
+    // Approved: landed, and nothing more is offered.
+    await page.click("#land-button");
+    fake.landingReply = { enabled: true, waiting: false, run_id: null, digest: null, counts: null, playlists: [], note: "" };
+    await page.waitForFunction(() => document.querySelector("#landing-note").textContent === "Landing approved: landed on the Mac");
+    assert.equal(await page.$eval("#landing", (el) => el.hidden), true);
+    assert.equal(fake.lands.length, 2);
+    // Another phone landed it first: said as landed, never as refused.
+    fake.landingReply = { enabled: true, waiting: true, run_id: "land-run-2", digest: "L2",
+      counts: { land: 1, set_aside: 0, present: 0 }, playlists: [], note: "" };
+    await closeStats(page);
+    await swipe(page, "like");
+    await send(page);
+    await page.waitForFunction(() => !document.querySelector("#landing").hidden);
+    await openStats(page);
+    assert.equal(await page.$eval("#landing-counts", (el) => el.textContent), "Landing waits: 1 track to land");
+    fake.landReplies.push([409, "landing-nothing-waits", null, "Fixture Phone B"]);
+    await page.click("#land-button");
+    await page.waitForFunction(() => document.querySelector("#landing-note").textContent
+      === "Already landed on the Mac, approved from Fixture Phone B");
     return page;
   },
 

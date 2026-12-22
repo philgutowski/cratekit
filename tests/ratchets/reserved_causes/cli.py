@@ -258,7 +258,7 @@ KEBAB_LITERALS = {
     'cli/night_retry.py': ['utf-8'],
     # 2026-12-19, U1159: the pass's account mirror not planned beside a run of it waiting.
     # 2026-12-19, R-2817: a mirror its last plan's stop at its own ceiling holds back.
-    'cli/sync_owned_step.py': ['inbox-unread', 'mirror-night-too-small', 'mirror-run-waiting', 'mirror-stopped-at-ceiling'],  # 2026-12-19, R-2826: a night line too small for the last whole plan.
+    'cli/sync_owned_step.py': ['inbox-unread', 'mirror-night-too-small', 'mirror-run-waiting', 'mirror-stopped-at-ceiling', 'sync-twins-left'],  # 2026-12-22, U1172: the twin verb's left warning, read to say why no twin was made.
     'cli/sync_mirror_stop.py': ['utf-8'],  # 2026-12-19, R-2817: the stop record's encoding.
     # 2026-12-09, U1089: the pass's pair step, its states and the pair downloads' source.
     'cli/sync_pair_step.py': ['answered-in-part', 'not-planned', 'playlist-pair'],

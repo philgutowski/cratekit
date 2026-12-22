@@ -86,6 +86,10 @@ KEBAB_LITERALS = {
     'swipe/approve.py': [  # 2026-12-01, U1010: a phone's Approve joined.
         'approval-not-allowed', 'approval-nothing-waits', 'approval-stale', 'approval-waits',
     ],
+    'swipe/landing.py': [  # 2026-12-22, U1187: a phone's Approve of a landing joined.
+        'decision-digest-mismatch', 'decision-stale', 'internal-error', 'landing-not-allowed',
+        'landing-nothing-waits', 'landing-stale', 'landing-waits',
+    ],
 }
 
 LITERAL_HOLDERS = {
@@ -136,6 +140,8 @@ LITERAL_HOLDERS = {
     # 2026-12-01, U1009: the wait reason a phone's status reads as rekordbox open.
     # 2026-12-08, U1080: the volume refusals its live blockers read as the volume away.
     'swipe/status.py': ['library-volume-mismatch', 'library-volume-unmounted', 'rekordbox-running'],
+    # 2026-12-22, U1187: the gate's refusals a phone's Approve of a landing reads as stale.
+    'swipe/landing.py': ['decision-digest-mismatch', 'decision-stale', 'internal-error'],
 }
 
 NAMED_WITHOUT_OWN = {

@@ -1268,6 +1268,8 @@ the same kill and it is filed as the base's. Ledger only.
 
 **Closes when:** a test drives a pass at its first landing of a year with an owned twin approved first, and the landing is approved after it.
 
+**Closed 2026-12-22, U1172 (#1687).** `tests/test_u1172_year_folder_once.py` drives a real native landing and the owned step's real twin on one disposable database with no `Custom Playlists 2027`, their gates answered with `run decide` in both orders. Whichever is approved second refuses `decision-stale`, writing nothing, and planned again it writes into the folder the first made, so one folder holds both twins. The same holds for a folder made by hand between plan and answer and for a pass begun on New Year's Eve. A landing on the rehearsal rule is refused to the app until rehearsed again, recorded as its own residual. No code change was needed.
+
 ---
 
 ## R-2673. The night's line and the app's notification do not name the owned gates waiting
@@ -2875,6 +2877,8 @@ or the floor is held above zero. Ledger only.
 **Measured cost.** Driven by U1146's round two review and again by its author, with the date `batch_name` reads moved to 2027-01-02: `test_a_home_holding_a_jobs_twin_name_makes_it_in_the_year_folder_and_says_why` and `test_two_jobs_one_homed_and_one_not_each_land_in_their_own_folder` fail, on origin/main's code as on the branch. No verb's user pays; every battery reads two new failures from New Year.
 
 **Closes when:** the file pins `batch_name.calendar_today` and `batch_name.today` to its year, as U1146 did for the account playlist landing fixture. Ledger only.
+
+**Closed 2026-12-22, U1172 (#1687).** `tests/test_twin_homes_move.py` pins both seams to a day of its `YEAR`. The two tests fail on the base with the clock moved to 2027-01-02 by libfaketime and pass on the branch on either clock.
 
 ---
 
@@ -4763,3 +4767,75 @@ modules calls its function on its apply path.
 
 **Closes when:** the guard parses each own path verb's module for a call of
 the named function, as it does for `assert_may_apply`. Ledger only.
+
+---
+
+## R-2883. A rehearsed first landing of a year approved after its owned twin is refused to the app until the next pass rehearses it again
+
+**Found:** at the review of #1687, U1172, 2026-12-22.
+
+**The mechanism.** A landing on the rehearsal rule is rehearsed on a copy that holds no `Custom Playlists <year>`. If the pass's owned twin is approved first and makes that folder, the landing refuses `decision-stale`. Planned again, its plan names the folder's row, which its rehearsal did not, so its verdict is `differs-in-writes` (`twins.folder.folder_id`). The app never applies that verdict (`land_cli.assert_app_may_apply`). The next rehearsal makes it equal, and the landing then writes into the one folder.
+
+**Measured cost.** Driven in `tests/test_u1172_year_folder_once.py` with the threshold set to 0. The app's Approve is refused with a message naming the differing field and `crate run decide`, nothing is written, and no second folder is made. A landing that only adds is not on the rule and goes straight through, which is the usual first landing of a year. A DJ answering in the app waits for one more Sync.
+
+**Closes when:** the landing's rehearsal verdict reads a year folder made since the rehearsal, holding none of the landing's twin names, as a path difference. Or Phillip decides one more pass is enough. Ledger only.
+
+---
+
+## R-2884. A landing refused stale because an owned twin made the year folder since its plan does not say the folder is why
+
+**Found:** at the review of #1687, U1172, 2026-12-22.
+
+**The mechanism.** When a pass's owned twin is approved first and makes `Custom Playlists <year>`, the landing approved after it refuses `decision-stale` at its gate. The message is the gate layer's own, "the decision on 'intake.land.native' was made against a plan that has since changed". Its `custom playlist twins` line reads `Custom Playlists <year> / <name>` before and after, since the folder's row is in the plan's identity and not on its screen. So the screen a person approves again looks the same as the one they approved.
+
+**Measured cost.** Driven at U1172's round one on a disposable database: nothing is written, nothing is lost, and the second approval writes into the folder the twin made. A person is shown a refusal and an identical plan, with no reason given.
+
+**Closes when:** the landing's screen says whether it makes the year folder or finds it, so a stale refusal over a folder made since reads differently, or the stale refusal names the folder. Ledger only: a wording gap, no false claim.
+
+---
+
+## R-2885. Two processes answering a landing's gate and its owned twin's gate at the same moment are not driven
+
+**Found:** at the review of #1687, U1172, 2026-12-22.
+
+**The mechanism.** U1172 drives the two gates answered one after the other, in both orders. The second always refuses stale, so one `Custom Playlists <year>` is made. Reading `twins.write` and the landing's write, each rechecks the folder (`twins.recheck`, `twins.recheck_landing`, `_refind`) inside its own guarded transaction before it commits. Two commits racing between one write's recheck and its commit were not driven.
+
+**Measured cost.** Not driven, so neither reachability nor cost is measured. The app answers one gate at a time, and the pass runs one verb at a time.
+
+**Closes when:** a test drives both writes from two processes, each held between its recheck and its commit, and reads one folder. Or a lock shared by the two writers is shown to serialize them. Ledger only.
+
+---
+
+## R-2886. A landing left at its gate turns off the phone's offer of any other landing until it is retired at the Mac
+
+**Found:** at the review of #1676, U1187, 2026-12-22.
+
+**The mechanism.** `swipe.landing.offered` shows a phone a landing only when exactly one run waits at `intake.land.native` and every run record reads. A landing planned twice, or an old one left at its gate, makes two, and the phone is shown neither, its card saying more than one landing waits; an unreadable run record does the same.
+
+**Measured cost.** Driven at the review: two plans of one folder left both runs waiting and the phone read `waiting: false` with that note. The feature is unavailable until the older run is retired with `crate run retire`, which the GUIDE names. Conservative, and said; nothing is written.
+
+**Closes when:** the phone is shown the newest landing of a folder when the older is the same folder's superseded plan, or the menu bar app offers to retire the older. Ledger only.
+
+---
+
+## R-2887. The menu bar app's phone list shows no landing approval switch, so it is turned on only with crate swipe phones
+
+**Found:** building #1676, U1187, 2026-12-22.
+
+**The mechanism.** Landing approval is turned on per phone at the Mac by `crate swipe phones --landing-on PHONE` (U1187). The menu bar app's Phones list reads `crate swipe phones`, whose items now carry `landing`, but its Swift shows no switch for it; this card changed no Swift, by its scope.
+
+**Measured cost.** None to safety: off is the default. A person who manages phones only from the app must use the terminal once per phone.
+
+**Closes when:** the app's phone row shows and toggles `landing`. Ledger only.
+
+---
+
+## R-2888. A landing a phone's Approve answered and the landing then refused keeps the phone's apply on its run and reads as no landing waiting
+
+**Found:** at the review of #1676, U1187, 2026-12-22.
+
+**The mechanism.** A phone's Approve of a landing (U1187) runs the menu bar app's own command, `crate run decide RUN intake.land.native apply --actor PHONE --expect-digest DIGEST --continue`. When the continued landing refuses after the answer is recorded, as a plan that moved (`decision-stale`) or a rehearsal verdict the app may not apply (`rehearsal-verdict-refused`), the run keeps the phone's `apply` and the acknowledgment the phone minted. After a verdict refusal `gates.waiting` reads the gate as answered, so the phone's Approvals card says no landing waits for a landing that never landed. Nothing is moved or written to the library in either case.
+
+**Measured cost.** Driven at the review on the disposable native library: the phone is told the Mac's refusal in its card, then shows nothing; the landing lands once a person rehearses and answers it at the Mac (`run decide ... --actor session --continue`). The app's own Approve through `run decide` leaves the identical state (U964), so this is not new to the phone.
+
+**Closes when:** a refused continuation clears or marks the answer it refused, for the app and the phone alike, so the gate reads as waiting again. Ledger only: no data is lost and the refusal is said.

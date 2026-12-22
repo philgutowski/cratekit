@@ -1289,10 +1289,12 @@ async function refreshStatus({ auto = true } = {}) {
     if (facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
     statusReads += 1;
     refreshApproval(facts, { read: statusReads, auto });
+    refreshLanding();
     refreshShares();
   } catch {
     renderStatus(false);
     hideApproval();
+    hideLanding();
     // A blip while a run is under way is read again, never left on the run before.
     clearTimeout(refreshStatus.timer);
     if (heldStatus && heldStatus.facts.applying) refreshStatus.timer = setTimeout(refreshStatus, STATUS_AGAIN_MS);
@@ -1509,6 +1511,86 @@ $("#auto-approve").addEventListener("change", (event) => {
   renderApproval();
   // Turned on with answers waiting: the next status read approves them, read now.
   if (event.target.checked) refreshStatus();
+});
+
+// A landing (U1187, decided by Phillip on 2026-12-22, "Yes with app rules"):
+// shown only to a phone the Mac turned landing approval on for, its counts and
+// the INBOX playlists and nothing else of the plan, and one Approve landing,
+// tapped, never sent automatically. The Mac lands it under the menu bar app's
+// own rule and refuses, writing nothing, whatever that rule refuses.
+let shownLanding = null;
+
+function landingLine(shown) {
+  const counts = shown.counts;
+  const parts = [`${plural(counts.land, "track")} to land`];
+  if (counts.set_aside) parts.push(`${counts.set_aside} set aside`);
+  if (counts.present) parts.push(`${counts.present} already in the library`);
+  const into = shown.playlists.length ? `; into ${shown.playlists.join(", ")}` : "";
+  return `Landing waits: ${parts.join(", ")}${into}`;
+}
+
+function renderLanding(note = "") {
+  const shown = shownLanding;
+  $("#landing").hidden = !shown;
+  if (shown) $("#landing-counts").textContent = landingLine(shown);
+  $("#landing-note").textContent = note;
+  $("#landing-note").hidden = !note;
+}
+
+function hideLanding() {
+  if (!shownLanding && $("#landing").hidden) return;
+  shownLanding = null;
+  renderLanding();
+}
+
+function landingOf(reply) {
+  const counts = reply && reply.counts;
+  if (!reply || reply.waiting !== true || typeof reply.digest !== "string" || !reply.digest
+    || typeof reply.run_id !== "string" || !reply.run_id || !counts || !Array.isArray(reply.playlists)) return null;
+  const whole = ["land", "set_aside", "present"].every((name) => Number.isInteger(counts[name]) && counts[name] >= 0);
+  return whole ? { runId: reply.run_id, digest: reply.digest, counts, playlists: reply.playlists.map(String) } : null;
+}
+
+async function refreshLanding() {
+  try {
+    const reply = await api.landing();
+    shownLanding = landingOf(reply);
+    renderLanding(shownLanding ? "" : String((reply && reply.note) || ""));
+    $("#land-button").disabled = false;
+  } catch {
+    // An older Mac (404), or none: nothing of a landing is shown.
+    hideLanding();
+  }
+}
+
+async function approveLanding(shown) {
+  $("#land-button").disabled = true;
+  let note = "";
+  try {
+    await api.land(shown.runId, shown.digest);
+    note = "Landing approved: landed on the Mac";
+    toast("Landed on the Mac.");
+  } catch (error) {
+    if (error.appliedBy) {
+      note = `Already landed on the Mac, approved from ${error.appliedBy}`;
+    } else if (error.status !== 401) {
+      note = `Landing not approved: ${String(error.message || "the Mac did not answer").replace(/\.$/, "")}`;
+      toast(error.message);
+    }
+  }
+  shownLanding = null;
+  renderLanding(note);
+  // Read again, so a landing changed since shows its new counts; the note stays until then.
+  try {
+    const reply = await api.landing();
+    shownLanding = landingOf(reply);
+    renderLanding(note || String((reply && reply.note) || ""));
+  } catch { /* the note stays */ }
+  $("#land-button").disabled = false;
+}
+
+$("#land-button").addEventListener("click", () => {
+  if (shownLanding) approveLanding(shownLanding);
 });
 
 // Offline: the app's files from the service worker, the deck from the pack.

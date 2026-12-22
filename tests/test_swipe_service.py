@@ -577,6 +577,12 @@ def test_every_route_of_the_contract_is_served_with_its_shape(served):
             assert route["method"] == "POST"
             assert _post(served, path, {"digest": "x"}, token).status in (409, 503)
             continue
+        elif name == "land":
+            # U1187: this service has no dispatcher, so it is refused; the landed reply's
+            # shape is driven in test_swipe_landing.
+            assert route["method"] == "POST"
+            assert _post(served, path, {"run_id": "r", "digest": "x"}, token).status in (403, 409, 503)
+            continue
         else:
             assert route["method"] == "GET"
             reply = _get(served, path, token)
