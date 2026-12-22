@@ -698,3 +698,31 @@ def test_an_empty_analysis_watch_is_refused_for_every_write_that_shares_it():
     with pytest.raises(ValueError, match="analysis_roots is empty"):
         rotate.watched_roots([])
     assert rotate.watched_roots(["/a", Path("/b")]) == [Path("/a"), Path("/b")]
+
+
+def test_a_change_pending_before_the_write_is_refused_by_its_own_check_after_a_flushing_recheck(
+    four_batches, monkeypatch
+):
+    """U1174: the plan taken again flushes on SQLAlchemy 2.1, forced here on every version.
+
+    A reading before taken after it held the pending rename, so the rotation's
+    own check saw no change; it is taken first, without the flush.
+    """
+    cfg, _root_id, _old, genre, _ids = four_batches
+    plan = _plan(cfg)
+    real = rotate.plan_rotation
+
+    def flushing(cfg, db, **kwargs):
+        db.session.flush()
+        return real(cfg, db, **kwargs)
+
+    monkeypatch.setattr(rotate, "plan_rotation", flushing)
+    nodes = _nodes(cfg)
+    with _handle(cfg, require_closed=True) as handle, pytest.raises(CratekitError) as raised:
+        handle.get_playlist(ID=genre).Name = "Renamed Pending"
+        rotate.apply_rotation(
+            cfg, handle, plan, declared=DECLARED, analysis_roots=[Path(cfg.library.root)]
+        )
+    assert raised.value.cause.reason == "whitelist-violation", raised.value.cause
+    assert genre in raised.value.cause.message, raised.value.cause.message
+    assert _nodes(cfg) == nodes

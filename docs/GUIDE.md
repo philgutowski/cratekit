@@ -31,6 +31,14 @@ crate doctor
   configuration kept. Every gated
   session refuses the same two, and a library that records no volume gains
   the record at its next gated session.
+- Doctor's `install.dependency_versions` row names the SQLAlchemy and
+  rapidfuzz this copy runs against the ranges Cratekit declares, read from
+  the installed package's own metadata (U1174). A version outside them, or a
+  copy installed before the ranges were declared, is a note opening `warn:`
+  with the reinstall command (`pipx reinstall cratekit`, or the checkout's
+  `pip install -e '.[dev]'`), never a failure: every battery measures only
+  those ranges. A pre or development release, which no battery runs, is a
+  note saying its version could not be read against the range.
 - Linking Discogs is a step of its own. Setup says what Discogs does for
   genre tagging, that it is free with a Discogs account, and where to make a
   personal access token (discogs.com/settings/developers, Generate new
@@ -355,8 +363,12 @@ for it, since their record is on that volume. It only reads, and
 ### The menu bar app
 
 The menu bar app under `app/` shows that glance, and nothing it does not say
-(U966), and below it the swipe menu, read from the swipe verbs (U1011). It is not yet ready to install; until it is, `crate status` is the
-same reading.
+(U966), and below it the swipe menu, read from the swipe verbs (U1011). It
+runs on Phillip's Mac: built from `app/` with `scripts/bundle.sh` on a Mac with
+a Swift toolchain, or taken from the zip the App workflow uploads
+(`docs/DEVELOPING.md`), and signed ad hoc with no Apple account. It is not
+offered as a download, and not yet offered to others; without it, `crate
+status` is the same reading.
 
 Its menu is short and in plain words (U1041). The first line is a verdict:
 `All good`, or `Needs you:` and the counts of what waits on a person (problems,
