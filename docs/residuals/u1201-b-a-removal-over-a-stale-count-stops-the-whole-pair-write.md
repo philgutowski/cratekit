@@ -5,7 +5,7 @@ issue: no
 ---
 
 **The mechanism.** `_write_account` (`sync/pair_write.py`) catches an order
-the account refuses and stops that pair alone (`ORDER_REFUSALS`). It calls
+the account refuses and stops that pair alone. It calls
 `remove_tracks` outside that catch, so a playlist whose count is stale, or
 short for a track the account cannot play, refuses its removal and every
 later pair of the run waits. This was so before U1201, which changed only the
