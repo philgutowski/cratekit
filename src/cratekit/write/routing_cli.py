@@ -1,8 +1,10 @@
 """The four ``route.*`` verbs: inbox, unplaced, resort, pending (U20).
 
-The registry names this module path for three of them; the resort's shell, its
-gate, its rehearsal and its queueing, is :mod:`cratekit.cli.verbs.route_resort`
-(U1138), a layer above, and its plan, resume and worker are here. The export path lives in
+The registry names this module path for ``unplaced`` alone. The shells of the
+other three, each its gate, its rehearsal and its refusal, sit a layer above,
+where the rehearsal rule can be read: :mod:`cratekit.cli.verbs.route_resort`
+(U1138), ``route_inbox`` and ``route_pending`` beside it (U1194). Their plans and
+writers are here. The export path lives in
 :mod:`cratekit.write.routing_export`. It imports :mod:`cratekit.cli.output`
 alone, never ``cratekit.cli.registry``, which would be an upward import.
 EVERY CLOSE GOES THROUGH :func:`cratekit.write.routing_pass.close_run`, never
@@ -23,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from cratekit.cli.output import Envelope, load_config, no_job
+from cratekit.cli.output import Envelope, digest_of, load_config, no_job
 from cratekit.core import (
     active_taxonomy,
     analysis_store,
@@ -35,18 +37,17 @@ from cratekit.core import (
     taxonomy,
     tree_registry,
 )
-from cratekit.core.cause import Outcome, refuse
+from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.write import metadata_cli, rebuild, routing_pass, trees
+from cratekit.write import filing, metadata_cli, rebuild, routing_pass, trees
 from cratekit.write.routing_export import (
     UNPLACED_EXPORT_REMEDY,
     _column,
-    _native_trees,
     _placed_counts,
-    _plan,
     _shown,
     export_remedy,
-    route_inbox_export,
+    native_trees,
+    plan_data,
     route_unplaced_export,
     unplaced_items,
 )
@@ -85,7 +86,7 @@ def routed_trees(
     adopt`` files a row it gives ``vox`` into (U1158). A native tree the
     declaration names as something else, the intake flow above all, is left out.
     """
-    return tuple(t for t in _native_trees(entries) if rebuild.derivable(declared, t))
+    return tuple(t for t in native_trees(entries) if rebuild.derivable(declared, t))
 
 
 def _passed_over(
@@ -96,7 +97,7 @@ def _passed_over(
     Said rather than silent, so a person reads that the resort skipped it on purpose.
     """
     others = rebuild.other_declared_trees(declared)
-    skipped = [t for t in _native_trees(entries) if t in others]
+    skipped = [t for t in native_trees(entries) if t in others]
     if not skipped:
         return []
     named = ", ".join(f"{others[t]} ({t})" for t in skipped)
@@ -247,7 +248,7 @@ def plan_inbox(cfg: config.Config, declared: taxonomy.Taxonomy) -> InboxPlan:
     )
 
 
-def _inbox_facts(plan: InboxPlan) -> dict[str, Any]:
+def inbox_facts(plan: InboxPlan) -> dict[str, Any]:
     """The database gate's totals, counted off the items it lists (R-691).
 
     The export gate's shape, so a total cannot disagree with the list under it.
@@ -263,7 +264,7 @@ def _inbox_facts(plan: InboxPlan) -> dict[str, Any]:
 
 
 
-def _apply_gate(ctx, plan: dict, facts: dict[str, Any]) -> str:
+def apply_gate(ctx, plan: dict, facts: dict[str, Any]) -> str:
     """Ask the apply gate over ``plan``, showing it whole (R-686).
 
     The gate shows the facts, the digest, the count and EVERY item the digest
@@ -321,17 +322,6 @@ def _all_settled(cfg: config.Config, session_id: str) -> bool:
     return bool(routed) and not ledger.outstanding(session_id)
 
 
-def build_inbox(parser, entry) -> None:
-    parser.add_argument(
-        "--export",
-        default=None,
-        metavar="PATH",
-        help="route the INBOX playlist of this fresh export and write "
-        "<name>_routed.xml beside it, for a tree that has not cut over",
-    )
-    parser.set_defaults(_handler=route_inbox)
-
-
 def build_unplaced(parser, entry) -> None:
     parser.add_argument(
         "--export",
@@ -341,16 +331,6 @@ def build_unplaced(parser, entry) -> None:
         "hold and write <name>_placed.xml beside it, for a tree that has not cut over",
     )
     parser.set_defaults(_handler=route_unplaced)
-
-
-def build_pending(parser, entry) -> None:
-    parser.add_argument(
-        "--session",
-        default=None,
-        metavar="SESSION_ID",
-        help="place outstanding tracks for this run only; every open run by default",
-    )
-    parser.set_defaults(_handler=route_pending)
 
 
 def resort_argv(job) -> list[str]:
@@ -464,12 +444,69 @@ def skipped_warnings(records: list[dict[str, Any]]) -> list[dict[str, str]]:
     return warnings
 
 
-def apply_inbox(cfg: config.Config, planned: InboxPlan) -> dict[str, Any]:
+def _inbox_destinations(
+    cfg: config.Config, handle: Any, planned: InboxPlan, tree_id: str, known: set[str]
+) -> tuple[str, dict]:
+    """One tree's root and its plan by display pair, as the write files it."""
+    root_id = tree_registry.anchored_root(
+        tree_id, planned.entries, root_exists=lambda root: root in known
+    )
+    standing = rebuild.read_tree(handle, root_id)
+    # THE NODE MAP U36 RECORDED, so a re-run after a rename converges.
+    record = convergence.read(cfg).tree(tree_id)
+    _destinations, plan = rebuild.plan_destinations(
+        planned.declared, planned.placements[tree_id], standing, record, tree_id=tree_id
+    )
+    return root_id, plan
+
+
+def _inbox_filing(
+    cfg: config.Config, handle: Any, planned: InboxPlan, rows: list[trees.ContentRow],
+    known: set[str],
+) -> filing.Filing:
+    """What :func:`apply_inbox` writes of ``planned`` on this library, tree by tree. Reads only."""
+    rules = trees.prefix_rules(cfg)
+    index = trees.index_active_rows(rows, root=cfg.library.root, prefix_map=rules)
+    found = filing.Filing()
+    for tree_id in planned.native:
+        root_id, plan = _inbox_destinations(cfg, handle, planned, tree_id, known)
+        wanted = [
+            filing.Wanted(
+                folder, sub, str(match.requested),
+                match.content_id if match.outcome is trees.MatchOutcome.MATCHED else None,
+                str(match.outcome.value),
+            )
+            for (folder, sub), requested in sorted(plan.items())
+            for match in trees.match_indexed_rows(
+                requested, index, root=cfg.library.root, prefix_map=rules
+            )
+        ]
+        found += filing.read(handle, tree_id=tree_id, root_id=root_id, wanted=wanted)
+    return found
+
+
+def inbox_filing(cfg: config.Config, planned: InboxPlan) -> filing.Filing:
+    """What filing ``planned`` would write now, read on a read only handle (U1194)."""
+    handle = rb_writer.open_db(cfg=cfg)
+    try:
+        return _inbox_filing(
+            cfg, handle, planned, list(routing_pass.content_rows(handle)),
+            {str(row.ID) for row in handle.get_playlist()},
+        )
+    finally:
+        rb_writer.close_db(handle)
+
+
+def apply_inbox(
+    cfg: config.Config, planned: InboxPlan, *, admit: Callable[[filing.Filing], None]
+) -> dict[str, Any]:
     """File the intake folder into every tree that has cut over.
 
     The placements the gate showed, consumed rather than remade (R-691). A
     library with nothing native writes nothing and answers ``no-native-tree``,
-    since the next import would overwrite a bridge tree's membership.
+    since the next import would overwrite a bridge tree's membership. ``admit``
+    IS HANDED WHAT THE WRITE WILL DO ON ITS OWN HANDLE, before the first write,
+    and refuses by raising (U1194).
     """
     entries = planned.entries
     native = planned.native
@@ -481,7 +518,6 @@ def apply_inbox(cfg: config.Config, planned: InboxPlan) -> dict[str, Any]:
             "skipped": 0,
             "skipped_files": [],
         }
-    declared = planned.declared
     added = 0
     skipped = 0
     # WHICH FILES, AND WHY, kept rather than counted (R-318).
@@ -491,17 +527,9 @@ def apply_inbox(cfg: config.Config, planned: InboxPlan) -> dict[str, Any]:
     try:
         known = {str(row.ID) for row in handle.get_playlist()}
         rows = list(routing_pass.content_rows(handle))
+        admit(_inbox_filing(cfg, handle, planned, rows, known))
         for tree_id in native:
-            placements = planned.placements[tree_id]
-            root_id = tree_registry.anchored_root(
-                tree_id, entries, root_exists=lambda root: root in known
-            )
-            standing = rebuild.read_tree(handle, root_id)
-            # THE NODE MAP U36 RECORDED, so a re-run after a rename converges.
-            record = convergence.read(cfg).tree(tree_id)
-            _destinations, plan = rebuild.plan_destinations(
-                declared, placements, standing, record, tree_id=tree_id
-            )
+            _root_id, plan = _inbox_destinations(cfg, handle, planned, tree_id, known)
             report = trees.write_tree_membership(
                 cfg,
                 handle,
@@ -541,54 +569,6 @@ PENDING_REMEDY = (
 )
 
 
-def route_inbox(ctx) -> Envelope:
-    """Offer a plan for the intake folder, then apply it if the person says so.
-
-    Written as "not apply" rather than "is abort", so only the one answer that
-    means yes may write. With ``--export`` the intake is the export's and the
-    write is a new file: see :func:`route_inbox_export`.
-    """
-    cfg = load_config(("routing_cli",))
-    if ctx.args.export:
-        return route_inbox_export(ctx, cfg, Path(ctx.args.export))
-    # ONE READ PER VERB (R-685): the write files by the plan's declaration.
-    planned = plan_inbox(cfg, active_taxonomy.load(cfg))
-    items = planned.items
-    plan = _plan(items, kind="inbox")
-    option = _apply_gate(ctx, plan, _inbox_facts(planned))
-    # THE PLANNER'S WARNINGS RIDE ON EVERY ANSWER, declined included.
-    if option != "apply":
-        return ctx.envelope(
-            data=_plan(items, kind="inbox", applied=False),
-            outcome=Outcome.NO_OP,
-            warnings=planned.warnings,
-        )
-    if not items:
-        # AN EMPTY FOLDER IS NOT A WRITE.
-        return ctx.envelope(
-            data=_plan(items, kind="inbox", applied=False, reason="inbox-empty"),
-            outcome=Outcome.NO_OP,
-            warnings=planned.warnings,
-        )
-    result = apply_inbox(cfg, planned)
-    # THE GAPS RIDE AS A WARNING, NOT IN THE TOTALS, in the engine's words.
-    not_compared = result.pop("not_compared", ())
-    return ctx.envelope(
-        data=_plan(items, kind="inbox", **result),
-        outcome=Outcome.OK if result["applied"] else Outcome.NO_OP,
-        warnings=(
-            [{"code": "no-native-tree", "message": export_remedy(planned.declared)}]
-            if result["reason"] == "no-native-tree"
-            else [
-                # The plan's own, the untagged vocal files among them (R-2062).
-                *planned.warnings,
-                *rebuild.not_compared_warnings(not_compared),
-                *skipped_warnings(result["skipped_files"]),
-            ]
-        ),
-    )
-
-
 def route_unplaced(ctx) -> Envelope:
     """Report tracks no governed tree places, or write a review of where they go.
 
@@ -601,7 +581,7 @@ def route_unplaced(ctx) -> Envelope:
         return route_unplaced_export(ctx, cfg, Path(ctx.args.export))
     items, totals = unplaced_items(cfg)
     return ctx.envelope(
-        data=_plan(items, kind="unplaced", **totals),
+        data=plan_data(items, kind="unplaced", **totals),
         outcome=Outcome.OK if totals["compared"] else Outcome.NO_OP,
         warnings=(
             [{"code": "no-native-tree", "message": UNPLACED_EXPORT_REMEDY}]
@@ -649,7 +629,7 @@ def resume_resort(ctx, store, job_id: str) -> Envelope:
     adds = [dict(row) for row in payload.get(RESORT_ADDS_KEY) or ()]
     option = ctx.gate.require(
         resort_gate(ctx),
-        plan=_plan(adds, kind="resort"),
+        plan=plan_data(adds, kind="resort"),
         context=resort_facts(adds, payload.get(RESORT_FACTS_KEY) or {}),
         pinned=resort_pin(payload),
     )
@@ -781,12 +761,12 @@ class ResortPlan:
     @property
     def gate_plan(self) -> dict[str, Any]:
         """The plan the gate digests: the adds alone."""
-        return _plan(self.adds, kind="resort")
+        return plan_data(self.adds, kind="resort")
 
     @property
     def native(self) -> tuple[str, ...]:
         """The database native trees, derivable or not, for the screen of a plan that routes none."""
-        return tuple(_native_trees(self.entries))
+        return tuple(native_trees(self.entries))
 
 
 def resort_plan(cfg: config.Config) -> ResortPlan:
@@ -906,42 +886,125 @@ def _due_again_warnings(cfg: config.Config, job_id: str) -> list[dict[str, str]]
     return [{"code": DUE_AGAIN, "message": message}]
 
 
-def route_pending(ctx) -> Envelope:
-    """Place tracks whose routing was decided before the library held a row.
+@dataclass(frozen=True, slots=True)
+class PendingPlan:
+    """What a deferred pass would write, read whole before its first write (U1194).
 
-    On a library with no outstanding intents this is a no-op: nothing is
-    opened and no session is closed. On a library with no database native
-    tree it is a no-op too, and says so. When a named session's outstanding
-    set becomes empty, the run closes through :func:`_close_run`.
+    One item per track the library now holds a row for, across every run named:
+    the run, the tree, the playlist and the file it files. Empty when nothing
+    is imported yet, and a pass over an empty plan writes no database row.
     """
-    cfg = load_config(("routing_cli",))
-    ledger = routing_pass.read(cfg)
-    wanted = ctx.args.session
-    session_ids = (
-        (wanted,)
-        if wanted
-        else tuple(sorted({entry.session_id for entry in ledger.outstanding()}))
-    )
-    if not session_ids:
-        return ctx.envelope(data=_plan([], kind="pending"), outcome=Outcome.NO_OP)
 
-    items = [{"session_id": session_id} for session_id in session_ids]
-    entries = tree_registry.read(cfg)
-    if not _native_trees(entries):
-        # NOTHING WAS READ, SO NOTHING IS CLAIMED (R-436, R-501).
-        return ctx.envelope(
-            data=_plan(items, kind="pending"),
-            outcome=Outcome.NO_OP,
-            warnings=[{"code": "no-native-tree", "message": PENDING_REMEDY}],
+    items: list[dict[str, str]]
+    #: What filing them writes on this library: each membership new or already
+    #: there, and each held one a commit would move.
+    filing: filing.Filing = filing.Filing()
+    #: The runs the pass covers, those before the first run it refuses.
+    runs: tuple[str, ...] = ()
+    #: Why the next run cannot be planned, or ``None`` when every run was.
+    refusal: CratekitError | None = None
+
+    @property
+    def digest(self) -> str:
+        placed = plan_data(self.items, kind="pending-placements")["digest"]
+        if self.filing.plain:
+            return placed
+        return digest_of({"plan": placed, "writes": self.filing.lines, "gaps": self.filing.gaps})
+
+
+def _pending_plan(
+    cfg: config.Config, handle: Any, session_ids: Iterable[str], entries: tree_registry.Registry,
+    declared: taxonomy.Taxonomy, rows: list[trees.ContentRow], known: set[str],
+) -> PendingPlan:
+    """Every placement the pass would make, by the calls the pass makes. Reads only.
+
+    A RUN THAT CANNOT BE PLANNED ENDS THE PLAN AND NOT THE PASS: the runs before
+    it are planned and placed, and its refusal is raised in its turn.
+    """
+    rules = trees.prefix_rules(cfg)
+    index = routing_pass.index_rows(rows, root=cfg.library.root, prefix_map=rules)
+    items: list[dict[str, str]] = []
+    found = filing.Filing()
+    runs: list[str] = []
+    for session_id in session_ids:
+        placed = routing_pass.resolve_placements(
+            routing_pass.read(cfg).outstanding(session_id), index, declared,
+            root=cfg.library.root, prefix_map=rules,
         )
+        try:
+            by_tree = routing_pass.writable(
+                cfg, handle, placed, registry=entries, declared=declared,
+                root_exists=lambda root_id: root_id in known,
+            )
+        except CratekitError as exc:
+            return PendingPlan(items, found, tuple(runs), exc)
+        runs.append(session_id)
+        for tree_id in sorted(by_tree):
+            found += filing.read(
+                handle, tree_id=tree_id,
+                root_id=tree_registry.anchored_root(
+                    tree_id, entries, root_exists=lambda root_id: root_id in known
+                ),
+                wanted=[
+                    filing.Wanted(one.folder, one.sub, one.intent.location, one.content_id)
+                    for one in by_tree[tree_id]
+                ],
+            )
+        items.extend(
+            {
+                "session_id": session_id, "tree": tree_id,
+                "playlist": f"{one.folder}/{one.sub}", "path": one.intent.location,
+            }
+            for tree_id in sorted(by_tree)
+            for one in by_tree[tree_id]
+        )
+    return PendingPlan(items, found, tuple(runs))
 
+
+def pending_sessions(cfg: config.Config, wanted: str | None) -> tuple[str, ...]:
+    """The runs a deferred pass covers: the one named, or every run with a track outstanding."""
+    if wanted:
+        return (wanted,)
+    ledger = routing_pass.read(cfg)
+    return tuple(sorted({entry.session_id for entry in ledger.outstanding()}))
+
+
+def plan_pending(cfg: config.Config, session_ids: Iterable[str]) -> PendingPlan:
+    """What :func:`apply_pending` would file, read on a read only handle and written nowhere."""
+    handle = rb_writer.open_db(cfg=cfg)
+    try:
+        return _pending_plan(
+            cfg, handle, session_ids, tree_registry.read(cfg), active_taxonomy.load(cfg),
+            list(routing_pass.content_rows(handle)),
+            {str(row.ID) for row in handle.get_playlist()},
+        )
+    finally:
+        rb_writer.close_db(handle)
+
+
+def apply_pending(
+    cfg: config.Config, session_ids: Iterable[str], *, admit: Callable[[PendingPlan], None]
+) -> PendingPlan:
+    """Place each run's outstanding tracks and close every run it settles.
+
+    ``admit`` IS HANDED THE WHOLE PLAN BEFORE THE FIRST WRITE of any run, on the
+    handle that writes it, and refuses by raising (U1194): it has no default, so
+    no caller writes a plan nobody judged. A plan that files nothing is not
+    asked about, since it writes no database row. A run that cannot be planned
+    is refused once every run before it is placed, as it always was.
+    """
+    session_ids = tuple(session_ids)
+    entries = tree_registry.read(cfg)
     declared = active_taxonomy.load(cfg)
     # WRITE INTENT (R-2132), as ``apply_inbox`` opens.
     handle = rb_writer.open_db(cfg=cfg, require_closed=True)
     try:
         known = {str(row.ID) for row in handle.get_playlist()}
         rows = list(routing_pass.content_rows(handle))
-        for session_id in session_ids:
+        planned = _pending_plan(cfg, handle, session_ids, entries, declared, rows, known)
+        if planned.items:
+            admit(planned)
+        for session_id in planned.runs:
             if not routing_pass.read(cfg).outstanding(session_id):
                 _close_if_settled(cfg, session_id)
                 continue
@@ -957,6 +1020,8 @@ def route_pending(ctx) -> Envelope:
             )
             if not routing_pass.read(cfg).outstanding(session_id):
                 _close_if_settled(cfg, session_id)
+        if planned.refusal is not None:
+            raise planned.refusal
     finally:
         rb_writer.close_db(handle)
-    return ctx.envelope(data=_plan(items, kind="pending"), outcome=Outcome.OK)
+    return planned

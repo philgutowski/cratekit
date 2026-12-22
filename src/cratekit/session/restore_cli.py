@@ -26,6 +26,7 @@ it toggled off.
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from functools import partial
@@ -170,7 +171,9 @@ def build_run(parser, entry) -> None:
         ),
     )
     parser.add_argument("--dry-run", action="store_true", help=(
-        "walk every step and perform none of them, under the same gates"
+        "walk every step and perform none of them, under the same gates; the "
+        "code requires no rehearsal of a restore, because it is recovery, so this "
+        "is how one is walked before it writes"
     ))
     parser.add_argument("--from-backup", action="store_true", dest="from_backup", help=(
         "pull the database back from the off-machine mirror first, for the "
@@ -384,6 +387,44 @@ def _offer(
         ),
         "items": items, "totals": {"halves": len(items), "dry_run": dry_run}, "chunk": None,
     }
+
+
+#: What the confirmation says of the rehearsal rule (U1196). The code refuses no
+#: restore for want of a rehearsal, on purpose: recovery has to stay usable on a
+#: library that is already wrong, and a rehearsal past its steps would write real
+#: files (R-1924). ``ON_PURPOSE`` in tests/test_rehearsal_coverage.py holds it.
+NO_REHEARSAL_REQUIRED = (
+    "none: the code requires no rehearsal of a restore, because this is recovery; "
+    "the dry run walks the same steps and performs none of them"
+)
+#: The ``dry run`` fact of a run that is one already, which has no other to name.
+IS_THE_DRY_RUN = "this run is the dry run, and performs no step"
+
+
+def _dry_run_command(
+    args, *, chosen: restore.Restorable | None, pulling: backup.ResolvedSnapshot | None,
+    target: Path | None,
+) -> str:
+    """The ``--dry-run`` of the restore being offered, as a person types it.
+
+    It spells what was OFFERED, not what was typed: the session a bare run
+    resolved to, the stamp the gate shows and the target as a whole path, so it
+    walks this restore and not whatever is newest when it is run.
+    """
+    words = ["crate", "restore", "run"]
+    if chosen is not None:
+        words.append(chosen.session_id)
+    for discarded in args.discard:
+        words += ["--discard", discarded]
+    if pulling is not None:
+        words += ["--from-backup", "--snapshot", pulling.stamp]
+        if args.snapshot_volume is not None:
+            words += ["--snapshot-volume", args.snapshot_volume]
+        if args.include_mirror:
+            words.append("--include-mirror")
+        if target is not None:
+            words += ["--target", str(target)]
+    return shlex.join([*words, "--dry-run"])
 
 
 #: The flags that describe the off-machine pull and mean nothing without it,
@@ -620,11 +661,16 @@ def perform_restore(ctx) -> Envelope:
         snapshot_volume=ctx.args.snapshot_volume, target=target, dry_run=ctx.args.dry_run,
     )
     spec = _confirm_gate(ctx.entry)
-    # Shown as well as digested: which snapshot, taken when, and whose.
-    shown = (
-        {"off_machine": next(i for i in offered["items"] if i["half"] == "off-machine")}
-        if pulling is not None
-        else None
+    shown: dict[str, Any] = {}
+    if pulling is not None:
+        # Shown as well as digested: which snapshot, taken when, and whose.
+        shown["off_machine"] = next(i for i in offered["items"] if i["half"] == "off-machine")
+    # SHOWN AND NEVER DIGESTED (U1196), so an answer already recorded stays good.
+    shown["rehearsal requirement"] = NO_REHEARSAL_REQUIRED
+    shown["dry run"] = (
+        IS_THE_DRY_RUN
+        if ctx.args.dry_run
+        else _dry_run_command(ctx.args, chosen=chosen, pulling=pulling, target=target)
     )
     option = ctx.gate.require(spec, digest=offered["digest"], context=shown)
     if option == "abort":

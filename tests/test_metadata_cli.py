@@ -15,6 +15,8 @@ from cratekit.cli.output import digest_of
 from cratekit.core import config, locations, rb_writer, session, tags
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import rehearsal_rule
+from cratekit.vocals import mytags
 from cratekit.write import metadata_cli
 from tests._containers import synth_container
 from tests.adopt_fixtures import BASELINE_CONTENT_IDS
@@ -78,9 +80,25 @@ def silence(tmp_path_factory) -> Path:
     return synth_container(tmp_path_factory.mktemp("silence"), ".flac")
 
 
+def _proven_by_its_own_net(monkeypatch) -> None:
+    """The verb read as proven over its own write code, wider than the landing's net the
+    suite's stand in is taken over: the hand answers' two modules are in it (U1180)."""
+    stands_in = rehearsal_rule.last_proven
+
+    def proven(verb: str):
+        kept = stands_in(verb)
+        if kept is None or verb != mytags.VERB.name:
+            return kept
+        return {**kept, "fingerprint": rehearsal_rule.fingerprint(mytags.VERB.sources)}
+
+    monkeypatch.setattr(rehearsal_rule, "last_proven", proven)
+
+
 @pytest.fixture
-def ready(tmp_path, monkeypatch, silence):
+def ready(tmp_path, monkeypatch, silence, request):
     """A machine that can plan and, with --apply, write My Tags on a copy."""
+    if request.node.get_closest_marker("rehearsal_unproven") is None:
+        _proven_by_its_own_net(monkeypatch)
     from pyrekordbox.db6 import database as binding
 
     from cratekit.core import preflight

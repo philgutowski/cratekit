@@ -47,7 +47,7 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="route.pending",
         summary="place tracks whose routing was decided before the library held a row for them",
-        module="cratekit.write.routing_cli", builder="build_pending", handler_key="route.pending",
+        module="cratekit.cli.verbs.route_pending", builder="build_pending", handler_key="route.pending",
         feature_rows=(13,), emits=frozenset({"plan"}), output_schema="plan/1",
         writes=frozenset({"db_tree"}), destructive=True,
         doctor_checks=(

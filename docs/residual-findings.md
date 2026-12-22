@@ -102,6 +102,8 @@ that test passes on Linux.
 **Beside.** R-1788, R-1942, R-2660 and R-2816 name the same test for its cost
 or its intermittence; this is a refusal that fails it every time.
 
+**Closed 2026-12-22, U1173 (issue #1688).** The adopt move and sync removal scenarios rehearse before they apply (`tests/behaviour/adopt.py`, `tests/behaviour/sync.py`), as do the verbs' own suites since U1178, and the version pin scenario rehearses its favorites order since U1193 (`tests/behaviour/core_gates.py`); every scenario is recorded and two captures of one commit compare equal on Linux.
+
 ---
 
 ## R-2905. A queued resort refused for its backups' age is gated again, not resumed
@@ -224,3 +226,312 @@ answer, with the remedy, nothing written.
 **Closes when:** the answer's task runs the check before it sends `run decide`
 and shows the held screen instead when it does not mint, the call not counted
 as sent. Ledger only.
+
+---
+
+## R-2911. An answer a phone sends while a verb rehearses fails the rehearsal and is named a defect to report
+
+**Found:** at the review of #1683, U1180, 2026-12-22.
+
+**The mechanism.** A rehearsal that witnesses the live state folder
+(`rehearsal_verbs.rehearse` with `witness_state`, U1178) lists every live state
+file before and after and refuses any difference as its own defect. It leaves out
+only what a backup writes. The phone service keeps each answer in the swipe
+answers store in that folder, so an answer that arrives while the copy is written
+is a difference the rehearsal did not make. The six verbs U1180 put on the rule
+witness the folder too, `metadata mytags-vocals` the longest, since it reads the
+library's tags inside that window.
+
+**Measured cost.** Driven on a fixture, the phone's write simulated from a second
+connection: the rehearsal exits 1 naming `local/swipe/answers.db-wal` and says to
+report it, the copy is kept, and nothing live was written. A store only held open
+does not trip it. Running the command again succeeds. No real phone was driven.
+
+**Closes when:** the listing leaves the answers store out, or the refusal says
+another writer may have made the change and to run the rehearsal again. Ledger
+only: it fails safe and a second run clears it.
+
+---
+
+## R-2912. An approval given over a plan that only adds still applies after a rehearsal of the same digest that moves held rows
+
+**Found:** at the review of #1683, U1180, 2026-12-22.
+
+**The mechanism.** An approval is bound to the gate's digest. `inbox refill`,
+`intake inspiration` and `adopt apply` leave a playlist's gaps out of that digest
+and keep them in the rehearsal's alone (`rehearsal_ask.rehearsal_digest`,
+`adopt.apply_cli.rehearsal_digest`), so a gate shown and approved at no change
+answers the same digest as the plan that renumbers a held row once a gap opens.
+
+**Measured cost.** Driven on a fixture with `inbox refill`: approved at 0 changes,
+a gap opened, the act refused `rehearsal-required` as it should be, `--rehearse`
+run, and the act on the old approval then applied and renumbered one held row. The
+change was rehearsed, so the rule held; only the count the person read was old. The
+refusal says to answer the gate again, and nothing enforces it. `adopt apply` reads
+the same way and was not driven.
+
+**Closes when:** the approval is bound to the count of changes the screen showed, or
+the gate asks again when it moved. Ledger only: nothing unrehearsed is written.
+
+---
+
+## R-2913. Two copies damaged alike read as one recording when their headers declare no length
+
+**Found:** at the review of #1701, U1198, 2026-12-22.
+
+**The mechanism.** `decode.pcm_digest` finds a frame ffmpeg dropped without a word by holding the decoded samples to the length the header declares. A FLAC copied by ffmpeg out of a fragmented MP4 declares none, so that check has nothing to read and the damaged file has a digest like any other.
+
+**Measured cost.** Driven at the review on one such file with 2,000 bytes zeroed: a digest and no error, where the same damage in a FLAC with a length is refused. For a sync pass to act on it, two downloads must be damaged to the very same samples, and then one of two equally damaged files is moved aside and none is lost. Whether any real download lacks the length is not measured.
+
+**Closes when:** a real download is found to declare no length and the check reads the frames instead, or the downloads are measured and all declare one. Ledger only.
+
+---
+
+## R-2914. The behaviour compare's byte count rule reads every key ending in bytes, not only the rehearsal's, and never checks the counted files hold the process words
+
+**Found:** at the review of #1688, U1173, 2026-12-22.
+
+**The mechanism.** `scripts/behaviour_compare.py`'s `explained_by_lengths` reads a byte count's change as explained when it is a sum of at most `MOST_TIMES` (four) of the process words' length changes. The rule reads any number under a JSON key ending in `bytes`, in what a command prints, a written file or a table's row, so a count that has nothing to do with the rehearsal's copied state (an export's or a restore's printed `bytes`) may move by up to four times the pid's length change, when the two captures' pids differ in digit count, and read as none. It never checks that the files a count was taken over hold the words at all. `BYTE_COUNT` also accepts a key with one quote escaped and the other not, which only matters where both texts hold the same key.
+
+**Measured cost.** Driven at the review: with pids 1910 and 10002 a printed count moved by 4 reads as the same, by 5 as a difference. A real regression of one to four bytes in a printed or stored count, on a compare whose pids differ in digit count, would be missed. No such regression has been seen. Maintainer facing.
+
+**Closes when:** the capture records, per file, how many times it holds each process word and the rule reads counts by those, or the rule is limited to the rehearsal's own keys. Ledger only.
+
+---
+
+## R-2915. A ledger archive at its 5000 line limit has no room for a closing paragraph, so closing an entry there fails the ledger test
+
+**Found:** at the battery of #1688, U1173, 2026-12-22.
+
+**The mechanism.** `docs/ledger/R-2282-R-2602.md` stood at 4997 lines on main, and closing R-2507 and R-2568 there added four, so `tests/test_restart_and_residual_files.py::test_the_shipped_ledger_holds_every_heading_once_in_files_within_the_limit` failed at 5001. This unit joined two wrapped lines of R-2568's last paragraph to land at 5000, the limit; the next closing paragraph in that file fails the test again, and `board.py` has no step that splits a full archive.
+
+**Measured cost.** A unit that closes an entry in a full archive reads one test newly failing and must find a line to save, as here. Maintainer facing.
+
+**Closes when:** `board.py` splits an archive past its limit into two files named by what they hold, or a closing paragraph is allowed past the limit. Ledger only.
+
+---
+
+## R-2916. An intake shelve rehearsal writes the rows on the copy and never the folder rename they follow
+
+**Found:** at the build of #1696, U1194, 2026-12-22, by the card's own design.
+
+**The mechanism.** `apply(files=False)` in `src/cratekit/intake/shelve.py`
+moves the copy's rows to their new paths and renames no folder, since the
+folders are the live ones (R-1810, R-1927). A live apply cannot turn its file
+half off. The rehearsal's screen and record say the folder half was not
+rehearsed.
+
+**Measured cost.** A rename the volume refuses is met first by the live run,
+which renames back what it moved and writes no row, as before this unit.
+
+**Closes when:** a rehearsal can prove a rename on the library's own volume
+without moving a batch. Ledger only.
+
+---
+
+## R-2917. An account edit to an INBOX batch the same organize run rotates away is neither taken nor named, and the mirror then removes its playlist
+
+**Found:** at review round two of #1696, U1194, 2026-12-22, driven on the branch and on its merge base alike.
+
+**The mechanism.** `crate organize` writes its rotation before its mirror
+edits. A track added on the account to an `INBOX <batch>` playlist whose batch
+the rotation moves to its archive leaves the edits step stale, so it is refused
+`decision-stale` alone. The next `organize` no longer mirrors that batch as an
+INBOX one: its mirror edits step plans nothing and names nothing, and the
+account side plans the removal of the account playlist that holds the edit.
+
+**Measured cost.** Driven on fixtures: after the rotation landed, the edits
+step read `nothing`, no edit named, and a full `organize --report` planned
+`remove playlist: 1`. A person's edit is lost with a clean report. Running
+`--only mirror-edits` first keeps it, driven by
+`test_the_edits_taken_first_are_kept_when_the_batch_is_filed_away`, which the
+stale step's words and the guide now say.
+
+**Closes when:** organize takes the edits before it rotates, or carries an
+edit to an archived batch, or names it and leaves its account playlist alone.
+
+---
+
+## R-2918. An equal rehearsal binds neither the memberships an adoption finds already filed nor the folders and playlists a filing makes
+
+**Found:** at review round two of #1696, U1194, 2026-12-22, driven, its inputs made by fixture code.
+
+**The mechanism.** `rehearsed.digest` in `src/cratekit/organize/rehearsed.py`
+binds organize's adoption to its plan and its numbering gaps, as `adopt
+apply`'s own rehearsal key does, and not to which placements are already held.
+`read` in `src/cratekit/write/filing.py` says `a new membership` whether or not
+the playlist is there, so a folder or playlist deleted after a rehearsal is
+made live by a write the copy never made.
+
+**Measured cost.** Two placements held at the rehearsal and deleted after it
+were both written live under `equal`, and one folder and one more playlist
+than the copy made were created under `equal` by `route inbox`. Both are adds
+the plan names; no membership was wrong. No verb or rekordbox action was driven
+as the producer of either state.
+
+**Closes when:** both keys carry each placement as held or new and each folder
+and playlist as there or made. Ledger only.
+
+---
+
+## R-2919. An organize rehearsal plans an account edit again on the copy and writes none of it unless it is a peak move alone
+
+**Found:** at the build of #1696, U1194, 2026-12-22, by the card's own design.
+
+**The mechanism.** `_rehearsed` in `src/cratekit/organize/mirror_edits.py`
+writes the step on the copy only when every change is a peak move. Any other
+edit (another genre, a favourite, an INBOX batch joined) may write its track's
+file ahead of its row, and a rehearsal writes no file, so its plan is compared
+on the copy and its write is not made. The rehearsal's screen, its record and
+the live gate each name the step under `not written by a rehearsal`.
+
+**Measured cost.** The gate reads `equal` over a step whose rows were never
+written on a copy. A refusal of the guarded commit in that step is met first by
+the live run, which rolls back and refuses the step alone. No account edit
+plans a peak move today, so the step is never written by a rehearsal.
+
+**Closes when:** the step's file half can be redirected to copies of the files
+it tags, so the whole step is written there. Ledger only.
+
+---
+
+## R-2920. The live organize gate reads equal and does not say its rehearsal refused a step an earlier one left stale
+
+**Found:** at review round two of #1696, U1194, 2026-12-22, driven.
+
+**The mechanism.** `facts` in `src/cratekit/organize/rehearsed.py` shows the
+steps a plan leaves unwritten, read off the plan. A step refused on the copy as
+stale is known only to the rehearsal, whose answer and record name it
+(`LEFT_STALE`), so the gate shows `equal` alone.
+
+**Measured cost.** The approved run then exits 11, `decision-stale`, for that
+step, having written the others, which the refusal explains. With the earlier
+step made to fail live by a patch, the edit the copy had refused was written
+under `equal`; no producer of that was driven.
+
+**Closes when:** the gate shows the kept rehearsal's own list of steps not
+written. Ledger only.
+
+---
+
+## R-2921. A release workflow run with nothing landed since the last tag spends the whole macOS battery before the cut refuses
+
+**Found:** at the review of #1693, U1181, 2026-12-22.
+
+**The mechanism.** `release.py plan` says nothing landed and exits 0, since that is a true plan, so the release workflow's battery job starts. With the `cut` input true, `cut` then refuses, as it always has.
+
+**Measured cost.** Up to 90 minutes of a free macOS runner, and nothing written. The plan's exit code was driven on a throwaway repository; the run was not. The release skill says to dispatch nothing when the plan says so.
+
+**Closes when:** the workflow's plan job stops a run whose plan lists nothing. Ledger only.
+
+---
+
+## R-2922. A later sync pair run refuses a stale count's order that a continue of the run that wrote the playlist would send
+
+**Found:** building #1711, U1201, 2026-12-22.
+
+**The mechanism.** An account playlist whose declared count stays low is
+ordered only on what the same run's own writes left there, recorded in that
+run's ordering step (`LEFT`, `sync/pair_stopped.py`). A new `crate sync pair`
+that finishes the stopped order wrote nothing itself, so `order_tracks` has
+nothing to hold the reading to and refuses `count-stale`, though the record
+carried from the earlier run holds the same list.
+
+**Measured cost.** Driven on the fake provider at the adapter: an order with
+no writes of its own refuses after four readings, nothing moved. The pair
+waits for the count to come right, or for `crate --run RUN sync pair` of the
+run that wrote it. How long the provider's count stays low is not measured
+past the hour of the sitting that found it.
+
+**Closes when:** the attended check reads how long the count stays low, and
+either that is short enough to wait out or a finish of a stopped order is
+handed the carried record of the run it finishes. Ledger only: a continue of
+the run does the work.
+
+---
+
+## R-2923. A removal refused over a stale or short count stops the whole sync pair write, where a refused order stops its pair alone
+
+**Found:** building #1711, U1201, 2026-12-22.
+
+**The mechanism.** `_write_account` (`sync/pair_write.py`) catches an order
+the account refuses and stops that pair alone. It calls
+`remove_tracks` outside that catch, so a playlist whose count is stale, or
+short for a track the account cannot play, refuses its removal and every
+later pair of the run waits. This was so before U1201, which changed only the
+words of the stale case and spares a continue the removal that already landed.
+
+**Measured cost.** Driven on the fake provider with one pair: a continue of a
+run recorded before U1201 refuses at the removal with nothing sent. With
+later pairs behind it, not driven.
+
+**Closes when:** a refused removal with nothing sent stops its pair alone, as
+a refused order does. Ledger only until a sitting meets it.
+
+---
+
+## R-2924. A track or video the reads hide, put on an account playlist by someone else during the run, passes the proof a stale count's order needs
+
+**Found:** at round one of the review of #1711, U1201, 2026-12-22.
+
+**The mechanism.** Over a declared count below what is read, an order goes on
+when every reading agrees and holds what the run's own writes left
+(`writes_left`). That proves nothing was hidden when the writes began. A track
+this account cannot play, or a video with its count stale too, put on by
+another client between the writes and the order shifts every later position
+and no read shows it.
+
+**Measured cost.** Driven on the fake provider by inserting a hidden track at
+position 5 after the writes: the order lands one place off for the tracks
+past it, and no track is lost. On main the same state refused. Nothing driven
+puts such a track on; it takes another client writing that playlist in the
+seconds between the two steps, or before a continue of the run.
+
+**Closes when:** the provider is found to serve something that names a hidden
+item, or a sitting meets it. Ledger only: the cost is a place in an order the
+settle reading then judges.
+
+---
+
+## R-2925. The paged walk still ends early when a stale declared total falls exactly on the end of a page that hides a track
+
+**Found:** at round one of the review of #1711, U1201, 2026-12-22.
+
+**The mechanism.** `paginate` (`acquire/listing.py`) walks past a declared
+total only once it has read more than that. With 100 declared, 158 held and
+one of the first hundred hidden, the first page holds 99, which is not above
+100, so the walk ends there as it did before U1201.
+
+**Measured cost.** Driven on the fake provider: 99 tracks read and 100
+declared, so a write by position refuses as short by one, nothing sent. A
+plain listing reads as withholding one track.
+
+**Closes when:** a sitting meets it. Ledger only.
+
+---
+
+## R-2926. A sync pair reading that is stale and short of a right count is called withheld, and its empty plan could record the pair as synced with an order still owed
+
+**Found:** measured on the live account by an attended session and put on #1711, U1201, 2026-12-22.
+
+**The mechanism.** The provider's count and its tracks go stale separately.
+A read from offset 0 can serve the tracks from before a run's additions, for
+the window and the unpaged read alike, while the count is right and a read
+from a later offset serves the rest. The paged walk ends there, its one page
+short and its next offset past the count, and the unpaged walk refuses a page
+longer than its first. The plan then reads the shortfall as tracks the
+provider withholds, so it removes and reorders nothing and says so.
+
+**Measured cost.** Live, two hours after the write: 58 declared and 8 read,
+eight readings running, and on one open playlist a read of 50 from offset 8
+served the other 50, five readings running. `crate sync pair` said the account
+withheld 50 tracks and planned nothing; its gate was answered `skip`, so what
+an approved empty plan records was read from that sitting's note and not
+driven. U1201 orders and removes nothing in that state (driven on the fake
+provider), but it still calls the tracks unplayable, as before. Related:
+R-1431 and R-1331, the other costs of a short listing.
+
+**Closes when:** a short listing is asked again from the offset where it ended.
+Tracks served there make it a stale read, said as that, with nothing planned
+or recorded for the pair; none served there leaves it withheld, as now.
+Earns an issue: the product says something false about tracks that are there.

@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import pytest
 
+from cratekit.cli.verbs import repair_link
 from cratekit.core import rb_writer
 from cratekit.core.cause import CratekitError, Outcome
 from cratekit.core.exit_codes import ExitCode
-from cratekit.write import row_link, row_link_cli
+from cratekit.write import row_link
 from tests.cli_drive import drive
 from tests.test_repair_rows import (  # noqa: F401, the fixtures are used by name
     UNTOUCHED,
@@ -29,7 +30,7 @@ from tests.test_repair_rows import (  # noqa: F401, the fixtures are used by nam
 )
 
 VERB = ["repair", "link"]
-GATE = row_link_cli.CONFIRM_GATE
+GATE = repair_link.CONFIRM_GATE
 LINK = rb_writer.CONTENT_LINK_COLUMN
 ISRC = rb_writer.ISRC_COLUMN
 
@@ -78,9 +79,13 @@ def _apply(cfg, plan: row_link.ProbePlan) -> row_link.Written:
         rb_writer.close_db(db)
 
 
-def _two_acts(*specs: str) -> tuple[int, dict, dict]:
-    """R34's two acts against the explicit gate, then the acting drive."""
+def _two_acts(*specs: str, rehearse: bool = True) -> tuple[int, dict, dict]:
+    """The plan rehearsed on a copy (U1180), R34's two acts against the explicit gate,
+    then the acting drive."""
     argv = [*VERB, *_sets(*specs)]
+    if rehearse:
+        code, rehearsed = drive([*argv, "--rehearse"])
+        assert code == int(ExitCode.OK), rehearsed
     code, refused = drive(argv)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
@@ -324,7 +329,7 @@ def test_the_two_acts_write_each_triple_and_move_no_other_column(acknowledged):
         assert moved == set(), (content_id, moved)
     for content_id in UNTOUCHED:
         assert after[content_id] == before[content_id], content_id
-    assert [warning["code"] for warning in acted["warnings"]] == [row_link_cli.LINK_WRITTEN]
+    assert [warning["code"] for warning in acted["warnings"]] == [repair_link.LINK_WRITTEN]
     assert acted["warnings"][0]["message"].startswith("3 value(s) written on 2 row(s)")
     # The policy the apply registered is gone again.
     assert rb_writer.ROW_PROBE_OWNER not in rb_writer.registered_field_policies()
@@ -351,7 +356,7 @@ def test_a_plan_where_every_row_is_already_at_its_value_still_asks_and_writes_no
     assert acted["outcome"] == str(Outcome.NO_OP)
     assert refused["cause"]["detail"]["shown"]["values to write"] == 0
     assert acted["data"]["totals"]["count"] == 0
-    assert [warning["code"] for warning in acted["warnings"]] == [row_link_cli.NOTHING_TO_WRITE]
+    assert [warning["code"] for warning in acted["warnings"]] == [repair_link.NOTHING_TO_WRITE]
     assert _content(acknowledged) == before
 
 
@@ -429,6 +434,8 @@ def test_a_row_deleted_since_the_plan_refuses_stale_and_writes_nothing(acknowled
 def test_rekordbox_running_refuses_at_the_apply_and_writes_nothing(acknowledged, monkeypatch):
     seed(acknowledged)
     argv = [*VERB, *_sets(f"101:{LINK}={HOUSE}")]
+    code, rehearsed = drive([*argv, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
     code, refused = drive(argv)
     run_id = refused["run_id"]
     drive(["run", "decide", run_id, GATE, "apply", "--actor", "a-person"])
@@ -441,8 +448,10 @@ def test_rekordbox_running_refuses_at_the_apply_and_writes_nothing(acknowledged,
 def test_a_column_moved_after_the_commit_refuses_through_the_verb(acknowledged, monkeypatch):
     """A moved column found after the commit refuses as the guard's defect, naming the session."""
     seed(acknowledged)
+    code, rehearsed = drive([*VERB, *_sets(f"101:{LINK}={HOUSE}"), "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
     monkeypatch.setattr(row_link, "judge", lambda plan, before, after: ((), ("101: BPM",)))
-    code, acted, _ = _two_acts(f"101:{LINK}={HOUSE}")
+    code, acted, _ = _two_acts(f"101:{LINK}={HOUSE}", rehearse=False)
     assert code == int(ExitCode.REFUSED_BY_POLICY), acted
     assert acted["cause"]["reason"] == "whitelist-violation"
     assert "restore session" in " ".join(acted["cause"]["remediation"]["steps"])

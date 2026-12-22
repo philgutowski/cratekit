@@ -1,0 +1,70 @@
+name = "u1173"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_no_length_step_explains_nothing"
+description = "explained_by_lengths: read a count's change as explained even when no process word changed length"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''    if not steps or abs(change) > MOST_EXPLAINED:
+        return False'''
+new = '''    if not steps:
+        return True
+    if abs(change) > MOST_EXPLAINED:
+        return False'''
+
+[[rows]]
+id = "C2_any_change_explained"
+description = "explained_by_lengths: return True for every change, so a count off by one more compares equal"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''    return change in reached
+
+
+def same_but_for_counts('''
+new = '''    return True
+
+
+def same_but_for_counts('''
+
+[[rows]]
+id = "C3_key_not_compared"
+description = "same_but_for_counts: pair two counts under different keys"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''        if one.group(1) != two.group(1):
+            return False'''
+new = '''        if False:
+            return False'''
+
+[[rows]]
+id = "C4_count_number_unchecked"
+description = "same_but_for_counts: read two files holding different numbers of counts as paired by zip"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''    if not ones or len(ones) != len(twos):'''
+new = '''    if not ones:'''
+
+[[rows]]
+id = "C5_rest_not_compared"
+description = "same_but_for_counts: accept once the counts are explained, without comparing the rest of the text"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''    rebuilt.append(second[position:])
+    return same_but_for(first, "".join(rebuilt), words)'''
+new = '''    rebuilt.append(second[position:])
+    return True'''
+
+[[rows]]
+id = "C6_rule_not_wired"
+description = "compare_files: read written files by the words alone, so the wrapped pid's counts differ again"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''        if texts is not None and same_but_for_counts(*texts, words, list(process)):'''
+new = '''        if texts is not None and same_but_for(*texts, words):'''

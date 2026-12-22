@@ -36,7 +36,8 @@ def test_it_runs_on_macos(workflow):
 
 def test_it_runs_nightly_and_on_demand_and_never_on_a_pull_request(workflow):
     triggers = _triggers(workflow)
-    assert set(triggers) == {"schedule", "workflow_dispatch"}
+    # `workflow_call` is release.yml running this same battery (U1181).
+    assert set(triggers) == {"schedule", "workflow_dispatch", "workflow_call"}
     (schedule,) = triggers["schedule"]
     minute, hour, day, month, weekday = schedule["cron"].split()
     assert (day, month, weekday) == ("*", "*", "*"), "once a day, every day"

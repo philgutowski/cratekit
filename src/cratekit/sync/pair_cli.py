@@ -501,6 +501,7 @@ def _unordered(
     import dataclasses
 
     first = unordered[0].order_refused
+    command = ""
     named = "; ".join(
         f"{one.name or one.account_id} ({one.order_refused.message})" for one in unordered
     )
@@ -531,7 +532,7 @@ def _unordered(
             f"new answer, and moves nothing until its reading agrees with the "
             f"check's, while an order whose moves had begun is only read, never "
             f"moved again; first do what each refusal above asks, then: "
-            + shlex.join(["crate", "--run", run_id, *(argv or VERB_PATH)])
+            + (command := shlex.join(["crate", "--run", run_id, *(argv or VERB_PATH)]))
         )
         detail.update({"run_id": run_id, "finished": finished})
     # EVERY REFUSAL'S STEPS, once each, since the message asks for each.
@@ -540,6 +541,11 @@ def _unordered(
             step for one in unordered for step in one.order_refused.remediation.steps
         )
     )
+    if command and any(
+        (one.order_refused.detail or {}).get("problem") == "count-stale" for one in unordered
+    ):
+        # U1201. Only the provider's own recount is waited on, so the retry is a step.
+        steps_said = (*steps_said, f"continue the run: {command}")
     return dataclasses.replace(
         first,
         message=said,
