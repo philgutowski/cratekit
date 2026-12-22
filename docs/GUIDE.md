@@ -4766,9 +4766,10 @@ file and nothing in your library. **One part cannot be rehearsed, and the
 report says so**: a row that follows a file an alias retags is read from that
 file, and a rehearsal retags none, so those rows are listed as planned and not
 rehearsed. Rows a `--folder` answer files are rehearsed, since no word retags
-their files. A row you changed by hand keeps its genre and the apply copies
-that genre to its file, which the gate and the rehearsal name and only the
-apply writes. With `--catalogue` a rehearsal asks no catalogue: it reads
+their files. A row you changed by hand keeps its genre, and an apply that writes
+another row following a word also copies that genre to its file, if the file
+holds one genre: the gate counts each such row, the rehearsal names it, and only
+the apply writes it. With `--catalogue` a rehearsal asks no catalogue: it reads
 the answers the plan kept, and refuses `decision-stale` when one is no longer
 kept. Another answer, another proposal, one more file carrying a word, or a
 Cratekit whose write code changed needs a new rehearsal. `--rehearsed DIGEST`

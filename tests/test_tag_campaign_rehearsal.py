@@ -801,3 +801,57 @@ def test_the_folders_of_every_word_file_and_of_every_row_that_follows_are_witnes
     out = _ok([*VERB, *ALIAS, REHEARSE])
     # Folders one, two and four, the stray's, and the one outside the root.
     assert out["data"]["totals"]["rehearsal"]["folders witnessed"] == 5
+
+
+def test_a_served_row_does_not_make_a_row_changed_by_hand_agree(acknowledged, silence):
+    """Only a row that agrees with its file is taken as it is by the first step's read."""
+    cfg = acknowledged
+    paths = build(
+        cfg, silence, Track("10", "", MELODIC, artist="B", folder="two"),
+        Track("15", INDIE, INDIE, artist="A", folder="four"),
+        Track("16", "", INDIE, artist="A", folder="four"),
+    )
+    _hand_edited(cfg, "15", _campaign_suite.GRIME)
+    _gate, out, _acted = _applied(ALIAS)
+    facts = out["data"]["totals"]["rehearsal"]
+    assert facts["rows planned and not written"] == ["16"]
+    assert len(facts["files of rows changed by hand"]) == 1
+    assert tags.read_genre_from_file(paths["15"]) == _campaign_suite.GRIME
+
+
+def test_a_row_and_file_that_agree_with_no_step_before_them_are_read_as_changed_by_hand(
+    acknowledged, silence
+):
+    """With no row the first step serves, nothing records the pair before the last step reads it."""
+    cfg = acknowledged
+    paths = build(
+        cfg, silence, Track("15", DEEP, DEEP, artist="A", folder="four"),
+        Track("16", "", INDIE, artist="A", folder="four"),
+    )
+    _hand_edited(cfg, "15", INDIE)
+    assert tags.write_tags(paths["15"], {"genre": INDIE})
+    _gate, out, _acted = _applied(ALIAS)
+    facts = out["data"]["totals"]["rehearsal"]
+    assert facts["rows planned and not written"] == ["16"]
+    assert facts["files of rows changed by hand"] == [
+        f"the file of row 15, changed by hand: {MELODIC} to {INDIE}"
+    ]
+    assert _genre_of(cfg, "15") == INDIE == tags.read_genre_from_file(paths["15"])
+
+
+def test_a_folder_counts_no_change_for_a_row_that_agrees_or_whose_file_is_blank(
+    acknowledged, silence
+):
+    cfg = acknowledged
+    paths = build(
+        cfg, silence, Track("15", INDIE, INDIE, artist="A", folder="four"),
+        Track("16", "", INDIE, artist="A", folder="four"),
+        Track("17", DEEP, DEEP, artist="A", folder="four"),
+    )
+    _hand_edited(cfg, "17", INDIE)
+    assert tags.write_tags(paths["17"], {"genre": ""})
+    shown, out, _acted = _applied(["--folder", INDIE])
+    # The word itself and row 16.
+    assert shown["plan writes"] == {"adds": 0, "changes": 2}
+    assert out["data"]["totals"]["rehearsal"]["files of rows changed by hand"] == []
+    assert not tags.read_genre_from_file(paths["17"])
