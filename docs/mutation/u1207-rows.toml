@@ -1,5 +1,5 @@
 name = "u1207"
-pass_kind = "scoped"
+pass_kind = "light"
 
 [[rows]]
 id = "M01_length_check"
