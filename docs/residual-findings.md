@@ -57,3 +57,47 @@ all. An amendment to an archived entry is made in its archive file.
 **Measured cost.** Driven at the review on made up tracks: two accepted answers went from `verdict-accepted` to `candidate-gone` with the warning `verdict-unapplicable`, which `review clear` settles; a rejection held; the frozen pass put the file in the batch playlist and named it in the warning. Nothing is lost or written wrongly, and each happens once. Whether the live store holds such an answer was not measured.
 
 **Closes when:** a stored answer of this shape is found live and carried forward, or none is after a few passes. Ledger only.
+
+---
+
+## R-2903. A sync removed rehearsal that failed keeps its area, so the command its refusal names is refused output-exists with no way past named
+
+**Found:** at the review of #1682, U1179, 2026-12-22.
+
+**The mechanism.** `rehearsal.open_area` names a rehearsal's folder by the
+run, and one that fails keeps it. `sync removed` rehearses only under the run
+its gate showed, so after a failure (rekordbox opened part way, a full disk)
+the same command is refused `output-exists`, which names no step. `tag rows`,
+`tag suggest` and `tag set` name the rehearsal under a run of its own
+(U1179, `tagging/rehearsed.py`).
+
+**Measured cost.** Read, not driven, for `sync removed`; driven for the tag
+verbs at the review. Planning the removal again opens a run of its own.
+Nothing is written either way.
+
+**Closes when:** `open_area`'s refusal, or `sync removed`'s, names what to run.
+Ledger only.
+
+---
+
+## R-2904. Two behaviour scenarios still apply an adopt move and a sync removed with no rehearsal, so every behaviour capture exits 1
+
+**Found:** at the build of #1682, U1179, 2026-12-22, on the base `16c9af9b3` as well.
+
+**The mechanism.** U1178 made `adopt move` and `sync removed` refuse an
+unrehearsed apply. `tests/behaviour/adopt.py::test_move_job_queued_driven_and_reported`
+and `tests/behaviour/sync.py::test_collection_removal` still answer the gate
+with no `--rehearse` before it. The scenario files are collected by
+`scripts/behaviour_compare.py` alone, never by the suite, so U1178's battery
+did not name them.
+
+**Measured cost.** Both fail on the base. `behaviour_compare.py capture` exits
+1 there, so a restructuring card has no base capture to compare with, and
+`tests/test_behaviour_compare.py::test_two_captures_of_one_commit_are_equal`
+sits in the Linux baseline as if the machine caused it.
+
+**Closes when:** both scenarios rehearse under their run before the apply, and
+that test passes on Linux.
+
+**Beside.** R-1788, R-1942, R-2660 and R-2816 name the same test for its cost
+or its intermittence; this is a refusal that fails it every time.
