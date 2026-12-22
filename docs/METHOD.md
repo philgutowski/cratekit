@@ -265,7 +265,9 @@ demand, never on a pull request, by `.github/workflows/macos-battery.yml`
 (U1005): it fails on the commit it ran on without blocking anything, and its
 job log carries the standing battery's one line verdict (a cloud session
 reads it over REST, `actions/jobs/<id>/logs`; the artifact `macos-battery-<sha>`
-with the junit report is out of the container's reach).
+with the junit report is out of the container's reach). It installs the dev and
+analysis extras, and its line names the failing ids new and gone since the run
+before, or says no earlier run's ids were found (U1175).
 
 ## Committing and merging
 
@@ -398,15 +400,18 @@ allows it. No follow up Fable pass is owed, decided by Phillip on 2026-11-12,
 unless the session judges the Opus review missed something, and then it files a
 residual naming what to look at.
 
-**The battery on Linux is read against the base's own failures**, about 180
-tests bound to the machine (no `rclone`, no `hdiutil`, the timing calibration
-pinned to one Mac, darwin paths); root no longer reads every directory, since
+**The battery on Linux is read against the base's own failures**, 31 tests
+bound to the machine on 2026-12-22 (no `hdiutil`, darwin paths, the hardware
+fixtures and the pool sizing); the session hook fetches the distribution's
+`rclone` and puts it first on PATH, so the backup and restore tests are read
+here (U1176); root no longer reads every directory, since
 each test's thread meets the mode bits an ordinary account does (U1006): `cloud_battery.py
 baseline` measures them on the base before the first edit, `compare` reads the
 branch against them, and `mutate.py --known-failures` subtracts them, so the
 driver's baseline is green net of them and its table says so. Both need the
 full history (U200) and compare failing ids whole (U268), refusing a baseline
-whose header does not end `history full ids whole`; `--temp memory` is not
+whose header does not end `history full ids whole` or does not name the
+`rclone` it was measured with, and refusing a run with another rclone; `--temp memory` is not
 for a merge battery until Phillip answers #702 (U273). `docs/DEVELOPING.md`
 has the mechanics. `cloud_battery.py guards` (U1183)
 runs ruff, the scan and the guard files alone in about a minute, after the
@@ -418,7 +423,7 @@ before it is called either. The macOS battery is owed by `main`, never by a
 unit: a record's OWED paragraph names it, no card is filed for it, and
 METHOD-local's standing battery settles every merge before the commit it
 runs on (decided by Phillip on 2026-11-24). The nightly macOS run's verdict
-shows the suite on a clean macOS without the analysis extra; whether it replaces the standing battery for
+shows the suite on a clean macOS with the analysis extra; whether it replaces the standing battery for
 a merge is Phillip's call (U1005), so until he makes it the OWED line stands.
 
 **GitHub GraphQL is refused on the container**: `gh issue`, `gh repo`,

@@ -55,7 +55,7 @@ from cratekit.core.discovery import (
     warnings_of,
 )
 from cratekit.core.exit_codes import Remedy
-from cratekit.core.private_store import PrivateStore
+from cratekit.core.private_store import PrivateStore, ReadOnlyStore, read_only
 
 #: The queue's own schema version; a cross-version resume refuses rather than guessing.
 SCHEMA_VERSION = 1
@@ -253,6 +253,15 @@ def open_store(path: Path | None = None) -> JobStore:
     store = JobStore(resolved)
     _initialize(store)
     return store
+
+
+def read_store(path: Path | None = None) -> ReadOnlyStore | None:
+    """The queue opened for reading alone, or None when none was ever made (U1188).
+
+    For a reader that must change nothing: unlike :func:`open_store` it makes
+    no directory and no schema, and SQLite refuses any write through it.
+    """
+    return read_only(path or queue_path(), version_table="queue_schema", version=SCHEMA_VERSION)
 
 
 def _initialize(store: JobStore) -> None:
@@ -1324,7 +1333,7 @@ __all__ = [
     "Produced", "advance", "block", "by_ordinal", "cancel", "child_command", "claim",
     "claim_batch", "commit_artifact", "complete_item", "decline_item", "drift", "drive",
     "driver_lock", "enqueue", "evidence_or_raise", "fail_item", "frozen_config", "get",
-    "interruptible", "items", "join_run", "list_jobs", "lock_path", "log_path", "open_store",
+    "interruptible", "items", "join_run", "list_jobs", "lock_path", "log_path", "open_store", "read_store",
     "READ_ONLY_TIMEOUT", "read_jobs",
     "progress", "queue_path", "raise_for_state", "read_reports", "reconcile", "release_claims",
     "reopen", "reported", "resumed", "retry", "spawn", "states_of", "store_dir", "transition",

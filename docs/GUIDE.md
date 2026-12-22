@@ -325,7 +325,8 @@ where the account stands in the hour and any cooldown.
 4. `crate status`: one `attention` line first, then open runs, each source's
    sync state, and any tree whose membership no longer matches the database.
    Gates idle over a week are summarised in one line with the command that
-   retires them.
+   retires them. `crate status --owed` adds what is still
+   owed, each with the command that clears it.
 
 ## Where it stands
 
@@ -359,6 +360,25 @@ never an empty list, `never-recorded` or `closed`; the backup ages read
 unreadable while the library root is absent, or is not on the volume recorded
 for it, since their record is on that volume. It only reads, and
 `tests/schemas/status_glance.v1.json` is its shape.
+
+**`crate status --owed`** adds what Cratekit still owes, each with its count
+and the command that clears it (U1188), under an `Owed` heading, or `Nothing
+is owed`, and for a script as `data.summary.owed`, a list of `{kind, count,
+detail, command}`: `pairs-waiting`, one per `sync pair` run waiting at
+`sync.pair.rekordbox` or `sync.pair.account` (`crate run show RUN`);
+`resort-due`, the trees the convergence record marks blocking (`crate route
+resort`); `review-open`, open review items per queue (`crate review list
+--queue QUEUE`, and `crate review list` for items in a queue this build does
+not declare); `held-back`, the rows playlists held back by an earlier pass
+still owe (`crate sync land`, whose listing joins them); and `label-held`,
+releases the label genre gate holds (`crate label held`), only while the
+labels module is on. A source it could not read is `{kind, unreadable}` and
+fails the call as `status-owed-unreadable`, never a zero; every kind but
+`pairs-waiting` is read from the library volume, so while the volume cannot be
+established each of those is unreadable. It only reads: a
+queue never made is not created, and the job and review queues are opened
+read only. Plain `crate status`, which the menu bar app polls, carries no
+`owed` key, and `tests/schemas/status_owed.v1.json` is the list's shape.
 
 ### The menu bar app
 
@@ -3162,23 +3182,23 @@ longer holds.
 
 ```bash
 crate sync favorites --export /path/to/collection-export.xml
-crate favorites backfill
+crate favorites backfill [--rehearse] [--if-required]
 crate favorites add ROW_ID [--date YYYY-MM-DD] [--rehearse] [--if-required]
 crate favorites add --rows FILE [--date YYYY-MM-DD] [--rehearse] [--if-required]
-crate favorites refresh
-crate favorites split
-crate favorites order
+crate favorites refresh [--rehearse] [--if-required]
+crate favorites split [--rehearse]
+crate favorites order [--rehearse]
 ```
 
 | Verb | Does |
 |---|---|
 | `sync favorites` | Hearts the library's favourites on the account. Add only; writes nothing locally. |
 | `intake playlist favorites` | Queues hearts the library does not own for acquisition. |
-| `favorites backfill` | Puts every owned heart into All Favorites and its month playlist, coloured Pink when uncoloured. Adds only. |
+| `favorites backfill` | Puts every owned heart into All Favorites and its month playlist, coloured Pink when uncoloured. Removes nothing. On the rehearsal rule (U1193), below the table. |
 | `favorites add` | Makes the row named by id, or the rows listed one per line in `--rows FILE`, favourites as a landed heart is: All Favorites, the month of `--date` (today in UTC when absent), Pink when uncoloured, and the genre folder's Favorites. Removes nothing. A row already in all of them, coloured, plans nothing and opens no gate; an id naming no live track refuses before the gate, and so does a routing tree not cut over, or not converged when the genre half would run. The genre half also adds what other favourites are owed, counted on the gate. On the rehearsal rule (U1094), below the table. |
-| `favorites refresh` | Makes each genre folder's Favorites playlist mirror All Favorites. |
-| `favorites split` | Splits quarter playlists into month playlists and retires the emptied quarters. |
-| `favorites order` | Orders the folder: All Favorites, months newest first, `Undated`, then the rest as they were. Positions only. |
+| `favorites refresh` | Makes each genre folder's Favorites playlist mirror All Favorites, adding what it lacks and taking out what is no favourite. On the rehearsal rule (U1193), below the table. |
+| `favorites split` | Splits quarter playlists into month playlists and retires the emptied quarters. Always rehearsed first. |
+| `favorites order` | Orders the folder: All Favorites, months newest first, `Undated`, then the rest as they were. Positions only. Always rehearsed first. |
 
 `favorites add` is on the rehearsal rule (U1094). Each membership in All
 Favorites, its month or a genre Favorites, and a genre Favorites playlist
@@ -3198,6 +3218,24 @@ when the plan is, so a commit that would change a row already there is refused
 `adds-only-violated` and rolled back (the genre half's refusal is said as
 `favorites-add-genre-skipped`, the placement standing). An apply over an equal
 rehearsal, read back whole, records the verb proven.
+
+`favorites refresh`, `backfill`, `split` and `order` are on the same rule
+(U1193): each gate shows `plan writes`, `rehearsal requirement` and
+`rehearsal_verdict`, and an apply the rule wants rehearsed is refused
+`rehearsal-required`, whoever answers, until the verb's own `--rehearse` wrote
+the plan on a copy, nothing in your library written. For `refresh`, each
+membership taken out is a change, as is each held one moved when a playlist it
+adds to is closed up; each one added, and a Favorites playlist made, is an add.
+So a refresh that takes anything out is always rehearsed, and one that only
+adds goes straight to its gate, read `skipped`, once the verb is proven.
+`backfill` counts what a landing counts of the hearts you own: a membership is
+an add, and a colour put on a row, a colour moved, a month made among the
+months, and a held membership moved are changes. For both, `--if-required`
+rehearses only when the rule asks. `split` and `order` change playlists that
+exist in every item, so they are always rehearsed. A rehearsal counts only for
+the plan it wrote: move a playlist or a track in one of the playlists the plan
+writes to, or let an apply stop half way, and the gate reads `none` until you
+rehearse again. A plan with nothing to write rehearses nothing.
 
 A landing that places a heart colours it Pink in the same write. A favourite
 says whose it is by its colour (U1066): Pink is a general favourite (from the

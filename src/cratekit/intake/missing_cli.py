@@ -649,21 +649,25 @@ def _provenance(
     }
 
 
-def _answered(offered: list[dict[str, Any]]) -> list[bool]:
+def _answered(
+    offered: list[dict[str, Any]], *, read: Callable[[], Any] | None = None
+) -> list[bool]:
     """Whether each offered report's review item carries an answer now (R-503).
 
     By the ``review_item`` key the worker offered it under, not one rebuilt
     from a library that may have moved. READ ONLY: an unanswered row is left
     where it is. A report naming no item stays offered, and a store that cannot
-    be read refuses, because it is not a store where nobody answered.
+    be read refuses, because it is not a store where nobody answered. ``read``
+    opens the store for a caller that must create nothing (U1188), and may
+    yield None for a queue never made, where nothing was answered.
     """
     if not offered:
         return []
-    with review.open_store(intake_cli._load()) as items:
+    with (review.open_store(intake_cli._load()) if read is None else read()) as items:
         said = []
         for report in offered:
             item_id = str(report.get("review_item") or "").strip()
-            held = review.find(items, item_id) if item_id else None
+            held = review.find(items, item_id) if item_id and items is not None else None
             said.append(held is not None and held.resolved)
     return said
 
@@ -839,7 +843,7 @@ def _listed(ctx, found: list[tuple[jobs.Job, tuple[dict[str, Any], ...]]], *, na
             subject: dict[str, Any], checks: list[dict[str, Any]], after: str = "",
             left_out: tuple[jobs.Job, ...] = (),
             joined: tuple[tuple[_From, Mapping[str, Any]], ...] = (),
-            held: _Held | None = None, raised_in: str | None = None) -> Envelope:
+            held: Held | None = None, raised_in: str | None = None) -> Envelope:
     """Write one list from every missing report of ``found``, in order, and report it.
 
     ``subject`` names what was listed, a job or a run, on every refusal and at
@@ -1476,36 +1480,46 @@ def _left_behind(run_id: str) -> tuple[tuple[_From, Mapping[str, Any]], ...]:
 
 
 @dataclass(frozen=True)
-class _Held:
+class Held:
     """The rows taken, unmarked playlists of earlier passes owe, and the jobs unread (U1113)."""
 
     rows: tuple[tuple[_From, Mapping[str, Any]], ...] = ()
     unread: tuple[tuple[jobs.Job, str], ...] = ()
 
 
-def _held_back(run_id: str) -> _Held:
+def held_back(store, *, besides: str = "", read_review: Callable[[], Any] | None = None) -> Held:
     """What every taken playlist an earlier pass could not mark still owes, as rows
     to join to a run (U1113), the mark's own reading of them.
 
     A MISSING ROW IS JOINED AS IT IS, and asked again with the rest. AN OFFERED
     ROW ONLY ONCE A PERSON ANSWERED IT, as the run's own are (R-503): asking an
     open question again would offer it again, and the mark settles it as asked.
+
+    ``store`` is the job queue, the listing's own or one opened for reading
+    alone, and ``read_review`` opens the review queue for a caller that must
+    create nothing, ``crate status --owed`` (U1188); None opens it as the
+    listing does.
     """
     from cratekit.sync import mark_cli  # noqa: PLC0415 - the sync layer's reading
 
-    with jobs.open_store() as store:
-        found = mark_cli.held_back(store, intake_cli._load(), besides=run_id)
+    found = mark_cli.held_back(store, intake_cli._load(), besides=besides)
     pairs = [(_From(PLAYLIST_KEY, one.identity), report)
              for one in found.owed for report in one.reports]
     offered = [report for _from, report in pairs if report["state"] == "offered"]
-    answered = iter(_answered(offered))
+    answered = iter(_answered(offered, read=read_review))
     rows = tuple(
         # BY THE TRACK, as the leftovers' rows are, so a row carries the frozen track alone.
         (origin, {"track": report["track"]})
         for origin, report in pairs
         if report["state"] == "missing" or next(answered)
     )
-    return _Held(rows, found.unread)
+    return Held(rows, found.unread)
+
+
+def _held_back(run_id: str) -> Held:
+    """:func:`held_back` on the listing's own queue, for the listing of ``run_id``."""
+    with jobs.open_store() as store:
+        return held_back(store, besides=run_id)
 
 
 def due(run_id: str) -> bool:
@@ -1552,7 +1566,7 @@ def intake_missing(ctx) -> Envelope:
 __all__ = [
     "LISTS_DIR", "LIST_SOURCE", "MALFORMED", "NO_ISRC", "RUN_ID", "SEVERAL", "STAGING_FLAG",
     "SYNCED_SUFFIX",
-    "UNKNOWN", "UNREADABLE", "build_missing", "due", "found_name", "intake_missing", "job_reports",
+    "UNKNOWN", "UNREADABLE", "build_missing", "Held", "due", "held_back", "found_name", "intake_missing", "job_reports",
     "provider_ref", "synced_name",
 ]
 
