@@ -5,21 +5,24 @@ database and a session's hand procedure for the rest, and nothing told a new
 verb that writes the database that it must join it. This guard reads the
 registry and runs nothing: its POPULATION IS DERIVED, never listed, as every
 registry entry whose ``writes`` meets ``DB_WRITE_SURFACES`` and whose
-``planned_in`` is None. Each such verb is in exactly one of three tables:
+``planned_in`` is None. Each such verb is in exactly one of four tables:
 
 * :data:`ON_THE_RULE`: its registry module holds a ``VERB`` that is an
   :class:`cratekit.intake.rehearsal_verbs.Verb`;
 * :data:`OWN_PATH`: rehearsed by a path of its own, the function named;
 * :data:`EXEMPT`: rehearsed by hand as CLAUDE.md says, each with its reason
-  and, where one exists, the card that owes it.
+  and, where one exists, the card that owes it;
+* :data:`ON_PURPOSE`: never to be refused for want of a rehearsal (U1196), each
+  with its reason, apart from ``EXEMPT`` so the list of what is owed can empty.
 
-A verb in none fails, naming the verb, its module and the three tables; so
+A verb in none fails, naming the verb, its module and the four tables; so
 does a verb in two, a table entry the registry no longer has, a verb on the
 rule whose module holds no ``VERB`` or never calls an
 ``assert_may_apply``, the refusal that makes the ``VERB``
 bind, and a verb exempt or on its own path whose
 module now holds one. So THE EXEMPTION LIST ONLY SHRINKS: each later card
-takes its verbs off it as it puts them on the rule.
+takes its verbs off it as it puts them on the rule. A verb exempt on purpose
+fails when its module starts demanding a rehearsal, by a ``VERB`` or the call.
 """
 
 from __future__ import annotations
@@ -59,6 +62,17 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "tag.set",
         "playlist.redate",
         "playlist.add",
+        "repair.numbers",
+        "repair.rows",
+        "repair.link",
+        "metadata.mytags-vocals",
+        "inbox.refill",
+        "intake.inspiration",
+        "organize",
+        "intake.file",
+        "intake.shelve",
+        "route.inbox",
+        "route.pending",
     }
 )
 
@@ -80,42 +94,34 @@ class Exempt:
     card: str = ""
 
 
-_REPAIR_VERBS = "U1180, the repair and metadata card"
-_NATIVE = (
-    "it shares land_native.ask_then_write with the landing but not the landing's rule"
-)
-
 #: Each verb that writes the database and is rehearsed by hand, by session procedure.
 EXEMPT: Mapping[str, Exempt] = {
-    "repair.numbers": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "repair.rows": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "repair.link": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "metadata.mytags-vocals": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "inbox.refill": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "intake.inspiration": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
     "tag.campaign": Exempt(
         "it shows a --rehearsed digest beside its plan but refuses nothing (R-1810)"
     ),
-    "organize": Exempt(
-        "it queues adopt apply's worker with no rule key, so its jobs rehearse by hand"
+}
+
+#: Each verb the code must never refuse for want of a rehearsal (U1196). A session
+#: still walks both recoveries first by hand, as CLAUDE.md says.
+ON_PURPOSE: Mapping[str, Exempt] = {
+    "restore.run": Exempt(
+        "recovery: a refusal could leave an old capture unrestorable because the write code "
+        "changed since, and a run past its steps on a copy would write the real audio files "
+        "whose tags it puts back (R-1924); --dry-run walks it and performs no step"
     ),
-    "intake.file": Exempt(_NATIVE),
-    "intake.shelve": Exempt(_NATIVE),
-    "route.pending": Exempt("its gate carries no rehearsal verdict"),
-    "route.inbox": Exempt("its gate carries no rehearsal verdict"),
+    "rebuild": Exempt(
+        "recovery: it is the only way to clear a tree a restore marked, every other write to "
+        "that tree refuses until it runs, and it adds memberships and never removes one"
+    ),
     "analyze.restamp": Exempt(
         "its worker writes the energy level file tag and no database row, every report "
-        "saying db_written false (U58), though the registry declares db_metadata"
-    ),
-    "rebuild": Exempt("its gate carries no rehearsal verdict"),
-    "restore.run": Exempt(
-        "its rehearsal is a restore to a target that is not the live library, with no "
-        "verdict at the live gate"
+        "saying db_written false (U58), though the registry declares db_metadata; a test "
+        "in tests/test_analysis_workers.py holds the database unchanged"
     ),
 }
 
 #: The tables a refusal names, in the order it names them.
-TABLES = ("ON_THE_RULE", "OWN_PATH", "EXEMPT")
+TABLES = ("ON_THE_RULE", "OWN_PATH", "EXEMPT", "ON_PURPOSE")
 
 
 def population(entries: Iterable[registry.Entry]) -> dict[str, str]:
@@ -168,16 +174,18 @@ def problems(
     on_rule: Iterable[str],
     own_path: Mapping[str, str],
     exempt: Mapping[str, Exempt],
+    on_purpose: Mapping[str, Exempt],
     verb_of: Callable[[str], bool] = holds_verb,
     resolve: Callable[[str], bool] = resolves,
     refuses: Callable[[str], bool] = refuses_unrehearsed,
 ) -> list[str]:
-    """Every way the three tables disagree with the registry, each naming its verb."""
+    """Every way the four tables disagree with the registry, each naming its verb."""
     found = population(entries)
     tables: dict[str, frozenset[str]] = {
         "ON_THE_RULE": frozenset(on_rule),
         "OWN_PATH": frozenset(own_path),
         "EXEMPT": frozenset(exempt),
+        "ON_PURPOSE": frozenset(on_purpose),
     }
     out: list[str] = []
     for name, module in sorted(found.items()):
@@ -213,6 +221,13 @@ def problems(
             )
         if within == ["EXEMPT"] and not exempt[name].reason.strip():
             out.append(f"{name} is exempt with no reason")
+        if within == ["ON_PURPOSE"] and not on_purpose[name].reason.strip():
+            out.append(f"{name} is exempt on purpose with no reason")
+        if within == ["ON_PURPOSE"] and (has_verb or refuses(module)):
+            out.append(
+                f"{name} ({module}) is exempt on purpose and its module now demands a "
+                f"rehearsal; take the demand out, or put it ON_THE_RULE"
+            )
         if within == ["OWN_PATH"] and not resolve(own_path[name]):
             out.append(f"{name} names {own_path[name]}, which is not a function")
     for table in TABLES:
@@ -230,6 +245,7 @@ def _real(**tables) -> list[str]:
         on_rule=tables.get("on_rule", ON_THE_RULE),
         own_path=tables.get("own_path", OWN_PATH),
         exempt=tables.get("exempt", EXEMPT),
+        on_purpose=tables.get("on_purpose", ON_PURPOSE),
         verb_of=tables.get("verb_of", holds_verb),
     )
 
@@ -240,7 +256,7 @@ def test_every_landed_database_write_is_on_the_rule_rehearsed_by_its_own_path_or
 
 def test_the_population_is_the_registrys_own_and_not_empty():
     found = population(registry.ENTRIES)
-    assert set(found) == set(ON_THE_RULE) | set(OWN_PATH) | set(EXEMPT)
+    assert set(found) == set(ON_THE_RULE) | set(OWN_PATH) | set(EXEMPT) | set(ON_PURPOSE)
     # Both verbs this card put on the rule are read from the registry, not listed.
     assert found["sync.removed"] == "cratekit.sync.removed_cli"
     assert found["adopt.move"] == "cratekit.adopt.move_cli"
@@ -258,8 +274,8 @@ def _stand_in(name: str = "stand.in", *, writes=frozenset({"db_tree"}), planned_
 
 
 def _check(
-    *entries, on_rule=(), own_path=None, exempt=None, verbs=(), resolve=lambda _t: True,
-    refusing=None,
+    *entries, on_rule=(), own_path=None, exempt=None, on_purpose=None, verbs=(),
+    resolve=lambda _t: True, refusing=None,
 ):
     refusing = verbs if refusing is None else refusing
     return problems(
@@ -267,6 +283,7 @@ def _check(
         on_rule=on_rule,
         own_path=own_path or {},
         exempt=exempt or {},
+        on_purpose=on_purpose or {},
         verb_of=lambda module: module in verbs,
         resolve=resolve,
         refuses=lambda module: module in refusing,
@@ -340,12 +357,13 @@ def test_an_exemption_with_no_reason_fails():
     assert "no reason" in said
 
 
-@pytest.mark.parametrize("table", ["on_rule", "own_path", "exempt"])
+@pytest.mark.parametrize("table", ["on_rule", "own_path", "exempt", "on_purpose"])
 def test_a_table_entry_the_registry_lacks_fails(table):
     named = {
         "on_rule": {"gone.verb"},
         "own_path": {"gone.verb": "m.x:f"},
         "exempt": {"gone.verb": Exempt("why")},
+        "on_purpose": {"gone.verb": Exempt("why")},
     }[table]
     (said,) = _check(**{table: named})
     assert "gone.verb" in said and "does not hold" in said
@@ -372,3 +390,34 @@ def test_the_two_verbs_this_card_put_on_the_rule_hold_their_verb():
 
 def test_every_own_path_function_resolves():
     assert all(resolves(target) for target in OWN_PATH.values())
+
+
+# Exempt on purpose (U1196)
+
+
+def test_exactly_three_verbs_are_exempt_on_purpose():
+    """A fourth is added here as well, on purpose, or the owed list has a way round it."""
+    assert set(ON_PURPOSE) == {"restore.run", "rebuild", "analyze.restamp"}
+
+
+def test_a_verb_exempt_on_purpose_with_no_reason_fails():
+    (said,) = _check(_stand_in(), on_purpose={"stand.in": Exempt("  ")})
+    assert "stand.in is exempt on purpose with no reason" in said
+
+
+def test_a_verb_exempt_on_purpose_and_still_owed_a_rehearsal_fails():
+    why = {"stand.in": Exempt("why")}
+    (said,) = _check(_stand_in(), exempt=why, on_purpose=why)
+    assert "stand.in" in said and "EXEMPT and ON_PURPOSE" in said
+
+
+@pytest.mark.parametrize("demand", ["verbs", "refusing"])
+def test_a_verb_exempt_on_purpose_whose_module_demands_a_rehearsal_fails(demand):
+    (said,) = _check(
+        _stand_in(), on_purpose={"stand.in": Exempt("why")}, **{"refusing": (), demand: {"m.x"}}
+    )
+    assert "stand.in" in said and "now demands a rehearsal" in said
+
+
+def test_a_verb_exempt_on_purpose_with_its_reason_passes():
+    assert _check(_stand_in(), on_purpose={"stand.in": Exempt("why")}) == []

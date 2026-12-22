@@ -75,7 +75,8 @@ _ITEM_ZERO = SimpleNamespace(ordinal=0)
 VERB = rehearsal_verbs.Verb(name="adopt apply", rehearse="crate adopt apply --rehearse")
 
 #: The payload key a job this verb queued carries, so its worker holds the rule;
-#: ``crate organize`` queues the same worker and rehearses every write by hand.
+#: ``crate organize`` queues the same worker without it, holding its own area to
+#: the rule before anything is queued (:mod:`cratekit.organize.rehearsed`).
 RULE_KEY = "rehearsal_rule"
 
 #: Who a rehearsal's filing records as approving it on the copy: a rehearsal
@@ -324,9 +325,11 @@ def build(parser, entry) -> None:
 
 
 def reading(
-    cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy
+    cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy,
+    *, one_read: rb_writer.SharedRead | None = None,
 ) -> filing_rule.Reading:
-    """What :func:`file_plan` writes of ``plan``, read on a handle of its own opened to read.
+    """What :func:`file_plan` writes of ``plan``, read on a handle of its own opened to read,
+    or on ``one_read``, the one handle ``organize --report`` shares.
 
     Each membership by its row, as :func:`planned_memberships` hands the tree
     writer its path, so one already held is no add and closes up nothing.
@@ -343,13 +346,13 @@ def reading(
     for entry in (*plan.applicable(), *plan.vocal_additions()):
         if entry.content_id:
             filed.setdefault(entry.bucket, []).append(entry.content_id)
-    db = rb_writer.open_db(
+    db = one_read.handle() if one_read is not None else rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
     try:
         return filing_rule.read(cfg, db, declared, pairs=wanted, filed=filed)
     finally:
-        rb_writer.close_db(db)
+        rb_writer.done_reading(db, one_read)
 
 
 def _rows_by_pair(
@@ -447,6 +450,14 @@ def _rehearsed_write(
         }
 
     return write
+
+
+def filed_on_copy(
+    area_cfg: config.Config, plan: plan_engine.AdoptionPlan, declared: taxonomy.Taxonomy
+) -> dict:
+    """The plan filed on a rehearsal's copy for ``crate organize`` (U1194), its handles
+    unmarked, as the job organize queues opens them, and no job queued."""
+    return _rehearsed_write(plan, declared, adds_only=False)(area_cfg, None)
 
 
 def _refuse_unplaced_rehearsed(membership: trees.MembershipReport) -> None:

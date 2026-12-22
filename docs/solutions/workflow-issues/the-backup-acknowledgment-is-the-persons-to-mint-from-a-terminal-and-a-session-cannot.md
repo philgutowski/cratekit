@@ -68,6 +68,22 @@ record in one round, the actor recorded as the account on this machine, and the 
 gates. Two rounds were spent learning that `run.decide: ok` is an answer on
 record and not an acknowledgment on record. R-369 carries the message defect.
 
+## Since then
+
+The terminal is no longer the only way to mint. Since U138 and U184 a
+session, since U962 the menu bar app and since U1010 a paired phone mint in
+one command, `crate session ack --as session` or `--as app`, by the ages
+rule: only while both backup portions are under five days old. Since U1177
+that rule is judged again at every live write its acknowledgment answers
+for, in `assert_backup_acknowledged`, after the volume gate and before the
+lock, so a backup that turns five days old inside the twelve hour window
+refuses the write `backup-acknowledgment-backup-too-old`, and `--as` refuses
+over a valid record of either rule while an age is that old. The terminal
+acknowledgment below still checks no age, at the mint or at the write, and a
+restore or the rebuild's membership recovery reads no age at all. The rest
+of this entry is the terminal rule, which a person still uses when the ages
+rule refuses and a backup cannot be run first.
+
 ## Guidance
 
 Treat the acknowledgment as the person's act, done in a real terminal, before
@@ -110,7 +126,7 @@ moment an attended sitting is the expensive resource in the room.
   live library.
 - Before any restore, including a rehearsal into a scratch directory, since
   `restore_under_one_session` enters `recovery_session` and that holds all
-  three gates unchanged.
+  three gates, though as a recovery it reads no backup age (U1177).
 - Whenever a sitting resumes after a break, because the window is twelve hours
   and the doctor does not report the acknowledgment's age.
 

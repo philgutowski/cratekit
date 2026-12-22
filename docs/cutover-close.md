@@ -62,7 +62,7 @@ row closes when every part of it has.
 | 23 | label to streaming playlist folders | `label heard`, `label mark`, `label playlists`, `label prune` | in part: waits only on `label heard`, the created playlist prune having run live at sitting 121 [s134] | Phillip or hardware |
 | 30 | set recording mastering | `master` | in part: one job on a 60 second click track at sitting 104; a real set recording owed [s104] | Phillip or hardware |
 | 33 | operator skill layer | `skills install` | in part: 12 installed into a scratch folder at sitting 104; the install into the home skills directory owed [s104] | Phillip's word |
-| 36 | playlist export to a streaming service | `export archive`, `export playlist`, `export prune`, `export set` | in part: `export archive` cannot fire after a native landing, R-995 [s101], [#29] | Phillip's word |
+| 36 | playlist export to a streaming service | `export archive`, `export playlist`, `export prune`, `export set` | in part: `export archive` could not fire after a native landing, R-995 [s101], [#29]; since U1202 the library's own holding proves a set, so a run is owed | Phillip's word, or a run at a sitting |
 
 ### The three cut or deferred rows
 
@@ -85,10 +85,13 @@ A row or part row whose proof is his word rather than a run.
 - **Row 33, `skills install` into the home skills directory.** The install
   itself was proven into a scratch folder [s104]; what is left is the write
   into his own skills directory, which only he chooses to make [#29/126].
-- **Row 36, `export archive`.** The verb cannot fire after a native landing,
-  since it waits on an intake file a native landing never writes (R-995 in
+- **Row 36, `export archive`.** When this was read the verb could not fire
+  after a native landing, since it waited on an intake file a native landing
+  never writes (R-995 in
   `docs/ledger/R-0889-R-1099.md`) [s101]. [#29/126] reads it as his word or a
-  unit for R-995. No run at a sitting can close it while R-995 stands.
+  unit for R-995. That unit is built (U1202, #1734): with no name the verb now
+  files a set whose tracks the library holds, so a run at a sitting can close
+  the row.
 - **Row 12, `tree revert` and `session release`.** Neither has a live occasion
   today [#29/126]: each answers a failure, and making one on the live library
   to prove it is not a run any rule allows. His word that the fixture and
@@ -233,10 +236,10 @@ for the row the records do not sort, and the full cycle question, each with a co
      your home folder by a sitting.
    - Install at a sitting: one run of `crate skills install` with no `--into`,
      read back.
-3. **Row 36, the export archive.** It cannot fire after a native landing
+3. **Row 36, the export archive.** It could not fire after a native landing
    (R-995). Card a unit for R-995 and keep the row owed, or declare the
    archive cut?
-   - **Card a unit for R-995 (recommended):** the row closes when the archive
+   - **Card a unit for R-995 (recommended; built since as U1202):** the row closes when the archive
      reads the landing's own record and then runs live once.
    - Declare it cut: the row closes now and the archive stays unusable after
      a native landing.

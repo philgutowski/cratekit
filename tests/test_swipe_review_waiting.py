@@ -13,6 +13,7 @@ database, never the live library. D1 applies.
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -89,6 +90,69 @@ def test_the_gate_answered_as_the_app_over_the_shown_digest_applies(tree, db, fr
     assert "1" not in _rows(cfg) and not _file(cfg, "1").exists()
     with store.open_store(cfg) as held:
         assert {one.actor for one in store.applied_by(held).values()} == {session.APP_ACTOR}
+
+
+@pytest.mark.parametrize(
+    "minted_by", [session.APP_ACTOR, "phone-0123456789ab", session.SESSION_ACTOR],
+    ids=["app", "phone", "session"],
+)
+def test_backups_turned_five_days_since_the_review_refuse_the_apply_and_remove_nothing(
+    tree, db, fresh, tmp_path, offline, minted_by
+):
+    """R-2544 driven: the review minted over backups four days old, both then recorded
+    five days two hours old, and the app's answer bound to the digest shown is refused
+    at the write, the row in the collection, its file where it was, no session opened."""
+    cfg = fresh
+    _ready(tree, db, cfg)
+    _record(tmp_path, cfg, ("1", "dislike"))
+    before = _database(cfg)
+    run_id = _reviewed()["run_id"]
+    if minted_by != session.APP_ACTOR:
+        session.record_acknowledgment(cfg, decided_by=minted_by)
+    assert session.read_acknowledgment(cfg).decided_by == minted_by
+    aged = FIVE_DAYS + timedelta(hours=2)
+    _backed_up(cfg, files=aged, database=aged)
+    digest = gates.load(run_id).offers[auto_apply.GATE]
+    code, out = drive([
+        "run", "decide", run_id, auto_apply.GATE, auto_apply.APPLY, "--actor", session.APP_ACTOR,
+        "--expect-digest", digest, "--continue",
+    ])
+    assert code != int(ExitCode.OK)
+    assert out["cause"]["reason"] == "backup-acknowledgment-backup-too-old", out
+    assert out["cause"]["remediation"]["remedy"] == "run-backup", out
+    _untouched(cfg, before)
+    assert "1" in _rows(cfg)
+    records, _unreadable = session.scan_log(cfg)
+    assert records == ()
+
+
+def test_a_terminal_acknowledgment_over_six_day_old_backups_writes_and_its_gate_shows_the_ages(
+    tree, db, fresh, tmp_path, offline
+):
+    """The conservative reading of the card's open question: the terminal rule checks no
+    age at the write, as before, and its gate shows both ages and the rule."""
+    cfg = fresh
+    _ready(tree, db, cfg)
+    _record(tmp_path, cfg, ("1", "dislike"))
+    six = timedelta(days=6)
+    _backed_up(cfg, files=six, database=six)
+    session.record_acknowledgment(cfg, terminal=lambda: True)
+    code, refused = drive(["swipe", "apply"])
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    ages = refused["cause"]["detail"]["shown"]["backup_ages"]
+    assert ages["acknowledgment"]["rule"] == "terminal", ages
+    assert ages["acknowledgment"]["decided_by"] is None, ages
+    assert "refuses_from" not in ages["acknowledgment"], ages
+    assert {entry["portion"]: round(entry["age_seconds"] / 86400) for entry in ages["portions"]} == {
+        "files": 6, "database": 6}
+    run_id = refused["run_id"]
+    digest = gates.load(run_id).offers[auto_apply.GATE]
+    code, out = drive([
+        "run", "decide", run_id, auto_apply.GATE, auto_apply.APPLY, "--actor", "a-person",
+        "--expect-digest", digest, "--continue",
+    ])
+    assert code == int(ExitCode.OK), out
+    assert "1" not in _rows(cfg) and not _file(cfg, "1").exists()
 
 
 def test_a_digest_moved_since_the_screen_answers_nothing(tree, db, fresh, tmp_path, offline):

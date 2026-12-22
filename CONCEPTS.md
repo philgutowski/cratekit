@@ -452,7 +452,7 @@ the collection lacks is left. A native landing files there from the start
 `rb_file_id`, the inode of the file when rekordbox imported it. A row with a
 random id never loads to a deck. The native landing sets the real inode;
 `crate repair rows` replaces a random one, told from a stale one by the volume's
-inode bound (APFS only).
+inode bound (APFS only), rehearsed on a copy first (U1180).
 
 ### Account playlist
 A playlist made on the streaming account (not hearts, a set or a label year). A
@@ -1305,9 +1305,11 @@ The private account playlist an identified set becomes (`crate export set`, or
 `intake set` on its own gate), recorded in the ledger's `sets` map by name,
 with the tracks the verb added; `export set --prune` takes off those a
 corrected list no longer names, and forgets them.
-Excluded from sync as `set-playlist`. Once downloaded, filed under
-`Downloaded Sets <year>` and recorded as taken (set landing or
-`crate export archive`).
+Excluded from sync as `set-playlist`. Once its download is proven (an intake
+file named for it, an INSPIRATION playlist of its name, or the library holding
+its tracks, the set not in a folder of a person's own), filed under `Downloaded Sets <year>` and recorded as taken, by a
+set landing, `crate export archive` or `crate organize --only sets`, which a
+sync pass plans.
 
 ### Inspiration playlist
 An identified set's permanent rekordbox playlist under the taxonomy's
@@ -1497,7 +1499,7 @@ and time (a row the same commit also added or marked keeps the count the
 binding gives it), proven from SQL before the commit. rekordbox's Remove from
 Playlist takes the row whose number equals the shown position, so a gap makes
 a removal by hand take the wrong track. `crate repair numbers` closes up the
-playlists older versions left gapped.
+playlists older versions left gapped, rehearsed on a copy first (U1180).
 
 ### Account mirror
 The `mirror` step of `crate organize`: an account root folder copying one
@@ -1567,7 +1569,8 @@ An answer recorded only over the plan its screen showed: `crate run decide`
 given `--expect-digest`, refused and nothing recorded unless the run offers
 that digest for the gate now (U962). The menu bar app answers as the actor
 `app`, always bound on a gate that shows a plan, and mints the backup
-acknowledgment only by the ages rule a session's answer takes. A paired
+acknowledgment only by the ages rule a session's answer takes, which every
+live write over it judges again (U1177). A paired
 phone's Approve does the same as its own id (see Phone actor).
 
 ### Phone actor

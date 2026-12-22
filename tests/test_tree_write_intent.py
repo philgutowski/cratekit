@@ -223,6 +223,7 @@ def arrived(both_native, monkeypatch) -> dict[str, str]:
 
 def test_route_inbox_under_the_pin_files_and_records_the_baseline(arrived):
     cfg = config.load()
+    _exited(_drive(["route", "inbox", "--rehearse"]))
     _exited(_drive(["-d", "route.inbox.apply=apply", "route", "inbox"]))
     assert _below(cfg, arrived["genre"])[FILED] == {"2"}
     assert _below(cfg, arrived["intake"]) == {BATCH: {"1", "2"}}
@@ -232,6 +233,7 @@ def test_route_inbox_under_the_pin_files_and_records_the_baseline(arrived):
 def test_route_inbox_off_the_pin_refuses_and_files_nothing(arrived, monkeypatch):
     cfg = config.load()
     before = _below(cfg, arrived["genre"])
+    _exited(_drive(["route", "inbox", "--rehearse"]))
     _installed(monkeypatch, UPDATED)
     _refused(_drive(["-d", "route.inbox.apply=apply", "route", "inbox"]), "app-version-pin-drift")
     assert _below(cfg, arrived["genre"]) == before
@@ -265,13 +267,14 @@ def intended(both_native) -> dict[str, str]:
     return both_native
 
 
-def _route_pending() -> tuple[int, dict]:
-    return _drive(["route", "pending", "--session", PENDING_SESSION])
+def _route_pending(*more: str) -> tuple[int, dict]:
+    return _drive(["route", "pending", "--session", PENDING_SESSION, *more])
 
 
 def test_route_pending_under_the_pin_places_and_records_the_baseline(intended):
     cfg = config.load()
     assert _below(cfg, intended["genre"]) == {}
+    _exited(_route_pending("--rehearse"))
     _exited(_route_pending())
     assert {"1"} in _below(cfg, intended["genre"]).values()
     assert rb_versions.load_record().baseline["app_version"] == RECORDED_APP_VERSION
@@ -279,6 +282,7 @@ def test_route_pending_under_the_pin_places_and_records_the_baseline(intended):
 
 def test_route_pending_off_the_pin_refuses_and_places_nothing(intended, monkeypatch):
     cfg = config.load()
+    _exited(_route_pending("--rehearse"))
     _installed(monkeypatch, UPDATED)
     _refused(_route_pending(), "app-version-pin-drift")
     assert _below(cfg, intended["genre"]) == {}

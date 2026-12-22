@@ -120,7 +120,9 @@ Once the intake tree has cut over to the database there is no export to splice
 and the second form is refused by name. The first form then plans one collection
 row for the file and one playlist under the intake folder, and stops at the
 explicit gate `intake.file.native`, which takes a separate `crate run decide`
-with an actor. Nothing about the audio is written on either path.
+with an actor. Nothing about the audio is written on either path. When it is
+refused `rehearsal-required`, run the same command with `--rehearse`, which
+writes the row on a copy and nothing in the library, and answer the gate again.
 
 The export comes from rekordbox's File menu, or, with rekordbox closed, from a
 copy of the database:

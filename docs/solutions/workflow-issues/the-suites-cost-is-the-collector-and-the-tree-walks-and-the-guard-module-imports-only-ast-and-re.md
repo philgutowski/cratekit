@@ -55,7 +55,8 @@ per question.
   container's filesystem the listing was cheap at the suite's scale, and the
   move changed where ext4 placed every test's own directory:
   `tests/test_repair_rows.py::test_an_id_above_the_bound_that_is_the_files_inode_is_not_random`
-  passes on Linux only when its file's inode lands above 2,000,000, which a
+  passed on Linux, until U1173 gave it its inode through the stat seam, only
+  when its file's inode landed above 2,000,000, which a
   base temp filling its block group with three directories a test happens to
   give it, and it failed in four of nine branch runs against none of seven on
   the base. The move was reverted. A layout change to the base temp moves the

@@ -52,9 +52,15 @@ backup; its Library section says while one runs or what an owed one waits
 for. **The backup acknowledgment** is one
 command since U184, `crate session ack --as session`, with no gate and no run
 left waiting; since U138 the verb accepts that answer with no controlling
-terminal and itself refuses unless both ages are under five days. Until the
-installed copy carries U184, use the gate; until it carries U138, run it
-under `script -q /dev/null`. Answer as `session` either way.
+terminal and itself refuses unless both ages are under five days. Since
+U1177 the ages are read again at every live write an acknowledgment the
+ages rule minted answers for, so a sitting that runs past the moment a
+backup turns five days is refused `backup-acknowledgment-backup-too-old` at
+its next write: run `crate backup run`, then the same command again, which
+also refuses over a valid record while an age is five days or more and
+leaves that record as it is. Until the installed copy carries U184, use the
+gate; until it carries U138, run it under `script -q /dev/null`. Answer as
+`session` either way.
 
 **A rehearsal is read off the gate, not assumed** (U1092, decided by Phillip
 on 2026-12-09): a landing's gate says in `rehearsal requirement` whether its
@@ -76,8 +82,21 @@ rehearsing only when the rule asks, and `favorites split` and `order` are
 always rehearsed (U1193), each by its own `--rehearse`. So are `tag rows`, `tag
 suggest` and `tag set` (U1179): run `crate --run RUN tag set GENRE --row ID
 --rehearse`, the verb with its own flags under the run its gate showed, before
-answering. It writes the rows on a copy and no music file. A verb not
+answering. It writes the rows on a copy and no music file. So are `repair
+numbers`, `repair rows` and `repair link`, by their own `--rehearse`, and
+`metadata mytags-vocals`, `inbox refill` and `intake inspiration` read
+`skipped` or are rehearsed by theirs (U1180). So are
+`organize`'s rekordbox side, `intake shelve`, `route inbox` and `route pending`
+(U1194), each by the same command with `--rehearse`: `route pending` asks
+nothing and refuses instead, a shelve's folder renames and the organize steps
+named `not written by a rehearsal` are what the live run does first, and
+`intake file` reads `skipped` when it only adds. A verb not
 yet on the rule is rehearsed every time, as CLAUDE.md says.
+
+**The two recoveries are exempt from that refusal on purpose** (U1196):
+`restore run` and `rebuild` are never refused for want of a rehearsal, and a
+sitting still walks them first. The restore's gate names its own `--dry-run`
+command under `dry run`, and a rebuild is run on a disposable copy by hand.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
 `crate swipe serve` runs `crate swipe apply --unattended` after each batch a
@@ -161,10 +180,16 @@ reaches `main` without a pull request, because it carries nothing but the
 version. `crate doctor`'s `install.release` check tells an installed copy
 when a newer release exists and prints the pipx command that upgrades it,
 keeping its extras. No package index, no automatic upgrade, no cadence.
-**The cut is the Mac's**: a cloud session's proxy refuses tag pushes and the
-releases API, so a cloud session plans and judges the bump and hands the cut
-to an attended card, which runs it with `--mac-battery`, and the green cut
-writes the standing battery's line (below).
+**The cut runs on the Mac or in the release workflow**, never in a cloud
+container, whose proxy refuses tag pushes and the releases API. On the Mac it
+runs with `--mac-battery`, and the green cut writes the standing battery's
+line (below). `.github/workflows/release.yml` (U1181), dispatched by hand and
+by nothing else, runs the nightly battery on a GitHub macOS runner and, only
+when it is green and its `cut` input is true, `release.py cut --expect SHA
+--battery-line FILE`, which also refuses when `main` moved since the bump was
+judged. Its default is a dry run that publishes nothing. A session dispatches
+a cut only when Phillip asked for that release in his own words, on the
+decisions page or a card; the `release` skill has the command.
 
 ## Local attended work, decided 2026-10-28
 
@@ -214,10 +239,16 @@ runs on Linux, so the tests bound to the machine (METHOD's battery on
 Linux) run only here. That debt belongs to `main`, not to a unit, and one
 green run settles every merge before the commit it ran on. It is run on a fresh `main` at the start of
 every attended sitting, at every local build before its merge, and by every
-release cut (`--mac-battery`), and recorded in `docs/cutover.md` as one line
+release cut on the Mac (`--mac-battery`), and recorded in `docs/cutover.md` as one line
 in this form, so the next session finds the last one with a grep:
 
     macOS battery green at <full sha>: N passed, N skipped, ruff and scan clean
+
+A release cut by the workflow (U1181) leaves its line in that run's summary
+and job log, on the commit before the release commit, and the next local
+session records it in `docs/cutover.md` with the words "by the release
+workflow" after it. It is a runner's line, so like a green nightly one (below)
+it does not settle the standing battery, which is still run.
 
 Before it runs, the venv is reinstalled with `.venv/bin/pip install -e
 '.[dev]'` whenever `pyproject.toml` moved since the venv was built, so it holds

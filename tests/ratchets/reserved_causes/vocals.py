@@ -10,6 +10,8 @@ KEBAB_LITERALS = {
         'file-unreadable', 'hand-differs', 'no-file', 'no-level', 'not-analysed',
         'outside-root', 'tagged-under-cut', 'untagged-vocal',
     ],
+    # 2026-12-22, U1180: the tags written on a copy, and a plan with none to rehearse.
+    'vocals/mytags.py': ['mytags-vocals-nothing', 'mytags-vocals-rehearsed'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     # 2026-11-22, U306: the empty and absent folder refusals are analysis.cli's shared walk now.
     'vocals/cli.py': [

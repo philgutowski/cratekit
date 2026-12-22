@@ -1,0 +1,336 @@
+name = "u1198"
+pass_kind = "full"
+
+[[rows]]
+id = "M01_audio_differs"
+description = "_same_audio: settle a group whose decoded audio differs"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+        if len(digests) > 1:
+'''
+new = '''
+        if len(digests) > 99:
+'''
+
+[[rows]]
+id = "M02_sixteen_bit"
+description = "pcm_digest: compare 16 bit samples, so a 24 bit file and its 16 bit master read as one"
+file = "src/cratekit/analysis/decode.py"
+surface = "user"
+tests = ["tests/test_analysis_decode.py"]
+old = '''
+_command(path, "pcm_s32le")'''
+new = '''
+_command(path, "pcm_s16le")'''
+
+[[rows]]
+id = "M03_declared_length"
+description = "pcm_digest: drop the check that every declared sample decoded, so two files damaged alike are equal"
+file = "src/cratekit/analysis/decode.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py", "tests/test_analysis_decode.py"]
+old = '''
+    if declared is not None and declared - seconds > slack:
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "M04_faults_or_exit"
+description = "pcm_digest: ignore what ffmpeg complained of and its exit"
+file = "src/cratekit/analysis/decode.py"
+surface = "user"
+tests = ["tests/test_analysis_decode.py"]
+old = '''
+    if proc.returncode != 0 or faults:
+        raise DecodeFailed(f"{DECODER} could not decode the file: {faults[-400:]}")
+    data'''
+new = '''
+    data'''
+
+[[rows]]
+id = "M05_own_download"
+description = "_own: take a file that is no download of the pass"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+        if path.is_symlink() or len(found) != 1:
+'''
+new = '''
+        found = found or {path.stem}
+        if path.is_symlink():
+'''
+
+[[rows]]
+id = "M06_symlink"
+description = "_own: take a link that resolves to a download"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+        if path.is_symlink() or len(found) != 1:
+'''
+new = '''
+        if len(found) != 1:
+'''
+
+[[rows]]
+id = "M07_rank_date"
+description = "Copy.rank: choose by id alone, the release date unread"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+(not self.released, self.released, *numbered)'''
+new = '''
+numbered'''
+
+[[rows]]
+id = "M08_answers"
+description = "settle: move without asking whether the kept copy answers every row"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+            _answers(cfg, kept, copies, asked)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "M09_by_any"
+description = "_answers: read only the rows fetched for a copy, not every row one answers"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+        if str(row.ref or "") not in refs and not was & ours:
+'''
+new = '''
+        if str(row.ref or "") not in refs:
+'''
+
+[[rows]]
+id = "M10_ref_in_refs"
+description = "_answers: read only the rows a copy answers, not those it was fetched for"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+        if str(row.ref or "") not in refs and not was & ours:
+'''
+new = '''
+        if not was & ours:
+'''
+
+[[rows]]
+id = "M11_list_rows"
+description = "_own: leave the download list's rows out of what was asked"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+    asked = [row for one in sorted(listed - {""}) for row in match_cli.read_list(Path(one))]
+'''
+new = '''
+    asked = []
+'''
+
+[[rows]]
+id = "M12_playlist_rows"
+description = "_own: leave the playlists' own rows out of what was asked"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+    asked += [row for one in account_playlists.sources(cfg, pass_name) for row in one.wanted]
+'''
+new = '''
+'''
+
+[[rows]]
+id = "M13_heart_rows"
+description = "_own: leave the hearts out of what was asked"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+    asked += [row.wanted for row in account_playlists.hearts(cfg, pass_name)]
+'''
+new = '''
+'''
+
+[[rows]]
+id = "M14_referenced"
+description = "settle: move a file the collection references"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+            _unreferenced(cfg, paths)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "M15_music_folder"
+description = "_folder: set aside inside the music folder"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+    if folder == music or music in folder.parents:
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "M16_changed_file"
+description = "settle: move though a file changed while it was compared"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+                if any(beside.identity(path) != was for path, was in seen.items()):
+'''
+new = '''
+                if False:
+'''
+
+[[rows]]
+id = "M17_claim"
+description = "_move: rename over a file already set aside"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+    if not naming.claim_target(target):
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "M18_tail_reason"
+description = "tail.name: hand any refusal of the naming verb on to be settled"
+file = "src/cratekit/cli/tail.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+held = stop.error.cause.reason == RENAME_INCOMPLETE'''
+new = '''
+held = True'''
+
+[[rows]]
+id = "M19_less_set_aside"
+description = "_less_set_aside: leave the copies set aside in the count, so the pass reads its own move as a change"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+count=before.count - gone'''
+new = '''
+count=before.count'''
+
+[[rows]]
+id = "M20_occupant"
+description = "_groups: leave the file already holding the name out of the group"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+        [*paths, target]
+        if target.exists()'''
+new = '''
+        paths
+        if target.exists()'''
+
+[[rows]]
+id = "M21_gained"
+description = "_answers: move though a playlist's row would gain a different recording"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+        if gained := now - was - {kept.path}:
+'''
+new = '''
+        if gained := set():
+'''
+
+[[rows]]
+id = "M22_said_on_interrupt"
+description = "settle: name a moved copy only when the group ends without an interrupt"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+        finally:
+            if moved'''
+new = '''
+        else:
+            if moved'''
+
+[[rows]]
+id = "M23_setbuild_excludes"
+description = "excluded_folders: index the copies set aside as the library's music"
+file = "src/cratekit/setbuilder/cli.py"
+surface = "user"
+tests = ["tests/test_setbuilder_excluded.py"]
+old = '''
+staging, cfg.paths.set_aside)'''
+new = '''
+staging)'''
+
+[[rows]]
+id = "M24_fork_excludes"
+description = "fork_excludes: copy what was set aside to the second person's drive"
+file = "src/cratekit/cli/fork.py"
+surface = "user"
+tests = ["tests/test_fork.py"]
+old = '''
+        (cfg.paths.set_aside, True),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "M25_samefile"
+description = "_groups: read one file under two spellings of its name as two files"
+file = "src/cratekit/intake/one_recording.py"
+surface = "user"
+tests = ["tests/test_sync_land_one_recording.py"]
+old = '''
+target.exists() and not any(path.exists() and target.samefile(path) for path in paths)'''
+new = '''
+target.exists()'''
+
+[[dropped]]
+id = "D1_rank_undated"
+description = "Copy.rank: an undated file ranks first"
+reason = "over the cap of 25; killed in a dry pass on a copy of the branch at 62bcd507d"
+
+[[dropped]]
+id = "D2_rank_numeric"
+description = "Copy.rank: compare ids as text"
+reason = "over the cap of 25; killed in a dry pass on a copy of the branch at 62bcd507d"
+
+[[dropped]]
+id = "D3_exact_for_flac"
+description = "pcm_digest: give a FLAC a padded header's slack"
+reason = "over the cap of 25; killed in a dry pass on a copy of the branch at 62bcd507d"
+
+[[dropped]]
+id = "D4_done_only"
+description = "_own: read an unfinished item's artifact as the pass's own"
+reason = "over the cap of 25; killed in a dry pass on a copy of the branch at 62bcd507d"
+
+[[dropped]]
+id = "D5_claim_left"
+description = "_move: leave the empty claim of a rename that failed"
+reason = "over the cap of 25; killed in a dry pass on a copy of the branch at 62bcd507d"

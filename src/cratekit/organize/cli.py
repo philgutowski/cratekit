@@ -15,6 +15,11 @@ none named is not planned, asked or written. THE MIRROR'S PLAN IS FROZEN ON
 THE RUN THAT SHOWS ITS GATE (R-1031) and rebuilt from that record on the run
 that answers. ``--rematch`` asks the provider again about every unmatched row.
 
+THE DATABASE AREA IS ALWAYS REHEARSED (U1194): its gate shows the rehearsal
+rule's verdict, and once both gates are answered an approved plan with no equal
+rehearsal is refused BEFORE EITHER AREA WRITES. ``--rehearse`` plans that area
+alone and writes the plan on a copy (:mod:`cratekit.organize.rehearsed`).
+
 ``--if-writes`` ends a plan with nothing to write with no question, so a sync
 pass leaves no empty gate waiting (U1159): with nothing refused, a run that
 showed its gate and now plans nothing waits no more, its offer withdrawn; with
@@ -31,12 +36,12 @@ from __future__ import annotations
 import dataclasses
 from typing import Any
 
-from cratekit.cli.output import Envelope
+from cratekit.cli.output import Envelope, approving_actor
 from cratekit.core import provider_gate, rb_writer
 from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebuilt, refuse
 from cratekit.core.exit_codes import ExitCode, Remedy
-from cratekit.intake import rotate_cli
-from cratekit.organize import account, account_mirror, rekordbox
+from cratekit.intake import rehearsal_scoped, rehearsal_verbs, rotate_cli
+from cratekit.organize import account, account_mirror, rehearsed, rekordbox
 from cratekit.organize.steps import FAILED, LISTED, Area, area_check, check, selection
 
 #: The two gates, one per area. Looked up on ``ctx.entry.gates`` by name.
@@ -49,6 +54,12 @@ KINDS = tuple(dict.fromkeys((*rekordbox.STEPS, *account.STEPS)))
 
 #: A plan with nothing to write, ended with no question under ``--if-writes`` (U1159).
 NOTHING_TO_WRITE = "organize-nothing-to-write"
+
+#: The verb on the rehearsal rule, which its database area alone is held to (U1194).
+VERB = rehearsed.VERB
+
+#: The database area written on a copy and recorded.
+REHEARSED = "organize-rehearsed"
 
 #: The account gate's fact naming each mirrored folder's counts (U1159).
 MIRROR_COUNTS_FACT = "mirror counts"
@@ -67,9 +78,21 @@ _ORIGIN = ("organize", "cli")
 def build(parser, entry) -> None:
     """Declare the verb. THERE IS NO ``--yes``: each area's gate is its only answer."""
     del entry
-    parser.add_argument(
+    shown = parser.add_mutually_exclusive_group()
+    shown.add_argument(
         "--report", action="store_true", default=False,
         help="print both plans and write nothing; no question is asked",
+    )
+    shown.add_argument(
+        "--rehearse", action="store_true", default=False,
+        help=(
+            "rehearse the rekordbox side instead of asking to apply it: write its plan, "
+            "step by step, on a copy of the database and the library state in a scratch "
+            "area of this run's own, check the copy, record the plan's digest and remove "
+            "the area; the account is never written, no download is queued, no file is "
+            "touched, and a step left unwritten for that is named. Give the same --only "
+            "and --as-of as the run that applies"
+        ),
     )
     parser.add_argument(
         "--only", dest="only", action="append",
@@ -259,6 +282,35 @@ def _mirror_counts(area: Area) -> list[str]:
     return lines
 
 
+def _rehearse(ctx, cfg, area: Area) -> Envelope:
+    """``--rehearse``: the database area's plan written on a copy and recorded (U1194)."""
+    if area.cause is not None:
+        # What the live run would be refused for, said as the refusal it is.
+        raise CratekitError(area.cause)
+    if not area.writes:
+        said = {
+            "code": NOTHING_TO_WRITE,
+            "message": "the rekordbox side has nothing to write, so there is nothing to rehearse",
+        }
+        return ctx.envelope(
+            data=_report([area], report=False, answers={}), outcome=Outcome.NO_OP,
+            warnings=[*_warnings([area]), said],
+        )
+    kept = rehearsed.rehearse(area, cfg, ctx.run.run_id)
+    left = kept[rehearsed.NOT_REHEARSED]
+    said = (
+        f"the rekordbox side was rehearsed on a copy of "
+        f"{rehearsal_scoped.copied_sentence(kept['copied'])}: {len(kept['steps'])} step(s), "
+        + (f"these not written there: {'; '.join(left)}; " if left else "each written, ")
+        + f"the copy checked, and {rehearsal_scoped.removal_said(kept)}; nothing in the "
+        f"library or on the account was written and nothing was queued, so run the same "
+        f"organize without --rehearse to apply it"
+    )
+    data = _report([area], report=False, answers={})
+    data["summary"]["rehearsal"] = kept
+    return ctx.envelope(data=data, warnings=[*_warnings([area]), {"code": REHEARSED, "message": said}])
+
+
 #: The step the mirror lists INBOX under when it cannot read INBOX's batches (U1159).
 INBOX_UNREAD_STEP = f"{account_mirror.MIRROR}:inbox"
 
@@ -341,6 +393,7 @@ def organize(ctx) -> Envelope:
     # sync pass is measured alone rather than as the pass's whole spend.
     spent_from = provider_gate.process_spend()
     report = bool(getattr(ctx.args, "report", False))
+    rehearse = bool(getattr(ctx.args, "rehearse", False))
     chosen = getattr(ctx.args, "only", None)
     only = frozenset(chosen) if chosen else None
     membership = cfg.membership()
@@ -354,10 +407,12 @@ def organize(ctx) -> Envelope:
     today = rotate_cli.as_of(ctx)
     areas: list[Area] = []
     gates: list[tuple[Area, str, str]] = []
+    database: Area | None = None
+    judged = None
     state = ctx.gate.state
     run = account_mirror.Run(
-        run_id=state.run_id, record=not report,
-        decided=not report and ACCOUNT_GATE in state.decisions,
+        run_id=state.run_id, record=not (report or rehearse),
+        decided=not (report or rehearse) and ACCOUNT_GATE in state.decisions,
         rematch=bool(getattr(ctx.args, "rematch", False)),
     )
     # ONE READ HANDLE FOR THE WHOLE REPORT (U267), and only for the report,
@@ -374,8 +429,14 @@ def organize(ctx) -> Envelope:
                 labels=tuple(entry.name for entry in followed), report=report, only=only,
                 available=membership.available, shared=shared, one_read=one_read,
             )
+            judged = rehearsed.judged(database, cfg)
+            if judged is not None:
+                database.facts.update(rehearsed.facts(database, judged))
             areas.append(database)
             gates.append((database, REKORDBOX_GATE, APPROVE))
+        if rehearse:
+            # THE ACCOUNT AREA IS NEVER PLANNED, so nothing is asked of it past the plan.
+            return _rehearse(ctx, cfg, database or rekordbox.empty_area())
         if _named(account.STEPS, only):
             remote = account.plan_area(
                 cfg, available=membership.available, followed=followed, unfollowed=unfollowed,
@@ -400,9 +461,19 @@ def organize(ctx) -> Envelope:
         return _unasked(ctx, areas, [name for _area, name, _go in gates])
 
     answers = {area.name: _ask(ctx, area, name) for area, name, _go in gates}
-    for area, _name, go in gates:
-        if answers[area.name] == go and area.writes:
-            _apply(area)
+    approved = [area for area, _name, go in gates if answers[area.name] == go and area.writes]
+    ruled = judged if any(area is database for area in approved) else None
+    if ruled is not None:
+        # BOTH GATES ANSWERED AND NEITHER AREA WRITTEN (U1194), so a refusal
+        # leaves the database and the account as they were.
+        rehearsal_scoped.assert_may_apply(
+            rehearsed.verb(ctx.args), REKORDBOX_GATE, ruled[1], ruled[0],
+            actor=approving_actor(ctx, _gate(ctx.entry, REKORDBOX_GATE)),
+        )
+    for area in approved:
+        _apply(area)
+    if ruled is not None and all(step.failed is None for step in database.steps):
+        rehearsal_verbs.prove(VERB, ctx.run.run_id, ruled[1], ruled[0])
 
     data = _report(areas, report=False, answers=answers)
     _raise_failed(areas, data)
@@ -416,5 +487,5 @@ def organize(ctx) -> Envelope:
 
 __all__ = [
     "ACCOUNT_GATE", "CALLS_FACT", "INBOX_UNREAD_STEP", "KINDS", "MIRROR_COUNTS_FACT",
-    "NOTHING_TO_WRITE", "REKORDBOX_GATE", "build", "organize",
+    "NOTHING_TO_WRITE", "REHEARSED", "REKORDBOX_GATE", "VERB", "build", "organize",
 ]

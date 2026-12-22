@@ -896,6 +896,40 @@ def membership_proven(db: Any, placed: Placed, *, root_id: str) -> bool:
     return False
 
 
+def writable(
+    cfg: config.Config, db: Any, placed: Sequence[Placed], *, registry: tree_registry.Registry,
+    declared: taxonomy.Taxonomy, root_exists: Callable[[str], bool],
+) -> dict[str, list[Placed]]:
+    """Every placement a write can make, by tree, each at the destination it would be written to.
+
+    Empty until the library is ready. READ-ONLY, AND BEFORE THE FIRST WRITE OF
+    THE FIRST TREE, so a refusal on the second tree never stands beside a first
+    already committed. The node map remaps first, so a rename it can name never
+    reaches the refusal. Public for ``route pending``, whose plan is this read
+    of every run before any is written (U1194).
+    """
+    by_tree: dict[str, list[Placed]] = {}
+    # WRITTEN AS "not READY", so an answer added later cannot acquire the
+    # writing behaviour.
+    if readiness(placed) is not Readiness.READY:
+        return by_tree
+    for item in placed:
+        if item.placement in WRITABLE:
+            by_tree.setdefault(item.intent.tree, []).append(item)
+    anchored = {
+        tree_id: tree_registry.anchored_root(tree_id, registry, root_exists=root_exists)
+        for tree_id in sorted(by_tree)
+    }
+    for tree_id, root_id in anchored.items():
+        by_tree[tree_id] = _converge_destinations(
+            cfg, db, by_tree[tree_id], declared, tree_id=tree_id, root_id=root_id
+        )
+        assert_destinations_are_not_renamed(
+            db, by_tree[tree_id], declared, tree_id=tree_id, root_id=root_id
+        )
+    return by_tree
+
+
 def route(
     cfg: config.Config,
     db: Any,
@@ -934,26 +968,9 @@ def route(
         # answer added later cannot acquire the writing behaviour.
         return RoutingReport(session_id=session_id, readiness=state, placed=placed)
 
-    by_tree: dict[str, list[Placed]] = {}
-    for item in placed:
-        if item.placement in WRITABLE:
-            by_tree.setdefault(item.intent.tree, []).append(item)
-
-    # READ-ONLY, AND BEFORE THE FIRST WRITE OF THE FIRST TREE, so a refusal on
-    # the second tree never stands beside a first already committed. The node
-    # map remaps first, so a rename it can name never reaches the refusal.
-    anchored = {
-        tree_id: tree_registry.anchored_root(tree_id, registry, root_exists=root_exists)
-        for tree_id in sorted(by_tree)
-    }
-    for tree_id, root_id in anchored.items():
-        by_tree[tree_id] = _converge_destinations(
-            cfg, db, by_tree[tree_id], declared, tree_id=tree_id, root_id=root_id
-        )
-        assert_destinations_are_not_renamed(
-            db, by_tree[tree_id], declared, tree_id=tree_id, root_id=root_id
-        )
-
+    by_tree = writable(
+        cfg, db, placed, registry=registry, declared=declared, root_exists=root_exists
+    )
     routed: list[str] = []
     reports: list[trees.MembershipReport] = []
     for tree_id in sorted(by_tree):
@@ -1105,5 +1122,5 @@ __all__ = [
     "TrackState", "acknowledge", "assert_destinations_are_not_renamed", "assert_import_settled",
     "assert_settled", "close_run", "lock_path", "content_rows", "destination", "index_rows",
     "mark", "membership_proven", "route", "path_for", "read", "readiness", "record_intents",
-    "resolve_placements", "row_placement", "track_id", "write",
+    "resolve_placements", "row_placement", "track_id", "writable", "write",
 ]
