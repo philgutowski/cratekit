@@ -374,5 +374,5 @@ def test_an_absent_library_volume_is_unreadable_never_nothing_owed(cfg, platform
     assert code == int(ExitCode.PRECONDITION)
     for kind in ("resort-due", "review-open", "held-back", "label-held"):
         assert "could not establish that the volume is there" in _unread(envelope, kind)["unreadable"]
-    _code, _out, err = drive(["status", "--owed"])
-    assert "Nothing is owed" not in err
+    _code, out, err = drive(["status", "--owed"])
+    assert "Nothing is owed" not in out + err
