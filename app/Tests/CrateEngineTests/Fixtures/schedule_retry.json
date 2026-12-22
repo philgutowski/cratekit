@@ -66,7 +66,7 @@
         "title": "last run"
       },
       {
-        "detail": "pending: retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left",
+        "detail": "pending: retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left, waiting for the internet",
         "key": "schedule.retry",
         "remedy": null,
         "status": "info",
@@ -103,7 +103,7 @@
         },
         "plist": "/fixture/agents/cratekit.sync-night.plist",
         "problems": [],
-        "retry": "pending: retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left",
+        "retry": "pending: retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left, waiting for the internet",
         "retry_version": {
           "crate": null,
           "detail": "the night's retry's crate cannot report its version (/fixture/agents/cratekit.sync-night-retry.plist names no crate), so whether it is older than this copy's 1.0.0 is unknown; run crate schedule install again from the copy the night should run, or upgrade the copy the agent names",
