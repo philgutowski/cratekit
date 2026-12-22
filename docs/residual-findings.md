@@ -1012,6 +1012,11 @@ verdict red, so a red night says less than it could.
 **Closes when:** the three ids pass on the runner, or a reading shows why
 the rotation listing runs there and not here and the tests say which.
 
+**Closed 2026-12-22, U1175 (issue #1690), on the evidence.** None of its
+three ids failed on any of the 11 nightly macOS runs from 2026-12-11 to
+2026-12-21 (runs 48901550042 to 50841756248), after U1108 landed, nor on the
+branch's dispatched run 51077921313.
+
 ---
 
 ## R-2656. intake missing --run with a run no pass carries writes a list whenever earlier playlists owe something
