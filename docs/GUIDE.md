@@ -355,8 +355,12 @@ for it, since their record is on that volume. It only reads, and
 ### The menu bar app
 
 The menu bar app under `app/` shows that glance, and nothing it does not say
-(U966), and below it the swipe menu, read from the swipe verbs (U1011). It is not yet ready to install; until it is, `crate status` is the
-same reading.
+(U966), and below it the swipe menu, read from the swipe verbs (U1011). It
+runs on Phillip's Mac: built from `app/` with `scripts/bundle.sh` on a Mac with
+a Swift toolchain, or taken from the zip the App workflow uploads
+(`docs/DEVELOPING.md`), and signed ad hoc with no Apple account. It is not
+offered as a download, and not yet offered to others; without it, `crate
+status` is the same reading.
 
 Its menu is short and in plain words (U1041). The first line is a verdict:
 `All good`, or `Needs you:` and the counts of what waits on a person (problems,
