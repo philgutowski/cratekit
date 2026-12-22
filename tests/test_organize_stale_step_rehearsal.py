@@ -65,6 +65,26 @@ def test_a_rotation_that_moves_an_edited_batch_is_rehearsed_and_applies(world, m
     assert world.members(world.batch_a) == {"1"}
 
 
+def test_the_edits_taken_first_are_kept_when_the_batch_is_filed_away(world, monkeypatch):
+    """The order the stale step's words advise, driven whole."""
+    bind(monkeypatch, world.account)
+    world.put_in(f"INBOX {BATCH_A}", "r2")
+    for kind in (mirror_edits.KIND, rekordbox.ROTATE):
+        argv = ["organize", "--only", kind, "--as-of", "2026-11-20"]
+        code, done = _drive([*argv, "--rehearse"])
+        assert code == OK, done
+        code, asked = _drive(argv)
+        code, said = _drive(
+            ["run", "decide", asked["run_id"], organize_cli.REKORDBOX_GATE, "approve", "--actor", "session",
+             "--expect-digest", asked["cause"]["detail"]["shown"]["digest"]]
+        )
+        assert code == OK, said
+        code, applied = _drive(["--run", asked["run_id"], *argv])
+        assert code == OK, applied
+    assert world.members(world.batch_a) == {"1", "2"}
+    assert _parent(world, world.batch_a) != str(world.inbox)
+
+
 def _stale(_area_cfg):
     raise refuse("decision-stale", "the library moved", origin=("test",))
 
@@ -79,6 +99,12 @@ def test_a_stale_step_over_an_untouched_copy_still_ends_the_rehearsal(world):
     with pytest.raises(CratekitError):
         rehearsed.rehearse(alone, world.cfg, "a-run")
     after = Area(name=rekordbox.AREA, steps=[_step("b", lambda _cfg: {}), _step("a", _stale)], only=None)
+    planned = _step("p", lambda _cfg: {})
+    planned.unrehearsed = "it is planned there and not written"
+    with pytest.raises(CratekitError):
+        rehearsed.rehearse(
+            Area(name=rekordbox.AREA, steps=[planned, _step("a", _stale)], only=None), world.cfg, "c-run"
+        )
     kept = rehearsed.rehearse(after, world.cfg, "b-run")
     assert kept["steps"] == {"b": {}, "a": {"written": 0}}
 

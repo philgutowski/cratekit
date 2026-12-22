@@ -149,15 +149,13 @@ new = '''        if False:
             admit(planned)'''
 
 [[rows]]
-id = "M16_pending_nothing"
-description = "route pending: a pass that places nothing is judged and refused"
+id = "M16_pending_binds_the_write"
+description = "route pending: a track filed by hand, or a gap made, after the rehearsal reads equal"
 file = "src/cratekit/write/routing_cli.py"
 surface = "user"
 tests = ["tests/test_route_rehearsal.py"]
-old = '''        if planned.items:
-            admit(planned)'''
-new = '''        if True:
-            admit(planned)'''
+old = '''        if self.filing.plain:'''
+new = '''        if True:'''
 
 [[rows]]
 id = "M17_pending_copy"

@@ -21,7 +21,7 @@ from cratekit.core import config, rb_writer, session
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import rehearsal_rule
-from cratekit.write import rebuild, routing_pass
+from cratekit.write import filing, rebuild, routing_cli, routing_pass
 from tests import _rehearse_witness as witness
 from tests.test_resort_scope import BATCH, GENRE_SUB, _below, _drive, _exited
 from tests.test_resort_scope import _platform_seams as _platform_seams  # noqa: PLC0414 - fixture
@@ -121,8 +121,6 @@ def test_an_inbox_rehearsed_over_other_files_or_by_other_write_code_is_refused(a
 
 
 def test_an_empty_intake_folder_answers_as_it_did_and_rehearses_nothing(arrived, monkeypatch):
-    from cratekit.write import routing_cli
-
     monkeypatch.setattr(routing_cli, "_inbox_files", lambda folder: [])
     applied = _exited(_drive(["-d", f"{GATE}=apply", *INBOX]))
     assert applied["outcome"] == "no_op"
@@ -177,8 +175,6 @@ def test_a_membership_or_a_gap_that_moved_after_the_rehearsal_is_no_rehearsal(ar
 
 def test_a_write_that_would_do_otherwise_than_was_judged_writes_nothing(arrived, monkeypatch):
     """The row lands between the plan and the write, so the write's own check stops it."""
-    from cratekit.write import filing, routing_cli
-
     cfg = config.load()
     _exited(_drive([*INBOX, "--rehearse"]))
     real = routing_cli._inbox_filing
@@ -244,6 +240,22 @@ def test_a_pending_pass_of_another_scope_or_other_write_code_is_refused(intended
     assert _below(cfg, intended["genre"]) == {} and len(_outstanding(cfg)) == 1
 
 
+def test_a_track_filed_by_hand_after_the_rehearsal_is_no_rehearsal_of_the_pass(intended):
+    """The rehearsal placed it; the pass would find it there, so the pass is another one."""
+    cfg = config.load()
+    _exited(_drive([*PENDING, "--rehearse"]))
+    live = routing_cli.plan_pending(cfg, (PENDING_SESSION,))
+    held = dataclasses.replace(
+        live, filing=filing.Filing(tuple((*line[:3], filing.HELD) for line in live.filing.lines))
+    )
+    gapped = dataclasses.replace(
+        live, filing=filing.Filing(live.filing.lines, (("pl-1", "song-1", 3, 1),))
+    )
+    assert len({live.digest, held.digest, gapped.digest}) == 3
+    assert "moves from place 3 to 1" in str(route_pending.classify(gapped).changed)
+    assert route_pending.classify(gapped).changes == route_pending.classify(live).changes + 1
+
+
 def test_a_pass_that_places_nothing_is_never_refused(intended, monkeypatch):
     """No imported row to place: the pass runs unrehearsed, writes nothing and refuses nothing."""
     cfg = config.load()
@@ -293,8 +305,6 @@ def test_a_run_that_cannot_be_placed_stops_only_itself_and_the_runs_after_it(int
 
 def test_a_pending_rehearsal_closes_the_copys_run_and_leaves_the_live_one_open(intended, monkeypatch):
     """The session log is carried, so the close is rehearsed too, on the copy alone."""
-    from cratekit.write import routing_cli
-
     cfg = config.load()
     log = session.log_dir(cfg)
     log.mkdir(parents=True, exist_ok=True)
@@ -319,8 +329,6 @@ def test_nothing_outstanding_is_a_no_op_rehearsed_or_not(both_native):
 
 def test_a_settled_run_still_closes_with_no_rehearsal(intended, monkeypatch):
     """A run whose every track is settled closes and writes no database row, so it is not refused."""
-    from cratekit.write import routing_cli
-
     cfg = config.load()
     monkeypatch.setattr(
         routing_pass, "read", lambda cfg: routing_pass.Ledger(intents=())
@@ -334,8 +342,6 @@ def test_a_settled_run_still_closes_with_no_rehearsal(intended, monkeypatch):
 
 def test_a_copy_that_plans_other_placements_refuses_the_rehearsal(intended, monkeypatch):
     """The copy is held to the live plan, so a rehearsal never records a pass it did not make."""
-    from cratekit.write import routing_cli
-
     cfg = config.load()
     real = routing_cli.plan_pending
     monkeypatch.setattr(

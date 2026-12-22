@@ -48,7 +48,8 @@ NOT_REHEARSED = "not written by a rehearsal"
 #: What a rehearsal says of a step whose plan the steps before it moved from under it.
 LEFT_STALE = (
     "the steps before it change what it was planned on, so the copy refused it alone and "
-    "wrote nothing of it, as a live run does; organize again once they have landed"
+    "wrote nothing of it, as a live run does; an edit to an INBOX batch the rotation files "
+    "away is not taken once it has, so take the edits first with --only mirror-edits"
 )
 
 _ORIGIN = ("organize", "rehearsed")

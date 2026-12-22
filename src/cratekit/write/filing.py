@@ -69,24 +69,33 @@ def found(db: Any, root_id: str, folder: str, sub: str) -> list[str]:
     ]
 
 
-def _holds(db: Any, playlist_id: str, content_id: str) -> bool:
-    return any(
-        str(song.ContentID) == content_id and not rb_writer.membership_removed(song)
-        for song in db.get_playlist_songs(PlaylistID=playlist_id)
+def _members(db: Any, playlist_id: str) -> frozenset[str]:
+    """Every row a playlist holds live."""
+    return frozenset(
+        str(song.ContentID) for song in db.get_playlist_songs(PlaylistID=playlist_id)
+        if not rb_writer.membership_removed(song)
     )
 
 
 def read(db: Any, *, tree_id: str, root_id: str, wanted: Iterable[Wanted]) -> Filing:
     """What filing ``wanted`` under ``root_id`` writes, read on ``db`` and written nowhere."""
     lines, into = [], set()
+    # EACH PLAYLIST READ ONCE, however many placements go into it.
+    places: dict[tuple[str, str], list[str]] = {}
+    members: dict[str, frozenset[str]] = {}
     for one in wanted:
         does = one.why_not
         if one.content_id is not None:
-            places = found(db, root_id, one.folder, one.sub)
-            held = bool(places) and all(_holds(db, pl, str(one.content_id)) for pl in places)
+            pair = (one.folder, one.sub)
+            if pair not in places:
+                places[pair] = found(db, root_id, *pair)
+                members.update((pl, _members(db, pl)) for pl in places[pair])
+            held = bool(places[pair]) and all(
+                str(one.content_id) in members[pl] for pl in places[pair]
+            )
             does = HELD if held else ADDS
             if not held:
-                into.update(places)
+                into.update(places[pair])
         lines.append((tree_id, f"{one.folder}/{one.sub}", one.path, does))
     return Filing(tuple(lines), numbers.held_moves(db, into))
 
