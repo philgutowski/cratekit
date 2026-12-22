@@ -98,7 +98,7 @@ def _truth(location: str, *, energy: int, second: str | None, voxlevel: int | No
 
 def _derived(*truths, vocal_threshold: float | None = None):
     placements, _gaps = rebuild.derive_from_taxonomy(
-        DECLARED, list(truths), vocal_threshold=vocal_threshold
+        DECLARED, list(truths), vocal_threshold=vocal_threshold, tools=None
     )
     return placements
 

@@ -429,6 +429,14 @@ class AdoptionPlan:
             entry for entry in self.firsts() if entry.category is Readability.OUTSIDE_ROOT
         )
 
+    def left_alone(self) -> tuple[PlanEntry, ...]:
+        """Every track the genre tree leaves alone (U1169), its file under the
+        tools folder or its genre punctuation alone, unbounded, in plan order:
+        what the gate names."""
+        return tuple(
+            entry for entry in self.firsts() if entry.category is Readability.LEFT_ALONE
+        )
+
     def vocal_counts(self) -> dict[str, int]:
         """How many vox tagged tracks are in each vocal state, zeroes included."""
         found = {state: 0 for state in VOCAL_STATES}
@@ -461,13 +469,19 @@ class AdoptionPlan:
         approved and a stopped run would refuse its own work. The gate therefore
         lists every one, present or not.
         """
+        left = [outside_row(entry) for entry in self.left_alone()]
+        counts = self.counts()
+        if not left:
+            # A PLAN WITH NONE KEEPS ITS DIGEST (U1169): the category's zero is
+            # left out, so only a plan that holds such a track digests anew.
+            counts.pop(str(Readability.LEFT_ALONE))
         return digest_of(
             {
                 "tree": self.tree,
                 "entries": [entry.entry_id for entry in self.applicable()],
                 "vocals": self.vocals.state,
                 "vocal": [vocal_id(entry) for entry in self.vocal_memberships()],
-                "counts": self.counts(),
+                "counts": counts,
                 "energy": self.energy_readings(),
                 "placements": self.placements.state,
                 "held_elsewhere": [
@@ -477,12 +491,14 @@ class AdoptionPlan:
                 # NAMED, NOT ONLY COUNTED (U956): the gate lists them, so the same
                 # count over other rows is another screen.
                 "outside_root": [outside_row(entry) for entry in self.outside_root()],
+                # NAMED AS THE GATE NAMES THEM (U1169), and only when one is there.
+                **({"left_alone": left} if left else {}),
             }
         )
 
 
 def outside_row(entry: PlanEntry) -> dict[str, Any]:
-    """One track the plan leaves outside the root, as the gate names it."""
+    """One track the plan leaves outside the root, or left alone (U1169), as the gate names it."""
     return {"content_id": entry.content_id, "location": entry.recorded, "path": entry.path}
 
 
@@ -540,13 +556,20 @@ def predicted_place(
     *,
     vox: bool,
     peak: bool = False,
+    path: str | None = None,
+    tools: str | None = None,
 ) -> Predicted:
     """Where :func:`build_adoption_plan` would file a new track, by its own rule (U165).
 
     A new track holds no place yet, so nothing withholds it; a later plan that
     reads one answers differently and the caller says so. ``peak`` is whether
     its file carries the peak hand mark (U1125), read as the census reads it.
+    A track the genre tree leaves alone (U1169), its file ``path`` under the
+    tools folder ``tools`` or its genre punctuation alone, is excluded, as the
+    census excludes it.
     """
+    if routing.left_alone(genre, path=path, tools=tools) is not None:
+        return Predicted(disposition=Disposition.EXCLUDED)
     disposition, bucket, _match = classify_genre(declared, genre)
     if disposition is not Disposition.ROUTE:
         return Predicted(disposition=disposition)
@@ -1064,6 +1087,7 @@ def to_json(plan: AdoptionPlan) -> dict[str, Any]:
         "withheld_by_placement": plan.withheld_by_placement(),
         "held_elsewhere": [review_row(entry) for entry in plan.held_elsewhere()],
         "outside_root": [outside_row(entry) for entry in plan.outside_root()],
+        "left_alone": [outside_row(entry) for entry in plan.left_alone()],
         "vocals": plan.vocals.state,
         "vocal": plan.vocal_counts(),
         "vocal_memberships": [vocal_row(entry) for entry in plan.vocal_memberships()],

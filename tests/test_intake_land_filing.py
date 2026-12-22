@@ -221,7 +221,7 @@ def test_the_census_a_landing_files_walks_only_the_rows_it_made(monkeypatch):
     monkeypatch.setattr(apply_cli.collection, "prefix_rules", lambda _cfg: ())
     monkeypatch.setattr(
         apply_cli.scan, "scan_rows", lambda got, *_a, **_k: scanned.append(tuple(got)) or ())
-    cfg = SimpleNamespace(library=SimpleNamespace(root="/library"))
+    cfg = SimpleNamespace(library=SimpleNamespace(root="/library", tools_folder="/library/Music/Tools"))
     apply_cli.census(cfg, DECLARED, scope=frozenset({"2"}))
     apply_cli.census(cfg, DECLARED)
     assert [[row.content_id for row in got] for got in scanned] == [["2"], ["1", "2"]]
@@ -245,3 +245,20 @@ def test_an_apply_that_fails_an_entry_after_the_memberships_reads_not_filed(
     (warning,) = [one for one in acted["warnings"] if one["code"] == filing.NOT_FILED_WARNING]
     assert "could not be recorded as filed" in warning["message"]
     assert filing.ADOPT_APPLY in warning["message"]
+
+
+def test_a_separator_lands_left_alone_and_the_rest_file_under_the_one_answer(cfg, silence):
+    """U1169: the landing predicts a separator left alone, adoption then carries it
+    so, and the filing after the commit files the rest as predicted."""
+    _file(cfg, silence, "One.flac", genre="Deep House", energylevel=7)
+    _file(cfg, silence, "Separator.flac", genre="-" * 10)
+    acted, refused = _lands()
+    shown = refused["cause"]["detail"]["shown"]
+    predicted = {Path(item["to"]).name: item["files into"] for item in shown["items"]}
+    assert predicted["Separator.flac"] == (
+        "placed nowhere: left alone, the genre tree does not file it"
+    )
+    assert acted["data"]["totals"]["filing"] == filing.FILED
+    assert acted["data"]["totals"]["filed"] == 1
+    assert _homes(cfg, _content_id(cfg, "Separator.flac")) == set()
+    assert _homes(cfg, _content_id(cfg, "One.flac"))
