@@ -238,15 +238,6 @@ old = '''    if workflow != REBUILD_WORKFLOW:'''
 new = '''    if False:'''
 
 [[rows]]
-id = "R24_rebuild_reads_resort_not"
-description = "rebuild_governed_tree: the rebuild reads the ages and route resort does not"
-file = "src/cratekit/write/rebuild.py"
-surface = "user"
-tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
-old = '''    if workflow != REBUILD_WORKFLOW:'''
-new = '''    if workflow == REBUILD_WORKFLOW:'''
-
-[[rows]]
 id = "R25_phone_named_as_the_rule"
 description = "_who: name a phone's refusal as the ages rule's"
 file = "src/cratekit/core/session_ack.py"
@@ -263,3 +254,8 @@ surface = "user"
 tests = ["tests/test_backup_ages_at_the_write.py", "tests/test_session_ack_by_app.py", "tests/test_session_ack_by_session.py", "tests/test_session_cli.py", "tests/test_write_session.py", "tests/test_swipe_review_waiting.py", "tests/test_swipe_auto_apply.py", "tests/test_routing_workers.py"]
 old = '''    if workflow != REBUILD_WORKFLOW:'''
 new = '''    if True:'''
+
+[[dropped]]
+id = "R24_rebuild_reads_resort_not"
+description = "rebuild_governed_tree: the rebuild reads the ages and route resort does not"
+reason = "ranked below the light pass cap of 25: it is R23 and R26 at once, the resort's guard dropped and the rebuild's exemption read, so a death of both implies this one"
