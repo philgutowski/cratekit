@@ -94,6 +94,37 @@ final class ScheduleTests: XCTestCase {
         XCTAssertTrue(lines.contains { $0.kind == .problem })
     }
 
+    // MARK: the night's retry (U1186, R-2741)
+
+    private func lines(_ reading: ScheduleReading) -> [MenuLine] {
+        ScheduleMenu.lines({ var s = ScheduleState(); s.reading = .value(reading); return s }())
+    }
+
+    func testARetryPendingIsShownWithItsHour() throws {
+        let retry = try reading("schedule_retry")
+        XCTAssertEqual(retry.retry, .pending("retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left"))
+        XCTAssertTrue(lines(retry).contains(
+            MenuLine(.item, "Night retry pending: retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left")),
+            "\(lines(retry))")
+    }
+
+    func testNoRetryPendingShowsNoRetryLine() throws {
+        let on = try reading("schedule_on")
+        XCTAssertEqual(on.retry, .none)
+        XCTAssertFalse(lines(on).contains { $0.text.hasPrefix("Night retry") }, "\(lines(on))")
+    }
+
+    func testARetryThatCannotBeReadIsSaidNotShownNeverNone() throws {
+        // A show with no retry key, as a crate before U1140 prints it.
+        let old = try XCTUnwrap(ScheduleReading.loaded(Self.result(Self.show())).value)
+        XCTAssertEqual(old.retry, .notShown)
+        XCTAssertTrue(lines(old).contains(MenuLine(.item, "Night retry: not shown by this crate")), "\(lines(old))")
+        XCTAssertEqual(NightRetry(.number(3)), .notShown)
+        // Words the verb said of a retry it could not read are a problem, shown as said.
+        let unread = NightRetry(.string("the night's retry cannot be read: bad json"))
+        XCTAssertEqual(unread.line, MenuLine(.problem, "Night retry: the night's retry cannot be read: bad json"))
+    }
+
     func testAShowThatCouldNotRunIsSaidNotRead() {
         XCTAssertEqual(ScheduleMenu.line(ScheduleReading.loaded(.launchFailed("no"))),
                        "Night pass: schedule could not be read")

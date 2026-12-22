@@ -1,0 +1,106 @@
+{
+  "NULL_CONTROL": {
+    "failed": [],
+    "executed": [
+      "327",
+      "0"
+    ]
+  },
+  "M1_unland_not_in_set": {
+    "failed": [
+      "GateTests.testAFalseMatchRemovalOffersAbortAloneAndNamesTheTerminalCommand"
+    ],
+    "executed": [
+      "327",
+      "5"
+    ],
+    "python_check": "killed"
+  },
+  "M2_never_applied_answerable": {
+    "failed": [
+      "CrateRunnerTests.testAnEnvelopeOnStdoutIsDecoded",
+      "GateSummaryTests.testTheSummaryLeavesWhatIsAnsweredAndSentAsItWas",
+      "GateTests.testAFalseMatchRemovalOffersAbortAloneAndNamesTheTerminalCommand"
+    ],
+    "executed": [
+      "327",
+      "5"
+    ]
+  },
+  "M3_never_applied_offers_all": {
+    "failed": [
+      "GateSummaryTests.testTheSummaryLeavesWhatIsAnsweredAndSentAsItWas",
+      "GateTests.testAFalseMatchRemovalOffersAbortAloneAndNamesTheTerminalCommand"
+    ],
+    "executed": [
+      "327",
+      "2"
+    ]
+  },
+  "M4_pair_reads_no_verdict": {
+    "failed": [
+      "PairGateTests.testAPairGateApprovesOnlyOverAnEqualRehearsalOrOneNotRequired",
+      "PairGateTests.testARehearsedPairGateWithKeptRowsCountsThemAndListsEachUnderItsPlaylist",
+      "PairGateTests.testTheRekordboxPairGateSaysEachTwinsTracksAddedTakenOffAndQueued"
+    ],
+    "executed": [
+      "327",
+      "20"
+    ]
+  },
+  "M5_pair_takes_paths": {
+    "failed": [
+      "PairGateTests.testAPairGateApprovesOnlyOverAnEqualRehearsalOrOneNotRequired"
+    ],
+    "executed": [
+      "327",
+      "2"
+    ]
+  },
+  "M6_pair_takes_none": {
+    "failed": [
+      "PairGateTests.testAPairGateApprovesOnlyOverAnEqualRehearsalOrOneNotRequired",
+      "PairGateTests.testTheRekordboxPairGateSaysEachTwinsTracksAddedTakenOffAndQueued"
+    ],
+    "executed": [
+      "327",
+      "7"
+    ]
+  },
+  "M7_kept_not_counted": {
+    "failed": [
+      "PairGateTests.testARehearsedPairGateWithKeptRowsCountsThemAndListsEachUnderItsPlaylist"
+    ],
+    "executed": [
+      "327",
+      "1"
+    ]
+  },
+  "M8_kept_cut_read_as_none": {
+    "failed": [
+      "PairGateTests.testAKeptCountOffACutItemsListIsSaidAsNotShownNeverAsNone"
+    ],
+    "executed": [
+      "327",
+      "1"
+    ]
+  },
+  "M9_kept_not_listed": {
+    "failed": [
+      "PairGateTests.testARehearsedPairGateWithKeptRowsCountsThemAndListsEachUnderItsPlaylist"
+    ],
+    "executed": [
+      "327",
+      "1"
+    ]
+  },
+  "M10_retry_unread_as_none": {
+    "failed": [
+      "ScheduleTests.testARetryThatCannotBeReadIsSaidNotShownNeverNone"
+    ],
+    "executed": [
+      "327",
+      "3"
+    ]
+  }
+}
