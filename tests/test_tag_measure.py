@@ -386,8 +386,8 @@ def test_the_verdict_reads_beating_one_of_the_two_as_not_worth_it():
     # Beating the rule alone, by one that always says the commonest being right as often.
     alone = (measure.Answer(DEEP, DEEP, 0.9, "", DEEP), measure.Answer(TECH, DEEP, 0.9, "", DEEP))
     assert measure.figures(measure.Measured(alone, (), {}))["beats_both"] is False
-    # A tie with the rule beats nothing.
-    tie = (measure.Answer(DEEP, DEEP, 0.9, DEEP, TECH), measure.Answer(TECH, DEEP, 0.9, "", TECH))
+    # Beating the commonest alone, by a rule being right as often.
+    tie = (measure.Answer(DEEP, DEEP, 0.9, DEEP, TRANCE), measure.Answer(TECH, DEEP, 0.9, "", TRANCE))
     assert measure.figures(measure.Measured(tie, (), {}))["beats_both"] is False
 
 
