@@ -10,6 +10,7 @@ final class GateTests: XCTestCase {
     static let screens = [
         "run_show_landing_equal", "run_show_landing_paths", "run_show_landing_writes",
         "run_show_landing_none", "run_show_landing_skipped", "run_show_other_verb", "run_show_cut", "run_show_missing",
+        "run_show_unland",
     ]
 
     private func result(_ name: String) throws -> VerbResult {
@@ -248,6 +249,37 @@ final class GateTests: XCTestCase {
             XCTAssertTrue(why.contains(try XCTUnwrap(read.missing).command), why)
         }
         XCTAssertEqual(fake.seen.count, 1)
+    }
+
+    // MARK: a gate the app never applies (U1186, R-2793)
+
+    func testAFalseMatchRemovalOffersAbortAloneAndNamesTheTerminalCommand() async throws {
+        let read = try screen("run_show_unland")
+        XCTAssertEqual(read.name, "intake.unland.confirm")
+        XCTAssertEqual(read.neverApplied, "A false match removal")
+        XCTAssertEqual(read.offeredOptions, ["abort"])
+        XCTAssertNil(read.defaultOption)
+        XCTAssertNil(read.unavailable("abort"))
+        XCTAssertEqual(read.unavailable("apply"),
+            "A false match removal is answered only by a person at the terminal:"
+                + " crate run decide run-fixture-unland intake.unland.confirm apply --continue")
+        XCTAssertNil(read.verdict)
+        // A tap of apply sends nothing.
+        let (made, fake) = try await opened("run_show_unland")
+        guard case .refused(let why) = made.answer("apply", confirmedOn: made.phase.shownScreen) else {
+            return XCTFail("apply was sent on a gate the app never applies")
+        }
+        XCTAssertTrue(why.contains("only by a person at the terminal"), why)
+        XCTAssertEqual(fake.seen.count, 1)
+        XCTAssertTrue(made.answersSent.isEmpty)
+    }
+
+    func testEveryOtherGateReadsAsBefore() throws {
+        for name in ["run_show_landing_equal", "run_show_other_verb", "run_show_cut"] {
+            XCTAssertNil(try screen(name).neverApplied, name)
+        }
+        XCTAssertEqual(try screen("run_show_landing_equal").offeredOptions, ["abort", "apply"])
+        XCTAssertEqual(try screen("run_show_landing_equal").defaultOption, "apply")
     }
 
     func testAnExplicitGateNeedsTheConfirmation() async throws {
