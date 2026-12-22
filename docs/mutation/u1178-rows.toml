@@ -196,7 +196,7 @@ new = '''    before = rehearsal.witness(cfg, ())'''
 id = "G1_unlisted_verb"
 description = "problems: report nothing for a verb in no table"
 file = "tests/test_rehearsal_coverage.py"
-surface = "guard"
+surface = "maintainer"
 tests = ["tests/test_rehearsal_coverage.py"]
 old = '''        if not within:'''
 new = '''        if False:'''
@@ -205,7 +205,7 @@ new = '''        if False:'''
 id = "G2_planned_in_population"
 description = "population: count planned verbs too"
 file = "tests/test_rehearsal_coverage.py"
-surface = "guard"
+surface = "maintainer"
 tests = ["tests/test_rehearsal_coverage.py"]
 old = '''        if entry.writes & registry.DB_WRITE_SURFACES and entry.planned_in is None'''
 new = '''        if entry.writes & registry.DB_WRITE_SURFACES'''
@@ -214,7 +214,7 @@ new = '''        if entry.writes & registry.DB_WRITE_SURFACES'''
 id = "G3_refusal_check"
 description = "problems: accept a verb on the rule whose module never refuses"
 file = "tests/test_rehearsal_coverage.py"
-surface = "guard"
+surface = "maintainer"
 tests = ["tests/test_rehearsal_coverage.py"]
 old = '''        if within == ["ON_THE_RULE"] and has_verb and not refuses(module):'''
 new = '''        if False:'''
@@ -223,7 +223,7 @@ new = '''        if False:'''
 id = "G4_refuses_always"
 description = "refuses_unrehearsed: answer yes for every module"
 file = "tests/test_rehearsal_coverage.py"
-surface = "guard"
+surface = "maintainer"
 tests = ["tests/test_rehearsal_coverage.py"]
 old = '''    tree = ast.parse(inspect.getsource(importlib.import_module(module)))'''
 new = '''    return True'''
