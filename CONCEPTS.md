@@ -1305,9 +1305,11 @@ The private account playlist an identified set becomes (`crate export set`, or
 `intake set` on its own gate), recorded in the ledger's `sets` map by name,
 with the tracks the verb added; `export set --prune` takes off those a
 corrected list no longer names, and forgets them.
-Excluded from sync as `set-playlist`. Once downloaded, filed under
-`Downloaded Sets <year>` and recorded as taken (set landing or
-`crate export archive`).
+Excluded from sync as `set-playlist`. Once its download is proven (an intake
+file named for it, an INSPIRATION playlist of its name, or the library holding
+its tracks), filed under `Downloaded Sets <year>` and recorded as taken, by a
+set landing, `crate export archive` or `crate organize --only sets`, which a
+sync pass plans.
 
 ### Inspiration playlist
 An identified set's permanent rekordbox playlist under the taxonomy's
