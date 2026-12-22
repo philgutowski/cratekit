@@ -44,7 +44,7 @@ from cratekit.cli.output import canonical_json, timestamp
 from cratekit.core import config
 from cratekit.core.cause import Cause, CratekitError, Remediation, Scope, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.core.private_store import PrivateStore
+from cratekit.core.private_store import PrivateStore, ReadOnlyStore, read_only
 
 #: The queue's own schema version. A cross version read REFUSES rather than
 #: guessing. 2 stores the identity each item was addressed by, so an identifier
@@ -520,6 +520,17 @@ def open_store(cfg: config.Config | None = None, *, path: Path | None = None) ->
     store = ReviewStore(resolved)
     _initialize(store)
     return store
+
+
+def read_store(cfg: config.Config | None = None) -> ReadOnlyStore | None:
+    """The queue opened for reading alone, or None when none was ever made (U1188).
+
+    For a reader that must change nothing: unlike :func:`open_store` it makes
+    no directory and no schema, and SQLite refuses any write through it.
+    """
+    return read_only(
+        queue_path(cfg or config.load()), version_table="review_schema", version=SCHEMA_VERSION
+    )
 
 
 def _initialize(store: ReviewStore) -> None:
@@ -1555,6 +1566,7 @@ __all__ = [
     "normalize_kind",
     "offer",
     "open_store",
+    "read_store",
     "passes_of",
     "queue_path",
     "record_round",

@@ -4904,3 +4904,66 @@ the named function, as it does for `assert_may_apply`. Ledger only.
 **Measured cost.** None to a user: a test only seam. The guard is lost on a run made on a real 2026-12-11.
 
 **Closes when:** the stamping modules take the day through a seam a test can advance between the read and the write, or the tests pin a day no run can fall on. Ledger only.
+
+---
+
+## R-2894. crate status --owed's read only opener leaves SQLite's two sidecar files beside a closed store
+
+**Found:** at the review of #1677, U1188, 2026-12-22.
+
+**The mechanism.** `core.private_store.read_only` opens the job and review
+queues with `mode=ro`. On a store in write ahead log mode whose writer closed
+cleanly, SQLite makes the `-wal` and `-shm` files to read it and leaves them
+when the read only connection closes: driven, a 32768 byte `-shm` and an empty
+`-wal`, both mode 0600. The brief asks for the state folder's files byte for
+byte the same; the suite's `_tree` skips the sidecars, as the glance's own test
+does for `jobs.read_jobs`, which has the same behaviour.
+
+**Measured cost.** None measured: the store's own bytes are unchanged and the
+sidecars are private, and the next writer uses them as its own.
+
+**Closes when:** a reader opens with a mode that makes no sidecar where none
+exists (an `immutable` read is unsafe beside a live writer, so it needs care),
+or the brief's byte for byte reading is settled as the store's own bytes.
+Ledger only.
+
+---
+
+## R-2895. With the labels module off, open label-release review items still show under review-open
+
+**Found:** at the review of #1677, U1188, 2026-12-22.
+
+**The mechanism.** `crate status --owed` leaves out `label-held` while the
+labels module is off, but `review-open` counts every declared queue, so an
+open item in the `label-release` queue, filed while the module was on, still
+shows as `review-open ... crate review list --queue label-release`.
+
+**Measured cost.** None false: `crate review list --queue label-release` runs
+with the module off and shows the items, so the count and the command are true.
+Whether a module that is off should hide its review queue too is a call the
+brief does not make; the conservative reading shows what is open.
+
+**Closes when:** Phillip decides whether a module's review queue follows its
+toggle. Ledger only.
+
+---
+
+## R-2896. The guard in missing_cli._answered for a review queue never made kills no test
+
+**Found:** at the review of #1677, U1188, 2026-12-22.
+
+**The mechanism.** `crate status --owed` reads held back rows through
+`missing_cli.held_back`, whose `_answered` now takes a reader that yields None
+for a review queue never made. The guard `items is not None` keeps an offered
+row unanswered there. Reverting it left every test of `test_status_owed.py`,
+`test_sync_held_back.py` and `test_sync_mark.py` green: no test reaches an
+offered held row while the review queue file is absent.
+
+**Measured cost.** None to a person: without the guard the call raises inside
+the held back reader, which is reported as an unreadable `held-back` entry, a
+conservative answer and not a false one. The producer, a review queue removed
+after a worker offered a row, was not driven, so its reachability is
+unmeasured.
+
+**Closes when:** a test offers a held row, removes the review queue and reads
+`status --owed`'s `held-back` count. Ledger only, a maintainer facing guard.
