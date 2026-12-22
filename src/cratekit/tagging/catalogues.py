@@ -117,7 +117,8 @@ class SourceOutcome:
     ``art_url`` is the picture on the row that supplied ``source_genre``.
     ``words`` is every word a source answers when it answers several, Discogs'
     styles (U244); the tag is then chosen among them, never by
-    ``source_genre`` alone.
+    ``source_genre`` alone. ``question`` is which of a source's questions this
+    answers, empty for a source that asks one (U1197).
     """
 
     source: str
@@ -126,6 +127,7 @@ class SourceOutcome:
     note: str = ""
     art_url: str = ""
     words: tuple[str, ...] = ()
+    question: str = ""
 
 
 @dataclass(frozen=True, slots=True)
