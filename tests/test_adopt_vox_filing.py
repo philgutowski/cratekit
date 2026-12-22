@@ -8,6 +8,7 @@ values come from the fixture's own rows and playlists, never the code under test
 
 from __future__ import annotations
 
+import dataclasses
 import sqlite3
 from datetime import date
 from types import SimpleNamespace
@@ -233,6 +234,59 @@ def test_a_row_under_the_cut_or_answered_no_is_placed_nowhere(filed):
     held = set(_held(cfg, made["with_vox"]))
     for stem in ("Bravo", "Hotel", "Echo", "Foxtrot"):
         assert _id(cfg, stem) not in held, stem
+
+
+# R-2815: a file that is not its row's alone, each of the two ways alone
+
+
+def _checked_as(monkeypatch, change) -> None:
+    """The resort's derivation as it runs, its check's report changed by ``change``."""
+    real = rebuild.vox_filing
+
+    def derived(*args, **kwargs):
+        found = real(*args, **kwargs)
+        return found._replace(report=change(found.report))
+
+    monkeypatch.setattr(rebuild, "vox_filing", derived)
+
+
+def test_a_file_the_check_left_unmatched_is_not_read_as_already_placed(filed, monkeypatch):
+    """No single active row holds Alpha's file, so its with vox membership is not its row's."""
+    cfg, made = filed
+    alpha = _id(cfg, "Alpha")
+    _join(cfg, made["with_vox"], alpha)
+    location = str(_file(cfg, "Alpha"))
+    _checked_as(monkeypatch, lambda report: dataclasses.replace(
+        report, unmatched=(*report.unmatched, SimpleNamespace(requested=location)),
+    ))
+    with plan_handle(cfg) as plan:
+        places = {place.content_id: place for place in plan.filing.places}
+    assert places[alpha].reason == head_vox_filing.NOT_ONE_ROW
+    assert not places[alpha].present
+    assert alpha not in {place.content_id for place in plan.filing.present}
+
+
+def test_a_file_the_check_matched_to_another_row_is_not_placed_for_this_one(
+        filed, monkeypatch):
+    """The check's missing entry for Alpha's file names Bravo's row, another single active row."""
+    cfg, _made = filed
+    alpha, bravo = _id(cfg, "Alpha"), _id(cfg, "Bravo")
+    location = str(_file(cfg, "Alpha"))
+
+    def to_bravo(report):
+        missing = tuple(
+            dataclasses.replace(entry, content_id=bravo) if entry.location == location else entry
+            for entry in report.missing
+        )
+        assert missing != report.missing, "the check named Alpha's file missing"
+        return dataclasses.replace(report, missing=missing)
+
+    _checked_as(monkeypatch, to_bravo)
+    with plan_handle(cfg) as plan:
+        places = {place.content_id: place for place in plan.filing.places}
+    assert places[alpha].reason == head_vox_filing.NOT_ONE_ROW
+    assert alpha not in {place.content_id for place in plan.filing.adds}
+    assert places[_id(cfg, "Charlie")].adds
 
 
 # A place that cannot be made is left and named, and never fails the titles

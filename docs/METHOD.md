@@ -38,6 +38,11 @@ options, and the conservative one is taken.
 6. **Merge** by Committing and merging below, then on `main`
    `board.py residuals --land`, commit what it numbered, push, delete the
    local branch, `board.py audit`, and file each issue `--land` names.
+   Both `--land` and the plain `board.py residuals` a unit runs on its branch
+   warn when a new residual names, in backticks, a test or a symbol an open
+   entry or another waiting file already names (U1191): amend that entry or
+   cite it in the file before the merge, and read it before filing a card.
+   The warning never refuses and changes no number.
 
 ## Card sizes, decided by Phillip on 2026-11-02
 
@@ -380,16 +385,18 @@ the latest `main` and runs the battery again before it merges.
 answer, a question does not stop the build, and any session, attended or not,
 asks this way rather than stopping (`docs/decisions-page.md`).
 
-**Opus 5.5 brainstorms, plans and builds, at high effort, or medium for a
-small card, the coordinator starting each thread so; Fable at high effort
-reviews**, as the `fable-reviewer` agent whatever the session runs. A session
-on another model hands the plan and the build to the `opus-builder` agent, and
-the plan goes on the card, never plan mode (the skill). **When Fable is out of
-usage, Opus 5.5 at high effort reviews in its place**, decided by Phillip on
-2026-11-08, the same definition and merge bar, named in the record and the
-pull request; only a usage limit refusal allows it. No follow up Fable pass is
-owed, decided by Phillip on 2026-11-12, unless the session judges the Opus
-review missed something, and then it files a residual naming what to look at.
+**Opus 5.6 brainstorms, plans and builds, at high effort, or medium for a small
+card, the coordinator starting each thread so; Fable at high effort reviews**,
+as the `fable-reviewer` agent whatever the session runs. Opus 5.6 is Phillip's
+decision of 2026-12-22 ("Start all new tasks on Opus 5.6."), for the review
+stand in below as well. A session on another model hands the plan and the build
+to the `opus-builder` agent, and the plan goes on the card, never plan mode
+(the skill). **When Fable is out of usage, Opus 5.6 at high effort reviews in
+its place**, decided by Phillip on 2026-11-08, the same definition and merge
+bar, named in the record and the pull request; only a usage limit refusal
+allows it. No follow up Fable pass is owed, decided by Phillip on 2026-11-12,
+unless the session judges the Opus review missed something, and then it files a
+residual naming what to look at.
 
 **The battery on Linux is read against the base's own failures**, about 180
 tests bound to the machine (no `rclone`, no `hdiutil`, the timing calibration
@@ -401,7 +408,11 @@ driver's baseline is green net of them and its table says so. Both need the
 full history (U200) and compare failing ids whole (U268), refusing a baseline
 whose header does not end `history full ids whole`; `--temp memory` is not
 for a merge battery until Phillip answers #702 (U273). `docs/DEVELOPING.md`
-has the mechanics. Nothing is skipped or marked, a newly failing test is the
+has the mechanics. `cloud_battery.py guards` (U1183)
+runs ruff, the scan and the guard files alone in about a minute, after the
+build and after each fix round, so a red guard is fixed before the full run;
+it records no verdict and is never the battery, which is `compare` alone.
+Nothing is skipped or marked, a newly failing test is the
 branch's, and one that fails only under a parallel run on ext4 is rerun alone
 before it is called either. The macOS battery is owed by `main`, never by a
 unit: a record's OWED paragraph names it, no card is filed for it, and

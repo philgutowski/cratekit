@@ -14,7 +14,7 @@ import pytest
 from cratekit.acquire import match
 from cratekit.cli import gates, registry
 from cratekit.core import review, tags
-from cratekit.core.cause import refuse
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.export import set_cli, set_frozen
 from cratekit.intake import candidates
@@ -1789,6 +1789,29 @@ def test_a_removal_failing_after_the_adds_names_both_halves(named):
     assert failed["cause"]["detail"]["taken"] == []
     record = _set_record(cfg)
     assert "tid-5" in record.added and "tid-3" in record.added
+
+
+def test_a_removal_failing_before_any_chunk_landed_names_no_take_off(named):
+    """R-2790: nothing taken off, so the failure says no "taken off" clause, not a zero."""
+    cfg, _fake, held = named
+    held.fail_after = held._writes  # the first removal is the first write, and fails
+    code, failed = _build(_tracklist(cfg, rows=(*ROWS[:2], *ROWS[3:])), "apply", "--prune")
+    assert code != int(ExitCode.OK), failed
+    message = failed["cause"]["message"]
+    assert "0 track(s) added" in message, message
+    assert "taken off" not in message, message
+    assert failed["cause"]["detail"]["taken"] == []
+    assert "tid-3" in _set_record(cfg).added
+
+
+def test_plan_set_asked_to_take_off_from_no_set_refuses(account):
+    """R-2790: ``plan_set``'s own layer refuses a prune of a name no set is recorded under."""
+    cfg, _fake, held = account
+    with pytest.raises(CratekitError) as refused:
+        sets.plan_set(cfg, "Made Up Set", (), held, year="2026", take_off=True)
+    assert refused.value.cause.reason == "outbound-remove-refused"
+    assert "records no set playlist under 'Made Up Set'" in refused.value.cause.message
+    assert held.playlists == {}
 
 
 def test_a_row_crediting_its_remixer_is_matched_to_the_catalogues_credit(account):

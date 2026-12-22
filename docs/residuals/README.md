@@ -28,6 +28,12 @@ never add the same path. The form:
 
     **Closes when:** what closes it. Ledger only, or why it earns an issue.
 
+Both `board.py residuals` on a branch and `--land` on `main` warn when a
+file names, in backticks, a test path, a test function or a code symbol that
+an open ledger entry or another waiting file already names, skipping one more
+than five open entries name (U1191). The warning never refuses: amend the
+open entry, or cite it in the file, so the next reader finds one place.
+
 `title` and `found` are required, `issue` is optional and `yes` means the
 finding meets METHOD's board bar, so whoever numbers it files the issue titled
 `R-N: ` and the heading. The title carries no number. `board.py closing` and
