@@ -19,6 +19,24 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 #: The main commit U124 split ``RESTART-cratekit.md`` from, the text the move is about.
 SPLIT_BASE = "a984968"
 
+#: The sections the restart state kept at the split, which said which sections moved then.
+#: Pinned here, since U1182 narrowed ``RESTART_SECTIONS`` long after.
+SPLIT_SECTIONS = frozenset({
+    "## Main, verify before trusting it",
+    "## What is open",
+    "## Do this first",
+    "## The branches",
+    "## When a relay run is cut off mid unit",
+    "## Standing decisions",
+})
+
+#: The main commit U1182 cut the restart state from, and where what it removed went.
+CUT_BASE = "e7d68eb723002acb7e96de4809cd81655fb0dce2"
+CUT_HISTORY = REPO_ROOT / "docs" / "history" / "restart-2026-09.md"
+
+#: Every heading U1182 removed from the restart state.
+REMOVED_SECTIONS = ("## When a relay run is cut off mid unit",)
+
 
 @pytest.fixture
 def board():
@@ -490,6 +508,55 @@ def test_a_unit_writing_into_the_restart_state_is_refused_by_the_scan(edit, says
     assert all(f.startswith("RESTART-cratekit.md: ") for f in findings)
 
 
+@pytest.mark.parametrize("heading", REMOVED_SECTIONS)
+def test_a_section_the_cut_removed_put_back_is_refused(heading, tmp_path):
+    scan = _load("scan_repo")
+    assert heading not in scan.RESTART_SECTIONS
+    assert heading not in _restart_text()
+    path = tmp_path / "RESTART-cratekit.md"
+    path.write_text(_restart_text() + f"\n{heading}\n\nIt has happened three times.\n")
+    findings = scan.scan_tree(tmp_path, [path], check_identity=False)
+    assert any(heading[3:] in f for f in findings), findings
+
+
+def test_the_shipped_restart_state_keeps_exactly_the_sections_no_unit_owns():
+    headings = re.findall(r"^## .*$", _restart_text(), re.M)
+    assert sorted(headings) == sorted(_load("scan_repo").RESTART_SECTIONS)
+
+
+def _cut_removed(restart: str) -> list[str]:
+    """The paragraphs the U1182 cut took out of the restart state, as the base had them."""
+    shown = subprocess.run(
+        ["git", "show", f"{CUT_BASE}:RESTART-cratekit.md"],
+        cwd=REPO_ROOT, capture_output=True, text=True, check=False,
+    )
+    assert shown.returncode == 0, f"the cut base {CUT_BASE} is not in this clone"
+    return [p for p in _paragraphs(shown.stdout) if p not in _paragraphs(restart)]
+
+
+def _cut_lost(history: str) -> list[str]:
+    held = _paragraphs(history)
+    return [p[:80] for p in _cut_removed(_restart_text()) if p not in held]
+
+
+def test_every_paragraph_the_cut_removed_is_in_its_history_file_byte_for_byte():
+    removed = _cut_removed(_restart_text())
+    assert len(removed) > 15
+    assert any(p.startswith("## When a relay run") for p in removed)
+    assert _cut_lost(CUT_HISTORY.read_text()) == []
+
+
+@pytest.mark.parametrize("which", ["first", "middle", "last"])
+def test_a_removed_paragraph_missing_or_reworded_in_history_fails(which):
+    removed = _cut_removed(_restart_text())
+    paragraph = removed[{"first": 0, "middle": len(removed) // 2, "last": -1}[which]]
+    history = CUT_HISTORY.read_text()
+    assert history.count(paragraph) >= 1
+    assert _cut_lost(history.replace(paragraph, "")) != []
+    reworded = paragraph.replace(" ", "  ", 1) if " " in paragraph else paragraph + "x"
+    assert _cut_lost(history.replace(paragraph, reworded)) != []
+
+
 class Rewording(NamedTuple):
     unit: str
     fragment: str
@@ -529,7 +596,7 @@ def _moved_paragraphs() -> tuple[str, ...]:
         if heading == "## Main, verify before trusting it":
             # The heading and the command block stayed.
             moved += _paragraphs(section)[2:]
-        elif heading not in _load("scan_repo").RESTART_SECTIONS:
+        elif heading not in SPLIT_SECTIONS:
             moved += _paragraphs(section)
     return tuple(moved)
 
