@@ -331,11 +331,14 @@ KEBAB_LITERALS = {
         'campaign-landed',
         'campaign-moved-since-plan',
         'campaign-nothing-to-write',
+        'campaign-rehearsed',  # 2026-12-22, U1195
         'campaign-remainder',
         'campaign-resort-next',
         'campaign-rows-left',
+        'campaign-rows-not-rehearsed',  # 2026-12-22, U1195
         'campaign-words-left',
         'config-unusable',
+        'decision-stale',  # 2026-12-22, U1195
         'file-carries-another-spelling',
         'internal-error',
         'not-run',
@@ -511,8 +514,10 @@ LITERAL_HOLDERS = {
     'cli/verbs/login.py': ['credential-missing'],
     # 2026-10-31, U168: a run with no command line to continue is refused.
     'cli/verbs/runs.py': ['decision-unknown-gate', 'run-not-continuable'],
-    # 2026-11-21, U294: a new module, crate tag campaign.
-    'cli/verbs/tag_campaign.py': ['config-unusable', 'internal-error', 'review-selection-invalid'],
+    # 2026-11-21, U294: a new module, crate tag campaign. decision-stale joined, U1195.
+    'cli/verbs/tag_campaign.py': [
+        'config-unusable', 'decision-stale', 'internal-error', 'review-selection-invalid',
+    ],
     # Re-pinned on the merge of main at e686759 (U125) into fable/300, 2026-10-10:
     # a new module, crate taxonomy upgrade (U132). Measured on the merged tree.
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.

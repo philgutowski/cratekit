@@ -50,14 +50,17 @@ def build(parser, entry) -> None:
     parser.set_defaults(_handler=tag_backlog)
 
 
-def read_plan(cfg: config.Config, declared, catalogue: bool, progress) -> backlog.Backlog:
+def read_plan(
+    cfg: config.Config, declared, catalogue: bool, progress, *, ask: bool = True
+) -> backlog.Backlog:
     """The backlog over the library as it stands, through a handle opened to read:
-    the one plan, this report's and ``tag campaign``'s (U294)."""
+    the one plan, this report's and ``tag campaign``'s (U294). ``ask`` is False for
+    the campaign's rehearsal, which reads the kept answers alone (U1195)."""
     _path, text = active_taxonomy.read_text(cfg)
     with plan_verbs.reading(cfg, _BLOCKED) as db:
         if not catalogue:
             return backlog.plan_backlog(cfg, db, declared, text=text, progress=progress)
-        with plan_verbs.kept(cfg, declared) as kept:
+        with plan_verbs.kept(cfg, declared, ask=ask) as kept:
             return backlog.plan_backlog(
                 cfg, db, declared, text=text, catalogue=kept, progress=progress
             )

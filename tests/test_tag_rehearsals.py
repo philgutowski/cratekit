@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import json
 import shlex
 import shutil
 from collections.abc import Callable
@@ -585,7 +586,8 @@ def test_an_apply_a_file_did_not_take_proves_nothing(acknowledged, silence, case
 
 
 def test_a_campaigns_rows_and_suggest_steps_meet_no_rehearsal_refusal(acknowledged, silence):
-    """``tag campaign`` calls the two applies under its own gate, which refuses nothing here."""
+    """``tag campaign`` calls the two applies under its own gate and its own rehearsal (U1195),
+    which stand for theirs: no rehearsal of ``tag rows`` or ``tag suggest`` is asked for."""
     cfg = acknowledged
     _suggest_suite.build(
         cfg, silence, *_suggest_suite._artist_of_eight(),
@@ -594,12 +596,14 @@ def test_a_campaigns_rows_and_suggest_steps_meet_no_rehearsal_refusal(acknowledg
     )
     argv = ["tag", "campaign"]
     refused = _gate(argv, tag_campaign)
+    _ok(["--run", refused["run_id"], *argv, REHEARSE])
     _ok(["run", "decide", refused["run_id"], tag_campaign.CONFIRM_GATE, "apply", "--actor", "session"])
 
     _ok(["--run", refused["run_id"], *argv])
 
     assert (_genre_of(cfg, "10"), _genre_of(cfg, "40")) == (MELODIC, MELODIC)
-    assert _records(cfg) == []
+    (record,) = _records(cfg)
+    assert json.loads(record.read_text())["verb"] == tag_campaign.VERB.name
 
 
 def test_the_shared_applies_write_with_no_rehearsal_asked(acknowledged, silence):

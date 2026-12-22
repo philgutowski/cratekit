@@ -11,8 +11,17 @@ known only after the steps write (#851).
 The backup acknowledgment is read before the plan (R-733), and every answer is
 checked before the gate, which asks over one digest even for an empty plan and
 takes no inline answer (R34). The digest names no copy, so a rehearsal digests
-equal to the live plan. A step that refuses stops the campaign there, naming
-what landed. Needs genre is measured by the backlog's census (R-1737).
+equal to the live plan, and the answer is pinned to the database file instead
+(U161). A step that refuses stops the campaign there, naming what landed.
+Needs genre is measured by the backlog's census (R-1737).
+
+ON THE REHEARSAL RULE, EVERY WRITE (U1195, :mod:`cratekit.tagging.rehearsed`):
+an apply no equal rehearsal covers is refused for every actor before the first
+step. ``--rehearse`` runs the same steps on a copy whose rows name the live
+files, so NO STEP'S FILE HALF RUNS THERE: the rows are written, each word is
+saved to the area's own taxonomy copy, and no file is retagged. The rows that
+follow a retagged file then have nothing to follow, so they are named as
+planned and not written, never as rehearsed.
 """
 
 from __future__ import annotations
@@ -21,6 +30,7 @@ import argparse
 import dataclasses
 from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from cratekit.cli import gates, output, registry, tail
@@ -30,7 +40,8 @@ from cratekit.core import active_taxonomy, config, rb_writer, session
 from cratekit.core import taxonomy_word as word_edit
 from cratekit.core.cause import CratekitError, Outcome, rebuilt, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.tagging import backlog, backlog_cli, rows, rows_cli, suggest, suggest_cli
+from cratekit.intake import rehearsal, rehearsal_verbs
+from cratekit.tagging import backlog, backlog_cli, rehearsed, rows, rows_cli, suggest, suggest_cli
 
 if TYPE_CHECKING:  # pragma: no cover
     from cratekit.cli import Context
@@ -43,6 +54,18 @@ APPLY = "apply"
 
 #: The name the digest is taken under.
 WORKFLOW = "tag-campaign"
+
+#: The verb as the rehearsal rule records it (U1195). Its write code is the tag
+#: verbs' and the three modules here that write: this one, the words' and the one
+#: that writes the taxonomy copy.
+VERB = rehearsal_verbs.Verb(
+    name="tag campaign",
+    rehearse="crate tag campaign --rehearse",
+    sources=(
+        *rehearsed.SOURCES,
+        "cli/verbs/tag_campaign.py", "cli/verbs/taxonomy_word.py", "cli/verbs/taxonomy.py",
+    ),
+)
 
 #: The steps, in the order they run.
 ROWS = "rows"
@@ -76,6 +99,8 @@ RESORT_NEXT = "campaign-resort-next"
 REMAINDER = "campaign-remainder"
 WORDS_LEFT = "campaign-words-left"
 ROWS_LEFT = "campaign-rows-left"
+REHEARSED = "campaign-rehearsed"
+NOT_REHEARSED = "campaign-rows-not-rehearsed"
 
 #: How many identifiers or words a sentence names. The data carries all.
 _NAMED = 5
@@ -127,7 +152,15 @@ def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
         metavar="DIGEST",
         help=(
             "the digest a rehearsal on a disposable copy showed, set beside this "
-            "plan's at the gate; shown, never digested"
+            "plan's at the gate; shown, never digested, and never a rehearsal: an "
+            "apply needs the one --rehearse records"
+        ),
+    )
+    rehearsed.add_flag(
+        parser,
+        more=(
+            "; the rows that follow a retagged file are named and not written there, "
+            "and with --catalogue it reads the kept answers and asks no catalogue"
         ),
     )
     parser.set_defaults(_handler=tag_campaign)
@@ -346,6 +379,24 @@ def plan_words(
     return tuple(found)
 
 
+def lines(
+    plan: backlog.Backlog, given: tuple[Answer, ...], words: tuple[WordPlan, ...] = ()
+) -> list[str]:
+    """Every value the digest covers as one line, each row by its identifier, so two
+    plans that digest apart are told apart by name."""
+    return rehearsal.lines(
+        {
+            "catalogue": plan.catalogue,
+            "rows": {row.content_id: row.digested() for row in plan.rows},
+            "asked": {word.spelling: word.to_json() for word in plan.words},
+            "unread": dict(plan.unread),
+            "joining": list(plan.joining),
+            "answers": {answer.word: answer.to_json() for answer in given},
+            "words": {word.word: word.to_json() for word in words},
+        }
+    )
+
+
 def digest(
     plan: backlog.Backlog, given: tuple[Answer, ...], words: tuple[WordPlan, ...] = ()
 ) -> str:
@@ -467,11 +518,12 @@ def _notes(plan: backlog.Backlog, words: tuple[WordPlan, ...]) -> list[dict[str,
 
 
 def _facts(
+    cfg: config.Config,
     plan: backlog.Backlog,
     given: tuple[Answer, ...],
     words: tuple[WordPlan, ...],
     data: dict[str, Any],
-    rehearsed: str | None,
+    shown_digest: str | None,
 ) -> dict[str, Any]:
     """What the gate puts in front of the items."""
     facts: dict[str, Any] = {
@@ -488,8 +540,14 @@ def _facts(
         "notes": [note["message"] for note in _notes(plan, words)],
         "resort": f"named, not run: {backlog.RESORT_VERB} asks its own gate over its adds",
     }
-    if rehearsed is not None:
-        facts["rehearsed"] = {"digest": rehearsed, "matches": rehearsed == data["digest"]}
+    waiting = _waiting(cfg, plan, words)
+    if waiting:
+        facts["not_rehearsed"] = (
+            f"{len(waiting)} row(s) follow a file the words retag, which no rehearsal "
+            f"retags, so a rehearsal names them and does not write them"
+        )
+    if shown_digest is not None:
+        facts["rehearsed"] = {"digest": shown_digest, "matches": shown_digest == data["digest"]}
     return facts
 
 
@@ -511,6 +569,8 @@ class Step:
     held: int = 0
     moved: list[str] = field(default_factory=list)
     left: dict[str, str] = field(default_factory=dict)
+    #: The files of rows changed by hand that did not take their row's word.
+    not_copied: tuple[str, ...] = ()
     sessions: list[str] = field(default_factory=list)
     words: list[dict[str, Any]] = field(default_factory=list)
     needs_genre_after: int | None = None
@@ -573,12 +633,13 @@ def _rows_step(
     *,
     served: bool,
     expected: dict[str, str] | None = None,
+    files: bool = True,
 ) -> None:
     """``tag rows``, its own plan and apply, narrowed to the rows ``keep`` names.
 
     ``served`` marks rows the backlog showed this verb writing. ``expected``
     holds a row to the file word its answer filed, so another spelling is never
-    written over it.
+    written over it. ``files`` is False for a rehearsal alone (U1195).
     """
     step.planned = len(keep)
     if not keep:
@@ -606,16 +667,19 @@ def _rows_step(
     if not writing:
         step.state = EMPTY
         return
-    written = rows_cli.apply_plan(cfg, narrowed)
+    written = rows_cli.apply_plan(cfg, narrowed, files=files)
     step.written, step.read_back = written.written, written.read_back
+    step.not_copied = tuple(written.not_copied)
     step.sessions.append(written.session_id)
     step.state = LANDED
 
 
 def _suggest_step(
-    cfg: config.Config, declared, step: Step, plan: backlog.Backlog, progress
+    cfg: config.Config, declared, step: Step, plan: backlog.Backlog, progress, *,
+    files: bool = True,
 ) -> None:
-    """``tag suggest`` at the floor, its own plan and apply, narrowed to what was shown."""
+    """``tag suggest`` at the floor, its own plan and apply, narrowed to what was shown.
+    With ``files`` False, a rehearsal, no file is written and no catalogue asked (U1195)."""
     keep = {row.content_id: row.proposal.genre for row in plan.proposals}
     step.planned = len(keep)
     if not any(row.cause == backlog.NO_GENRE for row in plan.rows):
@@ -629,6 +693,7 @@ def _suggest_step(
         chosen={},
         catalogue=plan.catalogue,
         progress=progress,
+        ask=files,
     )
     narrowed = suggest.narrowed(whole, keep)
     now = {item.content_id: item.genre for item in whole.writes}
@@ -639,7 +704,7 @@ def _suggest_step(
     if not narrowed.writes:
         step.state = EMPTY
         return
-    written = suggest_cli.apply_plan(cfg, narrowed)
+    written = suggest_cli.apply_plan(cfg, narrowed, files=files)
     step.written, step.read_back = written.written, written.read_back
     step.sessions.append(written.session_id)
     step.state = LANDED
@@ -651,12 +716,16 @@ def _words_step(
     run_id: str,
     step: Step,
     words: tuple[WordPlan, ...],
+    *,
+    files: bool = True,
 ) -> None:
     """Each word the gate showed, by the verbs' own plan and apply, held to what it showed.
 
     Each word is planned again and refused as stale when its edit or files
     differ from the gate's. A word is recorded once its apply returns, so a
-    refusal names the words before it.
+    refusal names the words before it. With ``files`` False, a rehearsal, each
+    word is saved to its area's own copy and its files are listed, none
+    retagged (U1195).
     """
     step.planned = len(words)
     for shown in words:
@@ -672,29 +741,30 @@ def _words_step(
             step.words.append({"word": shown.word, "answer": shown.answer, "folder_made": shown.copy, "files": 0})
             continue
         planned = taxonomy_word.plan_alias(cfg, shown.word, shown.asked)
-        files = tuple(item.to_json(planned.edit.display) for item in planned.files.items)
-        if (planned.edit.display, files) != (shown.genre, shown.files):
+        carrying = tuple(item.to_json(planned.edit.display) for item in planned.files.items)
+        if (planned.edit.display, carrying) != (shown.genre, shown.files):
             raise gates.DecisionStale(
                 spec,
                 run_id,
                 output.digest_of([dict(item) for item in shown.files]),
-                output.digest_of([dict(item) for item in files]),
+                output.digest_of([dict(item) for item in carrying]),
             )
         if planned.writes:
             # The verb's advice to run tag rows is dropped; the fourth step does.
             step.sentences += [
                 sentence
-                for sentence in taxonomy_word.apply_alias(cfg, spec, run_id, planned)
+                for sentence in taxonomy_word.apply_alias(cfg, spec, run_id, planned, files=files)
                 if sentence["code"] != taxonomy_word.FILES_RETAGGED
             ]
-        step.files += shown.retags
+        retagged = shown.retags if files else 0
+        step.files += retagged
         step.words.append(
             {
                 "word": shown.word,
                 "answer": shown.answer,
                 "genre": shown.genre,
                 "alias_saved": planned.edit.writes,
-                "files": shown.retags,
+                "files": retagged,
             }
         )
     step.state = (
@@ -717,6 +787,69 @@ def _followers(plan: backlog.Backlog, words: tuple[WordPlan, ...]) -> dict[str, 
     }
 
 
+def _following(
+    cfg: config.Config, plan: backlog.Backlog, words: tuple[WordPlan, ...]
+) -> dict[str, str]:
+    """The followers whose own file carries the word, alone as the walk read it: the rows
+    the last step means to write. The rest it leaves, each with its verb's reason."""
+    followers = _followers(plan, words)
+    root = Path(cfg.library.root)
+    left = {
+        str(root / item["path"])
+        for word in words for item in word.files if item["change"] != taxonomy_word.WRITE
+    }
+    return {
+        row.content_id: followers[row.content_id]
+        for row in plan.rows
+        if row.content_id in followers
+        and row.file_word.casefold() == row.word.casefold()
+        and row.path not in left
+    }
+
+
+def _waiting(
+    cfg: config.Config, plan: backlog.Backlog, words: tuple[WordPlan, ...]
+) -> dict[str, str]:
+    """The rows that follow a file a word retags, WHICH NO REHEARSAL WRITES (U1195).
+
+    Each is read from its file after the retag, and a rehearsal retags none. A
+    folder's followers read a file nothing rewrites, so they do not wait.
+    """
+    return _following(cfg, plan, tuple(word for word in words if word.answer != backlog.FOLDER))
+
+
+def _changes(
+    cfg: config.Config, plan: backlog.Backlog, words: tuple[WordPlan, ...]
+) -> list[str]:
+    """What each write the campaign plans changes, as the rehearsal rule names it:
+    EVERY ONE REWRITES WHAT WAS THERE, a row, a file or the taxonomy copy."""
+    found = [
+        f"row {row.content_id}: {row.row_word or 'a blank genre'} to {row.file_word}"
+        for row in plan.rows
+        if row.status == backlog.SERVED
+    ]
+    found += [
+        f"row {row.content_id}: no genre to {row.proposal.genre} on the file and the row"
+        for row in plan.proposals
+    ]
+    for word in words:
+        if word.copy:
+            found.append(f"the taxonomy copy: {word.word} answered as {word.answer}, {word.genre}")
+        found += [
+            f"{item['path']}: {item['current']} to {item['wanted']}"
+            for item in word.files
+            if item["change"] == taxonomy_word.WRITE
+        ]
+    follow = _following(cfg, plan, words)
+    found += [
+        f"row {row.content_id} follows its file: {row.row_word or 'a blank genre'} to "
+        f"{follow[row.content_id]}"
+        for row in plan.rows
+        if row.content_id in follow and row.row_word != follow[row.content_id]
+    ]
+    return found
+
+
 # ---------------------------------------------------------------------------
 # The report and the stop
 # ---------------------------------------------------------------------------
@@ -731,19 +864,27 @@ def _report(data: dict[str, Any], steps: list[Step], before: int, after: int) ->
     return data
 
 
-def _stopped(steps: list[Step], failed: Step, data: dict[str, Any]) -> CratekitError:
-    """The step's own refusal, reworded to name what landed and what did not run."""
+def _stopped(
+    steps: list[Step], failed: Step, data: dict[str, Any], *, files: bool = True
+) -> CratekitError:
+    """The step's own refusal, reworded to name what landed and what did not run.
+    With ``files`` False a rehearsal stopped, and all of it was on the copy (U1195)."""
     landed = [step.said() for step in steps if step.state == LANDED]
     if failed.key == WORDS and failed.words:
         landed.append(failed.said())
     not_run = [TITLES[step.key] for step in steps if step.state == NOT_RUN]
     error = failed.error
     cause = error.cause
+    stopped = "The campaign stopped" if files else "The rehearsal of the campaign stopped on its copy"
     said = (
-        f"{cause.message}. The campaign stopped at {TITLES[failed.key]}: "
+        f"{cause.message}. {stopped} at {TITLES[failed.key]}: "
         + ("; ".join(landed) if landed else "no step landed")
         + (f"; not run: {', '.join(not_run)}" if not_run else "")
-        + "; what landed stays landed, and a second run plans only what is left"
+        + (
+            "; what landed stays landed, and a second run plans only what is left"
+            if files
+            else "; nothing in the library was written"
+        )
     )
     return rebuilt(
         error,
@@ -756,26 +897,10 @@ def _stopped(steps: list[Step], failed: Step, data: dict[str, Any]) -> CratekitE
     )
 
 
-def _warnings(
-    plan: backlog.Backlog,
-    given: tuple[Answer, ...],
-    words: tuple[WordPlan, ...],
-    steps: list[Step],
-    before: int,
-    after: int,
-) -> list[dict[str, str]]:
-    found: list[dict[str, str]] = [
-        {
-            "code": CAMPAIGN_LANDED,
-            "message": (
-                f"needs genre {before} before the campaign and {after} after: "
-                + "; ".join(step.said() for step in steps if step.key != RESORT)
-            ),
-        }
-    ]
-    for step in steps:
-        found.extend(step.sentences)
-    found.extend(_notes(plan, words))
+def _not_as_shown(steps: list[Step]) -> list[dict[str, str]]:
+    """The rows the steps meant to write and left: those that moved, and those kept out
+    with their reason. The report's and a rehearsal's."""
+    found: list[dict[str, str]] = []
     moved = [content_id for step in steps for content_id in step.moved]
     if moved:
         found.append(
@@ -816,6 +941,30 @@ def _warnings(
                 ),
             }
         )
+    return found
+
+
+def _warnings(
+    plan: backlog.Backlog,
+    given: tuple[Answer, ...],
+    words: tuple[WordPlan, ...],
+    steps: list[Step],
+    before: int,
+    after: int,
+) -> list[dict[str, str]]:
+    found: list[dict[str, str]] = [
+        {
+            "code": CAMPAIGN_LANDED,
+            "message": (
+                f"needs genre {before} before the campaign and {after} after: "
+                + "; ".join(step.said() for step in steps if step.key != RESORT)
+            ),
+        }
+    ]
+    for step in steps:
+        found.extend(step.sentences)
+    found.extend(_notes(plan, words))
+    found.extend(_not_as_shown(steps))
     resort = steps[STEPS.index(RESORT)]
     if resort.state == NEXT:
         found.append(
@@ -859,17 +1008,14 @@ def _warnings(
     return found
 
 
-def tag_campaign(ctx: "Context") -> Envelope:
-    """Plan the backlog, check the answers, ask once, then run each step in order."""
-    cfg = tail.load_config(_ORIGIN)
-    declared = active_taxonomy.load(cfg)
-    spec = output.confirm_gate(ctx.entry, CONFIRM_GATE, origin=_ORIGIN)
-    # Before the plan and the gate (R-733).
-    session.assert_backup_acknowledged(cfg)
+#: The campaign as one read planned it: the backlog, the answers and the words.
+Planned = tuple[backlog.Backlog, tuple[Answer, ...], tuple[WordPlan, ...]]
 
-    args = ctx.args
-    progress = getattr(ctx, "progress", None)
-    plan = backlog_cli.read_plan(cfg, declared, bool(args.catalogue), progress)
+
+def _planned(cfg: config.Config, declared, args, progress, *, ask: bool = True) -> Planned:
+    """The backlog, the answers checked against it and the words planned. Writes nothing.
+    ``ask`` is False for a rehearsal, which reads the kept catalogue answers alone."""
+    plan = backlog_cli.read_plan(cfg, declared, bool(args.catalogue), progress, ask=ask)
     given = answers(
         plan,
         alias=list(args.alias or ()),
@@ -877,45 +1023,44 @@ def tag_campaign(ctx: "Context") -> Envelope:
         leave_word=list(args.leave_word or ()),
         declared=declared,
     )
-    words = plan_words(cfg, plan, given)
-    data = _payload(plan, given, words)
-    facts = _facts(plan, given, words, data, getattr(args, "rehearsed", None))
-    if ctx.gate.require(spec, plan=data, context=facts) != APPLY:
-        return ctx.envelope(data=data, outcome=Outcome.NO_OP)
-    before = len(plan.rows)
-    if not data["items"]:
-        return ctx.envelope(
-            data=data,
-            outcome=Outcome.NO_OP,
-            warnings=[
-                {
-                    "code": NOTHING,
-                    "message": (
-                        f"the campaign has nothing to write: {before} row(s) need a genre "
-                        f"and no step the backlog names would move one"
-                    ),
-                },
-                *_notes(plan, words),
-            ],
-        )
+    return plan, given, plan_words(cfg, plan, given)
 
+
+def _run_steps(
+    cfg: config.Config,
+    declared,
+    spec: registry.GateSpec,
+    run_id: str,
+    planned: Planned,
+    data: dict[str, Any],
+    progress,
+    *,
+    files: bool = True,
+) -> tuple[list[Step], int]:
+    """Every step in order, and needs genre after the last; a refusal stops them, naming
+    what landed. The apply's and the rehearsal's, whose ``files`` is False (U1195): it
+    leaves out each file write, and the rows waiting on one."""
+    plan, _given, words = planned
     steps = [Step(key) for key in STEPS]
     by_key = {step.key: step for step in steps}
-    run_id = ctx.run.run_id
     served = frozenset(row.content_id for row in plan.rows if row.status == backlog.SERVED)
     followers = _followers(plan, words)
+    if not files:
+        waiting = _waiting(cfg, plan, words)
+        followers = {key: genre for key, genre in followers.items() if key not in waiting}
     work = (
-        (ROWS, lambda d: _rows_step(cfg, d, by_key[ROWS], served, served=True)),
-        (SUGGEST, lambda d: _suggest_step(cfg, d, by_key[SUGGEST], plan, progress)),
-        (WORDS, lambda d: _words_step(cfg, spec, run_id, by_key[WORDS], words)),
+        (ROWS, lambda d: _rows_step(cfg, d, by_key[ROWS], served, served=True, files=files)),
+        (SUGGEST, lambda d: _suggest_step(cfg, d, by_key[SUGGEST], plan, progress, files=files)),
+        (WORDS, lambda d: _words_step(cfg, spec, run_id, by_key[WORDS], words, files=files)),
         (
             FOLLOW,
             lambda d: _rows_step(
-                cfg, d, by_key[FOLLOW], frozenset(followers), served=False, expected=followers
+                cfg, d, by_key[FOLLOW], frozenset(followers), served=False, expected=followers,
+                files=files,
             ),
         ),
     )
-    after = before
+    before = after = len(plan.rows)
     for key, run in work:
         step = by_key[key]
         try:
@@ -944,15 +1089,189 @@ def tag_campaign(ctx: "Context") -> Envelope:
             except CratekitError:
                 pass
             step.needs_genre_after = after
-            raise _stopped(steps, step, _report(data, steps, before, after))
+            raise _stopped(steps, step, _report(data, steps, before, after), files=files)
         if key == WORDS and step.state == LANDED:
             # The copy moved, so the rows that follow are planned on it.
             declared = active_taxonomy.load(cfg)
         if step.state == LANDED:
             after = _needing(cfg, declared)
         step.needs_genre_after = after
+    return steps, after
+
+
+def _whole(steps: list[Step]) -> bool:
+    """Whether every row and proposal the gate listed was written, and every file. The
+    words are whole once their step returns, since a file that did not take refuses."""
+    return all(
+        step.written == step.planned for step in steps if step.key in (ROWS, SUGGEST)
+    ) and not any(step.not_copied for step in steps)
+
+
+# ---------------------------------------------------------------------------
+# The rehearsal
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class _Touched:
+    """One thing the campaign plans to write, by the file it names, if any."""
+
+    path: str = ""
+
+
+def _touched(cfg: config.Config, planned: Planned) -> list[_Touched]:
+    """Every file the plan names, a row's own or one that carries a word, so a rehearsal
+    witnesses the folder of each. As many as the gate has items, or more."""
+    plan, _given, words = planned
+    root = Path(cfg.library.root)
+    follow = _followers(plan, words)
+    found = [
+        _Touched(row.path)
+        for row in plan.rows
+        if row.status in (backlog.SERVED, backlog.PROPOSED) or row.content_id in follow
+    ]
+    for word in words:
+        found.append(_Touched())
+        found += [_Touched(str(root / item["path"])) for item in word.files]
+    return found
+
+
+def _assert_the_same(shown: Planned, again: Planned) -> None:
+    """Refuse, before anything is written there, a copy whose plan is not the library's."""
+    if digest(*again) == digest(*shown):
+        return
+    differ = rehearsal.differing(lines(*again), lines(*shown))
+    raise refuse(
+        "decision-stale",
+        f"the campaign planned on the rehearsal's copy is not the one planned on the "
+        f"library in {len(differ)} line(s), so nothing was rehearsed; a line only the "
+        f"copy's plan has is marked -, one only the library's has +: "
+        + "; ".join(differ[:_NAMED]),
+        steps=("run the verb again, read its plan, and rehearse that one",),
+        origin=_ORIGIN,
+        detail={"library": digest(*shown), "copy": digest(*again), "differs": differ},
+    )
+
+
+def _rehearse(
+    ctx: "Context", cfg: config.Config, spec: registry.GateSpec, planned: Planned,
+    data: dict[str, Any], stands: rehearsed.Standing, progress,
+) -> Envelope:
+    """``--rehearse``: the steps on a copy, NO FILE WRITTEN, and the rows that wait on a
+    retagged file named as planned and not written (U1195)."""
+    plan, _given, words = planned
+    waiting = sorted(_waiting(cfg, plan, words))
+    proposals = len(plan.proposals)
+    retags = sum(word.retags for word in words)
+    ran: list[Step] = []
+
+    def write(area_cfg: config.Config) -> dict[str, Any]:
+        declared = active_taxonomy.load(area_cfg)
+        again = _planned(area_cfg, declared, ctx.args, progress, ask=False)
+        _assert_the_same(planned, again)
+        steps, after = _run_steps(
+            area_cfg, declared, spec, ctx.run.run_id, again, _payload(*again), progress,
+            files=False,
+        )
+        ran.extend(steps)
+        saved = [
+            word["word"] for step in steps for word in step.words
+            if word.get("alias_saved") or word.get("folder_made")
+        ]
+        return {
+            "rows written": sum(step.written for step in steps),
+            "rows read back": sum(step.read_back for step in steps),
+            "words saved": saved,
+            "files not written there": proposals + retags,
+            "rows planned and not written": waiting,
+            "needs genre on the copy": {"before": len(plan.rows), "after": after},
+            "steps": [step.to_json() for step in steps if step.key != RESORT],
+        }
+
+    def after(_facts: dict[str, Any]) -> list[dict[str, str]]:
+        unwritten = [
+            {
+                "code": NOT_REHEARSED,
+                "message": (
+                    f"{len(waiting)} row(s) were planned and NOT rehearsed, "
+                    f"{backlog_cli.named(waiting)}: each follows a file the words retag, and a "
+                    f"rehearsal retags none, so none of them was written on the copy; the "
+                    f"apply retags {retags} file(s) and then writes these rows"
+                ),
+            }
+        ]
+        return [*(unwritten if waiting else ()), *_not_as_shown(ran)]
+
+    return rehearsed.rehearse(
+        ctx, cfg, stands, data, _touched(cfg, planned), write=write, code=REHEARSED,
+        said=lambda facts: (
+            f"{facts['rows written']} row(s) took their genre there and "
+            f"{len(facts['words saved'])} word(s) were saved to its own taxonomy copy"
+        ),
+        nothing=_nothing(plan), advisories=_notes(plan, words), after=after,
+    )
+
+
+# ---------------------------------------------------------------------------
+# The verb
+# ---------------------------------------------------------------------------
+
+
+def _nothing(plan: backlog.Backlog) -> dict[str, str]:
+    return {
+        "code": NOTHING,
+        "message": (
+            f"the campaign has nothing to write: {len(plan.rows)} row(s) need a genre "
+            f"and no step the backlog names would move one"
+        ),
+    }
+
+
+def _words_given(args) -> list[str]:
+    """The verb with this run's own flags, which rehearse the plan they made."""
+    return [
+        "tag", "campaign",
+        *rehearsed.flags("--alias", args.alias or ()),
+        *rehearsed.flags("--folder", args.folder_word or ()),
+        *rehearsed.flags("--leave-word", args.leave_word or ()),
+        *(["--catalogue"] if args.catalogue else []),
+    ]
+
+
+def tag_campaign(ctx: "Context") -> Envelope:
+    """Plan the backlog, check the answers, ask once, then run each step in order."""
+    cfg = tail.load_config(_ORIGIN)
+    declared = active_taxonomy.load(cfg)
+    spec = output.confirm_gate(ctx.entry, CONFIRM_GATE, origin=_ORIGIN)
+    # Before the plan and the gate (R-733).
+    session.assert_backup_acknowledged(cfg)
+
+    args = ctx.args
+    progress = getattr(ctx, "progress", None)
+    rehearsing = bool(getattr(args, "rehearse", False))
+    planned = plan, given, words = _planned(cfg, declared, args, progress, ask=not rehearsing)
+    data = _payload(plan, given, words)
+    stands = rehearsed.standing(
+        ctx, cfg, VERB, CONFIRM_GATE, _words_given(args), digest=data["digest"],
+        said=_changes(cfg, plan, words),
+    )
+    if rehearsing:
+        return _rehearse(ctx, cfg, spec, planned, data, stands, progress)
+    facts = _facts(cfg, plan, given, words, data, getattr(args, "rehearsed", None))
+    if not stands.approved(ctx, spec, data, facts):
+        return ctx.envelope(data=data, outcome=Outcome.NO_OP)
+    if not data["items"]:
+        return ctx.envelope(
+            data=data, outcome=Outcome.NO_OP, warnings=[_nothing(plan), *_notes(plan, words)]
+        )
+    # BEFORE THE FIRST STEP, and here alone: the applies the steps share refuse nothing.
+    stands.assert_may_apply(ctx, spec)
+
+    before = len(plan.rows)
+    steps, after = _run_steps(cfg, declared, spec, ctx.run.run_id, planned, data, progress)
     landed = any(step.state == LANDED for step in steps)
-    by_key[RESORT].state = NEXT if landed else EMPTY
+    steps[STEPS.index(RESORT)].state = NEXT if landed else EMPTY
+    stands.proven(ctx, None, whole=landed and _whole(steps))
     _report(data, steps, before, after)
     return ctx.envelope(
         data=data,
@@ -971,8 +1290,10 @@ __all__ = [
     "MOVED",
     "NEXT",
     "NOTHING",
+    "NOT_REHEARSED",
     "NOT_RUN",
     "REFUSED",
+    "REHEARSED",
     "REMAINDER",
     "RESORT",
     "RESORT_NEXT",
@@ -981,6 +1302,7 @@ __all__ = [
     "ROWS_LEFT",
     "STEPS",
     "SUGGEST",
+    "VERB",
     "WORDS",
     "WORDS_LEFT",
     "Answer",
@@ -990,5 +1312,6 @@ __all__ = [
     "plan_words",
     "build",
     "digest",
+    "lines",
     "tag_campaign",
 ]

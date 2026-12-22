@@ -57,6 +57,7 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "tag.rows",
         "tag.suggest",
         "tag.set",
+        "tag.campaign",
         "playlist.redate",
         "playlist.add",
     }
@@ -93,9 +94,6 @@ EXEMPT: Mapping[str, Exempt] = {
     "metadata.mytags-vocals": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
     "inbox.refill": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
     "intake.inspiration": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "tag.campaign": Exempt(
-        "it shows a --rehearsed digest beside its plan but refuses nothing (R-1810)"
-    ),
     "organize": Exempt(
         "it queues adopt apply's worker with no rule key, so its jobs rehearse by hand"
     ),
