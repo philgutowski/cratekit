@@ -24,13 +24,14 @@ from __future__ import annotations
 
 import dataclasses
 import shlex
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from cratekit.cli.output import Envelope, approving_actor
 from cratekit.core import config, rb_writer
-from cratekit.core.cause import Outcome, refuse
+from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.tagging import file_half
 from cratekit.tagging.plan_verbs import warning
@@ -59,8 +60,13 @@ def add_flag(parser, *, more: str = "") -> None:
 
 
 def flags(name: str, values: Iterable[str]) -> list[str]:
-    """One flag repeated for each value, as the run was given it."""
-    return [word for value in values for word in (name, str(value))]
+    """One flag repeated for each value, as the run was given it; a value that starts
+    with a hyphen is joined to its flag, or the parser would read it as a flag."""
+    return [
+        word
+        for value in map(str, values)
+        for word in ((f"{name}={value}",) if value.startswith("-") else (name, value))
+    ]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -73,6 +79,8 @@ class Standing:
     needed: rehearsal_rule.Requirement
     found: dict[str, Any]
     database: str
+    #: The rehearsal under a run of its own, for a run whose earlier one was kept.
+    afresh: str
 
     @property
     def pinned(self) -> dict[str, str]:
@@ -121,7 +129,7 @@ def standing(
     return Standing(
         verb=named, gate=gate, digest=digest, needed=needed,
         found=rehearsal_verbs.verdict(named, digest, needed),
-        database=str(rb_writer.live_db_path(cfg)),
+        database=str(rb_writer.live_db_path(cfg)), afresh=shlex.join(["crate", *words, FLAG]),
     )
 
 
@@ -139,6 +147,26 @@ def _assert_the_gates_plan(ctx: Any, stands: Standing) -> None:
         origin=_ORIGIN,
         detail={"offered": offered, "now": stands.digest},
     )
+
+
+@contextmanager
+def _naming_the_way_past_a_kept_area(ctx: Any, stands: Standing) -> Iterator[None]:
+    """A rehearsal that failed keeps its area, one to a run, so another under the run
+    is refused: SAY WHAT REHEARSES THIS PLAN INSTEAD, which this run then applies on."""
+    try:
+        yield
+    except CratekitError as exc:
+        if exc.cause.reason != "output-exists" or "area" not in exc.cause.detail:
+            raise
+        raise refuse(
+            "output-exists",
+            f"an earlier rehearsal under run {ctx.run.run_id} did not finish and its copy is "
+            f"kept at {exc.cause.detail['area']}, so nothing was rehearsed; rehearse the same "
+            f"plan under a run of its own with {stands.afresh}, then continue this run",
+            steps=(stands.afresh,),
+            origin=_ORIGIN,
+            detail=dict(exc.cause.detail),
+        ) from exc
 
 
 def rehearse(
@@ -162,13 +190,14 @@ def rehearse(
         with file_half.held():
             return write(area_cfg)
 
-    facts = rehearsal_verbs.rehearse(
-        cfg, ctx.run.run_id, stands.verb, digest=stands.digest,
-        plan=[str(one) for one in data["items"]], needed=stands.needed, write=on_copy,
-        own_handles=True,
-        folders=sorted({Path(item.path).parent for item in items if item.path}),
-        witness_state=True,
-    )
+    with _naming_the_way_past_a_kept_area(ctx, stands):
+        facts = rehearsal_verbs.rehearse(
+            cfg, ctx.run.run_id, stands.verb, digest=stands.digest,
+            plan=[str(one) for one in data["items"]], needed=stands.needed, write=on_copy,
+            own_handles=True,
+            folders=sorted({Path(item.path).parent for item in items if item.path}),
+            witness_state=True,
+        )
     did = (
         f"the plan was rehearsed on a copy: {said(facts)}, read back, and the copy checked; "
         f"no music file and nothing in the library was written, so run the verb again, the "

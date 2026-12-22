@@ -71,9 +71,10 @@ and after its write code changes, so a small add by hand is answered with no
 copy. `sync removed` and `adopt move` read the same lines and are always
 rehearsed (U1178): run `crate --run RUN sync removed --rehearse` under the run
 its gate showed, or `crate adopt move --rehearse`, before answering. So are
-`tag rows`, `tag suggest` and `tag set` (U1179): run the command the refusal
-names, the verb with its own flags and `--rehearse` under the gate's run. It
-writes the rows on a copy and no music file. A verb not
+`tag rows`, `tag suggest` and `tag set` (U1179): run `crate --run RUN tag set
+GENRE --row ID --rehearse`, the verb with its own flags under the run its gate
+showed, before answering. It writes the rows on a copy and no music file. A
+verb not
 yet on the rule is rehearsed every time, as CLAUDE.md says.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,

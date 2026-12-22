@@ -163,3 +163,30 @@ surface = "user"
 tests = ["tests/test_tag_rehearsals.py"]
 old = '''            narrow=files_first if files else None,'''
 new = '''            narrow=files_first,'''
+
+[[rows]]
+id = "H9_state_witness"
+description = "rehearse: leave the live state folder unwitnessed"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''            witness_state=True,'''
+new = '''            witness_state=False,'''
+
+[[rows]]
+id = "H10_way_past"
+description = "_naming_the_way_past_a_kept_area: pass the engine's own refusal on, with no step"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''        if exc.cause.reason != "output-exists" or "area" not in exc.cause.detail:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "H11_hyphen"
+description = "flags: print a value that starts with a hyphen as a word of its own"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''((f"{name}={value}",) if value.startswith("-") else (name, value))'''
+new = '''(name, value)'''

@@ -5,7 +5,7 @@ Read and explained by ``tests/_pinned_reserved_populations.py``."""
 KEBAB_LITERALS = {
     # 2026-12-22, U1179: the file half held off a rehearsal, and a rehearsal of another plan.
     'tagging/file_half.py': ['internal-error'],
-    'tagging/rehearsed.py': ['decision-stale'],
+    'tagging/rehearsed.py': ['decision-stale', 'output-exists'],
     'tagging/artifacts.py': ['tag-artifacts', 'tag-staging', 'utf-8'],
     # 2026-10-31, U178: the --label refusal and the two label genre warnings joined.
     # 2026-11-11, U240: the copyright line's two label warning joined.
@@ -321,7 +321,7 @@ NAMED_WITH_INTEGER = frozenset({
 LITERAL_HOLDERS = {
     # 2026-12-22, U1179: the file half held off a rehearsal, and a rehearsal of another plan.
     'tagging/file_half.py': ['internal-error'],
-    'tagging/rehearsed.py': ['decision-stale'],
+    'tagging/rehearsed.py': ['decision-stale', 'output-exists'],
     'tagging/suggest.py': ['decision-stale'],
     # 2026-10-31, U178: tag folder refuses a --label nobody registered.
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.

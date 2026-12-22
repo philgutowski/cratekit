@@ -366,6 +366,37 @@ def test_the_refusal_names_the_command_with_the_runs_own_flags_and_it_rehearses_
     assert _ok(["--run", run, *argv])["data"]["totals"]["written"] >= 1
 
 
+def test_after_a_rehearsal_that_failed_the_command_it_names_rehearses_for_the_same_run(
+    acknowledged, silence, case, monkeypatch
+):
+    cfg = acknowledged
+    case.build(cfg, silence)
+    refused = _gate(case.argv, case.module)
+    under = ["--run", refused["run_id"], *case.argv]
+
+    def stopped(*args, **kwargs):
+        raise OSError("the copy could not be read")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(case.module, "apply_plan", stopped)
+        _failed([*under, REHEARSE])
+    again = _failed([*under, REHEARSE])["cause"]
+    assert again["reason"] == "output-exists", again
+
+    (named,) = again["remediation"]["steps"]
+    assert named in again["message"] and shlex.split(named) == ["crate", *case.argv, REHEARSE]
+    _ok(shlex.split(named)[1:])
+    _decide(refused, case.module)
+    assert _ok(under)["data"]["totals"]["written"] == 1
+    assert _genre_of(cfg, case.row) == case.given
+
+
+def test_a_value_that_starts_with_a_hyphen_is_named_joined_to_its_flag():
+    assert rehearsed.flags("--playlist", ["-Picks", "Batch"]) == [
+        "--playlist=-Picks", "--playlist", "Batch",
+    ]
+
+
 # 4. tag suggest: a rehearsal asks no catalogue
 
 
@@ -500,6 +531,26 @@ def test_a_rehearsal_whose_file_half_would_run_refuses_and_writes_no_file(
     assert out["cause"]["reason"] == "internal-error", out
     assert "a rehearsal reached the write of 1 music file(s)" in out["cause"]["message"]
     assert _live(cfg) == before and _records(cfg) == []
+
+
+def test_a_rehearsal_that_wrote_the_live_state_is_refused_and_not_recorded(
+    acknowledged, silence, case, monkeypatch
+):
+    cfg = acknowledged
+    case.build(cfg, silence)
+    real = case.module.apply_plan
+    stray = config.library_state_dir(cfg) / "stray.json"
+
+    def leaking(*args, **kwargs):
+        stray.write_text("{}", encoding="utf-8")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(case.module, "apply_plan", leaking)
+
+    out = _failed([*case.argv, REHEARSE])
+
+    assert out["cause"]["reason"] == "internal-error", out
+    assert _records(cfg) == [] and _genre_of(cfg, case.row) == case.was
 
 
 def test_the_hold_ends_with_the_rehearsal_and_a_plain_write_is_free():
