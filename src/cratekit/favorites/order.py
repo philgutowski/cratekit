@@ -258,7 +258,7 @@ def apply(
     # (U1174, as U1104 did for the twins): SQLAlchemy 2.1 flushes on the textual
     # reads in the recheck, the gates and the capture, and 2.0 does not, so a
     # reading after them held work pending on the handle on one version only.
-    with rb_writer._no_autoflush(getattr(db, "session", None)):
+    with db.session.no_autoflush:
         before = rb_writer.node_tables(db)
     watched, planned = spine.prepared(
         cfg, db, analysis_roots, lambda: plan(db, source=source), approved,
