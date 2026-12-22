@@ -18,7 +18,8 @@ purpose, since remixers link most of a dance library into one group.
 
 THE SAME TRACKS ARE GIVEN TO TWO SIMPLER ANSWERS: ``tag guess``'s own planner with
 that track's genre hidden, and the commonest genre every time. The rule keeps
-the artist's other tracks, as it has them in a real pass.
+the artist's other tracks, as it has them in a real pass. It is given NO PLAYLIST,
+where a real pass has the paired playlists' votes too, and the report says so.
 
 EVERY NUMBER IS REPEATABLE: the parts come from a digest of the artist and the
 seed, the fit starts from zero and takes a fixed path, and tracks are taken in
@@ -40,7 +41,7 @@ from typing import TYPE_CHECKING, Any
 
 from cratekit.acquire import brackets, match_identity
 from cratekit.core import taxonomy
-from cratekit.tagging import genre_sources, guess
+from cratekit.tagging import genre_sources, guess, titles
 from cratekit.tagging.genre_sources import Track, genre_key
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -65,62 +66,157 @@ PAIRS = 15
 PENALTY = 0.03
 STEPS = 400
 
-#: What stands between two names in one artist tag. Splitting too much only takes
-#: a track out of training; splitting too little lets an artist onto both sides.
+#: What stands between two names in one credit. Splitting too much only takes a
+#: track out of training; splitting too little lets an artist onto both sides.
 _BETWEEN = re.compile(
-    r"\s*[,;/&+|\\]\s*|\s+(?:x|vs|versus|and|with|feat|ft|featuring|pres|presents|b2b|meets)\b\.?\s*",
+    r"\s*[,;/&+|\\×·•()\[\]]"
+    r"|\s+(?:x|vs|versus|and|y|with|feat|ft|featuring|pres|presents|b2b|meets|prod|aka|a\.k\.a)"
+    r"\b\.?\s*",
     re.IGNORECASE,
 )
-_CREDIT = re.compile(r"\b(?:feat|ft|featuring|with)\b\.?\s*(.+)$", re.IGNORECASE)
+#: What opens a credit inside a bracket, and in a title with none.
+_CREDIT = re.compile(
+    r"(?:\b(?:feat|ft|featuring|with|by|prod)\b\.?|\bw/)\s*(.+)$", re.IGNORECASE
+)
+_BARE_CREDIT = re.compile(
+    r"\s(?:(?:feat|ft|featuring|with|prod|remix(?:ed)? by)\b\.?|w/)\s*(.+)$", re.IGNORECASE
+)
+_DASH = " - "
+
+#: Words that end a version's name, and the ones that only describe one.
+_KINDS = match_identity.VERSION_WORDS | {
+    "rmx", "remixed", "refix", "reedit", "rerub", "remake", "mixed", "rerecorded",
+}
+_PLAIN = _KINDS | titles.MIX_DESCRIPTIONS | {"the", "s", "a", "by"}
+
+#: Where an artist is from, written after the name and naming nobody.
+_PLACES = frozenset({"uk", "us", "usa", "de", "fr", "it", "nl", "es", "br", "ca", "au", "ofc"})
+_LETTERS = str.maketrans({"ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D"})
+
+#: The most words of a title read as one artist's name.
+_NAME_WORDS = 5
 
 
 Key = tuple[str, str]
 
 
+def _words(text: str) -> list[str]:
+    return match_identity.fold(text.translate(_LETTERS)).split()
+
+
+def _joined(words: Sequence[str]) -> str:
+    """Words run together, so ``BoReed`` and ``Bo Reed`` are one name."""
+    return "".join(words)
+
+
+def _split(text: str) -> tuple[str, ...]:
+    """A credit whole, then each name in it, a bracket spaced so ``(feat.`` splits."""
+    return (text, *_BETWEEN.split(re.sub(r"[()\[\]]", r" \g<0> ", text)))
+
+
 def _names(text: str) -> set[Key]:
-    """Every artist a text names, the whole text among them."""
-    folded = {match_identity.fold(part) for part in (text, *_BETWEEN.split(text))}
-    return {("artist", name) for name in folded if name not in genre_sources.NOBODY}
+    """Every artist a credit names, the whole credit among them, each also without a
+    leading ``DJ`` or ``The``."""
+    found: set[Key] = set()
+    for part in _split(text):
+        words = _words(part)
+        if " ".join(words) in genre_sources.NOBODY or _PLACES.issuperset(words):
+            continue
+        found.add(("artist", _joined(words)))
+        if len(words) > 1 and words[0] in {"dj", "the"}:
+            found.add(("artist", _joined(words[1:])))
+    return found
 
 
-def _version_artists(version: str) -> set[Key]:
-    """Who made a version: its words with the ones that only say what it is taken off
-    both ends, so ``Nightwave Extended Remix`` names Nightwave and ``Extended Mix`` nobody."""
-    words = match_identity.fold(version).split()
-    plain = match_identity.VERSION_WORDS | {"the", "s"}
-    while words and (words[-1] in plain or words[-1].isdigit()):
-        words.pop()
-    while words and (words[0] in plain or words[0].isdigit()):
-        words.pop(0)
-    return _names(" ".join(words)) if words else set()
+def _makers(version: str, known: frozenset[Key]) -> set[Key]:
+    """Who may have made a version. ``Nightwave Extended Remix`` names Nightwave and
+    ``Extended Mix`` nobody; ``Bo Reed Night Mix`` may name Bo Reed or Bo Reed Night,
+    so every run of words from its start counts, a lone word only when it is an
+    artist of the library or all there is."""
+    credit = _CREDIT.search(version)
+    found = _names(credit.group(1)) if credit else set()
+    for part in _split(version):
+        words = _words(part)
+        while words and (words[-1] in _PLAIN or words[-1].isdigit()):
+            words.pop()
+        while words and (words[0] in _PLAIN or words[0].isdigit()):
+            words.pop(0)
+        for size in range(1, len(words) + 1):
+            key = ("artist", _joined(words[:size]))
+            if size == len(words) or size > 1 or key in known:
+                found.add(key)
+    return found
 
 
-def keys_of(track: Track) -> frozenset[Key]:
+def _title(words: Sequence[str]) -> set[Key]:
+    """A title's key, and its key with a version written into it bare taken off."""
+    found = {("title", _joined(words))} if words else set()
+    if len(words) > 1 and words[-1] in _KINDS:
+        left = list(words)
+        while len(left) > 1 and (left[-1] in _PLAIN or left[-1].isdigit()):
+            left.pop()
+        found.add(("title", _joined(left)))
+    return found
+
+
+def _titled(text: str, known: frozenset[Key]) -> set[Key]:
+    """What a title with no bracket and no dash holds: its keys, a bare credit's
+    artists, and any artist of the library named ahead of a bare version."""
+    found: set[Key] = set()
+    credit = _BARE_CREDIT.search(text)
+    if credit:
+        found |= _names(credit.group(1)) | _title(_words(text[: credit.start()]))
+    words = _words(text)
+    found |= _title(words)
+    if words and words[-1] in _KINDS:
+        for start in range(1, len(words)):
+            for end in range(start + 1, min(start + _NAME_WORDS, len(words)) + 1):
+                key = ("artist", _joined(words[start:end]))
+                if key in known:
+                    found |= {key} | _title(words[:start])
+    return found
+
+
+def keys_of(track: Track, known: frozenset[Key] = frozenset()) -> frozenset[Key]:
     """What two tracks share when a model that heard one has an unfair ear for the
-    other: any artist either credits, the title with no version, or the ISRC."""
-    found = _names(track.artist)
-    title, version = match_identity.split_title(track.title)
-    for inside in (*brackets.every_group(track.title), version):
-        credit = _CREDIT.match(inside.strip())
-        found |= _names(credit.group(1)) if credit else _version_artists(inside)
-        # ``Name & Other Remix`` folds its mark away, so it is split before too.
-        for part in _BETWEEN.split(inside):
-            found |= _version_artists(part)
-    bare = _CREDIT.search(title)
-    if bare and bare.start():
-        found |= _names(bare.group(1))
-        title = title[: bare.start()]
-    identity = match_identity.title_identity(title)
-    if identity:
-        found.add(("title", identity))
+    other: any artist either credits, the title with no version, or the ISRC.
+
+    ``known`` is every artist the library credits, which tells a name inside a
+    title or a version from any other words.
+    """
+    found: set[Key] = set()
+    for credit in track.credits or (track.artist,):
+        found |= _names(credit)
+    # THE HEAD COMES OFF FIRST: a landed title opens with its key and tempo.
+    text = titles.question(track.title, track.artist).title.translate(
+        str.maketrans("{}", "()")
+    )
+    title, version = match_identity.split_title(text)
+    for inside in (*brackets.every_group(text), version):
+        found |= _makers(inside, known)
+    found |= _title(_words(title))
+    parts = [part for part in title.split(_DASH) if not _PLAIN.issuperset(_words(part))]
+    for part in parts:
+        found |= _titled(part, known)
+    if len(parts) > 1:
+        # ``Artist - Title`` in the title, or a version the dash reader left there.
+        found |= _names(parts[0]) | _makers(parts[-1], known)
     if track.isrc:
         found.add(("isrc", track.isrc))
     return frozenset(found)
 
 
+def keyed(tracks: Sequence[Track]) -> list[frozenset[Key]]:
+    """Every track's keys, read against all the artists these tracks credit."""
+    known = frozenset().union(
+        *(_names(credit) for one in tracks for credit in one.credits or (one.artist,))
+    )
+    return [keys_of(one, known) for one in tracks]
+
+
 def lead_of(track: Track) -> str:
     """The first artist credited, which deals the track to a part."""
-    parts = [match_identity.fold(part) for part in _BETWEEN.split(track.artist)]
+    parts = [_joined(_words(part)) for part in _split(track.artist)[1:]]
     return next((part for part in parts if part), match_identity.fold(track.artist))
 
 
@@ -137,22 +233,17 @@ class Example:
     track: Track
     source: str
     vector: "np.ndarray"
-    keys: frozenset[Key]
 
 
-def example(track: Track, source: str, vector: "np.ndarray") -> Example:
-    return Example(track, source, vector, keys_of(track))
-
-
-def split(examples: Sequence[Example], fold: int, seed: int) -> tuple[list[int], list[int]]:
+def split(
+    tracks: Sequence[Track], keys: Sequence[frozenset[Key]], fold: int, seed: int
+) -> tuple[list[int], list[int]]:
     """One part's training and scoring tracks, by position, which share no key."""
-    scoring = [at for at, one in enumerate(examples) if fold_of(one.track, seed) == fold]
-    heard = frozenset().union(*(examples[at].keys for at in scoring))
+    scoring = [at for at, one in enumerate(tracks) if fold_of(one, seed) == fold]
+    heard = frozenset().union(*(keys[at] for at in scoring))
     held = set(scoring)
     training = [
-        at
-        for at, one in enumerate(examples)
-        if at not in held and heard.isdisjoint(one.keys)
+        at for at in range(len(tracks)) if at not in held and heard.isdisjoint(keys[at])
     ]
     return training, scoring
 
@@ -275,7 +366,8 @@ def sized(tracks: Sequence[Track], floor: int) -> tuple[frozenset[str], tuple[Sm
     return enough, small
 
 
-def _spellings(tracks: Sequence[Track]) -> dict[str, str]:
+def spellings(tracks: Sequence[Track]) -> dict[str, str]:
+    """Each genre as most of its files spell it."""
     words: dict[str, Counter[str]] = {}
     for one in tracks:
         words.setdefault(genre_key(one.genre), Counter())[one.genre] += 1
@@ -319,7 +411,7 @@ def measure(examples: Sequence[Example], rule: Rule, *, floor: int, seed: int) -
     ordered = sorted(examples, key=lambda one: str(one.track.path))
     tracks = [one.track for one in ordered]
     enough, small = sized(tracks, floor)
-    spelled = _spellings(tracks)
+    spelled = spellings(tracks)
     kept = [one for one in ordered if genre_key(one.track.genre) in enough]
     if not kept:
         return Measured((), small, spelled)
@@ -332,8 +424,10 @@ def measure(examples: Sequence[Example], rule: Rule, *, floor: int, seed: int) -
         for one, truth in zip(kept, truths, strict=True)
     ]
     parts: list[tuple[int, int, int]] = []
+    heard = [one.track for one in kept]
+    keys = keyed(heard)
     for fold in range(FOLDS):
-        training, scoring = split(kept, fold, seed)
+        training, scoring = split(heard, keys, fold, seed)
         if not scoring:
             continue
         parts.append((len(training), len(scoring), len(kept) - len(training) - len(scoring)))
@@ -437,6 +531,6 @@ def figures(found: Measured) -> dict[str, Any]:
 
 __all__ = [
     "Answer", "CUTS", "Example", "FLOOR", "FOLDS", "MIN_ARTISTS", "Measured", "Model", "Rule",
-    "Small", "example", "figures", "fit", "fold_of", "keys_of", "lead_of", "measure", "sized",
-    "split",
+    "Small", "figures", "fit", "fold_of", "keyed", "keys_of", "lead_of", "measure", "sized",
+    "spellings", "split",
 ]

@@ -32,6 +32,7 @@ from cratekit.cli.output import Envelope, load_config
 from cratekit.core import active_taxonomy, config, discovery, tag_write_log
 from cratekit.core.cause import Outcome, refuse
 from cratekit.tagging import artifacts, feature_cache, genre_sources, measure, measure_report
+from cratekit.tagging import tag as tag_engine
 from cratekit.tagging.genre_sources import NO_RECORD, Track, genre_key
 
 _ORIGIN = ("cli", "tag_measure")
@@ -83,7 +84,9 @@ def build(parser, entry) -> None:
 
 
 def _folder(ctx, cfg: config.Config) -> Path:
-    """The folder to walk, with the library mounted, since the state is written on it."""
+    """The folder to measure, with the library mounted, since the state is written on
+    it. One inside the library is spelled as the library spells it, however it was
+    reached, so a file is one file to the records, the cache and the rule."""
     root = Path(cfg.library.root)
     if not root.is_dir():
         raise refuse(
@@ -105,7 +108,25 @@ def _folder(ctx, cfg: config.Config) -> Path:
             origin=_ORIGIN,
             detail={"folder": str(folder)},
         )
-    return folder
+    try:
+        return root / folder.resolve().relative_to(root.resolve())
+    except ValueError:
+        return folder
+
+
+def _walk(folder: Path, root: Path) -> tuple[list[Path], list[Path], list[dict[str, str]]]:
+    """The files to measure, every file of the library beside them, and what the walk
+    could not see. THE LIBRARY IS READ WHOLE WHATEVER THE FOLDER, since ``tag guess``
+    asks the whole library what an artist's other tracks are."""
+    whole = discovery.scan_audio(root, recursive=True)
+    every = [root / item for item in whole.items]
+    warnings = list(discovery.walk_warnings(whole.skipped_links, whole.unreadable, verb="read"))
+    if folder.is_relative_to(root):
+        return [path for path in every if path.is_relative_to(folder)], every, warnings
+    scan = discovery.scan_audio(folder, recursive=True)
+    asked = [folder / item for item in scan.items]
+    warnings += discovery.walk_warnings(scan.skipped_links, scan.unreadable, verb="measured")
+    return asked, [*asked, *every], warnings
 
 
 def spread(tracks: Sequence[Track], count: int) -> list[Track]:
@@ -174,7 +195,7 @@ def _listen(
             if progress is not None and done % SAID_EVERY == 0:
                 progress(f"heard {done} of {missing} track(s) not heard before")
         if kept is not None:
-            examples.append(measure.example(track, source, kept.vector))
+            examples.append(measure.Example(track, source, kept.vector))
             seconds.append(kept.seconds)
     failed = +failed
     return examples, seconds, failed, missing - failed.total()
@@ -195,20 +216,43 @@ def _require_numbers() -> None:
         raise
 
 
+def _unscored(
+    found: dict[str, Any], every: Sequence[Track], held: Sequence[measure.Example]
+) -> list[dict[str, Any]]:
+    """Every genre these figures say nothing of, by its count in the folder and how
+    many of its tracks were heard, so one that was never heard is named still."""
+    scored = {genre_key(one["genre"]) for one in found["genres"]}
+    heard = Counter(genre_key(one.track.genre) for one in held)
+    _enough, sizes = measure.sized(every, len(every) + 1)
+    spelled = measure.spellings(every)
+    return [
+        {
+            "genre": spelled[one.genre], "tracks": one.tracks, "artists": one.artists,
+            "heard": heard[one.genre],
+        }
+        for one in sizes
+        if one.genre not in scored
+    ]
+
+
 def tag_measure(ctx) -> Envelope:
     """Read, listen, score and report. Writes the kept vectors and the report alone."""
     cfg = load_config(_ORIGIN)
+    root = Path(cfg.library.root)
     folder = _folder(ctx, cfg)
     _require_numbers()
     declared = active_taxonomy.load(cfg)
-    scan = discovery.scan_audio(folder, recursive=True)
-    warnings = list(discovery.walk_warnings(scan.skipped_links, scan.unreadable, verb="measured"))
+    asked, every, warnings = _walk(folder, root)
     progress = getattr(ctx, "progress", None)
     if progress is not None:
-        progress(f"reading the tags of {len(scan.items)} track(s)")
-    tracks = [genre_sources.read_track(folder / item) for item in scan.items]
+        progress(f"reading the tags of {len(every)} track(s)")
+    read = {path: genre_sources.read_track(path) for path in every}
+    tracks = [read[path] for path in asked]
     reports, reports_unread = artifacts.every_committed(cfg)
-    records = genre_sources.index(reports, tag_writes.logged_field_writes("genre"))
+    log = tag_write_log.read()
+    records = genre_sources.index(
+        reports, tag_writes.last_written(log, "genre", genre_sources.GUESSING)
+    )
     sources = [
         (track, genre_sources.source_of(track, records, declared)) for track in tracks
     ]
@@ -218,47 +262,45 @@ def tag_measure(ctx) -> Envelope:
     cache = feature_cache.Cache(cfg, _recipe())
     examples, seconds, failed, made = _listen(chosen, cache, progress)
 
-    rule = measure.Rule.over([one for one in tracks if one.readable], declared)
+    rule = measure.Rule.over([one for one in read.values() if one.readable], declared)
     if progress is not None:
         progress(f"scoring {len(examples)} track(s)")
 
-    def scored(held: list[measure.Example], every: Sequence[tuple[Track, str]]) -> dict[str, Any]:
+    def scored(sources_in: tuple[str, ...]) -> dict[str, Any]:
+        held = [one for one in examples if one.source in sources_in]
         found = measure.figures(
             measure.measure(held, rule, floor=ctx.args.floor, seed=ctx.args.seed)
         )
-        if ctx.args.sample is None:
-            # A GENRE TOO SMALL IN THE LIBRARY WAS NEVER LISTENED TO, and is named still.
-            shown = {genre_key(one["genre"]) for one in (*found["too_small"], *found["genres"])}
-            _enough, small = measure.sized([track for track, _ in every], ctx.args.floor)
-            spelled = {genre_key(track.genre): track.genre for track, _ in reversed(every)}
-            found["too_small"] += [
-                {"genre": spelled[one.genre], "tracks": one.tracks, "artists": one.artists}
-                for one in small
-                if one.genre not in shown
-            ]
-        return found
+        members = [track for track, source in usable if source in sources_in]
+        return found | {"unscored": _unscored(found, members, held)}
 
-    on_record = [one for one in usable if one[1] != NO_RECORD]
+    everything = _chosen(usable, ctx.args.floor, None)
     summary: dict[str, Any] = {
         "folder": str(folder),
+        "part": None if folder == root else tag_engine.relative(folder, root),
         "tracks": len(tracks),
         "sources": {name: counts[name] for name in genre_sources.USABLE},
         "left_out": {name: counts[name] for name in genre_sources.LEFT_OUT},
-        "sample": ctx.args.sample,
+        "sample": ctx.args.sample if len(chosen) < len(everything) else None,
         "floor": ctx.args.floor,
         "seed": ctx.args.seed,
         "chosen": len(chosen),
+        "chosen_from": len(everything),
         "heard": {
             "kept": len(examples) - made,
             "now": made,
             "failed": dict(sorted(failed.items())),
             "seconds_per_track": round(sum(seconds) / len(seconds), 2) if seconds else None,
         },
+        "guesses_untied": genre_sources.untied(records, read.values()),
+        "log_from": min(log.rows, key=lambda row: row.at).at.date().isoformat()
+        if log.rows
+        else None,
         "records_unread": reports_unread,
-        "log_lines_unread": tag_write_log.read().unreadable,
+        "log_lines_unread": log.unreadable,
         "cache_lines_unread": cache.unreadable,
-        "on_record": scored([one for one in examples if one.source != NO_RECORD], on_record),
-        "with_no_record": scored(examples, usable),
+        "on_record": scored(genre_sources.ON_RECORD),
+        "with_no_record": scored(genre_sources.USABLE),
     }
     summary["verdict"] = measure_report.verdict(summary["on_record"])
     report = config.state_path(measure_report.STATE_KEY, cfg)

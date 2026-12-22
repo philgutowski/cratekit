@@ -4483,17 +4483,21 @@ It learns only from genres a person or a catalogue gave. A genre `tag guess`,
 `tag suggest` or `tag campaign` wrote is never learned from or scored against,
 nor is one on a file every catalogue missed, a record label's genre, a file with
 two genres, or a word too broad to be a genre folder; the report counts each. A
-file whose genre has no record of who gave it is measured apart, and the report
-gives the figures without those files, which decide, and with them.
+guess is known by this machine's tag write log, which goes back 90 days, and is
+followed through a rename by the words of the file's name; the report counts one
+it cannot follow. A file whose genre has no record of who gave it, which an old
+guess would be, is measured apart, and the report gives the figures without those
+files, which decide, and with them.
 
 Tracks are dealt into five parts, and each part is named by a model taught on
-the others with every track sharing an artist, a guest, a remixer or a title
-taken out first. The report, `genre_measure.md` in the library's state folder,
+the others, with every track taken out first that shares an artist, a guest, a
+remixer or a title with one being named, as the tags spell them. The report, `genre_measure.md` in the library's state folder,
 gives the share right overall and for each genre, the pairs it mixes up most,
 and how often it is right and how much it leaves unanswered when it may answer
-only at a given confidence. The same tracks go to `tag guess`'s rule, with their
-own genre hidden and every other track's genre as it is, and to always saying
-the commonest genre. A model that does not beat both is reported as not worth
+only at a given confidence. The same tracks go to `tag guess`'s rule, each with its
+own genre hidden and the rest of the library's genres as they are, and to always
+saying the commonest genre. The rule is given no playlist, where a sync pass also
+gives it the ones a track came in with, so in a pass it may do better. A model that does not beat both is reported as not worth
 building on. A genre with fewer than 30 tracks (`--floor`) or five artists is
 named and left out of the figures.
 
@@ -4501,6 +4505,9 @@ named and left out of the figures.
 crate tag measure --sample 300   # listens to 300 tracks, and says the seconds each took
 crate tag measure                # the whole library, keeping what was already heard
 ```
+
+A `FOLDER` measures the tracks in it alone; the rest of the library is still read,
+for the rule.
 
 Listening is the slow part, so each track's numbers are kept as they are made, in
 `genre_features.jsonl` beside the report. Stop the run whenever you like and run

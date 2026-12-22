@@ -4,7 +4,8 @@
 A GENRE ``tag guess`` OR ``tag suggest`` WROTE IS NEVER ONE, or a model is graded
 on the guess it would replace, so every doubt leaves a file out:
 
-- a person's genre carries the hand mark (:mod:`cratekit.write.hand_marks`);
+- a person's genre carries the hand mark (:mod:`cratekit.write.hand_marks`), unless a
+  guess was written on a later day, which a file blanked since its mark can take;
 - a catalogue's is one a tagging job's committed record says was written, by
   ``tag folder``, ``tag remap`` or ``tag retag`` (whose answer is a catalogue's
   or a person's from the review queue), and THE FILE STILL CARRIES IT;
@@ -17,7 +18,9 @@ on the guess it would replace, so every doubt leaves a file out:
 
 A RECORD IS MADE WHILE THE FILE IS IN STAGING, under a path a landing changes, so
 one is tied to a file by its path, else by the artist and title it was asked
-under. A tie that is wrong costs a guess's file its label, or gives a file the
+under. A GUESS IS ALSO TIED BY THE WORDS OF ITS FILE'S NAME, past its key and tempo,
+since ``name apply`` puts a new head on a name and keeps its words; a guess no
+file answers to is counted (:func:`untied`), never passed over. A tie that is wrong costs a guess's file its label, or gives a file the
 genre a catalogue gave that same recording.
 
 Layer: modules. It reads files' tags and what it is handed, and writes nothing.
@@ -26,8 +29,10 @@ Layer: modules. It reads files' tags and what it is handed, and writes nothing.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +51,8 @@ BY_HAND = "by-hand"
 BY_CATALOGUE = "by-catalogue"
 #: A genre nothing on record explains: measured apart, never in the headline.
 NO_RECORD = "no-record"
-USABLE: tuple[str, ...] = (BY_HAND, BY_CATALOGUE, NO_RECORD)
+ON_RECORD: tuple[str, ...] = (BY_HAND, BY_CATALOGUE)
+USABLE: tuple[str, ...] = (*ON_RECORD, NO_RECORD)
 
 #: Why a file is left out, in the order a file is asked.
 UNREADABLE = "unreadable"
@@ -71,18 +77,24 @@ NOBODY: frozenset[str] = frozenset(
 
 _FIELDS = ("artist", "title", "isrc", hand_marks.mark_of("genre"))
 
+#: A track number opening a name.
+_NUMBER = re.compile(r"^\s*\d{1,3}[\s._-]+(?=\S)")
+
 
 @dataclass(frozen=True, slots=True)
 class Track:
-    """One audio file as its tags read: every genre it holds, and whether a person's."""
+    """One audio file as its tags read: every genre and every artist it holds, and the
+    day a person set its genre, or None."""
 
     path: Path
     artist: str = ""
     title: str = ""
     genres: tuple[str, ...] = ()
     isrc: str = ""
-    by_hand: bool = False
+    by_hand: date | None = None
     readable: bool = True
+    #: Every value of the artist tag, where ``artist`` is the first alone.
+    credits: tuple[str, ...] = ()
 
     @property
     def genre(self) -> str:
@@ -99,6 +111,7 @@ def read_track(path: Path) -> Track:
     """One file's tags. A file that cannot be read says so and is never a blank one."""
     try:
         found = tags.read_tags_checked(path, _FIELDS)
+        credits = tags.read_tag_values_checked(path, "artist") or ()
     except (tags.TagReadFailed, tags.UnsupportedContainer, OSError):
         return Track(path, readable=False)
     genres = tag_engine.file_genres(path)
@@ -110,7 +123,8 @@ def read_track(path: Path) -> Track:
         title=(found["title"] or "").strip() or titles.name_title(path.stem),
         genres=genres,
         isrc=tags.fold_isrc(found["isrc"] or ""),
-        by_hand=bool(found[hand_marks.mark_of("genre")]),
+        by_hand=_day(found[hand_marks.mark_of("genre")]),
+        credits=tuple(value for value in credits if value.strip()),
     )
 
 
@@ -119,6 +133,24 @@ Key = tuple[str, str]
 
 def _path_key(path: Path | str) -> Key:
     return ("path", os.path.abspath(path))
+
+
+def _day(mark: str | None) -> date | None:
+    """The day a hand mark names. A mark with no day a reader can tell is the oldest
+    there is, so it is still a person's and any guess on record comes after it."""
+    if not mark:
+        return None
+    try:
+        return date.fromisoformat(mark.strip()[:10])
+    except ValueError:
+        return date.min
+
+
+def _name_key(text: str) -> Key | None:
+    """The words of a name or a title, past its head and its track number, in no order."""
+    asked = titles.question(titles.name_title(text), "").title
+    found = match_identity.fold(_NUMBER.sub("", asked)).split()
+    return ("name", " ".join(sorted(found))) if found else None
 
 
 def _track_key(artist: str, title: str) -> Key | None:
@@ -147,8 +179,11 @@ class Records:
     catalogue: Mapping[Key, frozenset[str]]
     #: The genres a label registry gave, by key.
     label: Mapping[Key, frozenset[str]]
-    guessed: frozenset[Key]
+    #: The last day a guess was written, by key.
+    guessed: Mapping[Key, date]
     missed: frozenset[Key]
+    #: Each guessed file's keys, to say which no file answers to.
+    guesses: tuple[frozenset[Key], ...] = field(default=())
 
 
 def _asked(report: Mapping[str, Any]) -> tuple[str, str]:
@@ -159,10 +194,11 @@ def _asked(report: Mapping[str, Any]) -> tuple[str, str]:
 
 
 def index(
-    reports: Iterable[tuple[str, Mapping[str, Any]]], logged: Mapping[str, Iterable[str]]
+    reports: Iterable[tuple[str, Mapping[str, Any]]], logged: Mapping[str, date]
 ) -> Records:
-    """The committed tagging reports and the log's genre writes (each file a verb's
-    write changed, and the verbs), put under the keys a file is looked up by."""
+    """The committed tagging reports and the log's guesses (each file a verb of
+    :data:`GUESSING` gave a genre, and the last day it did), put under the keys a
+    file is looked up by."""
     catalogue: dict[Key, set[str]] = {}
     label: dict[Key, set[str]] = {}
     missed: set[Key] = set()
@@ -184,21 +220,45 @@ def index(
                 given.setdefault(key, set()).add(genre_key(word))
         elif report.get("skipped") in _MISSES:
             missed.update(keys)
-    guessed: set[Key] = set()
-    for path, verbs in logged.items():
-        if GUESSING.isdisjoint(verbs):
-            continue
+    guessed: dict[Key, date] = {}
+    guesses: list[frozenset[Key]] = []
+    for path, day in logged.items():
         at = _path_key(path)
-        guessed.add(at)
-        track = known.get(at) or _named_key(path)
-        if track is not None:
-            guessed.add(track)
+        tied = {at, known.get(at) or _named_key(path), _name_key(Path(path).stem)} - {None}
+        guesses.append(frozenset(tied))
+        for key in tied:
+            guessed[key] = max(day, guessed.get(key, day))
     return Records(
         catalogue={key: frozenset(words) for key, words in catalogue.items()},
         label={key: frozenset(words) for key, words in label.items()},
-        guessed=frozenset(guessed),
+        guessed=guessed,
         missed=frozenset(missed),
+        guesses=tuple(guesses),
     )
+
+
+def _keys(track: Track) -> set[Key]:
+    """What a record may know one file by."""
+    named = _track_key(track.artist, track.title)
+    return {_path_key(track.path)} | ({named} if named is not None else set())
+
+
+def _guess_keys(track: Track) -> set[Key]:
+    """What a guess's record may know one file by: its name's words, its title's, and
+    its artist's with its title's, beside what any record may."""
+    texts = (track.path.stem, track.title, f"{track.artist} - {_untitled(track)}")
+    return _keys(track) | ({_name_key(text) for text in texts} - {None})
+
+
+def _untitled(track: Track) -> str:
+    return titles.question(track.title, track.artist).title
+
+
+def untied(records: Records, tracks: Iterable[Track]) -> int:
+    """How many guessed files no track answers to: gone since, or under a name that
+    says nothing of the one it had."""
+    held = frozenset().union(*(_guess_keys(track) for track in tracks))
+    return sum(held.isdisjoint(keys) for keys in records.guesses)
 
 
 def source_of(track: Track, records: Records, declared: taxonomy.Taxonomy) -> str:
@@ -211,9 +271,7 @@ def source_of(track: Track, records: Records, declared: taxonomy.Taxonomy) -> st
         return SEVERAL
     if declared.is_too_coarse_as_source(track.genre):
         return TOO_COARSE
-    named = _track_key(track.artist, track.title)
-    keys = {_path_key(track.path)} | ({named} if named is not None else set())
-    source = _recorded(track, keys, records)
+    source = _recorded(track, _keys(track), records)
     # ASKED LAST, so a guess with no artist is still counted as a guess.
     if source in USABLE and match_identity.fold(track.artist) in NOBODY:
         return NO_ARTIST
@@ -222,9 +280,10 @@ def source_of(track: Track, records: Records, declared: taxonomy.Taxonomy) -> st
 
 def _recorded(track: Track, keys: set[Key], records: Records) -> str:
     """What the records say of a file with one genre fine enough to learn."""
-    if track.by_hand:
+    guesses = [records.guessed[key] for key in _guess_keys(track) if key in records.guessed]
+    if track.by_hand is not None and all(day <= track.by_hand for day in guesses):
         return BY_HAND
-    if not keys.isdisjoint(records.guessed):
+    if guesses:
         return GUESSED
     word = genre_key(track.genre)
     if any(word in records.catalogue.get(key, ()) for key in keys):
@@ -238,6 +297,6 @@ def _recorded(track: Track, keys: set[Key], records: Records) -> str:
 
 __all__ = [
     "BY_CATALOGUE", "BY_HAND", "BY_LABEL", "GUESSED", "GUESSING", "LEFT_OUT", "MISSED", "NOBODY",
-    "NO_ARTIST", "NO_GENRE", "NO_RECORD", "Records", "SEVERAL", "TOO_COARSE", "Track",
-    "UNREADABLE", "USABLE", "genre_key", "index", "read_track", "source_of",
+    "NO_ARTIST", "NO_GENRE", "NO_RECORD", "ON_RECORD", "Records", "SEVERAL", "TOO_COARSE", "Track",
+    "UNREADABLE", "USABLE", "genre_key", "index", "read_track", "source_of", "untied",
 ]

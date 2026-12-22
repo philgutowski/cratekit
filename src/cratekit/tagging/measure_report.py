@@ -50,11 +50,8 @@ _VERDICTS = {
     NOT_WORTH: (
         "The model did not beat both simpler answers, so it is not worth building on as it is."
     ),
-    NOTHING: (
-        "No genre has enough tracks whose genre is on record, so nothing was scored and "
-        "nothing can be said of the model."
-    ),
 }
+_UNSAID = "so nothing was scored and nothing can be said of the model."
 
 
 def verdict(figures: Mapping[str, Any]) -> str:
@@ -62,6 +59,58 @@ def verdict(figures: Mapping[str, Any]) -> str:
     if not figures["tracks"]:
         return NOTHING
     return WORTH if figures["beats_both"] else NOT_WORTH
+
+
+def _judged(summary: Mapping[str, Any]) -> str:
+    """The verdict's sentence, and when nothing was scored, why."""
+    if summary["verdict"] != NOTHING:
+        return _VERDICTS[summary["verdict"]]
+    heard = summary["heard"]
+    failed = sum(heard["failed"].values())
+    if failed and not heard["now"] + heard["kept"]:
+        why = f"None of the {failed} tracks could be listened to"
+    elif failed:
+        why = (
+            f"{failed} tracks could not be listened to, and no genre had enough of the rest "
+            f"with its genre on record"
+        )
+    elif summary["sample"] is not None:
+        why = "The sample is too small to hold enough tracks of any genre"
+    else:
+        why = "No genre has enough tracks whose genre is on record"
+    return f"{why}, {_UNSAID}"
+
+
+def _coverage(summary: Mapping[str, Any]) -> str:
+    """What part of the library these figures are of."""
+    where = "the whole library" if summary["part"] is None else f"the folder {summary['part']}"
+    if summary["sample"] is None:
+        return f"{summary['chosen']} tracks of {where}, every one that could count."
+    return (
+        f"A sample of {summary['chosen']} tracks of {where}, out of {summary['chosen_from']} "
+        f"that could count, so every count is the sample's."
+    )
+
+
+def _guesses(summary: Mapping[str, Any]) -> str:
+    """How far the record of guesses can be trusted."""
+    if summary["log_from"] is None:
+        said = (
+            "This machine has no record of tag writes, so no guess could be told from a "
+            "genre of no known source."
+        )
+    else:
+        said = (
+            f"This machine's record of tag writes begins on {summary['log_from']}, so a guess "
+            f"written before it, or on another machine, reads as a genre of no known source."
+        )
+    lost = summary["guesses_untied"]
+    if lost:
+        said += (
+            f" {lost} files a guess was written on answer to no track by path or name, so "
+            f"they are gone or among the tracks of no known source."
+        )
+    return said
 
 
 def _percent(share: float | None) -> str:
@@ -94,7 +143,8 @@ def lines(summary: Mapping[str, Any]) -> tuple[tuple[str, str, str], ...]:
     unread = summary["records_unread"] + summary["log_lines_unread"]
     torn = summary["cache_lines_unread"]
     said = [
-        ("verdict", "is it worth building on", _VERDICTS[summary["verdict"]]),
+        ("verdict", "is it worth building on", _judged(summary)),
+        ("measured", "what was measured", _coverage(summary)),
         ("headline", "how often it is right", _headline(summary["on_record"])),
         (
             "with-no-record", "the same, with tracks of no known source",
@@ -107,6 +157,7 @@ def lines(summary: Mapping[str, Any]) -> tuple[tuple[str, str, str], ...]:
             f"{_listed(summary['sources'], _SOURCES)}.",
         ),
         ("left-out", "what was left out", f"{_listed(summary['left_out'], _LEFT)}."),
+        ("guesses", "how guesses are known", _guesses(summary)),
         (
             "heard", "how long listening takes",
             f"{heard['now']} tracks heard now and {heard['kept']} kept from before"
@@ -201,14 +252,18 @@ def _figures(figures: Mapping[str, Any]) -> list[str]:
                 ),
             ),
         ]
-    if figures["too_small"]:
+    if figures["unscored"]:
         out += [
             "**Too few tracks to score.** Left out of every figure above, and never counted "
-            "as another genre. The model was not taught them, so it could never name one.",
+            "as another genre. The model was not taught them, so it could never name one. "
+            "Heard is how many of the genre's tracks were listened to.",
             "",
             *_table(
-                ("Genre", "Tracks", "Artists"),
-                ((one["genre"], one["tracks"], one["artists"]) for one in figures["too_small"]),
+                ("Genre", "Tracks", "Artists", "Heard"),
+                (
+                    (one["genre"], one["tracks"], one["artists"], one["heard"])
+                    for one in figures["unscored"]
+                ),
             ),
         ]
     return out
@@ -230,17 +285,14 @@ def text(summary: Mapping[str, Any]) -> str:
         f"The tracks were dealt into {measure.FOLDS} parts by artist, and each part was named "
         f"by a model taught on the others. Any track sharing an artist, a guest, a remixer or "
         f"a title with a track being named was taken out of the teaching first, so knowing an "
-        f"artist's sound never counts as knowing a genre. Tag guess's rule kept the artist's "
-        f"other tracks, as it has them in real use. A genre needs {summary['floor']} tracks "
+        f"artist's sound never counts as knowing a genre. Artists are read from the artist "
+        f"tag, the title and the version, so one named nowhere on a file is not known. "
+        f"Tag guess's rule kept the artist's other tracks in the whole library, as it has "
+        f"them in real use. It had no playlist here, where a sync pass also gives it the "
+        f"playlists a track came in with, so in a pass it may do better. A genre needs {summary['floor']} tracks "
         f"and {measure.MIN_ARTISTS} artists to be scored. The seed was {summary['seed']}.",
         "",
     ]
-    if summary["sample"] is not None:
-        out += [
-            f"This run listened to a sample of {summary['chosen']} tracks, so its counts are "
-            f"the sample's.",
-            "",
-        ]
     if trained:
         out += _table(
             ("Part", "Taught on", "Named", "Taken out"),

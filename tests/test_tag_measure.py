@@ -11,6 +11,7 @@ import hashlib
 import json
 import shutil
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -32,6 +33,7 @@ cfg = _analysis_suite.cfg
 silence = _analysis_suite.silence
 
 DECLARED = taxonomy.default_taxonomy()
+DAY, LATER = date(2026, 12, 1), date(2026, 12, 9)
 DEEP, TECH, TRANCE = "Deep House", "Tech House", "Trance"
 ROOT = Path("/library")
 NONE = genre_sources.index((), {})
@@ -61,26 +63,28 @@ def _source(track: Track, reports=(), logged=None) -> str:
 # 1. Who gave a genre
 
 
-def test_a_hand_mark_is_a_persons_genre_whatever_a_log_says():
-    marked = _track("a", by_hand=True)
+def test_a_hand_mark_is_a_persons_genre_until_a_later_guess():
+    marked = _track("a", by_hand=DAY)
     assert _source(marked) == genre_sources.BY_HAND
-    assert _source(marked, logged={str(marked.path): {"tag suggest"}}) == genre_sources.BY_HAND
+    # A guess the person then settled, the same day or a later one.
+    assert _source(marked, logged={str(marked.path): DAY}) == genre_sources.BY_HAND
+    # A file blanked since its mark, and guessed after.
+    assert _source(marked, logged={str(marked.path): LATER}) == genre_sources.GUESSED
 
 
-@pytest.mark.parametrize("verb", ["tag guess", "tag suggest", "tag campaign"])
-def test_a_guessed_genre_is_never_a_label_even_beside_a_catalogues_record(verb):
+def test_a_guessed_genre_is_never_a_label_even_beside_a_catalogues_record():
     track = _track("a")
     gave = _report(str(track.path), genre_written=DEEP, source="discogs")
     assert _source(track, [gave]) == genre_sources.BY_CATALOGUE
-    assert _source(track, [gave], {str(track.path): {verb}}) == genre_sources.GUESSED
+    assert _source(track, [gave], {str(track.path): DAY}) == genre_sources.GUESSED
 
 
 def test_a_guess_made_in_staging_is_tied_to_the_landed_file_by_artist_and_title():
     landed = _track("08A - 122 - Low Tide", "Ana Vale", title="Low Tide")
     staged = "/staging/pass/01 download.flac"
     missed = _report(staged, skipped="no-hit", asked={"artist": "Ana Vale", "title": "Low Tide"})
-    assert _source(landed, [missed], {staged: {"tag guess"}}) == genre_sources.GUESSED
-    named = {"/staging/pass/Ana Vale - Low Tide.flac": {"tag guess"}}
+    assert _source(landed, [missed], {staged: DAY}) == genre_sources.GUESSED
+    named = {"/staging/pass/Ana Vale - Low Tide.flac": DAY}
     assert _source(landed, (), named) == genre_sources.GUESSED, "the name alone ties it"
     assert _source(_track("b", title="High Tide"), [missed], named) == genre_sources.NO_RECORD
 
@@ -101,6 +105,36 @@ def test_a_retag_answer_is_a_label_and_a_label_registrys_genre_is_not():
     assert _source(track, [by_label]) == genre_sources.BY_LABEL
 
 
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("Ana Vale - Low Tide", "08A - 122 - Ana Vale - Low Tide"),
+        ("01 Low Tide", "08A - 122 - 01 Low Tide"),
+        ("08A - 122 - Low Tide (Extended Mix)", "09A - 123 - Low Tide (Extended Mix)"),
+        ("Low Tide (Extended Mix)", "whatever a person named it"),
+        ("03. Low Tide (Extended Mix) - Ana Vale", "whatever a person named it"),
+    ],
+)
+def test_a_guess_follows_its_file_through_a_rename(before, after):
+    landed = _track(after, "Ana Vale", title="09A - 123 - Low Tide (Extended Mix)")
+    records = genre_sources.index((), {f"/staging/{before}.flac": DAY})
+    assert genre_sources.source_of(landed, records, DECLARED) == genre_sources.GUESSED
+    assert genre_sources.untied(records, [landed]) == 0
+    stranger = _track("08A - 122 - High Noon", "Bo Reed", title="High Noon")
+    assert genre_sources.source_of(stranger, records, DECLARED) == genre_sources.NO_RECORD
+    assert genre_sources.untied(records, [stranger]) == 1, "a guess nothing answers to is counted"
+
+
+def test_a_hand_mark_with_no_day_still_marks_and_every_guess_is_later(silence, tmp_path):
+    path = tmp_path / "a.flac"
+    shutil.copy2(silence, path)
+    assert tags.write_tags(path, {"artist": "Ana Vale", "genre": DEEP, "genrehand": "yes"})
+    track = genre_sources.read_track(path)
+    assert track.by_hand == date.min and track.title == "a", "the title is read off the name"
+    assert _source(track) == genre_sources.BY_HAND
+    assert _source(track, logged={str(path): DAY}) == genre_sources.GUESSED
+
+
 @pytest.mark.parametrize("skipped", ["no-hit", "unmapped-genre", "sources-unread", "no-isrc"])
 def test_a_genre_on_a_file_every_catalogue_missed_is_left_out(skipped):
     track = _track("a")
@@ -115,7 +149,7 @@ def test_every_other_file_is_left_out_by_name():
     assert _source(replace(_track("a"), genres=(DEEP, TECH))) == genre_sources.SEVERAL
     assert _source(_track("a", genre="Electronic")) == genre_sources.TOO_COARSE
     assert _source(_track("a", artist="Various Artists")) == genre_sources.NO_ARTIST
-    assert _source(_track("a", artist="", by_hand=True)) == genre_sources.NO_ARTIST
+    assert _source(_track("a", artist="", by_hand=DAY)) == genre_sources.NO_ARTIST
     assert _source(_track("a")) == genre_sources.NO_RECORD
 
 
@@ -134,19 +168,54 @@ def test_every_other_file_is_left_out_by_name():
         (("Ana Vale", "Low Tide (Cy Marsh & Bo Reed Remix)"), ("Bo Reed", "Another")),
         (("Ana Vale", "Low Tide - Bo Reed Remix"), ("Bo Reed", "Another")),
         (("Ana Vale", "Low Tide (Extended Mix)"), ("Cy Marsh", "Low Tide (Cy Marsh Dub)")),
+        (("Ana Vale", "08A - 122 - Low Tide (Extended Mix)"), ("Cy Marsh", "09A - 126 - Low Tide (Dub)")),
+        (("Cy Marsh", "Ana Vale - Low Tide (Cy Marsh Remix)"), ("Bo Reed", "Low Tide")),
+        (("Cy Marsh", "Ana Vale - Low Tide (Cy Marsh Remix)"), ("Ana Vale", "Another")),
+        *(
+            ((artist, "Low Tide"), ("Bo Reed", "Another"))
+            for artist in (
+                "Ana Vale (feat. Bo Reed)", "Ana Vale [Bo Reed]", "Ana Vale \u00d7 Bo Reed",
+                "Ana Vale \u00b7 Bo Reed", "Ana Vale a.k.a. Bo Reed", "Bo Reed (UK)", "DJ Bo Reed",
+                "The Bo Reed", "B\u00f8 Reed", "BoReed", "Ana Vale y Bo Reed",
+            )
+        ),
+        *(
+            (("Ana Vale", f"Low Tide {version}"), ("Bo Reed", "Another"))
+            for version in (
+                "(Bo Reed Rmx)", "(Bo Reed Re-Edit)", "(Bo Reed Re-Work)", "(Bo Reed Refix)",
+                "(Bo Reed Warehouse Mix)", "(Bo Reed Deep Remix)", "(Bo Reed's Night Mix)",
+                "(Remixed by Bo Reed)", "(Remix by Bo Reed)", "(prod. Bo Reed)", "{Bo Reed Remix}",
+                "Bo Reed Remix", "- Bo Reed Rmx", "w/ Bo Reed",
+            )
+        ),
+        *(
+            (("Ana Vale", f"Low Tide{version}"), ("Bo Reed", "Low Tide"))
+            for version in (" - Live", " Remix", " VIP", " Extended Mix", " Bo Reed Remix", " w/ Cy")
+        ),
     ],
 )
 def test_two_tracks_sharing_an_artist_or_a_title_share_a_key(one, other):
-    first, second = (measure.keys_of(_track("a", artist, title=title)) for artist, title in (one, other))
+    first, second = measure.keyed([_track("a", artist, title=title) for artist, title in (one, other)])
     assert not first.isdisjoint(second)
 
 
 def test_two_strangers_share_nothing_and_one_isrc_is_one_recording():
-    first = _track("a", "Ana Vale", title="Low Tide (Extended Mix)")
-    second = _track("b", "Bo Reed", title="High Noon (Extended Mix)")
-    assert measure.keys_of(first).isdisjoint(measure.keys_of(second))
+    first = _track("a", "Ana Vale (UK)", title="08A - 122 - Low Tide (Extended Mix)")
+    for title in ("High Noon (Extended Mix)", "08A - 122 - High Noon - Live", "High Remix (Dub)"):
+        second = _track("b", "Bo Reed (UK)", title=title)
+        assert measure.keys_of(first).isdisjoint(measure.keys_of(second)), title
     first, second = (replace(one, isrc="GBABC2600001") for one in (first, second))
     assert not measure.keys_of(first).isdisjoint(measure.keys_of(second))
+
+
+def test_every_value_of_an_artist_tag_is_an_artist(silence, tmp_path):
+    path = tmp_path / "a.flac"
+    shutil.copy2(silence, path)
+    assert tags.write_tag_values(path, "artist", ("Ana Vale", "Bo Reed"))
+    track = genre_sources.read_track(path)
+    assert track.artist == "Ana Vale" and track.credits == ("Ana Vale", "Bo Reed")
+    first, second = measure.keyed([track, _track("b", "Bo Reed", title="Another")])
+    assert not first.isdisjoint(second)
 
 
 # 3. The model
@@ -162,7 +231,7 @@ def _example(name: str, artist: str, genre: str, *, says: str = "", title: str =
     noise = np.random.default_rng(int(hashlib.sha256(name.encode()).hexdigest()[:8], 16))
     vector = noise.normal(scale=0.2, size=12)
     vector[SPOTS[says or genre]] += 2.0
-    return measure.example(_track(name, artist, genre, title=title or name), source, vector)
+    return measure.Example(_track(name, artist, genre, title=title or name), source, vector)
 
 
 def _library(genres=(DEEP, TECH, TRANCE), artists: int = 12, each: int = 3) -> list:
@@ -172,9 +241,13 @@ def _library(genres=(DEEP, TECH, TRANCE), artists: int = 12, each: int = 3) -> l
     ]
 
 
-def _measured(examples, *, floor: int = 10, seed: int = 0, neighbours=()) -> dict:
-    rule = measure.Rule.over([*(one.track for one in examples), *neighbours], DECLARED)
-    return measure.figures(measure.measure(examples, rule, floor=floor, seed=seed))
+def _answered(examples, *, floor: int = 10, seed: int = 0) -> measure.Measured:
+    rule = measure.Rule.over([one.track for one in examples], DECLARED)
+    return measure.measure(examples, rule, floor=floor, seed=seed)
+
+
+def _measured(examples, **asked) -> dict:
+    return measure.figures(_answered(examples, **asked))
 
 
 def test_a_genre_that_can_be_heard_is_named_and_beats_the_commonest():
@@ -194,12 +267,14 @@ def test_no_part_shares_a_key_with_what_its_model_was_taught():
         *(_example(f"r{at}", f"Lone {at}", TECH, title=f"Song {at} (Bo Reed Remix)") for at in range(8)),
         *(_example(f"v{at}", f"Cover {at}", DEEP, title=f"Low Tide (Take {at} Edit)") for at in range(8)),
     ]
+    tracks = [one.track for one in examples]
+    keys = measure.keyed(tracks)
     scored = []
     taken = 0
     for fold in range(measure.FOLDS):
-        training, scoring = measure.split(examples, fold, seed=3)
-        taught = frozenset().union(*(examples[at].keys for at in training))
-        heard = frozenset().union(*(examples[at].keys for at in scoring))
+        training, scoring = measure.split(tracks, keys, fold, seed=3)
+        taught = frozenset().union(*(keys[at] for at in training))
+        heard = frozenset().union(*(keys[at] for at in scoring))
         assert training and scoring and taught.isdisjoint(heard)
         scored += scoring
         taken += len(examples) - len(training) - len(scoring)
@@ -215,7 +290,7 @@ def test_an_artists_own_sound_never_counts_as_knowing_the_genre():
         genre = (DEEP, TECH)[who % 2]
         vector = np.random.default_rng(who).normal(size=60)
         examples += [
-            measure.example(_track(f"{who} {at}", f"Player {who}", genre), "by-hand", vector)
+            measure.Example(_track(f"{who} {at}", f"Player {who}", genre), "by-hand", vector)
             for at in range(4)
         ]
     found = _measured(examples)
@@ -260,9 +335,9 @@ def test_a_cut_no_answer_reaches_is_none_right_and_not_zero():
 
 def test_two_runs_give_the_same_figures_and_the_order_handed_in_is_no_matter():
     examples = _library(each=2)
-    once = _measured(examples, seed=7)
-    assert _measured(list(reversed(examples)), seed=7) == once
-    assert _measured(examples, seed=8)["parts"] != once["parts"]
+    once = _answered(examples, seed=7)
+    assert _answered(list(reversed(examples)), seed=7) == once, "to the last digit"
+    assert _answered(examples, seed=8).parts != once.parts
 
 
 def test_the_rule_is_given_the_track_with_its_own_genre_hidden():
@@ -277,9 +352,23 @@ def test_the_verdict_reads_beating_one_of_the_two_as_not_worth_it():
     assert measure_report.verdict(figures) == measure_report.NOT_WORTH
     assert measure_report.verdict({"tracks": 10, "beats_both": True}) == measure_report.WORTH
     assert measure_report.verdict({"tracks": 0, "beats_both": False}) == measure_report.NOTHING
+    # Beating the rule alone, by one that always says the commonest being right as often.
+    alone = (measure.Answer(DEEP, DEEP, 0.9, "", DEEP), measure.Answer(TECH, DEEP, 0.9, "", DEEP))
+    assert measure.figures(measure.Measured(alone, (), {}))["beats_both"] is False
     # A tie with the rule beats nothing.
     tie = (measure.Answer(DEEP, DEEP, 0.9, DEEP, TECH), measure.Answer(TECH, DEEP, 0.9, "", TECH))
     assert measure.figures(measure.Measured(tie, (), {}))["beats_both"] is False
+
+
+def test_each_genres_shares_are_of_the_right_whole():
+    answers = (
+        measure.Answer(DEEP, DEEP, 0.9, TECH, DEEP), measure.Answer(DEEP, TECH, 0.9, DEEP, DEEP),
+        measure.Answer(DEEP, TECH, 0.9, "", DEEP), measure.Answer(DEEP, DEEP, 0.4, "", DEEP),
+        measure.Answer(TECH, DEEP, 0.9, TECH, DEEP),
+    )
+    deep, tech = measure.figures(measure.Measured(answers, (), {}))["genres"]
+    assert (deep["right_share"], deep["named_right_share"], deep["rule_right_share"]) == (50, 66.7, 25)
+    assert (tech["right_share"], tech["named_right_share"], tech["rule_right_share"]) == (0, 0, 100)
 
 
 # 4. How a track is heard
@@ -336,6 +425,30 @@ def test_the_vector_is_the_mean_of_what_reaches_the_last_layer():
     assert network.model.fc_audioset.hooks == [], "the hook is taken off again"
     with pytest.raises(ValueError, match="fc_audioset"):
         sound.vector(object(), np.zeros(32000))
+
+
+def test_a_number_that_is_not_one_and_a_set_too_large_are_reasons(monkeypatch, tmp_path):
+    class Broken(FakeNetwork):
+        def inference(self, batch):
+            self.model.fc_audioset.hooks[0](None, (np.full((1, 1, 4), np.nan).view(_Row),))
+
+    monkeypatch.setattr(vocals, "_VOCAL_LOADER", Broken)
+    monkeypatch.setattr(vocals, "_DECODER", lambda path: np.ones(32000, dtype=np.float32))
+    path = tmp_path / "a.flac"
+    path.write_bytes(b"x")
+    assert sound.hear(path) == (None, vocals.REASON_INFERENCE_FAILED)
+    monkeypatch.setattr(vocals, "is_oversize", lambda path: True)
+    assert sound.hear(path) == (None, vocals.REASON_AUDIO_TOO_LARGE)
+
+
+def test_a_vector_reads_back_as_it_was_handed_over_and_only_for_its_recipe(cfg, tmp_path):
+    path = tmp_path / "a.flac"
+    path.write_bytes(b"x")
+    cache = feature_cache.Cache(cfg, "one")
+    made = cache.put(path, np.array([0.1, 1 / 3]), 1.5)
+    found = feature_cache.Cache(cfg, "one").get(path)
+    assert (made.vector == found.vector).all() and found.seconds == 1.5
+    assert feature_cache.Cache(cfg, "another").get(path) is None
 
 
 def test_a_long_track_is_heard_in_even_windows_and_a_short_one_whole():
@@ -524,6 +637,80 @@ def test_a_model_that_will_not_load_stops_the_run_and_blames_no_track(cfg, libra
     code, envelope = drive(["tag", "measure", "--floor", "5"])
     assert code == int(ExitCode.MODULE_UNAVAILABLE), envelope
     assert not config.state_path(feature_cache.STATE_KEY, cfg).exists()
+
+
+def _said(envelope: dict, key: str) -> str:
+    return next(
+        one["detail"] for one in envelope["data"]["checks"] if one["key"] == f"measure.{key}"
+    )
+
+
+def test_a_folder_is_measured_against_the_rule_of_the_whole_library(cfg, library):
+    for who in range(6):
+        for at in range(3):
+            path = library(f"more {who} {at}", f"{DEEP} Player {who}", DEEP, by="nobody")
+            path.rename(path.parent.parent / path.name)
+    folder = Path(cfg.library.root) / "Music" / DEEP
+    envelope = _run(str(folder))
+    summary = envelope["data"]["summary"]
+    assert summary["tracks"] == 6 and summary["on_record"]["rule"]["right"] == 6
+    assert summary["part"] == f"Music/{DEEP}" and f"the folder Music/{DEEP}" in _said(envelope, "measured")
+    link = Path(cfg.library.root).parent / "way in"
+    link.symlink_to(folder, target_is_directory=True)
+    again = _run(str(link))["data"]["summary"]
+    assert again["heard"]["now"] == 0 and again["on_record"] == summary["on_record"]
+
+
+def test_a_real_guess_renamed_since_is_left_out_and_one_lost_is_counted(cfg, library):
+    path = library("01 Night Swim", "New Player", TECH, by="tag guess")
+    path = path.rename(path.with_name("08A - 122 - 01 Night Swim.flac"))
+    assert tags.write_tags(path, {"title": "08A - 122 - 01 Night Swim"})
+    lost = library("123456789", "Other Player", TECH, by="tag guess")
+    lost = lost.rename(lost.with_name("09A - 122 - Slow Boat.flac"))
+    assert tags.write_tags(lost, {"title": "Slow Boat"})
+    envelope = _run()
+    summary = envelope["data"]["summary"]
+    assert summary["left_out"]["guessed"] == 1 and summary["guesses_untied"] == 1
+    assert "1 files a guess was written on answer to no track" in _said(envelope, "guesses")
+    tag_write_log.path_for().unlink()
+    assert "no record of tag writes" in _said(_run(), "guesses")
+
+
+def test_when_nothing_is_scored_the_reason_is_the_true_one(cfg, library, monkeypatch):
+    envelope = _run("--sample", "4")
+    assert _said(envelope, "verdict").startswith("The sample is too small")
+    assert "A sample of 4 tracks" in _said(envelope, "measured")
+    config.state_path(feature_cache.STATE_KEY, cfg).unlink()
+    monkeypatch.setattr(vocals, "_DECODER", lambda path: None)
+    envelope = _run()
+    assert envelope["data"]["summary"]["verdict"] == measure_report.NOTHING
+    assert _said(envelope, "verdict").startswith("None of the 12 tracks could be listened to")
+
+
+def test_every_genre_not_scored_is_named_heard_or_not(cfg, library):
+    for who in range(6):
+        library(f"broken {who}", f"Low Player {who}", TRANCE)
+    library("rare", "Rare Player", "Disco")
+    for flags in ((), ("--sample", "500")):
+        summary = _run(*flags)["data"]["summary"]
+        assert summary["sample"] is None, "a sample that takes every track is no sample"
+        assert summary["on_record"]["unscored"] == [
+            {"genre": TRANCE, "tracks": 6, "artists": 6, "heard": 0},
+            {"genre": "Disco", "tracks": 1, "artists": 1, "heard": 0},
+        ]
+    report = config.state_path(measure_report.STATE_KEY, cfg).read_text(encoding="utf-8")
+    assert "| Disco | 1 | 1 | 0 |" in report
+
+
+def test_records_that_cannot_be_read_are_said(cfg, library):
+    torn = artifacts.commit(cfg, "a-job", 0, _report("/staging/x.flac", skipped="no-hit")[1])
+    torn.write_text("{", encoding="utf-8")
+    with tag_write_log.path_for().open("ab") as handle:
+        handle.write(b"torn\n")
+    envelope = _run()
+    summary = envelope["data"]["summary"]
+    assert (summary["records_unread"], summary["log_lines_unread"]) == (1, 1)
+    assert "1 tagging records and 1 lines" in _said(envelope, "records-unread")
 
 
 def test_nothing_to_score_is_said_and_is_no_verdict(cfg):
