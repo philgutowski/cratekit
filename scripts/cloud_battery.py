@@ -699,6 +699,8 @@ GUARD_FILES: tuple[str, ...] = (
     "tests/test_app_gate_fixtures.py",
     "tests/test_app_pair_fixtures.py",
     "tests/test_app_backup_fixtures.py",
+    "tests/test_app_pair_kept_fixtures.py",
+    "tests/test_app_unland_fixtures.py",
 )
 
 
