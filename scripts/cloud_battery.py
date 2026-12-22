@@ -14,9 +14,9 @@ on the branch that did not fail on the base is the branch's. Nothing is skipped.
 for this machine, and 0 otherwise. `guards` (U1183) runs ruff, the scan and the
 `GUARD_FILES` alone, read against the baseline when there is one, and exits 1
 red, 0 clean; it writes no verdict, so it is never the battery a merge reads. Both verbs stop on a red ruff or scan, and
-unshallow a shallow clone first (U200). Every failing id is read whole off a
-reporting plugin (U268). Each run writes `.cloud-battery/verdict.json` for the
-mutation driver (U271). Temporary files go in one named place, `disk` or
+unshallow a shallow clone first (U200), as `guards` does. Every failing id is
+read whole off a reporting plugin (U268). Each `baseline` and `compare` run
+writes `.cloud-battery/verdict.json` for the mutation driver (U271). Temporary files go in one named place, `disk` or
 `memory` (U273), and in memory the `ON_DISK` tests run again on disk.
 """
 
@@ -686,6 +686,7 @@ GUARD_FILES: tuple[str, ...] = (
     "tests/test_layering.py",
     "tests/test_duplication.py",
     "tests/test_cli_contract.py",
+    "tests/test_cli_lazy.py",
     "tests/test_adapter_contract.py",
     "tests/test_queued_resume_contract.py",
     "tests/test_write_intent_guard.py",
@@ -770,7 +771,7 @@ def main(argv: list[str]) -> int:
     compare.set_defaults(func=cmd_compare)
     guards = sub.add_parser(
         "guards",
-        help="ruff, the scan and the guard files alone, in a few minutes; records no verdict",
+        help="ruff, the scan and the guard files alone, about a minute; records no verdict",
     )
     guards.set_defaults(func=cmd_guards)
     args = parser.parse_args(argv)

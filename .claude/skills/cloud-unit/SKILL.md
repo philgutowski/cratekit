@@ -183,7 +183,7 @@ session that dies leaves its work where the next one resumes it. At the end
 of the build run the guards, ruff, the scan and the guard files a new verb,
 literal or write most often trips, in about a minute (U1183):
 
-    .venv/bin/python scripts/cloud_battery.py guards     # guards clean, or guards red: <ids>
+    .venv/bin/python scripts/cloud_battery.py guards     # its last line: guards clean, or guards red with each id
 
 Fix a red guard before the review and before the full battery; an id the
 baseline holds is the machine's and leaves it clean. It writes no verdict, so

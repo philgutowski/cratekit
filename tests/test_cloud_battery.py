@@ -846,11 +846,18 @@ def test_guards_records_no_verdict_so_a_release_cut_is_still_refused(guarded, mo
 
 def test_guards_unshallows_a_shallow_clone_first(origin, tmp_path, monkeypatch, places):
     clone, _ = _shallow_clone(origin, tmp_path, monkeypatch)
-    monkeypatch.setattr(battery, "GUARD_FILES", ())
-    monkeypatch.setattr(
-        battery, "_run_suite", lambda place, extra=(): (_report(), "3 passed", 0))
+    (clone / "tests").mkdir()
+    (clone / "tests" / "test_g.py").write_text("", encoding="utf-8")
+    monkeypatch.setattr(battery, "GUARD_FILES", ("tests/test_g.py",))
+    runs = []
+
+    def fake_run(place, extra=()):
+        runs.append((place, tuple(extra), _is_shallow(clone)))
+        return _report(), "3 passed", 0
+    monkeypatch.setattr(battery, "_run_suite", fake_run)
     assert battery.cmd_guards(None) == 0
-    assert _is_shallow(clone) == "false"
+    # Unshallowed before the run, and the run is of the guard files alone.
+    assert runs == [("disk", ("tests/test_g.py",), "false")]
 
 
 def test_the_guards_verb_is_on_the_command_line(monkeypatch):
