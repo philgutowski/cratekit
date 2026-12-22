@@ -1250,6 +1250,8 @@ the same kill and it is filed as the base's. Ledger only.
 
 **Closes when:** a test drives a pass at its first landing of a year with an owned twin approved first, and the landing is approved after it.
 
+**Closed 2026-12-22, U1172 (#1687).** `tests/test_u1172_year_folder_once.py` drives a real native landing and the owned step's real twin on one disposable database with no `Custom Playlists 2027`, their gates answered with `run decide` in both orders. Whichever is approved second refuses `decision-stale`, writing nothing, and planned again it writes into the folder the first made, so one folder holds both twins. The same holds for a folder made by hand between plan and answer and for a pass begun on New Year's Eve. A landing on the rehearsal rule is refused to the app until rehearsed again, recorded as its own residual. No code change was needed.
+
 ---
 
 ## R-2673. The night's line and the app's notification do not name the owned gates waiting
@@ -2855,6 +2857,8 @@ or the floor is held above zero. Ledger only.
 **Measured cost.** Driven by U1146's round two review and again by its author, with the date `batch_name` reads moved to 2027-01-02: `test_a_home_holding_a_jobs_twin_name_makes_it_in_the_year_folder_and_says_why` and `test_two_jobs_one_homed_and_one_not_each_land_in_their_own_folder` fail, on origin/main's code as on the branch. No verb's user pays; every battery reads two new failures from New Year.
 
 **Closes when:** the file pins `batch_name.calendar_today` and `batch_name.today` to its year, as U1146 did for the account playlist landing fixture. Ledger only.
+
+**Closed 2026-12-22, U1172 (#1687).** `tests/test_twin_homes_move.py` pins both seams to a day of its `YEAR`. The two tests fail on the base with the clock moved to 2027-01-02 by libfaketime and pass on the branch on either clock.
 
 ---
 
