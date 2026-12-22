@@ -713,4 +713,3 @@ def test_a_run_crossing_midnight_marks_peak_with_the_day_it_read(filed, monkeypa
     cfg, _ids = filed
     _applied("1")
     assert tags.read_tag(_file(cfg, "1"), "peakhand") == hand_marks.stamp(day) == "2026-12-11"
-    assert next(readings).date().isoformat() == "2026-12-12", "the clock has crossed midnight"

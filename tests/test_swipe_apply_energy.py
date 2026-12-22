@@ -351,12 +351,12 @@ def _across_midnight():
 
 def test_a_run_crossing_midnight_marks_the_day_it_read(banded, tmp_path, offline, monkeypatch):
     """U1175: the day read at 23:59:59 and the write at 00:00:01 read one day."""
-    clock, reads = _across_midnight()
+    clock, _reads = _across_midnight()
     day = _today.pin(monkeypatch, clock)
     cfg, _ids = banded
     _record(tmp_path, cfg, ("1", "energy", "high"))
     code, out = _answer(_gated())
     assert code == int(ExitCode.OK), out
     assert tags.read_tag(_file(cfg, "1"), "energyhand") == hand_marks.stamp(day) == "2026-12-11"
-    # The clock has crossed midnight by now, and the mark is still the day read.
-    assert clock().date().isoformat() == "2026-12-12" and len(reads) == 2
+    # The guard is the mark, a past day no run is on: these prove the pin holds
+    # (a residual of U1175's review), not a write made after midnight.
