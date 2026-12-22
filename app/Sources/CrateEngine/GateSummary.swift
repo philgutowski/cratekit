@@ -233,7 +233,8 @@ public struct GateSummary: Equatable, Sendable {
 
     static let pairNotApplied = "The app does not approve these rekordbox playlist changes: it approves them"
         + " only over a rehearsal equal to this plan, or a plan that only adds and needs none."
-        + " Skip them, or rehearse the pair again and the next sync shows it."
+        + " Skip them, or rehearse the rekordbox half at the terminal with crate --run RUN sync pair --rehearse,"
+        + " RUN the run Details names, then open this approval again."
 
     /// What one pair gate writes, from its `pairs to sync` fact and its
     /// items: each twin and account playlist with the tracks it adds, takes
