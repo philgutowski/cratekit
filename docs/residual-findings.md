@@ -4533,3 +4533,61 @@ the wrong group of `board.py local`, its body still read whole at the sitting.
 **Measured cost.** Maintainer facing: each test is tied to the shape of the seam it patches, so a refactor of that seam can leave the guard unheld with the test still green. No user cost; the guards behave as designed.
 
 **Closes when:** each of those tests builds its input through the fixture library or the verb, or the record of the unit that does so names the seam as the only producer. Ledger only.
+
+---
+
+## R-2871. The guards verb's temporary place check and its baseline place kill no test, and a machine that cannot give the place reads red, not refused
+
+**Found:** at the review of the U1183 branch, U1183, 2026-12-22.
+
+**The mechanism.** `cmd_guards` in `scripts/cloud_battery.py` checks
+`refusal_for(place)` and takes the baseline's place, disk or memory, before
+it runs the guard files. Removing the check (the run directory then refuses
+on its own, with another message) or forcing the place to disk killed no
+test in `tests/test_cloud_battery.py`, since every test baseline is on disk.
+A machine that cannot give the place prints `guards red` and exits 1, where
+`compare` exits 2 for the same condition.
+
+**Measured cost.** None to a person: `guards` is a builder's early check and
+never a verdict a merge, a cut or the driver reads, and the full `compare`
+refuses the same machine on its own. Driven by the review, two zero kills.
+
+**Closes when:** a test drives `guards` against a memory baseline and a
+refused place, and the refusal says `REFUSED` with its own exit code. Ledger
+only.
+
+---
+
+## R-2872. Discogs' second question reads one act named with a spaced "&" or a comma as several artists, and a title's "Ft" for feet as a credit
+
+**Found:** at the review of #1700, U1197, 2026-12-22.
+
+**The mechanism.** After a miss `titles.first_credited` splits a credit at a spaced "&" or a comma, and nothing in the text tells the duo "Salt & Harbor", or "Marlow, The Potter", from two artists. The second question asks "Salt", and a release by an artist called exactly "Salt" that carries the same title passes the shared matcher and the whole name guard. In the same way `titles.without_feature_credit` reads the "Ft" of "Ten Ft Tall" as a feature credit, as the shared matcher does, and asks "Ten".
+
+**Measured cost.** Driven with fakes through `tag folder`: the file takes the other recording's genre, where it stayed untagged before U1197. Whether Discogs holds such a release for a real file was not measured, since no container calls it. The file's record says `question: second` and what was asked, so a pass can be read for it.
+
+**Closes when:** a pass's matches with `question` `second` are read at a sitting and either none is wrong this way, or the acts it names are guarded. Ledger only, since the producer is unmeasured.
+
+---
+
+## R-2873. test_an_id_above_the_bound_that_is_the_files_inode_is_not_random assumes a temporary file's inode is above the two million bound, so it fails on a filesystem that hands out lower ones
+
+**Found:** at the battery of #1684, U1182, 2026-12-22.
+
+**The mechanism.** `tests/test_repair_rows.py`'s test writes a row whose file id is its file's own inode and expects the plan to read it as past the bound (`bound=2000000`) and matched. On a cloud container whose temporary filesystem gave inodes near 712,000, the id is within the bound, so the plan counts three within bound and none matched, and the test fails alone and in the suite. It passed at the base's baseline on the same container an hour earlier, and neither the test nor `src` changed between the two runs: the inode numbers moved.
+
+**Measured cost.** None to a DJ: the planner is right, the fixture's premise is the machine's. A cloud battery reads it as newly failing when the container's inodes fall below the bound.
+
+**Closes when:** the test makes a file id above the bound that equals what the planner reads as the file's inode (by faking the stat it reads, or choosing a bound under the fixture's inode), so it no longer depends on where the filesystem is in its inode table. Ledger only.
+
+---
+
+## R-2874. The release cut's README read back in write_version kills no test, since it reruns the regexes the write just used
+
+**Found:** at the review of #1684, U1182, 2026-12-22.
+
+**The mechanism.** `scripts/release.py`'s `write_version` reads the README back after writing it and refuses when `readme_version_problem` finds a pin other than the new version. The read runs the same `README_PIN_RES` the substitution used, so it can disagree only if the file write itself fails without raising. The review replaced the check with `problem = None` and all 49 tests in `tests/test_release.py` still passed.
+
+**Measured cost.** None reached: no input the review built produces a read back that differs, so it is a defensive line, not a guard. A maintainer might read it as a tested guarantee.
+
+**Closes when:** a test drives a write that lands a different text (a fake filesystem whose write is lost), or the line is dropped and the record says the substitution is its own proof. Ledger only.

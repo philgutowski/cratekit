@@ -9,11 +9,15 @@ on the branch that did not fail on the base is the branch's. Nothing is skipped.
     .venv/bin/python scripts/cloud_battery.py baseline      # on the base commit
     .venv/bin/python scripts/cloud_battery.py compare       # on the branch
 
+    .venv/bin/python scripts/cloud_battery.py guards        # the guard files alone
+
 `compare` exits 1 when anything is newly failing, 2 when there is no baseline
-for this machine, and 0 otherwise. Both verbs stop on a red ruff or scan, and
-unshallow a shallow clone first (U200). Every failing id is read whole off a
-reporting plugin (U268). Each run writes `.cloud-battery/verdict.json` for the
-mutation driver (U271). Temporary files go in one named place, `disk` or
+for this machine, and 0 otherwise. `guards` (U1183) runs ruff, the scan and the
+`GUARD_FILES` alone, read against the baseline when there is one, and exits 1
+red, 0 clean; it writes no verdict, so it is never the battery a merge reads. Both verbs stop on a red ruff or scan, and
+unshallow a shallow clone first (U200), as `guards` does. Every failing id is
+read whole off a reporting plugin (U268). Each `baseline` and `compare` run
+writes `.cloud-battery/verdict.json` for the mutation driver (U271). Temporary files go in one named place, `disk` or
 `memory` (U273), and in memory the `ON_DISK` tests run again on disk. The
 baseline names the rclone it measured with, or `none`, and `compare` refuses a
 run with another (U1176).
@@ -31,6 +35,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -743,6 +748,80 @@ def record_run(
     os.replace(partial, STATE / RUN_RECORD_NAME)
 
 
+#: The guard files a new verb, literal or write most often trips (U1183), each confirmed to
+#: exist by a test. `guards` runs ruff, the scan and these alone, and records no verdict.
+#: `tests/test_behaviour_compare.py` stays out: intermittent (R-2660, R-2816) and slow.
+GUARD_FILES: tuple[str, ...] = (
+    "tests/test_reserved_causes.py",
+    "tests/test_reserved_pins_reader.py",
+    "tests/test_import_rules.py",
+    "tests/test_layering.py",
+    "tests/test_duplication.py",
+    "tests/test_cli_contract.py",
+    "tests/test_cli_lazy.py",
+    "tests/test_adapter_contract.py",
+    "tests/test_queued_resume_contract.py",
+    "tests/test_write_intent_guard.py",
+    "tests/test_gate_pins.py",
+    "tests/test_docs_current.py",
+    "tests/test_crate_sync_skill.py",
+    "tests/test_rekordbox_visit_skill.py",
+    "tests/test_attended_orchestrator_skill.py",
+    "tests/test_app_fixtures.py",
+    "tests/test_app_gate_fixtures.py",
+    "tests/test_app_pair_fixtures.py",
+    "tests/test_app_backup_fixtures.py",
+    "tests/test_app_pair_kept_fixtures.py",
+    "tests/test_app_unland_fixtures.py",
+)
+
+
+def missing_guard_files(root: Path | None = None) -> list[str]:
+    """The named guard files absent from the checkout at ``root``."""
+    root = ROOT if root is None else root
+    return [name for name in GUARD_FILES if not (root / name).is_file()]
+
+
+def cmd_guards(args) -> int:
+    """Ruff, the scan and the guard files, read against the baseline; never a merge verdict."""
+    started = time.monotonic()
+    if (reason := ensure_full_history()) is not None:
+        print(f"history: REFUSED, {reason}")
+        print("guards red: the history could not be read")
+        return 1
+    if not static_checks():
+        print("guards red: ruff or the scan")
+        return 1
+    missing = missing_guard_files()
+    if missing:
+        print(f"guards red: guard file(s) missing, {', '.join(missing)}")
+        return 1
+    base = read_baseline()
+    place = base.place if base is not None else DEFAULT_PLACE
+    why = refusal_for(place)
+    if why is not None:
+        print(f"temporary files: REFUSED, {why}")
+        print("guards red: the guard files could not be run")
+        return 1
+    report, summary, _ = _run_suite(place, GUARD_FILES)
+    ids = read_report(report, summary)
+    machine = sorted(ids & base.ids) if base is not None else []
+    yours = sorted(ids - set(machine))
+    print(f"guard files at {head()}: {summary} in {time.monotonic() - started:.0f}s")
+    if base is None:
+        note = ", no baseline was read"
+    else:
+        note = f", read against the baseline at {base.commit}"
+        print(f"failing, the machine's: {len(machine)}")
+        for one in machine:
+            print(f"  {one}")
+    if yours:
+        print(f"guards red{note}: {', '.join(yours)}")
+        return 1
+    print(f"guards clean{note}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -764,6 +843,11 @@ def main(argv: list[str]) -> int:
         "when it names the other",
     )
     compare.set_defaults(func=cmd_compare)
+    guards = sub.add_parser(
+        "guards",
+        help="ruff, the scan and the guard files alone, about a minute; records no verdict",
+    )
+    guards.set_defaults(func=cmd_guards)
     args = parser.parse_args(argv)
     return args.func(args)
 

@@ -411,7 +411,11 @@ full history (U200) and compare failing ids whole (U268), refusing a baseline
 whose header does not end `history full ids whole` or does not name the
 `rclone` it was measured with, and refusing a run with another rclone; `--temp memory` is not
 for a merge battery until Phillip answers #702 (U273). `docs/DEVELOPING.md`
-has the mechanics. Nothing is skipped or marked, a newly failing test is the
+has the mechanics. `cloud_battery.py guards` (U1183)
+runs ruff, the scan and the guard files alone in about a minute, after the
+build and after each fix round, so a red guard is fixed before the full run;
+it records no verdict and is never the battery, which is `compare` alone.
+Nothing is skipped or marked, a newly failing test is the
 branch's, and one that fails only under a parallel run on ext4 is rerun alone
 before it is called either. The macOS battery is owed by `main`, never by a
 unit: a record's OWED paragraph names it, no card is filed for it, and
