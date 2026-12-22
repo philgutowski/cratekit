@@ -4844,3 +4844,63 @@ the named function, as it does for `assert_may_apply`. Ledger only.
 **Measured cost.** Driven at the review on the disposable native library: the phone is told the Mac's refusal in its card, then shows nothing; the landing lands once a person rehearses and answers it at the Mac (`run decide ... --actor session --continue`). The app's own Approve through `run decide` leaves the identical state (U964), so this is not new to the phone.
 
 **Closes when:** a refused continuation clears or marks the answer it refused, for the app and the phone alike, so the gate reads as waiting again. Ledger only: no data is lost and the refusal is said.
+
+---
+
+## R-2889. A nightly macOS run that reads no junit report leaves the next night with no comparison
+
+**Found:** at U1175's dispatched runs on the branch, 2026-12-22.
+
+**The mechanism.** `scripts/macos_battery_summary.py` writes a record that says the report was unread when the suite left no junit report, and the workflow saves it as that run's entry. The next run restores that entry, the newest under the prefix, and reads it as no comparison, though an older record with ids may still be in the cache. Run 51077921313 restored the entry of the diagnostic run 51076435810, which stopped before the suite, and said no earlier run's ids were found.
+
+**Measured cost.** One night's line says nothing is compared where it could have compared against the night before that. It never reads as nothing new.
+
+**Closes when:** a run with no report saves no entry, or the restore walks back to the newest entry holding ids. Ledger only.
+
+---
+
+## R-2890. The day pin's entry for the mirror's edits kills no test
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** `tests/_today.py` pins the day in `cratekit.swipe.energies`, `cratekit.tagging.peak` and `cratekit.organize.mirror_edits`. Dropping `mirror_edits` from `DAY_READERS` leaves the energy, peak and tag peak files green, since the writes they drive take the day from the other two. The entry is defensive and nothing proves it is needed.
+
+**Measured cost.** None: a test only seam. A write that read the day through `mirror_edits` alone would be pinned, but no test reaches it.
+
+**Closes when:** a test drives a write whose day only `mirror_edits` reads, or the entry is removed. Ledger only.
+
+---
+
+## R-2891. A re-run of the nightly macOS run compares its failing ids against its own first attempt
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** `.github/workflows/macos-battery.yml` saves each run's failing ids under `macos-battery-ids-<run id>-<attempt>` and restores the newest entry under the prefix `macos-battery-ids-`. A second attempt of the same run would restore the first attempt's entry, so its line compares a commit against itself and reads "new since" the same sha.
+
+**Measured cost.** Not driven: it rests on GitHub's newest entry rule for a prefix, and the producer is a person pressing Re-run. The line names the earlier sha, so a reader can see it is the same commit.
+
+**Closes when:** the restore skips an entry of the same run id, or a re-run is shown to restore the run before. Ledger only.
+
+---
+
+## R-2892. The guard on a day read at import misses a method alias and a time read through fromtimestamp
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** `tests/test_no_day_read_at_import.py` refuses a module level `date.today()`, `datetime.now()`, `datetime.today()` or `datetime.utcnow()` under any import alias. It returns nothing for `today = date.today` followed by `TODAY = today()`, for `date.fromtimestamp(time.time())`, or for `functools.partial(date.today)()`, each of which reads the day at import too.
+
+**Measured cost.** None today: the review grepped `tests/` for module level `time.time`, `fromtimestamp` and `strftime` assignments, and for module or session scoped fixtures that read the day, and found none. The guard flags exactly the four base files the card fixed.
+
+**Closes when:** the guard follows a name bound to one of those methods, and a call of `fromtimestamp` on `time.time()`, or a test shows none can appear. Ledger only.
+
+---
+
+## R-2893. The midnight tests prove the day pin holds, not a write made after midnight
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** The midnight tests in `tests/test_swipe_apply_energy.py`, `tests/test_swipe_apply_peak.py` and `tests/test_tag_peak.py` read a stand in clock at 23:59:59 through `tests/_today.py`, which replaces `date` in the modules that stamp a hand mark, so the write can never see 00:00:01. What kills a reader that leaves the pin is the mark asserted at 2026-12-11: the review made `peak.py` and `energies.py` each read `datetime.now()` and the matching tests failed with today's date.
+
+**Measured cost.** None to a user: a test only seam. The guard is lost on a run made on a real 2026-12-11.
+
+**Closes when:** the stamping modules take the day through a seam a test can advance between the read and the write, or the tests pin a day no run can fall on. Ledger only.
