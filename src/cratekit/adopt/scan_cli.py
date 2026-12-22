@@ -154,7 +154,8 @@ def handle(job, item, cfg) -> jobs.Produced:
         )
     declared = active_taxonomy.load(cfg)
     (classified,) = scan_engine.scan_rows(
-        [row], declared, root=cfg.library.root, prefix_map=collection.prefix_rules(cfg)
+        [row], declared, root=cfg.library.root, prefix_map=collection.prefix_rules(cfg),
+        tools=cfg.library.tools_folder,
     )
     return artifacts.produced(
         cfg,

@@ -75,15 +75,22 @@ def shown_place(place: plan_engine.Predicted) -> str:
         return f"{place.bucket} / {place.sub}{vocal}"
     if place.disposition is Disposition.NEEDS_GENRE:
         return "placed nowhere: no genre adoption can file"
+    if place.disposition is Disposition.EXCLUDED:
+        # The one exclusion a prediction makes (U1169).
+        return "placed nowhere: left alone, the genre tree does not file it"
     return f"placed nowhere: {place.disposition}"
 
 
-def predict(declared: taxonomy.Taxonomy, rows: Sequence[native.RowPlan]) -> tuple[Prediction, ...]:
+def predict(
+    declared: taxonomy.Taxonomy, rows: Sequence[native.RowPlan], *, tools: str | None
+) -> tuple[Prediction, ...]:
     """Where adoption would file each row to be added, read off the plan and its file.
 
     The genre is the row's (U163), the word adoption reads; the energy and
     the peak hand mark (U1125) the file's, through one open, unreadable
-    predicting as none and unmarked, as the scan records it.
+    predicting as none and unmarked, as the scan records it. ``tools`` is the
+    configured tools folder, so a row the genre tree leaves alone (U1169) is
+    predicted as the scan will carry it, excluded.
     """
     predicted: list[Prediction] = []
     for row in rows:
@@ -96,7 +103,8 @@ def predict(declared: taxonomy.Taxonomy, rows: Sequence[native.RowPlan]) -> tupl
             Prediction(
                 target=row.target,
                 place=plan_engine.predicted_place(
-                    declared, genre, energy, vox=row.vox, peak=peak
+                    declared, genre, energy, vox=row.vox, peak=peak,
+                    path=str(row.target), tools=tools,
                 ),
             )
         )

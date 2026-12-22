@@ -80,6 +80,13 @@ class Readability(StrEnum):
     #: probed. The remedy is none: the file is not the library's.
     OUTSIDE_ROOT = "outside-root"
 
+    #: A track the genre tree leaves alone (U1169), by
+    #: :func:`cratekit.core.routing.left_alone`: its file is under the tools
+    #: folder, or its genre is punctuation alone, as a separator's is. Named and
+    #: left out, never probed or filed; the remedy is none, it is not music the
+    #: tree sorts.
+    LEFT_ALONE = "left-alone"
+
 
 #: The categories a track can be adopted FROM, as a set, so a new category is
 #: never silently adoptable.
@@ -320,6 +327,7 @@ def scan_rows(
     second_reader: Callable[[Path], str | None] | None = None,
     peak_reader: Callable[[Path], bool] | None = None,
     confine_to_root: bool = True,
+    tools: str | None = None,
 ) -> Iterator[ScannedTrack]:
     """Classify every row, once, in one walk.
 
@@ -338,6 +346,11 @@ def scan_rows(
     and with its path kept so a gate can name it (U956): the root is what
     adoption files. ``confine_to_root`` is False only for a walk that files
     nothing, the tag verbs', which read such a row as they always have.
+
+    A ROW THE GENRE TREE LEAVES ALONE IS EXCLUDED, ``left-alone`` (U1169), on a
+    walk that files: its file under ``tools``, the configured tools folder,
+    or its genre punctuation alone, by the one rule every filer reads. A walk
+    that files nothing reads it as it always has.
     """
     for row in rows:
         if row.deleted:
@@ -345,6 +358,12 @@ def scan_rows(
         path, readability = _resolved_path(row.recorded, root=root, prefix_map=prefix_map)
         if readability is None and confine_to_root and not within_root(path or "", root):
             readability = Readability.OUTSIDE_ROOT
+        if (
+            readability is None
+            and confine_to_root
+            and routing.left_alone(row.genre, path=path, tools=tools) is not None
+        ):
+            readability = Readability.LEFT_ALONE
         if readability is None:
             try:
                 readability = probe(Path(path or ""))

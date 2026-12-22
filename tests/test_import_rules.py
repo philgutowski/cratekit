@@ -179,7 +179,14 @@ TOGGLE_HOMES = {
 #: open: the other names the band needed were kept out by asking routing.energy_sub,
 #: and the alternatives here were a second open per file on every census or a copy of
 #: the level's conversion in adopt.
-CORE_NAMES_CEILING = 439
+#:
+#: 2026-12-22, U1169, approved by the orchestrator for #1662, raised by one for
+#: routing.left_alone, the one exclusion every filer asks before it chooses a bucket,
+#: which adopt's census and the landing's prediction read beside write's derivation, so
+#: a separator in the tools folder or a genre of punctuation alone is filed by none. No
+#: trade was open: it replaces no name a feature package used, and the alternatives were
+#: a copy of the rule in adopt or a wrapper on Config that hides it from this count.
+CORE_NAMES_CEILING = 440
 
 
 # ── Fixtures: a package of synthetic modules ─────────────────────────────────

@@ -80,7 +80,7 @@ def _truth(genre: str | None, energy: int | None, name: str = "a.flac") -> rebui
 
 
 def _derive(declared, truth):
-    return rebuild.derive_from_taxonomy(declared, truth, vocal_threshold=None)
+    return rebuild.derive_from_taxonomy(declared, truth, vocal_threshold=None, tools=None)
 
 
 # The brief's routing scenarios

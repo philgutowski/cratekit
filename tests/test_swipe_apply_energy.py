@@ -94,7 +94,7 @@ def _energy_states(cfg) -> dict[str, tuple[str, str]]:
 def _bands_of(cfg, row: str) -> set[str]:
     """The playlists routing files the row's file into, read off its tags as ``route resort`` does."""
     placements, _gaps = rebuild.derive_from_taxonomy(
-        DECLARED, [rebuild.read_truth(_file(cfg, row))], vocal_threshold=None
+        DECLARED, [rebuild.read_truth(_file(cfg, row))], vocal_threshold=None, tools=None
     )
     return {routing_pass.destination(DECLARED, one.bucket, one.sub)[1] for one in placements}
 
