@@ -44,12 +44,17 @@ from tests.test_paths_resolved import (  # noqa: F401 - fixtures
 
 SOURCE = "F1E2-D3C4"
 SECOND = "A9B8-C7D6"
-#: A snapshot stamp an hour ago, before the live database the fixture builds.
-EARLIER = backup.stamp_for(datetime.now(timezone.utc) - timedelta(hours=1))
 #: A drive name rekordbox recorded the rows under, which is neither drive.
 BASE_DRIVE = "/srv/original-drive"
 #: The backup remote's name; its folders are local ones here.
 REMOTE = "remote:"
+
+
+@pytest.fixture
+def earlier() -> str:
+    """A snapshot stamp an hour before the test, before the live database the
+    fixture builds; read at use, never at import (U1175)."""
+    return backup.stamp_for(datetime.now(timezone.utc) - timedelta(hours=1))
 
 
 @pytest.fixture(autouse=True)
@@ -577,20 +582,20 @@ def test_an_unmarked_snapshot_is_refused_even_when_named(library):
     assert cause.detail["refusal"] == str(backup.Refusal.SNAPSHOT_IDENTITY_UNRECORDED)
 
 
-def test_a_snapshot_older_than_the_last_database_write_is_refused(library):
+def test_a_snapshot_older_than_the_last_database_write_is_refused(library, earlier):
     shutil.rmtree(library.snapshots)
-    library.take_snapshot(stamp=EARLIER)
+    library.take_snapshot(stamp=earlier)
     cause = _target_refused(library)
     assert "after the snapshot" in cause.message
     assert any("crate backup run --check" in step for step in cause.remediation.steps)
 
 
-def test_a_rolled_back_database_is_not_read_as_unchanged_by_its_old_time(library):
+def test_a_rolled_back_database_is_not_read_as_unchanged_by_its_old_time(library, earlier):
     """A restore copies the capture's old modification time back with it; the
     change time it cannot set says the database changed after the snapshot."""
     shutil.rmtree(library.snapshots)
-    library.take_snapshot(stamp=EARLIER)
-    rolled_back = backup.stamp_time(EARLIER).timestamp() - 3600
+    library.take_snapshot(stamp=earlier)
+    rolled_back = backup.stamp_time(earlier).timestamp() - 3600
     os.utime(library.live, (rolled_back, rolled_back))
     cause = _target_refused(library)
     assert "after the snapshot" in cause.message

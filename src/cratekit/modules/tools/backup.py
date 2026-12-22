@@ -1040,11 +1040,29 @@ def _count(stats: Mapping[str, object], key: str) -> int | float | None:
     return value
 
 
+def _files_checked(stats: Mapping[str, object]) -> int | float | None:
+    """The files rclone found on both sides, without the directories it counts.
+
+    rclone 1.76 counts a directory whose modification time it set as a check
+    (``updatedDirs``), so a first mirror into an empty remote said it checked
+    a file on both sides (R-2313, read off a macOS runner with U1175); 1.60
+    sets none and reports no ``updatedDirs``. A count of directories larger
+    than the checks is unread, never zero.
+    """
+    checks = _count(stats, "checks")
+    if checks is None or "updatedDirs" not in stats:
+        return checks
+    directories = _count(stats, "updatedDirs")
+    if directories is None or directories > checks:
+        return None
+    return checks - directories
+
+
 def comparison_report(command: Command, result: CommandResult) -> dict[str, object]:
     """What one mirror's comparison did: the mode, the time, and the counts.
 
     A count that could not be read is None, never zero. ``checked`` is rclone's
-    count of files found on both sides; ``seconds`` is the whole command, and
+    count of files found on both sides (:func:`_files_checked`); ``seconds`` is the whole command, and
     ``transfer_seconds`` rclone's own total. The last totals logged are read.
     """
     stats: Mapping[str, object] = {}
@@ -1055,7 +1073,7 @@ def comparison_report(command: Command, result: CommandResult) -> dict[str, obje
     return {
         "mode": comparison_mode(command),
         "seconds": result.elapsed,
-        "checked": _count(stats, "checks"),
+        "checked": _files_checked(stats),
         "sent": _count(stats, "transfers"),
         "sent_bytes": _count(stats, "bytes"),
         "transfer_seconds": _count(stats, "transferTime"),

@@ -289,6 +289,7 @@ KEBAB_LITERALS = {
         'source-unsupported',
         'split-invalid',  # 2026-12-14, U1123.
         'staging-held',  # 2026-11-21, U293
+        'status-owed-unreadable',  # 2026-12-22, U1188
         'swipe-batch-invalid',  # 2026-12-01, U985
         'swipe-cap-invalid',  # 2026-12-01, U1003
         'swipe-login-item-crate-unresolved',  # 2026-12-01, U1008
