@@ -96,7 +96,10 @@ def day_reads_at_import(source: str) -> list[int]:
         "import datetime as dt\nTODAY = dt.date.today()\n",
         "from datetime import date\nclass Held:\n    TODAY = date.today()\n",
         "from datetime import date\ndef f(day=date.today()):\n    return day\n",
-        "from datetime import date\nimport pytest\n@pytest.mark.parametrize('d', [date.today()])\ndef test(d):\n    pass\n",
+        "\n".join([
+            "from datetime import date", "import pytest",
+            "@pytest.mark.parametrize('d', [date.today()])", "def test(d):", "    pass", "",
+        ]),
         "from datetime import date\nif True:\n    TODAY = date.today()\n",
     ],
     ids=["plain", "aliased", "now", "module-utcnow", "module-alias", "class-body", "default",
