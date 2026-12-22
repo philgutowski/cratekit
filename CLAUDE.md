@@ -143,7 +143,9 @@ hunt what a green suite cannot see, as METHOD lists.
   order` (U1193), `tag rows`, `tag suggest` and `tag set` (U1179) by theirs,
   each refusing an unrehearsed apply, as `repair numbers`, `repair rows` and
   `repair link` do, while `metadata mytags-vocals`, `inbox refill` and `intake
-  inspiration` classify their plans on the rule (U1180); every other verb rehearses
+  inspiration` classify their plans on the rule (U1180), and so by theirs
+  `organize`'s rekordbox side, `intake shelve`, `route inbox` and `route
+  pending`, `intake file` being on the rule (U1194); every other verb rehearses
   every write, and `crate swipe apply` always. `tests/test_rehearsal_coverage.py`
   fails the build on a verb the registry says writes the database that is
   neither on the rule in code nor on its named exemption list (U1178). The code

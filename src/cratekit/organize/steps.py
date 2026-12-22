@@ -21,6 +21,7 @@ from functools import partial
 from typing import Any
 
 from cratekit.cli.output import digest_of
+from cratekit.core import config
 from cratekit.core.cause import Cause, CratekitError
 
 #: A step's states, one word each.
@@ -52,6 +53,19 @@ class Step:
     #: The refusal an apply raised, kept whole so a re-raise keeps its type.
     error: CratekitError | None = None
     warnings: list[dict[str, str]] = field(default_factory=list)
+    #: Every change the step makes to what the library holds, in words, as the
+    #: rehearsal rule counts them (U1194).
+    changes: list[str] = field(default_factory=list)
+    #: Each membership already held that the step's commits would move, in words:
+    #: no part of its plan, so a rehearsal is bound to it beside the digest. Read by
+    #: ``read_moves`` once, when the rule is asked.
+    moves: list[str] = field(default_factory=list)
+    read_moves: Callable[[], Iterable[str]] | None = None
+    #: The step's write made on a rehearsal's copy, given the copy's config;
+    #: ``None`` when nothing of it can be made there.
+    rehearse: Callable[[config.Config], dict[str, Any]] | None = None
+    #: Why a rehearsal does not write the step, or leaves part of it out; empty when it writes it whole.
+    unrehearsed: str = ""
 
     @property
     def writes(self) -> bool:
@@ -88,15 +102,22 @@ def planned_step(
     key: str, title: str, writes: bool, detail: str, *, digest: str | None = None,
     counts: dict[str, Any] | None = None, items: Iterable[dict[str, Any]] = (),
     apply: Callable[[Step], dict[str, Any]] | None = None,
+    changes: Iterable[str] = (),
+    read_moves: Callable[[], Iterable[str]] | None = None,
+    rehearse: Callable[[config.Config], dict[str, Any]] | None = None,
 ) -> Step:
     """A step its verb planned: ``planned`` when it writes, else ``nothing``.
 
     ``apply`` is handed the step, so a write can add the warnings it raised.
+    ``changes``, ``read_moves`` and ``rehearse`` are the rehearsal rule's (U1194), kept only when it writes.
     """
     state = PLANNED if writes else NOTHING
     step = Step(key, title, state, detail, digest, dict(counts or {}), list(items))
     if writes and apply is not None:
         step.apply = partial(apply, step)
+        step.changes = list(changes)
+        step.read_moves = read_moves
+        step.rehearse = rehearse
     return step
 
 

@@ -254,7 +254,7 @@ PIPELINE_VERBS: tuple[Entry, ...] = (
     Entry(
         name="route.inbox",
         summary="route the intake folder into the declared taxonomy, or an export's with --export",
-        module="cratekit.write.routing_cli", builder="build_inbox", handler_key="route.inbox",
+        module="cratekit.cli.verbs.route_inbox", builder="build_inbox", handler_key="route.inbox",
         feature_rows=(14,), source_scripts=("dj-sort-inbox",), emits=frozenset({"plan"}),
         output_schema="plan/1",
         # ``--export`` writes a new file beside an export for a bridge tree (U86).

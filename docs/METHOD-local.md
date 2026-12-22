@@ -85,7 +85,12 @@ suggest` and `tag set` (U1179): run `crate --run RUN tag set GENRE --row ID
 answering. It writes the rows on a copy and no music file. So are `repair
 numbers`, `repair rows` and `repair link`, by their own `--rehearse`, and
 `metadata mytags-vocals`, `inbox refill` and `intake inspiration` read
-`skipped` or are rehearsed by theirs (U1180). A verb not
+`skipped` or are rehearsed by theirs (U1180). So are
+`organize`'s rekordbox side, `intake shelve`, `route inbox` and `route pending`
+(U1194), each by the same command with `--rehearse`: `route pending` asks
+nothing and refuses instead, a shelve's folder renames and the organize steps
+named `not written by a rehearsal` are what the live run does first, and
+`intake file` reads `skipped` when it only adds. A verb not
 yet on the rule is rehearsed every time, as CLAUDE.md says.
 
 **The two recoveries are exempt from that refusal on purpose** (U1196):

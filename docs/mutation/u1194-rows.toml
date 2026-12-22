@@ -1,0 +1,245 @@
+name = "u1194"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_organize_refusal"
+description = "organize: an approved area no equal rehearsal covers is not refused"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py", "tests/test_organize_mirror_edits_rehearsal.py"]
+old = '''    if ruled is not None:
+        # BOTH GATES'''
+new = '''    if False:
+        # BOTH GATES'''
+
+[[rows]]
+id = "M02_organize_order"
+description = "organize: the account area is written before the rekordbox side is checked"
+file = "src/cratekit/organize/cli.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py", "tests/test_organize_mirror_edits_rehearsal.py"]
+old = '''    ruled = judged if any(area is database for area in approved) else None'''
+new = '''    for area in approved:
+        if area is not database:
+            _apply(area)
+    ruled = judged if any(area is database for area in approved) else None'''
+
+[[rows]]
+id = "M03_organize_always"
+description = "organize: a side whose plan names no change needs no rehearsal"
+file = "src/cratekit/organize/rehearsed.py"
+surface = "user"
+tests = ["tests/test_organize_downloads_rehearsal.py"]
+old = '''    return needed if needed.required else dataclasses.replace(needed, reasons=(ALWAYS,))'''
+new = '''    return needed'''
+
+[[rows]]
+id = "M04_organize_defect"
+description = "organize: a step that says neither how nor why is passed over"
+file = "src/cratekit/organize/rehearsed.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py", "tests/test_organize_mirror_edits_rehearsal.py"]
+old = '''        elif step.unrehearsed:'''
+new = '''        elif True:'''
+
+[[rows]]
+id = "M05_mirror_edit_stop"
+description = "mirror edits: an edit that retags a file is written on the copy with no file half"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py", "tests/test_organize_mirror_edits_rehearsal.py"]
+old = '''        if not _peaks_alone(now):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M06_mirror_edit_named"
+description = "mirror edits: the step left unwritten is not named"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py", "tests/test_organize_mirror_edits_rehearsal.py"]
+old = '''        step.unrehearsed = "" if _peaks_alone(planned) else NOT_WRITTEN'''
+new = '''        step.unrehearsed = ""'''
+
+[[rows]]
+id = "M07_mirror_edit_stale"
+description = "mirror edits: a copy that plans other edits is not refused"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py", "tests/test_organize_mirror_edits_rehearsal.py"]
+old = '''        now = plan(area_cfg, handle, declared, registry, decided, threshold)
+        _stale(approved, now)
+        if not _peaks'''
+new = '''        now = plan(area_cfg, handle, declared, registry, decided, threshold)
+        if not _peaks'''
+
+[[rows]]
+id = "M08_downloads_named"
+description = "mirror downloads: the queue a rehearsal leaves alone is not said"
+file = "src/cratekit/organize/mirror_downloads.py"
+surface = "user"
+tests = ["tests/test_organize_downloads_rehearsal.py"]
+old = '''        step.unrehearsed = NOT_QUEUED'''
+new = '''        step.unrehearsed = ""'''
+
+[[rows]]
+id = "M09_shelve_refusal"
+description = "intake shelve: an approved shelve no equal rehearsal covers is written"
+file = "src/cratekit/intake/shelve_cli.py"
+surface = "user"
+tests = ["tests/test_intake_shelve_rehearsal.py"]
+old = '''        rehearsal_verbs.assert_may_apply('''
+new = '''        (lambda *a, **k: None)('''
+
+[[rows]]
+id = "M10_shelve_files"
+description = "intake shelve: a rehearsal renames the live folder"
+file = "src/cratekit/intake/shelve_cli.py"
+surface = "user"
+tests = ["tests/test_intake_shelve_rehearsal.py"]
+old = '''analysis_roots=analysis_store.watch_roots(area_cfg), files=False'''
+new = '''analysis_roots=analysis_store.watch_roots(area_cfg), files=True'''
+
+[[rows]]
+id = "M11_file_refusal"
+description = "intake file: a plan the rule wants rehearsed is written unrehearsed"
+file = "src/cratekit/intake/file_cli.py"
+surface = "user"
+tests = ["tests/test_intake_file_rehearsal.py"]
+old = '''        rehearsal_verbs.assert_may_apply('''
+new = '''        (lambda *a, **k: None)('''
+
+[[rows]]
+id = "M12_file_marked"
+description = "intake file: the live handle is never marked adds only"
+file = "src/cratekit/intake/file_cli.py"
+surface = "user"
+tests = ["tests/test_intake_file_rehearsal.py"]
+old = '''            with rb_writer.adds_only(db, needed.classified.adds_only):'''
+new = '''            with rb_writer.adds_only(db, False):'''
+
+[[rows]]
+id = "M13_inbox_refusal"
+description = "route inbox: an approved plan no equal rehearsal covers is written"
+file = "src/cratekit/cli/verbs/route_inbox.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''        rehearsal_scoped.assert_may_apply('''
+new = '''        (lambda *a, **k: None)('''
+
+[[rows]]
+id = "M14_inbox_nothing"
+description = "route inbox: a plan that files nothing is held to a rehearsal"
+file = "src/cratekit/cli/verbs/route_inbox.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py", "tests/test_resort_scope.py"]
+old = '''    if not _placed(planned):
+        return None'''
+new = '''    if False:
+        return None'''
+
+[[rows]]
+id = "M15_pending_refusal"
+description = "route pending: the plan is written without being judged"
+file = "src/cratekit/write/routing_cli.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''        if planned.items:
+            admit(planned)'''
+new = '''        if False:
+            admit(planned)'''
+
+[[rows]]
+id = "M16_pending_binds_the_write"
+description = "route pending: a track filed by hand, or a gap made, after the rehearsal reads equal"
+file = "src/cratekit/write/routing_cli.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''        if self.filing.plain:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "M17_pending_copy"
+description = "route pending: a copy that plans other placements is rehearsed all the same"
+file = "src/cratekit/cli/verbs/route_pending.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''        if planned.digest == live.digest:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "M18_shelve_live_files_off"
+description = "intake shelve: a live apply may turn its file half off"
+file = "src/cratekit/intake/shelve.py"
+surface = "user"
+tests = ["tests/test_intake_shelve_rehearsal.py"]
+old = '''        rehearsal.assert_on_copy(db, doing="a shelve that renames no folder")'''
+new = '''        pass'''
+
+[[rows]]
+id = "M19_inbox_binds_the_write"
+description = "route inbox: a rehearsal that skipped or found a file filed covers one that files it"
+file = "src/cratekit/cli/verbs/route_inbox.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''    if writes.plain:
+        return gate'''
+new = '''    if True:
+        return gate'''
+
+[[rows]]
+id = "M20_inbox_same_write"
+description = "route inbox: a write that would do otherwise than was judged goes ahead"
+file = "src/cratekit/cli/verbs/route_inbox.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''        if writes == (judged.writes if judged is not None else filing.Filing()):'''
+new = '''        if True:'''
+
+[[rows]]
+id = "M21_stale_only_after_a_write"
+description = "organize: a stale step over an untouched copy no longer ends the rehearsal"
+file = "src/cratekit/organize/rehearsed.py"
+surface = "user"
+tests = ["tests/test_organize_stale_step_rehearsal.py"]
+old = '''                if not (wrote and exc.cause.reason == "decision-stale"):'''
+new = '''                if not (exc.cause.reason == "decision-stale"):'''
+
+[[rows]]
+id = "M22_stale_step_recorded"
+description = "organize: a step an earlier one left stale ends the rehearsal"
+file = "src/cratekit/organize/rehearsed.py"
+surface = "user"
+tests = ["tests/test_organize_stale_step_rehearsal.py"]
+old = '''                if not (wrote and exc.cause.reason == "decision-stale"):'''
+new = '''                if True:'''
+
+[[rows]]
+id = "M23_organize_binds_gaps"
+description = "organize: a numbering gap made after the rehearsal reads equal"
+file = "src/cratekit/organize/rehearsed.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py"]
+old = '''"moves": moved}) if moved else area.digest()'''
+new = '''"moves": moved}) if False else area.digest()'''
+
+[[rows]]
+id = "M24_pending_refusal"
+description = "route pending: a run that cannot be planned is passed over in silence"
+file = "src/cratekit/write/routing_cli.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''        if planned.refusal is not None:
+            raise planned.refusal
+    finally:'''
+new = '''        if False:
+            raise planned.refusal
+    finally:'''
+
+[[rows]]
+id = "M25_live_music"
+description = "rehearsals: a verb that files reads the copy's music folder"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py"]
+old = '''music_dir=live.library.music_dir'''
+new = '''music_dir=area.cfg.library.music_dir'''

@@ -1671,7 +1671,11 @@ crate match run /path/to/tracklist.txt
 - `intake file` plans one file. On the xml bridge it writes only with
   `--export`; once the intake tree is native it takes no export, plans one
   collection row and one INBOX playlist for the file where it sits (it must be
-  inside the library), and asks `intake.file.native`.
+  inside the library), and asks `intake.file.native`. A plan that only adds
+  goes straight to that gate; one that moves what INBOX holds, or the verb's
+  first since its write code changed, is refused `rehearsal-required` until
+  `intake file FILE --rehearse` wrote it on a copy (`--if-required` copies only
+  when the rule asks; U1194).
 - `intake set` identifies a recording or a mix URL (fetched with `yt-dlp` to
   scratch, then removed) and resolves its tracks; `intake identify` names the
   tracks and stops. A mix whose page names the set stops at
@@ -1817,6 +1821,7 @@ crate analyze run /path/to/staging
 crate analyze restamp /path/to/staging
 crate name apply --root /path/to/staging
 crate intake land --pass PASS
+crate route pending --rehearse
 crate route pending
 ```
 
@@ -1959,7 +1964,11 @@ crate route pending
 - `name apply` renames from your naming template behind
   `name.apply.confirm`. A relative `--root` is read against the library root.
 - `route pending` places tracks whose routing was decided before the library
-  held a row for them; on the xml bridge it has nothing to place.
+  held a row for them; on the xml bridge it has nothing to place. It asks no
+  question, so a pass that would place a track is refused `rehearsal-required`
+  before it writes until `route pending --rehearse`, with the same
+  `--session`, placed the same tracks on a copy (U1194). One with nothing to
+  place yet is never refused.
 
 ### Land a batch
 
@@ -2214,6 +2223,9 @@ in the export, and changes nothing while any is missing. The importable file
 itself is refused as the export. Files stay under `Music/<batch>` until
 `crate intake shelve BATCH` (or `--all`) files them under the processed
 folder by year and date, behind `intake.shelve.native`; `--report` plans only.
+Every shelve is rehearsed first (U1194): the same command with `--rehearse`
+rewrites the rows' paths on a copy of the database and renames no folder, which
+it says, and an apply with no equal rehearsal is refused `rehearsal-required`.
 
 **Database native** (`crate tree cutover inbox --export FILE`), the landing
 takes no export and refuses one. It writes each row itself, with artist,
@@ -4138,6 +4150,7 @@ The routes it calls are written down in `cratekit/swipe/web/CONTRACT.md`.
 
 ```bash
 crate organize --report
+crate organize --rehearse         # the rekordbox side on a copy, recorded
 crate organize
 crate organize --only file
 ```
@@ -4155,6 +4168,20 @@ which withdraws nothing. The account gate's `mirror counts` names each
 mirrored folder's playlists made, removed and renamed, tracks added and taken
 off, and rows unmatched, and its `calls to continue` the `--calls` the apply needs:
 what the plan spent and a call a write, half again.
+
+The rekordbox side is always rehearsed (U1194): its gate shows the verdict on
+the rehearsals kept, and once both gates are answered an approved plan with no
+equal rehearsal is refused `rehearsal-required` before either side is written.
+`crate organize --rehearse`, with the same `--only` and `--as-of`, plans that
+side once and writes it step by step on a copy of the database and the library
+state. It never writes the account, queues no download and touches no file, so
+a queued download and any account edit but a peak move are named under `not
+written by a rehearsal`, there and on the gate. A step that another step of the
+same plan moves the ground from under (a rotation filing away the INBOX batch
+an account edit joined) is refused alone on the copy, as it is live. An edit to
+a batch the rotation has filed away is not taken by a later `organize`, so take
+the edits first with `--only mirror-edits`. A run of account kinds alone needs no
+rehearsal.
 
 | Side | Kind | Does |
 |---|---|---|
@@ -4249,6 +4276,7 @@ what the plan spent and a call a write, half again.
 ### Keep the library tidy
 
 ```bash
+crate route inbox --rehearse      # the filing on a copy, recorded
 crate route inbox                 # file the intake folder into the taxonomy
 crate route unplaced              # tracks no tree places
 crate route resort --rehearse     # the adds on a copy, recorded, no job queued
@@ -4270,6 +4298,9 @@ crate inbox rotate
 
 - `route inbox` and `route unplaced` take `--export` for a tree still on the
   bridge and write `<name>_routed.xml` or `<name>_placed.xml` beside it.
+  Without it `route inbox` is always rehearsed (U1194): `--rehearse` files the
+  same plan on a copy, and an apply with no equal rehearsal is refused
+  `rehearsal-required`.
 - `route resort` shows every addition at `route.resort.apply` and files only
   the routing tree; the old membership stays and is named, and so does every
   playlist its check could not compare. It is rehearsed before every apply:
@@ -4438,7 +4469,7 @@ queued, and again by the job if a gap appears after. `crate adopt apply
 --rehearse` files the plan on a copy and records it under the plan's digest
 and its gaps, and `--if-required` answers `skipped` and copies nothing when
 no rehearsal is required; a plan that only adds is filed on handles marked
-adds only. `crate organize`'s adoption still rehearses every write. A row whose file resolves outside `library.root`,
+adds only. `crate organize`'s adoption is rehearsed with its rekordbox side, every time (U1194). A row whose file resolves outside `library.root`,
 such as rekordbox's own sampler presets made readable by a
 `location_prefix_map` rule, is counted `outside-root`, excluded, and named
 under `outside_root` at the gate; adoption, `adopt move` and the genre moves

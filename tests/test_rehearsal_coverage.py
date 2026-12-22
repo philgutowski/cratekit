@@ -68,6 +68,11 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "metadata.mytags-vocals",
         "inbox.refill",
         "intake.inspiration",
+        "organize",
+        "intake.file",
+        "intake.shelve",
+        "route.inbox",
+        "route.pending",
     }
 )
 
@@ -89,22 +94,11 @@ class Exempt:
     card: str = ""
 
 
-_NATIVE = (
-    "it shares land_native.ask_then_write with the landing but not the landing's rule"
-)
-
 #: Each verb that writes the database and is rehearsed by hand, by session procedure.
 EXEMPT: Mapping[str, Exempt] = {
     "tag.campaign": Exempt(
         "it shows a --rehearsed digest beside its plan but refuses nothing (R-1810)"
     ),
-    "organize": Exempt(
-        "it queues adopt apply's worker with no rule key, so its jobs rehearse by hand"
-    ),
-    "intake.file": Exempt(_NATIVE),
-    "intake.shelve": Exempt(_NATIVE),
-    "route.pending": Exempt("its gate carries no rehearsal verdict"),
-    "route.inbox": Exempt("its gate carries no rehearsal verdict"),
 }
 
 #: Each verb the code must never refuse for want of a rehearsal (U1196). A session
