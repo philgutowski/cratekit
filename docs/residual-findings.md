@@ -308,3 +308,106 @@ the gate asks again when it moved. Ledger only: nothing unrehearsed is written.
 **Measured cost.** A unit that closes an entry in a full archive reads one test newly failing and must find a line to save, as here. Maintainer facing.
 
 **Closes when:** `board.py` splits an archive past its limit into two files named by what they hold, or a closing paragraph is allowed past the limit. Ledger only.
+
+---
+
+## R-2916. An intake shelve rehearsal writes the rows on the copy and never the folder rename they follow
+
+**Found:** at the build of #1696, U1194, 2026-12-22, by the card's own design.
+
+**The mechanism.** `apply(files=False)` in `src/cratekit/intake/shelve.py`
+moves the copy's rows to their new paths and renames no folder, since the
+folders are the live ones (R-1810, R-1927). A live apply cannot turn its file
+half off. The rehearsal's screen and record say the folder half was not
+rehearsed.
+
+**Measured cost.** A rename the volume refuses is met first by the live run,
+which renames back what it moved and writes no row, as before this unit.
+
+**Closes when:** a rehearsal can prove a rename on the library's own volume
+without moving a batch. Ledger only.
+
+---
+
+## R-2917. An account edit to an INBOX batch the same organize run rotates away is neither taken nor named, and the mirror then removes its playlist
+
+**Found:** at review round two of #1696, U1194, 2026-12-22, driven on the branch and on its merge base alike.
+
+**The mechanism.** `crate organize` writes its rotation before its mirror
+edits. A track added on the account to an `INBOX <batch>` playlist whose batch
+the rotation moves to its archive leaves the edits step stale, so it is refused
+`decision-stale` alone. The next `organize` no longer mirrors that batch as an
+INBOX one: its mirror edits step plans nothing and names nothing, and the
+account side plans the removal of the account playlist that holds the edit.
+
+**Measured cost.** Driven on fixtures: after the rotation landed, the edits
+step read `nothing`, no edit named, and a full `organize --report` planned
+`remove playlist: 1`. A person's edit is lost with a clean report. Running
+`--only mirror-edits` first keeps it, driven by
+`test_the_edits_taken_first_are_kept_when_the_batch_is_filed_away`, which the
+stale step's words and the guide now say.
+
+**Closes when:** organize takes the edits before it rotates, or carries an
+edit to an archived batch, or names it and leaves its account playlist alone.
+
+---
+
+## R-2918. An equal rehearsal binds neither the memberships an adoption finds already filed nor the folders and playlists a filing makes
+
+**Found:** at review round two of #1696, U1194, 2026-12-22, driven, its inputs made by fixture code.
+
+**The mechanism.** `rehearsed.digest` in `src/cratekit/organize/rehearsed.py`
+binds organize's adoption to its plan and its numbering gaps, as `adopt
+apply`'s own rehearsal key does, and not to which placements are already held.
+`read` in `src/cratekit/write/filing.py` says `a new membership` whether or not
+the playlist is there, so a folder or playlist deleted after a rehearsal is
+made live by a write the copy never made.
+
+**Measured cost.** Two placements held at the rehearsal and deleted after it
+were both written live under `equal`, and one folder and one more playlist
+than the copy made were created under `equal` by `route inbox`. Both are adds
+the plan names; no membership was wrong. No verb or rekordbox action was driven
+as the producer of either state.
+
+**Closes when:** both keys carry each placement as held or new and each folder
+and playlist as there or made. Ledger only.
+
+---
+
+## R-2919. An organize rehearsal plans an account edit again on the copy and writes none of it unless it is a peak move alone
+
+**Found:** at the build of #1696, U1194, 2026-12-22, by the card's own design.
+
+**The mechanism.** `_rehearsed` in `src/cratekit/organize/mirror_edits.py`
+writes the step on the copy only when every change is a peak move. Any other
+edit (another genre, a favourite, an INBOX batch joined) may write its track's
+file ahead of its row, and a rehearsal writes no file, so its plan is compared
+on the copy and its write is not made. The rehearsal's screen, its record and
+the live gate each name the step under `not written by a rehearsal`.
+
+**Measured cost.** The gate reads `equal` over a step whose rows were never
+written on a copy. A refusal of the guarded commit in that step is met first by
+the live run, which rolls back and refuses the step alone. No account edit
+plans a peak move today, so the step is never written by a rehearsal.
+
+**Closes when:** the step's file half can be redirected to copies of the files
+it tags, so the whole step is written there. Ledger only.
+
+---
+
+## R-2920. The live organize gate reads equal and does not say its rehearsal refused a step an earlier one left stale
+
+**Found:** at review round two of #1696, U1194, 2026-12-22, driven.
+
+**The mechanism.** `facts` in `src/cratekit/organize/rehearsed.py` shows the
+steps a plan leaves unwritten, read off the plan. A step refused on the copy as
+stale is known only to the rehearsal, whose answer and record name it
+(`LEFT_STALE`), so the gate shows `equal` alone.
+
+**Measured cost.** The approved run then exits 11, `decision-stale`, for that
+step, having written the others, which the refusal explains. With the earlier
+step made to fail live by a patch, the edit the copy had refused was written
+under `equal`; no producer of that was driven.
+
+**Closes when:** the gate shows the kept rehearsal's own list of steps not
+written. Ledger only.
