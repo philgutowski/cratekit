@@ -412,8 +412,8 @@ STATE_FILES: tuple[StateFile, ...] = (
     ),
     _installation(
         "night_retry", "night_retry.json",
-        "The retry a night pass refused for no internet scheduled (U1140): its night, the end "
-        "of its budget window, the slots its agent fires at, the tries left and each attempt's "
+        "The retry a night pass refused for no internet or a drive away scheduled (U1140): its "
+        "night, what it waits for, the end of its budget window, the slots its agent fires at, the tries left and each attempt's "
         "line, read by sync night --retry, --last and schedule show. Losing it leaves the "
         "agent's firings with nothing pending, so they run nothing.",
     ),
