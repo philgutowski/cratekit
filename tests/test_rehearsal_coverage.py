@@ -42,6 +42,10 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "sync.pair",
         "sync.removed",
         "favorites.add",
+        "favorites.refresh",
+        "favorites.backfill",
+        "favorites.split",
+        "favorites.order",
         "adopt.apply",
         "adopt.move",
         "inbox.rotate",
@@ -77,7 +81,6 @@ class Exempt:
 
 
 _REPAIR_VERBS = "U1180, the repair and metadata card"
-_FAVORITES = "its spine.run is given no admit, so no rehearsal verdict reaches its gate"
 _NATIVE = (
     "it shares land_native.ask_then_write with the landing but not the landing's rule"
 )
@@ -93,10 +96,6 @@ EXEMPT: Mapping[str, Exempt] = {
     "tag.campaign": Exempt(
         "it shows a --rehearsed digest beside its plan but refuses nothing (R-1810)"
     ),
-    "favorites.refresh": Exempt(_FAVORITES),
-    "favorites.backfill": Exempt(_FAVORITES),
-    "favorites.split": Exempt(_FAVORITES),
-    "favorites.order": Exempt(_FAVORITES),
     "organize": Exempt(
         "it queues adopt apply's worker with no rule key, so its jobs rehearse by hand"
     ),

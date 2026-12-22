@@ -10,6 +10,7 @@ answered by the test, so nothing reaches the real launchd or a real port.
 from __future__ import annotations
 
 import argparse
+import os
 import plistlib
 from pathlib import Path
 from typing import Any
@@ -314,6 +315,11 @@ def test_a_crate_that_does_not_run_is_refused(mac, monkeypatch, tmp_path, agents
 
 
 def test_the_plist_names_no_repository_path_and_no_credential(mac, agents, monkeypatch):
+    # The plist rightly names where each binary was found; a cloud session's rclone sits in
+    # the checkout (U1176), so this reads the install with no checkout directory on PATH.
+    outside = [one for one in os.environ.get("PATH", "").split(os.pathsep)
+               if one and not Path(one).resolve().is_relative_to(REPO.resolve())]
+    monkeypatch.setenv("PATH", os.pathsep.join(outside))
     monkeypatch.setenv("CRATEKIT_SOUNDCLOUD_TOKEN", "secret-value")
     exited(drive(["swipe", "serve", "--install"]))
     written = (agents / swipe_login.PLIST_NAME).read_bytes()
