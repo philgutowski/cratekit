@@ -380,3 +380,31 @@ def test_the_reader_names_the_landing_a_run_waits_with(cfg):
     assert [(one["run_id"], one["verb"], one["gate"]) for one in waiting] == [
         (asked["run_id"], landing.VERB, landing.GATE)]
     assert waiting[0]["digest"] == asked["cause"]["detail"]["shown"]["digest"]
+
+
+def test_a_run_record_the_reader_cannot_read_is_named_and_nothing_is_offered(cfg):
+    """Review round one: a record that does not read is said, never skipped as no landing."""
+    asked = _waiting()
+    (gates.run_dir() / "unreadable-run.json").write_text("{not json", encoding="utf-8")
+    waiting, unreadable = swipe_serve.landings()
+    assert unreadable == ["unreadable-run"]
+    assert [one["run_id"] for one in waiting] == [asked["run_id"]]
+    app = _app(cfg)
+    _phone, token = _pair(app)
+    shown = _shown(app, token)
+    assert (shown["waiting"], shown["note"]) == (False, landing.UNREAD)
+    staged, database = _bytes(land._staging(cfg)), _database(cfg)
+    reply = _land(app, token, asked["run_id"], asked["cause"]["detail"]["shown"]["digest"])
+    assert reply.status == 409 and reply.json()["error"]["code"] == "landing-nothing-waits"
+    _untouched(cfg, staged, database)
+
+
+def test_a_phone_revoked_while_its_approve_waited_for_the_lock_is_refused_as_revoked(cfg):
+    """Review round one: past the token check, the phone is read again under the lock."""
+    app, phone, _token, asked = _ready(cfg)
+    with store.open_store(cfg) as held:
+        phones.revoke(held, phone, app._now())
+    done = landing.approve(cfg, phone, asked["run_id"], asked["cause"]["detail"]["shown"]["digest"],
+                           wiring=app.wiring, lock=app._one_apply)
+    assert done.outcome == landing.REVOKED
+    _undecided(asked["run_id"])
