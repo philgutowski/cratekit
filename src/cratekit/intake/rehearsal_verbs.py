@@ -20,7 +20,8 @@ from __future__ import annotations
 
 import dataclasses
 import json
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
+from pathlib import Path
 from typing import Any
 
 from cratekit.core import config, rb_writer, session
@@ -200,6 +201,20 @@ def _written_on_copy(
         rb_writer.close_db(db)
 
 
+def _untouched(
+    cfg: config.Config,
+    before: rehearsal.Witness,
+    state_before: tuple[tuple[str, int, int], ...] | None,
+    area: rehearsal.Area,
+) -> None:
+    """The live database file set and folders unmoved, and the live state when it was listed."""
+    from cratekit.intake import rehearsal_scoped  # noqa: PLC0415 - it imports this module
+
+    rehearsal.assert_untouched(before, kept=area.paths)
+    if state_before is not None:
+        rehearsal_scoped.assert_state_untouched(cfg, state_before)
+
+
 def rehearse(
     cfg: config.Config,
     run_id: str,
@@ -210,6 +225,8 @@ def rehearse(
     needed: rehearsal_rule.Requirement,
     write: Callable[[config.Config, Any], dict[str, Any]],
     own_handles: bool = False,
+    folders: Iterable[Path] = (),
+    witness_state: bool = False,
 ) -> dict[str, Any]:
     """Write the approved plan on a copy in a scratch area, check it, record it. Answers the facts.
 
@@ -219,8 +236,20 @@ def rehearse(
     on the area's database and marks them itself, as ``adopt apply``'s filing
     does (U1096); it is given None. NOTHING LIVE IS WRITTEN, witnessed before
     and after; a failure keeps the area and names it.
+
+    U1178. ``folders`` are live folders listed before and after, each entry's
+    name, size, time and inode, so a rehearsal that moved, renamed, trashed or
+    rewrote a music file in one is refused as the defect it would be (R-1810,
+    R-1927). ``witness_state`` lists the live library state folder to the file
+    too, as :func:`cratekit.intake.rehearsal_scoped.state_listing` does, so a
+    rehearsal that wrote a live record is refused. A folder named that is not
+    there is witnessed as absent, and the facts name it under ``folders not
+    found``, so a witness over nothing is never read as one over the files.
     """
-    before = rehearsal.witness(cfg, ())
+    from cratekit.intake import rehearsal_scoped  # noqa: PLC0415 - it imports this module
+
+    before = rehearsal.witness(cfg, tuple(dict.fromkeys(Path(one) for one in folders)))
+    state_before = rehearsal_scoped.state_listing(cfg) if witness_state else None
     area = rehearsal.open_area(cfg, run_id)
     kept = [str(path) for path in area.paths]
     try:
@@ -232,7 +261,7 @@ def rehearse(
                 done = _written_on_copy(area, needed, write)
         rehearsal.assert_copy_sound(area.database, origin=_ORIGIN, after="the rehearsal's write")
     except CratekitError as exc:
-        rehearsal.assert_untouched(before, kept=area.paths)
+        _untouched(cfg, before, state_before, area)
         inner = exc.cause
         raise refuse(
             inner.reason,
@@ -244,7 +273,7 @@ def rehearse(
             inner=inner,
         ) from exc
     except Exception as exc:
-        rehearsal.assert_untouched(before, kept=area.paths)
+        _untouched(cfg, before, state_before, area)
         raise refuse(
             "internal-error",
             f"the rehearsal failed ({type(exc).__name__}: {exc}); the rehearsal area is "
@@ -253,12 +282,15 @@ def rehearse(
             origin=_ORIGIN,
             detail={"rehearsal_area": kept},
         ) from exc
-    rehearsal.assert_untouched(before, kept=area.paths)
+    _untouched(cfg, before, state_before, area)
     rehearsal.remove(area)
     facts_kept: dict[str, Any] = {
         "run": area.run_id, **done, "integrity": "ok", "area removed": True,
         **needed.facts(),
     }
+    if before.folders:
+        facts_kept["folders witnessed"] = sum(1 for _f, listed in before.folders if listed is not None)
+        facts_kept["folders not found"] = [name for name, listed in before.folders if listed is None]
     recorded = rehearsal.record(
         run_id, verb=verb.name, key=_key(digest), digest=digest, plan=list(plan),
         facts=facts_kept, fingerprint=needed.fingerprint,

@@ -31,6 +31,14 @@ crate doctor
   configuration kept. Every gated
   session refuses the same two, and a library that records no volume gains
   the record at its next gated session.
+- Doctor's `install.dependency_versions` row names the SQLAlchemy and
+  rapidfuzz this copy runs against the ranges Cratekit declares, read from
+  the installed package's own metadata (U1174). A version outside them, or a
+  copy installed before the ranges were declared, is a note opening `warn:`
+  with the reinstall command (`pipx reinstall cratekit`, or the checkout's
+  `pip install -e '.[dev]'`), never a failure: every battery measures only
+  those ranges. A pre or development release, which no battery runs, is a
+  note saying its version could not be read against the range.
 - Linking Discogs is a step of its own. Setup says what Discogs does for
   genre tagging, that it is free with a Discogs account, and where to make a
   personal access token (discogs.com/settings/developers, Generate new
@@ -355,8 +363,12 @@ for it, since their record is on that volume. It only reads, and
 ### The menu bar app
 
 The menu bar app under `app/` shows that glance, and nothing it does not say
-(U966), and below it the swipe menu, read from the swipe verbs (U1011). It is not yet ready to install; until it is, `crate status` is the
-same reading.
+(U966), and below it the swipe menu, read from the swipe verbs (U1011). It
+runs on Phillip's Mac: built from `app/` with `scripts/bundle.sh` on a Mac with
+a Swift toolchain, or taken from the zip the App workflow uploads
+(`docs/DEVELOPING.md`), and signed ad hoc with no Apple account. It is not
+offered as a download, and not yet offered to others; without it, `crate
+status` is the same reading.
 
 Its menu is short and in plain words (U1041). The first line is a verdict:
 `All good`, or `Needs you:` and the counts of what waits on a person (problems,
@@ -1782,7 +1794,18 @@ crate route pending
   `Sunshine Hotel`; a title tag ending in `_PN` is asked as written, and so
   is a name whose last part is `_PN` alone, as before. Each file's record names the artist and the title read
   past the head, and how they were read, under `asked`; Discogs is sent that
-  title with a round bracketed group it ends with set aside, as before. A Discogs style no folder holds is written nowhere and is
+  title with a round bracketed group it ends with set aside, as before. When
+  that finds nothing and the file credits several artists, or its title
+  carries a featured artist, Discogs is asked once more by the first artist
+  alone with the featured artist left out, so "Aurora Bloom, Tide" is asked
+  again as "Aurora Bloom"; the answer must still match the file's own title
+  and mix, and a release found that way must carry one of the file's artists
+  by their whole name. One act whose own name holds an "&" or a comma, "Salt &
+  Harbor", is read as several artists here, so after a miss it is asked again
+  as "Salt". Each answer in the record says which question it
+  answers under `question`, `first` or `second` for Discogs and empty for
+  every other source, and the second's note says what was asked. The second
+  question adds at most four requests to a file. A Discogs style no folder holds is written nowhere and is
   the file's unmapped word only if Beatport writes no genre either. A catalogue's row counts only when its title names the file's own
   recording word for word, once the version, a featured artist and the
   `KEY - BPM` head are set aside; a file's title is read from where it
@@ -2436,7 +2459,14 @@ When a track is offered, the run reads your backup acknowledgment and stops
 at the explicit gate `sync.removed.confirm`, which lists every offered track
 by artist, title, the playlists you took it off and its file, with the kept
 and left ones beside them and how many playlist memberships the removal
-renumbers. Answer it with `crate run decide RUN_ID
+renumbers, and the rehearsal rule's `plan writes`, `rehearsal requirement`
+and `rehearsal_verdict`. Every removal is rehearsed first (U1178): `crate
+--run RUN_ID sync removed --rehearse` takes the tracks that run's gate showed
+out of a copy of the database the way `apply` does, reads it back and checks
+it, asking the account nothing and writing nothing in the library or in
+Cratekit's records of it. An `apply` with no equal rehearsal of today's code
+is refused `rehearsal-required`, whoever answered, with nothing written.
+Answer it with `crate run decide RUN_ID
 sync.removed.confirm apply --actor NAME`, then run `crate --run RUN_ID sync
 removed` again. `apply` takes each offered track out of the rekordbox
 collection the way rekordbox's own Remove from Collection does: the
@@ -3548,6 +3578,7 @@ crate swipe pair --cap mark --person phil
 crate swipe phones
 crate swipe phones --cap phone-1a2b3c4d5e6f remove
 crate swipe phones --person phone-1a2b3c4d5e6f lisa
+crate swipe phones --landing-on phone-1a2b3c4d5e6f
 crate swipe phones --revoke phone-1a2b3c4d5e6f
 ```
 
@@ -3623,7 +3654,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   they are and a fork pairs its own. `swipe phones` lists every phone paired
   by its id, its label, its cap, when it was paired or revoked, when it
   last synced, its latest answer recorded or card dealt, and `held`, the
-  tracks dealt to it that it has not answered (U1058), and its `person`, never a token; `--person PHONE phil|lisa|general`
+  tracks dealt to it that it has not answered (U1058), its `person`, and
+  `landing`, whether it may approve a waiting landing (U1187, below), never a token; `--person PHONE phil|lisa|general`
   assigns it: every favourite of it applied after, those still waiting
   included, counts as that person's, and one applied before stays recorded as
   whose it was then; `--cap PHONE remove|mark` changes a cap, which governs every answer
@@ -3755,6 +3787,38 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   approved (U1058). The gate, the acknowledgment and History
   name the phone's id (`applied by phone-...`), so an audit tells a phone's
   Approve, tapped or automatic, from a session or the app.
+- **Approving a landing from the phone** (U1187), decided by Phillip on
+  2026-12-22, "Yes with app rules". A landing waiting at its gate,
+  `intake.land.native`, can be approved from a paired phone once landing
+  approval is turned on for that phone at the Mac, `crate swipe phones
+  --landing-on PHONE` (`--landing-off PHONE` turns it off again); it is off
+  for every phone, paired before or after, until then, and no route of the
+  service changes it. With it on, the phone's Approvals card shows the
+  waiting landing's counts, `Landing waits: 12 tracks to land, 1 set aside, 2
+  already in the library; into 2026-12-01_fixture under INBOX (row 7)`, the
+  playlists in the gate's own words, and one Approve landing, never sent
+  automatically, and nothing else of the plan. A phone with it off is shown nothing of a landing.
+  Only the landing's own gate is ever shown: a pass waiting at a pair gate or
+  the vocals gate shows nothing, since those stay at the Mac, and with two
+  landings waiting at once, or a run record the Mac cannot read, the phone
+  is shown neither, said so, and they are answered at the Mac (or the one
+  given up retired with `crate run retire`). Approve landing sends the run and the digest those
+  counts were read from, and the Mac, holding the one apply lock: refuses a
+  phone revoked or turned off since; refuses a run that no longer waits at
+  the landing's gate or no longer offers that digest; refuses, recording
+  nothing, while rekordbox or its agent runs, a backup is five days old or of
+  unknown age, or the volume is away; mints the backup acknowledgment by the
+  ages rule as the phone; and answers with `crate run decide RUN
+  intake.land.native apply --actor PHONE --expect-digest DIGEST --continue`,
+  the menu bar app's own command. The landing then plans again, refusing a
+  plan that moved, and takes the app's verdict rule: it lands only over a
+  rehearsal whose verdict is `equal`, `differs-in-paths` or `skipped`, and
+  otherwise refuses with nothing moved or written, saying a person decides at
+  the Mac. Every such refusal comes back in the Approvals card in the Mac's
+  words. A landing adds rows and removes none, so a phone paired as never
+  removes may approve one. A second phone approving the same landing is told
+  which phone already approved it. The pass goes on as it does after the
+  app's Approve, and the rekordbox visit still waits for a sitting.
 - **Several phones on one library** (U1058). Each person sorting the
   library pairs a phone of their own, and a partner's phone may be paired as
   never removes (`swipe pair --cap mark`), so their Deletes only mark. The
@@ -4157,7 +4221,12 @@ crate inbox rotate
   it until the name is put back. Only
   that folder is asked, and only for rows those verbs changed or `adopt
   backfill` offered, so a track you put in another genre folder by hand is
-  otherwise left where it is.
+  otherwise left where it is. Every move is rehearsed first (U1178): `crate
+  adopt move --rehearse` makes the moves on a copy of the database, reads
+  every track back and checks the copy, and the gate shows `plan writes`,
+  `rehearsal requirement` and `rehearsal_verdict`; an approval with no equal
+  rehearsal of today's code is refused `rehearsal-required` before anything
+  is queued, and the queued job is held to the same rule.
 - `converge` only reports. `rebuild` is the one repair for an unconverged
   tree, except a tree whose differences are `untagged` (below), which no
   rebuild repairs; naming INBOX asks `rebuild.accept`. A driven rebuild names what it
@@ -5422,7 +5491,9 @@ Without `--actor` the answer is recorded as `cli` at a terminal and `session`
 without one; the menu bar app answers as `app`, from its gate window, over the
 digest the window showed and with `--continue` (see The menu bar app), and a
 paired phone's Approve (U1010) as the phone's own id, `phone-` and twelve hex
-digits. With `--continue` the answer is the continued verb's envelope with
+digits, on the swipe apply gate and, with landing approval on for it, on a
+landing's (U1187). An answer recorded as a phone's id on a landing takes the
+app's verdict rule, whatever route recorded it. With `--continue` the answer is the continued verb's envelope with
 `decision-recorded` first, and each of that verb's lines is said once: its
 `provider-spend` line counts its own calls, and a keychain line or a call
 ceiling stop it met is named once (U1131).

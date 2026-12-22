@@ -112,15 +112,17 @@ The injected component that asks the record catalogues for a track's genre,
 shops in `tagging/shops.py` (U306): Discogs through its API with a person's token, then
 Beatport when Discogs gives no genre (U282; U244 asked Beatport first). A
 Discogs decline gives way to Beatport, and a file Discogs tagged with no
-picture asks Beatport for its cover only. Every source is asked one question
-per file, the artist and the title read past the naming verb's head and marker
+picture asks Beatport for its cover only. Every source is asked the same
+question about a file, the artist and the title read past the naming verb's head and marker
 (`titles.question`, U289), and matches its rows against the file's own text,
 for a file with no title tag its name past the older naming's `_PN` tail
 (`titles.name_title`, R-1724); Discogs also takes a release only when it
 writes a mix the file's title names by its maker (`titles.named_versions`,
 U318), a maker being the mix's words that are neither version words nor
 `titles.MIX_DESCRIPTIONS`, folded as a name is, accents off and "ø", "æ",
-"œ", "ß", "đ", "ł" and "þ" spelled plain (U324).
+"œ", "ß", "đ", "ł" and "þ" spelled plain (U324). Discogs alone is asked a second
+question, after a miss: the first credited artist, with a feature credit left
+out (`titles.first_credited`, `titles.without_feature_credit`, U1197).
 Traxsource and Bandcamp, which answered a bot check, are no longer searched
 (their searchers removed, U1072) and are still counted in old records. Each source answers one of
 `matched`, `miss`, `unreachable`, `blocked` (bot check, block page, spent rate
@@ -1573,7 +1575,10 @@ The actor a paired phone's Approve is recorded as (U1010): the phone's own id,
 each applied answer's `applied_by`, so an audit tells a phone's Approve, tapped
 or sent by Approve automatically (U1053), from a session or the app. Like `session` and `app` it mints only by the ages rule,
 never the terminal rule, and its answer is always bound to the digest the
-phone's counts were read from.
+phone's counts were read from. Since U1187 it also answers a landing's gate,
+`intake.land.native`, for a phone landing approval is on for, and an answer
+recorded as any id spelled `phone-` takes the menu bar app's verdict rule
+there (`Gates.answered_by_app`), whatever route recorded it.
 
 ### Playlist of yours
 A live playlist membership that keeps a row from removal (U1059): one in a
