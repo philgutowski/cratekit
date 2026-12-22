@@ -33,6 +33,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from cratekit import __version__
+from cratekit.acquire import brackets
 from cratekit.core import secrets
 from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.core.exit_codes import Remedy
@@ -50,12 +51,11 @@ from cratekit.tagging.catalogues import (
     unread_outcome,
 )
 
-#: The last bracketed group of a title, left out of the Discogs query.
-_LAST_GROUP = re.compile(r"\s*\([^()]*\)\s*$")
-
 
 def _last_group_stripped(value: str) -> str:
-    return _LAST_GROUP.sub("", value).strip()
+    """``value`` less the round bracketed group it ends with, left out of the Discogs query."""
+    before, _inside = next(brackets.trailing_groups(value, brackets.ROUND), (value, ""))
+    return before.strip()
 
 
 DISCOGS_API = "https://api.discogs.com"

@@ -1,0 +1,74 @@
+name = "u1200"
+pass_kind = "light"
+
+[[rows]]
+id = "B1_nested_reading"
+description = "_groups: always answer the flat reading, so a nested group is not a group, as before U1200"
+file = "src/cratekit/acquire/brackets.py"
+surface = "user"
+tests = ["tests/test_title_brackets.py", "tests/test_match_states.py", "tests/test_intake_land_account_playlists.py"]
+old = '''    return nested if balanced and not held else flat'''
+new = '''    return flat'''
+
+[[rows]]
+id = "B2_unclosed_opener"
+description = "_groups: read an unclosed opening bracket as a balanced title"
+file = "src/cratekit/acquire/brackets.py"
+surface = "user"
+tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
+old = '''    return nested if balanced and not held else flat'''
+new = '''    return nested if balanced else flat'''
+
+[[rows]]
+id = "B3_stray_closer"
+description = "_groups: read a stray or wrong kind closing bracket as a balanced title"
+file = "src/cratekit/acquire/brackets.py"
+surface = "user"
+tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
+old = '''    return nested if balanced and not held else flat'''
+new = '''    return nested if not held else flat'''
+
+[[rows]]
+id = "B4_bracket_kind"
+description = "_groups: close a group with a bracket of either kind"
+file = "src/cratekit/acquire/brackets.py"
+surface = "user"
+tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
+old = '''            if held and opens[text[held[-1]]] == character:'''
+new = '''            if held:'''
+
+[[rows]]
+id = "S1_nested_title_alone"
+description = "split_version: a nested group that is the whole title and names a version leaves no title"
+file = "src/cratekit/acquire/match_identity.py"
+surface = "user"
+tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
+old = '''        if not before and (brackets.every_group(inside) or not _names_a_version(inside)):'''
+new = '''        if not before and not _names_a_version(inside):'''
+
+[[rows]]
+id = "C1_credit_holding_a_mix"
+description = "_is_a_credit: drop a credit group that holds a version, so a remix reads as the plain record"
+file = "src/cratekit/acquire/match_identity.py"
+surface = "user"
+tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
+old = '''    return not any(map(_names_a_version, brackets.every_group(inside)))'''
+new = '''    return True'''
+
+[[rows]]
+id = "C2_mix_opening_with_a_credit"
+description = "_is_a_credit: read a mix that opens with a bracketed credit as a credit"
+file = "src/cratekit/acquire/match_identity.py"
+surface = "user"
+tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
+old = ''' or inside.lstrip().startswith(("(", "[")):'''
+new = ''':'''
+
+[[rows]]
+id = "D1_discogs_round_only"
+description = "_last_group_stripped: take off a square group as well, which the question kept before"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_title_brackets.py", "tests/test_discogs_searcher.py", "tests/test_discogs_question.py"]
+old = '''brackets.trailing_groups(value, brackets.ROUND)'''
+new = '''brackets.trailing_groups(value)'''
