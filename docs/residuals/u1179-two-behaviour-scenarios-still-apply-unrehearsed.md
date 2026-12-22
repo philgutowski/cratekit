@@ -18,3 +18,6 @@ sits in the Linux baseline as if the machine caused it.
 
 **Closes when:** both scenarios rehearse under their run before the apply, and
 that test passes on Linux.
+
+**Beside.** R-1788, R-1942, R-2660 and R-2816 name the same test for its cost
+or its intermittence; this is a refusal that fails it every time.
