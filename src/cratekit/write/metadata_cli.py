@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from cratekit.cli import output
-from cratekit.cli.output import Envelope, confirm_gate, digest_of, load_config
+from cratekit.cli.output import Envelope, digest_of
 from cratekit.core import analysis_store, config, locations, rb_writer, routing, session, tags
 from cratekit.core.cause import Cause, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
@@ -328,7 +328,7 @@ def majority_unmapped_cause(
     ).cause
 
 
-def _refused_plan(ctx, plan: dict[str, Any], cause: Cause) -> Envelope:
+def refused_plan(ctx, plan: dict[str, Any], cause: Cause) -> Envelope:
     """The plan, whole, under a failed outcome naming why it may not be acted on.
 
     The totals stay as the evidence. Built through ``output.build`` because the
@@ -346,7 +346,7 @@ def _refused_plan(ctx, plan: dict[str, Any], cause: Cause) -> Envelope:
     )
 
 
-def _open(cfg: config.Config, *, writing: bool) -> Any:
+def open_collection(cfg: config.Config, *, writing: bool) -> Any:
     target = rb_writer.live_db_path(cfg)
     return rb_writer.open_db(
         target,
@@ -592,18 +592,18 @@ def record_vocals(
     )
 
 
-def build_mytags_vocals(parser, entry) -> None:
-    del entry
+def build_mytags_vocals(parser) -> None:
+    """Declare ``--apply``; the handler and the rehearsal's flags are
+    :mod:`cratekit.vocals.mytags`'s."""
     parser.add_argument(
         "--apply",
         action="store_true",
         default=False,
         help="write the planned My Tags (default: plan only, nothing is written)",
     )
-    parser.set_defaults(_handler=mytags_vocals)
 
 
-def _facts(plan: Mapping[str, Any]) -> dict[str, Any]:
+def facts(plan: Mapping[str, Any]) -> dict[str, Any]:
     """What the gate puts beside the plan's digest and items: the counts a person approves.
 
     ``values`` is how many associations each vocal value would add at most, so
@@ -653,7 +653,7 @@ def assert_plan_unchanged(approved: Mapping[str, Any], again: Mapping[str, Any])
     )
 
 
-def _planned(cfg: config.Config, db: Any, hand: Any) -> tuple[dict[str, Any], Cause | None]:
+def planned(cfg: config.Config, db: Any, hand: Any) -> tuple[dict[str, Any], Cause | None]:
     """The plan off ``db``, and the cause a majority unmapped refuses with, or None.
 
     One walk, kept beside the plan so the refusal names its prefixes. A majority
@@ -665,52 +665,3 @@ def _planned(cfg: config.Config, db: Any, hand: Any) -> tuple[dict[str, Any], Ca
         empty = _plan_from(cfg, _Survey(survey.totals, ()), answers)
         return empty, majority_unmapped_cause(cfg, survey.totals)
     return _plan_from(cfg, survey, answers), None
-
-
-def mytags_vocals(ctx, *, hand: Any = None) -> Envelope:
-    """Plan, and with ``--apply`` add, the vocal My Tags.
-
-    ``hand`` reads each row's standing vocals answer for a configuration and
-    this handle (U999); the modules layer passes it, since this layer may not
-    read the answers store.
-
-    U1030, THE ORDER IS ``analyze adopt``'S: with ``--apply``, the backup
-    acknowledgment first (R-733); the plan on a handle closed before the gate; a
-    plan that names no value writes nothing and asks nothing; ``--apply`` stops at
-    :data:`CONFIRM_GATE`, explicit, so it takes no inline answer and is answered
-    by a separate recorded decision, its digest the plan's; ``abort`` writes nothing;
-    ``apply`` opens the database to write, takes the plan again on that handle
-    and refuses ``decision-stale`` if its digest moved, before the session gates.
-    """
-    cfg = load_config(_ORIGIN)
-    writing = bool(getattr(ctx.args, "apply", False))
-    spec = confirm_gate(ctx.entry, CONFIRM_GATE, origin=_ORIGIN) if writing else None
-    if writing:
-        # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE, so a lapsed acknowledgment is
-        # met before an approval is asked (R-733); the session gates' other checks
-        # are still met after it.
-        session.assert_backup_acknowledged(cfg)
-    # Opened as the write will be, so a running rekordbox refuses before the gate.
-    db = _open(cfg, writing=writing)
-    try:
-        plan, refused = _planned(cfg, db, hand)
-    finally:
-        rb_writer.close_db(db)
-    # A majority unmapped refuses plan and apply alike, before the gate (R-372).
-    if refused is not None:
-        return _refused_plan(ctx, plan, refused)
-    # A plan whose items name no value (a hand No alone) writes nothing, so no gate.
-    if spec is None or not any(item["values"] for item in plan["items"]):
-        return ctx.envelope(data=plan, outcome=Outcome.OK)
-    if ctx.gate.require(spec, plan=plan, context=_facts(plan)) != "apply":
-        return ctx.envelope(data=plan, outcome=Outcome.NO_OP)
-    db = _open(cfg, writing=True)
-    try:
-        again, _refused = _planned(cfg, db, hand)
-        assert_plan_unchanged(plan, again)
-        counts = commit_vocal_tags(cfg, db, again, workflow=WORKFLOW)
-    finally:
-        rb_writer.close_db(db)
-    again["totals"]["written"] = counts["written"]
-    again["totals"]["already"] = counts["already"]
-    return ctx.envelope(data=again, outcome=Outcome.OK)

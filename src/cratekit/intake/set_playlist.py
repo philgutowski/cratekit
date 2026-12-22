@@ -43,7 +43,7 @@ from cratekit.core.cause import Remedy, refuse
 from cratekit.intake import batch_name, fetch, ingest
 from cratekit.intake import cli as intake_cli
 from cratekit.intake.cli_identify import _note
-from cratekit.write import routing_pass, trees
+from cratekit.write import numbers, routing_pass, trees
 
 #: The job key a set is queued under, and the only key this module reads.
 SET_KEY = "intake.set"
@@ -514,6 +514,14 @@ class SetPlaylistPlan:
     #: Warning when the frozen name won over ``--posted`` (U136), or None. Not
     #: in :func:`identity`: it changes nothing written, so a re-plan keeps the digest.
     posted_ignored: dict[str, str] | None = None
+    #: What the backfill adds (U1180): each membership its playlist lacks, the
+    #: playlist and the folder where the write makes them. Read by
+    #: :func:`plan_for_backfill` alone; a landing counts its own. Like ``gaps``, not
+    #: in :func:`identity`.
+    adds: int = 0
+    #: Each membership already held that the backfill's commit would move, closing
+    #: up the playlist's gaps (R-2585), as :func:`numbers.held_moves` reads them.
+    gaps: tuple[tuple[str, str, int, int], ...] = ()
     digest: str = ""
 
     @property
@@ -1020,18 +1028,48 @@ def plan_for_backfill(
     *,
     on: date | None = None,
     posted: str | None = None,
+    records: config.Config | None = None,
 ) -> SetPlaylistPlan:
     """The playlist for a set whose files already landed, every row resolved against the library now.
 
     :func:`backfill_resolver`'s rule, no question offered or retired by a
     plan. The naming day is the posted day (U136), so a backfill a week later
     finds the existing playlist by that name and never makes a twin (R-949).
+    The job's earlier playlist and the library's files are read from
+    ``records``, ``cfg`` unless given, as :func:`plan_for_landing`'s are, since
+    a rehearsal's area holds neither (U1180).
     """
+    reads = cfg if records is None else records
     made = _made_on(job, on, posted)
     folder_id, node = folder_for(db, declared)
-    recorded = recorded_playlist(cfg, db, job.job_id, folder_id)
-    found = backfill_resolver(cfg, db)(reports)
-    return _planned(job, words, node, folder_id, recorded, found, made, posted)
+    recorded = recorded_playlist(reads, db, job.job_id, folder_id)
+    found = backfill_resolver(reads, db)(reports)
+    return _counted(
+        db, _planned(job, words, node, folder_id, recorded, found, made, posted)
+    )
+
+
+def _counted(db: Any, plan: SetPlaylistPlan) -> SetPlaylistPlan:
+    """The plan with what its write would add and which held memberships it would move (U1180).
+
+    THE PLAYLIST IS FOUND AS THE WRITE FINDS IT: the recorded one, else the live
+    one of its name under the folder, else one the write makes. Nothing is
+    counted for a plan of no members, which writes nothing.
+    """
+    if not plan.members:
+        return plan
+    target = plan.playlist_id
+    if not target and plan.folder_id:
+        row = named_playlist_found(db, plan.name, plan.folder_id)
+        target = "" if row is None else str(row.ID)
+    present = frozenset(read_back(db, target)) if target else frozenset()
+    lacking = sum(one.content_id not in present for one in plan.held)
+    made = (0 if plan.folder_id else 1) + (0 if target else 1)
+    return replace(
+        plan,
+        adds=lacking + made,
+        gaps=numbers.held_moves(db, (target,)) if target and lacking else (),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1322,6 +1360,7 @@ def apply_alone(
     words: SetWords,
     reports: Sequence[Mapping[str, Any]],
     analysis_roots: Iterable[Path | str],
+    records: config.Config | None = None,
 ) -> Written | None:
     """Write the playlist in a session of its own, for a set already landed.
 
@@ -1330,7 +1369,8 @@ def apply_alone(
     before anything is written, the analysis watch over the roots named, the
     commit witness, and the guarded commit. The plan is taken again on this
     handle first, the rotation's rule, since the approved plan was read on a
-    handle that has closed and a digest that moved writes nothing.
+    handle that has closed and a digest that moved writes nothing. ``records``
+    is :func:`plan_for_backfill`'s, given on a rehearsal's copy alone.
     """
     watched = [Path(root) for root in analysis_roots]
     if not watched:
@@ -1342,7 +1382,8 @@ def apply_alone(
     if not plan.members:
         return None
     again = plan_for_backfill(
-        cfg, db, declared, job, words, reports, on=plan.made_on, posted=plan.posted
+        cfg, db, declared, job, words, reports, on=plan.made_on, posted=plan.posted,
+        records=records,
     )
     if again.digest != plan.digest:
         raise refuse(

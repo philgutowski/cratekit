@@ -24,11 +24,6 @@ SRC = Path(__file__).resolve().parent.parent / "src"
 #: a decision, not a diff: make the site followable first.
 DECLARED_UNFOLLOWED = {
     (
-        "cratekit.write.metadata_cli:_open",
-        "cratekit.write.metadata_cli:commit_vocal_tags",
-    ): "opens with require_closed=writing, the --apply flag, and commits only under it, through "
-    "commit_vocal_tags, which swipe apply also calls on its own write handle (U999)",
-    (
         "cratekit.favorites.order:apply",
         "cratekit.favorites.order:apply",
     ): "run as engine.apply by favorites.spine's written, which opens through spine.handle(write=True)",
@@ -51,6 +46,36 @@ DECLARED_UNFOLLOWED = {
         "cratekit.sync.twins:write",
     ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
     "with require_closed=True (U1093); the live write opens through twins_cli.written",
+    (
+        "cratekit.cli.verbs.repair_link:_rehearse.write",
+        "cratekit.write.row_link:apply_probes",
+    ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
+    "with require_closed=True (U1180); the live write opens through repair_link._write",
+    (
+        "cratekit.cli.verbs.repair_numbers:_rehearse.write",
+        "cratekit.write.numbers:apply",
+    ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
+    "with require_closed=True (U1180); the live write opens through repair_numbers._write",
+    (
+        "cratekit.cli.verbs.repair_rows:_rehearse.write",
+        "cratekit.write.row_defaults:apply_rows",
+    ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
+    "with require_closed=True (U1180); the live write opens through repair_rows._write",
+    (
+        "cratekit.intake.inspiration_cli:_rehearse.write",
+        "cratekit.intake.set_playlist:apply_alone",
+    ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
+    "with require_closed=True (U1180); the live write opens through inspiration_cli.written",
+    (
+        "cratekit.intake.refill_cli:_rehearse.write",
+        "cratekit.intake.refill:apply_refill",
+    ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
+    "with require_closed=True (U1180); the live write opens through refill_cli.written",
+    (
+        "cratekit.vocals.mytags:_rehearse.write",
+        "cratekit.write.metadata_cli:commit_vocal_tags",
+    ): "run as the write of intake.rehearsal_verbs.rehearse, which opens the rehearsal's copy "
+    "with require_closed=True (U1180); the live write opens through mytags_vocals itself",
     (
         "cratekit.intake.redate_cli:_rehearsed_write.write",
         "cratekit.intake.redate:write",

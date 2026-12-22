@@ -52,6 +52,12 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "tag.peak",
         "playlist.redate",
         "playlist.add",
+        "repair.numbers",
+        "repair.rows",
+        "repair.link",
+        "metadata.mytags-vocals",
+        "inbox.refill",
+        "intake.inspiration",
     }
 )
 
@@ -74,7 +80,6 @@ class Exempt:
 
 
 _TAG_VERBS = "U1179, the tag verbs card"
-_REPAIR_VERBS = "U1180, the repair and metadata card"
 _FAVORITES = "its spine.run is given no admit, so no rehearsal verdict reaches its gate"
 _NATIVE = (
     "it shares land_native.ask_then_write with the landing but not the landing's rule"
@@ -85,12 +90,6 @@ EXEMPT: Mapping[str, Exempt] = {
     "tag.rows": Exempt("its gate carries no rehearsal verdict", _TAG_VERBS),
     "tag.suggest": Exempt("its gate carries no rehearsal verdict", _TAG_VERBS),
     "tag.set": Exempt("its gate carries no rehearsal verdict", _TAG_VERBS),
-    "repair.numbers": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "repair.rows": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "repair.link": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "metadata.mytags-vocals": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "inbox.refill": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
-    "intake.inspiration": Exempt("its gate carries no rehearsal verdict", _REPAIR_VERBS),
     "tag.campaign": Exempt(
         "it shows a --rehearsed digest beside its plan but refuses nothing (R-1810)"
     ),

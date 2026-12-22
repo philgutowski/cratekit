@@ -23,7 +23,7 @@ from cratekit.cli.output import digest_of
 from cratekit.core import config, convergence, jobs, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import Remedy, refuse
 from cratekit.intake import account_playlists, ingest, native, rotate, set_playlist
-from cratekit.write import trees
+from cratekit.write import numbers, trees
 
 #: The session workflow a refill's write is recorded under.
 WORKFLOW = "inbox-refill"
@@ -154,6 +154,10 @@ class RefillPlan:
     digest: str = ""
     #: The session log could not be listed, so the warning names no count (R-1255).
     log_unlisted: bool = False
+    #: Each membership already held that the commit's closing up of a playlist
+    #: it adds to would move (R-2585), as :func:`numbers.held_moves` reads them.
+    #: Read by the verb's classification (U1180), and not in :func:`identity`.
+    gaps: tuple[tuple[str, str, int, int], ...] = ()
 
     @property
     def writes(self) -> bool:
@@ -188,6 +192,43 @@ class Refilled:
     @property
     def added(self) -> int:
         return sum(len(one.added) for one in self.filled)
+
+
+@dataclass(frozen=True, slots=True)
+class PassRead:
+    """A plan's jobs and their reports, read once on the live installation (U1180).
+
+    A REHEARSAL REDIRECTS THE INSTALLATION'S STATE, the job store with it, so
+    the copy's plan is given what the live plan read, as a split's jobs are.
+    """
+
+    named: tuple[tuple[jobs.Job, str], ...]
+    #: Every report of each job the plan resolved, by job.
+    reports: Mapping[str, tuple[dict[str, Any], ...]]
+
+
+def _named(
+    cfg: config.Config, pass_name: str, job_ids: Sequence[str]
+) -> tuple[tuple[jobs.Job, str], ...]:
+    """The jobs named outright, else the pass's, each with the account's name for it."""
+    if job_ids:
+        return account_playlists.named_jobs(cfg, job_ids)
+    return account_playlists.playlist_jobs(cfg, pass_name)
+
+
+def read_pass(cfg: config.Config, plan: RefillPlan) -> PassRead:
+    """What ``plan`` read of the job store, for the plan a rehearsal takes again on its copy."""
+    wanted = {one.job_id for one in plan.targets}
+    named = _named(cfg, plan.pass_name, plan.jobs)
+    with jobs.open_store() as store:
+        return PassRead(
+            named=named,
+            reports={
+                job.job_id: set_playlist.reports_of(store, job)
+                for job, _name in named
+                if job.job_id in wanted
+            },
+        )
 
 
 def identity(plan: RefillPlan) -> dict[str, Any]:
@@ -417,25 +458,31 @@ def plan_refill(
     registry: tree_registry.Registry,
     pass_name: str = "",
     job_ids: Sequence[str] = (),
+    read: PassRead | None = None,
+    records: config.Config | None = None,
 ) -> RefillPlan:
     """Plan the refill of every INBOX playlist the pass, or the jobs named, mirrored. Reads, writes nothing.
 
     JOBS NAMED OUTRIGHT (U1171) take the pass's place: each refused by name
     unless an account playlist job here, its playlist found by the job its
     landing or split recorded.
+
+    ``read`` is the jobs and reports already read, and ``records`` the library
+    whose session records and files are asked, ``cfg`` unless given: a
+    rehearsal's area holds none of the three, so its plan is given the live
+    library's (U1180).
     """
+    reads = cfg if records is None else records
     tree_id = declared.intake.id
     root_id = anchored_root(db, tree_id, registry)
     if job_ids:
-        named = account_playlists.named_jobs(cfg, job_ids)
         pass_name = ""
-    else:
-        named = account_playlists.playlist_jobs(cfg, pass_name)
+    named = _named(cfg, pass_name, job_ids) if read is None else read.named
     if not named:
         raise _pass_unknown(cfg, pass_name)
     under = {str(row.ID): row for row in native.inbox_nodes(db, str(root_id))}
-    records, unreadable = session.scan_log(cfg)
-    entries = recorded_entries(records)
+    logged, unreadable = session.scan_log(reads)
+    entries = recorded_entries(logged)
 
     # EVERY PLAYLIST FOUND, OR THE REFUSAL MADE, BEFORE ONE REPORT IS READ.
     located: list[tuple[jobs.Job, Target | Unfound]] = []
@@ -447,7 +494,7 @@ def plan_refill(
         }
         others = frozenset(one.playlist_id for one in entries if not ours(one, **asked))
         # A JOB NAMED OUTRIGHT IS NEVER ON THE BRIDGE, which ``--jobs`` refuses.
-        bridged = () if job_ids else bridge_names(records, pass_name=pass_name, account=account)
+        bridged = () if job_ids else bridge_names(logged, pass_name=pass_name, account=account)
         found = locate(
             db,
             under,
@@ -466,14 +513,18 @@ def plan_refill(
     unfound = [one for _job, one in located if isinstance(one, Unfound)]
     wanted = [(job, one) for job, one in located if isinstance(one, Target)]
     if wanted:
-        resolve = set_playlist.backfill_resolver(cfg, db)
-        with jobs.open_store() as store:
-            for job, target in wanted:
-                members, left = resolve(set_playlist.reports_of(store, job))
-                present = set(set_playlist.read_back(db, target.playlist_id))
-                filled = replace(target, members=members, left=left)
-                adds = tuple(one for one in filled.distinct if one not in present)
-                targets.append(replace(filled, adds=adds))
+        resolve = set_playlist.backfill_resolver(reads, db)
+        if read is None:
+            with jobs.open_store() as store:
+                reports = {job.job_id: set_playlist.reports_of(store, job) for job, _t in wanted}
+        else:
+            reports = read.reports
+        for job, target in wanted:
+            members, left = resolve(reports[job.job_id])
+            present = set(set_playlist.read_back(db, target.playlist_id))
+            filled = replace(target, members=members, left=left)
+            adds = tuple(one for one in filled.distinct if one not in present)
+            targets.append(replace(filled, adds=adds))
     plan = RefillPlan(
         pass_name=pass_name,
         tree_id=tree_id,
@@ -482,8 +533,9 @@ def plan_refill(
         targets=tuple(targets),
         unfound=tuple(unfound),
         unreadable=len(unreadable),
-        log_unlisted=session.log_unlisted(unreadable, cfg),
+        log_unlisted=session.log_unlisted(unreadable, reads),
         jobs=tuple(job.job_id for job, _name in named) if job_ids else (),
+        gaps=numbers.held_moves(db, [one.playlist_id for one in targets if one.adds]),
     )
     return replace(plan, digest=digest_of(identity(plan)))
 
@@ -495,16 +547,20 @@ def apply_refill(
     *,
     declared: taxonomy.Taxonomy,
     analysis_roots: Iterable[Path | str],
+    read: PassRead | None = None,
+    records: config.Config | None = None,
 ) -> Refilled:
     """Write the approved plan's memberships in one guarded commit and read them back.
 
     The plan is taken again on this handle first and a moved digest refuses,
-    the rotation's rule; the session spine is every tree writer's.
+    the rotation's rule; the session spine is every tree writer's. ``read`` and
+    ``records`` are :func:`plan_refill`'s, given on a rehearsal's copy alone.
     """
     watched = rotate.watched_roots(analysis_roots)
     registry = tree_registry.read(cfg)
     again = plan_refill(
-        cfg, db, declared=declared, registry=registry, pass_name=plan.pass_name, job_ids=plan.jobs
+        cfg, db, declared=declared, registry=registry, pass_name=plan.pass_name,
+        job_ids=plan.jobs, read=read, records=records,
     )
     if again.digest != plan.digest:
         raise refuse(
