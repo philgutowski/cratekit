@@ -923,6 +923,8 @@ def handle(job, item, cfg) -> jobs.Produced:
                     "answer": said.answer,
                     "source_genre": said.source_genre,
                     "note": said.note,
+                    # Which of Discogs' two questions this answers (U1197).
+                    "question": said.question,
                 }
                 for said in result.answers
             ],

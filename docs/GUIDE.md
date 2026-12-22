@@ -355,8 +355,12 @@ for it, since their record is on that volume. It only reads, and
 ### The menu bar app
 
 The menu bar app under `app/` shows that glance, and nothing it does not say
-(U966), and below it the swipe menu, read from the swipe verbs (U1011). It is not yet ready to install; until it is, `crate status` is the
-same reading.
+(U966), and below it the swipe menu, read from the swipe verbs (U1011). It
+runs on Phillip's Mac: built from `app/` with `scripts/bundle.sh` on a Mac with
+a Swift toolchain, or taken from the zip the App workflow uploads
+(`docs/DEVELOPING.md`), and signed ad hoc with no Apple account. It is not
+offered as a download, and not yet offered to others; without it, `crate
+status` is the same reading.
 
 Its menu is short and in plain words (U1041). The first line is a verdict:
 `All good`, or `Needs you:` and the counts of what waits on a person (problems,
@@ -1776,7 +1780,18 @@ crate route pending
   `Sunshine Hotel`; a title tag ending in `_PN` is asked as written, and so
   is a name whose last part is `_PN` alone, as before. Each file's record names the artist and the title read
   past the head, and how they were read, under `asked`; Discogs is sent that
-  title with a round bracketed group it ends with set aside, as before. A Discogs style no folder holds is written nowhere and is
+  title with a round bracketed group it ends with set aside, as before. When
+  that finds nothing and the file credits several artists, or its title
+  carries a featured artist, Discogs is asked once more by the first artist
+  alone with the featured artist left out, so "Aurora Bloom, Tide" is asked
+  again as "Aurora Bloom"; the answer must still match the file's own title
+  and mix, and a release found that way must carry one of the file's artists
+  by their whole name. One act whose own name holds an "&" or a comma, "Salt &
+  Harbor", is read as several artists here, so after a miss it is asked again
+  as "Salt". Each answer in the record says which question it
+  answers under `question`, `first` or `second` for Discogs and empty for
+  every other source, and the second's note says what was asked. The second
+  question adds at most four requests to a file. A Discogs style no folder holds is written nowhere and is
   the file's unmapped word only if Beatport writes no genre either. A catalogue's row counts only when its title names the file's own
   recording word for word, once the version, a featured artist and the
   `KEY - BPM` head are set aside; a file's title is read from where it

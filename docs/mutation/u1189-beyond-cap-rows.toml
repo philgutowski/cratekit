@@ -1,0 +1,71 @@
+# Past the 25 row cap: each measured KILLED by hand, one row at a time, its file's tests run
+# with the mutation applied and the source restored after; not run by scripts/mutate.py.
+name = "u1189-beyond-cap"
+pass_kind = "full"
+
+[[rows]]
+id = "A5_file_rehearsed_unmarked"
+description = "filing.file_rehearsed: the copy's filing runs unmarked, so a filing the live mark refuses files whole on the copy (R-2594)"
+file = "src/cratekit/intake/filing.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_intake_land_rehearse.py"]
+old = '''actor=REHEARSAL_ACTOR, adds_only=adds_only'''
+new = '''actor=REHEARSAL_ACTOR, adds_only=False'''
+
+[[rows]]
+id = "A6_file_rehearsed_cache_reset"
+description = "filing.file_rehearsed: the collection read off the copy stays cached after the rehearsal (R-2594)"
+file = "src/cratekit/intake/filing.py"
+surface = "maintainer"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_intake_land_rehearse.py"]
+old = '''        finally:
+            collection.reset_cache()'''
+new = '''        finally:
+            pass'''
+
+[[rows]]
+id = "A10_no_batch_recorded_for_a_set"
+description = "native._record_landing_commit: a set landing that wrote no batch is recorded as no batch, as a pass is (R-2700)"
+file = "src/cratekit/intake/native.py"
+surface = "maintainer"
+tests = ["tests/test_u135_set_inbox_join.py", "tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py"]
+old = '''    elif plan.set_playlist is None:
+        # NO BATCH, AND WHY (U1121)'''
+new = '''    else:
+        # NO BATCH, AND WHY (U1121)'''
+
+[[rows]]
+id = "C4_listed_unread_part_written"
+description = "pair_check.check (R-2783): a list part written by this run with other unreadable tracks is not flagged proved moved"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py"]
+old = '''                elif unread_moved:
+                    moved.append(
+                        Moved(ACCOUNT_SIDE, account_id, one.name, unread_said, listed=True)'''
+new = '''                elif unread_moved:
+                    moved.append(
+                        Moved(ACCOUNT_SIDE, account_id, one.name, unread_said, listed=False)'''
+
+[[rows]]
+id = "C5_keep_reader_match"
+description = "SyncedReads.keep (R-2665): another verb's fields are carried from a read an older reader made"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "maintainer"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_removed_kept.py", "tests/test_sync_pair_let_go.py"]
+old = '''            and before.get("mark") == mark.stored()
+            and before.get("reader") == READER
+            else {}'''
+new = '''            and before.get("mark") == mark.stored()
+            else {}'''
+
+[[rows]]
+id = "D3_plan_set_prunable"
+description = "sets.plan_set: drop its own prunable layer, so take_off on no set plans a new playlist instead of refusing (R-2790)"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "maintainer"
+tests = ["tests/test_export_set.py"]
+old = '''    if take_off:
+        recorded = prunable(cfg, name)
+    if recorded is None:'''
+new = '''    if recorded is None:'''
