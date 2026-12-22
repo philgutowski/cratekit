@@ -101,3 +101,126 @@ that test passes on Linux.
 
 **Beside.** R-1788, R-1942, R-2660 and R-2816 name the same test for its cost
 or its intermittence; this is a refusal that fails it every time.
+
+---
+
+## R-2905. A queued resort refused for its backups' age is gated again, not resumed
+
+**Found:** at the review of #1692, U1177, 2026-12-22, round two.
+
+**The mechanism.** A queued `route resort` job whose backups turned five days
+old after its gate fails its item with `backup-acknowledgment-backup-too-old`.
+The item is FAILED for good: `--job` after a fresh backup and a new mint says
+the failed items cannot succeed on resume. Every queued job that meets an ages
+refusal at its gates behaves the same way.
+
+**Measured cost.** Driven at review: running `crate route resort` again reuses
+the kept rehearsal, its verdict `equal`, and after one more gate answer the new
+job writes the tree. One extra gate answer, nothing written by the refused job.
+
+**Closes when:** a job item refused for a remedy the person can act on (run a
+backup) is resumable after the remedy, or the refusal says to run the verb
+again. Ledger only.
+
+---
+
+## R-2906. A restore's gate shows the ages rule's refusal time, and the app would hold its Approve over old backups, though a recovery reads no age
+
+**Found:** at the review of #1692, U1177, 2026-12-22.
+
+**The mechanism.** `session_ack.gate_ages` knows the acknowledgment's rule
+but not the verb's intent, so on `restore run`, which declares database write
+surfaces, an ages rule record shows `refuses_from` though a restore enters the
+gates as a recovery and reads no age. The app's `GateSession` asks `session
+ack --as app` before any screen whose gate writes the database, so over old
+backups it would hold Approve on a restore gate, the remedy itself.
+
+**Measured cost.** Not driven: whether a restore gate is ever answered in the
+app was not established. A person is shown a refusal time that never comes,
+and a restore from the app would wait for a backup; the terminal still answers
+it.
+
+**Closes when:** a verb's gate knows whether its write is a recovery (a
+declaration beside its write surfaces), `gate_ages` leaves `refuses_from` off
+it, and the app asks no backup check before a recovery's Approve. Ledger only.
+
+---
+
+## R-2907. Doctor reports an ages rule acknowledgment valid until its expiry while every write over it refuses on a backup's age
+
+**Found:** at the review of #1692, U1177, 2026-12-22.
+
+**The mechanism.** `doctor_backup._check_backup_acknowledgment` says an
+acknowledgment on record is valid until its expiry and which rule minted it.
+Since U1177 a write over an ages rule record also needs both backups under
+five days at that moment, which the row does not say.
+
+**Measured cost.** Read, not driven. Low: the two backup age rows beside it say
+the backup is due, and the write's refusal names the portion and the remedy.
+
+**Closes when:** the row says, for an ages rule record, that writes over it
+refuse from the moment the oldest portion turns five days, as the gate's
+`backup_ages.acknowledgment.refuses_from` does. Ledger only.
+
+---
+
+## R-2908. A person's terminal acknowledgment still carries a live write over a backup five days old or more, pending Phillip's answer
+
+**Found:** at the build of #1692, U1177, 2026-12-22.
+
+**The mechanism.** U1177 judges an ages rule acknowledgment (the session's, the
+app's or a phone's) again at every live write, and leaves one minted at a
+terminal judged by its twelve hour window alone, as before, the conservative
+reading of the standing rules. The card asked Phillip whether a terminal
+acknowledgment may carry a write over a backup five days old or more; the
+question is on #1692, and the build took the recommended answer, yes,
+unchanged, with both ages now shown on every database writing gate.
+
+**Measured cost.** None driven: it is the shipped behaviour kept. A person at
+a terminal can write over an old backup by choice, having been shown its age.
+
+**Closes when:** Phillip answers. Yes closes it as recorded; no files a follow
+up card that makes the terminal rule refuse at the write too, recovery still
+exempt. Ledger only: the decision is Phillip's.
+
+---
+
+## R-2909. A resort reads the backup ages before the tree's derivation, not at its commit
+
+**Found:** at the review of #1692, U1177, 2026-12-22, round two.
+
+**The mechanism.** `rebuild_governed_tree` reads the ages once, after opening
+the database and before deriving the tree; the recovery gates inside the engine
+do not read them again. A live tree whose backups turn five days old while its
+derivation runs still writes.
+
+**Measured cost.** Not driven: the window is one tree's derivation time, not
+measured on a real library. Backups at five days and a few seconds, against a
+rule of five days.
+
+**Closes when:** the ages are read again at the engine's commit gate for a
+non rebuild workflow, or the window is measured and named as accepted. Ledger
+only.
+
+---
+
+## R-2910. The app's backup check before Approve runs when the gate screen opens, not again at the tap
+
+**Found:** at the review of #1692, U1177, 2026-12-22.
+
+**The mechanism.** `GateSession.shown` runs `crate session ack --as app` once,
+when it reads a writing gate's screen, and holds Approve over a check that did
+not mint; `answer` does not run it again. Since that check mints a fresh
+acknowledgment when none is valid, R-2645's case, an acknowledgment expired
+before the window opened, now shows Approve over a record minted at the open.
+A window left open past twelve hours, or past the moment a backup turns five
+days, still offers Approve, and the write then refuses
+`backup-acknowledgment-backup-too-old` or `backup-acknowledgment-missing` with
+its remedy.
+
+**Measured cost.** Not driven, no Swift toolchain in the container: one refused
+answer, with the remedy, nothing written.
+
+**Closes when:** the answer's task runs the check before it sends `run decide`
+and shows the held screen instead when it does not mint, the call not counted
+as sent. Ledger only.

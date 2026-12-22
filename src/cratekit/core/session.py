@@ -81,6 +81,7 @@ from cratekit.core.session_ack import (
 )
 from cratekit.core.session_ack import by_ages as by_ages
 from cratekit.core.session_ack import derive_actor as derive_actor
+from cratekit.core.session_ack import gate_ages as gate_ages
 from cratekit.core.session_ack import has_controlling_terminal as has_controlling_terminal
 from cratekit.core.session_ack import is_phone_actor as is_phone_actor
 from cratekit.core.session_ack import read_acknowledgment as read_acknowledgment
@@ -283,6 +284,10 @@ class SessionRecord:
     ended: str | None = None
     pending: output.PendingHumanAction | None = None
     detail: dict[str, Any] = field(default_factory=dict)
+    #: The rule the acknowledgment the session ran on was minted by, and who
+    #: it was decided by (R-1006, U1177); None on a record written before them.
+    acknowledgment_rule: str | None = None
+    acknowledgment_decided_by: str | None = None
 
     @property
     def terminal(self) -> bool:
@@ -309,6 +314,8 @@ class SessionRecord:
             "change": self.change.to_json(),
             "actor": self.actor,
             "acknowledged_at": self.acknowledged_at,
+            "acknowledgment_rule": self.acknowledgment_rule,
+            "acknowledgment_decided_by": self.acknowledgment_decided_by,
             "sources": dict(sorted(self.sources.items())),
             "ended": self.ended,
             "pending_human_action": self.pending.to_json() if self.pending else None,
@@ -335,6 +342,8 @@ class SessionRecord:
             change=ChangeSummary.from_json(data.get("change") or {}),
             actor=data.get("actor"),
             acknowledged_at=data.get("acknowledged_at"),
+            acknowledgment_rule=data.get("acknowledgment_rule"),
+            acknowledgment_decided_by=data.get("acknowledgment_decided_by"),
             sources=dict(data.get("sources") or {}),
             ended=data.get("ended"),
             pending=output.PendingHumanAction.from_json(pending) if pending else None,
@@ -601,7 +610,9 @@ def assert_gates(
     is what makes it an undo (R-12). The record opens here, between the lock
     and the analysis watch, so a watch refusal closes it abandoned.
 
-    ``intent=RECOVERY`` skips only the two latches, whose remedy is a recovery.
+    ``intent=RECOVERY`` skips only the two latches, whose remedy is a recovery,
+    and the backup ages an ages rule acknowledgment is judged by at a write
+    (U1177), so the way back is never refused by an age.
     ``analysis_roots`` arms the runtime half of R17's fifth surface: analysis
     files beneath them are fingerprinted and a moved one refuses. Empty by
     default, guarded against the unit that owes the roots (P5).
@@ -623,7 +634,15 @@ def assert_gates(
         assert_no_unresolved_session(resolved)
         # The unreconciled-restore latch, at the gate so no caller forgets it.
         reconcile.assert_converged(resolved)
-    acknowledgment = assert_backup_acknowledged(resolved, now=now)
+    # An ages rule acknowledgment is judged again here, after the volume and
+    # before the lock (U1177); a recovery reads no age.
+    acknowledgment = assert_backup_acknowledged(
+        resolved,
+        now=now,
+        intent=intent,
+        identity_provider=identity_provider,
+        mount_enumerator=mount_enumerator,
+    )
     watched = list(analysis_roots)
     # One claimant, so the record names the process the lock names.
     claimant = holder or current_holder()
@@ -641,6 +660,8 @@ def assert_gates(
                 workflow=workflow,
                 actor=acknowledgment.actor,
                 acknowledged_at=acknowledgment.recorded_at.isoformat(),
+                acknowledgment_rule=acknowledgment.rule,
+                acknowledgment_decided_by=acknowledgment.decided_by,
                 holder=claimant,
                 now=now,
             )
@@ -706,6 +727,8 @@ def open_session(
     session_id: str | None = None,
     actor: str | None = None,
     acknowledged_at: str | None = None,
+    acknowledgment_rule: str | None = None,
+    acknowledgment_decided_by: str | None = None,
     holder: Holder | None = None,
     now: datetime | None = None,
 ) -> SessionRecord:
@@ -722,6 +745,8 @@ def open_session(
         state=SessionState.OPEN,
         actor=actor,
         acknowledged_at=acknowledged_at,
+        acknowledgment_rule=acknowledgment_rule,
+        acknowledgment_decided_by=acknowledgment_decided_by,
         sources={source: str(SourceState.PENDING) for source in sources},
         detail={HOLDER_KEY: holder.to_json()} if holder is not None else {},
     )

@@ -135,31 +135,43 @@ public struct GateAnswer: Equatable, Sendable {
 public final class GateSession: @unchecked Sendable {
     public typealias Run = SyncController.Run
     public typealias Answered = @Sendable (GateAnswer) -> Void
+    /// The backup check asked before a screen whose gate writes the database
+    /// is shown (U1177), `crate session ack --as app` live.
+    public typealias Acknowledge = @Sendable () async -> AcknowledgmentOutcome
 
     private let lock = NSLock()
     private let run: Run
     private let changed: @Sendable (GatePhase) -> Void
     private let answeredWith: Answered
+    private let acknowledge: Acknowledge?
     private var current = GatePhase.idle
     private var sent: [VerbCall] = []
     private var loads = 0
 
     /// `answered` hears every answer sent and how its verb ended, before the
-    /// phase after it is shown.
+    /// phase after it is shown. `acknowledge`, when given, is asked before a
+    /// screen whose gate writes the database is shown, and a check that did
+    /// not mint holds every answer but the no answer (U1177).
     public init(
         run: @escaping Run, changed: @escaping @Sendable (GatePhase) -> Void = { _ in },
-        answered: @escaping Answered = { _ in }
+        answered: @escaping Answered = { _ in }, acknowledge: Acknowledge? = nil
     ) {
         self.run = run
         self.changed = changed
         self.answeredWith = answered
+        self.acknowledge = acknowledge
     }
 
     /// A session that runs crate at the path the settings hold.
     public static func live(
         changed: @escaping @Sendable (GatePhase) -> Void, answered: @escaping Answered = { _ in }
     ) -> GateSession {
-        GateSession(run: liveRun, changed: changed, answered: answered)
+        GateSession(run: liveRun, changed: changed, answered: answered, acknowledge: liveAcknowledge)
+    }
+
+    /// `crate session ack --as app`, the backup check a writing gate is shown over (U1177).
+    public static let liveAcknowledge: Acknowledge = {
+        AcknowledgmentOutcome(await liveRun(GateCall.acknowledge) { _ in })
     }
 
     /// Runs crate at the settings' path, standard error handed on by line.
@@ -239,7 +251,14 @@ public final class GateSession: @unchecked Sendable {
             return .failed("crate run show exited with status \(status)")
         }
         do {
-            return .showing(try GateScreen.read(envelope), note: note)
+            var screen = try GateScreen.read(envelope)
+            // THE BACKUP CHECK BEFORE APPROVE (U1177): a writing gate is shown
+            // over `session ack --as app`, and one it did not mint holds Approve.
+            if screen.writesDatabase, screen.missing == nil, let acknowledge {
+                let outcome = await acknowledge()
+                if outcome.holdsApproval != nil { screen.backupHold = outcome }
+            }
+            return .showing(screen, note: note)
         } catch {
             return .failed(String(describing: error))
         }
@@ -417,6 +436,26 @@ public enum AcknowledgmentOutcome: Equatable, Sendable {
             return made
         case .failed(let message):
             return [MenuLine(.problem, message)]
+        }
+    }
+
+    /// Why a gate that writes the database offers no Approve over this check
+    /// (U1177), in the backup check's words; nil when it minted or found one.
+    public var holdsApproval: String? {
+        switch self {
+        case .minted:
+            return nil
+        case .refused(_, let remedy, _, let ages):
+            if remedy == "run-backup" || ages.contains(where: \.tooOld) {
+                return "Approve waits for a backup: a backup is five days old or more, or its age"
+                    + " is unknown. Make a backup, then open this approval again."
+            }
+            if remedy == "mount-library-volume" {
+                return "Approve waits for the library drive: connect it, then open this approval again."
+            }
+            return "Approve waits: the backups could not be checked as recent. Details says why."
+        case .failed(let message):
+            return "Approve waits: the backup check could not run (\(message))."
         }
     }
 

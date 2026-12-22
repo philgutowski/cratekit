@@ -33,6 +33,28 @@
           "adds": 3,
           "already present": 0,
           "analyze": "INBOX / Analyze, every added row, made",
+          "backup_ages": {
+            "acknowledgment": {
+              "decided_by": null,
+              "expires_at": "2026-01-01T00:00:00+00:00",
+              "rule": "terminal",
+              "valid": true
+            },
+            "portions": [
+              {
+                "age_seconds": null,
+                "completed_at": null,
+                "portion": "files",
+                "state": "never-recorded"
+              },
+              {
+                "age_seconds": null,
+                "completed_at": null,
+                "portion": "database",
+                "state": "never-recorded"
+              }
+            ]
+          },
           "content link": "4242, carried by 2 of the library's 2 live rows",
           "count": 3,
           "device": "d-mine (master 1)",
