@@ -34,17 +34,17 @@ description = "_groups: close a group with a bracket of either kind"
 file = "src/cratekit/acquire/brackets.py"
 surface = "user"
 tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
-old = '''            if held and opens[text[held[-1]]] == character:'''
-new = '''            if held:'''
+old = '''            if not held or closer[text[held[-1]]] != character:'''
+new = '''            if not held:'''
 
 [[rows]]
-id = "S1_nested_title_alone"
-description = "split_version: a nested group that is the whole title and names a version leaves no title"
+id = "S1_no_title_left"
+description = "split_version: let a walk past a nested group leave no title, so a list that read is refused"
 file = "src/cratekit/acquire/match_identity.py"
 surface = "user"
 tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
-old = '''        if not before and (brackets.every_group(inside) or not _names_a_version(inside)):'''
-new = '''        if not before and not _names_a_version(inside):'''
+old = '''    if not remaining and unnested is not None:'''
+new = '''    if False:'''
 
 [[rows]]
 id = "C1_credit_holding_a_mix"
@@ -52,8 +52,8 @@ description = "_is_a_credit: drop a credit group that holds a version, so a remi
 file = "src/cratekit/acquire/match_identity.py"
 surface = "user"
 tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
-old = '''    return not any(map(_names_a_version, brackets.every_group(inside)))'''
-new = '''    return True'''
+old = ''' and _DASH_VERSIONS.isdisjoint(words)'''
+new = ''''''
 
 [[rows]]
 id = "C2_mix_opening_with_a_credit"
@@ -61,8 +61,8 @@ description = "_is_a_credit: read a mix that opens with a bracketed credit as a 
 file = "src/cratekit/acquire/match_identity.py"
 surface = "user"
 tests = ["tests/test_title_brackets.py", "tests/test_match_states.py"]
-old = ''' or inside.lstrip().startswith(("(", "[")):'''
-new = ''':'''
+old = '''not inside.lstrip().startswith(("(", "[")) and '''
+new = ''''''
 
 [[rows]]
 id = "D1_discogs_round_only"
@@ -72,3 +72,12 @@ surface = "user"
 tests = ["tests/test_title_brackets.py", "tests/test_discogs_searcher.py", "tests/test_discogs_question.py"]
 old = '''brackets.trailing_groups(value, brackets.ROUND)'''
 new = '''brackets.trailing_groups(value)'''
+
+[[rows]]
+id = "R1_older_reads"
+description = "removed_kept.READER: trust a playlist read folded by the split before U1200"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_sync_removed_kept.py"]
+old = '''READER = 2'''
+new = '''READER = 1'''

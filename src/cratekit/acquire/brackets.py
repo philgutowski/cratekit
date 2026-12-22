@@ -12,32 +12,35 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-#: The bracket pairs a reading counts; a character of any other pair is text.
+#: The bracket pairs whose groups are read; a group of another pair is text. Every
+#: pair must balance before one group is read inside another, whichever are read.
 ROUND_AND_SQUARE = ("()", "[]")
 ROUND = ("()",)
 
 
 def _groups(text: str, pairs: tuple[str, ...]) -> dict[int, int]:
     """Where each group closes, to where it opens."""
-    opens = {pair[0]: pair[1] for pair in pairs}
-    closes = {pair[1] for pair in pairs}
+    closer = {pair[0]: pair[1] for pair in ROUND_AND_SQUARE}
+    read = {pair[0] for pair in pairs}
     held: list[int] = []
     nested: dict[int, int] = {}
     flat: dict[int, int] = {}
     balanced = True
     last: int | None = None  # the bracket just before this one, when it opens
     for index, character in enumerate(text):
-        if character in opens:
+        if character in closer:
             held.append(index)
-            last = index
-        elif character in closes:
-            if last is not None:
-                flat[index] = last
-            last = None
-            if held and opens[text[held[-1]]] == character:
-                nested[index] = held.pop()
-            else:
+            if character in read:
+                last = index
+        elif character in closer.values():
+            if any(closer[one] == character for one in read):
+                if last is not None:
+                    flat[index] = last
+                last = None
+            if not held or closer[text[held[-1]]] != character:
                 balanced = False
+            elif text[start := held.pop()] in read:
+                nested[index] = start
     return nested if balanced and not held else flat
 
 

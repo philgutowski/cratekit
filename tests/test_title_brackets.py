@@ -88,10 +88,13 @@ def held(tmp_path):
         (f"{NESTED} (Radio Edit)", ("Tide Line", f"{MIX} Radio Edit")),
         # A dash version keeps reading past a nested group.
         (f"Tide Line - Nightwave Remix ({MIX})", ("Tide Line", f"Nightwave Remix {MIX}")),
-        # All the title has left: the title, even when it names a version, as before.
         ("(Tide (Line))", ("Tide (Line)", "")),
-        (f"({MIX})", (MIX, "")),
-        (f"({MIX}) (Live)", (MIX, "Live")),
+        # Reading the nested group would leave no title, so the walk stops before it, as it did.
+        (f"({MIX})", (f"({MIX})", "")),
+        (f"({MIX}) (Live)", (f"({MIX})", "Live")),
+        (f"(Live) ({MIX})", (f"(Live) ({MIX})", "")),
+        ("(Interlude) (feat. Mira (Sund))", ("(Interlude) (feat. Mira (Sund))", "")),
+        (f"() ({MIX}) (Live)", (f"() ({MIX})", "Live")),
         ("((Tide Line))", ("(Tide Line)", "")),
     ],
 )
@@ -103,7 +106,10 @@ def test_a_nested_group_is_read_to_its_own_bracket(spelled, expected):
     ("spelled", "version"),
     [
         ("Tide Line (feat. Mira (Nightwave Remix))", "feat. Mira (Nightwave Remix)"),
-        ("Tide Line ((feat. Mira) Remix)", "(feat. Mira) Remix"),
+        ("Tide Line (feat. Mira (Live at the Pier))", "feat. Mira (Live at the Pier)"),
+        ("Tide Line (feat. Mira [Remastered 2011])", "feat. Mira [Remastered 2011]"),
+        ("Tide Line (feat. Mira (Sund) Nightwave Remix)", "feat. Mira (Sund) Nightwave Remix"),
+        ("Tide Line ((feat. Mira) Nightwave)", "(feat. Mira) Nightwave"),
     ],
 )
 def test_a_group_that_holds_a_credit_and_a_mix_is_never_matched_to_the_plain_record(
@@ -137,6 +143,7 @@ def test_every_title_with_no_nested_group_splits_as_before():
             title = "".join(made)
             if newly_read(title):
                 read += 1
+                assert match.split_version(title)[0] or not split_before(title)[0], title
                 continue
             assert match.split_version(title) == split_before(title), title
             assert brackets.every_group(title) == tuple(_FLAT_ANYWHERE.findall(title)), title
@@ -218,6 +225,7 @@ def test_a_nested_credit_stays_in_every_address_a_row_is_suppressed_under(spelle
         ("Tide Line (Orla [Sund) Mix", "Tide Line (Orla [Sund) Mix"),
         ("Tide Line (Orla [Sund)", "Tide Line"),
         ("Tide Line (Orla (Sund)", "Tide Line (Orla"),
+        ("] (Tide (Sund))", "] (Tide (Sund))"),
         ("Tide Line Orla (Sund) Remix)", "Tide Line Orla (Sund) Remix)"),
     ],
 )
@@ -233,5 +241,5 @@ def test_the_discogs_strip_is_as_before_for_every_title_with_no_nested_group():
     for size in range(1, 7):
         for made in itertools.product("a ()[]", repeat=size):
             title = "".join(made)
-            if not newly_read(re.sub(r"[\[\]]", "", title)):
+            if not newly_read(title):
                 assert discogs._last_group_stripped(title) == _FLAT_ROUND.sub("", title).strip(), title

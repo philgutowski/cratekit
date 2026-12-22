@@ -241,14 +241,16 @@ def _is_a_credit(inside: str) -> bool:
     asks: ``(feat. Anna)`` is a credit, ``(Without You Remix)`` and ``(Live with
     Strings)`` are versions.
 
-    So is a group that opens with a bracket of its own, or holds one naming a
-    version, ``(feat. Mira (Nightwave Remix))``: dropped, it would lose the mix, and
-    the plain record would be read as the remix (U1200).
+    So is a group holding brackets of its own that opens with one, or has a version
+    word anywhere, ``(feat. Mira (Live at the Pier))``: dropped, it would lose the
+    cut, and the plain record would be read as it (U1200).
     """
     words = fold(inside).split()
-    if not words or words[0] not in _CREDIT_MARKERS or inside.lstrip().startswith(("(", "[")):
+    if not words or words[0] not in _CREDIT_MARKERS:
         return False
-    return not any(map(_names_a_version, brackets.every_group(inside)))
+    if not brackets.every_group(inside):
+        return True
+    return not inside.lstrip().startswith(("(", "[")) and _DASH_VERSIONS.isdisjoint(words)
 
 
 def _names_a_version(inside: str) -> bool:
@@ -264,18 +266,24 @@ def split_version(title: str) -> tuple[str, str]:
     (U1200), credits dropped, the rest kept as the version. A group that is all the
     title has left is the title (U213), brackets dropped, since a qualifier needs a
     title to qualify, unless it names a version, which is a row that lost its title
-    and stays refused. One holding brackets of its own is the title even then, since
-    such a row was read before U1200 and is not refused now.
+    and stays refused. A walk that would leave no title because it read a group
+    within a group stops before that group, where every title stopped before U1200,
+    so no row that was read then is refused now.
     """
     remaining = str(title).strip()
     qualifiers: list[str] = []
+    unnested: tuple[str, list[str]] | None = None
     for before, inside in brackets.trailing_groups(remaining):
-        if not before and (brackets.every_group(inside) or not _names_a_version(inside)):
+        if unnested is None and brackets.every_group(inside):
+            unnested = remaining, list(qualifiers)
+        if not before and not _names_a_version(inside):
             remaining = inside
             break
         remaining = before
         if inside and not _is_a_credit(inside):
             qualifiers.append(inside)
+    if not remaining and unnested is not None:
+        remaining, qualifiers = unnested
     return remaining, " ".join(reversed(qualifiers))
 
 

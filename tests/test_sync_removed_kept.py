@@ -575,11 +575,13 @@ def _rewritten(cfg: config.Config, document: dict) -> None:
     config.state_path(removed_kept.STATE_KEY, cfg).write_text(json.dumps(document))
 
 
-def test_a_read_made_by_another_reader_is_not_trusted(library_cfg):
+@pytest.mark.parametrize("reader", [1, removed_kept.READER + 1])
+def test_a_read_made_by_another_reader_is_not_trusted(library_cfg, reader):
+    """One is every build before U1200, whose folds kept a nested mix name in the title."""
     cfg = library_cfg
     _flushed(cfg, NOW, "acc-x")
     document = _kept_document(cfg)
-    document["reads"]["acc-x"]["reader"] = removed_kept.READER + 1
+    document["reads"]["acc-x"]["reader"] = reader
     _rewritten(cfg, document)
 
     assert removed_kept.SyncedReads(cfg, NOW).get("acc-x", _shown()) is None
