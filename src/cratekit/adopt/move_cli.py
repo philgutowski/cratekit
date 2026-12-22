@@ -17,6 +17,17 @@ The worker acts on the approved rows and checks each against the library as it
 stands: a track whose reading moved, or that sits somewhere nobody was shown,
 refuses the whole run, and a track already where it belongs is done.
 
+ON THE REHEARSAL RULE, ALWAYS REHEARSED (U1178), in ``adopt apply``'s shape
+(U1096): every move takes a membership off a sub that holds it, so the rule
+requires a rehearsal of every plan that moves. The gate shows ``plan
+writes``, ``rehearsal requirement`` and ``rehearsal_verdict``; an apply with
+no equal rehearsal of today's write code is refused ``rehearsal-required``
+for every actor before a job is queued, and again by the worker on a job
+this verb queued, which carries :data:`RULE_KEY`. ``--rehearse`` runs the
+approved moves on a copy through the worker's own handles and keeps the
+rehearsal under the plan's digest; a worker's apply that read back proves
+the verb. A job queued before the rule, with no key, is left as it was.
+
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
 """
@@ -24,6 +35,7 @@ command-line layer, for the reason ``adopt.apply_cli`` gives.
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from cratekit.adopt import apply_cli, artifacts, genre_moves, placements, shell
@@ -43,6 +55,7 @@ from cratekit.core import (
 )
 from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
+from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.write import trees
 from cratekit.write.routing_pass import destination
 
@@ -63,6 +76,19 @@ HANDLER_KEY = "adopt.move"
 NOTHING_TO_MOVE = "move-nothing-planned"
 
 _ORIGIN = ("adopt", "move_cli")
+
+#: U1178. The verb on the rehearsal rule, as its records and refusals name it.
+VERB = rehearsal_verbs.Verb(name="adopt move", rehearse="crate adopt move --rehearse")
+
+#: The payload key a job this verb queued carries, so its worker holds the
+#: rule; a job queued before it has none and is left as it was.
+RULE_KEY = apply_cli.RULE_KEY
+
+#: The gate the worker names when it refuses an unrehearsed job, the registry's.
+_GATE = "adopt.move.approve"
+
+#: What ``--rehearse`` answers when it moved the plan on a copy.
+REHEARSED = "move-rehearsed"
 
 #: The one step every stale refusal names.
 _AGAIN = ("run `crate adopt move` again and approve the plan as it is now",)
@@ -87,7 +113,42 @@ def build(parser, entry) -> None:
             "than queueing a new one; this is how a resume re-invokes the verb"
         ),
     )
+    parser.add_argument(
+        "--rehearse",
+        action="store_true",
+        help=(
+            "rehearse the moves instead of asking to apply them: make them on a copy of "
+            "the database in a scratch area of this run's own through the worker's own "
+            "handles, read every track back, check the copy, record the plan's digest and "
+            "remove the area; nothing in the library is written. Every apply needs an "
+            "equal rehearsal of today's code"
+        ),
+    )
     parser.set_defaults(_handler=move_adoption)
+
+
+# The rehearsal rule (U1178)
+
+
+def classify(moves: Sequence[Any]) -> rehearsal_rule.Classified:
+    """Every move is a change: it takes a membership off a sub that holds it."""
+    changed = tuple(
+        f"moves {_row(one, 'content_id')} from {_row(one, 'bucket')} "
+        f"{', '.join(_row(one, 'remove') or ())} to "
+        f"{_row(one, 'target_bucket') or _row(one, 'bucket')} {_row(one, 'target')}"
+        for one in moves
+    )
+    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)
+
+
+def _row(move: Any, name: str) -> Any:
+    return move.get(name) if isinstance(move, Mapping) else getattr(move, name)
+
+
+def judged(cfg: config.Config, document: Mapping[str, Any]) -> tuple[rehearsal_rule.Requirement, dict]:
+    """Whether this plan document must be rehearsed, and its verdict on the newest rehearsal of it."""
+    needed = rehearsal_verbs.requirement(VERB, classify(list(document["moves"])), cfg)
+    return needed, rehearsal_verbs.verdict(VERB, str(document["digest"]), needed)
 
 
 def adopt_move_argv(job) -> list[str]:
@@ -112,18 +173,19 @@ def _approval_gate(entry):
     )
 
 
-def _declined(ctx, spec, document: Mapping[str, Any]) -> Envelope | None:
+def _declined(
+    ctx, spec, document: Mapping[str, Any], ruled: Mapping[str, Any] | None = None
+) -> Envelope | None:
     """Ask ``spec`` over a plan document: the declined envelope on an abort.
 
     Every move is an item, and the tracks left ride beside them in full with
-    the counts. The digest covers all of it.
+    the counts. The digest covers all of it. ``ruled`` are the rehearsal
+    rule's facts, shown beside them (U1178).
     """
     shown = {"digest": document["digest"], "items": list(document["moves"])}
     facts = {key: document[key] for key in ("tree", "placements", "counts")}
-    if (
-        ctx.gate.require(spec, plan=shown, context={**facts, "left": list(document["left"])})
-        == "abort"
-    ):
+    context = {**facts, "left": list(document["left"]), **(ruled or {})}
+    if ctx.gate.require(spec, plan=shown, context=context) == "abort":
         return ctx.envelope(data=shell.no_op("declined"), outcome=Outcome.NO_OP)
     return None
 
@@ -142,10 +204,14 @@ def move_adoption(ctx) -> Envelope:
     if ctx.args.job:
         return _resume(ctx, cfg)
 
+    if getattr(ctx.args, "rehearse", False):
+        return _rehearse(ctx, cfg, declared)
     plan = current_plan(cfg, declared)
     document = move_engine.to_json(plan)
     spec = _approval_gate(ctx.entry)
-    if (declined := _declined(ctx, spec, document)) is not None:
+    needed, found = judged(cfg, document)
+    ruled = rehearsal_verbs.facts(needed, found)
+    if (declined := _declined(ctx, spec, document, ruled)) is not None:
         return declined
 
     if not plan.moves:
@@ -157,6 +223,9 @@ def move_adoption(ctx) -> Envelope:
         warning = {"code": NOTHING_TO_MOVE, "message": message}
         return ctx.envelope(data=shell.no_op("no-op"), outcome=Outcome.NO_OP, warnings=(warning,))
 
+    actor = approving_actor(ctx, spec)
+    # ANY ANSWER ONLY OVER ONE THE RULE REQUIRES (U1178), before a job is queued.
+    rehearsal_verbs.assert_may_apply(VERB, spec.name, found, needed, actor=actor)
     with jobs.open_store() as store:
         job = jobs.enqueue(
             store,
@@ -165,13 +234,79 @@ def move_adoption(ctx) -> Envelope:
                 "tree": plan.tree,
                 "digest": document["digest"],
                 PLAN_KEY: document,
-                ACTOR_KEY: approving_actor(ctx, spec),
+                ACTOR_KEY: actor,
+                # THE WORKER HOLDS THE RULE AGAIN, on the rows it performs.
+                RULE_KEY: True,
                 jobs.GATE_RUN_KEY: ctx.run.run_id,
             },
             item_ids=(document["digest"],),
             cfg=cfg,
         )
         return ctx.envelope(data=shell.reported(store, job))
+
+
+def _rehearse(ctx, cfg: config.Config, declared: taxonomy.Taxonomy) -> Envelope:
+    """``--rehearse``: the plan's moves made on a copy through the worker's own handles, recorded.
+
+    NOTHING LIVE IS WRITTEN: the live database file set, the live library
+    state folder and each moved track's music folder are witnessed before and
+    after, each by the path adoption's own plan reads the file at, never the
+    spelling rekordbox recorded. A plan with no move rehearses nothing and says so.
+    """
+    adoption = apply_cli.current_plan(cfg, declared, vocals=False)
+    plan = move_engine.build_move_plan(adoption, declared, genre_moves.read(cfg))
+    document = move_engine.to_json(plan)
+    if not plan.moves:
+        message = (
+            f"no track sits in a sub its own reading does not name, so there is "
+            f"nothing to rehearse, and {len(plan.left)} are left where they are"
+        )
+        warning = {"code": NOTHING_TO_MOVE, "message": message}
+        return ctx.envelope(data=shell.no_op("no-op"), outcome=Outcome.NO_OP, warnings=(warning,))
+    needed, _found = judged(cfg, document)
+    approved = move_engine.from_rows(document["moves"])
+    tree = str(document["tree"])
+
+    def write(area_cfg: config.Config, _db: object) -> dict[str, Any]:
+        current = apply_cli.current_plan(area_cfg, declared, vocals=False)
+        todo, gone = remaining(approved, current, declared, genre_moves.read(area_cfg))
+        written = _write(area_cfg, tree, membership_moves(todo, declared)) if todo else None
+        found = read_back(
+            area_cfg, declared, approved, gone, move_engine.claimed_buckets(current.entries)
+        )
+        unfinished = sorted({*found["in_both"], *found["untouched"], *found["neither"]})
+        if unfinished:
+            raise refuse(
+                "adopt-entries-failed",
+                f"{len(unfinished)} track(s) of {len(approved)} approved move(s) did not "
+                f"finish on the copy: {', '.join(unfinished)}",
+                origin=_ORIGIN,
+                detail={name: found[name] for name in ("in_both", "untouched", "neither")},
+            )
+        return {
+            "moved": len(found["moved"]),
+            "added": written.added if written else 0,
+            "removed": written.removed if written else 0,
+        }
+
+    paths = {entry.content_id: entry.path for entry in adoption.entries if entry.path}
+    moving = {move.content_id for move in approved}
+    folders = sorted({str(Path(paths[one]).parent) for one in moving if one in paths})
+    facts = rehearsal_verbs.rehearse(
+        cfg, ctx.run.run_id, VERB, digest=str(document["digest"]),
+        plan=[move.move_id for move in approved], needed=needed, write=write,
+        own_handles=True, folders=[Path(one) for one in folders], witness_state=True,
+    )
+    message = (
+        f"the moves were rehearsed on a copy: {facts['moved']} track(s) moved, "
+        f"{facts['added']} membership(s) added and {facts['removed']} taken off, read back "
+        f"and checked; nothing in the library was written, so run crate adopt move to "
+        f"apply them"
+    )
+    return ctx.envelope(
+        data=shell.no_op("rehearsed", rehearsal=facts),
+        warnings=({"code": REHEARSED, "message": message},),
+    )
 
 
 def _frozen(job) -> Mapping[str, Any]:
@@ -234,7 +369,11 @@ def _resume(ctx, cfg: config.Config) -> Envelope:
     with jobs.open_store() as store:
         job = jobs.get(store, ctx.args.job)
         spec = _approval_gate(ctx.entry)
-        if (declined := _declined(ctx, spec, _frozen(job))) is not None:
+        document = _frozen(job)
+        ruled = None
+        if (job.payload or {}).get(RULE_KEY):
+            ruled = rehearsal_verbs.facts(*judged(cfg, document))
+        if (declined := _declined(ctx, spec, document, ruled)) is not None:
             return declined
         job, warnings = shell.advance(
             ctx,
@@ -533,6 +672,11 @@ def handle(job, item, cfg) -> jobs.Produced:
             origin=_ORIGIN,
             detail={"job_id": job.job_id},
         )
+    # THE RULE ON THE PERFORMING PATH TOO (U1178), for a job this verb queued,
+    # before anything is opened; a job queued before the rule is left as it was.
+    needed, ruled = judged(cfg, document) if payload.get(RULE_KEY) else (None, None)
+    if needed is not None:
+        rehearsal_verbs.assert_may_apply(VERB, _GATE, ruled, needed, actor=actor)
 
     approved = move_engine.from_rows(document["moves"])
     current = apply_cli.current_plan(cfg, declared, vocals=False)
@@ -586,6 +730,11 @@ def handle(job, item, cfg) -> jobs.Produced:
         },
     )
     failed = refused is not None or interrupted is not None or unfinished
+    if needed is not None and written is not None and not failed:
+        # PROVEN ONLY BY A WRITE THAT READ BACK (U1094).
+        rehearsal_verbs.prove(
+            VERB, str(payload.get(jobs.GATE_RUN_KEY) or job.job_id), ruled, needed
+        )
     if failed and produced.staged is not None and produced.final is not None:
         jobs.commit_artifact(produced.staged, produced.final)
     if refused is not None:

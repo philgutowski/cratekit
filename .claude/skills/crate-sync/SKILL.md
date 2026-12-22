@@ -519,12 +519,13 @@ rule says) and stops at its explicit gate, `sync.removed.confirm`, whose
 screen lists each offered track by artist, title, the playlists it left and
 its file, and counts the playlist memberships after them the removal
 renumbers. `apply` takes them out of the rekordbox collection as rekordbox's
-Remove from Collection does, so the gate is answered by CLAUDE.md's
-rehearsal rule: the same verb driven on a disposable copy with library state
-redirected, as `docs/solutions/workflow-issues/a-disposable-database-copy-does-not-make-library-state-disposable.md`
-sets out, its offered rows read against the live plan's, then the live gate
-answered as the session:
+Remove from Collection does, so the verb rehearses it itself (U1178): rehearse
+the plan that run's gate showed, which asks the account nothing and writes
+nothing live and reports `rehearsed`, then answer the live gate as the
+session, and the apply lands only when its plan's digest equals the
+rehearsal's:
 
+    crate --output json --run RUN_ID sync removed --rehearse
     crate run decide RUN_ID sync.removed.confirm apply --actor session --continue
 
 A track a table rekordbox's removal was never measured on names (a sampler
@@ -534,15 +535,12 @@ catalogue could not tell, is kept and named in the warnings
 `sync-removed-relinked` and `sync-removed-withdrawn` (R-2650); report each
 by name and do not chase it. One kept so on an earlier run is kept again
 unasked and named as kept since that run (R-2653); report it the same way. A `vox` or
-`dyn` track is offered like any other, its My Tag links leaving with it. A plan the copy offers differently, or
-any refusal on the copy, stops this step: report it and answer nothing. A run
+`dyn` track is offered like any other, its My Tag links leaving with it. A refusal of the rehearsal, or
+an apply refused `rehearsal-required`, stops this step: report it and answer nothing. A run
 that stops at the call ceiling or the hour's line holds each synced playlist it
 read whole for six hours, so run `crate --output json sync removed` again,
 once the hour's calls have left the window when the stop was the hour's, and
-it reads only what is left; report the calls each run spent. The copy's state
-directory, copied from the volume's, carries those held reads, so the
-rehearsal reads only what the account shows written since and what is
-never held (a playlist changed lately or holding a track twice, the hearts). The files are not touched:
+it reads only what is left; report the calls each run spent. The files are not touched:
 `crate delete review`, which only Phillip runs, offers them to the Trash.
 
 **Then the disliked tracks the swipe app took out of the collection**, once
