@@ -31,6 +31,7 @@ class Behind(Provider):
         self.hidden: set[str] = set()
         self.shuffled: set[int] = set()
         self.videos: object = 0
+        self.served_first: int | None = None
         super().__init__(members, **kwargs)
 
     @property
@@ -69,6 +70,24 @@ class Opened(Movable):
         finally:
             provider.members[:] = held
         return [one for one in page if one.id not in provider.hidden]
+
+
+class Swapped(Opened):
+    """The other half gone stale, as the card's second reading measured it.
+
+    A read from the start serves the tracks from before the additions, whatever its
+    size, and a read from any later place serves the playlist as it is.
+    """
+
+    def tracks(self, limit: int | None = None, offset: int = 0):
+        page = super().tracks(limit, offset)
+        served = self.provider.served_first
+        return page if offset or served is None else page[:served]
+
+
+class SwappedClient(Client):
+    def playlist(self, playlist_id: str) -> Swapped:
+        return Swapped(self.provider, playlist_id)
 
 
 class BehindClient(Client):
@@ -439,3 +458,51 @@ def test_the_unpaged_read_of_a_right_count_asks_nothing_more():
     provider = Behind(_names(0, 58))
     listing.playlist_tracks_unpaged(Opened(provider, "mine"), beside=58)
     assert provider.reads == 1
+
+
+# ── the reads stale instead of the count, and both at once ──────────────────
+
+
+def _went_stale(cfg, *, count: int) -> tuple[Behind, tuple[str, ...]]:
+    """The sitting's write, then a read from the start serving the 8 tracks from before the additions."""
+    provider, account = _wrote(cfg)
+    left = account.writes_left("mine")
+    assert left is not None and len(left) == 58
+    provider.count, provider.served_first = count, 8
+    provider.removals.clear()
+    return provider, left
+
+
+@pytest.mark.parametrize("count", [58, 8], ids=["count-right", "count-low-too"])
+def test_both_reads_agreeing_on_the_tracks_from_before_the_additions_order_nothing(
+    installed, count
+):
+    """Two reads that agree prove nothing alone: what the run's writes left is what refuses."""
+    provider, left = _went_stale(installed, count=count)
+    held = list(provider.members)
+    opened = SwappedClient(provider).playlist("mine")
+    unpaged = [one.id for one in listing.playlist_tracks_unpaged(opened, beside=8)]
+    assert unpaged == [one.id for one in listing.playlist_tracks(opened)] == held[:8]
+    account = _adapter(installed, provider, client=SwappedClient)
+    refused = _refused(lambda: account.order_tracks("mine", _wanted(provider), left=left))
+    problem = "positions-unknown" if count == 58 else "read-differs"
+    assert refused.detail["problem"] == problem
+    assert provider.members == held and provider.moves == []
+
+
+def test_a_removal_over_reads_short_of_a_right_count_takes_nothing(installed):
+    provider, _left = _went_stale(installed, count=58)
+    held = list(provider.members)
+    account = _adapter(installed, provider, client=SwappedClient)
+    refused = _refused(lambda: account.remove_tracks("mine", ("t3",)))
+    assert refused.detail["problem"] == "positions-unknown"
+    assert provider.members == held and provider.removals == []
+
+
+def test_the_order_goes_on_once_the_reads_come_right(installed):
+    provider, left = _went_stale(installed, count=58)
+    provider.served_first = None
+    wanted = _wanted(provider)
+    account = _adapter(installed, provider, client=SwappedClient)
+    assert account.order_tracks("mine", wanted, left=left) == wanted
+    assert provider.members == list(wanted)

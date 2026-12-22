@@ -166,9 +166,16 @@ A sitting saw the provider declare the count a playlist held between a
 removal and the additions after it, 8 where both reads served 58, for over an
 hour. A count and its tracks are therefore not one fact:
 
-- **A read longer than its count is a stale count, a shorter one a hidden
-  track.** `_positions` tells them apart. Only the shorter one advises taking
-  off what this account cannot play.
+- **A read longer than its count is a stale count.** Nothing hidden makes one.
+  `_positions` tells it from a shorter one, which alone advises taking off what
+  this account cannot play.
+- **A read shorter than its count is a hidden track or a stale read.** Two
+  hours later the halves had swapped: 58 declared, and both reads served the 8
+  from before the additions, eight readings running, while a read from offset 8
+  served the other 50. A short read still writes nothing; the plan still calls
+  it withheld (the residual U1201 filed as e).
+- **The two reads agreeing is not proof.** They agreed on the stale 8. What
+  this run's own writes left is what an order over a low count is held to.
 - **A low count also ends the walks early.** The paged walk ended on a page
   short by one hidden track past the total, and the unpaged walk at its first
   page, which can hold a low count exactly and read as the whole playlist.

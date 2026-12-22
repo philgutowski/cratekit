@@ -3213,7 +3213,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   saying the track count is stale, and the `crate --run RUN sync pair` it
   names tries the order again a few minutes later without repeating what
   already landed. Nothing is ever taken off a playlist while its count is
-  stale.
+  stale. The reverse happens too: the count is right and Tidal serves only the
+  tracks from before the additions. `sync pair` then says the missing ones are
+  withheld and removes or reorders nothing. If the number withheld is about
+  what a recent sync added, answer `skip` and run it again later.
 
 ### Publish a playlist
 

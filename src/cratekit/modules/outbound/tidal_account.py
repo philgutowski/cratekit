@@ -705,7 +705,9 @@ class TidalAccount(Reads):
         IT, so a read short of the declared total, or of none, has positions
         shifted and a removal by position would take the wrong track. The client
         removes by ITEM position, videos included, so any video, or no video
-        count, refuses too. A window that lags (U226) refuses first.
+        count, refuses too. A window that lags (U226) refuses first. A read from
+        the start can also be stale and short of a right count, both reads alike
+        (measured 2026-12-22); it refuses here the same way.
 
         A READ LONGER THAN THE COUNT IS THE OTHER CASE (U1201): nothing hidden
         makes one, so the count is stale, and it is answered beside the tracks,
