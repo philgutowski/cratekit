@@ -210,6 +210,8 @@ class _Playlist:
     left: list[leftovers.Leftover] = field(default_factory=list)
     #: The tracks a job's twin leaves off, a rejected answer's (U1168).
     rejected: list[dict[str, str]] = field(default_factory=list)
+    #: The track ids the library holds now, by :class:`OwnedNow` (U1206).
+    held: set[str] = field(default_factory=set)
     reason: str | None = None
     why: str = ""
 
@@ -605,6 +607,9 @@ class Whole:
     #: The playlist's name as the account listed it when the pass queued it.
     name: str
     tracks: int
+    #: The track ids the job reads as owned, which its twin must hold (U1206).
+    #: Filled by :func:`twin_job` alone.
+    owned: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -712,7 +717,8 @@ class OwnedNow:
 
     ``acquire match``'s own view, tombstones included, and the review queue's
     answer read back and never offered. :func:`_settle` reads by it, and since
-    U1202 a set's proof does, so neither has a match of its own.
+    U1202 a set's proof does, so neither has a match of its own. A twin finds
+    its rows by it too (U1206, ``track_rows.TrackRows``).
     """
 
     def __init__(self, cfg: config.Config) -> None:
@@ -733,6 +739,10 @@ class OwnedNow:
         return match_cli.read_answer(
             self._items, found, suppresses=self._suppresses, suppression_id=self._identify
         )
+
+    def carrying(self, isrc: str) -> tuple[str, ...]:
+        """Every file carrying ``isrc``, for a track listed with no title to read by (U1206)."""
+        return tuple(str(one.path) for one in self._index.held_by_isrc(match.isrc_token(isrc)))
 
     def close(self) -> None:
         if self._items is not None:
@@ -777,6 +787,7 @@ def _settle(
                 if found.state is match.MatchState.MATCHED:
                     held_paths = {_comparable(path) for path in found.paths}
                     entry.settled[LANDED if held_paths & named else OWNED] += 1
+                    entry.held.add(wanted.ref)
                     gone.add(wanted.ref)
                 elif found.state is match.MatchState.SUPPRESSED:
                     entry.settled[SUPPRESSED] += 1
@@ -1366,19 +1377,28 @@ def lands(job_id: str) -> tuple[str, ...]:
     )
 
 
-def _music_or_refuse(cfg: config.Config, job_id: str, *, nothing: str) -> None:
+def music_or_refuse(cfg: config.Config, unread: str, *, nothing: str, **detail: Any) -> None:
     """Refuse when the music folder is not there (U1168): AN ABSENT LIBRARY IS NOT
-    AN EMPTY ONE, so no track reads as missing for want of the volume."""
+    AN EMPTY ONE, so no track reads as missing for want of the volume. ``unread``
+    is what could not be read without it."""
     music = Path(cfg.library.root) / cfg.library.music_dir
     if not music.is_dir():
         raise refuse(
             "library-volume-unmounted",
-            f"this library's music folder {str(music)!r} is not there, so whether the "
-            f"tracks job {job_id} did not find have landed since cannot be read; {nothing}",
+            f"this library's music folder {str(music)!r} is not there, so {unread} "
+            f"cannot be read; {nothing}",
             remedy=Remedy.MOUNT_LIBRARY_VOLUME,
             origin=_ORIGIN,
-            detail={"music": str(music), "job_id": job_id},
+            detail={"music": str(music), **detail},
         )
+
+
+def _music_or_refuse(cfg: config.Config, job_id: str, *, nothing: str) -> None:
+    """:func:`music_or_refuse` for the tracks one intake job did not find (U1168)."""
+    music_or_refuse(
+        cfg, f"whether the tracks job {job_id} did not find have landed since",
+        nothing=nothing, job_id=job_id,
+    )
 
 
 def _read_now(store, cfg: config.Config, job: jobs.Job) -> _Playlist:
@@ -1411,7 +1431,9 @@ def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
     any other gets its twin with its pass's landing. A job by hand is read
     against the library as it stands (U1168, :func:`_read_now`), so the
     tracks it lacked, landed since, are owned: a track still missing refuses,
-    named with the commands that land it.
+    named with the commands that land it. ``owned`` is every track the job
+    reads as held, by its own report or by that reading, which its twin must
+    hold a row for (U1206, ``twins_cli.refuse_unplaced``).
     """
     spec = next(one for one in sources.SPECS if one.source_id == playlists.SOURCE_ID)
     job = _lone_job(store, cfg, job_id, str(spec.handler_key), nothing=NO_TWIN)
@@ -1425,6 +1447,11 @@ def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
             nothing=NO_TWIN,
         )
     count = owned_count(store, job)
+    owned = {
+        str(report.get("item_id") or "")
+        for report in missing_cli.job_reports(store, job)
+        if str(report.get("state") or "") == _OWNED_STATE
+    }
     if not count and not run:
         entry = _read_now(store, cfg, job)
         if entry.outstanding:
@@ -1439,6 +1466,7 @@ def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
                 nothing=NO_TWIN,
                 missing=[row["id"] for row in entry.outstanding],
             )
+        owned |= entry.held
         count = len(missing_cli.job_reports(store, job))
     if not count:
         raise _blocked_job(
@@ -1454,6 +1482,7 @@ def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
         pass_name=missing_cli.synced_name(run) if run else f"{JOB_PREFIX}{job.job_id}",
         name=_named(job),
         tracks=count,
+        owned=frozenset(one for one in owned if one),
     )
 
 
@@ -1674,5 +1703,5 @@ def sync_mark(ctx) -> Envelope:
 __all__ = [
     "JOB_PREFIX", "NO_TWIN", "HeldBack", "blocked_twin", "Owed", "OwnedWhole", "PassPlan", "Whole", "apply_pass",
     "build_mark", "held_back", "listed", "native_passes", "owned_count", "owned_whole",
-    "plan_job", "plan_pass", "shown", "sync_mark", "twin_job", "WITHDRAWN"
+    "music_or_refuse", "plan_job", "plan_pass", "shown", "sync_mark", "twin_job", "WITHDRAWN"
 ]

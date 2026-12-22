@@ -920,6 +920,19 @@ def single_rows_for(db: Any, cfg: config.Config, paths: Sequence[Path]) -> dict[
     }
 
 
+def every_row_on(db: Any, cfg: config.Config, paths: Sequence[Path]) -> tuple[str, ...]:
+    """Every active row holding any of ``paths``, each once, in the paths' order (U1206).
+
+    Two rows claiming one path are both answered, for a reader that chooses
+    between them nowhere: a twin names such a track and holds neither (U149).
+    """
+    found: dict[str, None] = {}
+    for match in _matches(db, cfg, paths):
+        for held in match.content_ids or ((match.content_id,) if match.content_id else ()):
+            found.setdefault(str(held), None)
+    return tuple(found)
+
+
 def dyn_marked(db: Any) -> frozenset[str]:
     """Every content row carrying a live My Tag value named :data:`DYN_VALUE`.
 
