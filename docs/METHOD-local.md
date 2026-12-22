@@ -85,6 +85,11 @@ suggest` and `tag set` (U1179): run `crate --run RUN tag set GENRE --row ID
 answering. It writes the rows on a copy and no music file. A verb not
 yet on the rule is rehearsed every time, as CLAUDE.md says.
 
+**The two recoveries are exempt from that refusal on purpose** (U1196):
+`restore run` and `rebuild` are never refused for want of a rehearsal, and a
+sitting still walks them first. The restore's gate names its own `--dry-run`
+command under `dry run`, and a rebuild is run on a disposable copy by hand.
+
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
 `crate swipe serve` runs `crate swipe apply --unattended` after each batch a
 phone sends, and the menu bar app runs the same run through `crate swipe serve
