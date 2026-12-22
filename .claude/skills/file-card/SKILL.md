@@ -63,7 +63,16 @@ dashes or double hyphens.
 Labels: `unit` and a priority (`P2` unless told otherwise). Add `attended`
 when the work itself needs Phillip at the machine, which is the one way to
 keep a card out of the cloud, and `idea` when the brief is not yet a
-specification.
+specification. **An attended card carries a `**Needs:**` line** directly under
+its `**Depends on:**` line (U1185): a comma separated list of what the sitting
+must have at hand, drawn only from `account` (the streaming account or a shop,
+signed in), `database` (the live rekordbox database, so both backups under
+five days and rekordbox confirmed gone), `rekordbox` (rekordbox opened and
+driven by desktop control), `phone` (a paired phone in hand) and `hands` (a
+person's ear, choice or physical act no stand in replaces), or `**Needs:**
+none` for the Mac alone. `board.py local` groups the ready attended cards by
+it, and lists a card without the line, or with a word outside the list, under
+`Needs not stated`.
 
 File it:
 

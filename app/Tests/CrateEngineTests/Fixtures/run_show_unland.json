@@ -1,0 +1,89 @@
+{
+  "cause": null,
+  "data": {
+    "checks": [
+      {
+        "detail": "apply, abort",
+        "key": "gate.intake.unland.confirm",
+        "remedy": "answer-decision",
+        "status": "open",
+        "title": "intake.unland.confirm"
+      }
+    ],
+    "summary": {
+      "created": "2026-01-01T00:00:00+00:00",
+      "gate": {
+        "answer": "crate run decide run-fixture-unland intake.unland.confirm <option>",
+        "continue": "crate --run run-fixture-unland intake unland --rows /fixture/rows.txt",
+        "cut": null,
+        "digest": "digest-fixture-1",
+        "explicit": true,
+        "kind": "open",
+        "name": "intake.unland.confirm",
+        "options": [
+          "apply",
+          "abort"
+        ],
+        "pins": {},
+        "prompt": "Take these rows a landing added out of the collection, their files into the Trash?",
+        "screen_missing": null,
+        "shown": {
+          "count": 1,
+          "digest": "digest-fixture-1",
+          "items": [
+            {
+              "action": "offered",
+              "answer": "offered",
+              "artist": "Probe",
+              "content_id": "content-fixture-1",
+              "file": "/fixture/library/Music/Processed_Tracks/2026/01_01_26 landed batch/One.flac",
+              "kept_by": [],
+              "landed by": "landed batch, 2026-01-01T00:00:00+00:00, session id-fixture-1",
+              "landing": "id-fixture-1",
+              "title": "01A - 124 - One",
+              "why": ""
+            }
+          ],
+          "keep folders": [
+            "WIP",
+            "GIG READY",
+            "ARCHIVE",
+            "Bandcamp Purchases"
+          ],
+          "memberships renumbered": 2,
+          "no effect": [],
+          "offered": [
+            "row content-fixture-1, Probe - 01A - 124 - One: /fixture/library/Music/Processed_Tracks/2026/01_01_26 landed batch/One.flac; landed by landed batch, 2026-01-01T00:00:00+00:00, session id-fixture-1"
+          ],
+          "rehearsal": {
+            "area removed": true,
+            "digest": "digest-fixture-1",
+            "files": "not moved there: the live pass moves each through the deletion pass's checks",
+            "integrity": "ok",
+            "memberships renumbered": 2,
+            "rehearsed": true,
+            "removed": 1,
+            "rows deleted": 3,
+            "run": "run-fixture-unland"
+          },
+          "written": "each offered row out of the rekordbox collection as rekordbox's own Remove from Collection takes it, its links and My Tags with it, recorded in one session a restore reads; then each file moved to its volume's Trash and its version tombstoned, so no sync lands it again. Nothing is unlinked, and no account playlist is touched"
+        },
+        "writes_database": true
+      },
+      "open_gate": "intake.unland.confirm",
+      "run_id": "run-fixture-unland",
+      "verb": "intake.unland"
+    }
+  },
+  "ended": "2026-01-01T00:00:00+00:00",
+  "envelope": 1,
+  "exit_code": 0,
+  "outcome": "ok",
+  "pending_human_action": null,
+  "resumable": false,
+  "run_id": "run-fixture-unland",
+  "schema": "diagnostic/1",
+  "started": "2026-01-01T00:00:00+00:00",
+  "verb": "run.show",
+  "warnings": []
+}
