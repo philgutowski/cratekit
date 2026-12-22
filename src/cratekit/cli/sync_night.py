@@ -595,7 +595,7 @@ def _pass_fields(summary: Mapping[str, Any]) -> dict[str, Any]:
         # The second copies of one recording the pass moved out (U1198).
         "set_aside": [
             {"file": str(copy.get("file")), "moved_to": str(copy.get("moved_to")),
-             "kept": str((one.get("kept") or {}).get("file"))}
+             "kept": (one.get("kept") or {}).get("file")}
             for one in summary.get("set_aside") or ()
             for copy in one.get("aside") or ()
         ],
@@ -708,7 +708,8 @@ def _show_last(ctx: Context) -> Envelope:
                      "status": "info", "detail": refused, "remedy": None})
     if record and record.get("set_aside"):
         moved = "; ".join(
-            f"{row.get('file')} is now {row.get('moved_to')}, {row.get('kept')} kept"
+            f"{row.get('file')} is now {row.get('moved_to')}"
+            + (f", {row['kept']} kept" if row.get("kept") else "")
             for row in record["set_aside"]
         )
         rows.append({"key": "sync.night.set_aside", "title": "second copies set aside",

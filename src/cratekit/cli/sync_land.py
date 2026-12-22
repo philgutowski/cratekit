@@ -1796,7 +1796,7 @@ def _one_recording(
 
 
 def _set_aside_before(report: _Pass, cfg: config.Config, name: str) -> None:
-    """Name the copies an earlier run of this pass set aside and could not report."""
+    """Name the copies an earlier run of this pass set aside, in the summary too."""
     from cratekit.intake import one_recording  # noqa: PLC0415 - one module's reading
 
     folder = one_recording.aside_folder(cfg, name)
@@ -1805,10 +1805,17 @@ def _set_aside_before(report: _Pass, cfg: config.Config, name: str) -> None:
         for copy in one["aside"]
     }
     try:
-        earlier = sorted(p.name for p in folder.iterdir() if str(p) not in ours)
+        earlier = sorted(
+            path.name for path in folder.iterdir()
+            if str(path) not in ours and not path.name.startswith(".")
+        )
     except OSError:
         return
     if earlier:
+        moved = [{"file": name, "moved_to": str(folder / name)} for name in earlier]
+        report.summary.setdefault(one_recording.SET_ASIDE_KEY, []).append(
+            {"kept": None, "aside": moved}
+        )
         said = f"{len(earlier)} file(s) this pass set aside before it was continued are in {folder}"
         report.note("one-recording", "info", f"{said}: {', '.join(earlier)}")
 

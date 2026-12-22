@@ -17,7 +17,7 @@ import pytest
 
 from cratekit.acquire import match
 from cratekit.analysis import decode
-from cratekit.cli import sync_land, sync_night
+from cratekit.cli import fork, sync_land, sync_night
 from cratekit.cli import tail as tail_chain
 from cratekit.core import binaries, config, jobs, tags
 from cratekit.core.cause import refuse
@@ -629,6 +629,8 @@ def test_an_interrupt_after_a_copy_moved_loses_neither_the_pass_nor_the_copy(
     assert _names(_staged(cfg)) == ["51.flac", "52.flac", "9001.flac", f"{ARTIST} - Glass Hour.flac"]
     monkeypatch.setattr(decode, "pcm_digest", real)
 
+    (folder,) = cfg.paths.set_aside.iterdir()
+    (folder / ".DS_Store").write_bytes(b"clutter")
     (run,) = _land_runs()
     envelope = _to_the_gate("--pass-run", run)
     assert len(script.fetched) == 5, "the continued pass downloaded again"
@@ -637,6 +639,11 @@ def test_an_interrupt_after_a_copy_moved_loses_neither_the_pass_nor_the_copy(
     rows = [row["detail"] for row in envelope["data"]["checks"] if row["key"].endswith("one-recording")]
     assert any("set aside before it was continued" in row and "1002.flac" in row for row in rows)
     assert not any("before it was continued" in row and "52.flac" in row for row in rows)
+    assert not any(".DS_Store" in row for row in rows)
+    recorded = sync_night._pass_fields(_summary(envelope))["set_aside"]
+    assert {row["file"]: row["kept"] for row in recorded} == {
+        "1002.flac": None, "52.flac": "51.flac",
+    }
 
 
 def test_a_row_that_would_gain_another_recording_moves_nothing(machine, account, tail):
@@ -699,3 +706,18 @@ def test_a_night_record_names_each_copy_and_where_it_went(machine, account, tail
     where = str(_aside(cfg, envelope) / "1002.flac")
     assert row == {"file": "1002.flac", "moved_to": where, "kept": "9001.flac"}
     assert sync_night._pass_fields({})["set_aside"] == []
+
+
+def test_a_fork_under_a_root_reached_by_a_link_leaves_the_set_aside_folder_out(tmp_path, machine):
+    cfg, _script = machine
+    real = tmp_path / "real-library"
+    (real / "Downloads").mkdir(parents=True)
+    link = tmp_path / "linked-library"
+    link.symlink_to(real, target_is_directory=True)
+    linked = dataclasses.replace(
+        cfg, library=dataclasses.replace(cfg.library, root=link),
+        paths=dataclasses.replace(cfg.paths, download_staging=link / "Downloads"),
+    )
+    excludes = fork.fork_excludes(linked)
+    assert "/Downloads/**" in excludes
+    assert "/Downloads-duplicates/**" in excludes
