@@ -7,6 +7,7 @@ places as well as the gate's digest, which leaves both out (R-788)."""
 
 from __future__ import annotations
 
+import dataclasses
 import sqlite3
 from contextlib import closing
 
@@ -212,6 +213,43 @@ def test_a_position_moved_after_the_rehearsal_makes_it_no_rehearsal_of_the_plan(
     refused = acts.asked(VERB)
     assert acts.shown(refused)["digest"] == rehearsal["data"]["digest"]
     assert acts.verdict(refused) == "none"
+
+
+def test_every_part_of_the_reading_that_is_written_moves_the_key_and_a_gap_alone_does_not(tree):
+    """The additions stand in the key by themselves, not only by the places they come from."""
+    _adds_only(tree)
+    plan, read = _planned(tree)
+    kept = refresh_cli.rehearsed.key(plan, read)
+    for moved in ({"adds": ()}, {"places": ()}, {"seats": (("p", 1),)}):
+        assert refresh_cli.rehearsed.key(plan, dataclasses.replace(read, **moved)) != kept, moved
+    gap = (("p", "1", 4, 1),)
+    assert refresh_cli.rehearsed.key(plan, dataclasses.replace(read, gaps=gap)) == kept
+
+
+def test_a_favorites_the_plan_writes_nothing_to_may_move_and_the_rehearsal_stands(tree, cfg):
+    _hand_added(tree)
+    tree.playlist(AFRO, "High", "1", "3")
+    other = str(tree.playlist(AFRO, FAVORITES.display, "1").ID)
+    _closed(tree.db)
+    plan, read = _planned(tree)
+    assert [one.playlist_id for one in plan.folders if not (one.adds or one.removes)] == [other]
+    assert {at for _id, at, _place, _live_row in read.places} == {
+        one.playlist_id for one in plan.folders if one.removes
+    }
+    acts.rehearsed(VERB)
+    _sql(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 7 WHERE PlaylistID = ?", other)
+    assert acts.verdict(acts.asked(VERB)) == "equal"
+
+
+def test_the_verb_takes_the_key_again_on_the_handle_that_writes(tree, cfg, monkeypatch):
+    favorites = str(_hand_added(tree).ID)
+    _closed(tree.db)
+    acts.rehearsed(VERB)
+    acts.moved_after_the_gate(
+        VERB, monkeypatch,
+        lambda: _sql(cfg, "UPDATE djmdSongPlaylist SET TrackNo = 6 WHERE PlaylistID = ?", favorites),
+    )
+    assert _live(cfg, favorites) == {"2"}
 
 
 def test_a_plan_moved_between_the_gate_and_the_write_is_refused_on_the_write_handle(tree, cfg):

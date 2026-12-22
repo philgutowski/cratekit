@@ -68,7 +68,9 @@ def beside(db, plan: genre_favorites.RefreshPlan) -> rehearsed.Reading:
         gaps=numbers.held_moves(
             db, [one.playlist_id for one in plan.folders if one.adds and one.playlist_id]
         ),
-        places=numbers.places(db, (one.playlist_id for one in plan.folders)),
+        places=numbers.places(
+            db, (one.playlist_id for one in plan.folders if one.adds or one.removes)
+        ),
     )
 
 
@@ -156,7 +158,8 @@ def _written(cfg, declared, registry, plan, **judged) -> genre_favorites.Refresh
             f"the refresh added {exc.partial.added} membership(s), committed in session "
             f"{exc.partial.session_id}, and then stopped before the removals were made "
             f"({cause.message if cause is not None else inner}); every favourite is in "
-            f"its genre Favorites and nothing was taken out, so run it again to finish",
+            f"its genre Favorites and nothing was taken out, so rehearse what is left "
+            f"with {VERB.rehearse} and run it again to finish",
             remedy=cause.remediation.remedy if cause is not None else Remedy.REPORT_DEFECT,
             steps=cause.remediation.steps if cause is not None else (),
             origin=_ORIGIN,

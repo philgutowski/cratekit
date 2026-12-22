@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 
 from cratekit.core.exit_codes import ExitCode
-from cratekit.favorites import backfill, backfill_cli, order_cli, rehearsed, split_cli
+from cratekit.favorites import backfill, backfill_cli, order, order_cli, rehearsed, split_cli
 from tests import _rehearsed_acts as acts
 from tests.cli_drive import drive
 from tests.test_favorites_backfill import (
@@ -139,6 +139,46 @@ def test_a_folder_in_order_rehearses_nothing(home):
     assert acts.everything(cfg) == before
 
 
+def test_an_order_moved_after_its_gate_is_refused_on_the_handle_that_writes(home, monkeypatch):
+    cfg, folder_id, _source_id = home
+    made = _make(cfg, folder_id, "2026-08", "2026-09", "2026-10")
+    acts.rehearsed(ORDER)
+    eight, nine = made["2026-08"], made["2026-09"]
+    acts.moved_after_the_gate(
+        ORDER, monkeypatch,
+        lambda: _set(cfg, "Seq", **{eight: _seq(cfg, nine), nine: _seq(cfg, eight)}),
+    )
+    assert _order(cfg, folder_id) == [SOURCE, "2026-09", "2026-08", "2026-10"]
+
+
+def test_a_copy_that_does_not_read_back_is_no_rehearsal(home, monkeypatch):
+    cfg, folder_id, _source_id = home
+    _make(cfg, folder_id, "2026-08", "2026-10")
+    with monkeypatch.context() as patched:
+        patched.setattr(order, "_read_back", lambda _db, _planned: ("the folder reads otherwise",))
+        code, failed = drive([*ORDER, "--rehearse"])
+    assert code != acts.OK and "the folder reads otherwise" in failed["cause"]["message"], failed
+    assert acts.verdict(acts.asked(ORDER)) == "none"
+
+
+def test_a_rehearsal_that_wrote_live_library_state_is_refused_as_a_defect(home, monkeypatch):
+    from cratekit.core import config
+
+    cfg, folder_id, _source_id = home
+    _make(cfg, folder_id, "2026-08", "2026-10")
+    stray, real = config.library_state_dir(cfg) / "stray.json", order.apply
+
+    def straying(*args, **kwargs):
+        stray.write_text("{}")
+        return real(*args, **kwargs)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(order, "apply", straying)
+        code, failed = drive([*ORDER, "--rehearse"])
+    assert code != acts.OK and "live library state" in failed["cause"]["message"], failed
+    assert acts.verdict(acts.asked(ORDER)) == "none"
+
+
 # favorites split
 
 
@@ -173,6 +213,38 @@ def test_what_a_month_holds_moved_after_the_rehearsal_makes_it_no_rehearsal(stag
     assert acts.verdict(refused) == "none"
     plan, read = _read(cfg, split_cli)
     assert read.adds == (["2026-10", october, [_rows(cfg)["Two"]]],)
+
+
+def _split_rehearsed(staged) -> tuple:
+    """October holding a row of its own, One and Two to join it from the quarter, rehearsed."""
+    hearts = {"One": OCT.format(day=1), "Two": OCT.format(day=2)}
+    cfg, folder_id, (q4,), _fake = staged(hearts, ("2026-Q4", "One", "Two"))
+    october = _make(cfg, folder_id, "2026-10")["2026-10"]
+    _put(cfg, october, _rows(cfg)["One"])
+    acts.rehearsed(SPLIT)
+    assert acts.verdict(acts.asked(SPLIT)) == "equal"
+    return cfg, folder_id, q4, october
+
+
+@pytest.mark.parametrize("moved", ["a row twice in the quarter", "a place in the month", "a seat"])
+def test_whatever_the_split_would_write_moved_after_the_rehearsal_makes_it_none(staged, moved):
+    """The quarter is retired with every membership it holds, so what it holds is in the key too."""
+    cfg, _folder_id, q4, october = _split_rehearsed(staged)
+    if moved == "a row twice in the quarter":
+        _put(cfg, q4, _rows(cfg)["One"])
+    elif moved == "a place in the month":
+        _gap(cfg, october, _rows(cfg)["One"], 4)
+    else:
+        _set(cfg, "Seq", **{q4: 9})
+    assert acts.verdict(acts.asked(SPLIT)) == "none"
+
+
+def test_a_split_moved_after_its_gate_is_refused_on_the_handle_that_writes(staged, monkeypatch):
+    cfg, _folder_id, q4, october = _split_rehearsed(staged)
+    acts.moved_after_the_gate(
+        SPLIT, monkeypatch, lambda: _gap(cfg, october, _rows(cfg)["One"], 4)
+    )
+    assert not _removed(cfg, q4)
 
 
 def test_a_library_with_no_quarter_rehearses_nothing(home):
@@ -282,6 +354,33 @@ def test_a_place_moved_after_the_rehearsal_makes_it_no_rehearsal_of_the_backfill
     refused = acts.asked(BACKFILL)
     assert acts.shown(refused)["digest"] == first["data"]["digest"]
     assert acts.verdict(refused) == "none"
+
+
+@pytest.mark.parametrize("moved", ["a place in the month", "a seat"])
+def test_a_month_or_a_seat_moved_after_the_rehearsal_makes_it_none_of_the_backfill(
+        given, silence, moved):
+    cfg, folder_id, _source_id, _fake = given({"Same Girl": None})
+    held = _deep_row(cfg, silence, "Held")
+    month = _make(cfg, folder_id, "2026-09")["2026-09"]
+    _put(cfg, month, held)
+    acts.rehearsed(BACKFILL)
+    assert acts.verdict(acts.asked(BACKFILL)) == "equal"
+    if moved == "a seat":
+        _set(cfg, "Seq", **{month: 9})
+    else:
+        _gap(cfg, month, held, 5)
+    assert acts.verdict(acts.asked(BACKFILL)) == "none"
+
+
+def test_a_backfill_moved_after_its_gate_is_refused_on_the_handle_that_writes(
+        given, silence, monkeypatch):
+    cfg, folder_id, source_id, _fake = given({"Same Girl": None})
+    held = _deep_row(cfg, silence, "Held")
+    _put(cfg, source_id, held)
+    acts.rehearsed(BACKFILL)
+    acts.moved_after_the_gate(BACKFILL, monkeypatch, lambda: _gap(cfg, source_id, held, 5))
+    assert _colour_of(cfg, "Same Girl") in ("", "0")
+    assert _favorites(cfg, folder_id)[SOURCE] == ["Held"]
 
 
 def test_a_backfill_s_write_asks_the_account_nothing(given, monkeypatch):

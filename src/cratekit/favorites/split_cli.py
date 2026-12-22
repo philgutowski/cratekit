@@ -60,14 +60,18 @@ def classify(plan: split.SplitPlan, _gaps: tuple = ()) -> rehearsal_rule.Classif
 
 
 def beside(db, plan: split.SplitPlan) -> rehearsed.Reading:
-    """What each month lacks and holds, and the folder a month made would renumber."""
+    """What each month lacks, what it and each quarter retired holds, and the folder renumbered."""
     present = plan.home.present
     return rehearsed.Reading(
         adds=tuple(
             [name, present.get(name, ""), [one for one in ids if one not in plan.held[name]]]
             for name, ids in plan.months.items()
         ),
-        places=numbers.places(db, (present.get(name, "") for name in plan.months)),
+        places=numbers.places(
+            db,
+            [*(present.get(name, "") for name in plan.months),
+             *(one.playlist_id for one in plan.quarters)],
+        ),
         seats=rehearsed.seats(db, plan.home.folder_id),
     )
 

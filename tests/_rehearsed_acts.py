@@ -118,6 +118,27 @@ def refused_for_other_code(cfg: config.Config, verb: list[str], monkeypatch) -> 
     assert everything(cfg) == before
 
 
+def moved_after_the_gate(verb: list[str], monkeypatch, move) -> None:
+    """The library moved once the approval was admitted and before the write: refused, unproven."""
+    from cratekit.intake import rehearsal_rule, rehearsal_verbs
+
+    refused = asked(verb)
+    assert verdict(refused) == "equal", shown(refused)
+    real = rehearsal_verbs.assert_may_apply
+
+    def admitted(*args, **kwargs):
+        real(*args, **kwargs)
+        move()
+
+    proven = rehearsal_rule.last_proven(" ".join(verb))
+    with monkeypatch.context() as patched:
+        patched.setattr(rehearsal_verbs, "assert_may_apply", admitted)
+        code, failed = answered(refused, verb)
+    assert code != OK and failed["cause"]["reason"] == "decision-stale", failed
+    assert f"{' '.join(verb)} writes are not as its plan read them" in failed["cause"]["message"]
+    assert rehearsal_rule.last_proven(" ".join(verb)) == proven
+
+
 def lands_and_proves(verb: list[str]) -> dict:
     """The gate reads ``equal``, the approval writes, and the verb is recorded proven."""
     from cratekit.intake import rehearsal_rule
@@ -138,6 +159,7 @@ __all__ = [
     "asked",
     "everything",
     "lands_and_proves",
+    "moved_after_the_gate",
     "refused_for_other_code",
     "refused_unrehearsed",
     "rehearsed",
