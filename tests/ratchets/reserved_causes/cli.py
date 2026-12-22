@@ -255,7 +255,7 @@ KEBAB_LITERALS = {
         'sync-bandcamp-tags-unread',
     ],
     # 2026-12-17, U1140: the night's record and retry read and written in one home.
-    'cli/night_retry.py': ['utf-8'],
+    'cli/night_retry.py': ['library-volume-not-mounted', 'utf-8'],  # 2026-12-22, U1199: a drive away retries.
     # 2026-12-19, U1159: the pass's account mirror not planned beside a run of it waiting.
     # 2026-12-19, R-2817: a mirror its last plan's stop at its own ceiling holds back.
     'cli/sync_owned_step.py': ['inbox-unread', 'mirror-night-too-small', 'mirror-run-waiting', 'mirror-stopped-at-ceiling', 'sync-twins-left'],  # 2026-12-22, U1172: the twin verb's left warning, read to say why no twin was made.
@@ -270,6 +270,7 @@ KEBAB_LITERALS = {
         'internal-error',
         'job-driver-held',
         'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
+        'library-volume-mismatch',  # 2026-12-22, U1199: another drive in the library's place.
         'nothing-new',
         'refused-by-policy',
         'sync-night-status-unwritten',
@@ -373,6 +374,8 @@ NAMED_WITHOUT_OWN = {
     # 2026-11-01, U190: the two stops moved to ``cli/tail.py`` with the landing.
     # 2026-12-03, U974: vocal-scoring-unavailable left with the vocal gate.
     'cli/sync_land.py': ['outbound-export-required'],
+    # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.
+    'cli/night_retry.py': ['library-volume-not-mounted'],
     # 2026-11-01, U190: the landing's two stops, lifted out of the sync pass driver.
     'cli/tail.py': [
         'backup-acknowledgment-missing',
@@ -382,6 +385,8 @@ NAMED_WITHOUT_OWN = {
 }
 
 NAMED_WITH_OWN = {
+    # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.
+    'cli/night_retry.py': ['library-volume-not-mounted'],
     # 2026-11-30, R-2140: the retiring cause carries its own steps.
     'cli/verbs/account.py': ['provider-account-mismatch'],
     # 2026-10-28, U152: the sync pass driver's two stops and the unasked write.
@@ -397,6 +402,8 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.
+    'cli/night_retry.py': ['library-volume-not-mounted'],
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
     'cli/restore_prune.py': ['internal-error', 'restore-prune-session-open'],  # 2026-12-10, U1101
     'cli/status.py': ['status-owed-unreadable'],  # 2026-12-22, U1188
@@ -425,6 +432,7 @@ LITERAL_HOLDERS = {
         'internal-error',
         'job-driver-held',
         'library-root-unreachable',  # 2026-11-30, U982: a mount slot it could not read.
+        'library-volume-mismatch',  # 2026-12-22, U1199: another drive in the library's place.
         'refused-by-policy',
     ],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
