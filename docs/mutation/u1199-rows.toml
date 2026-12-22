@@ -1,0 +1,133 @@
+name = "u1199"
+pass_kind = "full"
+
+[[rows]]
+id = "W1_drive_worth_a_retry"
+description = "waits_for: a drive away is no longer worth a retry, as before U1199"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    return cause.reason if cause.reason in WAITS else None'''
+new = '''    return None'''
+
+[[rows]]
+id = "W2_only_the_two"
+description = "waits_for: any reason is worth a retry, so another refusal schedules one"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    return cause.reason if cause.reason in WAITS else None'''
+new = '''    return DRIVE_AWAY'''
+
+[[rows]]
+id = "W3_reason_kept_at_scheduling"
+description = "schedule: the retry is written without its reason, so it reads as the internet"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''write(new(night, refused_at, at, line, waits=waits))'''
+new = '''write(new(night, refused_at, at, line))'''
+
+[[rows]]
+id = "W4_latest_reason"
+description = "after_refusal: the retry keeps the first reason, not the latest"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        kept["waits_for"] = waits
+'''
+new = '''        pass
+'''
+
+[[rows]]
+id = "W5_reason_said"
+description = "pending_words: the other reason is said"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''{left} {_tries(left)} left, "
+        f"{_kept_wait(state)[0]}"'''
+new = '''{left} {_tries(left)} left, "
+        f"{_kept_wait(state)[1]}"'''
+
+[[rows]]
+id = "W6_unknown_reason_unread"
+description = "read: a reason this build does not know is accepted"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        or str(state.get("waits_for", OFFLINE)) not in WAITS
+'''
+new = ''''''
+
+[[rows]]
+id = "W7_drive_away_takes_a_try"
+description = "after_refusal: only no internet takes a try, so a drive away never spends them"
+file = "src/cratekit/cli/night_retry.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if waits is not None:
+        kept["left"]'''
+new = '''    if waits == OFFLINE:
+        kept["left"]'''
+
+[[rows]]
+id = "D1_another_drive_refused"
+description = "_drives_mounted: the drive's identity is not asked, so a pass runs on another drive"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''            ) from exc
+    _its_own_drive(cfg)
+'''
+new = '''            ) from exc
+'''
+
+[[rows]]
+id = "D2_no_library_folder_on_it"
+description = "_its_own_drive: another drive with no folder of the library's name goes ahead"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        preflight.MountState.MOUNTED_ELSEWHERE,
+        preflight.MountState.NOT_MOUNTED,
+'''
+new = '''        preflight.MountState.MOUNTED_ELSEWHERE,
+'''
+
+[[rows]]
+id = "D3_only_under_a_mount_slot"
+description = "_its_own_drive: a library on ordinary storage is held to its identity too"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    if not preflight.mount_location_ancestors(root):
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "D4_library_mounted_elsewhere"
+description = "_its_own_drive: another drive in the slot while the library's is mounted elsewhere goes ahead"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        preflight.MountState.MOUNTED_ELSEWHERE,
+        preflight.MountState.NOT_MOUNTED,
+'''
+new = '''        preflight.MountState.NOT_MOUNTED,
+'''
+
+[[rows]]
+id = "D5_unread_identity_goes_ahead"
+description = "_its_own_drive: an identity that could not be read refuses the night"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        preflight.MountState.FOREIGN_VOLUME,
+        preflight.MountState.MOUNTED_ELSEWHERE,
+'''
+new = '''        preflight.MountState.FOREIGN_VOLUME,
+        preflight.MountState.IDENTITY_UNAVAILABLE,
+        preflight.MountState.MOUNTED_ELSEWHERE,
+'''
