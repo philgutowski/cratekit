@@ -416,7 +416,7 @@ def discover(
                 f"it sits under {top_name!r}, a folder outbound.pair_skip_folders names, "
                 f"so it stays in rekordbox only"
             )
-        elif _attribute(top) == FOLDER and _is_mapped_top(top_name, mapped):
+        elif _attribute(top) == FOLDER and _is_named(top_name, mapped):
             walk(top, (), "it stays in rekordbox only", MAPPED)
             continue
         walk(top, (), why)
@@ -444,11 +444,11 @@ def discover(
     return Discovery(found=tuple(kept), listed=tuple(listed))
 
 
-def _is_mapped_top(name: str, twin_tops: Iterable[str]) -> bool:
-    """Whether a top folder is one ``outbound.twin_homes`` maps to, matched as a home is (U1204)."""
+def _is_named(name: str, given: Iterable[str]) -> bool:
+    """Whether a folder is one of the names ``outbound.twin_homes`` gives, matched as a home is (U1204)."""
     from cratekit.sync import removed
 
-    return any(removed.same_name(name, one) for one in twin_tops)
+    return any(removed.same_name(name, one) for one in given)
 
 
 def mirrored_wip(cfg: Any) -> frozenset[str]:
@@ -506,7 +506,7 @@ def home_of(
     tops: tuple[frozenset[str], frozenset[str]],
     favorites: str,
     skip: Iterable[str],
-    twin_tops: Iterable[str] = (),
+    twin_homes: Mapping[str, str] | None = None,
 ) -> Home | str:
     """Where an account playlist in one root folder goes in rekordbox, or why it goes nowhere.
 
@@ -539,7 +539,13 @@ def home_of(
                 f"its folder {folder!r} is one outbound.pair_skip_folders names, so it "
                 f"stays on the account only"
             )
-        if _is_mapped_top(folder, twin_tops):
+        if _is_named(folder, twin_homes or ()):
+            # U1204. THE MAPPING WINS over rekordbox's root folder of the name.
+            return (
+                f"its folder {folder!r} is one outbound.twin_homes maps, so it comes to "
+                f"rekordbox as a twin once it is downloaded or its tracks are owned"
+            )
+        if _is_named(folder, (twin_homes or {}).values()):
             return (
                 f"rekordbox's {folder!r} is a folder outbound.twin_homes keeps twins in, so "
                 f"no playlist of a pair is made in it"

@@ -401,8 +401,9 @@ could not move under `not moved` with why. A move is a change, so rehearse it
 under its run, `crate --run RUN sync twins --moves --rehearse`, show the gate
 again with `crate --run RUN sync twins --moves`, and answer `approve --actor
 session`. A night's pass and the app's Sync leave the same run waiting, named
-under `data.summary.twin_moves`: read its screen with `crate run show RUN_ID`
-and answer that one rather than planning another. A twin moved by hand
+under `data.summary.twin_moves`: use that run as RUN, planning it again first
+with `crate --run RUN sync twins --moves`, since the pairs' write may have
+moved the plan under it, then rehearse, show and answer it as above. A twin moved by hand
 anywhere else in rekordbox is never planned. Report `not on the account`,
 a mapped folder Tidal no longer holds, as a question for the closing report.
 

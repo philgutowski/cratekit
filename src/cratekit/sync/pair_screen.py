@@ -607,7 +607,7 @@ def _discovered_back(cfg: config.Config, reader: _Reader, db: Any, document) -> 
                 tops=reader.tops,
                 favorites=favorites,
                 skip=cfg.outbound.pair_skip_folders,
-                twin_tops=cfg.outbound.twin_homes.values(),
+                twin_homes=cfg.outbound.twin_homes,
             )
             if isinstance(home, str):
                 left(account_id, title, folder, pair_discover.TAKEN, home)

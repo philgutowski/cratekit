@@ -518,11 +518,12 @@ def twin_planned(
     entries = str(fact or "").split("; ")
     if any(twins.twin_name(entry.partition(" gets none: ")[0]) == name for entry in entries):
         return False
-    if any(
-        entry == f"{top} / {folder} / {name}"
-        for folder, top in (homes or {}).items() for entry in entries
-    ):
-        return True
+    for folder, top in (homes or {}).items():
+        inside = f"{top} / {folder} / "
+        if f"{inside}{name}" in entries:
+            return True
+        # NOR IS IT ANOTHER'S whose own name begins as the inner folder's does.
+        entries = [entry for entry in entries if not entry.startswith(inside)]
     return any(
         sep and made == name
         for _folder, sep, made in (entry.partition(" / ") for entry in entries)

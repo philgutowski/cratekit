@@ -178,6 +178,8 @@ WAITING = "waiting"
 SAME = "same"
 WITHDRAWN = "withdrawn"
 UNPLANNED = sync_pair_step.PAIRS_UNPLANNED
+#: U1204. The twins' moves alone: put off while an owned playlist's twin waits.
+HELD = "held"
 
 #: ``rehearsal["verdict"]``, as the pair step spells them (U1095).
 REHEARSED = "rehearsed"
@@ -360,8 +362,25 @@ def plan_twin_moves(chain: tail.Chain) -> dict[str, Any]:
     """The twins whose home changed planned to their gate, as :func:`plan_rotate` plans INBOX's rotation (U1204).
 
     A warn row too while a twin could not move or a mapped folder is not on
-    the account, which the row names.
+    the account, which the row names. None is planned while a twin of an owned
+    whole playlist waits, as beside a landing: it may make the same folders, so
+    the second of the two answered would refuse as stale. The next pass plans it.
     """
+    twins_waiting = [
+        str(one.get("run")) for one in chain.summary.get(SUMMARY_KEY) or ()
+        if one.get("verb") == TWIN and one.get("state") == WAITING
+    ]
+    if twins_waiting:
+        record = _record(
+            MOVES, "", HELD, message=(
+                f"no move of twins is planned while {len(twins_waiting)} twin(s) wait to be "
+                f"made under run {', '.join(twins_waiting)}, which may make the same folders; "
+                f"the next pass plans it once they are answered"
+            ),
+        )
+        chain.summary[MOVES_KEY] = record
+        chain.note(MOVES_NOTE, "info", record["message"])
+        return record
     return _plan_alone(chain, MOVES, key=MOVES_KEY, note=MOVES_NOTE, called="a move of twins")
 
 
@@ -927,7 +946,7 @@ def _said(chain: tail.Chain, planned: list[dict[str, Any]], unread: list[str]) -
 
 
 __all__ = [
-    "ABORT", "FAILED", "GATES", "MARK", "MIRROR", "MIRROR_ARGV", "MIRROR_HELD", "MIRROR_KEY",
+    "ABORT", "FAILED", "GATES", "HELD", "MARK", "MIRROR", "MIRROR_ARGV", "MIRROR_HELD", "MIRROR_KEY",
     "MIRROR_NOTE", "MOVES", "MOVES_ARGV", "MOVES_KEY", "MOVES_NOTE", "NOTE", "REHEARSED", "ROTATE", "ROTATE_ARGV", "ROTATE_KEY",
     "ROTATE_NOTE", "SAME", "SKIPPED", "SUMMARY_KEY",
     "TWIN", "UNPLANNED", "VERBS", "WAITING", "WITHDRAWN", "Waiting", "argv_of", "left_waiting",

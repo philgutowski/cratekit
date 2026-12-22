@@ -8,14 +8,15 @@ suite drives it on a disposable database.
 from __future__ import annotations
 
 from dataclasses import replace
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 from typing import Any
 
 import pytest
 
-from cratekit.cli import sync_night
+from cratekit.cli import sync_land, sync_night, sync_owned_step
 from cratekit.core import config
 from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import land_native
 from cratekit.sync import twins_cli
 from tests._sync_builders import exited
 from tests.acquire_fakes import Landing
@@ -23,8 +24,11 @@ from tests.cli_drive import drive
 from tests.test_sync_land import _gate, _ok, _refused, _summary
 from tests.test_sync_land import machine as machine  # noqa: PLC0414 - the fixture
 from tests.test_sync_land import tail as tail  # noqa: PLC0414 - the fixture
-from tests.test_sync_land_owned_gates import Stand, _owned_whole
+from tests.test_sync_land_owned_gates import Stand, _owned_whole, _twin_waiting
+from tests.test_sync_land_owned_left import INSTRUMENTAL, WARMUP, _landing_pass
 from tests.test_sync_mark import fresh_cache as fresh_cache  # noqa: PLC0414 - autouse
+from tests.test_sync_night import _standing, _status
+from tests.test_sync_night import plain as plain  # noqa: PLC0414 - the fixture
 
 RUN = "run-moves"
 GATE = twins_cli.APPROVE_GATE
@@ -46,9 +50,10 @@ def _nothing(*warnings: dict[str, str]) -> tuple[int, dict[str, Any]]:
 def moves(machine, monkeypatch, tail):
     """``sync twins --moves`` standing in, with one folder mapped: the calls it was given."""
     cfg, _script = machine
-    Stand(monkeypatch, tail)
+    # NO OWNED TWIN WAITS, which would put the move off.
+    stand = Stand(monkeypatch, tail, twin=_nothing())
     calls: list[list[str]] = []
-    answers = {"first": _waiting()}
+    answers = {"first": _waiting(), "owned": stand}
     inner = type(tail).__call__
 
     def routed(self, argv: list[str]) -> tuple[int, dict[str, Any]]:
@@ -111,6 +116,49 @@ def test_with_no_move_owed_no_gate_waits_and_a_twin_left_is_a_warn_row(moves, mo
     row = _note(envelope)
     assert row["status"] == "warn" and "moved no twin" in row["detail"]
     assert "no folder 'Guest Inbox'" in row["detail"]
+
+
+def test_no_move_is_planned_while_an_owned_playlists_twin_waits_at_its_gate(moves, monkeypatch):
+    """The two may make the same folders, so the second answered would be stale."""
+    cfg, calls, answers = moves
+    answers["owned"].twin = _twin_waiting()
+    _owned_whole(cfg, monkeypatch)
+    envelope = exited(drive(["sync", "land", "--pairs"]))
+    (twin,) = [one for one in _summary(envelope)["owned_gates"] if one["verb"] == sync_owned_step.TWIN]
+    said = _summary(envelope)[KEY]
+    assert calls == [] and said["state"] == "held" and twin["run"] in said["message"]
+    assert _note(envelope)["detail"] == said["message"] and _note(envelope)["status"] == "info"
+    assert sync_night._move_words(SimpleNamespace(fields={"twin_moves_state": "held"})) == ""
+
+
+def test_a_mapped_twin_the_landing_plans_is_read_as_twinned_through_the_pass(
+    moves, machine, monkeypatch, tail
+):
+    cfg, _calls, _answers = moves
+    fact = f"2026 / {WARMUP}; GUEST / Guest Inbox / {INSTRUMENTAL}"
+    envelope = _landing_pass(cfg, monkeypatch, tail, machine[1], fact)
+    (row,) = _summary(envelope)[sync_land.LANDING_KEY]
+    assert row["playlist"] == "pl-z"
+
+
+def test_a_mapped_twins_line_names_that_twin_and_no_name_holding_its_folder():
+    homes = {"Guest Inbox": "GUEST"}
+    line = "GUEST / Guest Inbox / Mix 1; 2026 / Mix 2"
+    assert land_native.twin_planned(line, "Mix 1", homes)
+    assert land_native.twin_planned(line, "Mix 2", homes)
+    assert not land_native.twin_planned(line, "Guest Inbox / Mix 1", homes)
+    assert not land_native.twin_planned(line, "Mix 3", homes)
+
+
+def test_a_night_with_a_move_waiting_records_it_and_names_the_run_to_answer(plain, monkeypatch):
+    waiting = {"state": "waiting", "run": RUN, "gate": GATE}
+    _standing(monkeypatch, _ok({"checks": [], "summary": {"stopped_at": "sync", KEY: waiting}}, "no_op"))
+    exited(drive(["sync", "night"]))
+    record = _status()
+    assert (record["twin_moves_state"], record["twin_moves_run"], record["twin_moves_gate"]) == (
+        "waiting", RUN, GATE)
+    assert f"wait to move at {GATE} under run {RUN}, nothing answered" in record["line"]
+    assert RUN in record["next"]
 
 
 def test_a_pass_at_its_landing_gate_plans_no_move(moves, machine, monkeypatch):

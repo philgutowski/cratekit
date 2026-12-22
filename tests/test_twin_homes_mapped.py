@@ -141,7 +141,7 @@ def test_six_landed_twins_move_into_two_folders_made_under_one_top_folder(world,
     assert all(one.twin for one in after.values())
     # A SECOND RUN PLANS NOTHING, by either command.
     for verb in (MOVES, VERB):
-        assert twins_cli.NOTHING in _codes(exited(drive(verb)))
+        assert _codes(exited(drive(verb))) == {twins_cli.NOTHING}
 
 
 def test_two_twins_a_job_names_are_made_in_folders_made_once_in_one_commit(
@@ -192,6 +192,15 @@ def test_a_twin_moved_by_hand_to_any_other_folder_is_left_and_nothing_is_said(wo
     assert {key: _parent(world, row) for key, row in made.items()} == seats
 
 
+def test_two_top_folders_of_the_name_say_nothing_of_a_twin_under_another_top(world, mapped):
+    world.make(TOP, folder=True)
+    world.make(TOP, folder=True)
+    seat = world.make(INBOX, parent=world.make("Elsewhere", folder=True), folder=True)
+    twin = _twin(world, mapped, "acc-1", "Mix 1", ["1"], F_DRAFTS, parent=seat)
+    assert _codes(exited(drive(MOVES))) == {twins_cli.NOTHING}
+    assert _parent(world, twin) == seat
+
+
 def test_a_mapped_twin_whose_playlist_goes_to_a_folder_no_setting_maps_stays(world, mapped):
     top = world.make(TOP, folder=True)
     inbox = world.make(INBOX, parent=top, folder=True)
@@ -226,6 +235,25 @@ def test_an_unpaired_playlist_under_the_mapped_top_is_listed_and_never_made(worl
     said = _said(envelope, pair_cli.NOT_DISCOVERED)
     assert "outbound.twin_homes" in said and "By Hand" in said and "Beside" in said
     assert world.account.created == [] and TOP not in world.account.folder_names.values()
+
+
+def test_no_account_playlist_is_made_as_a_pair_under_the_top_or_beside_the_mapped_home(
+    world, mapped, monkeypatch
+):
+    """The other way: an account root folder of the mapped folder's or the top's name."""
+    _set(mapped, monkeypatch, {})
+    for name in (INBOX, TOP):
+        world.rekordbox_add(world.make("Old", parent=world.make(name, folder=True)), "1")
+    exited(sync_pair())
+    _set(mapped, monkeypatch, HOMES)
+    for name in (INBOX, TOP):
+        folder = next(one for one, text in world.account.folders().items() if text == name)
+        world.playlist(f"new-{folder}", f"{name} New", [remote("2")], folder=folder)
+    said = _said(exited(sync_pair()), pair_cli.NOT_BROUGHT)
+    assert "comes to rekordbox as a twin" in said
+    assert "'GUEST' is a folder outbound.twin_homes keeps twins in" in said
+    for name in (INBOX, TOP):
+        assert set(_tree(world, _tree(world)[name])) == {"Old"}
 
 
 def test_the_mapping_wins_over_a_root_folder_of_the_account_folders_own_name(world, mapped):
@@ -327,6 +355,24 @@ def test_a_top_the_registry_records_or_that_holds_the_favourites_is_refused(worl
     world.make("All Favorites", parent=top)
     folder, why = home(twins.Shut(favorites="All Favorites"))
     assert folder is None and "holds the favourites" in why
+    world.write("UPDATE djmdPlaylist SET ParentID = ? WHERE Name = 'All Favorites'", inner)
+    folder, why = home(twins.Shut(favorites="All Favorites"))
+    assert folder is None and "'GUEST / Guest Inbox' holds the favourites" in why
+
+
+def test_a_name_an_invisible_mark_hides_in_is_never_made(world):
+    def why(name: str, top: str) -> str:
+        with world.opened() as handle:
+            folder, said = twins.home_of(
+                handle, INBOX, year=2026, mapped=(name, top),
+                shut=twins.Shut(keep=("WIP",), names=frozenset({"INBOX"})))
+        assert folder is None
+        return said
+
+    assert "one invisible mark from 'WIP'" in why(INBOX, "WIP\u200b")
+    assert "one invisible mark from 'INBOX'" in why(INBOX, "IN\u200bBOX")
+    assert "a name nothing shows" in why(INBOX, "\u200b")
+    assert "a name nothing shows" in why("\u200b", TOP)
 
 
 def test_a_mapped_folder_the_account_does_not_hold_is_named_and_its_twins_stay(world, mapped):
@@ -398,6 +444,11 @@ def test_a_mapped_twin_moved_or_changed_after_the_plan_refuses_as_stale(world, m
     world.write("UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", top, twin)
     _stale(world, plan)
     world.write("UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", inbox, twin)
+    # THE WHOLE FOLDER MOVED under another top is another place too.
+    elsewhere = world.make("Elsewhere", folder=True)
+    world.write("UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", elsewhere, inbox)
+    _stale(world, plan)
+    world.write("UPDATE djmdPlaylist SET ParentID = ? WHERE ID = ?", top, inbox)
     world.rekordbox_add(twin, "4")
     _stale(world, plan)
 

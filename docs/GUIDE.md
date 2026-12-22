@@ -961,6 +961,13 @@ none, so a landing answered later never moves INBOX under its plan. Answer it
 in the approval window, or as the `crate-sync` skill says; it is never
 answered on rekordbox quit.
 
+While `outbound.twin_homes` maps a folder, the same pass first leaves `crate
+sync twins --moves` waiting at `sync.twins.approve` under a run of its own,
+rehearsed, when a twin's Tidal folder names another home (U1204), and
+`data.summary.twin_moves` and the `sync.land.twin_moves` row say what came of
+it as the rotation's do. The state reads `held`, nothing planned, while the
+twin of an owned whole playlist waits at the same gate; the next pass plans it.
+
 Last, the same pass leaves the account mirror waiting (U1159): `crate
 organize --only mirror --if-writes` under a run of its own at
 `organize.account.apply`, planned after the rotation and every write the pass
@@ -1469,6 +1476,9 @@ unattended run needs, each a refusal before any provider call:
   already owned, after the pairs, as `sync land --pairs` does (R-2667), and
   stops at their gates answering neither; the pass's
   `data.summary.owned_gates` names each run that waits.
+- While `outbound.twin_homes` maps a folder it leaves the twins' moves waiting
+  as `sync land --pairs` does (U1204), answering nothing: the line and the
+  record (`twin_moves_state`, `twin_moves_run`, `twin_moves_gate`) name the run.
 - After the pass, its record written first, it cuts the phone's clips for
   live rows that have none, at most `swipe.night_clips` (500) a firing, by
   `swipe clips`'s own code, so new music reaches Sift with no hand run and a
@@ -2952,12 +2962,15 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   Tidal folder an entry names that Tidal no longer holds is named under
   `not on the account`, and its twins stay. `sync pair` keeps such a twin
   one list both ways as any other, and never offers the account an unpaired playlist
-  under the mapped top folder: it is listed under `not paired`. Empty, the
+  under the mapped top folder: it is listed under `not paired`. Nor does it
+  make a new Tidal playlist of a mapped folder as an ordinary pair: it comes
+  as a twin, once downloaded or once its tracks are owned. Empty, the
   default, the setting changes nothing.
 - **A sync plans those moves itself (U1204).** `sync twins --moves` plans
   only the moves, makes no twin and opens no gate when none is owed. The
   `crate-sync` skill runs it after the pairs while the setting names a folder. So do a night
-  pass and the app's Sync, once no landing waits at its gate: they leave it
+  pass and the app's Sync, once no landing and no owned playlist's twin waits
+  at its gate, since either may make the same folders: they leave it
   waiting at `sync.twins.approve`, rehearsed, and answer nothing; the
   pass's `twin_moves` row and the night's line say so.
 - `sync twins` is on the rehearsal rule (U1093): every item it makes is an

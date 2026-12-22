@@ -415,14 +415,30 @@ def _mapped_home(
     does not hold yet is never made as a twins' folder.
     """
     folder = _find_mapped(db, name, top, year)
-    why = _shut_why(folder.top_id, top, shut) or folder.why
+    why = _shut_why(folder.top_id, top, shut) or _marked_why(name, top, shut) or folder.why
     if not why and folder.folder_id and folder.folder_id in shut.roots:
         why = f"rekordbox's {folder.where!r} is one of Cratekit's trees, {NOT_A_HOME}"
-    if not why and shut.favorites and folder.top_id and (
-        shut.favorites in _live_children(db, folder.top_id)
-    ):
-        why = f"rekordbox's {top!r} holds the favourites Cratekit keeps, {NOT_A_HOME}"
+    if not why and shut.favorites:
+        # EITHER FOLDER HOLDING THEM is the favourites' own.
+        if folder.top_id and shut.favorites in _live_children(db, folder.top_id):
+            why = f"rekordbox's {top!r} holds the favourites Cratekit keeps, {NOT_A_HOME}"
+        elif shut.favorites in folder.held:
+            why = f"rekordbox's {folder.where!r} holds the favourites Cratekit keeps, {NOT_A_HOME}"
     return (None, why) if why else (folder, "")
+
+
+def _marked_why(name: str, top: str, shut: Shut) -> str:
+    """Why a mapped name an invisible mark hides something in is no folder to make, or ``""`` (U1204)."""
+    from cratekit.sync import removed
+
+    if not removed.shadow_key(name) or not removed.shadow_key(top):
+        return f"outbound.twin_homes names {name!r} under {top!r}, a name nothing shows, {NOT_A_HOME}"
+    near = next(
+        (one for one in (*shut.keep, *sorted(shut.names))
+         if removed.shadow_key(one) == removed.shadow_key(top)),
+        "",
+    )
+    return f"{top!r} is one invisible mark from {near!r}, {NOT_A_HOME}" if near else ""
 
 
 def _find_mapped(db: Any, name: str, top: str, year: str | int) -> Folder:
@@ -1261,7 +1277,6 @@ def addition_violations(
     parents |= {
         str(before.playlists[key][parent_at] or "") for key in moves if key in before.playlists
     }
-    parents |= set(within.values())
     beside_top = any(key not in within for key in folders)
     for key, home in sorted(moves.items()):
         was, row = before.playlists.get(key), after.playlists.get(key)

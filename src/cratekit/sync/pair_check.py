@@ -480,7 +480,7 @@ def check(
     taxonomy = active_taxonomy.load(cfg)
     favorites = placement.source_name(taxonomy)
     skip = cfg.outbound.pair_skip_folders
-    twin_tops = tuple(cfg.outbound.twin_homes.values())
+    twin_homes = cfg.outbound.twin_homes
     db = rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
     )
@@ -506,7 +506,7 @@ def check(
                     mirrored=pair_discover.mirrored_wip(cfg),
                     catalog=catalog,
                     sift=pair_discover.sift_marks(cfg),
-                    twin_tops=twin_tops,
+                    twin_tops=twin_homes.values(),
                 ).found
             }
         for one in todo:
@@ -528,7 +528,7 @@ def check(
                     continue
                 now = pair_discover.home_of(
                     db, one.target.folder, one.target.title, tops=tops, favorites=favorites,
-                    skip=skip, twin_tops=twin_tops,
+                    skip=skip, twin_homes=twin_homes,
                 )
                 if now != one.home:
                     moved.append(
