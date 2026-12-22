@@ -441,3 +441,35 @@ def test_a_declined_gate_keeps_the_warnings_the_plan_carried(monkeypatch):
     said = spine.run(ctx, "cfg", "favorites.refresh.approve", engine, planned=lambda: planned,
                      written=None, idle=None, done=None, told=lambda plan: [warning])
     assert said["outcome"] is Outcome.NO_OP and said["warnings"] == [warning]
+
+
+def test_a_change_pending_before_the_write_is_refused_by_its_own_check_after_a_flushing_recheck(
+    home, monkeypatch
+):
+    """U1174: the plan taken again flushes on SQLAlchemy 2.1, forced here on every version.
+
+    A reading before taken after it held the pending rename, so the order's own
+    check saw no change; it is taken first, without the flush.
+    """
+    cfg, folder_id, _source_id = home
+    _make(cfg, folder_id, "2026-08", "2026-10")
+    away = _make(cfg, "", "Elsewhere")["Elsewhere"]
+    approved = order_cli.planned(cfg, source=SOURCE)
+    before = _playlist_rows(cfg)
+    real_plan, real_apply = order.plan, order.apply
+
+    def flushing(db, **kwargs):
+        db.session.flush()
+        return real_plan(db, **kwargs)
+
+    def pending(cfg, db, *args, **kwargs):
+        db.get_playlist(ID=away).Name = "Renamed Pending"
+        return real_apply(cfg, db, *args, **kwargs)
+
+    monkeypatch.setattr(order, "plan", flushing)
+    monkeypatch.setattr(order, "apply", pending)
+    with pytest.raises(CratekitError) as caught:
+        order_cli.written(cfg, approved, source=SOURCE)
+    assert caught.value.cause.reason == "whitelist-violation", caught.value.cause
+    assert "the order reached rows it did not plan" in caught.value.cause.message
+    assert _playlist_rows(cfg) == before

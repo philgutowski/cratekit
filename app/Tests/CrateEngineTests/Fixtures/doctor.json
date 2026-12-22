@@ -73,6 +73,13 @@
         "title": "rekordbox version pins"
       },
       {
+        "detail": "SQLAlchemy 2.1.10, inside <2.2,>=2.1.10; rapidfuzz 4.0.1, inside <5,>=4.0.1",
+        "key": "install.dependency_versions",
+        "remedy": null,
+        "status": "ok",
+        "title": "dependency versions"
+      },
+      {
         "detail": "every one of 10 active rows records a path under the library root or a recorded rule (0 rules), read off a disposable copy of the database; 0 resolve to no file here",
         "key": "library.paths_resolved",
         "remedy": null,
@@ -333,11 +340,11 @@
       }
     ],
     "summary": {
-      "checked": 47,
+      "checked": 48,
       "counts": {
         "fail": 0,
         "info": 16,
-        "ok": 31
+        "ok": 32
       },
       "failing": 0
     }
