@@ -130,8 +130,14 @@ description = "release.yml: end the cut step at 0 whatever the cut returned, so 
 file = ".github/workflows/release.yml"
 surface = "user"
 tests = ["tests/test_release_workflow.py"]
-old = '''          exit "$status"'''
-new = '''          exit 0'''
+old = '''            cat "$RUNNER_TEMP/cut.txt"
+            echo '~~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"'''
+new = '''            cat "$RUNNER_TEMP/cut.txt"
+            echo '~~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0'''
 
 [[rows]]
 id = "M15_a_failed_plan_stops_the_run"
