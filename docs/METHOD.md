@@ -400,14 +400,18 @@ allows it. No follow up Fable pass is owed, decided by Phillip on 2026-11-12,
 unless the session judges the Opus review missed something, and then it files a
 residual naming what to look at.
 
-**The battery on Linux is read against the base's own failures**, about 180
-tests bound to the machine (no `rclone`, no `hdiutil`, darwin paths); root no longer reads every directory, since
+**The battery on Linux is read against the base's own failures**, 31 tests
+bound to the machine on 2026-12-22 (no `hdiutil`, darwin paths, the hardware
+fixtures and the pool sizing); the session hook fetches the distribution's
+`rclone` and puts it first on PATH, so the backup and restore tests are read
+here (U1176); root no longer reads every directory, since
 each test's thread meets the mode bits an ordinary account does (U1006): `cloud_battery.py
 baseline` measures them on the base before the first edit, `compare` reads the
 branch against them, and `mutate.py --known-failures` subtracts them, so the
 driver's baseline is green net of them and its table says so. Both need the
 full history (U200) and compare failing ids whole (U268), refusing a baseline
-whose header does not end `history full ids whole`; `--temp memory` is not
+whose header does not end `history full ids whole` or does not name the
+`rclone` it was measured with, and refusing a run with another rclone; `--temp memory` is not
 for a merge battery until Phillip answers #702 (U273). `docs/DEVELOPING.md`
 has the mechanics. `cloud_battery.py guards` (U1183)
 runs ruff, the scan and the guard files alone in about a minute, after the
