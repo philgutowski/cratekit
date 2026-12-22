@@ -147,6 +147,8 @@ def test_a_closed_entry_and_a_common_identifier_are_never_warned_on(board):
     ("span", "named"),
     [
         ("crate sync land", None),
+        ("jobs.drive now", None),
+        ("land_residuals --land", None),
         ("apply", None),
         ("README.md", None),
         ("docs/METHOD.md", None),
