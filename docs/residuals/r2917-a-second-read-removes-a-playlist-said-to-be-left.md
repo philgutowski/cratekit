@@ -15,4 +15,5 @@ none. Driven with the failure injected at the fake; how often an outage outlasts
 retries and clears before the second read is not measured.
 
 **Closes when:** the first read's failure is carried into the mirror's plan, so both sides of the
-run say and do one thing. Ledger only.
+run say and do one thing. Ledger only. Beside it in the same file is the reading that takes an unread
+listing for no edit, filed with this one.

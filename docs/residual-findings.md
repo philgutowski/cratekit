@@ -350,6 +350,8 @@ stale step's words and the guide now say.
 **Closes when:** organize takes the edits before it rotates, or carries an
 edit to an archived batch, or names it and leaves its account playlist alone.
 
+**Closed 2026-12-22, R-2917 (issue #1745).** `crate organize` writes the account's edits just before the rotation when one is to a batch it moves, live and rehearsed, the rotation planned over the batches as the edits leave them and refused if they do not land (`src/cratekit/organize/rekordbox.py`), and a playlist whose batch left INBOX is removed only when its listing agrees with the mirror's snapshot or the account answers it has none, else left and named (`src/cratekit/modules/outbound/mirror.py`). `tests/test_organize_edits_before_rotation.py` drives both.
+
 ---
 
 ## R-2918. An equal rehearsal binds neither the memberships an adoption finds already filed nor the folders and playlists a filing makes
