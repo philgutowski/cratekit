@@ -1143,6 +1143,8 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         # U134. Lazy: the tree cut over, one account pass run, no INBOX playlist, so NO_OP.
         "inbox.refill": _finished_account_playlist_pass_on_a_native_tree,
         "inbox.analyzed": _intake_cut_over,  # U166. Cut over, no Analyze playlist: NO_OP.
+        # U1171. Lazy: an empty batch playlist and one hand job run, so NO_OP.
+        "inbox.split": _an_empty_batch_and_a_hand_job_on_a_native_tree,
         "playlist.redate": _intake_cut_over,  # U1097. Cut over, nothing dated old: NO_OP.
         "playlist.add": _a_playlist_made_by_hand,  # U1142. Its one row on it already: NO_OP.
         "analyze.check": [],  # U167. The check reads a copy of the fixture's database.
@@ -1401,6 +1403,30 @@ def _finished_account_playlist_pass_on_a_native_tree() -> list[str]:
             name="Sunset Warmup")
     _run_to_the_end(job)
     return ["--pass", missing_cli.synced_name(run_id)]
+
+
+def _an_empty_batch_and_a_hand_job_on_a_native_tree() -> list[str]:
+    """The intake tree native, an empty batch playlist under its root, one hand job run (U1171)."""
+    from cratekit.acquire import match
+    from cratekit.core import jobs, rb_writer
+    from cratekit.intake import cli as intake_cli
+    from tests import cutover_fixtures
+    _intake_cut_over()
+    cfg = config.load()
+    root_id = cutover_fixtures.one_root(cfg, taxonomy.default_taxonomy().intake.display)
+    handle = rb_writer.open_db(rb_writer.live_db_path(cfg), cfg=cfg)
+    try:
+        handle.create_playlist("2026-10-03 Downloads", parent=handle.get_playlist(ID=root_id))
+        handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
+    track = {"artist": "Probe", "title": "One", "origin": match.TIDAL, "ref": "tid-one"}
+    with jobs.open_store() as store:
+        job = intake_cli.queue_playlist(
+            store, cfg, handler_key="intake.playlist", reference="pl-a",
+            tracks={"tid-one": track}, name="Sunset Warmup")
+    _run_to_the_end(job)
+    return ["2026-10-03 Downloads", "--jobs", job.job_id]
 
 
 def _finished_set_job_on_a_native_tree() -> list[str]:
@@ -1775,7 +1801,7 @@ ACKNOWLEDGED_BEFORE_THE_GATE = {
     name: f"tests/test_{_SUITE_OF.get(name, name.replace('.', '_'))}.py::"
     "test_with_no_acknowledgment_the_verb_refuses_before_the_gate"
     for name in (
-        "inbox.analyzed", "inbox.refill", "adopt.move", "inbox.rotate", "tag.rows",
+        "inbox.analyzed", "inbox.refill", "inbox.split", "adopt.move", "inbox.rotate", "tag.rows",
         "analyze.adopt", "repair.rows", "repair.link", "repair.numbers", "favorites.refresh",
         "favorites.backfill", "favorites.add",
         "favorites.split", "favorites.order", "tag.suggest", "tag.set", "tag.campaign",

@@ -587,7 +587,8 @@ def _removal_callers() -> dict[str, list[str]]:
 def test_only_the_month_split_asks_its_commit_to_admit_a_removed_playlist():
     """The playlist table is in the removable set, so who names it is held here.
 
-    The rotation named it until U1120, which retired its removal.
+    The rotation named it until U1120, which retired its removal; the INBOX
+    split names it too (U1171), for the one batch playlist it empties.
     """
     assert _removal_callers() == {
         "core/rb_writer.py": ["removals", "removals"],
@@ -599,12 +600,17 @@ def test_only_the_month_split_asks_its_commit_to_admit_a_removed_playlist():
         # U145. The month split retires emptied quarters, the rotation's pair.
         "favorites/split.py": ["REMOVALS"],
         "intake/analyzed.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
+        # U1171. The split takes rows out of a batch and removes it once emptied,
+        # behind its explicit gate and always rehearsed.
+        "intake/split.py": ["REMOVALS"],
         "organize/mirror_edits.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
         # U1003. Liked and Disliked, behind swipe apply's explicit gate.
         "swipe/marks.py": ["(rb_writer.MEMBERSHIP_TABLE,)"],
     }
     from cratekit.favorites import split
+    from cratekit.intake import split as inbox_split
     assert set(split.REMOVALS) == {rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE}
+    assert set(inbox_split.REMOVALS) == {rb_writer.PLAYLIST_TABLE, rb_writer.MEMBERSHIP_TABLE}
 
 
 def _template_with(section: str) -> str:

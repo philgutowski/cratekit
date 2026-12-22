@@ -107,9 +107,12 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'fork-refused',  # 2026-11-30, U975: the fork and the volume record joined.
     'gate-not-reached',  # 2026-11-06, R-1349: a decide on a gate its run has not reached.
     'governed-tree-absent',
+    'inbox-split-batch-unfound',  # 2026-12-22, U1171: inbox split found no INBOX playlist for its batch.
+    'inbox-split-name-held',  # 2026-12-22, U1171: a hand made playlist's name no split can adopt.
     'inspiration-folder-undeclared',
     'intake-export-is-stub',
     'intake-flow-absent',
+    'intake-jobs-unusable',  # 2026-12-22, U1171: --jobs named a job that is not an account playlist's here.
     'intake-list-unusable',
     'intake-old-undeclared',
     'intake-recognition-failed',

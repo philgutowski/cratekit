@@ -108,9 +108,12 @@ KEBAB_LITERALS = {
         'fork-refused',  # 2026-11-30, U975
         'gate-not-reached',  # 2026-11-06, R-1349
         'governed-tree-absent',
+        'inbox-split-batch-unfound',  # 2026-12-22, U1171
+        'inbox-split-name-held',  # 2026-12-22, U1171
         'inspiration-folder-undeclared',
         'intake-export-is-stub',
         'intake-flow-absent',
+        'intake-jobs-unusable',  # 2026-12-22, U1171
         'intake-list-unusable',
         'intake-old-undeclared',
         'intake-recognition-failed',

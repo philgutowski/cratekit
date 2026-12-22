@@ -401,6 +401,12 @@ def test_a_batch_nobody_landed_refuses_by_name_and_writes_nothing(native_library
     assert (_inbox(cfg, root_id), _outside_inbox(cfg, root_id)) == before
 
 
+def test_with_no_acknowledgment_the_verb_refuses_before_the_gate(machine):
+    code, refused = drive(_split_verb(["no-such-job-2"]))
+    assert code not in (int(ExitCode.OK), int(ExitCode.DECISION_REQUIRED)), refused
+    assert refused["cause"]["reason"] == "backup-acknowledgment-missing", refused
+
+
 # ── read as a pass batch ───────────────────────────────────────────────────
 
 

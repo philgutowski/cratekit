@@ -3,6 +3,16 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-22, U1171: inbox split, its engine and its verb.
+    'intake/split.py': [
+        'decision-stale',
+        'inbox-split-batch-unfound',
+        'inbox-split-name-held',
+        'session-committed-unverified',
+    ],
+    'intake/split_cli.py': [
+        'split-applied', 'split-nothing-planned', 'split-rehearsed', 'split-rows-stay',
+    ],
     # 2026-12-19, U1156: intake unland's refusals and notes.
     'intake/unland.py': [
         'decision-stale',
@@ -65,6 +75,8 @@ KEBAB_LITERALS = {
     # Measured on the merged tree; do not bring back a package-wide total tuple.
     'intake/account_playlists.py': [
         'account-playlist-left-out',
+        'intake-jobs-unusable',  # 2026-12-22, U1171: a job named outright refused by name.
+        'job-unknown',  # 2026-12-22, U1171: the store's refusal of an unknown job, read as one.
     ],
     'intake/acrcloud.py': [
         'auth-failed',
@@ -333,6 +345,9 @@ NAMED_WITHOUT_OWN = {
     'intake/rehearsal_scoped.py': ['rehearsal-copy-incomplete'],
     # 2026-12-19, U1154: a --leave naming a row INBOX / Analyze does not hold.
     'intake/analyzed.py': ['analyzed-leave-unmatched'],
+    # 2026-12-22, U1171: hand taken jobs refused by name, and the split's two refusals.
+    'intake/account_playlists.py': ['intake-jobs-unusable'],
+    'intake/split.py': ['inbox-split-batch-unfound', 'inbox-split-name-held'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -349,6 +364,9 @@ NAMED_WITH_OWN = {
     'intake/rehearsal_scoped.py': ['rehearsal-copy-incomplete'],
     # 2026-12-19, U1154: a --leave naming a row INBOX / Analyze does not hold.
     'intake/analyzed.py': ['analyzed-leave-unmatched'],
+    # 2026-12-22, U1171: hand taken jobs refused by name, and the split's two refusals.
+    'intake/account_playlists.py': ['intake-jobs-unusable'],
+    'intake/split.py': ['inbox-split-batch-unfound', 'inbox-split-name-held'],
     # U134, 2026-10-12.
     'intake/refill.py': ['refill-playlist-outside-inbox'],
     'intake/set_playlist.py': ['inspiration-folder-undeclared', 'set-playlist-unnamed'],
@@ -373,6 +391,14 @@ LITERAL_HOLDERS = {
     'intake/rehearsal.py': ['internal-error', 'output-exists', 'snapshot-integrity-failed'],
     # 2026-12-09, U1093: the rehearsal rule's driver for a verb beside the landing.
     'intake/rehearsal_verbs.py': ['internal-error', 'rehearsal-required'],
+    # 2026-12-22, U1171: hand taken jobs refused by name, and inbox split's engine.
+    'intake/account_playlists.py': ['intake-jobs-unusable', 'job-unknown'],
+    'intake/split.py': [
+        'decision-stale',
+        'inbox-split-batch-unfound',
+        'inbox-split-name-held',
+        'session-committed-unverified',
+    ],
     # 2026-12-17, U1138: the visit's verbs rehearse themselves, kept by their scope.
     'intake/rehearsal_scoped.py': ['internal-error', 'rehearsal-copy-incomplete'],
     # 2026-11-23, U331: analyze check's engine moved from analysis with its verb.
@@ -510,11 +536,13 @@ LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'intake/rehearsal.py',  # 2026-11-23, U331: moved from core with the module.
     'intake/rehearsal_scoped.py',  # 2026-12-17, U1138: the copy's sizes in bytes.
     'intake/rekordbox_check.py',  # 2026-11-23, U331: moved from analysis, the wheel's twelve.
+    'intake/split.py',  # 2026-12-22, U1171: the batch day's month and its counts.
     'intake/unland.py',  # 2026-12-19, U1156: the reasons shown, ten at most.
 })
 
 # 2026-12-17, U1138: the copy's sizes are counted in bytes beside its refusal.
 NAMED_WITH_INTEGER = frozenset({
     'intake/rehearsal_scoped.py',
+    'intake/split.py',  # 2026-12-22, U1171
     'intake/unland.py',  # 2026-12-19, U1156
 })
