@@ -21,8 +21,12 @@ venv --python 3.12 .venv` and `uv pip install --python .venv/bin/python -e
 `repos/<owner>/<repo>/...` or the GitHub MCP tools. `scripts/board.py cloud`
 is the queue, `show N` the brief, `closing --since origin/main` the closing
 check, `residuals --land` the numbering, `audit --labels-only` the audit.
-About 180 tests fail here for the machine's reasons, read off the base by
-`scripts/cloud_battery.py` and `scripts/mutate.py --known-failures`. Never
+About 31 tests fail here for the machine's reasons, read off the base by
+`scripts/cloud_battery.py` and `scripts/mutate.py --known-failures`; the hook
+put the distribution's rclone first on PATH, so the backup and restore tests
+are read here, and if it says it could not, fetch it by hand as the
+`docs/solutions` entry on rclone says, since the battery refuses a baseline
+measured with another rclone. Never
 edit the calibration file, never skip, deselect or mark a test.
 
 ## Models

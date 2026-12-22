@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The battery on a Linux cloud container, where part of the suite cannot pass.
 
-About 180 tests fail on Linux for reasons bound to the machine, so the failures
+About 31 tests fail on Linux for reasons bound to the machine (2026-12-22, with the
+rclone the session hook fetches on PATH, U1176), so the failures
 on the base, measured on this machine, are the machine's, and anything failing
 on the branch that did not fail on the base is the branch's. Nothing is skipped.
 
@@ -13,7 +14,9 @@ for this machine, and 0 otherwise. Both verbs stop on a red ruff or scan, and
 unshallow a shallow clone first (U200). Every failing id is read whole off a
 reporting plugin (U268). Each run writes `.cloud-battery/verdict.json` for the
 mutation driver (U271). Temporary files go in one named place, `disk` or
-`memory` (U273), and in memory the `ON_DISK` tests run again on disk.
+`memory` (U273), and in memory the `ON_DISK` tests run again on disk. The
+baseline names the rclone it measured with, or `none`, and `compare` refuses a
+run with another (U1176).
 """
 
 from __future__ import annotations

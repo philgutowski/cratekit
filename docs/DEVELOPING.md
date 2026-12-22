@@ -55,7 +55,12 @@ Nothing merges until all three are clean:
   fails on tests the branch newly breaks, and stops first on a red ruff or
   scan or a missing baseline. It compares whole node ids, and refuses a
   baseline measured before U268, whose ids were cut at their first space;
-  measure that one again. Each run that reaches its reading leaves
+  measure that one again. The baseline's header names the rclone it was
+  measured with, or `none`, and `compare` and `mutate.py --known-failures`
+  refuse a run with another, and a baseline measured before U1176; the
+  session hook, `scripts/cloud_session.sh`, downloads the distribution's
+  rclone into the ignored `.cloud-rclone/` folder and puts it first on PATH,
+  so the backup and restore tests are read in the container. Each run that reaches its reading leaves
   `.cloud-battery/verdict.json`,
   which `scripts/mutate.py --known-failures` reads in place of its own full
   baseline when it is for the same commit, on a tree clean then and now, on this machine,
