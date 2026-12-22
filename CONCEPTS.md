@@ -1532,7 +1532,9 @@ twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
 unless a landing of the same pass claims it and makes its twin (U1139). A
 playlist taken by hand gets its twin by its job too, once the tracks it lacked
-have landed, read against the library as it stands (U1168).
+have landed, read against the library as it stands (U1168). Its rows are found
+by the job's own reading of the music files when the database names none
+(U1206, `sync/track_rows.py`), since a landing leaves a row's ISRC empty.
 
 *Avoid:* the INBOX playlist, or a mirror.
 
