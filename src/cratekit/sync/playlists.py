@@ -50,6 +50,7 @@ from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from cratekit.core import config, jobs
 from cratekit.core.cause import CratekitError, Scope, refuse
@@ -130,6 +131,101 @@ class Excluded(StrEnum):
     IN_FLIGHT = "in-flight"
     EMPTY = "empty"
     UNREADABLE = "unreadable"
+
+
+#: U1167. Why a playlist ``--only`` names is not one the pass would take, in words.
+NOT_TAKEN_SAID: Mapping[str, str] = MappingProxyType(
+    {
+        Excluded.SWEPT: "it is already marked as taken",
+        Excluded.LABEL_DEBRIS: "it is a label batch's throwaway LIBRARY playlist",
+        Excluded.LABEL_FOLDER: "it is a year playlist crate label playlists built",
+        Excluded.SET_PLAYLIST: "it is a set playlist crate export set made",
+        Excluded.PAIRED: "it is a playlist crate sync pair keeps",
+        Excluded.MIRROR: "it is a playlist crate organize mirrors from rekordbox",
+        Excluded.RECORDED: "an earlier pass already took it, its intake job succeeded",
+        Excluded.PLACEHOLDER: "it is the favourites placeholder, not a playlist of tracks",
+        Excluded.IN_FLIGHT: "an open intake job already holds it",
+        Excluded.EMPTY: "it lists no tracks",
+        Excluded.UNREADABLE: "it could not be listed",
+    }
+)
+
+#: U1167. The refusal every playlist ``--only`` names and the pass would not take is
+#: named under, before anything is queued.
+ONLY_REFUSED = "sync-only-refused"
+
+
+def named_ids(
+    listed: Sequence[AccountPlaylist],
+    only: Sequence[str],
+    reasons: Mapping[str, Excluded | None] | None = None,
+) -> dict[str, str]:
+    """Each playlist ``only`` names, by its identifier on the account, to the words typed.
+
+    A reference is an identifier the listing carries, a playlist URL or id
+    naming one, or the exact name of one account playlist. One the account does
+    not list, and a name two of its playlists share, refuse by name, every one
+    at once, before any track is listed; a shared name says of each playlist
+    whether the pass would take it, by ``reasons``, and a short share link
+    says it is one, since only the provider can expand it. Pure but for the
+    refusal.
+    """
+    from cratekit.label.catalogue import SHORT_LINK_HOST, PlaylistReferenceInvalid
+    from cratekit.label.catalogue import playlist_id as typed_playlist_id
+
+    by_id = {playlist.playlist_id: playlist for playlist in listed}
+    by_lower = {playlist.playlist_id.lower(): playlist for playlist in listed}
+    named: dict[str, str] = {}
+    unknown: dict[str, str] = {}
+    shared: dict[str, list[str]] = {}
+    for reference in only:
+        text = str(reference or "").strip()
+        found = by_id.get(text)
+        invalid = ""
+        if found is None:
+            try:
+                found = by_lower.get(typed_playlist_id(text))
+            except PlaylistReferenceInvalid as exc:
+                found = None
+                if (urlsplit(text).hostname or "").lower() == SHORT_LINK_HOST:
+                    invalid = str(exc)
+        if found is None and not invalid:
+            same = [playlist for playlist in listed if playlist.name == text]
+            if len(same) > 1:
+                shared[text] = [playlist.playlist_id for playlist in same]
+                continue
+            found = same[0] if same else None
+        if found is None:
+            unknown[text] = invalid or f"{text!r} is not a playlist the account lists"
+            continue
+        named.setdefault(found.playlist_id, text)
+    if unknown or shared:
+
+        def status(playlist_id: str) -> str:
+            reason = (reasons or {}).get(playlist_id)
+            if reasons is None:
+                return playlist_id
+            return f"{playlist_id}, " + (
+                "new" if reason is None else NOT_TAKEN_SAID.get(reason, str(reason))
+            )
+
+        said = list(unknown.values()) + [
+            f"{text!r} names {len(ids)} account playlists ("
+            + "; ".join(status(one) for one in ids)
+            + "); name one by its URL or id"
+            for text, ids in shared.items()
+        ]
+        raise refuse(
+            ONLY_REFUSED,
+            "--only names what this pass cannot take: " + "; ".join(said)
+            + "; nothing was queued",
+            steps=(
+                "name each playlist by its URL, its id or its exact name on the account",
+            ),
+            origin=("sync.playlists",),
+            detail={"unknown": list(unknown), "shared": shared},
+        )
+    return named
 
 
 def is_swept_name(name: str) -> bool:
@@ -325,6 +421,12 @@ class Sweep:
     recorded: frozenset[str] = frozenset()
     #: Every playlist held as taken, read once with the listing (U242).
     taken: frozenset[str] = frozenset()
+    #: U1167. With ``--only``, each named playlist by identifier to the words
+    #: typed for it; None for a full pass, which takes every new playlist.
+    named: dict[str, str] | None = None
+    #: U1167. Each new playlist ``--only`` did not name, by identifier to its
+    #: name: neither listed track by track nor queued, so the next pass offers it.
+    left: dict[str, str] = field(default_factory=dict)
 
     def names(self) -> dict[str, str]:
         return {playlist.playlist_id: playlist.name for playlist in self.listed}
@@ -367,6 +469,7 @@ def plan(
     set_built: frozenset[str] = frozenset(),
     paired: frozenset[str] = frozenset(),
     mirrored: frozenset[str] = frozenset(),
+    only: Sequence[str] = (),
 ) -> Sweep:
     """Reconcile the cursor, list the account, and decide every playlist.
 
@@ -374,6 +477,13 @@ def plan(
     playlist rather than queueing it again. ``label_built``, ``set_built``,
     ``paired`` and ``mirrored`` are HANDED IN, since a core module does not
     import the packages that record them.
+
+    U1167. ``only``, the playlists ``--only`` names, is the one filter: a named
+    playlist this pass would not take refuses by name before any track is
+    listed, and one listed empty or unreadable refuses before anything is
+    queued, so a refusal has queued nothing. Every other new playlist is left,
+    named in :attr:`Sweep.left`, never listed track by track. The named ones
+    are decided exactly as a full pass decides them, so their jobs are its.
     """
     recorded_now = reconcile(store, cfg, handler_key=handler_key)
     existing = WatermarkStore(cfg).read(SOURCE_ID)
@@ -387,8 +497,8 @@ def plan(
         recorded=recorded,
         taken=taken,
     )
-    for playlist in sweep.listed:
-        reason = exclusion(
+    reasons = {
+        playlist.playlist_id: exclusion(
             playlist,
             recorded=recorded,
             in_flight=in_flight,
@@ -398,8 +508,20 @@ def plan(
             mirrored=mirrored,
             taken=taken,
         )
+        for playlist in sweep.listed
+    }
+    if only:
+        sweep.named = named_ids(sweep.listed, only, reasons)
+        holders = _holders(playlist_jobs(store, cfg, handler_key=handler_key))
+        _all_taken(sweep, reasons, holders)
+    for playlist in sweep.listed:
+        reason = reasons[playlist.playlist_id]
         if reason is not None:
             sweep.excluded[playlist.playlist_id] = reason
+            continue
+        if sweep.named is not None and playlist.playlist_id not in sweep.named:
+            # LEFT, NOT LISTED (U1167): the next pass offers it as new.
+            sweep.left[playlist.playlist_id] = playlist.name
             continue
         try:
             # ROW BY ROW (R-1289). A track with no title or artist is set aside;
@@ -432,7 +554,107 @@ def plan(
             sweep.excluded[playlist.playlist_id] = Excluded.EMPTY
             continue
         sweep.ready[playlist.playlist_id] = tracks
+    if sweep.named is not None:
+        # LISTED EMPTY OR UNREADABLE is refused too, before anything is queued.
+        _all_taken(sweep, {**reasons, **sweep.excluded}, holders)
     return sweep
+
+
+def _holders(found: Iterable[jobs.Job]) -> dict[str, tuple[jobs.Job, ...]]:
+    """Every playlist intake job of each playlist, newest first, which an ``--only``
+    refusal reads for the job that holds it."""
+    held: dict[str, list[jobs.Job]] = {}
+    for job in found:
+        identity = recorded_as(job)
+        if identity:
+            held.setdefault(identity, []).append(job)
+    return {identity: tuple(found_) for identity, found_ in held.items()}
+
+
+def _holding_step(named: str, reason: Excluded, found: Sequence[jobs.Job]) -> str | None:
+    """The way on for a named playlist an earlier job took or holds (U1167), or None.
+
+    READ BY THE REASON, so the job named is the one that holds it: the newest
+    succeeded job for a playlist already taken, the newest open one for one
+    held. A pass's job names that pass's ``--pass-run``, which lands it as the
+    pass it is, never a pass without ``--only``. A job queued by hand is said
+    to be one: an open one is cancelled, so ``--only`` can take the playlist
+    as a pass; a succeeded one took it by the hand route, and no pass takes it
+    again, so no command is offered.
+    """
+    if reason is Excluded.RECORDED:
+        holder = next((job for job in found if job.state is jobs.JobState.SUCCEEDED), None)
+    elif reason is Excluded.IN_FLIGHT:
+        holder = next((job for job in found if job.is_open()), None)
+    else:
+        return None
+    if holder is None:
+        return None
+    run_id = str((holder.payload or {}).get("run_id") or "")
+    if run_id:
+        return f"{named} is held by the pass under run {run_id}; land it by continuing that pass: crate sync land --pass-run {run_id}"
+    if holder.is_open():
+        return (
+            f"{named} is held by intake job {holder.job_id}, queued by hand under no pass; "
+            f"cancel it with crate job cancel {holder.job_id}, then run this --only again, "
+            f"which takes it as a pass"
+        )
+    return (
+        f"{named} was taken by intake job {holder.job_id}, queued by hand under no pass, "
+        f"so no pass takes it again"
+    )
+
+
+def _all_taken(
+    sweep: Sweep,
+    reasons: Mapping[str, Excluded | None],
+    holders: Mapping[str, Sequence[jobs.Job]] | None = None,
+) -> None:
+    """Refuse, naming each, every playlist ``--only`` names that this pass would not take."""
+    names = sweep.names()
+    refused = {
+        playlist_id: reason
+        for playlist_id in sweep.named or {}
+        if (reason := reasons.get(playlist_id)) is not None
+    }
+    if not refused:
+        return
+    said = []
+    steps: list[str] = []
+    for playlist_id, reason in refused.items():
+        why = NOT_TAKEN_SAID.get(reason, str(reason))
+        if playlist_id in sweep.unreadable:
+            why += f" ({sweep.unreadable[playlist_id]})"
+        named = names.get(playlist_id) or playlist_id
+        said.append(f"{named} ({playlist_id}): {why}")
+        step = _holding_step(named, reason, (holders or {}).get(playlist_id, ()))
+        if step:
+            steps.append(step)
+    rest = [typed for identity, typed in (sweep.named or {}).items() if identity not in refused]
+    steps.append(
+        "or run this --only again for the rest alone: " + ", ".join(repr(one) for one in rest)
+        if rest
+        else "no playlist --only named is one this pass would take, so there is nothing "
+        "to run again with these"
+    )
+    raise refuse(
+        ONLY_REFUSED,
+        f"--only names {len(refused)} playlist(s) this pass would not take: "
+        + "; ".join(said)
+        + "; nothing was queued",
+        steps=tuple(steps),
+        origin=("sync.playlists",),
+        detail={
+            "refused": {
+                playlist_id: {
+                    "name": names.get(playlist_id, ""),
+                    "typed": (sweep.named or {}).get(playlist_id, ""),
+                    "reason": str(reason),
+                }
+                for playlist_id, reason in refused.items()
+            }
+        },
+    )
 
 
 def queue(
@@ -597,6 +819,18 @@ def report(
         "swept_means": SWEPT_MEANS,
         "mark": MARK_UNBOUND if marked is None else MARK_APPLIED,
         "marked": list(marked or ()),
+        # U1167. Said only by a pass ``--only`` filtered, so a full pass's block is as it was.
+        **(
+            {
+                "only": list(sweep.named),
+                "left": [
+                    {"playlist_id": identity, "name": name}
+                    for identity, name in sweep.left.items()
+                ],
+            }
+            if sweep.named is not None
+            else {}
+        ),
     }
 
 
@@ -609,10 +843,11 @@ def said(block: Mapping[str, Any]) -> str | None:
 
 
 __all__ = [
-    "LIBRARY_PLAYLIST_SUFFIX", "MARK_APPLIED", "MARK_KIND", "MARK_UNBOUND", "PER_PLAYLIST_REASONS",
+    "LIBRARY_PLAYLIST_SUFFIX", "MARK_APPLIED", "MARK_KIND", "MARK_UNBOUND", "NOT_TAKEN_SAID",
+    "ONLY_REFUSED", "PER_PLAYLIST_REASONS",
     "SOURCE_ID", "SWEPT_MEANS", "SWEPT_MEANS_SAID", "SWEPT_PREFIX", "Excluded", "Sweep",
     "account_listing", "account_names", "completed", "exclusion", "is_library_debris",
-    "is_swept_name", "is_taken", "mark_swept", "marking_sweep", "open_playlists", "pending_marks",
+    "is_swept_name", "is_taken", "mark_swept", "marking_sweep", "named_ids", "open_playlists", "pending_marks",
     "playlist_jobs", "playlist_of", "plan", "queue", "reconcile", "recorded_as", "report", "said",
     "source_jobs", "taken_ids", "untaken_name"
 ]

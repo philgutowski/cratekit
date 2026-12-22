@@ -975,7 +975,7 @@ continue` fact names the ceiling its continue needs, which the window passes
 on, or as the `crate-sync` skill says; the answer applies the plan its gate showed, and a write since
 reaches the account on the next pass's mirror.
 
-A fresh pass takes every download `sync pair` queued (an `intake playlist`
+A fresh pass, but one `--only` filters (below), takes every download `sync pair` queued (an `intake playlist`
 job from source `playlist-pair` under no run) into itself, as it takes
 `crate organize`'s mirror downloads, so a track added on the account to a
 paired playlist the library lacks lands with the next pass; the summary names
@@ -1070,6 +1070,32 @@ them under `pair_downloads_taken`.
   when each track that left the list is one the download skipped (declined or
   refused); a list that gained a track, changed one, or lost one the download
   fetched or would fetch is still refused over the copy.
+- `crate sync land --only PLAYLIST` (U1167, repeatable) takes only the named
+  new account playlists, each by its URL, its id or its exact name on the
+  account, and leaves every other new one for the next pass. It is the same
+  pass with one filter, handed to `sync all --only` before anything is
+  queued: the named playlists are queued, downloaded, rehearsed and landed as
+  a full pass takes them, so each gets its INBOX playlist in the month form
+  (`<name> dec 26`), its custom playlist twin and its mark, `organize --only
+  marks` files them, and the next full pass does not offer them again. A
+  playlist the account does not list, a name two of its playlists share, and
+  one the pass would not take (already marked, taken by an earlier pass, held
+  by an open intake job, empty, or a label, set, paired or mirrored playlist)
+  refuse `sync-only-refused` by name before any job is queued. One an
+  earlier pass took or still holds names that pass's `crate sync land
+  --pass-run RUN`, the way it lands; one an intake job queued by hand holds
+  says so and names `crate job cancel JOB`, after which `--only` takes it as
+  a pass; one a hand job already took is said to be so, with no command. The
+  last step names the rest to run again, or says none is left. Every way on
+  a stopped `--only` pass prints keeps its `--only`, never a full pass. As every pass does, its listing also takes the tracks earlier
+  taken playlists still owe (U1113), which land in those playlists' own INBOX
+  playlists. `data.summary.only` names the playlists it took under `taken` and those it
+  left under `left`, as its `sync.land.sync` row does. Such a pass plans no other source, and leaves
+  the downloads `crate organize` or `sync pair` queued for the next full
+  pass, saying so. `--pass-run` alone continues it from its own jobs, without
+  listing the account again, so a continued pass carries no
+  `data.summary.only` and the run that started it holds the left list;
+  `--only` beside `--pass-run` must name exactly that pass's playlists.
 - A track the downloader saves under another suffix than it reports (a FLAC
   extracted from its stream, reported under the `.m4a` it guessed for a track
   whose catalogue entry carries no quality tags) lands as the file it saved,
@@ -1524,7 +1550,10 @@ The menu bar app).
 `sync all` alone queues each enabled source's increment under one run and
 returns at once; nothing has run until the jobs are resumed. It sweeps no
 labels (`crate label sync` does). The favourites source needs `--export` and
-asks `sync.all.favorites.confirm`. A source's watermark moves only after a
+asks `sync.all.favorites.confirm`. `--only PLAYLIST` (U1167, repeatable) queues
+only the named account playlists and plans no other source, naming every
+other new playlist under `data.summary.playlists.left`; `sync land --only`
+below hands it on. A source's watermark moves only after a
 pass in which every item finished. An open intake job holds its playlist out
 of later passes; `crate job cancel --stale-days 30 --dry-run` lists old ones,
 and without `--dry-run` cancels them.

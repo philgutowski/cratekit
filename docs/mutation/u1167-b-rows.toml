@@ -1,0 +1,28 @@
+name = "u1167-b"
+pass_kind = "light"
+
+# The two rows u1167-rows.toml measured zero, each measured again over the test
+# written for its input: a queued download another pass already holds, which an
+# --only pass must not name as waiting (M18), and a held playlist whose newest
+# job is a cancelled one queued by hand (M21).
+
+[[rows]]
+id = "M18_unjoined_run_guard"
+description = "_unjoined_downloads (moved from _take_mirror_downloads): read a download another pass already holds as unjoined, so an --only pass names it waiting"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_land.py", "tests/test_sync_land_mirror_downloads.py", "tests/test_sync_land_pairs.py"]
+old = '''        and job.library_id == cfg.library.volume_id
+        and not _run_of(job)
+    ]'''
+new = '''        and job.library_id == cfg.library.volume_id
+    ]'''
+
+[[rows]]
+id = "M21_held_holder_open"
+description = "_holding_step: read the newest job in any state as the holder of a held playlist, so a cancelled hand job hides the pass"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''        holder = next((job for job in found if job.is_open()), None)'''
+new = '''        holder = next(iter(found), None)'''

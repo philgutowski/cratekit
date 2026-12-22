@@ -286,6 +286,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'sync-leftovers-unusable',  # 2026-12-09, U1088: the leftovers log of marked playlists.
     'sync-mark-record-unusable',
     'sync-marks-blocked',
+    'sync-only-refused',  # 2026-12-22, U1167: --only names what the pass cannot take.
     'sync-pair-account-lagging',  # 2026-11-06, U226: a pair held while its account window lags.
     'sync-pair-account-settling',  # 2026-11-06, U231: a pair held while its sent account order is unread.
     # 2026-10-10, U130: the four sync pair causes joined.

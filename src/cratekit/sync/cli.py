@@ -56,6 +56,10 @@ NOT_BUILT = "not-built"
 DECLINED = "declined"
 #: Listed and found nothing new; the check says why each playlist was excluded.
 NOTHING_NEW = "nothing-new"
+#: U1167. Not planned, since ``--only`` names the account playlists the pass takes.
+ONLY_NAMED = "only-named"
+#: U1167. The flag naming them, repeatable, and the one source it filters.
+ONLY_FLAG = "--only"
 
 
 def _load() -> config.Config:
@@ -85,6 +89,19 @@ def build_all(parser, entry) -> None:
         dest="favorites_playlist",
         metavar="NAME",
         help="the playlist whose members the favourites source sweeps",
+    )
+    parser.add_argument(
+        ONLY_FLAG,
+        action="append",
+        default=None,
+        dest="only",
+        metavar="PLAYLIST",
+        help=(
+            "queue only this account playlist, by its URL, its id or its exact name; "
+            "repeat it for several. Every other new playlist is left for the next pass "
+            "and named, no other source is planned, and a playlist the account does not "
+            "list or the pass would not take refuses by name before anything is queued"
+        ),
     )
     parser.set_defaults(_handler=all_sources)
 
@@ -328,6 +345,8 @@ def _plan_playlists(spec: sources.SourceSpec, ctx) -> _Plan:
             set_built=set_built,
             paired=paired,
             mirrored=mirrored,
+            # U1167. HANDED ONLY WHEN GIVEN, so a full pass calls the sweep as it did.
+            **({"only": _only(ctx)} if _only(ctx) else {}),
         )
 
     def describe(filed: list[jobs.Job]) -> dict[str, Any]:
@@ -437,9 +456,20 @@ def _guided_check(spec: sources.SourceSpec) -> dict[str, Any]:
     }
 
 
+def _only(ctx) -> tuple[str, ...]:
+    """The playlists ``--only`` names (U1167), none for a caller with no parsed arguments."""
+    return tuple(getattr(getattr(ctx, "args", None), "only", None) or ())
+
+
 def _plan(spec: sources.SourceSpec, ctx) -> _Plan:
     if spec.handler_key is None:
         return _Plan(spec=spec, not_queued=NOT_BUILT)
+    from cratekit.sync import playlists
+
+    if _only(ctx) and spec.source_id != playlists.SOURCE_ID:
+        # U1167. ``--only`` FILTERS THE ACCOUNT PLAYLISTS ALONE, so no other
+        # source is planned, called or queued.
+        return _Plan(spec=spec, not_queued=ONLY_NAMED)
     try:
         return PLANNERS[spec.source_id](spec, ctx)
     except CratekitError as exc:
@@ -495,6 +525,12 @@ def _check(plan: _Plan) -> dict[str, Any]:
         check["status"] = "fail"
         check["detail"] = f"not queued: {plan.refused.message}"
         check["remedy"] = str(plan.refused.remediation.remedy)
+    elif plan.not_queued == ONLY_NAMED:
+        check["status"] = "info"
+        check["detail"] = (
+            f"not planned: {ONLY_FLAG} names the account playlists this pass takes, so "
+            "this source waits for a pass without it"
+        )
     elif plan.not_queued == NOT_BUILT:
         check["status"] = "info"
         check["detail"] = (
@@ -521,6 +557,13 @@ def _check(plan: _Plan) -> dict[str, Any]:
         check["detail"] = (
             "not queued: the confirmation was answered abort; the source's own "
             "verb asks the same question on its own"
+        )
+    left = (plan.detail or {}).get("left") or ()
+    if left:
+        # U1167. EVERY NEW PLAYLIST ``--only`` DID NOT NAME IS NAMED, left for the next pass.
+        check["detail"] += (
+            f"; {len(left)} new playlist(s) {ONLY_FLAG} did not name are left for the "
+            "next pass: " + ", ".join(one["name"] or one["playlist_id"] for one in left)
         )
     # NOT ``said``, which the nothing new branch above binds as its loop name.
     noted = plan.note(plan.detail or {}) if plan.note is not None else None

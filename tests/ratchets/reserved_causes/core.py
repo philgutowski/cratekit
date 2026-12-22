@@ -308,6 +308,7 @@ KEBAB_LITERALS = {
         'sync-leftovers-unusable',  # 2026-12-09, U1088.
         'sync-mark-record-unusable',
         'sync-marks-blocked',
+        'sync-only-refused',  # 2026-12-22, U1167
         # 2026-10-10, U130: the four sync pair causes joined.
         'sync-pair-account-lagging',  # 2026-11-06, U226.
         'sync-pair-account-settling',  # 2026-11-06, U231.
