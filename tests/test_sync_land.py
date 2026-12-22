@@ -957,6 +957,47 @@ def test_a_continued_pass_retries_a_download_that_failed_transiently(machine, mo
     assert [request.key for request in script.fetched].count("101") == 1
 
 
+def test_a_pass_continued_over_its_kept_copy_retries_its_download_and_reaches_its_gate(
+    machine, monkeypatch, tail
+):
+    """U1189 (R-2663): a pass whose download failed in part is continued over its own list.
+
+    One track is refused for good (skipped), one fails transiently, one lands. The
+    skipped one is held by the library before the pass is continued, so the list read
+    again is shorter than the copy its download was queued over: the copy is kept, the
+    same download is found by its path and retried, and the pass reaches its gate.
+    """
+    cfg, script = machine
+    script.landings["101"] = Landing(kind="lossy")
+    script.landings["102"] = Landing(
+        fetch_raises=TimeoutError("the provider timed out"), fetch_raises_times=1
+    )
+    script.landings["103"] = Landing(kind="lossless")
+    rows = [
+        Track("101", "Lumen Drift", "Salt Road"),
+        Track("102", "Kite Harbor", "Low Tide Signal"),
+        Track("103", "Mira Sol", "Glass Weather"),
+    ]
+    bind_playlists(monkeypatch, (_playlist("pl-a", "Warmup"), rows))
+    first = failed(drive(["sync", "land"]))
+    (download,) = _by_key("acquire.download")
+    listed = Path(download.payload[acquire_cli.LIST])
+    copy = listed.read_bytes()
+    owned(cfg.library.root, "Lumen Drift - Salt Road.flac")
+
+    again = exited(
+        drive(["sync", "land", "--pass-run", _summary(first)["pass_run"]]),
+        ExitCode.PENDING_HUMAN,
+    )
+
+    assert _summary(again)["stopped_at"] == sync_land.LAND_GATE
+    assert _check(again, sync_land.MISSING)["status"] == "ok"
+    assert listed.read_bytes() == copy, "the copy the download names is kept as it was"
+    (retried,) = _by_key("acquire.download")
+    assert retried.job_id == download.job_id and retried.state is jobs.JobState.SUCCEEDED
+    assert [request.key for request in script.fetched] == ["101", "102", "103", "102"]
+
+
 def test_a_cancelled_download_over_the_same_list_is_not_reused(machine, monkeypatch, tail):
     cfg, script = _ready(machine, monkeypatch, "101")
     real = tail.real

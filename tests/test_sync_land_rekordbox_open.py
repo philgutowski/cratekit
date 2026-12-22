@@ -319,3 +319,25 @@ def test_the_pair_stop_continued_as_printed_plans_the_pairs(machine, monkeypatch
     tail.calls.clear()
     drive(shlex.split(printed)[1:])
     assert any(argv[:2] == ["sync", "pair"] for argv in tail.calls), tail.calls
+
+
+# 4. One row for the check again, whichever steps check (U1189, R-2776)
+
+
+def test_a_pairs_pass_whose_rehearsal_found_nothing_carries_one_closed_again_row(
+    machine, monkeypatch, tail, native, landing
+):
+    """The rehearsal checks again and finds nothing to land, so the pass ends there and
+    the pair step checks again: the pass carries the latest check's row alone."""
+    _ready(machine, monkeypatch, "101", "102")
+    landing.rehearsal = (int(ExitCode.OK), {"outcome": "no_op", "data": {}, "warnings": []})
+
+    code, envelope = drive(["sync", "land", "--pairs"])
+
+    assert len(landing.rehearsed) == 1 and landing.landed == [], envelope
+    assert any(argv[:2] == ["sync", "pair"] for argv in tail.calls), "the pair step ran"
+    cause = envelope.get("cause") or {}
+    data = (cause.get("detail") or {}).get("sync_land") or envelope["data"]
+    rows = [row for row in data["checks"] if row["key"] == REHEARSAL_ROW]
+    assert len(rows) == 1, rows
+    assert "pair" in rows[0]["detail"], "the row is the pair step's, the latest check"
