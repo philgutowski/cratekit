@@ -1,0 +1,134 @@
+name = "u1181"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_expect_compared_to_head"
+description = "refusals: drop the comparison of --expect with HEAD, so a cut goes out on a main that moved since the bump was judged"
+file = "scripts/release.py"
+surface = "user"
+tests = ["tests/test_release.py"]
+old = '''    if expect is not None and expect != head:'''
+new = '''    if expect is not None and not head:'''
+
+[[rows]]
+id = "M2_empty_expect_is_a_commit"
+description = "refusals: read an empty --expect as not given, so a dispatch with a blank commit is cut unjudged"
+file = "scripts/release.py"
+surface = "user"
+tests = ["tests/test_release.py"]
+old = '''    if expect is not None and expect != head:'''
+new = '''    if expect and expect != head:'''
+
+[[rows]]
+id = "M3_line_for_another_commit"
+description = "battery_line_problem: drop the comparison of the line's commit with HEAD, so another commit's green clears this one"
+file = "scripts/release.py"
+surface = "user"
+tests = ["tests/test_release.py"]
+old = '''    if green.group(1) != head:'''
+new = '''    if not green.group(1):'''
+
+[[rows]]
+id = "M4_whole_first_line"
+description = "battery_line_problem: match the start of the line only, so a green line followed by a failure count clears"
+file = "scripts/release.py"
+surface = "user"
+tests = ["tests/test_release.py"]
+old = '''    green = GREEN_LINE_RE.fullmatch(first)'''
+new = '''    green = GREEN_LINE_RE.match(first)'''
+
+[[rows]]
+id = "M5_first_line_decides"
+description = "battery_line_problem: read the last line instead of the first, so a red verdict with a green line under it clears"
+file = "scripts/release.py"
+surface = "user"
+tests = ["tests/test_release.py"]
+old = '''    first = lines[0] if lines else ""'''
+new = '''    first = lines[-1] if lines else ""'''
+
+[[rows]]
+id = "M6_a_run_that_passed_nothing"
+description = "GREEN_LINE_RE: accept 0 passed, so a run that skipped every test clears a cut"
+file = "scripts/release.py"
+surface = "user"
+tests = ["tests/test_release.py"]
+old = '''[1-9]\d* passed'''
+new = '''\d+ passed'''
+
+[[rows]]
+id = "M7_an_unreadable_line_refuses"
+description = "battery_line_problem: read a missing or unreadable file as no problem, so a run whose battery left no line is cut"
+file = "scripts/release.py"
+surface = "user"
+tests = ["tests/test_release.py"]
+old = '''        return f"the battery line could not be read: {exc}"'''
+new = '''        return None if exc else ""'''
+
+[[rows]]
+id = "M8_the_line_replaces_the_verdict"
+description = "refusals: read cloud_battery's verdict even when a battery line was given, so the line is never judged"
+file = "scripts/release.py"
+surface = "user"
+tests = ["tests/test_release.py"]
+old = '''    if battery_line is not None:'''
+new = '''    if battery_line is not None and mac_battery:'''
+
+[[rows]]
+id = "M9_the_cut_passes_expect_on"
+description = "cmd_cut: drop --expect between the command line and the refusals"
+file = "scripts/release.py"
+surface = "user"
+tests = ["tests/test_release.py"]
+old = '''        expect=getattr(args, "expect", None),'''
+new = '''        expect=None,'''
+
+[[rows]]
+id = "M10_cut_defaults_to_false"
+description = "release.yml: default the cut input to true, so a dispatch with the defaults publishes a release"
+file = ".github/workflows/release.yml"
+surface = "user"
+tests = ["tests/test_release_workflow.py"]
+old = '''        default: false'''
+new = '''        default: true'''
+
+[[rows]]
+id = "M11_the_cut_waits_for_the_battery"
+description = "release.yml: drop the battery's result from the cut job's condition, leaving GitHub's implicit success alone"
+file = ".github/workflows/release.yml"
+surface = "user"
+tests = ["tests/test_release_workflow.py"]
+old = ''' && needs.battery.result == 'success' }}'''
+new = ''' }}'''
+
+[[rows]]
+id = "M12_only_the_cut_writes"
+description = "release.yml: give the whole workflow contents: write, so the jobs that run the suite and the plan hold a token that can push"
+file = ".github/workflows/release.yml"
+surface = "user"
+tests = ["tests/test_release_workflow.py"]
+old = '''permissions:
+  contents: read
+
+# One at a time'''
+new = '''permissions:
+  contents: write
+
+# One at a time'''
+
+[[rows]]
+id = "M13_the_judged_commit_before_the_battery"
+description = "release.yml: drop the first step's comparison of sha with the commit the run started on"
+file = ".github/workflows/release.yml"
+surface = "user"
+tests = ["tests/test_release_workflow.py"]
+old = '''          [ "$SHA" = "$GITHUB_SHA" ] ||'''
+new = '''          [ -n "$GITHUB_SHA" ] ||'''
+
+[[rows]]
+id = "M14_a_refused_cut_fails_the_run"
+description = "release.yml: end the cut step at 0 whatever the cut returned, so a refused release shows as a green run"
+file = ".github/workflows/release.yml"
+surface = "user"
+tests = ["tests/test_release_workflow.py"]
+old = '''          exit "$status"'''
+new = '''          exit 0'''
