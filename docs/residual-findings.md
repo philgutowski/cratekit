@@ -4967,3 +4967,27 @@ unmeasured.
 
 **Closes when:** a test offers a held row, removes the review queue and reads
 `status --owed`'s `held-back` count. Ledger only, a maintainer facing guard.
+
+---
+
+## R-2897. The cloud reads the backup and restore tests with the distribution's rclone 1.60.1, not the Mac's newer Homebrew one
+
+**Found:** at the build of #1691, U1176, 2026-12-22.
+
+**The mechanism.** `scripts/cloud_session.sh` fetches Ubuntu 24.04's `rclone` package, `v1.60.1-DEV`, while the Mac and the `macos-battery` workflow run Homebrew's current release. On the base at `e7d68eb72` no backup or restore test fails with 1.60.1, so nothing is subtracted for the version. A test that passes with one version and fails with the other is read in only one place: a behaviour newer rclone changes is seen on the Mac alone, and one only 1.60.1 shows is a cloud failure the Mac never has.
+
+**Measured cost.** Not driven against Homebrew's version, which the container cannot fetch without a pinned download the card puts out of scope. Maintainer facing only; no user runs the cloud's rclone.
+
+**Closes when:** the container's rclone and the Mac's are the same version, or a test failing with only one of them is found, driven and named. Ledger only.
+
+---
+
+## R-2898. Whether the hook's extracted rclone survives into a later session's checkout is unmeasured
+
+**Found:** at the review of #1691, U1176, 2026-12-22.
+
+**The mechanism.** `scripts/cloud_session.sh` reuses `.cloud-rclone/usr/bin/rclone` when the checkout already holds it, and fetches once more when that copy cannot say its version. Every cloud session today starts from a fresh clone, so the reuse path runs only within a container whose hook runs twice, such as a resumed session; whether a resumed container keeps the ignored folder, and whether a hook killed partway through `dpkg -x` leaves one, was driven only with stand ins.
+
+**Measured cost.** Not driven on a real resume. At worst a session start fetches about 20 MB again; a copy that cannot run is fetched once more and never put on PATH.
+
+**Closes when:** a resumed cloud session's hook note is read and says the reused version. Ledger only.

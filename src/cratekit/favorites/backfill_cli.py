@@ -5,6 +5,11 @@ Favorites lacks is shown with its month, and on approval added to All
 Favorites and its month in one guarded commit; nothing is removed or moved.
 The order is :func:`spine.run`'s, the gate asked before the nothing to place check.
 
+ON THE REHEARSAL RULE (U1193), read as the landing reads its owned hearts: a
+membership is an add; Pink on a row that existed, a colour moved, a month made
+among the months, or a held membership the commit's closing up moves is a
+change, and a plan holding one is refused until ``--rehearse`` wrote it on a copy.
+
 Layer: modules.
 """
 
@@ -12,7 +17,9 @@ from __future__ import annotations
 
 from cratekit.cli.output import Envelope, load_config
 from cratekit.core import active_taxonomy
-from cratekit.favorites import backfill, colour, placement, spine
+from cratekit.favorites import backfill, colour, placement, rehearsed, spine
+from cratekit.intake import rehearsal_rule, rehearsal_verbs
+from cratekit.write import numbers
 
 #: The gate, explicit: a write to the live library's playlists.
 APPROVE_GATE = "favorites.backfill.approve"
@@ -29,15 +36,48 @@ COLOUR_HELD = "favorites-colour-held"
 #: No live Pink row, so the memberships are placed and nothing is coloured (U153).
 PINK_MISSING = colour.PINK_COLOUR_MISSING
 
+#: The verb on the rehearsal rule (U1193), as its records and refusals name it.
+VERB = rehearsal_verbs.Verb(
+    name="favorites backfill", rehearse="crate favorites backfill --rehearse"
+)
+
 _ORIGIN = ("favorites", "backfill_cli")
 
 
 def build(parser, entry) -> None:
+    rehearsed.options(parser, "the hearts and their colours", if_required=True)
     parser.set_defaults(_handler=favorites_backfill)
 
 
 #: The plan on a handle opened to read and closed, and the write on its own write handle.
 planned, written = spine.handles(backfill)
+
+
+def classify(
+    plan: backfill.BackfillPlan, gaps: tuple[rehearsed.Gap, ...] = ()
+) -> rehearsal_rule.Classified:
+    """The plan split as the landing splits the same one over its owned hearts."""
+    from cratekit.intake import land_native  # noqa: PLC0415 - the landing's own reading
+
+    return land_native.classify_owned(plan, gaps)
+
+
+def beside(db, plan: backfill.BackfillPlan) -> rehearsed.Reading:
+    """The gaps the commit closes, and where the source, the months and the folder stand.
+
+    The digest covers every membership to add, so ``adds`` is left empty.
+    """
+    from cratekit.intake import land_native  # noqa: PLC0415 - the landing's own reading
+
+    home = plan.placements.home
+    months = {one.month for one in plan.placements.placements if one.into_month}
+    return rehearsed.Reading(
+        gaps=land_native.owned_gaps(db, plan),
+        places=numbers.places(
+            db, [home.source_id, *(home.present.get(month, "") for month in months)]
+        ),
+        seats=rehearsed.seats(db, home.folder_id),
+    )
 
 
 def _notes(plan: backfill.BackfillPlan) -> list[dict[str, str]]:
@@ -113,10 +153,23 @@ def favorites_backfill(ctx) -> Envelope:
     """Find the owned hearts to place, ask, then place them and read them back."""
     cfg = load_config(_ORIGIN)
     source = placement.source_name(active_taxonomy.load(cfg))
-    return spine.run(
-        ctx, cfg, APPROVE_GATE, backfill,
-        planned=lambda: planned(cfg, source=source),
-        written=lambda plan: written(cfg, plan, source=source),
+    rule = rehearsed.Rule(
+        ctx, cfg, VERB, classify=classify, beside=beside,
+        # THE APPROVED HEARTS REUSED, so neither write asks the account again.
+        again=lambda _cfg, db, plan: backfill.replan(db, plan, source=source),
+    )
+
+    def admit(plan: backfill.BackfillPlan, actor: str) -> None:
+        rehearsal_verbs.assert_may_apply(VERB, APPROVE_GATE, *rule.judged(plan), actor=actor)
+
+    return rule.run(
+        APPROVE_GATE, backfill,
+        planned=lambda: planned(cfg, source=source, seen=rule.seen),
+        written=lambda plan, marked: written(
+            cfg, plan, source=source, adds_only=marked, settle=rule.settle
+        ),
+        copied=spine.copied(backfill, source=source),
+        admit=admit,
         payload=lambda plan: backfill.payload(plan, cfg),
         idle=lambda plan: spine.note(
             NOTHING_TO_PLACE,
@@ -140,7 +193,10 @@ __all__ = [
     "PLACED",
     "TAKEN_BACK",
     "UNDATED",
+    "VERB",
+    "beside",
     "build",
+    "classify",
     "favorites_backfill",
     "planned",
     "written",
