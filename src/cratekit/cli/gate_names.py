@@ -36,6 +36,7 @@ PLAIN_NAMES: Mapping[str, str] = MappingProxyType(
         "inbox.analyzed.approve": "Analysed tracks cleanup",
         "inbox.refill.approve": "Inbox refill",
         "inbox.rotate.approve": "Inbox rotation",
+        "inbox.split.approve": "Inbox split",
         "intake.file.native": "Single file import",
         "intake.inspiration.approve": "Inspiration playlist",
         "intake.land.confirm": "Landing file approval",

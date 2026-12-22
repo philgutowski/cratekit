@@ -474,6 +474,33 @@ LATER_VERBS: tuple[Entry, ...] = (
             CLOUD_SYNC_UNREADABLE_GATE,
         ),
     ),
+    # ── A batch landed by hand, split into its account playlists (U1171) ────
+    Entry(
+        name="inbox.split",
+        summary=(
+            "give a batch landed by hand one INBOX playlist per account playlist job, "
+            "as a pass makes them, and remove what the batch no longer holds, "
+            "memberships only"
+        ),
+        module="cratekit.intake.split_cli", builder="build", handler_key="inbox.split",
+        # No feature row: the source never split a batch.
+        emits=frozenset({"plan"}), output_schema="plan/1",
+        #: The tree only: playlists and memberships under the intake root.
+        writes=frozenset({"db_tree"}), destructive=True, taxonomy_terms=("inbox",),
+        doctor_checks=("library.mounted", "rekordbox.closed", "rekordbox.pins"),
+        gates=(
+            GateSpec(
+                name="inbox.split.approve", options=("apply", "abort"),
+                prompt=(
+                    "Write these account playlists under INBOX and take their tracks "
+                    "out of the batch, keeping every track in the collection?"
+                ),
+                #: Explicit (R34): a removal from a playlist.
+                explicit=True, digest_source="plan",
+            ),
+            CLOUD_SYNC_UNREADABLE_GATE,
+        ),
+    ),
     # ── INBOX / Analyze, cleared (U166) ─────────────────────────────────────
     # Clears the analysed rows out of the playlist the rekordbox visit selects.
     Entry(

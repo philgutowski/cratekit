@@ -109,6 +109,25 @@ def _unrunnable(message: str, detail: dict | None = None, steps: tuple = ()) -> 
     )
 
 
+def _named_jobs(ctx, cfg: config.Config, pass_name: str | None) -> tuple:
+    """The jobs ``--jobs`` names, each refused by name unless it is an account playlist job here (U1171).
+
+    Not beside ``--pass``, whose own jobs are the claims, nor ``--set``, whose
+    playlist the batch is; refused before a file is read or moved.
+    """
+    given = tuple(getattr(ctx.args, "job_ids", None) or ())
+    if not given:
+        return ()
+    for flag, value in (("--pass", pass_name), ("--set", ctx.args.set_job)):
+        if value:
+            raise _unrunnable(
+                f"--jobs names the account playlist jobs these files came from, and {flag} "
+                f"names another source of them; give one, nothing was moved",
+                {"jobs": list(given), flag.lstrip("-"): value},
+            )
+    return account_playlists.named_jobs(cfg, given)
+
+
 def _check_pass(pass_name: str | None) -> None:
     """Refuse a ``--pass`` that is not one plain file name at the library root."""
     if pass_name is None:
@@ -201,6 +220,12 @@ _ARGUMENTS: tuple[tuple[str, dict[str, Any], str], ...] = (
      "the pass these files were acquired under, as crate intake missing --run "
      "or crate label sync --go printed it; the intake file is named for it, so "
      "sync mark finds the pass, and the batch is named for the pass's sources"),
+    ("--jobs", {"dest": "job_ids", "nargs": "+", "metavar": "JOB"},
+     "the succeeded intake playlist jobs these files were downloaded for when no "
+     "pass queued them, as crate job list names them; each becomes its own INBOX "
+     "playlist in the same commit, named and recorded as a pass's account playlist "
+     "is, and a job that is not a succeeded playlist job on this library is refused "
+     "(database native intake trees only; not with --pass or --set)"),
     ("--manifest", {"metavar": "JSON"},
      "the manifest written beside the list these files were acquired "
      "from; its label rows are filed under the record labels tree"),
@@ -574,11 +599,17 @@ def _intake_land(ctx) -> Envelope:
         batch_name.inbox_base(cfg, batch_without_hearts) if batch_without_hearts else ""
     )
     stem = intake_stem(pass_name=pass_name, name=ctx.args.name, run_id=ctx.run.run_id)
+    # JOBS NAMED OUTRIGHT (U1171), each refused by name before anything is read.
+    named_jobs = _named_jobs(ctx, cfg, pass_name)
     planned = _planned(folder, cfg, batch)
     target = landing.target_dir(cfg, batch)
     # WHICH ACCOUNT PLAYLIST ASKED FOR EACH FILE (U113), before the gate, so
-    # the screen says where every file goes.
-    claims = account_playlists.split(cfg, pass_name, planned.items)
+    # the screen says where every file goes: the pass's jobs, or those named.
+    claims = (
+        account_playlists.split_jobs(cfg, named_jobs, planned.items)
+        if named_jobs
+        else account_playlists.split(cfg, pass_name, planned.items)
+    )
     # THE MEDIUM IS THE INTAKE TREE'S MODE (R-746), read through
     # ``ingest.intake_medium`` and no copy of it, so ``intake file`` cannot
     # choose by another rule (R-770). An unreachable root takes the xml path,
@@ -608,6 +639,13 @@ def _intake_land(ctx) -> Envelope:
         )
     if ctx.args.set_job:
         set_playlist.assert_native(medium, landing=True)
+    if named_jobs and not medium.native:
+        raise _unrunnable(
+            "--jobs gives each job its own INBOX playlist through the database, and this "
+            "intake tree is on the xml bridge, where a landing writes no database; land "
+            "without --jobs, nothing was moved",
+            {"tree_id": declared.intake.id if declared is not None else None},
+        )
     label_from_tags = bool(getattr(ctx.args, "label_from_tags", False))
     label = _label_flag(
         ctx.args.label, manifest=manifest, medium=medium, cfg=cfg, from_tags=label_from_tags

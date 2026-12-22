@@ -990,6 +990,13 @@ def native_planner(
                 leftovers = native.leftover_set_inbox(
                     reads, db, set_job_id, root_id, inbox_name, keep_id=batch_playlist_id
                 )
+            if claims and getattr(ctx.args, "job_ids", None):
+                # A PLAYLIST OF THE NAME MADE BY HAND IS NEVER DOUBLED (U1171).
+                from cratekit.intake import split as inbox_split  # noqa: PLC0415 - the verb's engine
+
+                inbox_split.refuse_hand_made(
+                    reads, db, native.anchored_intake_root(db, tree_id, registry), claims
+                )
             split, emptied = _native_split(
                 db, cfg, claims, tree_id=tree_id, registry=registry, batch=inbox_name, target=target,
                 reserved=(without,) if without and set_job is None else (),
@@ -1132,7 +1139,7 @@ def _native_split(
         tuple(
             native.PlaylistPlan(
                 name=claimed.name, account=claimed.playlist_id, account_name=claimed.account_name,
-                left=claimed.left, members=tuple(
+                left=claimed.left, job_id=claimed.job_id, members=tuple(
                     native.PlaylistMember(target=target / member.file.name, member=member)
                     if member.file is not None
                     else native.PlaylistMember(content_id=member.row, member=member)

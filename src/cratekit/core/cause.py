@@ -1283,6 +1283,13 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "analysis-suspect": ExitCode.LIBRARY_PREREQUISITE,
         # ``analyze check`` named an unknown landing; an empty scope would exit 0.
         "analysis-check-landing-unknown": ExitCode.PRECONDITION,
+        # ── U1171's refusals ──
+        # ``--jobs`` named a job that is not a succeeded account playlist job here.
+        "intake-jobs-unusable": ExitCode.PRECONDITION,
+        # ``inbox split`` found no INBOX playlist for the batch it was named.
+        "inbox-split-batch-unfound": ExitCode.PRECONDITION,
+        # A playlist made by hand carries a planned name and cannot be adopted here.
+        "inbox-split-name-held": ExitCode.PRECONDITION,
         # ── U1154's refusal ──
         # ``inbox analyzed --leave`` named a row INBOX / Analyze does not hold.
         "analyzed-leave-unmatched": ExitCode.PRECONDITION,

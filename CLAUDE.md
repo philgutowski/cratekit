@@ -130,12 +130,13 @@ hunt what a green suite cannot see, as METHOD lists.
   twins` (U1093), `favorites add` (U1094), the filing after a landing,
   rehearsed with it on its copy, and `adopt apply` (U1096), and `sync pair`'s
   rekordbox half, which the pass rehearses before the app answers it (U1095);
-  `tag campaign`, `analyze adopt`, `inbox analyzed` and `playlist redate`
-  (U1097) rewrite, rename or remove what is there in every item,
+  `tag campaign`, `analyze adopt`, `inbox analyzed`, `inbox split` (U1171)
+  and `playlist redate` (U1097) rewrite, rename or remove what is there in
+  every item,
   and `restore`, `route resort`, `adopt move`, `organize` and `tree cutover`
   replace, remove or move what is there with no plan that can be read as adds
   only with certainty, so they rehearse every write, `analyze adopt`, `inbox
-  analyzed` and `route resort` by their own `--rehearse` (U1138); every other verb rehearses
+  analyzed`, `inbox split` and `route resort` by their own `--rehearse` (U1138); every other verb rehearses
   every write, and `crate swipe apply` always. Never relaxed: `rekordbox`
   and `rekordboxAgent` confirmed gone before any write, the guarded writer and its integrity check after commit,
   both backups under five days old before a live write, the beat grid suites

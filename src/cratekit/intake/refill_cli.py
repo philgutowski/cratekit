@@ -44,14 +44,24 @@ _T = TypeVar("_T")
 def build(parser, entry) -> None:
     """Declare the verb. THERE IS NO ``--yes``: the gate is the only answer."""
     del entry
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
         "--pass",
         dest="pass_name",
-        required=True,
         metavar="PASS",
         help=(
             "the pass whose account playlists are refilled, as crate intake missing "
             "--run printed it, for example 2026-10-08T141649Z-d4ce_synced"
+        ),
+    )
+    source.add_argument(
+        "--jobs",
+        dest="job_ids",
+        nargs="+",
+        metavar="JOB",
+        help=(
+            "in place of a pass, the intake playlist jobs a landing or crate inbox split "
+            "gave INBOX playlists, as crate job list names them"
         ),
     )
     parser.set_defaults(_handler=inbox_refill)
@@ -86,7 +96,7 @@ def payload(plan: refill.RefillPlan) -> dict[str, Any]:
 def facts(plan: refill.RefillPlan) -> dict[str, Any]:
     """What the gate puts in front of the items, one line per playlist."""
     return {
-        "pass": plan.pass_name,
+        **({"jobs": ", ".join(plan.jobs)} if plan.jobs else {"pass": plan.pass_name}),
         "intake folder": f"{plan.root_name} ({plan.root_id})",
         "playlists": [
             f"{one.name} (row {one.playlist_id}, {one.found_by}): {len(one.distinct)} "
@@ -153,12 +163,15 @@ def writing(cfg: config.Config, apply: Callable[[Any, Any], _T]) -> _T:
         rb_writer.close_db(db)
 
 
-def planned(cfg: config.Config, declared, pass_name: str) -> refill.RefillPlan:
+def planned(
+    cfg: config.Config, declared, pass_name: str, job_ids: tuple[str, ...] = ()
+) -> refill.RefillPlan:
     """The plan over INBOX as it stands, through a handle opened to read and closed."""
     return reading(
         cfg,
         lambda db: refill.plan_refill(
-            cfg, db, declared=declared, registry=tree_registry.read(cfg), pass_name=pass_name
+            cfg, db, declared=declared, registry=tree_registry.read(cfg), pass_name=pass_name,
+            job_ids=job_ids,
         ),
     )
 
@@ -181,7 +194,8 @@ def inbox_refill(ctx) -> Envelope:
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
     session.assert_backup_acknowledged(cfg)
 
-    plan = planned(cfg, declared, str(ctx.args.pass_name))
+    job_ids = tuple(str(one) for one in getattr(ctx.args, "job_ids", None) or ())
+    plan = planned(cfg, declared, str(ctx.args.pass_name or ""), job_ids)
     data = payload(plan)
     warnings = warnings_of(plan)
     if ctx.gate.require(spec, plan=data, context=facts(plan)) != "apply":

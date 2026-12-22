@@ -259,6 +259,17 @@ the volume, the playlists the batch joined, the rows that got the `vox` My
 Tag (only a file scored by hand carries a level by then), the `vocal levels`
 total saying the rest wait on the visit's adopt, and every warning.
 
+**Account playlists taken by hand** (U1171), playlist jobs Phillip queued
+outside a pass, land as a pass lands them, never as one catch all
+`Downloads` batch: name the jobs, from `crate --output json job list`, with
+`crate --output json intake land STAGING --jobs JOB [JOB ...]`, rehearsed and
+answered as above. A batch they already landed as one is split with `crate
+--output json inbox split BATCH --jobs JOB [JOB ...] --rehearse`, then the
+same without `--rehearse` to answer `inbox.split.approve` as `session` over
+the equal rehearsal; it adopts an INBOX playlist of a planned name Phillip
+made by hand, and a landing with `--jobs` refuses one, saying to split. A job
+it refuses by name is named in the report and nothing moves.
+
 ## 4. The paired playlists, kept the same list (U1089)
 
 After the landing and before the account's marks and the visit, the sync keeps every

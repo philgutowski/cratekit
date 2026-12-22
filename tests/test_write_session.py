@@ -1880,6 +1880,7 @@ def test_every_capture_taken_in_src_is_attached_to_a_record_and_its_commit_recor
         "intake/native.py::apply_rows",  # R-746, the native landing.
         "intake/rotate.py::apply_rotation",  # U111, the INBOX rotation.
         "intake/refill.py::apply_refill",  # U134, the INBOX refill.
+        "intake/split.py::apply_split",  # U1171, a batch landed by hand, split.
         "intake/analyzed.py::apply_clear",  # U166, the INBOX / Analyze clear.
         "analysis/head_adopt.py::apply_adopt",  # U327, rekordbox's key and tempo on a title.
         "intake/set_playlist.py::apply_alone",  # U121, a landed set's permanent playlist.

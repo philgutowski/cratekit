@@ -223,6 +223,7 @@ NOT_TIMED = {
     "run.decide": "answers a gate; the verb it continues is timed",
     "run.show": "reads a gate",
     "session.ack": "mints the acknowledgment, in a second",
+    "inbox.split": "splits a batch landed by hand, once, outside the pass's steps",
     "doctor": "a read",
     "status": "a read",
     "job.list": "a read",

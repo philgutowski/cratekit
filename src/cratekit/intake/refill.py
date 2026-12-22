@@ -147,6 +147,8 @@ class RefillPlan:
     root_name: str
     targets: tuple[Target, ...]
     unfound: tuple[Unfound, ...] = ()
+    #: The jobs named outright in place of a pass (U1171), in queue order.
+    jobs: tuple[str, ...] = ()
     #: Session records that could not be read, an unlisted log counting as one.
     unreadable: int = 0
     digest: str = ""
@@ -198,6 +200,7 @@ def identity(plan: RefillPlan) -> dict[str, Any]:
         "targets": [one.identity() for one in plan.targets],
         "unfound": [one.identity() for one in plan.unfound],
         "unreadable": plan.unreadable,
+        **({"jobs": list(plan.jobs)} if plan.jobs else {}),
     }
 
 
@@ -218,6 +221,8 @@ class Recorded:
     account: str
     name: str
     playlist_id: str
+    #: The job named outright the entry mirrors (U1171), ``""`` for a pass's.
+    job: str = ""
 
 
 def recorded_entries(records: Iterable[session.SessionRecord]) -> tuple[Recorded, ...]:
@@ -239,7 +244,10 @@ def recorded_entries(records: Iterable[session.SessionRecord]) -> tuple[Recorded
             own = entry.get(ingest.INBOX_PASS_KEY) if account else None
             pass_name = str(own or record.detail.get(native.PASS_KEY) or "")
             name = str(entry.get("name") or "")
-            found.append(Recorded(record.session_id, pass_name, account, name, str(entry["id"])))
+            job = str(entry.get(native.INBOX_JOB_KEY) or "") if account else ""
+            found.append(
+                Recorded(record.session_id, pass_name, account, name, str(entry["id"]), job)
+            )
     return tuple(found)
 
 
@@ -268,26 +276,29 @@ def bridge_names(
     return tuple(dict.fromkeys(names))
 
 
-def ours(entry: Recorded, *, pass_name: str, account: str, name: str) -> bool:
+def ours(entry: Recorded, *, pass_name: str, account: str, name: str, job: str = "") -> bool:
     """Whether the entry names the INBOX mirror of this account playlist in this pass.
 
     By the account's identifier since U128, by its name EXACTLY before, since a
-    second landing's ``Name 2`` holds only that landing's new files.
+    second landing's ``Name 2`` holds only that landing's new files. A job
+    named outright (U1171) is its entry's by that job and account alone.
     """
-    if entry.pass_name != pass_name:
+    if job:
+        return entry.job == job and entry.account == account
+    if entry.job or entry.pass_name != pass_name:
         return False
     return entry.account == account if entry.account else entry.name == name
 
 
 def recorded_ids(
-    entries: Iterable[Recorded], *, pass_name: str, account: str, name: str
+    entries: Iterable[Recorded], *, pass_name: str, account: str, name: str, job: str = ""
 ) -> tuple[str, ...]:
     """The playlist ids the landing records of ``pass_name`` give the account playlist, oldest first."""
     return tuple(
         dict.fromkeys(
             one.playlist_id
             for one in entries
-            if ours(one, pass_name=pass_name, account=account, name=name)
+            if ours(one, pass_name=pass_name, account=account, name=name, job=job)
         )
     )
 
@@ -404,12 +415,22 @@ def plan_refill(
     *,
     declared: taxonomy.Taxonomy,
     registry: tree_registry.Registry,
-    pass_name: str,
+    pass_name: str = "",
+    job_ids: Sequence[str] = (),
 ) -> RefillPlan:
-    """Plan the refill of every INBOX playlist the pass mirrored. Reads, writes nothing."""
+    """Plan the refill of every INBOX playlist the pass, or the jobs named, mirrored. Reads, writes nothing.
+
+    JOBS NAMED OUTRIGHT (U1171) take the pass's place: each refused by name
+    unless an account playlist job here, its playlist found by the job its
+    landing or split recorded.
+    """
     tree_id = declared.intake.id
     root_id = anchored_root(db, tree_id, registry)
-    named = account_playlists.playlist_jobs(cfg, pass_name)
+    if job_ids:
+        named = account_playlists.named_jobs(cfg, job_ids)
+        pass_name = ""
+    else:
+        named = account_playlists.playlist_jobs(cfg, pass_name)
     if not named:
         raise _pass_unknown(cfg, pass_name)
     under = {str(row.ID): row for row in native.inbox_nodes(db, str(root_id))}
@@ -420,9 +441,13 @@ def plan_refill(
     located: list[tuple[jobs.Job, Target | Unfound]] = []
     for job, name in named:
         account = account_playlists.account_of(job)
-        asked = {"pass_name": pass_name, "account": account, "name": name}
+        asked = {
+            "pass_name": pass_name, "account": account, "name": name,
+            "job": job.job_id if job_ids else "",
+        }
         others = frozenset(one.playlist_id for one in entries if not ours(one, **asked))
-        bridged = bridge_names(records, pass_name=pass_name, account=account)
+        # A JOB NAMED OUTRIGHT IS NEVER ON THE BRIDGE, which ``--jobs`` refuses.
+        bridged = () if job_ids else bridge_names(records, pass_name=pass_name, account=account)
         found = locate(
             db,
             under,
@@ -458,6 +483,7 @@ def plan_refill(
         unfound=tuple(unfound),
         unreadable=len(unreadable),
         log_unlisted=session.log_unlisted(unreadable, cfg),
+        jobs=tuple(job.job_id for job, _name in named) if job_ids else (),
     )
     return replace(plan, digest=digest_of(identity(plan)))
 
@@ -477,7 +503,9 @@ def apply_refill(
     """
     watched = rotate.watched_roots(analysis_roots)
     registry = tree_registry.read(cfg)
-    again = plan_refill(cfg, db, declared=declared, registry=registry, pass_name=plan.pass_name)
+    again = plan_refill(
+        cfg, db, declared=declared, registry=registry, pass_name=plan.pass_name, job_ids=plan.jobs
+    )
     if again.digest != plan.digest:
         raise refuse(
             "decision-stale",
@@ -543,6 +571,7 @@ def _record_refill_commit(
     names = {one.playlist_id: one.name for one in plan.targets}
     record.detail[RECORD_KEY] = {
         "pass": plan.pass_name,
+        **({"jobs": list(plan.jobs)} if plan.jobs else {}),
         "playlists": [
             {"id": playlist_id, "name": names.get(playlist_id, ""), "added": len(ids)}
             for playlist_id, ids in added.items()

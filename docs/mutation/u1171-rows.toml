@@ -1,0 +1,239 @@
+name = "u1171"
+pass_kind = "light"
+
+[[rows]]
+id = "S1_date_first_needs_its_folder"
+description = "batch_playlist: take a date first playlist directly under INBOX no record claims as a batch without its folder, so a playlist made by hand is split and removed"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''        if there:
+            return Batch(found[0], batch, batch_day(batch))'''
+new = '''        if True:
+            return Batch(found[0], batch, batch_day(batch))'''
+
+[[rows]]
+id = "S2_recorded_not_hand_made"
+description = "hand_made: count a playlist a landing recorded as made by hand, so a landing's own playlist is adopted or refuses a landing"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py", "tests/test_intake_land_account_playlists_native.py"]
+old = '''        mine = [row for row in rows if str(row.ID) not in recorded]'''
+new = '''        mine = list(rows)'''
+
+[[rows]]
+id = "S3_two_namesakes"
+description = "hand_made: adopt the first of two hand made playlists of one planned name rather than refusing"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''        why = TWO_HELD if len(mine) > 1 else UNREAD if unreadable else ""'''
+new = '''        why = UNREAD if unreadable else ""'''
+
+[[rows]]
+id = "S4_landing_refuses_namesake"
+description = "refuse_hand_made: let a landing with --jobs plan past a hand made playlist of a planned name, doubling it"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py", "tests/test_intake_land_account_playlists_native.py"]
+old = '''    held = hand_made(cfg, db, root_id, bases)
+    if not held:
+        return'''
+new = '''    held = hand_made(cfg, db, root_id, bases)
+    if True:
+        return'''
+
+[[rows]]
+id = "S5_adoption_frees_name"
+description = "_targets: leave an adopted playlist's own name held, so the plan names a doubled playlist with the numbering"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''    held = [name for name in native.inbox_held(db, root_id) if name not in adoptable]'''
+new = '''    held = list(native.inbox_held(db, root_id))'''
+
+[[rows]]
+id = "S6_kept_prefix"
+description = "Target.kept: count every adopted row as kept, so a reordering is never put right"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''            if now != wanted:
+                break'''
+new = '''            if now != wanted and False:
+                break'''
+
+[[rows]]
+id = "S7_adopted_rows_taken_out"
+description = "apply_split: add to an adopted playlist without taking out the rows to put back in order"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''                    rb_writer.remove_memberships(db, row, target.removes())'''
+new = '''                    pass'''
+
+[[rows]]
+id = "S8_stale_plan"
+description = "apply_split: drop the refusal of a plan whose digest moved on the write handle"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''    if again.digest != plan.digest:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "S9_emptied_batch_removed"
+description = "SplitPlan.empties: never remove an emptied batch playlist, leaving an empty INBOX playlist"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''        return bool(self.targets) and bool(self.batch_members) and not self.stays()'''
+new = '''        return False'''
+
+[[rows]]
+id = "S10_claimed_rows_leave"
+description = "apply_split: leave the claimed rows in a batch that keeps a stray row, so they sit in two INBOX playlists"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''                moved = rb_writer.remove_memberships(db, batch, plan.moved())'''
+new = '''                moved = rb_writer.remove_memberships(db, batch, ())'''
+
+[[rows]]
+id = "S11_record_job"
+description = "_record_split_commit: record the split's playlists without their job, so refill and a rerun cannot find them"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py", "tests/test_inbox_refill.py"]
+old = '''            native.INBOX_JOB_KEY: target.job_id,
+        }'''
+new = '''            "job_": target.job_id,
+        }'''
+
+[[rows]]
+id = "S12_read_back"
+description = "assert_read_back: vouch for any playlist the split wrote whatever it holds read back"
+file = "src/cratekit/intake/split.py"
+surface = "maintainer"
+tests = ["tests/test_inbox_split.py"]
+old = '''        if one.read_back != target.members'''
+new = '''        if False'''
+
+[[rows]]
+id = "S13_batch_month"
+description = "batch_day: name the split's playlists for today rather than the month the batch landed in"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''        return date.fromisoformat(batch[:10])'''
+new = '''        return None'''
+
+[[rows]]
+id = "A1_other_library"
+description = "named_jobs: accept a job queued for another library"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''            if job.library_id != cfg.library.volume_id:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "A2_hearts_job"
+description = "named_jobs: accept the hearts job, which is a playlist job of no account playlist"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''            if job.handler_key != PLAYLIST_KEY or is_hearts_job(job):'''
+new = '''            if job.handler_key != PLAYLIST_KEY:'''
+
+[[rows]]
+id = "A3_succeeded_only"
+description = "named_jobs: accept a job that has not succeeded"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''            if job.state is not jobs.JobState.SUCCEEDED:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "A4_queue_order"
+description = "named_jobs: keep the order typed, so the same jobs typed in another order plan another digest"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''    return tuple(sorted(found, key=lambda one: (one[0].created, one[0].job_id)))'''
+new = '''    return tuple(found)'''
+
+[[rows]]
+id = "A5_mirrored_by_job"
+description = "mirrored_jobs: read every recorded account playlist as mirrored, whatever job its entry names"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''        and str(entry.get(JOB_KEY) or "") in wanted'''
+new = '''        and wanted is not None'''
+
+[[rows]]
+id = "A6_claim_carries_job"
+description = "named: drop the job from a claim of a job named outright, so its playlist is recorded as no job's"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py", "tests/test_intake_land_account_playlists_native.py"]
+old = '''            job_id=one.source.job_id if one.source.by_job else "",'''
+new = '''            job_id="",'''
+
+[[rows]]
+id = "N1_landing_records_job"
+description = "the native landing's record: leave the job off an entry of a job named outright"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py", "tests/test_intake_land_account_playlists_native.py"]
+old = '''                **({INBOX_JOB_KEY: one.job_id} if one.job_id else {}),'''
+new = '''                **({}),'''
+
+[[rows]]
+id = "R1_refill_by_job"
+description = "ours: take an entry of a job named outright by its account alone, so another job's playlist of the account is refilled"
+file = "src/cratekit/intake/refill.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py", "tests/test_inbox_refill.py"]
+old = '''        return entry.job == job and entry.account == account'''
+new = '''        return entry.account == account'''
+
+[[rows]]
+id = "R2_pass_skips_job_entries"
+description = "ours: let a pass's refill take an entry a job named outright recorded"
+file = "src/cratekit/intake/refill.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py", "tests/test_inbox_refill.py"]
+old = '''    if entry.job or entry.pass_name != pass_name:'''
+new = '''    if entry.pass_name != pass_name:'''
+
+[[rows]]
+id = "S15_landing_day"
+description = "batch_playlist: drop the landing's day from a batch named by its playlist, so the split names for the month it runs in"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''        return Batch(db.get_playlist(ID=playlist_id), landed, _landing_day(record, landed))'''
+new = '''        return Batch(db.get_playlist(ID=playlist_id), landed, None)'''
+
+[[rows]]
+id = "A7_pass_job_refused"
+description = "named_jobs: accept a job a pass queued, so its account playlist is mirrored a second time"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''            if run:
+                # A PASS'S JOB'''
+new = '''            if False:
+                # A PASS'S JOB'''
+
+[[rows]]
+id = "S16_no_adoption_beside_a_namesake"
+description = "_targets: adopt a hand made playlist beside a recorded namesake directly under INBOX, so two live playlists there carry one name"
+file = "src/cratekit/intake/split.py"
+surface = "user"
+tests = ["tests/test_inbox_split.py"]
+old = '''        if str(row.ID) != str(getattr(batch, "ID", "")) and beside.count(name) == 1'''
+new = '''        if str(row.ID) != str(getattr(batch, "ID", ""))'''

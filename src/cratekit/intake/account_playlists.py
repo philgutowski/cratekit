@@ -47,6 +47,9 @@ OWNED = "owned"
 #: name: the account's identifier for the playlist and the pass that landed it.
 ACCOUNT_KEY = ingest.INBOX_ACCOUNT_KEY
 PASS_KEY = ingest.INBOX_PASS_KEY
+#: The key an entry of a landing or split of jobs named outright carries (U1171):
+#: the job, since no pass queued it. The set's batch playlist key, spelled once.
+JOB_KEY = native.INBOX_JOB_KEY
 
 #: Why a row of an account playlist is not in its INBOX playlist, as a person reads it.
 NOT_BROUGHT = "neither owned nor landed by this landing"
@@ -84,6 +87,9 @@ class Source:
     name: str
     job_id: str
     rows: tuple[Row, ...]
+    #: Whether the job was named outright rather than read from a pass (U1171),
+    #: so its INBOX playlist records the job beside the account.
+    by_job: bool = False
 
     @property
     def wanted(self) -> tuple[match.Wanted, ...]:
@@ -142,6 +148,8 @@ class Claimed:
     members: tuple[Member, ...] = ()
     #: The rows of the account playlist it does not hold, each with why.
     left: tuple[Left, ...] = ()
+    #: The job named outright that it mirrors (U1171), ``""`` for a pass's.
+    job_id: str = ""
 
     @property
     def files(self) -> tuple[Path, ...]:
@@ -528,6 +536,7 @@ def named(claimed: Sequence[Claim], held: Iterable[str], *, batch: str) -> tuple
             playlist_id=one.source.playlist_id,
             members=one.members,
             left=one.left,
+            job_id=one.source.job_id if one.source.by_job else "",
         )
         for name, one in zip(names, claimed, strict=True)
     )
@@ -621,3 +630,130 @@ def unclaimed(files: Sequence[Path], claimed: Iterable[Claimed]) -> tuple[Path, 
     """The planned files no account playlist claimed, which stay in the batch's playlist."""
     taken = {path for one in claimed for path in one.files}
     return tuple(path for path in files if path not in taken)
+
+
+#: The refusal of a job named outright that is not an account playlist job here (U1171).
+JOBS_UNUSABLE = "intake-jobs-unusable"
+
+
+def _job_refused(job_id: str, why: str, *, flag: str = "--jobs") -> Exception:
+    from cratekit.core.cause import Remedy, refuse  # noqa: PLC0415 - kept beside its one use
+
+    return refuse(
+        JOBS_UNUSABLE,
+        f"{flag} named {job_id!r}, which {why}, so nothing was planned or moved",
+        remedy=Remedy.FIX_COMMAND_LINE,
+        steps=(
+            "name only succeeded intake playlist jobs of this library queued by hand, as "
+            "crate job list names them, one per account playlist; a pass's jobs take --pass",
+        ),
+        origin=("intake.account_playlists",),
+        detail={"job": job_id},
+    )
+
+
+def _job_or_none(store, job_id: str) -> jobs.Job | None:
+    from cratekit.core.cause import CratekitError  # noqa: PLC0415 - kept beside its one use
+
+    if not job_id:
+        return None
+    try:
+        return jobs.get(store, job_id)
+    except CratekitError as exc:
+        if exc.cause.reason == "job-unknown":
+            return None
+        raise
+
+
+def named_jobs(cfg: config.Config, job_ids: Sequence[str]) -> tuple[tuple[jobs.Job, str], ...]:
+    """Each job named outright and the account's name for it, in queue order, no report read (U1171).
+
+    THE SECOND SOURCE OF CLAIMS beside a pass's jobs: the same jobs a pass would
+    have queued, named by hand. EACH REFUSES BY NAME unless it is a SUCCEEDED
+    account playlist job of this library with a recorded name, queued by hand
+    and so carrying no run (a pass's job is its pass's claim), so a landing or
+    a split never guesses which playlist its files came from. In the order the
+    jobs were queued, as a pass's are, so the order typed is never another plan.
+    """
+    from cratekit.intake import missing_cli  # noqa: PLC0415 - missing_cli imports this module
+
+    wanted = tuple(dict.fromkeys(str(one).strip() for one in job_ids))
+    if not wanted:
+        raise _job_refused("", "is no job")
+    found: list[tuple[jobs.Job, str]] = []
+    with jobs.open_store() as store:
+        for job_id in wanted:
+            job = _job_or_none(store, job_id)
+            if job is None:
+                raise _job_refused(job_id, "no job in this installation's queue answers")
+            if job.library_id != cfg.library.volume_id:
+                raise _job_refused(job_id, "was queued for another library")
+            if job.handler_key != PLAYLIST_KEY or is_hearts_job(job):
+                raise _job_refused(
+                    job_id, f"is a {job.handler_key} job and not an account playlist's"
+                )
+            run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
+            if run:
+                # A PASS'S JOB IS ITS PASS'S CLAIM (U1171 review): named outright it
+                # would mirror the account playlist a second time beside the pass's.
+                raise _job_refused(
+                    job_id,
+                    f"a pass queued, so its landing and refill take --pass "
+                    f"{missing_cli.synced_name(run)}",
+                )
+            if job.state is not jobs.JobState.SUCCEEDED:
+                raise _job_refused(job_id, f"is {job.state}, not succeeded")
+            name = _named(job)
+            if name is None:
+                raise _job_refused(
+                    job_id, "recorded no account playlist name, so no INBOX playlist is its"
+                )
+            found.append((job, name))
+    return tuple(sorted(found, key=lambda one: (one[0].created, one[0].job_id)))
+
+
+def job_sources(
+    cfg: config.Config, named: Sequence[tuple[jobs.Job, str]]
+) -> tuple[Source, ...]:
+    """Each named job as a :class:`Source`, every report in item order, carrying its job."""
+    del cfg
+    with jobs.open_store() as store:
+        return tuple(replace(read_source(store, job, name), by_job=True) for job, name in named)
+
+
+def mirrored_jobs(cfg: config.Config, job_ids: Iterable[str]) -> frozenset[str]:
+    """The account playlists an earlier landing or split of these jobs already gave an INBOX playlist.
+
+    :func:`mirrored`'s rule, read by the job each entry names (U1171), since
+    jobs named by hand belong to no pass.
+    """
+    wanted = set(job_ids)
+    standing = {
+        session.SessionState.AWAITING_IMPORT,
+        session.SessionState.COMMITTED_UNVERIFIED,
+        session.SessionState.CLOSED,
+    }
+    records, _unreadable = session.scan_log(cfg)
+    return frozenset(
+        str(entry[ACCOUNT_KEY])
+        for record in records
+        if record.workflow == ingest.INTAKE_WORKFLOW and record.state in standing
+        for entry in record.detail.get(ingest.INBOX_PLAYLISTS_KEY) or ()
+        if isinstance(entry, dict)
+        and entry.get(ACCOUNT_KEY)
+        and str(entry.get(JOB_KEY) or "") in wanted
+    )
+
+
+def split_jobs(
+    cfg: config.Config, named: Sequence[tuple[jobs.Job, str]], files: Sequence[Path]
+) -> tuple[Claim, ...]:
+    """What each job named outright holds of this landing, :func:`split`'s rule (U1171)."""
+    if not named or not files:
+        return ()
+    return claims(
+        job_sources(cfg, named),
+        files,
+        template=match_cli.library_template(cfg),
+        mirrored=mirrored_jobs(cfg, [job.job_id for job, _name in named]),
+    )

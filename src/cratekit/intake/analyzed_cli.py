@@ -254,14 +254,11 @@ def inbox_analyzed(ctx) -> Envelope:
     needed = rehearsal_verbs.requirement(verb, classify(plan), cfg) if plan.clears() else None
     if getattr(ctx.args, "rehearse", False):
         return _rehearse(ctx, cfg, declared, plan, data, warnings, needed, verb)
-    shown = facts(plan)
-    found = None
-    if needed is not None:
-        found = rehearsal_scoped.verdict(
-            verb, scope_key(plan), digest=plan.digest, plan=plan_lines(plan), needed=needed
-        )
-        shown.update(rehearsal_scoped.facts(needed, found))
-    if ctx.gate.require(spec, plan=data, context=shown) != "apply":
+    applied, found = rehearsal_scoped.asked(
+        ctx, spec, verb, scope_key(plan), digest=plan.digest, plan=plan_lines(plan),
+        needed=needed, data=data, shown=facts(plan),
+    )
+    if not applied:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
     if needed is None or found is None:
         nothing = f"{none_cleared(plan)}, so nothing was written"

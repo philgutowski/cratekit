@@ -124,6 +124,24 @@ def facts(needed: rehearsal_rule.Requirement, found: dict[str, Any]) -> dict[str
     return shown
 
 
+def asked(
+    ctx: Any, spec: Any, verb: rehearsal_verbs.Verb, key: Mapping[str, str], *, digest: str,
+    plan: Sequence[str], needed: rehearsal_rule.Requirement | None, data: dict[str, Any],
+    shown: dict[str, Any],
+) -> tuple[bool, dict[str, Any] | None]:
+    """The verb's gate asked with its rehearsal verdict on the screen (U1138, U1171).
+
+    Answers whether ``apply`` was given and the verdict, None when the plan
+    writes nothing and so needs no rehearsal. ONE HOME for every verb that
+    keeps its rehearsals by scope, so none shows the gate without the verdict.
+    """
+    found = None
+    if needed is not None:
+        found = verdict(verb, key, digest=digest, plan=plan, needed=needed)
+        shown.update(facts(needed, found))
+    return ctx.gate.require(spec, plan=data, context=shown) == "apply", found
+
+
 def assert_may_apply(
     verb: rehearsal_verbs.Verb, gate: str, found: dict[str, Any],
     needed: rehearsal_rule.Requirement, *, actor: str,
