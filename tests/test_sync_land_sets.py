@@ -120,6 +120,13 @@ def test_a_set_that_could_not_be_read_is_a_warn_row_and_never_nothing_to_write(
     assert f"not read whole: Quarry Mix: {UNREAD['detail']}" in row["detail"]
 
 
+def test_a_set_not_read_beside_one_at_the_gate_is_a_warn_row(machine, monkeypatch, tail):
+    _stand, summary, row = _pass(machine, monkeypatch, tail, _waiting(RUN, PLANNED, UNREAD))
+    assert summary[sync_owned_step.SETS_KEY]["state"] == sync_owned_step.WAITING
+    assert row["status"] == "warn", row
+    assert "not read whole: Quarry Mix" in row["detail"]
+
+
 def test_a_waiting_set_archive_of_the_passs_own_holds_no_mirror_back(machine, monkeypatch, tail):
     """Both wait at the account gate: only another mirror stands in a mirror's way."""
     state = _left(tuple(ARGV))

@@ -1307,7 +1307,7 @@ with the tracks the verb added; `export set --prune` takes off those a
 corrected list no longer names, and forgets them.
 Excluded from sync as `set-playlist`. Once its download is proven (an intake
 file named for it, an INSPIRATION playlist of its name, or the library holding
-its tracks), filed under `Downloaded Sets <year>` and recorded as taken, by a
+its tracks, the set not in a folder of a person's own), filed under `Downloaded Sets <year>` and recorded as taken, by a
 set landing, `crate export archive` or `crate organize --only sets`, which a
 sync pass plans.
 

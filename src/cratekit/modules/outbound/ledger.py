@@ -483,8 +483,9 @@ class SetPlaylist:
     added: frozenset[str] = frozenset()
     #: Tracks the provider would not add, never asked again.
     refused: frozenset[str] = frozenset()
-    #: U1202. What each track was called when it was added, for naming one the
-    #: playlist lists no more; absent for one added before it was kept.
+    #: U1202. What each track was called when an apply set out to add it, for
+    #: naming one the playlist does not list; absent for one added before it was
+    #: kept. One neither added nor refused was never reached.
     names: Mapping[str, str] = field(default_factory=dict)
 
 
@@ -746,6 +747,7 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_playlist_row,
     record_playlist_track,
     record_playlist_tracks,
+    record_set_names,
     record_set_tracks,
     settle_mirror_tracks,
 )

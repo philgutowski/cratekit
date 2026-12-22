@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.cli import gates
-from cratekit.core import session
+from cratekit.cli import gates, sync_owned_step
+from cratekit.core import secrets, session
 from cratekit.export import set_proof
 from cratekit.label import catalogue
-from cratekit.modules.outbound import ledger
+from cratekit.modules.outbound import ledger, sets
 from cratekit.organize import account as account_area
 from cratekit.organize import cli as organize_cli
 from cratekit.organize import filing
@@ -43,7 +43,7 @@ from tests.test_organize import (
     _ok,
     _refused,
     _steps,
-    _two_acts_ok,
+    _two_acts,
 )
 from tests.test_organize import _platform_seams as _platform_seams  # noqa: PLC0414 - autouse
 from tests.test_organize import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -68,12 +68,17 @@ class Typed:
     def __init__(self, seams, silence: Path) -> None:
         self.cfg, self.fake, self.held = seams
         self.silence = silence
-        tracklist = Path(self.cfg.library.root).parent / "lists" / f"{SET_NAME}.txt"
-        tracklist.parent.mkdir(parents=True, exist_ok=True)
-        tracklist.write_text("".join(f"{a} - {t}\n" for a, t in ROWS), encoding="utf-8")
-        _two_acts_ok(["export", "set", str(tracklist)], SET_BUILD)
+        session.record_acknowledgment(self.cfg, terminal=lambda: True)
+        self.tracklist = Path(self.cfg.library.root).parent / "lists" / f"{SET_NAME}.txt"
+        self.tracklist.parent.mkdir(parents=True, exist_ok=True)
+        self.tracklist.write_text("".join(f"{a} - {t}\n" for a, t in ROWS), encoding="utf-8")
+
+    def built(self) -> tuple[int, dict]:
+        """``export set`` answered, and its playlist listing what the account holds after it."""
+        done = _two_acts(["export", "set", str(self.tracklist)], SET_BUILD)
         self.remote = ledger.set_playlist(self.cfg, SET_NAME).remote_id
-        self.lists(*IDS)
+        self.lists(*self.held.playlists[self.remote])
+        return done
 
     @property
     def music(self) -> Path:
@@ -107,10 +112,16 @@ class Typed:
         return [ref for ref in self.fake.playlists_asked_for if ref == self.remote]
 
 
+def unbuilt(seams, silence) -> Typed:
+    """The same world before ``export set`` ran, for a build that goes another way."""
+    return Typed(seams, silence)
+
+
 @pytest.fixture
 def typed(seams, silence) -> Typed:
-    session.record_acknowledgment(seams[0], terminal=lambda: True)
-    return Typed(seams, silence)
+    made = unbuilt(seams, silence)
+    assert made.built()[0] == OK
+    return made
 
 
 def _apply(argv: list[str] = ONLY_SETS, gate: str = ACCOUNT_GATE) -> dict:
@@ -248,6 +259,60 @@ def test_a_track_listed_with_no_title_is_never_read_as_held(typed):
     assert "holds 4 of the 5" in step["detail"] and "Nova Reef" in step["detail"]
 
 
+def test_a_track_the_service_would_not_add_is_named_on_the_plan(seams, silence):
+    typed = unbuilt(seams, silence)
+    typed.held.unaddable = {"tid-4"}
+    assert typed.built()[0] == OK
+    typed.holds(*IDS[:3])
+    step = typed.step()
+    assert step["state"] == "planned", step
+    assert f"{NAMES['tid-4']} ({set_proof.NOT_ADDED})" in step["detail"]
+    assert "tid-4" in [one["id"] for one in step["plan"] if one["action"] == set_proof.WITHOUT]
+
+
+def test_a_list_the_build_stopped_part_way_through_waits_until_it_is_finished(
+    seams, silence, monkeypatch
+):
+    monkeypatch.setattr(sets, "CHUNK", 3)
+    typed = unbuilt(seams, silence)
+    typed.held.fail_on, typed.held.provider_error = frozenset({"tid-4"}), True
+    assert typed.built()[0] != OK
+    typed.holds(*IDS[:3])
+    step = typed.step()
+    assert step["state"] == "listed", step
+    assert f"stopped before adding 1: {NAMES['tid-4']}" in step["detail"]
+    typed.held.fail_on = frozenset()
+    assert typed.built()[0] == OK
+    typed.holds("tid-4")
+    assert typed.step()["state"] == "planned"
+
+
+def test_a_track_a_prune_took_off_is_not_one_the_build_never_reached(typed):
+    ledger.forget_set_tracks(typed.cfg, SET_NAME, ["tid-4"])
+    typed.lists(*IDS[:3])
+    typed.holds(*IDS[:3])
+    step = typed.step()
+    assert step["state"] == "planned" and NAMES["tid-4"] not in step["detail"], step
+
+
+def test_a_set_a_person_put_in_a_folder_of_their_own_is_left_there(typed):
+    typed.holds(*IDS)
+    typed.held.placed[typed.remote] = typed.held.create_folder("My Warmups")
+    step = typed.step()
+    assert step["state"] == "listed", step
+    assert "in the folder 'My Warmups', where a person put it, so it is left there" in step["detail"]
+
+
+def test_another_version_of_a_track_is_never_read_as_held(typed):
+    typed.holds(*IDS[:3])
+    artist, title = ROWS[3]
+    other = typed.music / f"04A - 126 - {artist} - other.flac"
+    _tagged(typed.silence, other, artist=artist, title=f"04A - 126 - {title} (Nova Remix)")
+    step = typed.step()
+    assert step["state"] == "listed", step
+    assert "lacks 1" in step["detail"] and "version" in step["detail"]
+
+
 def test_a_playlist_that_lists_nothing_proves_nothing(typed):
     typed.holds(*IDS)
     typed.lists()
@@ -300,6 +365,8 @@ def test_an_unreadable_library_waits_says_so_and_archives_nothing(typed, monkeyp
         assert len(typed.asked()) == before, "an unmounted library asked the account"
     (item,) = typed.items()
     assert item["action"] == "waiting"
+    done = _apply(["export", "archive"], ARCHIVE_GATE)
+    assert "export-archive-backfill-refused" in [one["code"] for one in done["warnings"]]
     # A PLAN THAT COULD NOT READ WITHDRAWS NO GATE an earlier run left waiting.
     code, done = _again(run_id, [*ONLY_SETS, "--if-writes"])
     assert code == OK, done
@@ -315,6 +382,42 @@ def test_a_playlist_that_cannot_be_listed_waits_and_archives_nothing(typed, monk
     step = typed.step()
     assert step["state"] == "listed", step
     assert step["reason"] and "could not be read" in step["detail"]
+
+
+def test_a_credential_store_that_cannot_be_read_waits_and_refuses_no_other_step(typed, monkeypatch):
+    def broken(_cfg):
+        raise secrets.CredentialIndexUnusable("the credential index could not be read")
+
+    monkeypatch.setattr(catalogue, "resolve", broken)
+    step = typed.step()
+    assert (step["state"], step["reason"]) == ("listed", "credential-missing"), step
+
+
+class _Chain:
+    """What :func:`sync_owned_step.plan_sets` writes on a pass."""
+
+    def __init__(self) -> None:
+        self.summary: dict = {}
+        self.notes: list[tuple] = []
+
+    def note(self, *said) -> None:
+        self.notes.append(said)
+
+
+def test_a_pass_that_could_not_read_names_its_own_run_still_waiting(typed, monkeypatch):
+    """The real verb both times: the waiting run is kept, so it is named and no second is made."""
+    monkeypatch.setattr(sync_owned_step, "_dispatch", lambda _chain, argv: drive(argv))
+    typed.holds(*IDS)
+    first = sync_owned_step.plan_sets(_Chain())
+    assert first["state"] == sync_owned_step.WAITING, first
+    monkeypatch.setattr(catalogue, "resolve", catalogue_factory(UnreadableCatalogue()))
+    chain = _Chain()
+    second = sync_owned_step.plan_sets(chain)
+    assert (second["state"], second["run"], second["gate"]) == (
+        sync_owned_step.UNPLANNED, first["run"], ACCOUNT_GATE)
+    ((_note, status, said),) = chain.notes
+    assert status == "warn" and "no gate waits" not in said
+    assert f"run {first['run']} still waits at {ACCOUNT_GATE}" in said
 
 
 # The earlier proofs hold alone

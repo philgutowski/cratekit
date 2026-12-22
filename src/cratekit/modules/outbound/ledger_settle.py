@@ -124,16 +124,27 @@ def record_label_tracks(
         ledger._write(cfg, document)
 
 
+def record_set_names(cfg: config.Config, name: str, planned: Mapping[str, str]) -> None:
+    """Name the tracks one apply is about to add to a set playlist, before the first is sent (U1202).
+
+    A name in neither ``added`` nor ``refused`` is then a track an apply that
+    stopped part way never reached. Replaced by the next apply, whose list decides.
+    """
+    with _open(cfg) as document:
+        entry = _found(cfg, document["sets"].get(name), f"set playlist named {name!r}")
+        settled = {*_listed(entry, "added"), *_listed(entry, "refused")}
+        held = {one: said for one, said in ledger._rows(entry, "names").items() if one in settled}
+        entry["names"] = {**held, **planned}
+        ledger._write(cfg, document)
+
+
 def record_set_tracks(
     cfg: config.Config, name: str, *, added: Iterable[str] = (), refused: Iterable[str] = (),
-    names: Mapping[str, str] | None = None,
 ) -> None:
-    """Remember tracks written to one set playlist, what each is called, and ones the provider refused."""
+    """Remember tracks written to one set playlist, and ones the provider refused."""
     with _open(cfg) as document:
         entry = _found(cfg, document["sets"].get(name), f"set playlist named {name!r}")
         _extend(entry, added=added, refused=refused)
-        if names:
-            entry["names"] = {**ledger._rows(entry, "names"), **names}
         ledger._write(cfg, document)
 
 
@@ -146,6 +157,10 @@ def forget_set_tracks(cfg: config.Config, name: str, taken: Iterable[str]) -> No
         entry = _found(cfg, document["sets"].get(name), f"set playlist named {name!r}", "taken off")
         gone = {str(one) for one in taken}
         entry["added"] = [one for one in _listed(entry, "added") if one not in gone]
+        # ITS NAME TOO, or it would read as a track an apply never reached.
+        entry["names"] = {
+            one: said for one, said in ledger._rows(entry, "names").items() if one not in gone
+        }
         ledger._write(cfg, document)
 
 

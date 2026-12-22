@@ -493,8 +493,8 @@ marks and before the filing, which leaves a set at the root. A `--pairs` pass
 that ends with no landing waiting leaves `crate organize --only sets
 --if-writes` waiting at `organize.account.apply`, named with its `run` under
 `data.summary.sets`: plan that run again in place, since a landing or an
-answer may have moved it, and only when the row names none, run it without
-`--run`:
+answer may have moved it, and only when the entry's `run` is empty, run it
+without `--run`:
 
     crate --output json --run RUN_ID organize --only sets --if-writes
 

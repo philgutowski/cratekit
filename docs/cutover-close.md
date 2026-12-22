@@ -85,8 +85,9 @@ A row or part row whose proof is his word rather than a run.
 - **Row 33, `skills install` into the home skills directory.** The install
   itself was proven into a scratch folder [s104]; what is left is the write
   into his own skills directory, which only he chooses to make [#29/126].
-- **Row 36, `export archive`.** The verb cannot fire after a native landing,
-  since it waits on an intake file a native landing never writes (R-995 in
+- **Row 36, `export archive`.** When this was read the verb could not fire
+  after a native landing, since it waited on an intake file a native landing
+  never writes (R-995 in
   `docs/ledger/R-0889-R-1099.md`) [s101]. [#29/126] reads it as his word or a
   unit for R-995. That unit is built (U1202, #1734): with no name the verb now
   files a set whose tracks the library holds, so a run at a sitting can close
@@ -235,7 +236,7 @@ for the row the records do not sort, and the full cycle question, each with a co
      your home folder by a sitting.
    - Install at a sitting: one run of `crate skills install` with no `--into`,
      read back.
-3. **Row 36, the export archive.** It cannot fire after a native landing
+3. **Row 36, the export archive.** It could not fire after a native landing
    (R-995). Card a unit for R-995 and keep the row owed, or declare the
    archive cut?
    - **Card a unit for R-995 (recommended; built since as U1202):** the row closes when the archive

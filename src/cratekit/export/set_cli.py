@@ -825,6 +825,9 @@ def _export_archive_backfill(ctx, cfg) -> Envelope:
                 {"id": name, "kind": "set", "name": name, "action": proof.kind, "why": proof.said}
             )
             (filed if proof.kind == set_proof.ARCHIVED else waiting).append(name)
+            if proof.cause is not None:
+                # UNREAD IS SAID, never only inside a waiting line.
+                warnings.append(warning("export-archive-backfill-refused", f"{name}: {proof.said}"))
     identity = {
         "kind": "export-archive-backfill",
         "sets": [one.payload["digest"] for one in planned],
@@ -838,7 +841,7 @@ def _export_archive_backfill(ctx, cfg) -> Envelope:
         "to archive": [one.name for one in planned if one.writes] or ["none"],
         "already filed": [*(one.name for one in planned if not one.writes), *filed],
         "waiting on a landing": [
-            f"{one['name']}: {one['why']}" for one in listed if one["action"] == set_proof.WAITING
+            f"{one['name']}: {one['why'].partition('waiting: ')[2]}" for one in listed if one["action"] == set_proof.WAITING
         ],
     }
     return _gate_then_apply_each(

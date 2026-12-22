@@ -71,16 +71,6 @@ old = '''            if read.state is match.MatchState.SUPPRESSED:'''
 new = '''            if False:'''
 
 [[rows]]
-id = "S8_unlisted_row_dropped"
-description = "_owned: pass over a row the reader refuses rather than count it lacked"
-file = "src/cratekit/export/set_proof.py"
-surface = "user"
-tests = ["tests/test_set_proof.py"]
-old = '''                lacks.append(Track(ref, _named(refused.artist, refused.title, ref), refused.why))
-                continue'''
-new = '''                continue'''
-
-[[rows]]
 id = "S9_withheld_passed_over"
 description = "_owned: file a set the service counts an unnamed track more of"
 file = "src/cratekit/export/set_proof.py"
@@ -95,8 +85,8 @@ description = "_owned: hold a withdrawn track the ledger names against the set"
 file = "src/cratekit/export/set_proof.py"
 surface = "user"
 tests = ["tests/test_set_proof.py"]
-old = '''listing.short is not None else 0) - len(withdrawn)'''
-new = '''listing.short is not None else 0)'''
+old = '''unnamed = withheld - len(withdrawn)'''
+new = '''unnamed = withheld'''
 
 [[rows]]
 id = "S11_none_held_is_proven"
@@ -110,22 +100,13 @@ new = '''        if False:
 '''
 
 [[rows]]
-id = "S12_empty_playlist_is_read_on"
-description = "_owned: read a playlist listing nothing on past its own answer"
-file = "src/cratekit/export/set_proof.py"
-surface = "user"
-tests = ["tests/test_set_proof.py"]
-old = '''        if not listing.order:'''
-new = '''        if False:'''
-
-[[rows]]
 id = "S13_struck_reads_withdrawn"
 description = "_owned: call a track a person took off withdrawn"
 file = "src/cratekit/export/set_proof.py"
 surface = "user"
 tests = ["tests/test_set_proof.py"]
-old = '''WITHDRAWN if one in withdrawn else TAKEN_OFF'''
-new = '''WITHDRAWN'''
+old = '''WITHDRAWN if one in withdrawn else TAKEN_OFF if one in recorded.added else NOT_ADDED'''
+new = '''WITHDRAWN if one in recorded.added else NOT_ADDED'''
 
 [[rows]]
 id = "S14_digest_without_the_reading"
@@ -153,17 +134,19 @@ description = "of: wait on an unreadable library with no reason kept, so a waiti
 file = "src/cratekit/export/set_proof.py"
 surface = "user"
 tests = ["tests/test_set_proof.py"]
-old = '''            return Proof(name, WAITING, said, cause=exc.cause)'''
+old = '''            return Proof(name, WAITING, said, cause=exc)'''
 new = '''            return Proof(name, WAITING, said)'''
 
 [[rows]]
 id = "S17_names_not_recorded"
-description = "apply_set: record no name beside a track the set was made with"
+description = "apply_set: name none of the tracks an apply sets out to add"
 file = "src/cratekit/modules/outbound/sets.py"
 surface = "user"
 tests = ["tests/test_set_proof.py"]
-old = '''            names={one: called[one] for one in added if one in called},'''
-new = '''            names={},'''
+old = '''{one: called[one] for one in planned.add if one in called}
+'''
+new = '''{}
+'''
 
 [[rows]]
 id = "S18_backfill_reads_its_own_proof"
@@ -200,5 +183,59 @@ description = "read_sets: read a plan that could not read the library as nothing
 file = "src/cratekit/cli/sync_owned_step.py"
 surface = "user"
 tests = ["tests/test_sync_land_sets.py"]
-old = '''            record = {**record, "state": UNPLANNED, "reason": refused[0]["reason"]}'''
-new = '''            pass'''
+old = '''        record = {**record, "state": UNPLANNED, "reason": refused[0]["reason"]}'''
+new = '''        pass'''
+
+[[rows]]
+id = "L4_waiting_run_not_named"
+description = "plan_sets: name no run of its own still waiting after a plan that could not read"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''    if verb == SETS and record["state"] == UNPLANNED:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "L5_unread_beside_a_gate_not_warned"
+description = "_plan_alone: say a set not read beside one at the gate as info"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_sets.py"]
+old = '''"warn" if failed or unread or record.get("refused") else "info"'''
+new = '''"warn" if failed or unread else "info"'''
+
+[[rows]]
+id = "S19_refused_track_unnamed"
+description = "_owned: pass over a track the service would not add, so the set is filed without a word"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''{*recorded.added, *recorded.refused, *recorded.names}'''
+new = '''{*recorded.added, *recorded.names} - recorded.refused'''
+
+[[rows]]
+id = "S20_half_built_is_whole"
+description = "_owned: file a set export set stopped part way through"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        if unreached:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S21_own_folder_emptied"
+description = "_owned: take a set out of a folder a person put it in"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        if folder:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S22_another_version_is_held"
+description = "_owned: read a review question as held"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''            if read.state is match.MatchState.MATCHED:'''
+new = '''            if read.state in (match.MatchState.MATCHED, match.MatchState.NEEDS_REVIEW):'''

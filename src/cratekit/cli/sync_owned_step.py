@@ -58,8 +58,8 @@ every database write the pass itself makes, ``organize --only mirror
 at ``organize.account.apply``, so the account's INBOX, genre tree, Favorites
 and WIP folders follow rekordbox's with no step to remember. A run of it
 waiting unanswered is planned again in place, withdrawn when it plans nothing;
-while any other run of ``organize`` waits at that gate, or one of the pass's
-own holds an answer, none is planned beside it, so two waiting mirror runs
+while any other run of ``organize`` but the pass's own set archive waits at
+that gate, or one of the pass's own mirrors holds an answer, none is planned beside it, so two waiting mirror runs
 never stand at once. It is an account step alone, so nothing is rehearsed.
 Its call spend is named on the row. It is dispatched under a ceiling scope of
 its own beside the pass's (R-2813), with a count of its own, since a nested
@@ -367,6 +367,9 @@ def _plan_alone(
 ) -> dict[str, Any]:
     """One verb of no job planned to its gate, kept under ``key`` and said as one row."""
     record, unread = _plan(chain, verb, "", reader=reader)
+    if verb == SETS and record["state"] == UNPLANNED:
+        # A PLAN THAT COULD NOT READ WITHDREW NOTHING, so its run is named, never a second made.
+        record = _still_waiting(record, verb)
     failed = record["state"] == UNPLANNED or (record.get("rehearsal") or {}).get("verdict") == FAILED
     said = record["message"]
     if unread:
@@ -612,18 +615,23 @@ def _kept(trouble: str | None, what: str) -> list[str]:
     return [f"its stop was not kept, {what}: {trouble}"] if trouble else []
 
 
-def _still_waiting(record: dict[str, Any]) -> dict[str, Any]:
-    """``record`` naming the pass's own mirror run still waiting with the plan it showed before."""
-    found, _unread = waiting_runs(MIRROR, "")
+def _still_waiting(record: dict[str, Any], verb: str = MIRROR) -> dict[str, Any]:
+    """``record`` naming the pass's own run of ``verb`` still waiting with the plan it showed before."""
+    found, _unread = waiting_runs(verb, "")
     left = [one for one in found if not one.answered]
     if not left:
         return record
     named = ", ".join(one.run_id for one in left)
+    # THE MIRROR'S PLAN IS FROZEN ON ITS RUN (R-1031); any other is planned again by its continue.
+    then = (
+        "which an answer applies as shown" if verb == MIRROR
+        else "so plan it again under that run once it can be read, before answering it"
+    )
     return {
         **record, "run": left[0].run_id, "gate": left[0].gate,
         "message": (
             f"{record['message']}; run {named} still waits at {left[0].gate} with the plan it "
-            f"showed before, which an answer applies as shown"
+            f"showed before, {then}"
         ),
     }
 
@@ -696,17 +704,18 @@ def read_sets(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) ->
         for one in steps if one.get("state") == "listed" and not one.get("reason")
     ]
     said = record["message"]
+    if refused and record["state"] == SAME:
+        # NOT NOTHING TO WRITE, and the verb withdrew no offer over it.
+        record = {**record, "state": UNPLANNED, "reason": refused[0]["reason"]}
+        said = f"{_command(verb, job_id)} could not read every set, so it asked no question"
     planned = [str(one.get("step")).partition(":")[2] for one in steps if one.get("state") == "planned"]
     if planned and record["state"] == WAITING:
         said += f"; to file: {', '.join(planned)}"
     if left:
-        said += "; still at the root, waiting: " + "; ".join(_set_left(one) for one in left)
+        said += "; not filed yet: " + "; ".join(_set_left(one) for one in left)
     if refused:
         named = ", ".join(one["step"].partition(":")[2] or one["step"] for one in refused)
         said += f"; not read whole: {named}: {refused[0]['message']}"
-        if record["state"] == SAME:
-            # NOT NOTHING TO WRITE, and the verb withdrew no offer over it.
-            record = {**record, "state": UNPLANNED, "reason": refused[0]["reason"]}
     return {**record, "sets": planned, "left": left, "refused": refused, "message": said}
 
 

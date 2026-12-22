@@ -13,10 +13,15 @@ pass queues a playlist from (:func:`intake_cli.list_playlist_readable`) and
 the reading ``sync mark`` settles its tracks by (:class:`mark_cli.OwnedNow`).
 
 ONE TRACK SHORT IS NOT PROVEN: the set waits, naming each track the library
-lacks. Three kinds of track are never waited for, and are named: one deleted
-on purpose, one a person took off the playlist, and one the service answers it
-no longer offers. A track the service counts and does not list, which nothing
-here can name, is waited for, since what it is cannot be told.
+lacks. Four kinds of track are never waited for, and are named: one deleted
+on purpose, one a person took off the playlist, one the service answers it no
+longer offers, and one it would not add when the set was made. A track the
+service counts and does not list, which nothing here can name, is waited for,
+since what it is cannot be told, and so is one ``export set`` stopped before
+adding.
+
+A SET A PERSON PUT IN A FOLDER OF THEIR OWN IS LEFT THERE by the library's
+proof, which reads sets nobody named a download for.
 
 UNREAD IS NEVER PROVEN: a library or a playlist that cannot be read keeps the
 set waiting with that refusal's cause. Nothing here writes.
@@ -33,11 +38,11 @@ from typing import Any
 
 from cratekit.acquire import match
 from cratekit.cli.output import digest_of
-from cratekit.core import config
+from cratekit.core import config, secrets
 from cratekit.core.cause import Cause, CratekitError, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.export.set_common import _ARCHIVE, set_name
-from cratekit.modules.outbound import ledger
+from cratekit.modules.outbound import ledger, sets
 from cratekit.sync import mark_cli, mark_record
 
 #: What answers for a set, one word each. The first three are proofs.
@@ -52,6 +57,7 @@ WAITING = "waiting"
 DELETED = "deleted on purpose, so it is not downloaded again"
 WITHDRAWN = "the service no longer offers it"
 TAKEN_OFF = "taken off the playlist since it was made"
+NOT_ADDED = "the service would not add it when the set was made"
 
 #: A payload item's action for a track the set is filed without.
 WITHOUT = "without"
@@ -175,12 +181,13 @@ class Proofs:
             return Proof(name, WAITING, f"{lead}, and no playlist is recorded for it")
         try:
             return self._owned(name, recorded, lead)
-        except CratekitError as exc:
+        except (CratekitError, secrets.CredentialError) as raised:
+            exc = _cause_of(raised)
             said = (
                 f"{lead}, and whether the library holds its tracks could not be read, so "
-                f"nothing is planned: {exc.cause.message}; {_way_on(name)}"
+                f"nothing is planned: {exc.message}; {_way_on(name)}"
             )
-            return Proof(name, WAITING, said, cause=exc.cause)
+            return Proof(name, WAITING, said, cause=exc)
 
     def _owned(self, name: str, recorded: ledger.SetPlaylist, lead: str) -> Proof:
         """The library's answer for one set, read against its playlist as it is now."""
@@ -226,15 +233,28 @@ class Proofs:
             named = "; ".join(one.said() for one in lacks)
             said = f"{lead}, and {counted} and lacks {len(lacks)}: {named}{_left_out(without)}"
             return replace(proof, said=f"{said}; {_way_on(name)}")
-        # WHAT IT WAS MADE WITH AND NO LONGER LISTS: withdrawn, or a person's own removal.
-        gone = [one for one in sorted(recorded.added) if one not in listing.order]
-        withdrawn = {one for one in gone if self._offered(one) is False}
-        without += [
-            Track(one, recorded.names.get(one) or f"track {one}", WITHDRAWN if one in withdrawn else TAKEN_OFF)
-            for one in gone
+        # WHAT IT WAS TO HOLD AND DOES NOT LIST. Never reached is waited for: the
+        # apply that was adding it stopped, and its next run adds the rest.
+        missing = [
+            one for one in sorted({*recorded.added, *recorded.refused, *recorded.names})
+            if one not in listing.order
         ]
+        unreached = [one for one in missing if one not in recorded.added | recorded.refused]
+        if unreached:
+            named = "; ".join(recorded.names[one] for one in unreached)
+            said = (
+                f"{lead}, and {counted}, but crate export set stopped before adding "
+                f"{len(unreached)}: {named}; run it again on the set's tracklist"
+            )
+            return replace(proof, said=f"{said}; {_way_on(name)}")
+        gone = [one for one in missing if one in recorded.added]
+        withdrawn = {one for one in gone if self._offered(one) is False}
+        for one in missing:
+            why = WITHDRAWN if one in withdrawn else TAKEN_OFF if one in recorded.added else NOT_ADDED
+            without.append(Track(one, recorded.names.get(one) or f"track {one}", why))
         proof = replace(proof, without=tuple(without))
-        unnamed = (listing.short.withheld if listing.short is not None else 0) - len(withdrawn)
+        withheld = listing.short.withheld if listing.short is not None else 0
+        unnamed = withheld - len(withdrawn)
         if unnamed > 0:
             said = (
                 f"{lead}, and {counted}, but the service counts {unnamed} more it does not "
@@ -244,13 +264,48 @@ class Proofs:
             return replace(proof, said=f"{said}; {_way_on(name)}")
         if not held:
             return replace(proof, said=f"{lead}, and {counted}{_left_out(without)}; {_way_on(name)}")
+        folder = self._own_folder(recorded)
+        if folder:
+            said = (
+                f"waiting: {counted}{_left_out(without)}, and its playlist is in the folder "
+                f"{folder!r}, where a person put it, so it is left there; move it to the top of "
+                f"the account for crate organize --only sets to file it"
+            )
+            return replace(proof, said=said)
         whole = f"the library, which holds {len(held)} of the {len(listing.order)} track(s) on its playlist"
+        if withheld:
+            whole += (
+                f", the service counting {withheld} more it does not list, taken to be among "
+                f"those it no longer offers"
+            )
         return replace(proof, kind=LIBRARY, said=whole + _left_out(without))
+
+    def _own_folder(self, recorded: ledger.SetPlaylist) -> str:
+        """The folder a person put the set's playlist in, or nothing at the root or in its year's."""
+        from cratekit.modules.outbound import account  # noqa: PLC0415 - one module's path
+
+        remote = self._once("account", lambda: account.resolve(self._cfg))
+        placed = self._once("places", lambda: {
+            one: title for folder, title in remote.folders().items()
+            for one in remote.folder_playlists(folder)
+        })
+        where = placed.get(recorded.remote_id, "")
+        return "" if where.startswith(sets.folder_name("")) else where
 
     def _offered(self, remote_id: str) -> bool | None:
         from cratekit.modules.outbound import account  # noqa: PLC0415 - one module's path
 
         return self._once("account", lambda: account.resolve(self._cfg)).track_offered(remote_id)
+
+
+def _cause_of(raised: Exception) -> Cause:
+    """A refusal's cause; a credential store that cannot be read carries none of its own."""
+    if isinstance(raised, CratekitError):
+        return raised.cause
+    return refuse(
+        "credential-missing", str(raised), remedy=Remedy(str(raised.remedy)), origin=_ARCHIVE,
+        detail={"kind": type(raised).__name__},
+    ).cause
 
 
 def _named(artist: str, title: str, ref: str) -> str:
@@ -335,6 +390,6 @@ def plan(cfg: config.Config, proof: Proof):
 
 
 __all__ = [
-    "ARCHIVED", "DELETED", "INSPIRATION", "INTAKE", "LIBRARY", "TAKEN_OFF", "WAITING", "WITHDRAWN",
+    "ARCHIVED", "DELETED", "INSPIRATION", "INTAKE", "LIBRARY", "NOT_ADDED", "TAKEN_OFF", "WAITING", "WITHDRAWN",
     "Proof", "Proofs", "Track", "plan",
 ]

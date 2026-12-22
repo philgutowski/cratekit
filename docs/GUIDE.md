@@ -1005,8 +1005,9 @@ row and `data.summary.mirror` (`ceiling`, `ceiling_raised`, `ceiling_key`,
 `ceiling_held_to_hour`) name that ceiling. The
 `sync.land.mirror` row is info while it waits and a warning
 when it could not be planned, a folder of it was refused, or another run of
-`organize` waits at the account gate, in which case none is planned beside
-it, or two of the pass's own wait at once. A plan the hour's line stops says
+`organize` than the pass's own set archive waits at the account gate, in
+which case none is planned beside it, or two of the pass's own mirrors wait at
+once. A plan the hour's line stops says
 when the line frees; one the night's budget stops says so, and the next pass
 plans it. The calls of the last plan that reached its gate or had nothing to
 write, with no folder refused, are recorded (`mirror_whole`, in the
@@ -2897,10 +2898,15 @@ in this order: an intake file named for the set at the library root, a
 playlist of its name in the INSPIRATION folder, or, for a list you typed and
 landed from a folder, the library holding every track on its playlist (U1202).
 A set short of a track stays where it is, and its line names each track the
-library lacks and how many it holds. Three kinds of track are not waited for,
+library lacks and how many it holds. Four kinds of track are not waited for,
 each named on the plan: one you deleted on purpose, one you took off the
-playlist, and one the service answers it no longer offers. A library that
-cannot be read archives nothing by that proof and says so. A list made before
+playlist, one the service answers it no longer offers, and one it would not
+add when the set was made. A set `export set` stopped part way through waits
+until that command is run again. A set you put in a folder of your own is left
+there by this proof. A library that cannot be read archives nothing by that
+proof and says so. Once a typed list is archived, `crate organize`'s
+`inspiration` step reads it as a downloaded set too, so it plans an
+INSPIRATION playlist for it behind its own gate. A list made before
 this version names a track that has since left the playlist by its number.
 
 ### Keep custom playlists in rekordbox
