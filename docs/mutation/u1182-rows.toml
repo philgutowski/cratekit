@@ -1,0 +1,83 @@
+name = "u1182"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_refusal_without_install_line"
+description = "refusals: drop the refusal of a README with no install line, so the cut goes on to write"
+file = "scripts/release.py"
+surface = "maintainer"
+tests = ["tests/test_release.py", "tests/test_docs_current.py"]
+old = '''    if not README_PIN_RES[0].search(readme_text(root)):
+        problems.append(NO_README_LINE)'''
+new = '''    if False:
+        problems.append(NO_README_LINE)'''
+
+[[rows]]
+id = "M2_write_checks_line_first"
+description = "write_version: drop the README line check before writing, so pyproject and __init__ are written for a README with no line"
+file = "scripts/release.py"
+surface = "maintainer"
+tests = ["tests/test_release.py", "tests/test_docs_current.py"]
+old = '''    if not README_PIN_RES[0].search(readme):
+        raise ReleaseError(NO_README_LINE)'''
+new = '''    if False:
+        raise ReleaseError(NO_README_LINE)'''
+
+[[rows]]
+id = "M3_readme_not_written"
+description = "write_version: leave the README out of the texts written, so the release keeps the old pin"
+file = "scripts/release.py"
+surface = "maintainer"
+tests = ["tests/test_release.py", "tests/test_docs_current.py"]
+old = '''    texts[root / README] = readme
+'''
+new = '''    readme = readme
+'''
+
+[[rows]]
+id = "M4_readme_not_staged"
+description = "cmd_cut: stage only pyproject.toml and __init__.py, so the release commit leaves the README behind"
+file = "scripts/release.py"
+surface = "maintainer"
+tests = ["tests/test_release.py", "tests/test_docs_current.py"]
+old = '''    git(runner, "add", str(PYPROJECT), str(INIT), str(README))'''
+new = '''    git(runner, "add", str(PYPROJECT), str(INIT))'''
+
+[[rows]]
+id = "M5_mismatch_unread"
+description = "readme_version_problem: never report a pin naming another version"
+file = "scripts/release.py"
+surface = "maintainer"
+tests = ["tests/test_release.py", "tests/test_docs_current.py"]
+old = '''    others = sorted({pin for pin in readme_pins(text) if pin != version})'''
+new = '''    others = sorted({pin for pin in readme_pins(text) if pin == "never"})'''
+
+[[rows]]
+id = "M6_any_repository"
+description = "README_PIN_RES: widen the install line back to any repository's tag"
+file = "scripts/release.py"
+surface = "maintainer"
+tests = ["tests/test_release.py", "tests/test_docs_current.py"]
+old = '''/cratekit@v)'''
+new = '''/[\w.-]+@v)'''
+
+[[rows]]
+id = "M7_sentence_one_line"
+description = "README_PIN_RES: read the sentence only on one line again"
+file = "scripts/release.py"
+surface = "maintainer"
+tests = ["tests/test_release.py", "tests/test_docs_current.py"]
+old = '''(place\s+of\s+`v)'''
+new = '''(place of `v)'''
+
+[[rows]]
+id = "M8_restart_relay_section_accepted"
+description = "RESTART_SECTIONS: accept the retired relay section again"
+file = "scripts/scan_repo.py"
+surface = "maintainer"
+tests = ["tests/test_restart_and_residual_files.py"]
+old = '''    "## The branches",
+'''
+new = '''    "## The branches",
+    "## When a relay run is cut off mid unit",
+'''
