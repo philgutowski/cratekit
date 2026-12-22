@@ -21,3 +21,39 @@ all. An amendment to an archived entry is made in its archive file.
 **Measured cost.** Driven on the suite's stand in: away at the firing and at three hourly retries, then attached before the fourth slot, the retry answers that no try is left and no pass runs. The pass is then run by hand, as it was before the retries.
 
 **Closes when:** a try is spent only while it can still matter, for example a drive away taking none and the window's last hour alone ending the retries, if a sitting's record shows nights spent this way. Ledger only.
+
+---
+
+## R-2900. A credit holding brackets of its own is misread in two rare spellings, an unbalanced title beside it and a cut named in a word the version list lacks
+
+**Found:** at the second review of #1704, U1200, 2026-12-22.
+
+**The mechanism.** Two edges of the nested reading. `Tide Line (feat. Mira (Sund)) (Live]` does not balance, so its credits are read flat and none is found, while its head balances alone and yields one; `Wanted.addresses` sees the two differ and composes no other spelling. And a nested credit is kept as a version only when it holds a word of the version list, so `(feat. Mira (Nightwave Dubplate))` is dropped as a credit.
+
+**Measured cost.** Driven through `crate match run` on made up titles. The first is listed as `missing` where a deletion recorded as `(Live)` used to suppress it, so a deleted track is offered for download again. The second reads the plain file as `exact`, where it used to read as `missing`, so that cut would not be fetched. No provider row of either shape was found.
+
+**Closes when:** the credits of a head are read with the balance of the whole spelling, and a nested credit that names an unknown cut asks a question. Ledger only until a real row of either shape is seen.
+
+---
+
+## R-2901. The set builder reads a title whose mix name holds brackets of its own as having no version, so it is not matched to the same track spelled plainly
+
+**Found:** while building #1704, U1200, 2026-12-22.
+
+**The mechanism.** `setbuilder/pairings.py` `split_version` keeps its own pattern, which allows no bracket inside a group, as the matcher's did before U1200. `Tide Line (Orla (Sund) Remix)` answers the whole string and no version. It was left alone because `track_key` is made from that split and `pairing_record` files the playlists already made on the account under it: a changed split would make a second pair of playlists for an anchor of this shape. `loose._FEATURING` has the same limit for a nested credit, and so has `intake/candidates.py` `_GROUP`, which then leaves the guest of a nested credit out of the artists it compares.
+
+**Measured cost.** Read, not driven through a verb. A neighbour with such a name counts apart from its other spellings in the ranking.
+
+**Closes when:** the set builder splits through `acquire/brackets.py` and a record filed under the old key is still found. Ledger only.
+
+---
+
+## R-2902. An answer already given about a file whose mix name holds brackets of its own is asked again or stalls after U1200
+
+**Found:** at the review of #1704, U1200, 2026-12-22.
+
+**The mechanism.** A candidate's identifier and a question's identity are made from the title split, which now reads `Tide Line (Orla (Sund) Remix)` as `Tide Line` and `Orla (Sund) Remix`. A row that spells the mix inside its title asks a new question. A row whose version is its own field asks the same question, but an accepted answer names the file by its old identifier, which `current_option` does not carry forward. A pass frozen by an older build keeps the old split too, so landing it on this one leaves the file out of the account playlist that asked for it.
+
+**Measured cost.** Driven at the review on made up tracks: two accepted answers went from `verdict-accepted` to `candidate-gone` with the warning `verdict-unapplicable`, which `review clear` settles; a rejection held; the frozen pass put the file in the batch playlist and named it in the warning. Nothing is lost or written wrongly, and each happens once. Whether the live store holds such an answer was not measured.
+
+**Closes when:** a stored answer of this shape is found live and carried forward, or none is after a few passes. Ledger only.
