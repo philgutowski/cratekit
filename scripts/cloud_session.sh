@@ -27,6 +27,61 @@ if [ ! -x .venv/bin/python ]; then
     fi
 fi
 
+# A real rclone for the backup and restore tests (U1176): the distribution's package,
+# downloaded and extracted into an ignored folder in the checkout, never installed, and
+# put first on PATH through CLAUDE_ENV_FILE. Every step is bounded; none fails the start.
+RCLONE_DIR=.cloud-rclone
+STEP=${CRATEKIT_FETCH_TIMEOUT:-120}
+LISTS=${CRATEKIT_APT_LISTS:-/var/lib/apt/lists}
+
+no_rclone() {
+    note "rclone could not be fetched: $*. The backup and restore tests fail here as the machine's, and cloud_battery.py refuses a baseline measured with rclone."
+}
+
+fetch_rclone() {
+    command -v apt-get >/dev/null 2>&1 || { no_rclone "apt-get is not on PATH"; return 1; }
+    command -v dpkg >/dev/null 2>&1 || { no_rclone "dpkg is not on PATH"; return 1; }
+    if ! ls "$LISTS" 2>/dev/null | grep -q '_Packages'; then
+        timeout -k 5 "$STEP" apt-get update -qq >/dev/null 2>&1 \
+            || { no_rclone "refreshing the package lists failed or took over ${STEP}s"; return 1; }
+    fi
+    rm -rf "$RCLONE_DIR" && mkdir -p "$RCLONE_DIR/deb" \
+        || { no_rclone "$RCLONE_DIR could not be made"; return 1; }
+    (cd "$RCLONE_DIR/deb" && timeout -k 5 "$STEP" apt-get download -qq rclone >/dev/null 2>&1) \
+        || { no_rclone "apt-get download rclone failed or took over ${STEP}s"; return 1; }
+    for deb in "$RCLONE_DIR"/deb/rclone_*.deb; do
+        [ -f "$deb" ] || { no_rclone "apt-get download left no rclone package"; return 1; }
+        timeout -k 5 "$STEP" dpkg -x "$deb" "$RCLONE_DIR" >/dev/null 2>&1 \
+            || { no_rclone "dpkg -x could not extract $deb"; return 1; }
+    done
+}
+
+rclone_step() {
+    bin="$(pwd)/$RCLONE_DIR/usr/bin"
+    if [ ! -x "$bin/rclone" ]; then
+        if command -v rclone >/dev/null 2>&1; then
+            note "rclone: $(timeout -k 5 20 rclone version 2>/dev/null | head -n 1) was already on PATH."
+            return 0
+        fi
+        fetch_rclone || return 0
+        [ -x "$bin/rclone" ] || { no_rclone "the package held no usr/bin/rclone"; return 0; }
+    fi
+    version=$(timeout -k 5 20 "$bin/rclone" version 2>/dev/null | head -n 1)
+    case "$version" in
+        rclone\ v*) ;;
+        *) no_rclone "$RCLONE_DIR/usr/bin/rclone did not say its version"; return 0 ;;
+    esac
+    if [ -z "$CLAUDE_ENV_FILE" ]; then
+        no_rclone "the hook was given no CLAUDE_ENV_FILE to put it on PATH"
+        return 0
+    fi
+    printf 'export PATH="%s:$PATH"\n' "$bin" >>"$CLAUDE_ENV_FILE" \
+        || { no_rclone "CLAUDE_ENV_FILE could not be written"; return 0; }
+    note "rclone: $version put first on PATH from $RCLONE_DIR/usr/bin."
+}
+
+rclone_step
+
 if .venv/bin/python -c 'import cratekit, pytest, xdist' >/dev/null 2>&1; then
     note "Cratekit cloud session: .venv is built with the dev extras; run every tool through .venv/bin/."
 else

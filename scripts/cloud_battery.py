@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -63,6 +64,12 @@ MOUNTS = Path("/proc/self/mounts")
 ON_DISK: tuple[str, ...] = (
     "tests/test_repair_rows.py::test_an_id_above_the_bound_that_is_the_files_inode_is_not_random",
 )
+
+#: Whether rclone resolved and its version (U1176): the backup and restore tests pass only
+#: with a real one, so a run is never read against a baseline measured with another.
+RCLONE_FIELD = "rclone"
+NO_RCLONE = "none"
+UNREAD_RCLONE = "unread"
 
 #: Disk by default (U273): a test newly read as the machine's is never traded for speed.
 DEFAULT_PLACE = DISK
@@ -124,6 +131,32 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):
     with open(out, "w", encoding="utf-8") as handle:
         json.dump(found, handle)
 '''
+
+
+def rclone_reading() -> str:
+    """`none`, the version rclone gives (`v1.60.1-DEV`), or `unread`, as one header token.
+
+    Resolved the way the backup resolves it, `binaries.find`: the override, PATH, then
+    the fallback directories, so the reading is the binary the tests would run.
+    """
+    try:
+        from cratekit.core.binaries import find
+    except ImportError:
+        found = shutil.which(RCLONE_FIELD)
+    else:
+        found = find(RCLONE_FIELD)
+    if not found:
+        return NO_RCLONE
+    try:
+        done = subprocess.run(
+            [found, "version"], capture_output=True, text=True, timeout=20, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return UNREAD_RCLONE
+    words = done.stdout.split()
+    if done.returncode == 0 and len(words) >= 2 and words[0] == RCLONE_FIELD:
+        return words[1]
+    return UNREAD_RCLONE
 
 
 def run(cmd: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
@@ -456,13 +489,17 @@ def cmd_baseline(args) -> int:
     if why is not None:
         print(f"temporary files: REFUSED, {why}")
         return 1
+    rclone = rclone_reading()
+    if rclone == UNREAD_RCLONE:
+        print(f"rclone: REFUSED, {RCLONE_FIELD} resolves but did not say its version")
+        return 1
     if (done := _checked_run(place)) is None:
         return 1
     at, measured, tree = done
     STATE.mkdir(exist_ok=True)
     lines = [
         f"# commit {at} host {socket.gethostname()} {TEMP_FIELD} {place} "
-        f"{FULL_HISTORY} {WHOLE_IDS}",
+        f"{FULL_HISTORY} {WHOLE_IDS} {RCLONE_FIELD} {rclone}",
         f"# {measured.summary}",
         *(f"# on disk test {one}" for one in measured.on_disk),
     ]
@@ -476,6 +513,7 @@ def cmd_baseline(args) -> int:
     record_run("baseline", "clean", measured, tree, file_digest(BASELINE))
     print(f"baseline at {at}: {measured.summary}")
     print(_place_line(measured))
+    print(_rclone_line(rclone))
     print(f"{len(measured.ids)} machine bound failure(s) recorded in {BASELINE.relative_to(ROOT)}")
     return 0
 
@@ -490,12 +528,19 @@ def _place_line(measured: SuiteRun) -> str:
     return line
 
 
+def _rclone_line(rclone: str) -> str:
+    if rclone == NO_RCLONE:
+        return "rclone: none resolved, so the backup and restore tests fail as the machine's"
+    return f"rclone: {rclone}"
+
+
 @dataclass(frozen=True)
 class Baseline:
     ids: set[str]
     commit: str
     place: str
     on_disk: tuple[str, ...]
+    rclone: str = NO_RCLONE
 
 
 ON_DISK_PREFIX = "# on disk test "
@@ -507,7 +552,7 @@ def read_baseline() -> Baseline | None:
     lines = BASELINE.read_text(encoding="utf-8").splitlines()
     header = lines[0] if lines else ""
     match = re.match(
-        rf"# commit (\S+) host (\S+)(?: {TEMP_FIELD} (\S+))?(?: (history \S+))?(?: (ids \S+))?$",
+        rf"# commit (\S+) host (\S+)(?: {TEMP_FIELD} (\S+))?(?: (history \S+))?(?: (ids \S+))?(?: {RCLONE_FIELD} (\S+))?$",
         header,
     )
     if not match:
@@ -536,9 +581,16 @@ def read_baseline() -> Baseline | None:
             f"unknown; measure it again with {REMEASURE}"
         )
         return None
+    if match.group(6) is None:
+        print(
+            "the baseline does not say whether rclone resolved: it was measured before "
+            "U1176, and a run with a real rclone is never read against one without it, "
+            f"nor the reverse; measure it again with {REMEASURE}"
+        )
+        return None
     ids = {line for line in lines if line and not line.startswith("#")}
     on_disk = tuple(ln.removeprefix(ON_DISK_PREFIX) for ln in lines if ln.startswith(ON_DISK_PREFIX))
-    return Baseline(ids, match.group(1), match.group(3), on_disk)
+    return Baseline(ids, match.group(1), match.group(3), on_disk, match.group(6))
 
 
 def cmd_compare(args) -> int:
@@ -562,6 +614,15 @@ def cmd_compare(args) -> int:
             f"and this machine cannot now: {why}"
         )
         return 2
+    rclone = rclone_reading()
+    if rclone != base.rclone:
+        print(
+            f"rclone: REFUSED, the baseline was measured with rclone {base.rclone} and this "
+            f"run would have rclone {rclone}, and the backup and restore tests pass with one "
+            f"and fail with the other; put the same rclone on PATH (scripts/cloud_session.sh "
+            f"fetches it), or measure the baseline again with {REMEASURE}"
+        )
+        return 2
     known_digest = file_digest(BASELINE)
     if (done := _checked_run(base.place)) is None:
         return 1
@@ -573,6 +634,7 @@ def cmd_compare(args) -> int:
     print(f"branch at {at}: {measured.summary}")
     print(f"baseline at {base.commit}: {len(base.ids)} failing")
     print(_place_line(measured))
+    print(_rclone_line(rclone))
     if measured.on_disk != base.on_disk:
         print(
             f"the tests run on disk differ from the baseline's: now {list(measured.on_disk)}, "
@@ -651,6 +713,7 @@ def record_run(
         "clean_tree": tree.clean,
         "host": socket.gethostname(),
         "boot_id": boot_id(),
+        "rclone": rclone_reading(),
         "root": str(ROOT),
         "python": str(PYTHON),
         "known_failures_sha256": known_digest,
