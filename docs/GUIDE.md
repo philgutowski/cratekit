@@ -975,7 +975,7 @@ continue` fact names the ceiling its continue needs, which the window passes
 on, or as the `crate-sync` skill says; the answer applies the plan its gate showed, and a write since
 reaches the account on the next pass's mirror.
 
-A fresh pass takes every download `sync pair` queued (an `intake playlist`
+A fresh pass, but one `--only` filters (below), takes every download `sync pair` queued (an `intake playlist`
 job from source `playlist-pair` under no run) into itself, as it takes
 `crate organize`'s mirror downloads, so a track added on the account to a
 paired playlist the library lacks lands with the next pass; the summary names
@@ -1081,11 +1081,16 @@ them under `pair_downloads_taken`.
   playlist the account does not list, a name two of its playlists share, and
   one the pass would not take (already marked, taken by an earlier pass, held
   by an open intake job, empty, or a label, set, paired or mirrored playlist)
-  refuse `sync-only-refused` by name before any job is queued.
-  `data.summary.only` names the playlists it took under `taken` and those it
+  refuse `sync-only-refused` by name before any job is queued; one an
+  earlier pass took or an open job holds names that pass's `--pass-run`, the
+  way it lands. As every pass does, its listing also takes the tracks earlier
+  taken playlists still owe (U1113), which land in those playlists' own INBOX
+  playlists. `data.summary.only` names the playlists it took under `taken` and those it
   left under `left`, as its `sync.land.sync` row does. Such a pass plans no other source, and leaves
   the downloads `crate organize` or `sync pair` queued for the next full
-  pass, saying so. `--pass-run` alone continues it from its own jobs;
+  pass, saying so. `--pass-run` alone continues it from its own jobs, without
+  listing the account again, so a continued pass carries no
+  `data.summary.only` and the run that started it holds the left list;
   `--only` beside `--pass-run` must name exactly that pass's playlists.
 - A track the downloader saves under another suffix than it reports (a FLAC
   extracted from its stream, reported under the `.m4a` it guessed for a track

@@ -50,6 +50,7 @@ from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from cratekit.core import config, jobs
 from cratekit.core.cause import CratekitError, Scope, refuse
@@ -154,44 +155,64 @@ NOT_TAKEN_SAID: Mapping[str, str] = MappingProxyType(
 ONLY_REFUSED = "sync-only-refused"
 
 
-def named_ids(listed: Sequence[AccountPlaylist], only: Sequence[str]) -> dict[str, str]:
+def named_ids(
+    listed: Sequence[AccountPlaylist],
+    only: Sequence[str],
+    reasons: Mapping[str, Excluded | None] | None = None,
+) -> dict[str, str]:
     """Each playlist ``only`` names, by its identifier on the account, to the words typed.
 
     A reference is an identifier the listing carries, a playlist URL or id
     naming one, or the exact name of one account playlist. One the account does
     not list, and a name two of its playlists share, refuse by name, every one
-    at once, before any track is listed. Pure but for the refusal.
+    at once, before any track is listed; a shared name says of each playlist
+    whether the pass would take it, by ``reasons``, and a short share link
+    says it is one, since only the provider can expand it. Pure but for the
+    refusal.
     """
-    from cratekit.label.catalogue import PlaylistReferenceInvalid
+    from cratekit.label.catalogue import SHORT_LINK_HOST, PlaylistReferenceInvalid
     from cratekit.label.catalogue import playlist_id as typed_playlist_id
 
     by_id = {playlist.playlist_id: playlist for playlist in listed}
     by_lower = {playlist.playlist_id.lower(): playlist for playlist in listed}
     named: dict[str, str] = {}
-    unknown: list[str] = []
+    unknown: dict[str, str] = {}
     shared: dict[str, list[str]] = {}
     for reference in only:
         text = str(reference or "").strip()
         found = by_id.get(text)
+        invalid = ""
         if found is None:
             try:
                 found = by_lower.get(typed_playlist_id(text))
-            except PlaylistReferenceInvalid:
+            except PlaylistReferenceInvalid as exc:
                 found = None
-        if found is None:
+                if (urlsplit(text).hostname or "").lower() == SHORT_LINK_HOST:
+                    invalid = str(exc)
+        if found is None and not invalid:
             same = [playlist for playlist in listed if playlist.name == text]
             if len(same) > 1:
                 shared[text] = [playlist.playlist_id for playlist in same]
                 continue
             found = same[0] if same else None
         if found is None:
-            unknown.append(text)
+            unknown[text] = invalid or f"{text!r} is not a playlist the account lists"
             continue
         named.setdefault(found.playlist_id, text)
     if unknown or shared:
-        said = [f"{text!r} is not a playlist the account lists" for text in unknown] + [
-            f"{text!r} names {len(ids)} account playlists ({', '.join(ids)}); name one by "
-            f"its URL or id"
+
+        def status(playlist_id: str) -> str:
+            reason = (reasons or {}).get(playlist_id)
+            if reasons is None:
+                return playlist_id
+            return f"{playlist_id}, " + (
+                "new" if reason is None else NOT_TAKEN_SAID.get(reason, str(reason))
+            )
+
+        said = list(unknown.values()) + [
+            f"{text!r} names {len(ids)} account playlists ("
+            + "; ".join(status(one) for one in ids)
+            + "); name one by its URL or id"
             for text, ids in shared.items()
         ]
         raise refuse(
@@ -202,7 +223,7 @@ def named_ids(listed: Sequence[AccountPlaylist], only: Sequence[str]) -> dict[st
                 "name each playlist by its URL, its id or its exact name on the account",
             ),
             origin=("sync.playlists",),
-            detail={"unknown": unknown, "shared": shared},
+            detail={"unknown": list(unknown), "shared": shared},
         )
     return named
 
@@ -490,8 +511,9 @@ def plan(
         for playlist in sweep.listed
     }
     if only:
-        sweep.named = named_ids(sweep.listed, only)
-        _all_taken(sweep, reasons)
+        sweep.named = named_ids(sweep.listed, only, reasons)
+        holders = _holders(playlist_jobs(store, cfg, handler_key=handler_key))
+        _all_taken(sweep, reasons, holders)
     for playlist in sweep.listed:
         reason = reasons[playlist.playlist_id]
         if reason is not None:
@@ -534,11 +556,42 @@ def plan(
         sweep.ready[playlist.playlist_id] = tracks
     if sweep.named is not None:
         # LISTED EMPTY OR UNREADABLE is refused too, before anything is queued.
-        _all_taken(sweep, {**reasons, **sweep.excluded})
+        _all_taken(sweep, {**reasons, **sweep.excluded}, holders)
     return sweep
 
 
-def _all_taken(sweep: Sweep, reasons: Mapping[str, Excluded | None]) -> None:
+def _holders(found: Iterable[jobs.Job]) -> dict[str, jobs.Job]:
+    """The newest playlist intake job of each playlist, the one an ``--only`` refusal names."""
+    held: dict[str, jobs.Job] = {}
+    for job in found:
+        identity = recorded_as(job)
+        if identity and identity not in held:
+            held[identity] = job
+    return held
+
+
+def _way_on(job: jobs.Job | None) -> str | None:
+    """How to carry on the pass that already holds a named playlist (U1167).
+
+    A playlist an earlier pass took, or an open job holds, is that pass's to
+    land, so the refusal names the command that continues it, never a full
+    pass, which would take every playlist ``--only`` left.
+    """
+    if job is None:
+        return None
+    run_id = str((job.payload or {}).get("run_id") or "")
+    if run_id:
+        return f"crate sync land --pass-run {run_id}"
+    if job.is_open():
+        return f"crate job resume {job.job_id}"
+    return None
+
+
+def _all_taken(
+    sweep: Sweep,
+    reasons: Mapping[str, Excluded | None],
+    holders: Mapping[str, jobs.Job] | None = None,
+) -> None:
     """Refuse, naming each, every playlist ``--only`` names that this pass would not take."""
     names = sweep.names()
     refused = {
@@ -549,17 +602,26 @@ def _all_taken(sweep: Sweep, reasons: Mapping[str, Excluded | None]) -> None:
     if not refused:
         return
     said = []
+    steps: list[str] = []
     for playlist_id, reason in refused.items():
         why = NOT_TAKEN_SAID.get(reason, str(reason))
         if playlist_id in sweep.unreadable:
             why += f" ({sweep.unreadable[playlist_id]})"
-        said.append(f"{names.get(playlist_id) or playlist_id} ({playlist_id}): {why}")
+        named = names.get(playlist_id) or playlist_id
+        said.append(f"{named} ({playlist_id}): {why}")
+        way = (
+            _way_on((holders or {}).get(playlist_id))
+            if reason in (Excluded.RECORDED, Excluded.IN_FLIGHT)
+            else None
+        )
+        if way:
+            steps.append(f"{named} is held by an earlier pass; land it by carrying that on: {way}")
     raise refuse(
         ONLY_REFUSED,
         f"--only names {len(refused)} playlist(s) this pass would not take: "
         + "; ".join(said)
         + "; nothing was queued",
-        steps=("drop those from --only, or run crate sync land without it",),
+        steps=(*dict.fromkeys(steps), "drop from --only each playlist named here, and run it again"),
         origin=("sync.playlists",),
         detail={
             "refused": {

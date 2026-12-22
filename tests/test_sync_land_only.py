@@ -169,7 +169,7 @@ def test_only_plans_no_other_source(tmp_path, monkeypatch):
     [
         (["Nowhere Mix"], "'Nowhere Mix' is not a playlist the account lists"),
         (["pl-1", "Nowhere Mix"], "'Nowhere Mix' is not a playlist the account lists"),
-        (["Twin Name"], "'Twin Name' names 2 account playlists (pl-6, pl-7)"),
+        (["Twin Name"], "'Twin Name' names 2 account playlists (pl-6, new; pl-7, new)"),
     ],
 )
 def test_an_unknown_or_shared_name_refuses_by_name_and_queues_nothing(
@@ -348,3 +348,55 @@ def test_an_only_pass_leaves_the_accounts_queued_downloads_for_a_full_pass(
     assert not (left.payload or {}).get("run_id")
     assert mirrored.job_id in _said(envelope, sync_land.SYNC)
     assert "wait for the next full pass" in _said(envelope, sync_land.SYNC)
+
+
+# ---------------------------------------------------------------------------
+# Round one's fixes: the way on a refusal names, and what it says
+# ---------------------------------------------------------------------------
+
+
+def test_running_an_only_pass_again_names_its_own_continuation_never_a_full_pass(
+    machine, monkeypatch, tail
+):
+    envelope = _only_pass(machine, monkeypatch, "Sunrise Edits")
+    run_id = _summary(envelope)["pass_run"]
+    code, again = drive(["sync", "land", "--only", "Sunrise Edits"])
+    assert code == int(ExitCode.PRECONDITION), again
+    steps = again["cause"]["remediation"]["steps"]
+    assert f"land it by carrying that on: crate sync land --pass-run {run_id}" in steps[0]
+    assert not any("without it" in step for step in steps), "the step sends it to a full pass"
+    assert [playlists.playlist_of(job) for job in _playlist_jobs()] == ["pl-1"]
+
+
+def test_a_playlist_a_hand_run_holds_open_names_that_pass(slim, monkeypatch):
+    _account(monkeypatch, *FIVE)
+    queued = exited(drive(["sync", "all", "--only", "pl-1"]))
+    run_id = queued["data"]["summary"]["run_id"]
+    code, envelope = drive(["sync", "all", "--only", "pl-1"])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    (first, _last) = envelope["cause"]["remediation"]["steps"]
+    assert first.endswith(f"crate sync land --pass-run {run_id}")
+
+
+def test_a_short_share_link_says_it_is_one(slim, monkeypatch):
+    _account(monkeypatch, *FIVE)
+    code, envelope = drive(["sync", "all", "--only", "https://link.tidal.com/AbCdEf"])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    message = envelope["cause"]["message"]
+    assert "short share link" in message
+    assert "is not a playlist the account lists" not in message
+
+
+def test_a_shared_name_says_which_playlist_is_new(slim, monkeypatch):
+    _account(monkeypatch, ("pl-6", "Twin Name", ("601",)), ("pl-7", "Twin Name", ("701",)))
+    mark_record.MarkRecord(slim).take(
+        [
+            mark_record.Taken(
+                "pl-6", name="Twin Name", by="probe-pass", how=mark_record.BY_PASS,
+                at=datetime(2026, 12, 1, tzinfo=timezone.utc).isoformat(),
+            )
+        ]
+    )
+    code, envelope = drive(["sync", "all", "--only", "Twin Name"])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    assert "(pl-6, it is already marked as taken; pl-7, new)" in envelope["cause"]["message"]
