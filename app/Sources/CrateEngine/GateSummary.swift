@@ -26,7 +26,7 @@ public struct GateSummary: Equatable, Sendable {
         case GateScreen.swipeApplyGate:
             return swipe(shown, cut: cut, counts: counts)
         case GateScreen.pairRekordboxGate:
-            return pairs(shown, cut: cut, rekordbox: true)
+            return pairs(shown, cut: cut, rekordbox: true, verdict: verdict ?? .unrecognised("not shown"))
         case GateScreen.pairAccountGate:
             return pairs(shown, cut: cut, rekordbox: false)
         default:
@@ -222,15 +222,34 @@ public struct GateSummary: Equatable, Sendable {
     /// `pair_screen.LEFT_OUT_FACT`: the pairs this sync leaves for the next.
     static let leftOutFact = "left out"
 
+    /// `pair_model.RELINKED_ACTION` and `WITHDRAWN_ACTION`: a rekordbox row
+    /// the sync keeps though the account no longer lists its track (U1112),
+    /// each said under the screen's own heading (`pair_screen.RELINKED_FACT`,
+    /// `WITHDRAWN_FACT`) with its count (U1186).
+    static let keptActions: [(action: String, heading: String)] = [
+        (action: "relinked", heading: "kept, relinked to a new release"),
+        (action: "withdrawn", heading: "kept, withdrawn by the service"),
+    ]
+
+    static let pairNotApplied = "The app does not approve these rekordbox playlist changes: it approves them"
+        + " only over a rehearsal equal to this plan, or a plan that only adds and needs none."
+        + " Skip them, or rehearse the rekordbox half at the terminal with crate --run RUN sync pair --rehearse,"
+        + " RUN the run Details names, then open this approval again."
+
     /// What one pair gate writes, from its `pairs to sync` fact and its
     /// items: each twin and account playlist with the tracks it adds, takes
-    /// off and queues. A fact the screen does not hold is said as not shown,
-    /// never as nothing.
-    static func pairs(_ shown: [String: JSONValue], cut: JSONValue?, rekordbox: Bool) -> GateSummary {
+    /// off and queues, and on the rekordbox gate the rows it keeps and the
+    /// rehearsal's verdict. A fact the screen does not hold is said as not
+    /// shown, never as nothing.
+    static func pairs(
+        _ shown: [String: JSONValue], cut: JSONValue?, rekordbox: Bool, verdict: RehearsalVerdict? = nil
+    ) -> GateSummary {
+        let verdictSaid = verdict.map { $0.words + "." }
+        let blocked = verdict.flatMap { $0.pairMayApply ? nil : pairNotApplied }
         guard let rows = shown[pairsFact]?.arrayValue else {
             return GateSummary(
                 headline: ["What these playlist pairs change is not shown here; Details says how to see the whole plan."],
-                tracks: [], verdict: nil, blocked: nil)
+                tracks: [], verdict: verdictSaid, blocked: blocked)
         }
         let changing = rows.filter { $0["writes"]?.boolValue != false }
         func sum(_ key: String) -> Int {
@@ -261,11 +280,29 @@ public struct GateSummary: Equatable, Sendable {
         }
         // Each pair's tracks on this side, under the playlist they change.
         let items = shown["items"]?.arrayValue ?? []
+        // The rows kept where the account no longer lists the track, rekordbox's
+        // side alone; counted off a whole items list only, never as none.
+        let itemsCut = !leftOut(cut, list: "items").isEmpty
+        if rekordbox {
+            for (action, heading) in keptActions {
+                let count = items.filter { $0["side"]?.stringValue == "rekordbox" && $0["action"]?.stringValue == action }.count
+                if itemsCut, count > 0 || shown[heading] != nil {
+                    headline.append("How many rows are \(heading) is not shown here; Details has the plan.")
+                } else if count > 0 {
+                    headline.append("\(count == 1 ? "1 row" : "\(count) rows") \(heading): the account no longer lists \(count == 1 ? "its track" : "their tracks"), so \(count == 1 ? "it is" : "they are") not taken off.")
+                }
+            }
+        }
         let sides: [(side: String, action: String, said: String)] = rekordbox
             ? [("rekordbox", "add", "added"), ("rekordbox", "remove", "taken off"), ("library", "acquire", "queued for download")]
             : [("account", "add", "added"), ("account", "remove", "taken off")]
         var lines: [String] = []
-        for row in changing {
+        // A pair that writes nothing is listed only for a row it keeps.
+        let keptPairs = Set(items.filter { item in
+            rekordbox && item["side"]?.stringValue == "rekordbox"
+                && keptActions.contains { $0.action == item["action"]?.stringValue }
+        }.compactMap { $0["pair"]?.stringValue })
+        for row in rows where row["writes"]?.boolValue != false || keptPairs.contains(row["pair"]?.stringValue ?? "") {
             let key = row["pair"]?.stringValue ?? ""
             let account = row["account"]?.stringValue ?? "an account playlist"
             let twin = row["twin"]?.stringValue ?? "its rekordbox playlist"
@@ -277,13 +314,20 @@ public struct GateSummary: Equatable, Sendable {
                     said.append("\(trackName(artist: item["artist"]?.stringValue, title: item["title"]?.stringValue)) \(words)")
                 }
             }
+            if rekordbox {
+                for (action, heading) in keptActions {
+                    for item in mine where item["side"]?.stringValue == "rekordbox" && item["action"]?.stringValue == action {
+                        said.append("\(trackName(artist: item["artist"]?.stringValue, title: item["title"]?.stringValue)) \(heading)")
+                    }
+                }
+            }
             if rekordbox, let count = row["on_hold"]?.numberValue, count > 0 {
                 said.append("\(tracks(Int(count))) held for your choice")
             }
             lines.append(said.isEmpty ? "\(named): no track changes on this side" : "\(named): " + said.joined(separator: "; "))
         }
         lines += leftOut(cut, list: "items", noun: ("change", "changes"))
-        return GateSummary(headline: headline, tracks: lines, verdict: nil, blocked: nil)
+        return GateSummary(headline: headline, tracks: lines, verdict: verdictSaid, blocked: blocked)
     }
 
     // MARK: shared
