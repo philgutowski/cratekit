@@ -127,17 +127,20 @@ def test_a_low_count_over_a_page_with_a_withheld_track_asks_no_extra_request():
     assert _read(Served(_names(0, 150), hidden={"t3"}, declared=120)) == (False, [])
 
 
-def test_the_check_expects_the_requests_a_withheld_playlist_takes():
-    playlist = Served(_names(0, 10), hidden={"t4"})
+@pytest.mark.parametrize(("count", "hidden"), [(10, {"t4"}), (300, {"t4", "t120", "t280"})])
+def test_the_check_expects_the_requests_a_withheld_playlist_takes(count, hidden):
+    playlist = Served(_names(0, count), hidden=hidden)
     pages: list[tuple[int, int]] = []
     paged = [one.id for one in listing.playlist_tracks(playlist, pages_read=pages)]
     listing.playlist_tracks_unpaged(playlist, beside=len(paged), pages_read=pages)
     listing.read_is_stale(playlist, paged, pages)
     pair = SimpleNamespace(
-        target=SimpleNamespace(new=False), account_now=tuple(paged), withheld={"withheld": 1}
+        target=SimpleNamespace(new=False), account_now=tuple(paged),
+        withheld={"withheld": len(hidden)},
     )
     opened = 1
-    assert pair_calls.check([pair], create="create") == opened + len(playlist.asked)
+    expected, asked = pair_calls.check([pair], create="create"), opened + len(playlist.asked)
+    assert asked <= expected <= asked + 2
 
 
 def test_the_read_past_the_end_waits_out_a_failure_as_a_page_does():

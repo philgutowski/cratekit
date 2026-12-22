@@ -286,8 +286,7 @@ def _lagging(account_id: str, name: str) -> CratekitError:
 def _served_stale(target: Target, name: str, short: Any) -> CratekitError:
     """The pair held whole for this run, its account side served stale and short of its count (R-2926).
 
-    NEVER CALLED WITHHELD: a read from where the listing ended served tracks it
-    does not hold. Held as :func:`_lagging` holds a pair, so an order still owed
+    NEVER CALLED WITHHELD: a read from further on does not agree with the listing. Held as :func:`_lagging` holds a pair, so an order still owed
     stays owed. The message names the retry, since a sync of every pair shows
     the message alone.
     """
@@ -300,8 +299,8 @@ def _served_stale(target: Target, name: str, short: Any) -> CratekitError:
     return refuse(
         LAGGING,
         f"the account playlist {name or target.account_id} declares {short.declared} "
-        f"track(s) and served {short.listed}, and a read from further on served tracks "
-        f"that are not among them, so what it served is from before a recent change; the "
+        f"track(s) and served {short.listed}, and a read from further on does not agree "
+        f"with them, so what it served is from before a recent change; the "
         f"pair was not synced this run and nothing was recorded for it, and {command} "
         f"tries it again in a few minutes",
         steps=(

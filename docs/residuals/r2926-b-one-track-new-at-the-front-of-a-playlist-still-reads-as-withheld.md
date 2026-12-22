@@ -17,6 +17,7 @@ withheld, removes and orders nothing on the account and leaves the snapshot
 where it was, so an order still owed stays owed; it does record the links it
 matched and say the pair synced, as for any withheld track. Reachability with
 one track is unmeasured live.
+Beside `r2926-a`, whose readers do not ask at all.
 
 **Closes when:** a sitting's readings (A297) name something else that differs, such
 as the version tag of a read from offset 0 beside one from a later offset. Ledger

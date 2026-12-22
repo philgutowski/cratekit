@@ -16,6 +16,7 @@ on the account and recorded the two old tracks as the account's side, so taking
 that track off on Tidal before the next sync would read as one to put back. The
 next right read plans no wrong write by itself, since both sides hold the track.
 A lost answer and a stale read are each measured live; the two together are not.
+Beside `r2926-a`, the readers that do not ask at all.
 
 **Closes when:** the read back after an unconfirmed add is held to the declared
 count, by `listing.read_is_stale`, and a stale one leaves the pair pending. Ledger

@@ -243,7 +243,23 @@ description = "check: a withheld playlist's extra requests are not counted"
 file = "src/cratekit/sync/pair_calls.py"
 surface = "user"
 tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
-old = '''                calls += 2
-'''
-new = '''                calls += 0
-'''
+old = '''calls += 2 * min('''
+new = '''calls += 0 * min('''
+
+[[rows]]
+id = "K2_stale_check_asks_for_a_new_run"
+description = "pair_check: lists only served stale are answered by a new run, which leaves the order owed"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''waits = all(one.lags for one in moved)'''
+new = '''waits = False'''
+
+[[rows]]
+id = "K3_one_moved_list_waits"
+description = "pair_check: a list that moved beside a stale one is told to wait, so its continue refuses again"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
+old = '''waits = all(one.lags for one in moved)'''
+new = '''waits = any(one.lags for one in moved)'''

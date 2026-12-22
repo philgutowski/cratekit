@@ -916,7 +916,12 @@ def sync_pair(ctx) -> Envelope:
             if held:
                 before = _spent()
                 try:
-                    listed = check(cfg, planned, steps, store=store, unread=steps_unread)
+                    listed = check(
+                        cfg, planned, steps, store=store, unread=steps_unread,
+                        continues=shlex.join(
+                            ["crate", "--run", run_id, *(ctx.run.argv or VERB_PATH)]
+                        ),
+                    )
                 except CratekitError as exc:
                     if not refused_stale(exc):
                         raise

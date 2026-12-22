@@ -7,9 +7,10 @@ import pytest
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs, tidal_account
-from cratekit.sync import pair_cli
+from cratekit.sync import pair_check, pair_cli
 from tests import outbound_fakes
 from tests._sync_builders import exited, failed
+from tests.cli_drive import drive
 from tests.test_outbound_stale_count import SwappedClient
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -197,10 +198,50 @@ def test_a_read_that_turns_stale_after_the_plan_stops_the_write_saying_so(world,
     (moved,) = envelope["cause"]["detail"]["moved"]
     assert moved["playlist_id"] == account_id
     assert "was served stale: it declares 3 track(s) and served 2" in moved["why"]
+    assert "were not served as they stand now" in envelope["cause"]["message"]
+    assert envelope["cause"]["remediation"]["steps"] == [
+        f"wait a few minutes for the provider to serve them as they stand, then continue "
+        f"the run: crate --run {envelope['run_id']} sync pair"
+    ]
     assert envelope["cause"]["detail"]["let_go"] == []
     assert world.account.playlists[account_id] == ["t1", "t2", "t4"]
     assert world.held(rekordbox) == ["1", "2", "6"]
     assert pairs.PairStore(cfg).get(account_id).account == held.account
+
+
+def test_the_continue_a_stale_check_names_writes_the_plan_once_the_read_is_right(
+    world, cfg, monkeypatch
+):
+    rekordbox, account_id = _pair(world)
+    world.rekordbox_add(rekordbox, "6")
+    world.account.playlists[account_id] = ["t1", "t2", "t4"]
+    old: dict[str, list[str]] = {}
+    _served_from_before(world, monkeypatch, old)
+    real = pair_cli.check
+
+    def check(*args, **kwargs):
+        old[account_id] = ["t1", "t2"]
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pair_cli, "check", check)
+    stopped = failed(sync())
+    monkeypatch.setattr(pair_cli, "check", real)
+    old.clear()
+    named = stopped["cause"]["remediation"]["steps"][0].rpartition(": crate ")[2]
+    exited(drive(named.split()))
+    # The order the same two changes sync to with no stale read between.
+    assert world.account.playlists[account_id] == ["t1", "t2", "t6", "t4"]
+    assert world.held(rekordbox) == ["1", "2", "6", "4"]
+
+
+def test_a_list_that_moved_beside_one_served_stale_asks_for_a_new_run(cfg):
+    moved = [
+        pair_check.Moved("account", "one", "One", "was served stale", lags=True),
+        pair_check.Moved("account", "two", "Two", "lists another track"),
+    ]
+    refused = pair_check._stale(cfg, moved, begun=False, unread="", continues="crate --run R")
+    assert refused.cause.remediation.steps == (pair_check.AGAIN,)
+    assert "2 list(s) moved since the plan" in refused.cause.message
 
 
 def test_an_order_refused_over_a_stale_read_names_the_command_that_continues_it(

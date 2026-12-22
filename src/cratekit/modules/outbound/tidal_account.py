@@ -730,8 +730,8 @@ class TidalAccount(Reads):
         ):
             raise _refused(
                 f"the playlist {playlist_id} declares {declared} track(s) and served "
-                f"{len(members)}, and a read from further on served tracks that are not "
-                f"among them, so what it served is from before a recent change and which "
+                f"{len(members)}, and a read from further on does not agree with them, "
+                f"so what it served is from before a recent change and which "
                 f"position holds which track is not known; nothing was sent on that reading",
                 "wait a few minutes for the provider to serve the playlist as it stands, "
                 "then run it again",

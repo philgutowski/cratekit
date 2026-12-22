@@ -218,9 +218,10 @@ def check(pairs: Iterable[Any], *, create: str) -> int:
             # Listed with its unpaged read beside the window (U226).
             calls += judged_calls(len(one.account_now))
             if one.withheld:
-                # R-2926. Asked again past where its listing ended short, and
-                # from its start when that serves only what it listed.
-                calls += 2
+                # R-2926. Each page that ended short is asked again from where it
+                # ended, and from its start when that serves only what it listed.
+                hidden = int(one.withheld.get("withheld", 0))
+                calls += 2 * min(hidden, pages(len(one.account_now) + hidden))
             continue
         place = one.place
         if place is None:
