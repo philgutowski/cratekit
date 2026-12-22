@@ -1560,3 +1560,38 @@ def test_an_exported_copy_its_record_names_is_renamed_though_a_crate_keeps_the_o
     assert code == int(ExitCode.OK), done
     assert remote.renamed == [(remote_id, NEW_SET)]
     assert ledger.playlist_remote_id(cfg, f"INSPIRATION/{NEW_SET}") == remote_id
+
+
+def test_a_change_pending_before_the_write_is_refused_by_its_own_check_after_a_flushing_recheck(
+    library, monkeypatch
+):
+    """U1174: SQLAlchemy 2.1 flushes in the recheck's reads and 2.0 does not, forced here.
+
+    A reading before taken after the recheck held the pending rename, so the
+    renames' own check saw no change; it is taken first, without the flush.
+    """
+    from cratekit.core import tree_registry
+
+    cfg, ids = library
+    _node(cfg, "Mix 2026-10-27", under=ids.inbox)
+    registry = tree_registry.read(cfg)
+    approved = redate_cli.planned(cfg, declared=DECLARED, registry=registry, account=False)
+    assert approved.renames, "the plan renames something, so the write reaches its check"
+    before = _names(cfg)
+    real_recheck, real_write = redate._recheck, redate.write
+
+    def flushing(db, *args):
+        db.session.flush()
+        return real_recheck(db, *args)
+
+    def pending(cfg, db, *args, **kwargs):
+        db.get_playlist(ID=ids.elsewhere).Name = "Renamed Pending"
+        return real_write(cfg, db, *args, **kwargs)
+
+    monkeypatch.setattr(redate, "_recheck", flushing)
+    monkeypatch.setattr(redate, "write", pending)
+    with pytest.raises(CratekitError) as caught:
+        redate_cli.written(cfg, approved, registry)
+    assert caught.value.cause.reason == "whitelist-violation", caught.value.cause
+    assert "the renames reached rows the plan did not name" in caught.value.cause.message
+    assert _names(cfg) == before

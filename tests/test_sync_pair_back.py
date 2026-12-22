@@ -633,3 +633,31 @@ def test_a_playlist_made_from_the_account_is_adds_only_and_written_on_a_marked_h
     assert shown["rehearsal_verdict"]["verdict"] == "skipped"
     exited(sync())
     assert marked == [True], "the reverse made playlist's handle was not marked adds only"
+
+
+def test_a_change_pending_before_the_write_is_refused_by_its_own_check_after_a_flushing_recheck(
+    world, cfg, gig, monkeypatch
+):
+    """U1174: SQLAlchemy 2.1 flushes in ``recheck``'s textual read and 2.0 does not.
+
+    A flush there, forced here on every version, put the pending rename into a
+    reading taken after it, so the write's own check saw no change. The reading
+    before is taken first, without the flush, as the twins' write takes it.
+    """
+    home = _home(world, "GIG READY", "GIG READY Closer")
+    opener = in_rekordbox(world, gig)["Opener"]
+    real = pair_reverse.recheck
+
+    def flushing(db, *args):
+        db.session.flush()
+        return real(db, *args)
+
+    monkeypatch.setattr(pair_reverse, "recheck", flushing)
+    with _live(cfg) as handle, pytest.raises(Exception) as caught:
+        handle.get_playlist(ID=opener).Name = "Renamed Pending"
+        pair_reverse.create(cfg, handle, home, ("4",), source="test", analysis_roots=["/x"])
+    assert getattr(caught.value, "cause", None) is not None, caught.value
+    assert caught.value.cause.reason == "whitelist-violation", caught.value.cause
+    assert "the twins' write reached rows the plan did not name" in caught.value.cause.message
+    assert opener in caught.value.cause.message
+    assert in_rekordbox(world, gig) == {"Opener": opener}

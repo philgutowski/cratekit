@@ -56,6 +56,11 @@ def _no_trash(path: Path) -> TrashStatus:
     return TrashStatus(layout, False, f"{layout.files} is not writable by this account")
 
 
+#: The ranges and versions a green machine carries (U1174), the bounds as pyproject declares them.
+PROVEN_RANGES = {"sqlalchemy": "<2.2,>=2.1.10", "rapidfuzz": "<5,>=4.0.1"}
+PROVEN_VERSIONS = {"SQLAlchemy": "2.1.10", "rapidfuzz": "4.0.1"}
+
+
 def green(**overrides) -> _Probes:
     """A machine on which every check passes, minus whatever a caller breaks."""
     defaults = dict(
@@ -72,6 +77,8 @@ def green(**overrides) -> _Probes:
         environment_credential=lambda _name: None,
         installed_app_version=lambda _cfg: INSTALLED_APP_VERSION,
         binding_pin_problem=lambda _cfg: None,
+        dependency_ranges=lambda: dict(PROVEN_RANGES),
+        installed_version=PROVEN_VERSIONS.get,
         rclone_remotes=lambda _rclone: {},
         checkout_root=lambda: None,
         trash_probe=_usable_trash,
