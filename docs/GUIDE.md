@@ -1059,8 +1059,22 @@ them under `pair_downloads_taken`.
   record is not kept: move what arrived out, then land the pass with the
   `crate intake land` the refusal names. `label sync --go`'s tail refuses the
   same way.
-- Two staged files with one ISRC stop `name apply`; keep one, move the other
-  out, and continue.
+- One recording downloaded from two releases is kept once (U1198). When files
+  this pass downloaded would take one name, `crate sync land` decodes them:
+  equal audio (samples, rate and channels) is one recording, so the copy with
+  the earliest release date is kept, an undated one last, then the lower
+  provider id, and the pass goes on. Each playlist that asked for either holds
+  the kept one, and no later pass downloads the other. Nothing is deleted: the
+  others move to a folder beside download staging, `<staging>-duplicates/<pass>/`,
+  where you may delete them, and the report's `one-recording` row and
+  `data.summary.set_aside` name each copy, where it went and which was kept.
+- Any other two staged files of one name, or with one ISRC, stop at `name
+  apply` as before; keep one, move the other out, and continue. The pass's
+  `left-in-place` row says why it settled nothing: the audio differs, a file
+  does not decode whole, one is not this pass's own download or is in the
+  collection, or the kept copy would not answer every row that asked. `name
+  apply` run by hand, `label sync --go`, `intake land-set` and `sync bandcamp`
+  never settle one.
 - `crate sync land` says where its time went (U1127): `data.summary.timings`
   holds one row a step in the order it ran, `step`, `started`, `ended` and
   `seconds`, kept when a step refuses. A continued pass appends its rows to

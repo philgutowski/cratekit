@@ -58,8 +58,9 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import functools
 import shlex
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -1762,6 +1763,41 @@ def _arrived(
         return exc
 
 
+def _one_recording(
+    report: _Pass, cfg: config.Config, name: str, plan: Mapping[str, Any]
+) -> bool:
+    """Set aside the second copies of one recording ``name apply`` held back (U1198).
+
+    ``plan`` is the naming plan. Answers whether any was, and says each copy set
+    aside and each group left in place, with why, in the pass's report.
+    """
+    from cratekit.intake import one_recording  # noqa: PLC0415 - one module's reading
+
+    try:
+        with jobs.open_store() as store:
+            own = _own_downloads(store, name, cfg)
+    except (CratekitError, OSError):
+        return False
+    found = one_recording.settle(cfg, name, own, plan.get("items") or ())
+    if found.settled:
+        report.summary[one_recording.SET_ASIDE_KEY] = [one.to_json() for one in found.settled]
+        said = "; ".join(one.sentence() for one in found.settled)
+        report.note("one-recording", "info", said)
+    if found.left:
+        report.note("left-in-place", "info", "; ".join(one.sentence() for one in found.left))
+    return bool(found.settled)
+
+
+def _less_set_aside(
+    report: _Pass, before: staged_reading.Settled
+) -> staged_reading.Settled:
+    """``before`` without the copies this tail set aside, so only an arrival changes the count."""
+    from cratekit.intake import one_recording  # noqa: PLC0415 - one module's key
+
+    gone = sum(len(one["aside"]) for one in report.summary.get(one_recording.SET_ASIDE_KEY) or ())
+    return dataclasses.replace(before, count=before.count - gone)
+
+
 def _planned_over(changed: CratekitError, stop: _Attend) -> CratekitError:
     """The arrival refusal for a landing already planned, saying not to answer its gate."""
     run = (stop.cause.detail or {}).get("run_id")
@@ -1996,7 +2032,11 @@ def _sync_land(ctx: Context) -> Envelope:
             report.summary["downloaded"] = _download(report, listed, cfg)
             before = _alone(report, cfg, staging, name, TAG)
         try:
-            folder = tail.through_name(report, staging, cfg, name)
+            settle = functools.partial(_one_recording, report, cfg, name)
+            try:
+                folder = tail.through_name(report, staging, cfg, name, settle)
+            finally:
+                before = _less_set_aside(report, before)
             # Nothing may have arrived while the tail ran.
             changed = _arrived(cfg, staging, name, before)
             if changed is not None:

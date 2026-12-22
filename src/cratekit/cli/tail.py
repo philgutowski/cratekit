@@ -196,18 +196,23 @@ class Stop(Exception):
     ends the verb blocked and not failed (``cause.rebuilt``).
     """
 
-    def __init__(self, step: str, error: CratekitError, *, continues: bool = True) -> None:
+    def __init__(
+        self, step: str, error: CratekitError, *, continues: bool = True,
+        data: Mapping[str, Any] | None = None,
+    ) -> None:
         super().__init__(error.cause.message)
         self.step = step
         self.error = error
+        #: What the step's envelope carried beside its refusal, such as a plan.
+        self.data = dict(data or {})
         #: Whether continuing can get past this stop once its cause is mended;
         #: a job that ended cannot be driven again.
         self.continues = continues
 
     @classmethod
-    def of(cls, step: str, cause: Cause) -> Stop:
+    def of(cls, step: str, cause: Cause, data: Mapping[str, Any] | None = None) -> Stop:
         """A stop whose cause arrived over a child's envelope, with no exception in hand."""
-        return cls(step, CratekitError(cause))
+        return cls(step, CratekitError(cause), data=data)
 
 
 class Attend(Exception):
@@ -428,7 +433,7 @@ def required(chain: Chain, step: str, argv: Sequence[str]) -> dict[str, Any]:
         cause = cause_of(chain, step, argv, code, envelope)
         if cause.code in gates.GATE_CODES:
             raise Attend(step, argv, cause)
-        raise Stop.of(step, cause)
+        raise Stop.of(step, cause, envelope.get("data"))
     return envelope
 
 
@@ -689,14 +694,29 @@ def name_argv(folder: Path) -> list[str]:
     return ["-d", f"{NAME_GATE}={NAME_OPTION}", "name", "apply", "--root", str(folder)]
 
 
-def name(chain: Chain, folder: Path, cfg: config.Config | None = None) -> None:
+#: What a chain does about the files its ``name apply`` held back, given the
+#: plan that held them: whether it settled any, so the step runs once more.
+Settle = Callable[[Mapping[str, Any]], bool]
+
+
+def name(
+    chain: Chain, folder: Path, cfg: config.Config | None = None, settle: Settle | None = None
+) -> None:
     """``name apply`` over the ABSOLUTE staging folder, its confirm answered inline.
 
-    A refusal over a second copy of one recording names the passes that
-    downloaded it (U212); ``cfg`` keeps that to this library's jobs.
+    A ``rename-incomplete`` is handed to ``settle`` where the chain gives one
+    (U1198), and the verb runs ONCE more when it settled any. A refusal over a
+    second copy of one recording names the passes that downloaded it (U212);
+    ``cfg`` keeps that to this library's jobs.
     """
     try:
-        envelope = required(chain, NAME, name_argv(folder))
+        try:
+            envelope = required(chain, NAME, name_argv(folder))
+        except Stop as stop:
+            held = stop.error.cause.reason == RENAME_INCOMPLETE
+            if settle is None or not held or not settle(stop.data):
+                raise
+            envelope = required(chain, NAME, name_argv(folder))
     except Stop as stop:
         raise second_copies(stop, cfg) from None
     totals = (envelope.get("data") or {}).get("totals") or {}
@@ -917,12 +937,14 @@ def after_landing(stop: Attend) -> tuple[str, ...] | None:
 
 
 def through_name(
-    chain: Chain, folder: Path, cfg: config.Config, pass_name: str | None = None
+    chain: Chain, folder: Path, cfg: config.Config, pass_name: str | None = None,
+    settle: Settle | None = None,
 ) -> Path:
     """The tail in its order over ``folder``, ending with ``name apply``; the absolute folder.
 
     Every step succeeds or ends the chain. ``folder`` is made absolute here.
-    ``pass_name`` is the pass whose playlists vote in the genre guess (U172).
+    ``pass_name`` is the pass whose playlists vote in the genre guess (U172),
+    and ``settle`` what a chain does about files held for one name (:func:`name`).
     """
     folder = folder.expanduser().absolute()
     chain.summary["staging"] = str(folder)
@@ -933,7 +955,7 @@ def through_name(
             with chain.timed(GUESS):
                 guess(chain, folder, pass_name)
     with chain.timed(NAME):
-        name(chain, folder, cfg)
+        name(chain, folder, cfg, settle)
     return folder
 
 

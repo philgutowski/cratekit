@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import struct
+import wave
 from pathlib import Path
 
 import pytest
@@ -407,3 +408,85 @@ def test_a_file_only_ffmpeg_reads_is_decoded_once_and_its_centre_cut(monkeypatch
     assert rate == 22050
     assert seen.ffmpeg == 1 and seen.loads == []
     assert np.array_equal(np.asarray(window).ravel(), np.arange(900, 2100, dtype=np.float32))
+
+
+# ── One digest of the decoded audio (U1198) ──────────────────────────────────
+def _encoded(tmp_path, name: str, pcm, *extra: str) -> Path:
+    source = write_wav(tmp_path / f"{name}.source.wav", pcm)
+    out = tmp_path / name
+    ffmpeg("-i", str(source), *extra, str(out))
+    return out
+
+
+def test_one_audio_has_one_digest_whatever_its_container_compression_and_tags(tmp_path):
+    from cratekit.core import tags
+
+    pcm = pcm16(1.0)
+    fast = _encoded(tmp_path, "fast.flac", pcm, "-compression_level", "0")
+    small = _encoded(tmp_path, "small.flac", pcm, "-compression_level", "12")
+    assert tags.write_tags(small, {"title": "Sun Path", "artist": "Aurora Bloom"})
+    alac = _encoded(tmp_path, "one.m4a", pcm, "-c:a", "alac")
+    assert fast.read_bytes() != small.read_bytes()
+    assert len({decode.pcm_digest(path) for path in (fast, small, alac)}) == 1
+
+
+def test_another_sample_rate_or_channel_count_is_another_digest(tmp_path):
+    pcm = pcm16(1.0)
+    whole = _encoded(tmp_path, "whole.flac", pcm)
+    off = pcm.copy()
+    off[-1, 1] += 1
+    sample = _encoded(tmp_path, "sample.flac", off)
+    # The same sample values under another header: only the rate differs.
+    rate = _encoded(tmp_path, "rate.flac", pcm, "-af", "asetrate=48000")
+    mono = _encoded(tmp_path, "mono.flac", pcm.reshape(-1, 1))
+    assert len({decode.pcm_digest(path) for path in (whole, sample, rate, mono)}) == 4
+
+
+def test_a_24_bit_difference_below_16_bits_is_another_digest(tmp_path):
+    """The digest is not taken at ffmpeg's own 16 bit default."""
+    loud = _encoded(tmp_path, "a.flac", pcm16(1.0), "-sample_fmt", "s32")
+    off = tmp_path / "b.flac"
+    ffmpeg("-i", str(loud), "-af", "volume=0.999999:precision=double",
+           "-sample_fmt", "s32", str(off))
+    assert decode.pcm_digest(loud) != decode.pcm_digest(off)
+
+
+def test_a_flac_with_a_frame_ffmpeg_drops_unsaid_has_no_digest(tmp_path):
+    """ffmpeg 6.1 exits 0 and says nothing over a zeroed stretch of a FLAC, so
+    only the length its header declares shows it."""
+    out = tmp_path / "whole.flac"
+    ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=2", str(out))
+    assert decode.pcm_digest(out)
+    data = bytearray(out.read_bytes())
+    middle = len(data) // 2
+    data[middle : middle + 2000] = bytes(2000)
+    damaged = tmp_path / "damaged.flac"
+    damaged.write_bytes(bytes(data))
+    with pytest.raises(decode.DecodeFailed, match="its header declares 2.000 s"):
+        decode.pcm_digest(damaged)
+
+
+def test_a_file_cut_short_or_holding_no_sample_has_no_digest(tmp_path):
+    whole = _encoded(tmp_path, "whole.flac", pcm16(2.0))
+    cut = tmp_path / "cut.flac"
+    cut.write_bytes(whole.read_bytes()[: whole.stat().st_size // 2])
+    empty = tmp_path / "empty.wav"
+    with wave.open(str(empty), "wb") as handle:
+        handle.setparams((2, 2, NATIVE_RATE, 0, "NONE", ""))
+    for path in (cut, empty):
+        with pytest.raises(decode.DecodeFailed):
+            decode.pcm_digest(path)
+
+
+@pytest.mark.parametrize("codec", ["aac", "alac"])
+def test_a_whole_m4a_has_a_digest_though_its_header_counts_padding(tmp_path, codec):
+    source = write_wav(tmp_path / "source.wav", pcm16(1.5))
+    assert decode.pcm_digest(encode_m4a(tmp_path, source, codec))
+
+
+def test_a_decode_that_never_ends_is_killed_and_has_no_digest(tmp_path, monkeypatch):
+    whole = _encoded(tmp_path, "whole.flac", pcm16(1.0))
+    monkeypatch.setattr(decode, "_command", lambda _path, _codec: ["sleep", "30"])
+    monkeypatch.setattr(decode, "DECODE_TIMEOUT_SECONDS", 0.05)
+    with pytest.raises(decode.DecodeFailed):
+        decode.pcm_digest(whole)
