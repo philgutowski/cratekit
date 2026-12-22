@@ -3,6 +3,7 @@ lock twice in one process raises, so one acquisition is measurable (D1)."""
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
 import shlex
@@ -556,24 +557,36 @@ def test_the_screen_a_person_reads_carries_both_lines(installed, record):
 
 
 def test_the_dry_run_of_a_pull_names_the_snapshot_offered_and_every_flag(
-    installed, remote_log, tmp_path
+    installed, remote_log, tmp_path, monkeypatch
 ):
-    """The stamp the gate shows, not whatever is newest later, and the target quoted whole."""
+    """The stamp the gate shows, not whatever is newest later, and the target quoted whole.
+
+    The flags are the parser's own, so one added to the verb and not to the command
+    fails here: the gate would name the dry run of another restore.
+    """
     own = installed.library.volume_id
     scratch = tmp_path / "a scratch folder"
     scratch.mkdir()
+    # Typed from where the person stood, and named whole, so it is walked from anywhere.
+    monkeypatch.chdir(tmp_path)
 
     _code, refused = _drive(
         ["restore", "run", "--from-backup", "--include-mirror", "--snapshot-volume", own,
-         "--target", str(scratch)]
+         "--target", scratch.name]
     )
 
     facts = _gate_facts(refused)
     assert facts["off_machine"]["snapshot"] == STAMP
     assert shlex.split(facts["dry run"]) == [
         "crate", "restore", "run", "--from-backup", "--snapshot", STAMP,
-        "--snapshot-volume", own, "--include-mirror", "--target", str(scratch), "--dry-run",
+        "--snapshot-volume", own, "--include-mirror", "--target", str(scratch.resolve()),
+        "--dry-run",
     ]
+    parser = argparse.ArgumentParser(add_help=False)
+    restore_cli.build_run(parser, None)
+    declared = {flag for action in parser._actions for flag in action.option_strings}
+    # A discard names a session and a target takes none, so it is spelled in the test above.
+    assert declared - set(shlex.split(facts["dry run"])) == {"--discard"}
     _code, plain = _drive(["restore", "run", "--from-backup"])
     assert _gate_facts(plain)["dry run"] == (
         f"crate restore run --from-backup --snapshot {STAMP} --dry-run"

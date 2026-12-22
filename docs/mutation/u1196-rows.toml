@@ -65,6 +65,15 @@ tests = ["tests/test_restore_cli.py"]
 old = '''        words += ["--from-backup", "--snapshot", pulling.stamp]'''
 new = '''        words += ["--from-backup"]'''
 
+[[rows]]
+id = "G7_target_as_typed"
+description = "_dry_run_command: spell the target as typed, so the walk lands wherever it is run from"
+file = "src/cratekit/session/restore_cli.py"
+surface = "user"
+tests = ["tests/test_restore_cli.py"]
+old = '''            words += ["--target", str(target)]'''
+new = '''            words += ["--target", str(args.target)]'''
+
 # The exemption itself, by behaviour
 
 [[rows]]
