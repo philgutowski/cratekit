@@ -482,7 +482,7 @@ def _decide(
 
     readings = [rebuild.read_truth(Path(path)) for path in files]
     placements, gaps = rebuild.derive_from_taxonomy(
-        declared, readings, vocal_threshold=threshold
+        declared, readings, vocal_threshold=threshold, tools=cfg.library.tools_folder
     )
     plan: dict[tuple[str, str], list[str]] = {}
     destined: dict[str, str] = {}

@@ -681,8 +681,14 @@ def _refile(
     from cratekit.write import rebuild, routing_pass
 
     held = sorted(pid for pid in _live_in(db, content_id) if pid in tree.names)
+    # A TRACK ROUTING LEAVES ALONE KEEPS EVERY PLACE IT HOLDS (U1169): the
+    # derivation places it nowhere, which read as its places would leave them
+    # all, and this card removes nothing already filed. The genre half alone,
+    # since this step reads no configuration.
+    if rebuild.left_alone(moved, tools=None) is not None:
+        return {"leave": (), "join": (), "missing": (), "untagged": ()}
     placements, _gaps = rebuild.derive_from_taxonomy(
-        declared, [moved], vocal_threshold=vocal_threshold,
+        declared, [moved], vocal_threshold=vocal_threshold, tools=None,
         carries_vox=_carries(tagged or frozenset(), content_id),
     )
     missing: list[str] = []
@@ -920,7 +926,7 @@ def _peak_memberships(
     make: list[tuple[str, str, str]] = []
     missing: list[str] = []
     unreached: set[str] = set()
-    for bucket_id, word in rebuild.filed_genres(declared, moved):
+    for bucket_id, word in rebuild.filed_genres(declared, moved, tools=None):
         places = band_places(declared, bucket_id)
         target = routing.energy_sub(
             declared, bucket_id, moved.energy, source_genre=word or "", peak=moved.peak
@@ -975,7 +981,9 @@ def _untagged_held(
     """
     from cratekit.write import rebuild, routing_pass
 
-    scored, _gaps = rebuild.derive_from_taxonomy(declared, [moved], vocal_threshold=vocal_threshold)
+    scored, _gaps = rebuild.derive_from_taxonomy(
+        declared, [moved], vocal_threshold=vocal_threshold, tools=None
+    )
     placed = set(placements)
     found = (
         tree.playlists.get(routing_pass.destination(declared, entry.bucket, entry.sub))

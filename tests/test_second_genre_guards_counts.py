@@ -110,8 +110,8 @@ def test_the_second_bucket_files_by_the_second_genres_own_word():
     """Minimal / Deep Tech's genre sub is fed by Rominimal alone, reached by the second word."""
     truth = rebuild.Truth(location="/m/t.flac", genre=DEEP, energy=8, second_genre=ROMINIMAL)
     filed = (("deep_house", DEEP), ("minimal_deep_tech", ROMINIMAL))
-    assert rebuild.filed_genres(DECLARED, truth) == filed
-    placements, _gaps = rebuild.derive_from_taxonomy(DECLARED, [truth], vocal_threshold=None)
+    assert rebuild.filed_genres(DECLARED, truth, tools=None) == filed
+    placements, _gaps = rebuild.derive_from_taxonomy(DECLARED, [truth], vocal_threshold=None, tools=None)
     assert {(one.bucket, one.sub) for one in placements} == {
         ("deep_house", "high"), ("minimal_deep_tech", "high"), ("minimal_deep_tech", "rominimal"),
     }

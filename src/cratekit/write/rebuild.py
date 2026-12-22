@@ -20,7 +20,7 @@ verb name, which the layering guard forbids as a string constant below the CLI.
 from __future__ import annotations
 
 import logging
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, fields, replace
 from datetime import datetime
 from pathlib import Path
@@ -196,9 +196,16 @@ def derive_from_taxonomy(
     truth: Iterable[Truth],
     *,
     vocal_threshold: float | None,
+    tools: str | None,
     carries_vox: Callable[[str], bool] | None = None,
 ) -> tuple[tuple[DeclaredPlacement, ...], tuple[str, ...]]:
     """Route every file through the declared rules. Returns placements and gaps.
+
+    A FILE ROUTING LEAVES ALONE IS PLACED NOWHERE (U1169), by
+    :func:`filed_genres`: one under the tools folder ``tools``, or one whose
+    genre is punctuation alone. ``tools`` is required, the configured
+    ``library.tools_folder`` or None from a caller that reads no configuration,
+    so no derivation forgets it.
 
     The rules are :mod:`cratekit.core.routing`'s, called rather than restated.
     AN ADDITIVE SUB-PLAYLIST THIS DERIVATION HAS NO SIGNAL FOR IS A REFUSAL (P4),
@@ -239,7 +246,7 @@ def derive_from_taxonomy(
 
     out: list[DeclaredPlacement] = []
     for entry in truth:
-        for bucket_id, word in filed_genres(declared, entry):
+        for bucket_id, word in filed_genres(declared, entry, tools=tools):
             sub = routing.energy_sub(
                 declared, bucket_id, entry.energy, source_genre=word or "", peak=entry.peak
             )
@@ -265,9 +272,13 @@ def derive_from_taxonomy(
 
 
 def filed_genres(
-    declared: taxonomy.Taxonomy, entry: Truth
+    declared: taxonomy.Taxonomy, entry: Truth, *, tools: str | None
 ) -> tuple[tuple[str, str | None], ...]:
     """Each bucket one file is filed into, with the genre word that names it.
+
+    NONE FOR A FILE ROUTING LEAVES ALONE (U1169), asked before any bucket is
+    chosen, by :func:`cratekit.core.routing.left_alone`: the one exclusion
+    every filer reads, so a separator is never planned into the fallback.
 
     The genre's bucket first, by the resolver's four tiers as ever, then the
     second genre's when :func:`cratekit.core.routing.second_bucket` names one
@@ -275,11 +286,31 @@ def filed_genres(
     genre sub of the second folder answers to the second genre, and the one
     energy reading puts the track in the same band of both.
     """
+    if left_alone(entry, tools=tools) is not None:
+        return ()
     first = routing.resolve_bucket(declared, entry.genre).bucket_id
     second = routing.second_bucket(declared, entry.genre, entry.second_genre)
     if second is None:
         return ((first, entry.genre),)
     return ((first, entry.genre), (second, entry.second_genre))
+
+
+def left_alone(entry: Truth, *, tools: str | None) -> routing.LeftAlone | None:
+    """Why routing leaves one file's reading out of the genre tree, or None (U1169)."""
+    return routing.left_alone(entry.genre, path=entry.location, tools=tools)
+
+
+def left_alone_message(location: str, why: routing.LeftAlone, *, root: Path | str) -> str:
+    """One file routing left alone, as the gate names it: its path under the root, and why."""
+    shown = location
+    with suppress(ValueError):
+        shown = str(Path(location).relative_to(Path(root)))
+    reason = (
+        "it is in the tools folder"
+        if why is routing.LeftAlone.TOOLS_FOLDER
+        else "its genre is punctuation alone"
+    )
+    return f"left alone: {shown}, not filed into the genre tree, since {reason}"
 
 
 def not_derived(
@@ -684,6 +715,9 @@ class Membership(NamedTuple):
     #: The vocal placements the file's score would make and the vox My Tag does
     #: not (R-2056), for the check to name apart; empty unless the tag was read.
     untagged: tuple[DeclaredPlacement, ...] = ()
+    #: Every file read whose track routing leaves alone (U1169), as
+    #: ``(location, why)`` in reading order, for a gate to name.
+    left_alone: tuple[tuple[str, routing.LeftAlone], ...] = ()
 
 
 def declared_membership(
@@ -726,8 +760,10 @@ def declared_membership(
     music = Path(cfg.library.root) / cfg.library.music_dir
     # Read once: the score's routing walks the same readings a second time.
     readings = tuple(library_truth(music) if truth is None else truth)
+    tools = cfg.library.tools_folder
     placements, gaps = derive(
-        declared, readings, vocal_threshold=vocal_threshold, carries_vox=carries_vox
+        declared, readings, vocal_threshold=vocal_threshold, tools=tools,
+        carries_vox=carries_vox,
     )
     if not placements:
         raise refuse(
@@ -753,8 +789,15 @@ def declared_membership(
             origin=("tree_rebuild",),
             detail={"source": str(source), "music_dir": str(music), "not_compared": list(gaps)},
         )
-    untagged = _untagged(declared, readings, placements, vocal_threshold, derive, carries_vox)
-    return Membership(placements, gaps, untagged)
+    untagged = _untagged(
+        declared, readings, placements, vocal_threshold, derive, carries_vox, tools
+    )
+    left = tuple(
+        (entry.location, why)
+        for entry in readings
+        if (why := left_alone(entry, tools=tools)) is not None
+    )
+    return Membership(placements, gaps, untagged, left)
 
 
 def _untagged(
@@ -764,6 +807,7 @@ def _untagged(
     vocal_threshold: float | None,
     derive: Callable[..., Any],
     carries_vox: Callable[[str], bool] | None,
+    tools: str | None,
 ) -> tuple[DeclaredPlacement, ...]:
     """The vocal placements the score makes over ``readings`` and the tag does not (R-2056).
 
@@ -776,7 +820,7 @@ def _untagged(
         return ()
     vocal = _additive_ids(declared, taxonomy.SIGNAL_VOX)
     placed = set(placements)
-    scored, _gaps = derive(declared, readings, vocal_threshold=vocal_threshold)
+    scored, _gaps = derive(declared, readings, vocal_threshold=vocal_threshold, tools=tools)
     return tuple(entry for entry in scored if entry.sub in vocal and entry not in placed)
 
 
@@ -1097,9 +1141,11 @@ def report_convergence(
     derived = tree.membership(
         source=registry.derivation_source(tree_id), vocal_threshold=vocal_threshold, truth=truth
     )
-    return tree.compare(
+    report = tree.compare(
         *tree.favorites(derived.placements, derived.not_compared), derived.untagged
     )
+    # WHAT ROUTING LEFT ALONE (U1169), for the gate to name; not a difference.
+    return replace(report, left_alone=derived.left_alone) if derived.left_alone else report
 
 
 class VoxFiling(NamedTuple):
@@ -1445,8 +1491,9 @@ def rebuild_tree(
     )
     root_id = tree_registry.anchored_root(tree_id, registry, root_exists=root_exists)
     # The vox My Tag is read once, before the write; a rebuild writes no tag.
-    derived, not_compared, untagged = tree.membership(
-        source=source, vocal_threshold=vocal_threshold, truth=truth
+    derivation = tree.membership(source=source, vocal_threshold=vocal_threshold, truth=truth)
+    derived, not_compared, untagged = (
+        derivation.placements, derivation.not_compared, derivation.untagged
     )
     # THE GENRE FAVORITES ARE READ OFF THE TREE AS IT STANDS for the before
     # check, and again off the tree the first write leaves (U119).
