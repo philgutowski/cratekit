@@ -189,6 +189,10 @@ def paginate(
         pages += 1
         for item in page:
             _take(items, seen, item, key)
+        if total is not None and len(items) > total:
+            # U1201. MORE READ THAN DECLARED: the count is stale and ends nothing, or a
+            # page short by one unservable item past it would end the walk early.
+            total = None
 
         if stop is StopRule.SHORT_PAGE and len(page) < page_size:
             break
@@ -674,7 +678,7 @@ def _is_count(declared: Any) -> bool:
     return isinstance(declared, int) and not isinstance(declared, bool) and declared >= 0
 
 
-def playlist_tracks_unpaged(playlist: Any, **retry: Any) -> list[Any]:
+def playlist_tracks_unpaged(playlist: Any, *, beside: int = 0, **retry: Any) -> list[Any]:
     """The client's own read of a playlist with no window, as served now (U226).
 
     The window read can lag a move for minutes while this read is current. The
@@ -686,6 +690,10 @@ def playlist_tracks_unpaged(playlist: Any, **retry: Any) -> list[Any]:
     part (R-1360). That a later page is served current and that the tag is per
     playlist are not measured live. :func:`judge_window` holds the result to the
     declared count, and a signature fault raises :class:`ListingNotPaginated`.
+
+    ``beside`` is how many tracks the window read. Above the declared count it says
+    the count is stale and ends nothing (U1201), so the walk goes on past it to a
+    short page: otherwise a first page alone could read as the whole playlist.
     """
     def call(offset: int) -> Callable[[int, int], Any]:
         def ask(_limit: int, _offset: int) -> Any:
@@ -703,12 +711,12 @@ def playlist_tracks_unpaged(playlist: Any, **retry: Any) -> list[Any]:
 
     rows = list(fetch_with_retry(call(0), limit=0, offset=0, **retry) or [])
     declared = getattr(playlist, "num_tracks", None)
-    if not _is_count(declared) or len(rows) >= declared or len(rows) < 2:
+    if not _is_count(declared) or len(rows) < 2:
         return rows
     step = len(rows)
     tag = getattr(playlist, "_etag", None)
-    for _ask in range(declared):
-        if len(rows) >= declared:
+    for _ask in range(max(declared, PAGE_CAPS["playlist_tracks"])):
+        if len(rows) >= declared and beside <= declared:
             break
         offset = len(rows) - 1
         page = list(fetch_with_retry(call(offset), limit=0, offset=offset, **retry) or [])

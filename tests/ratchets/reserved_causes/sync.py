@@ -46,7 +46,10 @@ KEBAB_LITERALS = {
         'sync-pair-replanned',
     ],
     # 2026-11-22, U304: sync pair's verb split into its modules.
-    'sync/pair_cli.py': ['sync-pair-rehearsed', 'sync-pair-resumed', 'sync-pair-steps-unread'],  # U1095 joined
+    # 2026-12-22, U1201: the account's stale count, whose stop names the retry as a step.
+    'sync/pair_cli.py': [
+        'count-stale', 'sync-pair-rehearsed', 'sync-pair-resumed', 'sync-pair-steps-unread',
+    ],  # U1095 joined
     # 2026-11-04, U202: the later change calls joined.
     'sync/pair_merge.py': ['addition-later', 'removal-later', 'time-unknown'],
     # 2026-12-11, U1115: a pair read whole is held, and a plan stopped part way gates what it read.

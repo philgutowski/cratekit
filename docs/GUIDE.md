@@ -3100,6 +3100,15 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that longer read cannot be taken whole while the paged read holds every
   track. The answer's
   `read_backs` say how many readings each write took and how long it waited.
+- Tidal can also keep declaring an old, lower track count for an hour or more
+  after a sync takes tracks off a playlist and puts others on. `sync pair`
+  asks for the count again on up to four readings. If it stays low, the order
+  is still sent when all four readings show the same order and hold exactly
+  the tracks this run's own writes left there; otherwise only that pair stops,
+  saying the track count is stale, and the `crate --run RUN sync pair` it
+  names tries the order again a few minutes later without repeating what
+  already landed. Nothing is ever taken off a playlist while its count is
+  stale.
 
 ### Publish a playlist
 

@@ -1419,6 +1419,9 @@ def test_a_finish_whose_plan_read_no_account_passes_no_agreed_reading():
         def add_tracks(self, playlist_id, remote_ids):
             return tuple(remote_ids)
 
+        def writes_left(self, playlist_id):
+            return None
+
         def order_tracks(self, playlist_id, remote_ids, *, expect=None, begun=None):
             asked.append((playlist_id, tuple(remote_ids), expect))
             return tuple(remote_ids)

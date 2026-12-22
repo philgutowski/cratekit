@@ -643,10 +643,29 @@ def _write_account(
     account_after: tuple[str, ...]
     removed: tuple[str, ...] = ()
     added: tuple[str, ...] = ()
-    if one.account_removes:
+    # U1201. WHAT AN EARLIER COMMAND OF THIS RUN LEFT THERE. A listing holding
+    # exactly that shows its removals and additions landed, so they are not asked
+    # again: a removal needs a count the provider may still be serving low.
+    left = (
+        pair_stopped.left_by(steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING))
+        if one.account_order
+        else None
+    )
+    held = (
+        frozenset(left)
+        if left is not None and account_listed is not None and set(account_listed) == set(left)
+        else None
+    )
+    if held is not None and held.isdisjoint(one.account_removes):
+        removed = one.account_removes
+        done.account_removed = len(removed)
+    elif one.account_removes:
         removed = tuple(remote.remove_tracks(playlist_id, one.account_removes))
         done.account_removed = len(removed)
-    if one.account_adds:
+    if held is not None and held.issuperset(one.account_adds):
+        added = one.account_adds
+        done.account_added = len(set(added))
+    elif one.account_adds:
         added = tuple(remote.add_tracks(playlist_id, one.account_adds))
         done.account_added = len(set(added))
     if one.account_order:
@@ -692,6 +711,8 @@ def _write_account(
         # one marks it: one begun with no move sent stopped before any, so its
         # continue agrees first. The carried record counts when the steps are gone.
         continued = steps.has(STEP_ORDERING) or steps.carried(STEP_ORDERING) is not None
+        written = remote.writes_left(playlist_id)
+        left = written if written is not None else left
         # BEFORE THE FIRST MOVE (U210), and what the order is doing (U225), so a
         # later plan that finds it stopped reads its moves as this write's. THE
         # START IS WHAT THE ADAPTER ANSWERED, not what was asked: a track the
@@ -713,6 +734,7 @@ def _write_account(
                 ),
                 written=rekordbox_after is not None,
                 links=one.links,
+                left=left,
             ),
         )
         # R-1372. AND KEPT PAST THE RUN, before the first move: the run's steps are
@@ -748,6 +770,8 @@ def _write_account(
             if one.finishing_order and one.account_before
             else {}
         )
+        # U1201. What this run's own writes left, passed only when known.
+        proof = {"left": left} if left is not None else {}
 
         moves_sent: list[tuple[str, ...]] = []
 
@@ -778,7 +802,7 @@ def _write_account(
         try:
             sent = tuple(
                 remote.order_tracks(
-                    playlist_id, one.account_order, expect=expect, begun=begun, **agreed
+                    playlist_id, one.account_order, expect=expect, begun=begun, **agreed, **proof
                 )
             )
         except jobs.Parked:

@@ -202,6 +202,26 @@ def _window_lags(
     )
 
 
+def _count_stale(
+    identifier: str, declared: int, read: int, kept: str, why: str, note: dict[str, Any]
+) -> CratekitError:
+    """The refusal of a playlist declaring fewer tracks than were read (U1201).
+
+    No track this account cannot play makes a read LONGER than its count, so
+    the advice of a short read, to take those off, is never given here.
+    ``why`` says which part of the proof an order needs was missing.
+    """
+    return _refused(
+        f"the playlist {identifier} declares {declared} track(s) and {read} were read "
+        f"after {note['readings']} reading(s) and {_waited(note['waited'])} seconds, so "
+        f"the provider's track count is stale, left behind by a recent change; {why}, so "
+        f"{kept}; run it again once the provider has counted the playlist again",
+        "wait a few minutes for the provider to count the playlist again, then run it again",
+        Scope.SOURCE, playlist_id=identifier, problem="count-stale",
+        declared=str(declared), read=str(read),
+    )
+
+
 def _gone(playlist_id: str, doing: str) -> CratekitError:
     """A playlist the provider stopped having in the middle of a write."""
     return account.provider_failure(
@@ -243,6 +263,11 @@ class TidalAccount(Reads):
         #: U255. The object each playlist's membership was read through, so the
         #: adds after it send no open of their own; see :meth:`_held`.
         self._opened: dict[str, Any] = {}
+        #: U1201. Each playlist last read holding exactly its declared count and
+        #: no video, so with nothing hidden in it, and what this adapter's own
+        #: writes on such a reading left (:meth:`writes_left`).
+        self._counted: dict[str, list[str]] = {}
+        self._left: dict[str, list[str]] = {}
         self._reasons: dict[str, str] = {}
         #: U208. The identities whose last match took one of a tie.
         self._ties: set[str] = set()
@@ -368,9 +393,23 @@ class TidalAccount(Reads):
             # THROUGH A COPY, so the opened object keeps the tag and the length
             # its own open read together (U255, see :meth:`_held`).
             tracks = self._listed(playlist_id, copy.copy(opened))
-            self._members[playlist_id] = [_identifier(track) for track in tracks]
+            members = self._members[playlist_id] = [_identifier(track) for track in tracks]
             self._opened[playlist_id] = opened
+            videos = getattr(opened, "num_videos", None)
+            self._counted.pop(playlist_id, None)
+            if getattr(opened, "num_tracks", None) == len(members) and _count(videos) and videos == 0:
+                self._counted[playlist_id] = list(members)
         return self._members[playlist_id]
+
+    def writes_left(self, playlist_id: str) -> tuple[str, ...] | None:
+        """The tracks this adapter's own additions and removals left there, or None (U1201).
+
+        KEPT ONLY FROM A READING THAT HELD ITS DECLARED COUNT, so a track the
+        provider hides is never in doubt, with what each add's answer NAMED. A
+        later reading that lists anything else is not this run's playlist.
+        """
+        left = self._left.get(str(playlist_id))
+        return tuple(left) if left is not None else None
 
     def create_playlist(self, name: str) -> str:
         """Create one playlist on the account, private, and return its identifier.
@@ -387,6 +426,7 @@ class TidalAccount(Reads):
         identifier = _created(created, "playlist", doing)
         self._make_private(created, identifier)
         self._members[identifier] = []
+        self._counted[identifier] = []
         return identifier
 
     def _make_private(self, created: Any, identifier: str) -> None:
@@ -525,6 +565,9 @@ class TidalAccount(Reads):
                     raise _gone(playlist_id, doing)
                 named = {str(item) for item in added or ()}
                 members.extend(one for one in chunk if one in named)
+                base = self._left.get(playlist_id, self._counted.get(playlist_id))
+                if base is not None:
+                    self._left[playlist_id] = [*base, *(one for one in chunk if one in named)]
                 unconfirmed = unconfirmed or any(one not in named for one in chunk)
             if unconfirmed:
                 del self._members[playlist_id]
@@ -642,7 +685,7 @@ class TidalAccount(Reads):
             listing.row_id(track)
             for track in self._read(
                 f"read the playlist {playlist_id}",
-                lambda: listing.playlist_tracks_unpaged(playlist),
+                lambda: listing.playlist_tracks_unpaged(playlist, beside=len(paged)),
             )
         ]
         declared = getattr(playlist, "num_tracks", None)
@@ -652,19 +695,24 @@ class TidalAccount(Reads):
             getattr(playlist, "num_videos", None), window,
         )
 
-    def _positions(self, playlist_id: str, playlist: Any) -> list[str]:
-        """The playlist's tracks by position, refused when a position is unknowable.
+    def _positions(self, playlist_id: str, playlist: Any) -> tuple[list[str], int | None]:
+        """The playlist's tracks by position, refused when a position is unknowable, and a stale count.
 
         THE PROVIDER LEAVES OUT A TRACK THIS ACCOUNT CANNOT PLAY AND STILL COUNTS
         IT, so a read short of the declared total, or of none, has positions
         shifted and a removal by position would take the wrong track. The client
         removes by ITEM position, videos included, so any video, or no video
         count, refuses too. A window that lags (U226) refuses first.
+
+        A READ LONGER THAN THE COUNT IS THE OTHER CASE (U1201): nothing hidden
+        makes one, so the count is stale, and it is answered beside the tracks,
+        None otherwise. The caller refuses it or proves the reading;
+        nothing is remembered of it here.
         """
         members, declared, videos, window = self._reading(playlist_id, playlist)
         if window == listing.WINDOW_LAGS:
             raise _window_lags(str(playlist_id), "nothing was sent on that reading")
-        if not _count(declared) or declared != len(members) or not _count(videos) or videos != 0:
+        if not _count(declared) or declared > len(members) or not _count(videos) or videos != 0:
             raise _refused(
                 f"the playlist {playlist_id} declares {declared!r} track(s) and "
                 f"{videos!r} video(s), and {len(members)} track(s) could be read, so "
@@ -674,8 +722,11 @@ class TidalAccount(Reads):
                 "remove the tracks this account cannot play first",
                 Scope.SOURCE, playlist_id=str(playlist_id), problem="positions-unknown",
             )
+        if declared < len(members):
+            return members, declared
         self._members[playlist_id] = members
-        return members
+        self._counted[playlist_id] = list(members)
+        return members, None
 
     def _vouched(
         self, identifier: str, kept: str, *, removal: tuple[str, ...] = ()
@@ -724,6 +775,7 @@ class TidalAccount(Reads):
         after: str = "order",
         kept: str = "no track was moved",
         agreed: tuple[str, ...] | None = None,
+        left: tuple[str, ...] | None = None,
     ) -> tuple[Any, list[str]]:
         """The playlist opened and read for an order or a removal, once the reading agrees (U220).
 
@@ -740,6 +792,13 @@ class TidalAccount(Reads):
         sent. With nothing known a short reading refuses at once, having no
         write to lag; a lagging window (U226) is read again either way.
         ``after`` names the record, ``kept`` what a refusal says was not done.
+
+        A STALE COUNT (U1201), fewer declared than read, is asked for again on
+        each of those fresh opens. Low on every one, the reading is taken only
+        when all of them are one order and hold exactly ``left``, what this
+        run's own writes left there. A removal passes no ``known`` and no
+        ``left``, so it refuses at once: a wrong position there loses a track,
+        where a wrong move loses only a place.
         """
 
         def agrees(reading: list[str]) -> bool:
@@ -753,13 +812,14 @@ class TidalAccount(Reads):
 
         note = self._noting(identifier, after)
         last: CratekitError | None = None
+        proven: list[list[str]] = []
         for attempt in range(ORDER_REREADS + 1):
             if attempt:
                 self._paused(note, _pause(attempt))
             playlist = self._playlist(identifier)
             note["readings"] += 1
             try:
-                reading = self._positions(identifier, playlist)
+                reading, stale = self._positions(identifier, playlist)
             except CratekitError as exc:
                 problem = (exc.cause.detail or {}).get("problem")
                 if problem == "window-lags":
@@ -771,6 +831,28 @@ class TidalAccount(Reads):
                 if known is None or problem != "positions-unknown":
                     raise
                 last = exc
+                continue
+            if stale is not None:
+                note["count_stale"] = stale
+                why = "its positions need a count that matches what is read"
+                if known is not None and left is None:
+                    why = "no write of this run says what it should hold"
+                elif left is not None and (
+                    sorted(reading) != sorted(left) or not agrees(reading)
+                ):
+                    why = "what was read is not what this run's own writes left there"
+                elif left is not None:
+                    proven.append(reading)
+                    if len(proven) == ORDER_REREADS + 1 and all(
+                        one == reading for one in proven
+                    ):
+                        self._members[identifier] = reading
+                        note["outcome"] = "done"
+                        return playlist, reading
+                    why = "its readings did not all agree"
+                last = _count_stale(identifier, stale, len(reading), kept, why, note)
+                if known is None:
+                    raise last
                 continue
             if agrees(reading):
                 note["outcome"] = "done"
@@ -797,6 +879,7 @@ class TidalAccount(Reads):
         begun: Callable[[tuple[str, ...], tuple[str, ...]], Callable[[int, int], None] | None]
         | None = None,
         agreed: tuple[str, ...] | None = None,
+        left: tuple[str, ...] | None = None,
     ) -> tuple[str, ...]:
         """Put the playlist's tracks in this order, the moves sent with no read back between.
 
@@ -813,15 +896,24 @@ class TidalAccount(Reads):
         is told so before the pause, and THE SAME MOVE is sent again on a fresh
         open, at most :data:`ORDER_REREADS` times. NO MOVE IS SENT TWICE for any
         other failure, since one that landed would then move another track.
+
+        ``left`` is what the run's own writes left there, as an earlier command
+        recorded it from :meth:`writes_left`, this adapter's own when not given.
+        It lets a playlist whose declared count stays low be ordered (U1201,
+        :meth:`_settled`), and is what is known of one nothing else is.
         """
         identifier = str(playlist_id)
         self._vouched(identifier, "no track was moved")
-        known = self._members.get(identifier)
+        left = tuple(str(one) for one in left) if left is not None else self.writes_left(identifier)
+        known: Iterable[str] | None = self._members.get(identifier, left)
+        if expect is not None:
+            known = expect
         playlist, before = self._settled(
             identifier,
-            tuple(expect) if expect is not None else (tuple(known) if known is not None else None),
+            tuple(known) if known is not None else None,
             exact=expect is not None,
             agreed=tuple(str(one) for one in agreed) if agreed is not None else None,
+            left=left,
         )
         moves = _to_the_front(before, remote_ids)
         if not moves:
@@ -971,6 +1063,7 @@ class TidalAccount(Reads):
             )
             if tracks == counted == "after":
                 self._members[identifier] = reading
+                self._left[identifier] = list(reading)
                 note["outcome"] = "done"
                 return playlist, reading
             lagged = tracks is not None and counted is not None
@@ -978,6 +1071,8 @@ class TidalAccount(Reads):
                 break
         # WHAT THE PLAYLIST HOLDS IS NOT KNOWN NOW, so it is forgotten.
         self._members.pop(identifier, None)
+        self._left.pop(identifier, None)
+        self._counted.pop(identifier, None)
         shown = {
             ("before", "before"): "still read as it was before a removal",
             ("before", "after"): (

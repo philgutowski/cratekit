@@ -8,7 +8,7 @@ component: tooling
 severity: high
 root_cause: wrong_api
 resolution_type: code_fix
-tags: [outbound, order, playlist, tidalapi, etag, 412, read-lag, sync-pair, u220, u231, u255, u270, reparse, hold, pending, batch]
+tags: [outbound, order, playlist, tidalapi, etag, 412, read-lag, sync-pair, u220, u231, u255, u270, reparse, hold, pending, batch, u1201, stale-count]
 applies_when:
   - "Anything moves, removes or adds tracks on a playlist on the streaming account"
   - "A write on the account is answered 412, or its read back does not show it"
@@ -159,6 +159,24 @@ answer named: a track a person adds by hand while an export runs, if a later
 batch of the same run sends it, is skipped as a duplicate, found by the read
 back and recorded as the export's. `main` did the same a track at a time;
 U270 files it rather than closing it.
+
+## Changed by U1201, a declared count that stays low
+
+A sitting saw the provider declare the count a playlist held between a
+removal and the additions after it, 8 where both reads served 58, for over an
+hour. A count and its tracks are therefore not one fact:
+
+- **A read longer than its count is a stale count, a shorter one a hidden
+  track.** `_positions` tells them apart. Only the shorter one advises taking
+  off what this account cannot play.
+- **A low count also ends the walks early.** The paged walk ended on a page
+  short by one hidden track past the total, and the unpaged walk at its first
+  page, which can hold a low count exactly and read as the whole playlist.
+  Both now go on once more was read than was declared.
+- **A set that matches proves positions only from a base that held its
+  count.** Reads never show a hidden track, so `writes_left` is kept only when
+  the reading the writes began from held exactly its declared count, and an
+  order needs every reading alike besides. A removal still refuses.
 
 ## Still unmeasured
 
