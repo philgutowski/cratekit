@@ -37,7 +37,8 @@ crate doctor
   copy installed before the ranges were declared, is a note opening `warn:`
   with the reinstall command (`pipx reinstall cratekit`, or the checkout's
   `pip install -e '.[dev]'`), never a failure: every battery measures only
-  those ranges.
+  those ranges. A pre or development release, which no battery runs, is a
+  note saying its version could not be read against the range.
 - Linking Discogs is a step of its own. Setup says what Discogs does for
   genre tagging, that it is free with a Discogs account, and where to make a
   personal access token (discogs.com/settings/developers, Generate new

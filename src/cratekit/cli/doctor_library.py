@@ -628,7 +628,8 @@ def _check_dependency_versions(inputs: _Inputs) -> Finding:
     writer's ``pyrekordbox`` pin stays the only refusal, so a version outside
     its range, or a range this install does not declare (a venv built before
     the bound), is a note whose words open ``warn:``, as the night's version
-    row's do.
+    row's do. A pre or development release is a note that it could not be
+    read against the range, never ok.
     """
     key, title = DEPENDENCY_VERSIONS_CHECK, "dependency versions"
     ranges = inputs.probes.dependency_ranges()
