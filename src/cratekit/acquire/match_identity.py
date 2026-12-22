@@ -11,6 +11,7 @@ import unicodedata
 from collections.abc import Mapping
 from enum import StrEnum
 
+from cratekit.acquire import brackets
 from cratekit.core import naming, tags
 from cratekit.core.cause import Scope, refuse
 from cratekit.core.exit_codes import Remedy
@@ -174,9 +175,6 @@ _NULL_VERSIONS: frozenset[str] = frozenset({"original", "original mix", "origina
 #: number would also match.
 _ORDINAL = re.compile(r"^\s*\d{1,3}\s*[.)]\s+")
 
-#: One trailing bracketed group, applied right to left repeatedly.
-_TRAILING_GROUP = re.compile(r"\s*[(\[]([^()\[\]]*)[)\]]\s*$")
-
 
 def fold(text: object) -> str:
     """One canonical spelling of a value, for hashing and comparison.
@@ -242,9 +240,17 @@ def _is_a_credit(inside: str) -> bool:
     first whole folded word is a marker (U262), as ``core.tombstone._is_a_credit``
     asks: ``(feat. Anna)`` is a credit, ``(Without You Remix)`` and ``(Live with
     Strings)`` are versions.
+
+    So is a group holding brackets of its own that opens with one, or has a version
+    word anywhere, ``(feat. Mira (Live at the Pier))``: dropped, it would lose the
+    cut, and the plain record would be read as it (U1200).
     """
     words = fold(inside).split()
-    return bool(words) and words[0] in _CREDIT_MARKERS
+    if not words or words[0] not in _CREDIT_MARKERS:
+        return False
+    if not brackets.every_group(inside):
+        return True
+    return not inside.lstrip().startswith(("(", "[")) and _DASH_VERSIONS.isdisjoint(words)
 
 
 def _names_a_version(inside: str) -> bool:
@@ -256,26 +262,28 @@ def _names_a_version(inside: str) -> bool:
 def split_version(title: str) -> tuple[str, str]:
     """The bracketed half of the split only; readers call :func:`split_title`.
 
-    Trailing bracketed groups are walked off, credits dropped, the rest kept as the
-    version. A group that is all the title has left is the title (U213), brackets
-    dropped, since a qualifier needs a title to qualify, unless it names a version,
-    which is a row that lost its title and stays refused.
+    Trailing bracketed groups are walked off, each to its own matching bracket
+    (U1200), credits dropped, the rest kept as the version. A group that is all the
+    title has left is the title (U213), brackets dropped, since a qualifier needs a
+    title to qualify, unless it names a version, which is a row that lost its title
+    and stays refused. A walk that would leave no title because it read a group
+    within a group stops before that group, where every title stopped before U1200,
+    so no row that was read then is refused now.
     """
     remaining = str(title).strip()
     qualifiers: list[str] = []
-    while True:
-        found = _TRAILING_GROUP.search(remaining)
-        if found is None:
-            break
-        inside = found.group(1).strip()
-        if found.start() == 0 and not _names_a_version(inside):
+    unnested: tuple[str, list[str]] | None = None
+    for before, inside in brackets.trailing_groups(remaining):
+        if unnested is None and brackets.every_group(inside):
+            unnested = remaining, list(qualifiers)
+        if not before and not _names_a_version(inside):
             remaining = inside
             break
-        remaining = remaining[: found.start()].strip()
-        if _is_a_credit(inside):
-            continue
-        if inside:
+        remaining = before
+        if inside and not _is_a_credit(inside):
             qualifiers.append(inside)
+    if not remaining and unnested is not None:
+        remaining, qualifiers = unnested
     return remaining, " ".join(reversed(qualifiers))
 
 
@@ -477,21 +485,13 @@ def _head_of(spelled: str, version: str) -> str:
     return ""
 
 
-#: A bracketed group anywhere in a title, since ``Sun Path (feat. Mira) - Live``
-#: carries its credit in the middle.
-_ANY_GROUP = re.compile(r"[(\[]([^()\[\]]*)[)\]]")
-
-
 def _credits_in(text: str) -> tuple[str, ...]:
     """Every performer credit a spelling carries, folded, left to right.
 
-    Folded, so ``(feat. Mira)`` and ``(Feat Mira)`` are one credit.
+    Folded, so ``(feat. Mira)`` and ``(Feat Mira)`` are one credit. Read anywhere in
+    the title, since ``Sun Path (feat. Mira) - Live`` carries its credit in the middle.
     """
-    return tuple(
-        fold(found.group(1))
-        for found in _ANY_GROUP.finditer(str(text))
-        if _is_a_credit(found.group(1))
-    )
+    return tuple(fold(inside) for inside in brackets.every_group(str(text)) if _is_a_credit(inside))
 
 
 def _equivalent_versions(version: str) -> tuple[str, ...]:
