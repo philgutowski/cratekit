@@ -254,6 +254,12 @@ def apply(
     THE PLAN IS TAKEN AGAIN ON THIS HANDLE FIRST and a digest that moved
     refuses; the commit is confined from SQL by :func:`order_violations`.
     """
+    # THE READING BEFORE IS TAKEN FIRST, with the automatic flush suspended
+    # (U1174, as U1104 did for the twins): SQLAlchemy 2.1 flushes on the textual
+    # reads in the recheck, the gates and the capture, and 2.0 does not, so a
+    # reading after them held work pending on the handle on one version only.
+    with db.session.no_autoflush:
+        before = rb_writer.node_tables(db)
     watched, planned = spine.prepared(
         cfg, db, analysis_roots, lambda: plan(db, source=source), approved,
         "the Favorites folder is not as the approved plan read it, so nothing was written",
@@ -266,7 +272,6 @@ def apply(
     ) as gates:
         record, capture = trees.attached_capture(gates, cfg, db)
         with spine.witnessed(db, lambda: _record_order_commit(record, moved=len(moved), cfg=cfg)):
-            before = rb_writer.node_tables(db)
             rows = [db.get_playlist(ID=one.row) for one in planned.children]
             moved = placement.seat(db, rows, when=datetime.now())
             seated = {one.row: one.slot for one in planned.moves}

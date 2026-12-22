@@ -58,8 +58,10 @@ from cratekit.cli.doctor_keys import (
     contract_members,
 )
 from cratekit.cli.doctor_library import (
+    DEPENDENCY_VERSIONS_CHECK,
     _check_config,
     _check_db_containment,
+    _check_dependency_versions,
     _check_interpreter,
     _check_keep_folders_found,
     _check_library_identity,
@@ -256,6 +258,8 @@ CHECKS: tuple[Check, ...] = (
     Check("taxonomy.schema", _check_taxonomy_schema),
     Check("rekordbox.closed", _check_rekordbox_closed),
     Check("rekordbox.pins", _check_rekordbox_pins),
+    # Beside the pins: the versions the batteries measured, never a failure (U1174).
+    Check(DEPENDENCY_VERSIONS_CHECK, _check_dependency_versions),
     # After the pins, since its answer comes off an open the binding pin governs.
     Check("library.paths_resolved", _check_paths_resolved),
     # Off the same kind of copy, after the paths (U958).

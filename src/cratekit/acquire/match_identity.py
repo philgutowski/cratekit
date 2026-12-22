@@ -388,23 +388,17 @@ def recording_identity(artist: str, title: str) -> str:
     return f"{fold(artist)}\x1f{title_identity(title)}"
 
 
-#: The whitespace ``rapidfuzz``'s token scorers split a string on when every
-#: character is below U+0100: Python's whitespace except NEL and the no break
-#: space. A wider string splits on exactly Python's whitespace (U265), held by
-#: ``test_the_word_sort_splits_on_exactly_the_whitespace_the_scorer_splits_on``.
-_NARROW_SPACE = re.compile(r"[^\S\x85\xa0]+")
-
-
 def _sorted_words(token: str) -> str:
     """A token's words sorted and space joined, as ``fuzz.token_sort_ratio`` builds it (U265).
 
-    Split where the scorer splits for the string's width, sorted by code point.
+    Split on exactly Python's whitespace, as rapidfuzz 4 splits a string of
+    every width (U1174). rapidfuzz 3 kept U+0085 and U+00A0 in a string whose
+    every character is below U+0100, which a width test here copied until the
+    bound moved to 4; ``pyproject.toml`` holds the major this split belongs to,
+    and ``test_the_word_sort_splits_on_exactly_the_whitespace_the_scorer_splits_on``
+    fails if a later release splits otherwise.
     """
-    if token and max(token) > "\xff":
-        words = token.split()
-    else:
-        words = [word for word in _NARROW_SPACE.split(token) if word]
-    return " ".join(sorted(words))
+    return " ".join(sorted(token.split()))
 
 
 def version_token(version: str) -> str:

@@ -397,7 +397,8 @@ def test_every_check_key_and_its_place_in_the_run_order_is_written_out():
     assert doctor.CHECK_KEYS == (
         "interpreter.version", "config.present", "library.mounted", "library.identity",
         "library.db_containment", "library.trash", "taxonomy.active", "taxonomy.schema",
-        "rekordbox.closed", "rekordbox.pins", "library.paths_resolved",
+        "rekordbox.closed", "rekordbox.pins", "install.dependency_versions",
+        "library.paths_resolved",
         "library.playlist_numbers", "library.keep_folders_found", "library.sample_rates",
         "keychain.reachable", "keychain.approval",
         "credential.bandcamp", "credential.discogs",

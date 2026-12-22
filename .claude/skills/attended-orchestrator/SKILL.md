@@ -542,10 +542,10 @@ rekordbox half under the run its gate waits in, and its account half is no
 database write. These
 verbs spend more than the shipped default ceiling of 500 (sitting 111's
 mirror report hit it, the live apply took 965). Phillip's config raises
-`[provider] calls_per_command` and `calls_per_hour` to 4,500 (decided
-2026-12-11), so on his Mac they run with no flag. A `--calls` or
-`--calls-per-hour` given before the verb replaces the configured value
-rather than adding to it, so pass one only above 4,500.
+`[provider] calls_per_command` to 4,500 (decided 2026-12-11) and
+`calls_per_hour` to 5,000 (decided 2026-12-22), so on his Mac they run with
+no flag. A `--calls` or `--calls-per-hour` given before the verb replaces the
+configured value rather than adding to it, so pass one only above those.
 
 **U29 (#29), the cutover, prepared and never performed in bulk.** METHOD's
 do not touch section keeps U29 attended. Order a worker to read

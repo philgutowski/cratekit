@@ -210,6 +210,11 @@ in this form, so the next session finds the last one with a grep:
 
     macOS battery green at <full sha>: N passed, N skipped, ruff and scan clean
 
+Before it runs, the venv is reinstalled with `.venv/bin/pip install -e
+'.[dev]'` whenever `pyproject.toml` moved since the venv was built, so it holds
+the SQLAlchemy minor and the rapidfuzz major every battery measures (U1174);
+`crate doctor`'s `install.dependency_versions` row reads ok when it does.
+
 A failure is not recorded as green: the line reads `red` and names each
 failing test id, and each failure is a card by the `file-card` skill. No
 attended card is ever filed for the battery itself (the `cloud-unit` skill's
