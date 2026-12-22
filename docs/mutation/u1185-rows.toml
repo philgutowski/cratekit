@@ -1,0 +1,80 @@
+name = "u1185"
+pass_kind = "light"
+
+[[rows]]
+id = "N1_case_insensitive_heading"
+description = "NEEDS_RE: drop IGNORECASE, so a `**needs:**` line in another case reads as no line"
+file = "scripts/board.py"
+surface = "user"
+tests = ["tests/test_board_cloud.py", "tests/test_board_reads.py"]
+old = '''NEEDS_RE = re.compile(r"^\*\*Needs:\*\*[ \t]*(.*)$", re.MULTILINE | re.IGNORECASE)'''
+new = '''NEEDS_RE = re.compile(r"^\*\*Needs:\*\*[ \t]*(.*)$", re.MULTILINE)'''
+
+[[rows]]
+id = "N2_none_is_the_mac_alone"
+description = "parse_needs: keep `none` as a word, so the Mac alone card reads as an unknown need"
+file = "scripts/board.py"
+surface = "user"
+tests = ["tests/test_board_cloud.py", "tests/test_board_reads.py"]
+old = '''    return set() if words == {"none"} else words'''
+new = '''    return words'''
+
+[[rows]]
+id = "N3_empty_line_is_not_stated"
+description = "parse_needs: an empty Needs line reads as the Mac alone instead of not stated"
+file = "scripts/board.py"
+surface = "user"
+tests = ["tests/test_board_cloud.py", "tests/test_board_reads.py"]
+old = '''    if not words:
+        return None
+    return set() if words == {"none"} else words'''
+new = '''    if not words:
+        return set()
+    return set() if words == {"none"} else words'''
+
+[[rows]]
+id = "N4_case_folding_of_words"
+description = "parse_needs: stop lower casing the words, so `Account` reads as an unknown need"
+file = "scripts/board.py"
+surface = "user"
+tests = ["tests/test_board_cloud.py", "tests/test_board_reads.py"]
+old = '''re.split(r"[\s,]+", match.group(1).lower())'''
+new = '''re.split(r"[\s,]+", match.group(1))'''
+
+[[rows]]
+id = "N5_unknown_word_goes_last"
+description = "_needs_rank: an unknown word no longer sends the card to Needs not stated"
+file = "scripts/board.py"
+surface = "user"
+tests = ["tests/test_board_cloud.py", "tests/test_board_reads.py"]
+old = '''    if needs is None or needs - set(NEEDS_VOCAB):
+        return (2,)'''
+new = '''    if needs is None:
+        return (2,)'''
+
+[[rows]]
+id = "N6_heavy_groups_after"
+description = "_needs_rank: drop the rekordbox and database split, so heavy groups mix with light ones"
+file = "scripts/board.py"
+surface = "user"
+tests = ["tests/test_board_cloud.py", "tests/test_board_reads.py"]
+old = '''    heavy = bool(needs & HEAVY_NEEDS)'''
+new = '''    heavy = False'''
+
+[[rows]]
+id = "N7_unknown_word_shown"
+description = "cmd_local: drop the unknown word from a Needs not stated line, so a typo is hidden"
+file = "scripts/board.py"
+surface = "user"
+tests = ["tests/test_board_cloud.py", "tests/test_board_reads.py"]
+old = '''                if rank == (2,) and node["needs"] is not None:'''
+new = '''                if False:'''
+
+[[rows]]
+id = "N8_waiting_shows_needs"
+description = "cmd_local: the waiting section stops showing each card's needs"
+file = "scripts/board.py"
+surface = "user"
+tests = ["tests/test_board_cloud.py", "tests/test_board_reads.py"]
+old = '''                  f"[needs {_needs_label(node['needs'])}]  (after {on})")'''
+new = '''                  f"(after {on})")'''
