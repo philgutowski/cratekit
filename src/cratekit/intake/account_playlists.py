@@ -674,6 +674,8 @@ def named_jobs(cfg: config.Config, job_ids: Sequence[str]) -> tuple[tuple[jobs.J
     a split never guesses which playlist its files came from. In the order the
     jobs were queued, as a pass's are, so the order typed is never another plan.
     """
+    from cratekit.intake import missing_cli  # noqa: PLC0415 - missing_cli imports this module
+
     wanted = tuple(dict.fromkeys(str(one).strip() for one in job_ids))
     if not wanted:
         raise _job_refused("", "is no job")
@@ -688,6 +690,15 @@ def named_jobs(cfg: config.Config, job_ids: Sequence[str]) -> tuple[tuple[jobs.J
             if job.handler_key != PLAYLIST_KEY or is_hearts_job(job):
                 raise _job_refused(
                     job_id, f"is a {job.handler_key} job and not an account playlist's"
+                )
+            run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
+            if run:
+                # A PASS'S JOB IS ITS PASS'S CLAIM (U1171 review): named outright it
+                # would mirror the account playlist a second time beside the pass's.
+                raise _job_refused(
+                    job_id,
+                    f"a pass queued, so its landing and refill take --pass "
+                    f"{missing_cli.synced_name(run)}",
                 )
             if job.state is not jobs.JobState.SUCCEEDED:
                 raise _job_refused(job_id, f"is {job.state}, not succeeded")

@@ -65,7 +65,8 @@ def build(parser, entry) -> None:
         metavar="BATCH",
         help=(
             "the batch to split, as its folder under the music folder is named, for "
-            "example 2026-12-01 Downloads, or its INBOX playlist's own name"
+            "example 2026-12-01 Downloads, or the name a landing's INBOX playlist carries now; "
+            "only a batch a landing made, never Analyze or a playlist made by hand"
         ),
     )
     parser.add_argument(

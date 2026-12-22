@@ -1927,9 +1927,9 @@ its own INBOX playlist in the same commit, named as above, every track the
 library owns in the account playlist's order, the rows a job left named with
 why, and each recorded with its job beside the account, so `inbox refill`,
 `inbox rotate`, the account mirror and a rerun of the jobs read it as a pass's.
-Each job must be a succeeded intake playlist job on this library, as `crate
-job list` names it; any other, a hearts job among them, refuses by name and
-nothing moves. Not with `--pass` or `--set`, and on database native intake
+Each job must be a succeeded intake playlist job on this library, queued by
+hand, as `crate job list` names it; any other, a hearts job among them,
+refuses by name and nothing moves. Not with `--pass` or `--set`, and on database native intake
 trees only. A planned name an INBOX playlist made by hand already carries
 refuses the landing by name, since a landing only adds: land without
 `--jobs` and split the batch.
@@ -1937,8 +1937,11 @@ refuses the landing by name, since a landing only adds: land without
 **Split a batch landed by hand into its account playlists** (U1171). `crate
 inbox split BATCH --jobs JOB [JOB ...]` gives a batch already landed the
 playlists `--jobs` would have made: BATCH is its folder's name, `2026-12-01
-Downloads`, or its INBOX playlist's own, and its playlists are named for the
-month the batch's name opens with. Each track the jobs claim leaves the
+Downloads`, or the name its INBOX playlist carries now, and its playlists are
+named for the month the batch landed in, whenever it is split. Only a batch a
+landing made is split: Analyze, a playlist made by hand, and an account or a
+set playlist refuse by name, as does a job a pass queued, whose landing takes
+`--pass`. Each track the jobs claim leaves the
 batch's playlist, and a batch left holding nothing is removed, memberships
 and that one playlist only, never a track or a file. An INBOX playlist of a
 planned name that no landing recorded, one you made by hand, is adopted, not

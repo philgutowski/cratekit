@@ -235,6 +235,17 @@ def batch_day(batch: str) -> date | None:
         return None
 
 
+@dataclass(frozen=True, slots=True)
+class Batch:
+    """The batch a split reads: its INBOX playlist, the folder it landed as, the day it landed."""
+
+    playlist: Any
+    #: The batch's folder name, as its landing filed it.
+    landed: str
+    #: The day its playlists are named on: the folder name's, else its landing's.
+    day: date | None
+
+
 def _live_child(db: Any, playlist_id: str, root_id: str) -> Any | None:
     row = db.get_playlist(ID=playlist_id) if playlist_id else None
     if (
@@ -258,38 +269,101 @@ def _named_children(db: Any, name: str, root_id: str) -> list[Any]:
     ]
 
 
-def batch_playlist(cfg: config.Config, db: Any, batch: str, root_id: str) -> Any:
-    """The batch's INBOX playlist: the one its record names, else the one of its exact name.
+def _landing_day(record: session.SessionRecord, landed: str) -> date | None:
+    day = batch_day(landed)
+    if day is not None:
+        return day
+    try:
+        return date.fromisoformat(str(record.started)[:10])
+    except ValueError:
+        return None
 
-    The record first (U1162), since the folder and the playlist are named
-    apart; then a live playlist of exactly ``batch`` directly under INBOX,
-    the batch of a landing before U1162, or the playlist named outright.
-    Anything else refuses by name, before a report is read.
+
+def _batch_landings(records: Iterable[session.SessionRecord]) -> list[tuple[session.SessionRecord, str, str]]:
+    """Each committed landing's batch playlist: the record, its identifier, its folder name.
+
+    A set's batch playlist is the set's own and no batch to split (U135).
     """
-    recorded = native.recorded_batch_playlist(cfg, db, batch, root_id)
-    if recorded is not None:
-        row = _live_child(db, recorded[0], root_id)
-        if row is not None:
-            return row
-    found = _named_children(db, batch, root_id)
-    if len(found) == 1:
-        return found[0]
-    why = (
-        f"{len(found)} live playlists directly under INBOX are named {batch!r}, so neither is the one"
-        if found
-        else f"no landing record names a live INBOX playlist for the batch {batch!r}, and no "
-        f"live playlist directly under INBOX carries that name"
-    )
-    raise refuse(
+    found = []
+    for record in records:
+        if record.workflow != ingest.INTAKE_WORKFLOW or record.state is not session.SessionState.CLOSED:
+            continue
+        if str(session.SourceState.COMMITTED) not in record.sources.values():
+            continue
+        filed = record.detail.get(native.FILED_BATCH_KEY)
+        kept = record.detail.get(native.BATCH_PLAYLIST_KEY)
+        if not (isinstance(filed, Mapping) and isinstance(kept, Mapping)):
+            continue
+        if not kept.get("id") or kept.get(native.INBOX_JOB_KEY) or not filed.get("batch"):
+            continue
+        found.append((record, str(kept["id"]), str(filed["batch"])))
+    return sorted(found, key=lambda one: one[0].session_id, reverse=True)
+
+
+def _batch_unfound(batch: str, why: str, found: Sequence[str] = ()) -> Exception:
+    return refuse(
         BATCH_UNFOUND,
         f"{why}; nothing was planned or written",
         remedy=Remedy.FIX_COMMAND_LINE,
         steps=(
             "name the batch as its folder under the music folder is named, for example "
-            "2026-12-01 Downloads, or the INBOX playlist itself",
+            "2026-12-01 Downloads, or as its INBOX playlist a landing made is named now",
         ),
         origin=_ORIGIN,
-        detail={"batch": batch, "found": [str(row.ID) for row in found]},
+        detail={"batch": batch, "found": list(found)},
+    )
+
+
+def batch_playlist(cfg: config.Config, db: Any, batch: str, root_id: str) -> Batch:
+    """The batch's INBOX playlist, ONLY EVER ONE A LANDING MADE AS A BATCH (U1171 review).
+
+    In order: the playlist the newest landing filed under the folder ``batch``
+    recorded (U1162); the one landing's batch playlist live under the name
+    ``batch`` now; a live playlist of a date first name ``batch`` directly
+    under INBOX that no intake record names, a batch landed before U1162. So
+    Analyze, a playlist made by hand, an account or a set playlist is never a
+    batch, and its removal is never planned. Anything else refuses by name,
+    before a report is read.
+    """
+    records, _unreadable = session.scan_log(cfg)
+    landings = _batch_landings(records)
+    for record, playlist_id, landed in landings:
+        if landed == batch:
+            row = _live_child(db, playlist_id, root_id)
+            if row is not None:
+                return Batch(row, landed, _landing_day(record, landed))
+    named = {
+        playlist_id: (record, landed)
+        for record, playlist_id, landed in reversed(landings)
+        if (row := _live_child(db, playlist_id, root_id)) is not None
+        and str(getattr(row, "Name", "") or "") == batch
+    }
+    if len(named) > 1:
+        raise _batch_unfound(
+            batch,
+            f"{len(named)} batches landed live under INBOX are named {batch!r}, so neither is the one",
+            tuple(named),
+        )
+    if named:
+        ((playlist_id, (record, landed)),) = named.items()
+        return Batch(db.get_playlist(ID=playlist_id), landed, _landing_day(record, landed))
+    recorded = recorded_playlists(records)
+    found = [
+        row for row in _named_children(db, batch, root_id) if str(row.ID) not in recorded
+    ]
+    if batch_day(batch) is not None and len(found) == 1:
+        return Batch(found[0], batch, batch_day(batch))
+    if batch_day(batch) is not None and found:
+        raise _batch_unfound(
+            batch,
+            f"{len(found)} live playlists directly under INBOX are named {batch!r}, so neither is the one",
+            [str(row.ID) for row in found],
+        )
+    raise _batch_unfound(
+        batch,
+        f"no landing made a batch playlist live under INBOX for {batch!r}, as its folder or "
+        f"its playlist's name, and no batch before U1162 directly under INBOX carries that "
+        f"date first name",
     )
 
 
@@ -417,7 +491,8 @@ def plan_split(
     tree_id = declared.intake.id
     root_id = str(refill.anchored_root(db, tree_id, registry))
     root_name = str(getattr(db.get_playlist(ID=root_id), "Name", "") or "")
-    playlist = batch_playlist(cfg, db, batch, root_id)
+    found = batch_playlist(cfg, db, batch, root_id)
+    playlist = found.playlist
     members = native_members(db, str(playlist.ID))
     files = _files(cfg, db, members)
     claims = account_playlists.claims(
@@ -426,8 +501,7 @@ def plan_split(
         template=match_cli.library_template(cfg),
         mirrored=read.mirrored,
     )
-    day = batch_day(batch)
-    with batch_name.named_on(day, None):
+    with batch_name.named_on(found.day, None):
         targets, emptied = _targets(cfg, db, claims, files, root_id=root_id, batch=playlist)
     plan = SplitPlan(
         batch=batch,
@@ -469,11 +543,14 @@ def _targets(
     if not claims:
         return (), ()
     bases = [batch_name.dated(one.source.name, batch_name.today()) for one in claims]
-    adoptable = hand_made(cfg, db, root_id, bases)
-    held = list(native.inbox_held(db, root_id))
-    for name in adoptable:
-        # ONE OCCURRENCE: the adopted playlist frees its own name, and only its own.
-        held.remove(name)
+    adoptable = {
+        name: row
+        for name, row in hand_made(cfg, db, root_id, bases).items()
+        if str(row.ID) != str(getattr(batch, "ID", ""))
+    }
+    # THE ADOPTED PLAYLIST FREES ITS NAME wherever under INBOX it is held, an
+    # Archive namesake included, so the plan names it and never ``<name> 2``.
+    held = [name for name in native.inbox_held(db, root_id) if name not in adoptable]
     named = account_playlists.named(claims, held, batch=str(getattr(batch, "Name", "") or ""))
     paths = {Path(path).name for one in named for member in one.members for path in member.paths}
     resolved, emptied = account_playlists.resolve_owned(cfg, named, native.candidate_rows(db, paths))

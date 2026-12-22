@@ -447,3 +447,131 @@ def test_no_job_named_is_refused(native_library, given):
     with pytest.raises(Exception) as caught:
         account_playlists.named_jobs(cfg, given)
     assert getattr(caught.value, "cause").reason == account_playlists.JOBS_UNUSABLE
+
+
+# ── round one of the review: what is a batch, and its month ───────────────
+
+
+@pytest.mark.parametrize("given", [native.ANALYZE, WARMUP])
+def test_only_a_batch_a_landing_made_is_split_never_analyze_or_a_hand_made_playlist(
+        native_library, silence, given):
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    _landed(["intake", "land"])
+    with _handle(cfg) as handle:
+        root = handle.get_playlist(ID=root_id)
+        if not list(handle.get_playlist(Name=native.ANALYZE)):
+            handle.create_playlist(native.ANALYZE, parent=root)
+        handle.create_playlist(WARMUP, parent=root)
+        handle.session.commit()
+    before = (_inbox(cfg, root_id), _outside_inbox(cfg, root_id))
+    refused = _refused(_split_verb(ids, given), split.BATCH_UNFOUND)
+    assert repr(given) in refused["cause"]["message"]
+    assert (_inbox(cfg, root_id), _outside_inbox(cfg, root_id)) == before
+
+
+def test_a_batch_named_by_its_playlist_is_named_for_the_month_it_landed(
+        native_library, silence, offline, monkeypatch):
+    from datetime import date
+
+    from cratekit.intake import batch_name
+
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    _landed(["intake", "land"])
+    # SPLIT IN A LATER MONTH, by the INBOX playlist's own name.
+    later = date(2026, 11, 20)
+    monkeypatch.setattr(batch_name, "calendar_today", lambda: later)
+    # The suite's pinned day, put back to the module's rule: a held day, else the calendar.
+    monkeypatch.setattr(batch_name, "today", lambda: (
+        held.day if (held := batch_name._NAMED_ON.get()) is not None else later))
+    _split(ids, BATCH_PLAYLIST)
+    inbox = _inbox(cfg, root_id)
+    assert inbox[WARMUP] == ["Held1", "New1", "Held2", "New2", "Held3"]
+    assert CUTS in inbox and not [name for name in inbox if "nov 26" in name]
+
+
+def test_an_archive_namesake_does_not_defeat_adoption(native_library, silence, offline):
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    _landed(["intake", "land"])
+    with _handle(cfg) as handle:
+        root = handle.get_playlist(ID=root_id)
+        folder = handle.create_playlist_folder("Archive", parent=root)
+        handle.create_playlist(WARMUP, parent=folder)
+        made = handle.create_playlist(WARMUP, parent=root)
+        handle.session.commit()
+        made_id = str(made.ID)
+    _split(ids)
+    inbox = _inbox(cfg, root_id)
+    assert _playlist_id(cfg, root_id, WARMUP) == made_id
+    assert inbox[WARMUP] == ["Held1", "New1", "Held2", "New2", "Held3"]
+    assert not [name for name in inbox if name.startswith(f"{WARMUP} ")]
+
+
+def test_two_unrecorded_batches_of_one_date_first_name_refuse(native_library, silence):
+    cfg, root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    with _handle(cfg) as handle:
+        for _ in range(2):
+            handle.create_playlist("2026-09-01 Older", parent=handle.get_playlist(ID=root_id))
+        handle.session.commit()
+    refused = _refused(_split_verb(ids, "2026-09-01 Older"), split.BATCH_UNFOUND)
+    assert "2 live playlists" in refused["cause"]["message"]
+
+
+def test_a_job_a_pass_queued_is_refused_and_named_to_its_pass(native_library, silence):
+    cfg, _root_id = native_library
+    _owned(cfg, silence, ("Held1",))
+    with jobs.open_store() as store:
+        queued = intake_cli.queue_playlist(
+            store, cfg, handler_key="intake.playlist", reference="pl-pass",
+            tracks={}, run_id="2026-10-03T10:15:00Z-ab12", name="Pass Mix")
+    refused = _refused(["intake", "land", "--jobs", queued.job_id], account_playlists.JOBS_UNUSABLE)
+    assert "--pass" in refused["cause"]["message"]
+
+
+def test_a_job_of_another_library_or_with_no_name_is_refused(native_library, silence):
+    from dataclasses import replace
+
+    cfg, _root_id = native_library
+    ids = _two_playlists(cfg, silence)
+    elsewhere = replace(cfg, library=replace(cfg.library, volume_id="another-volume"))
+    with pytest.raises(Exception) as caught:
+        account_playlists.named_jobs(elsewhere, ids[:1])
+    assert "another library" in getattr(caught.value, "cause").message
+    unnamed = _hand_jobs(cfg, {"pl-anon": (None, ("Held1",))})
+    with pytest.raises(Exception) as caught:
+        account_playlists.named_jobs(cfg, unnamed)
+    assert "no account playlist name" in getattr(caught.value, "cause").message
+
+
+def test_an_unreadable_record_refuses_adoption(native_library, silence, monkeypatch):
+    cfg, root_id = native_library
+    _two_playlists(cfg, silence)
+    with _handle(cfg) as handle:
+        handle.create_playlist(WARMUP, parent=handle.get_playlist(ID=root_id))
+        handle.session.commit()
+    scan = session.scan_log
+    monkeypatch.setattr(session, "scan_log", lambda cfg: (scan(cfg)[0], 1))
+    with _handle(cfg) as handle, pytest.raises(Exception) as caught:
+        split.hand_made(cfg, handle, root_id, [WARMUP])
+    assert getattr(caught.value, "cause").reason == split.NAME_HELD
+    assert split.UNREAD in getattr(caught.value, "cause").message
+
+
+def test_a_read_back_that_is_not_the_plan_is_never_vouched_for():
+    target = split.Target("Mix oct 26", "pl-x", "Mix", "job-x", ("1", "2"))
+    plan = split.SplitPlan("2026-10-03 Downloads", "t", "r", "INBOX", "9", "Downloads oct 26",
+                           ("1", "2"), ("job-x",), (target,))
+    good = split.Split("s", (split.Written("Mix oct 26", "5", "pl-x", "job-x", "new", ("1", "2")),),
+                       (), True)
+    split.assert_read_back(plan, good)
+    for bad in (
+        split.Split("s", (split.Written("Mix oct 26", "5", "pl-x", "job-x", "new", ("2", "1")),),
+                    (), True),
+        split.Split("s", good.written, ("1",), False),
+    ):
+        with pytest.raises(Exception) as caught:
+            split.assert_read_back(plan, bad)
+        assert getattr(caught.value, "cause").reason == "session-committed-unverified"
