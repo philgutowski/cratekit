@@ -366,3 +366,119 @@ def test_a_card_started_by_two_sessions_is_named(board, monkeypatch, capsys, com
     board.cmd_cloud(SimpleNamespace(lanes=None))
     out = capsys.readouterr().out
     assert ("HELD TWICE: #1." in out) is twice, out
+
+
+def _attended(number: int, title: str, needs: str | None, deps: str = "none") -> dict:
+    body = f"**Depends on:** {deps}"
+    if needs is not None:
+        body += f"\n**Needs:** {needs}"
+    return issue(number, title, labels=("attended",), body=body + "\n\nWhat to run.")
+
+
+@pytest.mark.parametrize(
+    ("line", "needs"),
+    [
+        ("**Needs:** account", {"account"}),
+        ("**Needs:** Account,rekordbox", {"account", "rekordbox"}),
+        ("**needs:**   ACCOUNT ,  rekordbox  ", {"account", "rekordbox"}),
+        ("**Needs:** account, database.", {"account", "database"}),
+        ("**Needs:** none", set()),
+        ("**Needs:** None", set()),
+        ("**Needs:** acount", {"acount"}),
+        ("**Needs:** none, account", {"none", "account"}),
+        ("**Needs:**", None),
+        ("**Needs:**   ", None),
+        ("no line here", None),
+        ("", None),
+    ],
+)
+def test_parse_needs_reads_the_line(board, line, needs):
+    assert board.parse_needs(f"**Depends on:** #7\n{line}\n\nBody.") == needs
+
+
+def test_a_needs_line_never_changes_the_dependencies(board):
+    plain = "**Depends on:** #3, #9 (U9)\n\nBody."
+    both = "**Depends on:** #3, #9 (U9)\n**Needs:** account, #4\n\nBody."
+    assert board.parse_deps(both) == board.parse_deps(plain) == [3, 9]
+    assert board.parse_needs(None) is None
+
+
+def test_build_graph_stores_needs_on_every_node(board):
+    graph = board.build_graph([
+        _attended(1, "A1: x", "phone"), _attended(2, "A2: y", None),
+        issue(3, "U3: z", body="**Depends on:** none\n**Needs:** hands"),
+    ])
+    assert graph[1]["needs"] == {"phone"}
+    assert graph[2]["needs"] is None
+    assert graph[3]["needs"] == {"hands"}
+
+
+def test_local_groups_ready_cards_by_needs(board, monkeypatch, capsys):
+    issues = [
+        _attended(10, "A10: heavy", "rekordbox, database, phone"),
+        _attended(11, "A11: account and database", "account, database"),
+        _attended(12, "A12: mac alone", "none"),
+        _attended(13, "A13: no line", None),
+        _attended(14, "A14: account only", "account"),
+        _attended(15, "A15: a typo", "acount"),
+        _attended(16, "A16: also account", "Account"),
+        _attended(17, "A17: hands", "hands"),
+    ]
+    _wire(board, monkeypatch, issues)
+    assert board.cmd_local(None) == 0
+    out = capsys.readouterr().out
+    lines = out.splitlines()
+    assert lines[0] == "Ready at your Mac (8):"
+    headings = [line.strip() for line in lines if line.startswith("  Needs")]
+    assert headings == [
+        "Needs nothing but the Mac (1):",
+        "Needs account (2):",
+        "Needs hands (1):",
+        "Needs account, database (1):",
+        "Needs database, rekordbox, phone (1):",
+        "Needs not stated (2):",
+    ]
+    order = [int(m) for m in re.findall(r"^    #(\d+)", out, re.MULTILINE)]
+    assert order == [12, 14, 16, 17, 11, 10, 13, 15]
+    assert "    #14   A14: account only" in lines
+    assert "    #13   A13: no line" in lines
+    assert "    #15   A15: a typo  (unknown need: acount)" in lines
+    assert "Waiting on the cloud" not in out
+
+
+def test_local_waiting_cards_show_their_needs(board, monkeypatch, capsys):
+    issues = [
+        issue(1, "U1: build"),
+        _attended(2, "A2: waits", "account, rekordbox", deps="#1 (U1)"),
+        _attended(3, "A3: waits unstated", None, deps="#1"),
+        _attended(4, "A4: waits typo", "phnoe", deps="#1"),
+        _attended(5, "A5: waits mac", "none", deps="#1"),
+        issue(6, "A6: closed", labels=("attended",), body="**Depends on:** none\n**Needs:** account",
+              state="closed"),
+    ]
+    _wire(board, monkeypatch, issues)
+    assert board.cmd_local(None) == 0
+    out = capsys.readouterr().out
+    assert "Ready at your Mac" not in out
+    assert "Waiting on the cloud (4):" in out
+    assert "  #2    A2: waits  [needs account, rekordbox]  (after #1)" in out
+    assert "  #3    A3: waits unstated  [needs not stated]  (after #1)" in out
+    assert "  #4    A4: waits typo  [needs not stated: phnoe]  (after #1)" in out
+    assert "  #5    A5: waits mac  [needs nothing but the Mac]  (after #1)" in out
+    assert "#6" not in out
+
+
+def test_local_puts_rekordbox_and_database_after_more_needs_without_them(board, monkeypatch,
+                                                                          capsys):
+    # Round one of U1185's review: a card needing the database alone still waits
+    # behind one needing more that is free of rekordbox and the database.
+    issues = [
+        _attended(20, "A20: database alone", "database"),
+        _attended(21, "A21: rekordbox alone", "rekordbox"),
+        _attended(22, "A22: account, phone and hands", "account, phone, hands"),
+    ]
+    _wire(board, monkeypatch, issues)
+    assert board.cmd_local(None) == 0
+    out = capsys.readouterr().out
+    order = [int(m) for m in re.findall(r"^    #(\d+)", out, re.MULTILINE)]
+    assert order == [22, 20, 21], out

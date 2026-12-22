@@ -332,6 +332,12 @@ push `main`, and file the refusal as a residual unless one records it. Then:
     git add docs/residual-findings.md docs/ledger docs/residuals && git commit -m "docs(residuals): number what landed"   # only if it numbered any
     git push origin main
 
+`--land` ends with any warning that a new entry names a test or symbol an
+open entry already names (U1191); it changed nothing landed, so read those
+entries before filing a card for the new one, and cite the open one there.
+Run plain `board.py residuals` on the branch at step 8 to see the same
+warning while the file can still be amended.
+
 If the push is refused because `main` moved, fetch, merge `origin/main` into
 `main` and push again; the numbering commit carries no code, so the battery
 need not run for it. Never force push `main`. For each residual `--land`
@@ -342,7 +348,10 @@ named as meeting the board bar, file its issue (METHOD's board bar):
 For each live check the OWED paragraph names (the live library, the account,
 rekordbox), file one attended card, `A<N>: <the check>` (METHOD's local
 work), labelled `attended` alone, its body opening `**Depends on:** #<the
-release card or this card>` and saying what to run and when it is done, by
+release card or this card>`, then directly under it the `**Needs:**` line
+(U1185) listing what the sitting must have at hand, comma separated, from
+account, database, rekordbox, phone and hands as the file-card skill defines
+them, or `none` for the Mac alone, and saying what to run and when it is done, by
 these rules (decided by Phillip on 2026-11-24, after the attended queue grew
 with every landing):
 
