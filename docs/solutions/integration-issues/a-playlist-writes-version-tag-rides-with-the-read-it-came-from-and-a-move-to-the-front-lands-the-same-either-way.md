@@ -173,7 +173,7 @@ hour. A count and its tracks are therefore not one fact:
   hours later the halves had swapped: 58 declared, and both reads served the 8
   from before the additions, eight readings running, while a read from offset 8
   served the other 50. A short read still writes nothing; the plan still calls
-  it withheld (the residual U1201 filed as e).
+  it withheld (R-2926).
 - **The two reads agreeing is not proof.** They agreed on the stale 8. What
   this run's own writes left is what an order over a low count is held to.
 - **A low count also ends the walks early.** The paged walk ended on a page

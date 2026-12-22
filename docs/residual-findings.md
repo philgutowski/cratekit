@@ -423,3 +423,115 @@ written. Ledger only.
 **Measured cost.** Up to 90 minutes of a free macOS runner, and nothing written. The plan's exit code was driven on a throwaway repository; the run was not. The release skill says to dispatch nothing when the plan says so.
 
 **Closes when:** the workflow's plan job stops a run whose plan lists nothing. Ledger only.
+
+---
+
+## R-2922. A later sync pair run refuses a stale count's order that a continue of the run that wrote the playlist would send
+
+**Found:** building #1711, U1201, 2026-12-22.
+
+**The mechanism.** An account playlist whose declared count stays low is
+ordered only on what the same run's own writes left there, recorded in that
+run's ordering step (`LEFT`, `sync/pair_stopped.py`). A new `crate sync pair`
+that finishes the stopped order wrote nothing itself, so `order_tracks` has
+nothing to hold the reading to and refuses `count-stale`, though the record
+carried from the earlier run holds the same list.
+
+**Measured cost.** Driven on the fake provider at the adapter: an order with
+no writes of its own refuses after four readings, nothing moved. The pair
+waits for the count to come right, or for `crate --run RUN sync pair` of the
+run that wrote it. How long the provider's count stays low is not measured
+past the hour of the sitting that found it.
+
+**Closes when:** the attended check reads how long the count stays low, and
+either that is short enough to wait out or a finish of a stopped order is
+handed the carried record of the run it finishes. Ledger only: a continue of
+the run does the work.
+
+---
+
+## R-2923. A removal refused over a stale or short count stops the whole sync pair write, where a refused order stops its pair alone
+
+**Found:** building #1711, U1201, 2026-12-22.
+
+**The mechanism.** `_write_account` (`sync/pair_write.py`) catches an order
+the account refuses and stops that pair alone. It calls
+`remove_tracks` outside that catch, so a playlist whose count is stale, or
+short for a track the account cannot play, refuses its removal and every
+later pair of the run waits. This was so before U1201, which changed only the
+words of the stale case and spares a continue the removal that already landed.
+
+**Measured cost.** Driven on the fake provider with one pair: a continue of a
+run recorded before U1201 refuses at the removal with nothing sent. With
+later pairs behind it, not driven.
+
+**Closes when:** a refused removal with nothing sent stops its pair alone, as
+a refused order does. Ledger only until a sitting meets it.
+
+---
+
+## R-2924. A track or video the reads hide, put on an account playlist by someone else during the run, passes the proof a stale count's order needs
+
+**Found:** at round one of the review of #1711, U1201, 2026-12-22.
+
+**The mechanism.** Over a declared count below what is read, an order goes on
+when every reading agrees and holds what the run's own writes left
+(`writes_left`). That proves nothing was hidden when the writes began. A track
+this account cannot play, or a video with its count stale too, put on by
+another client between the writes and the order shifts every later position
+and no read shows it.
+
+**Measured cost.** Driven on the fake provider by inserting a hidden track at
+position 5 after the writes: the order lands one place off for the tracks
+past it, and no track is lost. On main the same state refused. Nothing driven
+puts such a track on; it takes another client writing that playlist in the
+seconds between the two steps, or before a continue of the run.
+
+**Closes when:** the provider is found to serve something that names a hidden
+item, or a sitting meets it. Ledger only: the cost is a place in an order the
+settle reading then judges.
+
+---
+
+## R-2925. The paged walk still ends early when a stale declared total falls exactly on the end of a page that hides a track
+
+**Found:** at round one of the review of #1711, U1201, 2026-12-22.
+
+**The mechanism.** `paginate` (`acquire/listing.py`) walks past a declared
+total only once it has read more than that. With 100 declared, 158 held and
+one of the first hundred hidden, the first page holds 99, which is not above
+100, so the walk ends there as it did before U1201.
+
+**Measured cost.** Driven on the fake provider: 99 tracks read and 100
+declared, so a write by position refuses as short by one, nothing sent. A
+plain listing reads as withholding one track.
+
+**Closes when:** a sitting meets it. Ledger only.
+
+---
+
+## R-2926. A sync pair reading that is stale and short of a right count is called withheld, and its empty plan could record the pair as synced with an order still owed
+
+**Found:** measured on the live account by an attended session and put on #1711, U1201, 2026-12-22.
+
+**The mechanism.** The provider's count and its tracks go stale separately.
+A read from offset 0 can serve the tracks from before a run's additions, for
+the window and the unpaged read alike, while the count is right and a read
+from a later offset serves the rest. The paged walk ends there, its one page
+short and its next offset past the count, and the unpaged walk refuses a page
+longer than its first. The plan then reads the shortfall as tracks the
+provider withholds, so it removes and reorders nothing and says so.
+
+**Measured cost.** Live, two hours after the write: 58 declared and 8 read,
+eight readings running, and on one open playlist a read of 50 from offset 8
+served the other 50, five readings running. `crate sync pair` said the account
+withheld 50 tracks and planned nothing; its gate was answered `skip`, so what
+an approved empty plan records was read from that sitting's note and not
+driven. U1201 orders and removes nothing in that state (driven on the fake
+provider), but it still calls the tracks unplayable, as before. Related:
+R-1431 and R-1331, the other costs of a short listing.
+
+**Closes when:** a short listing is asked again from the offset where it ended.
+Tracks served there make it a stale read, said as that, with nothing planned
+or recorded for the pair; none served there leaves it withheld, as now.
+Earns an issue: the product says something false about tracks that are there.
