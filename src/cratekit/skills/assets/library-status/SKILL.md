@@ -150,6 +150,20 @@ by the next run.
 `status` surfaces the same runs, so the queue and the pending action are visible
 from one place without knowing a run identifier first.
 
+## What is still owed
+
+```bash
+crate status --owed
+```
+
+Lists, under `Owed`, every waiting item with its count and the command that
+clears it: `pairs-waiting` (a `sync pair` run at a gate, `crate run show RUN`),
+`resort-due` (`crate route resort`), `review-open` per queue (`crate review list
+--queue QUEUE`), `held-back` (rows held back playlists owe, `crate sync land`)
+and `label-held` (`crate label held`, only while the labels module is on). It
+reads only. A source it could not read is named on its own line and fails the
+call, so `Nothing is owed` means every source was read and held nothing.
+
 ## When something is stuck and you do not know where to look
 
 Work outward from the library to the single gate, in this order, and stop at the

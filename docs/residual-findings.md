@@ -1012,6 +1012,11 @@ verdict red, so a red night says less than it could.
 **Closes when:** the three ids pass on the runner, or a reading shows why
 the rotation listing runs there and not here and the tests say which.
 
+**Closed 2026-12-22, U1175 (issue #1690), on the evidence.** None of its
+three ids failed on any of the 11 nightly macOS runs from 2026-12-11 to
+2026-12-21 (runs 48901550042 to 50841756248), after U1108 landed, nor on the
+branch's dispatched run 51077921313.
+
 ---
 
 ## R-2656. intake missing --run with a run no pass carries writes a list whenever earlier playlists owe something
@@ -4803,3 +4808,162 @@ the named function, as it does for `assert_may_apply`. Ledger only.
 **Measured cost.** Not driven, so neither reachability nor cost is measured. The app answers one gate at a time, and the pass runs one verb at a time.
 
 **Closes when:** a test drives both writes from two processes, each held between its recheck and its commit, and reads one folder. Or a lock shared by the two writers is shown to serialize them. Ledger only.
+
+---
+
+## R-2886. A landing left at its gate turns off the phone's offer of any other landing until it is retired at the Mac
+
+**Found:** at the review of #1676, U1187, 2026-12-22.
+
+**The mechanism.** `swipe.landing.offered` shows a phone a landing only when exactly one run waits at `intake.land.native` and every run record reads. A landing planned twice, or an old one left at its gate, makes two, and the phone is shown neither, its card saying more than one landing waits; an unreadable run record does the same.
+
+**Measured cost.** Driven at the review: two plans of one folder left both runs waiting and the phone read `waiting: false` with that note. The feature is unavailable until the older run is retired with `crate run retire`, which the GUIDE names. Conservative, and said; nothing is written.
+
+**Closes when:** the phone is shown the newest landing of a folder when the older is the same folder's superseded plan, or the menu bar app offers to retire the older. Ledger only.
+
+---
+
+## R-2887. The menu bar app's phone list shows no landing approval switch, so it is turned on only with crate swipe phones
+
+**Found:** building #1676, U1187, 2026-12-22.
+
+**The mechanism.** Landing approval is turned on per phone at the Mac by `crate swipe phones --landing-on PHONE` (U1187). The menu bar app's Phones list reads `crate swipe phones`, whose items now carry `landing`, but its Swift shows no switch for it; this card changed no Swift, by its scope.
+
+**Measured cost.** None to safety: off is the default. A person who manages phones only from the app must use the terminal once per phone.
+
+**Closes when:** the app's phone row shows and toggles `landing`. Ledger only.
+
+---
+
+## R-2888. A landing a phone's Approve answered and the landing then refused keeps the phone's apply on its run and reads as no landing waiting
+
+**Found:** at the review of #1676, U1187, 2026-12-22.
+
+**The mechanism.** A phone's Approve of a landing (U1187) runs the menu bar app's own command, `crate run decide RUN intake.land.native apply --actor PHONE --expect-digest DIGEST --continue`. When the continued landing refuses after the answer is recorded, as a plan that moved (`decision-stale`) or a rehearsal verdict the app may not apply (`rehearsal-verdict-refused`), the run keeps the phone's `apply` and the acknowledgment the phone minted. After a verdict refusal `gates.waiting` reads the gate as answered, so the phone's Approvals card says no landing waits for a landing that never landed. Nothing is moved or written to the library in either case.
+
+**Measured cost.** Driven at the review on the disposable native library: the phone is told the Mac's refusal in its card, then shows nothing; the landing lands once a person rehearses and answers it at the Mac (`run decide ... --actor session --continue`). The app's own Approve through `run decide` leaves the identical state (U964), so this is not new to the phone.
+
+**Closes when:** a refused continuation clears or marks the answer it refused, for the app and the phone alike, so the gate reads as waiting again. Ledger only: no data is lost and the refusal is said.
+
+---
+
+## R-2889. A nightly macOS run that reads no junit report leaves the next night with no comparison
+
+**Found:** at U1175's dispatched runs on the branch, 2026-12-22.
+
+**The mechanism.** `scripts/macos_battery_summary.py` writes a record that says the report was unread when the suite left no junit report, and the workflow saves it as that run's entry. The next run restores that entry, the newest under the prefix, and reads it as no comparison, though an older record with ids may still be in the cache. Run 51077921313 restored the entry of the diagnostic run 51076435810, which stopped before the suite, and said no earlier run's ids were found.
+
+**Measured cost.** One night's line says nothing is compared where it could have compared against the night before that. It never reads as nothing new.
+
+**Closes when:** a run with no report saves no entry, or the restore walks back to the newest entry holding ids. Ledger only.
+
+---
+
+## R-2890. The day pin's entry for the mirror's edits kills no test
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** `tests/_today.py` pins the day in `cratekit.swipe.energies`, `cratekit.tagging.peak` and `cratekit.organize.mirror_edits`. Dropping `mirror_edits` from `DAY_READERS` leaves the energy, peak and tag peak files green, since the writes they drive take the day from the other two. The entry is defensive and nothing proves it is needed.
+
+**Measured cost.** None: a test only seam. A write that read the day through `mirror_edits` alone would be pinned, but no test reaches it.
+
+**Closes when:** a test drives a write whose day only `mirror_edits` reads, or the entry is removed. Ledger only.
+
+---
+
+## R-2891. A re-run of the nightly macOS run compares its failing ids against its own first attempt
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** `.github/workflows/macos-battery.yml` saves each run's failing ids under `macos-battery-ids-<run id>-<attempt>` and restores the newest entry under the prefix `macos-battery-ids-`. A second attempt of the same run would restore the first attempt's entry, so its line compares a commit against itself and reads "new since" the same sha.
+
+**Measured cost.** Not driven: it rests on GitHub's newest entry rule for a prefix, and the producer is a person pressing Re-run. The line names the earlier sha, so a reader can see it is the same commit.
+
+**Closes when:** the restore skips an entry of the same run id, or a re-run is shown to restore the run before. Ledger only.
+
+---
+
+## R-2892. The guard on a day read at import misses a method alias and a time read through fromtimestamp
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** `tests/test_no_day_read_at_import.py` refuses a module level `date.today()`, `datetime.now()`, `datetime.today()` or `datetime.utcnow()` under any import alias. It returns nothing for `today = date.today` followed by `TODAY = today()`, for `date.fromtimestamp(time.time())`, or for `functools.partial(date.today)()`, each of which reads the day at import too.
+
+**Measured cost.** None today: the review grepped `tests/` for module level `time.time`, `fromtimestamp` and `strftime` assignments, and for module or session scoped fixtures that read the day, and found none. The guard flags exactly the four base files the card fixed.
+
+**Closes when:** the guard follows a name bound to one of those methods, and a call of `fromtimestamp` on `time.time()`, or a test shows none can appear. Ledger only.
+
+---
+
+## R-2893. The midnight tests prove the day pin holds, not a write made after midnight
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** The midnight tests in `tests/test_swipe_apply_energy.py`, `tests/test_swipe_apply_peak.py` and `tests/test_tag_peak.py` read a stand in clock at 23:59:59 through `tests/_today.py`, which replaces `date` in the modules that stamp a hand mark, so the write can never see 00:00:01. What kills a reader that leaves the pin is the mark asserted at 2026-12-11: the review made `peak.py` and `energies.py` each read `datetime.now()` and the matching tests failed with today's date.
+
+**Measured cost.** None to a user: a test only seam. The guard is lost on a run made on a real 2026-12-11.
+
+**Closes when:** the stamping modules take the day through a seam a test can advance between the read and the write, or the tests pin a day no run can fall on. Ledger only.
+
+---
+
+## R-2894. crate status --owed's read only opener leaves SQLite's two sidecar files beside a closed store
+
+**Found:** at the review of #1677, U1188, 2026-12-22.
+
+**The mechanism.** `core.private_store.read_only` opens the job and review
+queues with `mode=ro`. On a store in write ahead log mode whose writer closed
+cleanly, SQLite makes the `-wal` and `-shm` files to read it and leaves them
+when the read only connection closes: driven, a 32768 byte `-shm` and an empty
+`-wal`, both mode 0600. The brief asks for the state folder's files byte for
+byte the same; the suite's `_tree` skips the sidecars, as the glance's own test
+does for `jobs.read_jobs`, which has the same behaviour.
+
+**Measured cost.** None measured: the store's own bytes are unchanged and the
+sidecars are private, and the next writer uses them as its own.
+
+**Closes when:** a reader opens with a mode that makes no sidecar where none
+exists (an `immutable` read is unsafe beside a live writer, so it needs care),
+or the brief's byte for byte reading is settled as the store's own bytes.
+Ledger only.
+
+---
+
+## R-2895. With the labels module off, open label-release review items still show under review-open
+
+**Found:** at the review of #1677, U1188, 2026-12-22.
+
+**The mechanism.** `crate status --owed` leaves out `label-held` while the
+labels module is off, but `review-open` counts every declared queue, so an
+open item in the `label-release` queue, filed while the module was on, still
+shows as `review-open ... crate review list --queue label-release`.
+
+**Measured cost.** None false: `crate review list --queue label-release` runs
+with the module off and shows the items, so the count and the command are true.
+Whether a module that is off should hide its review queue too is a call the
+brief does not make; the conservative reading shows what is open.
+
+**Closes when:** Phillip decides whether a module's review queue follows its
+toggle. Ledger only.
+
+---
+
+## R-2896. The guard in missing_cli._answered for a review queue never made kills no test
+
+**Found:** at the review of #1677, U1188, 2026-12-22.
+
+**The mechanism.** `crate status --owed` reads held back rows through
+`missing_cli.held_back`, whose `_answered` now takes a reader that yields None
+for a review queue never made. The guard `items is not None` keeps an offered
+row unanswered there. Reverting it left every test of `test_status_owed.py`,
+`test_sync_held_back.py` and `test_sync_mark.py` green: no test reaches an
+offered held row while the review queue file is absent.
+
+**Measured cost.** None to a person: without the guard the call raises inside
+the held back reader, which is reported as an unreadable `held-back` entry, a
+conservative answer and not a false one. The producer, a review queue removed
+after a worker offered a row, was not driven, so its reachability is
+unmeasured.
+
+**Closes when:** a test offers a held row, removes the review queue and reads
+`status --owed`'s `held-back` count. Ledger only, a maintainer facing guard.

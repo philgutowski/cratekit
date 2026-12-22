@@ -152,6 +152,10 @@ class Wiring:
     offered: Callable[[str, str], str | None]
     #: The menu bar app's actor (U962), spelled once, in ``core.session``.
     actor: str
+    #: U1187: every run that waits at a gate, each ``{run_id, verb, gate, digest, shown}``
+    #: off its kept current screen, and the runs whose record could not be read, for a
+    #: phone's Approve of a landing (:mod:`cratekit.swipe.landing`); None reads none.
+    landings: Callable[[], tuple[Sequence[Mapping[str, Any]], Sequence[str]]] | None = None
 
 
 def waited(cause: Cause, run_id: str | None) -> store.UnattendedRun:

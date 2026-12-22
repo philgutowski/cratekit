@@ -1218,8 +1218,8 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="swipe.phones",
         summary=(
-            "list the paired phones, their caps and people, change a cap or a person, or "
-            "revoke one for good"
+            "list the paired phones, their caps and people, change a cap or a person, turn "
+            "a phone's landing approval on or off, or revoke one for good"
         ),
         module="cratekit.swipe.serve_cli", builder="build_phones", handler_key="swipe.phones",
         module_id="swipe", emits=frozenset({"review_set"}), output_schema="review_set/1",
