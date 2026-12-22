@@ -9,12 +9,14 @@ it, are driven here on the same disposable database. Nothing here is real (D1).
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
 
 import pytest
 
 from cratekit.core import rb_writer
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import batch_name
 from cratekit.modules.outbound import pairs
 from cratekit.sync import twins, twins_cli
 from tests import outbound_fakes
@@ -41,9 +43,19 @@ from tests.test_sync_twins import world as world  # noqa: PLC0414
 PEAK = "acc-peak"
 NAME = "Warm Up Grooves"
 TOOL = "fold-tool"
-YEAR = twins.folder_name(2026)
+#: The day the file is read on, in the year its folders are named for.
+DAY = date(2026, 10, 3)
+YEAR = twins.folder_name(DAY.year)
 #: The twin's rows as it was landed, in the account's order.
 ROWS = ["3", "1", "2"]
+
+
+@pytest.fixture(autouse=True)
+def pinned_day(monkeypatch):
+    """The calendar pinned to ``DAY`` (R-2769), since a landing and ``sync twins`` name
+    their twins' folder by the calendar's year, and this file asserts ``YEAR``."""
+    monkeypatch.setattr(batch_name, "today", lambda: DAY)
+    monkeypatch.setattr(batch_name, "calendar_today", lambda: DAY)
 
 
 def _parent(w: World, playlist_id: str) -> str:
