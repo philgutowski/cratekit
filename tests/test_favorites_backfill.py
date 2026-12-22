@@ -16,6 +16,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.favorites import backfill, backfill_cli, placement
 from cratekit.intake import cli as intake_cli
 from cratekit.label import catalogue
+from tests import _rehearsed_acts
 from tests._containers import synth_container
 from tests.cli_drive import drive
 from tests.intake.test_workers import Track, bind_hearts
@@ -171,11 +172,13 @@ def given(home, silence, monkeypatch) -> _World:
 
 
 def _decided(verb: list[str] = VERB, gate: str = GATE) -> tuple[str, dict]:
-    """The first act refused at the explicit gate, then approved: the run and the refusal."""
+    """The first act refused at the explicit gate, rehearsed where the rule asks it (U1193),
+    then approved: the run and the refusal."""
     code, refused = drive(verb)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
     assert detail["gate"] == gate and detail["explicit"] is True
+    _rehearsed_acts.rehearsed_where_required(refused, verb)
     run_id = refused["run_id"]
     decided, envelope = drive(["run", "decide", run_id, gate, "approve", "--actor", "a-person"])
     assert decided == int(ExitCode.OK), envelope
@@ -263,7 +266,7 @@ def test_the_plan_lists_exactly_the_landed_hearts_and_the_approval_places_them(g
     assert shown["month playlists to create"] == ["2026-09"]
     assert shown["dates asked of the account"] == 3 and shown["undated"] == 0
     assert shown["into"].startswith(f"{SOURCE!r} (row {source_id}) under 'Favorites'")
-    assert fake.heart_listings == 2, "once per plan, and the two acts are two plans"
+    assert fake.heart_listings == 3, "once per plan: the two acts and the rehearsal are three"
     assert _favorites(cfg, folder_id) == {SOURCE: three, "2026-09": three} or sorted(
         _favorites(cfg, folder_id)[SOURCE]) == three
     totals = acted["data"]["totals"]
@@ -312,7 +315,7 @@ def test_a_date_the_job_froze_wins_over_the_accounts(given):
     (item,) = shown["items"]
     assert (item["month"], item["dated_by"]) == ("2026-11", "job")
     assert shown["dates asked of the account"] == 0
-    assert fake.heart_listings == 2, "once per plan, and the two acts are two plans"
+    assert fake.heart_listings == 3, "once per plan: the two acts and the rehearsal are three"
     assert _favorites(cfg, folder_id) == {SOURCE: ["Dated"], "2026-11": ["Dated"]}
 
 
@@ -340,7 +343,7 @@ def test_a_heart_two_jobs_carried_is_one_heart_with_the_dated_jobs_date(home, gi
     _acted, shown = _approved()
     (item,) = shown["items"]
     assert (item["month"], item["dated_by"]) == ("2026-09", "job")
-    assert fake.heart_listings == 2
+    assert fake.heart_listings == 3
     assert _favorites(cfg, folder_id) == {SOURCE: ["Twice"], "2026-09": ["Twice"]}
 
 
