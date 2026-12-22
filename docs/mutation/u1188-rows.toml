@@ -1,0 +1,118 @@
+name = "u1188"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_pairs_unreadable_record"
+description = "pairs_waiting: skip a run record that will not load, so a damaged record reads as no pair waiting"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''        if isinstance(state, Exception):
+            found.append(_unreadable('''
+new = '''        if isinstance(state, Exception):
+            continue
+            found.append(_unreadable('''
+
+[[rows]]
+id = "M2_pairs_gate_filter"
+description = "pairs_waiting: take any open gate, so another verb's waiting run is listed as a pair"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''        if state.open_gate not in PAIR_GATES:'''
+new = '''        if state.open_gate is None:'''
+
+[[rows]]
+id = "M3_resort_unreadable"
+description = "resort_due: an unreadable convergence record reads as no tree owed"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''        return [_unreadable(RESORT_DUE, exc)]'''
+new = '''        return []'''
+
+[[rows]]
+id = "M4_review_undeclared_queue"
+description = "review_open: drop the entry for items in queues this build does not declare"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''    if rest:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M5_review_read_only_open"
+description = "review_open: open the review queue as the writers do, creating it when absent"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''        store = review.read_store(cfg)
+        if store is None:
+            return []
+        with store:
+            total = review.count_unresolved(store)'''
+new = '''        store = review.open_store(cfg)
+        if store is None:
+            return []
+        with store:
+            total = review.count_unresolved(store)'''
+
+[[rows]]
+id = "M6_labels_module_gate"
+description = "owed: read the label holds whether or not the labels module is on"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''if LABELS_MODULE in _modules(cfg) else []'''
+new = '''if True else []'''
+
+[[rows]]
+id = "M7_outcome_on_unreadable"
+description = "_with_owed: answer ok even when a source could not be read"
+file = "src/cratekit/cli/status.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''    if not unread:
+        return ctx.envelope(data=data, outcome=Outcome.OK)'''
+new = '''    if True:
+        return ctx.envelope(data=data, outcome=Outcome.OK)'''
+
+[[rows]]
+id = "M8_held_back_unread_jobs"
+description = "held_back: drop the unreadable entries for jobs whose reports could not be read"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''        for job, why in found.unread
+    ]'''
+new = '''        for job, why in ()
+    ]'''
+
+[[rows]]
+id = "M9_read_only_version_check"
+description = "read_only: read a queue another build wrote across versions"
+file = "src/cratekit/core/private_store.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''        if found != version:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M10_render_unreadable_line"
+description = "render_owed: show an unreadable entry as an ordinary line with no count"
+file = "src/cratekit/cli/render.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''        elif _unread(entry):'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "M11_volume_gate"
+description = "owed: read the volume's records whatever the mount state, so an ejected volume reads as nothing owed"
+file = "src/cratekit/cli/status_owed.py"
+surface = "user"
+tests = ["tests/test_status_owed.py", "tests/test_status_glance.py", "tests/test_cli_lazy.py"]
+old = '''    if preflight.library_state_is_readable(mount):
+        return None'''
+new = '''    if True:
+        return None'''
