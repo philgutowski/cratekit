@@ -78,8 +78,9 @@ suggest` and `tag set` (U1179): run `crate --run RUN tag set GENRE --row ID
 --rehearse`, the verb with its own flags under the run its gate showed, before
 answering. It writes the rows on a copy and no music file. `tag campaign`
 (U1195) takes the same step with its own answers and flags, and its rehearsal
-lists the rows that follow a retagged file as planned and not rehearsed: read
-them in the apply's report. A verb not
+lists the rows that follow a retagged file, and the files of rows changed by
+hand, as planned and not rehearsed: read those rows and files after the apply,
+since its report counts the rows and names only the ones it left. A verb not
 yet on the rule is rehearsed every time, as CLAUDE.md says.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,

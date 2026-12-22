@@ -16,7 +16,15 @@ from pathlib import Path
 import pytest
 
 from cratekit.cli.verbs import tag_campaign, taxonomy_word
-from cratekit.core import active_taxonomy, config, rb_writer, session, tags
+from cratekit.core import (
+    active_taxonomy,
+    config,
+    config_schema,
+    locations,
+    rb_writer,
+    session,
+    tags,
+)
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_verbs
@@ -217,6 +225,7 @@ def test_a_rehearsal_writes_the_copy_and_no_live_file_then_the_campaign_lands_an
     assert facts["folders witnessed"] == 3
     follow = next(step for step in facts["steps"] if step["step"] == tag_campaign.FOLLOW)
     assert (follow["state"], follow["written"]) == (tag_campaign.EMPTY, 0)
+    assert follow["left"] == {} and tag_campaign.ROWS_LEFT not in _codes(out)
     words = next(step for step in facts["steps"] if step["step"] == tag_campaign.WORDS)
     assert words["files"] == 0 and words["words"][0]["files"] == 0
     # Said on the screen and kept in the record, never as rehearsed.
@@ -572,3 +581,223 @@ def test_a_person_reads_the_rehearsal_and_the_rows_it_did_not_write(acknowledged
     flat = " ".join(text.split())
     assert "the plan was rehearsed on a copy: 2 row(s) took their genre there" in flat
     assert "2 row(s) were planned and NOT rehearsed" in flat
+
+
+# 8. What the apply does to each row that follows a word, said before it is done
+
+
+def _hand_edited(cfg: config.Config, content_id: str, genre: str) -> None:
+    """The row read by a plain ``tag rows`` plan, then given ``genre`` as a person does."""
+    rows_cli.read_plan(cfg, active_taxonomy.load(cfg), [])
+    _regenre(cfg, [content_id], genre)
+
+
+def _applied(argv: list[str]) -> tuple[dict, dict, dict]:
+    """The gate, its rehearsal and its apply, on one run."""
+    run_id, refused = _first_act(argv)
+    rehearsal_out = _ok(["--run", run_id, *VERB, *argv, REHEARSE])
+    _decide(run_id, refused)
+    return _shown(refused), rehearsal_out, _ok(["--run", run_id, *VERB, *argv])
+
+
+@pytest.mark.parametrize(
+    ("answer", "waiting", "files"),
+    [(["--folder", INDIE], [], 1), (ALIAS, ["16"], 3)], ids=["folder", "alias"],
+)
+def test_a_row_changed_by_hand_is_said_to_keep_its_word_and_have_its_file_written(
+    acknowledged, silence, answer, waiting, files
+):
+    """Review F1: the last step writes a hand row's word over its file."""
+    cfg = acknowledged
+    paths = build(
+        cfg, silence, Track("15", INDIE, INDIE, artist="A", folder="four"),
+        Track("16", "", INDIE, artist="A", folder="four"),
+    )
+    _hand_edited(cfg, "15", _campaign_suite.GRIME)
+    before = _live(cfg)
+    _ok([*VERB, *answer, REHEARSE])
+    assert _live(cfg) == before
+
+    shown, out, _acted = _applied(answer)
+
+    facts = out["data"]["totals"]["rehearsal"]
+    assert "1 row(s) were changed by hand" in shown["not_rehearsed"]
+    assert facts["rows planned and not written"] == waiting
+    assert facts["files not written there"] == files
+    file_word = INDIE if not waiting else MELODIC
+    said = f"the file of row 15, changed by hand: {file_word} to {_campaign_suite.GRIME}"
+    assert facts["files of rows changed by hand"] == [said]
+    assert not any("row 15 follows" in line for line in facts["changed"])
+    assert said in facts["changed"]
+    message = _said(out, tag_campaign.NOT_REHEARSED)
+    assert "1 row(s) were changed by hand, 15" in message and "COPIES ITS WORD TO ITS FILE" in message
+    # And that is what the apply does.
+    assert _genre_of(cfg, "15") == _campaign_suite.GRIME
+    assert tags.read_genre_from_file(paths["15"]) == _campaign_suite.GRIME
+    assert _genre_of(cfg, "16") == (MELODIC if waiting else INDIE)
+
+
+def test_a_hand_rows_file_is_not_said_to_be_written_when_the_last_step_writes_no_row(
+    acknowledged, silence
+):
+    cfg = acknowledged
+    paths = build(cfg, silence, Track("15", INDIE, INDIE, artist="A", folder="four"))
+    _hand_edited(cfg, "15", _campaign_suite.GRIME)
+    shown, out, _acted = _applied(ALIAS)
+    assert "not_rehearsed" not in shown and tag_campaign.NOT_REHEARSED not in _codes(out)
+    assert out["data"]["totals"]["rehearsal"]["files of rows changed by hand"] == []
+    assert tags.read_genre_from_file(paths["15"]) == MELODIC
+
+
+def test_a_row_made_blank_by_hand_is_left_and_named(acknowledged, silence):
+    cfg = acknowledged
+    build(
+        cfg, silence, Track("15", INDIE, INDIE, artist="A", folder="four"),
+        Track("16", "", INDIE, artist="A", folder="four"),
+    )
+    rows_cli.read_plan(cfg, active_taxonomy.load(cfg), [])
+    _blank(cfg, "15")
+    _gate, out, acted = _applied(ALIAS)
+    assert out["data"]["totals"]["rehearsal"]["rows planned and not written"] == ["16"]
+    for envelope in (out, acted):
+        assert "1 changed-by-hand" in _said(envelope, tag_campaign.ROWS_LEFT)
+    assert _genre_of(cfg, "15") == "" and _genre_of(cfg, "16") == MELODIC
+
+
+def test_a_file_holding_several_genres_is_never_said_to_be_written(acknowledged, silence):
+    """Neither the row that follows it nor a row changed by hand beside it."""
+    cfg = acknowledged
+    paths = build(cfg, silence, *(
+        Track(one, "" if one != "15" else INDIE, INDIE, artist="A", folder="four")
+        for one in ("15", "16", "17")
+    ))
+    _hand_edited(cfg, "15", _campaign_suite.GRIME)
+    for one in ("15", "16"):
+        assert tags.write_tag_values(paths[one], "genre", [INDIE, DEEP])
+    shown, out, _acted = _applied(["--folder", INDIE])
+    assert "not_rehearsed" not in shown
+    # The word itself and row 17.
+    assert shown["plan writes"] == {"adds": 0, "changes": 2}
+    assert out["data"]["totals"]["rehearsal"]["files of rows changed by hand"] == []
+    assert [tags.read_tag_values(paths[one], "genre") for one in ("15", "16")] == [(INDIE, DEEP)] * 2
+    assert (_genre_of(cfg, "16"), _genre_of(cfg, "17")) == ("", INDIE)
+
+
+def _blank(cfg: config.Config, content_id: str) -> None:
+    with _campaign_suite.opened(cfg) as db:
+        db.get_content(ID=content_id).GenreID = None
+        db.commit()
+
+
+def test_the_first_steps_own_reading_of_the_library_is_counted_in_what_the_last_one_does(
+    acknowledged, silence
+):
+    """A row and its file changed together agree: the first step's read takes them as they are."""
+    cfg = acknowledged
+    paths = build(
+        cfg, silence, Track("10", "", MELODIC, artist="B", folder="two"),
+        Track("15", DEEP, DEEP, artist="A", folder="four"),
+    )
+    _hand_edited(cfg, "15", INDIE)
+    assert tags.write_tags(paths["15"], {"genre": INDIE})
+    _gate, out, _acted = _applied(ALIAS)
+    assert out["data"]["totals"]["rehearsal"]["rows planned and not written"] == ["15"]
+    assert _genre_of(cfg, "15") == MELODIC
+
+
+def _outside(cfg: config.Config, path: Path, tmp_path: Path) -> Path:
+    """Row 15's file moved to a second mapped folder, outside the library root."""
+    outside = tmp_path / "second" / path.name
+    outside.parent.mkdir()
+    shutil.move(path, outside)
+    with _campaign_suite.opened(cfg) as db:
+        db.get_content(ID="15").FolderPath = locations.location_url(outside)
+        db.commit()
+    second = str(outside.parent)
+    pair = config_schema.PrefixMapping(from_prefix=second, to_prefix=second)
+    config.save(dataclasses.replace(
+        cfg, library=dataclasses.replace(
+            cfg.library, location_prefix_map=(*cfg.library.location_prefix_map, pair)
+        )
+    ))
+    config.reset_cache()
+    return outside
+
+
+def test_a_row_whose_file_is_outside_the_library_root_never_waits_on_a_retag(
+    acknowledged, silence, tmp_path
+):
+    """Review F2: the walk retags what is under the root, so another folder's file stays."""
+    cfg = acknowledged
+    paths = _small(cfg, silence)
+    outside = _outside(cfg, paths["15"], tmp_path)
+
+    _gate, out, acted = _applied(ALIAS)
+
+    facts = out["data"]["totals"]["rehearsal"]
+    assert facts["rows planned and not written"] == ["16"]
+    assert not any("row 15" in line for line in facts["changed"])
+    for envelope in (out, acted):
+        assert f"1 {tag_campaign.ANOTHER_SPELLING}" in _said(envelope, tag_campaign.ROWS_LEFT)
+    assert _genre_of(cfg, "15") == "" and tags.read_genre_from_file(outside) == INDIE
+    # The word is settled now, and no later campaign plans a change it will not make.
+    _run, later = _first_act([])
+    assert _shown(later)["plan writes"] == {"adds": 0, "changes": 0}
+
+
+def test_a_row_whose_new_genre_the_library_has_no_entry_for_is_not_promised(acknowledged, silence):
+    """Review F3: the files are retagged and ``tag rows`` leaves both rows."""
+    cfg = acknowledged
+    _small(cfg, silence)
+    afro = ["--alias", f"{INDIE}={_campaign_suite._backlog_suite.AFRO}"]
+
+    shown, out, acted = _applied(afro)
+
+    assert "not_rehearsed" not in shown and tag_campaign.NOT_REHEARSED not in _codes(out)
+    assert out["data"]["totals"]["rehearsal"]["rows planned and not written"] == []
+    for envelope in (out, acted):
+        left = _said(envelope, tag_campaign.ROWS_LEFT)
+        assert "2 genre-unknown" in left and "retag the file by hand" not in left
+    assert {_genre_of(cfg, one) for one in FOLLOWS} == {""}
+
+
+def test_one_file_named_in_two_unicode_forms_is_one_file(tmp_path):
+    """A link stands for the second name a Mac's disk answers to."""
+    composed, decomposed = tmp_path / "caf\u00e9.flac", tmp_path / "cafe\u0301.flac"
+    composed.write_bytes(b"x")
+    decomposed.hardlink_to(composed)
+    assert tag_campaign._identity(composed) == tag_campaign._identity(decomposed)
+    gone = tmp_path / "gone.flac"
+    assert tag_campaign._identity(gone) == str(gone)
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_campaign_that_landed_less_than_the_gate_listed_proves_nothing(
+    acknowledged, silence, monkeypatch
+):
+    """Review F5: the last word on the proof is the handler's."""
+    cfg = acknowledged
+    _small(cfg, silence)
+    run_id, refused = _first_act(ALIAS)
+    _ok(["--run", run_id, *VERB, *ALIAS, REHEARSE])
+    _decide(run_id, refused)
+    real = suggest_cli.read_plan
+    monkeypatch.setattr(
+        suggest_cli, "read_plan", lambda *args, **kwargs: suggest.narrowed(real(*args, **kwargs), {})
+    )
+    acted = _ok(["--run", run_id, *VERB, *ALIAS])
+    assert acted["outcome"] == "ok" and _genre_of(cfg, PROPOSED) == ""
+    assert rehearsal_rule.last_proven("tag campaign") is None
+
+
+def test_the_folders_of_every_word_file_and_of_every_row_that_follows_are_witnessed(
+    acknowledged, silence, tmp_path
+):
+    """Review F6: a stray file no row names, and a row whose file no word rewrites."""
+    cfg = acknowledged
+    paths = _small(cfg, silence)
+    _campaign_suite._stray(cfg, silence, "stray.flac", INDIE)
+    _outside(cfg, paths["15"], tmp_path)
+    out = _ok([*VERB, *ALIAS, REHEARSE])
+    # Folders one, two and four, the stray's, and the one outside the root.
+    assert out["data"]["totals"]["rehearsal"]["folders witnessed"] == 5

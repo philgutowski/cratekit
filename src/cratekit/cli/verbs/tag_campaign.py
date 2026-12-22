@@ -42,6 +42,8 @@ from cratekit.core.cause import CratekitError, Outcome, rebuilt, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.intake import rehearsal, rehearsal_verbs
 from cratekit.tagging import backlog, backlog_cli, rehearsed, rows, rows_cli, suggest, suggest_cli
+from cratekit.tagging.tag import file_genres
+from cratekit.write import metadata, row_baseline
 
 if TYPE_CHECKING:  # pragma: no cover
     from cratekit.cli import Context
@@ -518,7 +520,7 @@ def _notes(plan: backlog.Backlog, words: tuple[WordPlan, ...]) -> list[dict[str,
 
 
 def _facts(
-    cfg: config.Config,
+    follow: Follow,
     plan: backlog.Backlog,
     given: tuple[Answer, ...],
     words: tuple[WordPlan, ...],
@@ -540,12 +542,20 @@ def _facts(
         "notes": [note["message"] for note in _notes(plan, words)],
         "resort": f"named, not run: {backlog.RESORT_VERB} asks its own gate over its adds",
     }
-    waiting = _waiting(cfg, plan, words)
-    if waiting:
-        facts["not_rehearsed"] = (
-            f"{len(waiting)} row(s) follow a file the words retag, which no rehearsal "
-            f"retags, so a rehearsal names them and does not write them"
-        )
+    unwritten = [
+        *(
+            [f"{len(follow.waiting)} row(s) follow a file the words retag, which no "
+             f"rehearsal retags, so a rehearsal names them and does not write them"]
+            if follow.waiting else []
+        ),
+        *(
+            [f"{len(follow.copies)} row(s) were changed by hand, so the apply copies each "
+             f"one's word to its file, and a rehearsal names them and writes no file"]
+            if follow.copies else []
+        ),
+    ]
+    if unwritten:
+        facts["not_rehearsed"] = "; ".join(unwritten)
     if shown_digest is not None:
         facts["rehearsed"] = {"digest": shown_digest, "matches": shown_digest == data["digest"]}
     return facts
@@ -787,39 +797,103 @@ def _followers(plan: backlog.Backlog, words: tuple[WordPlan, ...]) -> dict[str, 
     }
 
 
-def _following(
-    cfg: config.Config, plan: backlog.Backlog, words: tuple[WordPlan, ...]
-) -> dict[str, str]:
-    """The followers whose own file carries the word, alone as the walk read it: the rows
-    the last step means to write. The rest it leaves, each with its verb's reason."""
-    followers = _followers(plan, words)
-    root = Path(cfg.library.root)
-    left = {
-        str(root / item["path"])
-        for word in words for item in word.files if item["change"] != taxonomy_word.WRITE
-    }
-    return {
-        row.content_id: followers[row.content_id]
-        for row in plan.rows
-        if row.content_id in followers
-        and row.file_word.casefold() == row.word.casefold()
-        and row.path not in left
-    }
+@dataclass(frozen=True, slots=True)
+class Follow:
+    """What the last step makes of every row that follows an answered word, read before
+    the gate (U1195). ``genres`` is every such row with the word its answer files.
 
-
-def _waiting(
-    cfg: config.Config, plan: backlog.Backlog, words: tuple[WordPlan, ...]
-) -> dict[str, str]:
-    """The rows that follow a file a word retags, WHICH NO REHEARSAL WRITES (U1195).
-
-    Each is read from its file after the retag, and a rehearsal retags none. A
-    folder's followers read a file nothing rewrites, so they do not wait.
+    ``writes`` are the rows it writes, ``copies`` the rows a person changed by hand,
+    whose own word it copies TO THEIR FILE, each said in words, and ``left`` the rest
+    with the reason. ``retagged`` are the rows whose file a word rewrites, which NO
+    REHEARSAL DRIVES, since each is read from its file after the retag.
     """
-    return _following(cfg, plan, tuple(word for word in words if word.answer != backlog.FOLDER))
+
+    genres: dict[str, str] = field(default_factory=dict)
+    writes: dict[str, str] = field(default_factory=dict)
+    copies: dict[str, str] = field(default_factory=dict)
+    left: dict[str, str] = field(default_factory=dict)
+    retagged: frozenset[str] = frozenset()
+
+    @property
+    def waiting(self) -> list[str]:
+        """The rows the apply writes that a rehearsal can only name."""
+        return sorted(self.retagged & set(self.writes))
+
+
+def _identity(path: Path) -> object:
+    """One file, however its name is spelled: a walk of a Mac's disk and rekordbox's own
+    record can hold one name in two Unicode forms."""
+    try:
+        found = path.stat()
+    except OSError:
+        return str(path)
+    return found.st_dev, found.st_ino
+
+
+def _follow(
+    cfg: config.Config, plan: backlog.Backlog, words: tuple[WordPlan, ...]
+) -> Follow:
+    """The last step's outcome for each follower, by the rules ``tag rows`` plans by, over
+    each file AS THE WORDS LEAVE IT. Writes nothing."""
+    genres = _followers(plan, words)
+    if not genres:
+        return Follow()
+    root = Path(cfg.library.root)
+    becomes = {
+        _identity(root / item["path"]): word.genre
+        for word in words for item in word.files if item["change"] == taxonomy_word.WRITE
+    }
+    db = rb_writer.open_db(
+        rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
+    )
+    try:
+        baseline = row_baseline.read(cfg, db)
+        listed = {
+            genre for genre in set(genres.values())
+            if metadata.resolve_genre_id(db, genre) is not None
+        }
+    finally:
+        rb_writer.close_db(db)
+    # The first step reads every row that agrees with its file into the baseline.
+    recorded = any(row.status == backlog.SERVED for row in plan.rows)
+    writes: dict[str, str] = {}
+    copies: dict[str, str] = {}
+    left: dict[str, str] = {}
+    retagged: set[str] = set()
+    for row in plan.rows:
+        if row.content_id not in genres:
+            continue
+        genre, name = genres[row.content_id], _identity(Path(row.path))
+        file_word = becomes.get(name, row.file_word)
+        if name in becomes:
+            retagged.add(row.content_id)
+        if file_word in ("", row.row_word):
+            continue
+        several = name not in becomes and len(file_genres(Path(row.path)) or ()) > 1
+        agreed = recorded and row.row_word == row.file_word
+        judged = baseline.judge(row_baseline.GENRE, row.content_id, row.row_word)
+        if judged is row_baseline.Verdict.HAND and not agreed:
+            if row.row_word and not several:
+                copies[row.content_id] = (
+                    f"the file of row {row.content_id}, changed by hand: {file_word} to "
+                    f"{row.row_word}"
+                )
+            else:
+                left[row.content_id] = rows.CHANGED_BY_HAND
+        elif several:
+            left[row.content_id] = rows.FILE_MULTI_VALUED
+        elif file_word != genre:
+            left[row.content_id] = ANOTHER_SPELLING
+        elif genre not in listed:
+            left[row.content_id] = rows.GENRE_UNKNOWN
+        else:
+            writes[row.content_id] = genre
+    # The step applies nothing, a hand row's copy included, with no row to write.
+    return Follow(genres, writes, copies if writes else {}, left, frozenset(retagged))
 
 
 def _changes(
-    cfg: config.Config, plan: backlog.Backlog, words: tuple[WordPlan, ...]
+    follow: Follow, plan: backlog.Backlog, words: tuple[WordPlan, ...]
 ) -> list[str]:
     """What each write the campaign plans changes, as the rehearsal rule names it:
     EVERY ONE REWRITES WHAT WAS THERE, a row, a file or the taxonomy copy."""
@@ -840,14 +914,13 @@ def _changes(
             for item in word.files
             if item["change"] == taxonomy_word.WRITE
         ]
-    follow = _following(cfg, plan, words)
     found += [
         f"row {row.content_id} follows its file: {row.row_word or 'a blank genre'} to "
-        f"{follow[row.content_id]}"
+        f"{follow.writes[row.content_id]}"
         for row in plan.rows
-        if row.content_id in follow and row.row_word != follow[row.content_id]
+        if row.content_id in follow.writes
     ]
-    return found
+    return [*found, *follow.copies.values()]
 
 
 # ---------------------------------------------------------------------------
@@ -1032,6 +1105,7 @@ def _run_steps(
     spec: registry.GateSpec,
     run_id: str,
     planned: Planned,
+    follow: Follow,
     data: dict[str, Any],
     progress,
     *,
@@ -1039,15 +1113,16 @@ def _run_steps(
 ) -> tuple[list[Step], int]:
     """Every step in order, and needs genre after the last; a refusal stops them, naming
     what landed. The apply's and the rehearsal's, whose ``files`` is False (U1195): it
-    leaves out each file write, and the rows waiting on one."""
+    leaves out each file write, and the rows whose file one would have rewritten."""
     plan, _given, words = planned
     steps = [Step(key) for key in STEPS]
     by_key = {step.key: step for step in steps}
     served = frozenset(row.content_id for row in plan.rows if row.status == backlog.SERVED)
-    followers = _followers(plan, words)
+    followers = follow.genres
     if not files:
-        waiting = _waiting(cfg, plan, words)
-        followers = {key: genre for key, genre in followers.items() if key not in waiting}
+        followers = {
+            key: genre for key, genre in followers.items() if key not in follow.retagged
+        }
     work = (
         (ROWS, lambda d: _rows_step(cfg, d, by_key[ROWS], served, served=True, files=files)),
         (SUGGEST, lambda d: _suggest_step(cfg, d, by_key[SUGGEST], plan, progress, files=files)),
@@ -1096,6 +1171,10 @@ def _run_steps(
         if step.state == LANDED:
             after = _needing(cfg, declared)
         step.needs_genre_after = after
+    if not files:
+        by_key[FOLLOW].left.update(
+            {key: why for key, why in follow.left.items() if key in follow.retagged}
+        )
     return steps, after
 
 
@@ -1155,12 +1234,12 @@ def _assert_the_same(shown: Planned, again: Planned) -> None:
 
 def _rehearse(
     ctx: "Context", cfg: config.Config, spec: registry.GateSpec, planned: Planned,
-    data: dict[str, Any], stands: rehearsed.Standing, progress,
+    follow: Follow, data: dict[str, Any], stands: rehearsed.Standing, progress,
 ) -> Envelope:
-    """``--rehearse``: the steps on a copy, NO FILE WRITTEN, and the rows that wait on a
-    retagged file named as planned and not written (U1195)."""
+    """``--rehearse``: the steps on a copy, NO FILE WRITTEN, and the rows and files the
+    apply writes after a retag named as planned and not written (U1195)."""
     plan, _given, words = planned
-    waiting = sorted(_waiting(cfg, plan, words))
+    waiting, copies = follow.waiting, sorted(follow.copies)
     proposals = len(plan.proposals)
     retags = sum(word.retags for word in words)
     ran: list[Step] = []
@@ -1170,8 +1249,8 @@ def _rehearse(
         again = _planned(area_cfg, declared, ctx.args, progress, ask=False)
         _assert_the_same(planned, again)
         steps, after = _run_steps(
-            area_cfg, declared, spec, ctx.run.run_id, again, _payload(*again), progress,
-            files=False,
+            area_cfg, declared, spec, ctx.run.run_id, again, _follow(area_cfg, again[0], again[2]),
+            _payload(*again), progress, files=False,
         )
         ran.extend(steps)
         saved = [
@@ -1182,25 +1261,30 @@ def _rehearse(
             "rows written": sum(step.written for step in steps),
             "rows read back": sum(step.read_back for step in steps),
             "words saved": saved,
-            "files not written there": proposals + retags,
+            "files not written there": proposals + retags + len(copies),
             "rows planned and not written": waiting,
+            "files of rows changed by hand": [follow.copies[one] for one in copies],
             "needs genre on the copy": {"before": len(plan.rows), "after": after},
             "steps": [step.to_json() for step in steps if step.key != RESORT],
         }
 
     def after(_facts: dict[str, Any]) -> list[dict[str, str]]:
-        unwritten = [
-            {
-                "code": NOT_REHEARSED,
-                "message": (
-                    f"{len(waiting)} row(s) were planned and NOT rehearsed, "
-                    f"{backlog_cli.named(waiting)}: each follows a file the words retag, and a "
-                    f"rehearsal retags none, so none of them was written on the copy; the "
-                    f"apply retags {retags} file(s) and then writes these rows"
-                ),
-            }
-        ]
-        return [*(unwritten if waiting else ()), *_not_as_shown(ran)]
+        unwritten = []
+        if waiting:
+            unwritten.append(
+                f"{len(waiting)} row(s) were planned and NOT rehearsed, "
+                f"{backlog_cli.named(waiting)}: each follows a file the words retag, and a "
+                f"rehearsal retags none, so none of them was written on the copy; the "
+                f"apply retags {retags} file(s) and then writes these rows"
+            )
+        if copies:
+            unwritten.append(
+                f"{len(copies)} row(s) were changed by hand, {backlog_cli.named(copies)}: the "
+                f"apply leaves each row as it is and COPIES ITS WORD TO ITS FILE, which "
+                f"this rehearsal did not write"
+            )
+        said = [{"code": NOT_REHEARSED, "message": "; ".join(unwritten)}] if unwritten else []
+        return [*said, *_not_as_shown(ran)]
 
     return rehearsed.rehearse(
         ctx, cfg, stands, data, _touched(cfg, planned), write=write, code=REHEARSED,
@@ -1251,13 +1335,14 @@ def tag_campaign(ctx: "Context") -> Envelope:
     rehearsing = bool(getattr(args, "rehearse", False))
     planned = plan, given, words = _planned(cfg, declared, args, progress, ask=not rehearsing)
     data = _payload(plan, given, words)
+    follow = _follow(cfg, plan, words)
     stands = rehearsed.standing(
         ctx, cfg, VERB, CONFIRM_GATE, _words_given(args), digest=data["digest"],
-        said=_changes(cfg, plan, words),
+        said=_changes(follow, plan, words),
     )
     if rehearsing:
-        return _rehearse(ctx, cfg, spec, planned, data, stands, progress)
-    facts = _facts(cfg, plan, given, words, data, getattr(args, "rehearsed", None))
+        return _rehearse(ctx, cfg, spec, planned, follow, data, stands, progress)
+    facts = _facts(follow, plan, given, words, data, getattr(args, "rehearsed", None))
     if not stands.approved(ctx, spec, data, facts):
         return ctx.envelope(data=data, outcome=Outcome.NO_OP)
     if not data["items"]:
@@ -1268,7 +1353,9 @@ def tag_campaign(ctx: "Context") -> Envelope:
     stands.assert_may_apply(ctx, spec)
 
     before = len(plan.rows)
-    steps, after = _run_steps(cfg, declared, spec, ctx.run.run_id, planned, data, progress)
+    steps, after = _run_steps(
+        cfg, declared, spec, ctx.run.run_id, planned, follow, data, progress
+    )
     landed = any(step.state == LANDED for step in steps)
     steps[STEPS.index(RESORT)].state = NEXT if landed else EMPTY
     stands.proven(ctx, None, whole=landed and _whole(steps))
