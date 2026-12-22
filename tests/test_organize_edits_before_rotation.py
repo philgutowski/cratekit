@@ -413,6 +413,16 @@ def test_a_batch_is_held_while_the_step_that_would_take_its_edit_is_refused(worl
     assert edited.key == EDITS and edited.state == REFUSED
 
 
+def test_a_batch_is_held_when_the_edits_cannot_be_planned(world, monkeypatch):
+    def broken(*_args, **_kwargs):
+        raise refuse("tree-unconverged", "the tree cannot be read", origin=("test",))
+
+    monkeypatch.setattr(mirror_edits, "plan", broken)
+    world.put_in(A, "r2")
+    rotation, edited = _planned(world).steps
+    assert (rotation.key, rotation.state) == (ROTATE, LISTED) and edited.state == REFUSED
+
+
 def test_a_playlist_moved_out_of_its_folder_with_an_edit_is_kept(world):
     world.put_in(A, "r2")
     world.into_old(world.batch_a)

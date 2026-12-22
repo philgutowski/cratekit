@@ -659,8 +659,8 @@ the Favorites folder and WIP onto the account's folders of the same names,
 one private playlist per rekordbox playlist, adds the batches this pass
 landed, follows the names redate gave them, and removes the batches rotate
 moved into `Archive` (CONCEPTS' Account mirror), but for one whose playlist
-holds an edit no organize took, which it leaves and names on the INBOX step
-(R-2917): put each named one in the report. Before U1159 no step of the
+holds an edit no organize took, or could not be read whole or compared, which
+it leaves and names on the INBOX step (R-2917): put each named one in the report. Before U1159 no step of the
 pass ran it, so the account's INBOX stayed as an old run left it, and Phillip
 asked why the two INBOX folders did not match.
 
