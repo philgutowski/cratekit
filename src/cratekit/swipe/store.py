@@ -164,7 +164,12 @@ _SCHEMA = (
 #: schema 1: each phone's cap, and the cap a pairing code carries to its phone.
 #: A row from before reads NULL, which a phone reads as ``mark``. U1066: each
 #: phone's person, and the person a code carries; NULL is nobody, a general favourite.
-_COLUMNS = (("phones", "cap"), ("pair_codes", "cap"), ("phones", "person"), ("pair_codes", "person"))
+#: U1187 adds ``phones.landing``: ``on`` once the Mac turns landing approval on for a
+#: phone, empty for every other, a phone paired before it included, so it is off.
+_COLUMNS = (
+    ("phones", "cap"), ("pair_codes", "cap"), ("phones", "person"), ("pair_codes", "person"),
+    ("phones", "landing"),
+)
 
 #: What a reply says of each answer in a batch.
 RECORDED = "recorded"

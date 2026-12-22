@@ -163,7 +163,7 @@ def refuse_app_apply(gate: str, verdict: dict[str, Any], why: str, *, actor: str
     """
     return refuse(
         REHEARSAL_VERDICT_REFUSED,
-        f"the answer to {gate} was recorded by the app, which applies a landing only "
+        f"the answer to {gate} was recorded by {_recorder(actor)}, which applies a landing only "
         f"when its rehearsal equals the plan or differs from it in a path alone; "
         f"{why}, so nothing was moved or written; a person at a terminal reads the "
         f"plan and decides with crate run decide",
@@ -171,6 +171,15 @@ def refuse_app_apply(gate: str, verdict: dict[str, Any], why: str, *, actor: str
         origin=_ORIGIN,
         detail={"gate": gate, "actor": actor, "rehearsal_verdict": verdict},
     )
+
+
+#: What a paired phone's id begins with (U1010), spelled here as ``unland_cli`` spells it.
+_PHONE_PREFIX = "phone-"
+
+
+def _recorder(actor: str) -> str:
+    """Who recorded an answer the app's rule judged, in words: the app, or a paired phone (U1187)."""
+    return f"the paired phone {actor}, under the app's rule" if actor.startswith(_PHONE_PREFIX) else "the app"
 
 
 def _note(code: str, message: str) -> dict[str, str]:
