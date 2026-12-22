@@ -4655,3 +4655,116 @@ pending at that point was found.
 the retirements, and a test holds the suspension then; or the block is kept
 as the twins' shape on purpose and this is read as an equivalent mutant.
 Ledger only.
+
+---
+
+## R-2877. Rehearsing a sync removed run whose apply already landed is refused and leaves its copy in the rehearsal folder
+
+**Found:** at the review of #1681, U1178, 2026-12-22.
+
+**The mechanism.** The frozen rows are gone from the live database once the
+apply lands, so a later `crate --run RUN sync removed --rehearse` finds them
+missing on the copy and refuses `whitelist-violation`. The shared rehearsal
+code keeps a failed area for reading, as it does for every verb.
+
+**Measured cost.** Driven: the live database and state unchanged, a full
+database copy left under `rehearsals/` and named in the message.
+
+**Closes when:** a run whose gate was answered and applied refuses its
+rehearsal before the copy is made. Ledger only.
+
+---
+
+## R-2878. A sync removed rehearsal names a removed track's folder it cannot find instead of resolving its recorded spelling
+
+**Found:** at the build of #1681, U1178, 2026-12-22.
+
+**The mechanism.** The rehearsal witnesses the parent folder of each frozen
+row's file as the plan records it. A file recorded under a spelling not
+mounted here is listed under `folders not found` on the rehearsal's facts
+rather than resolved through `locations.resolve_recorded_path`, so that
+folder is not witnessed.
+
+**Measured cost.** Not driven on a real volume. The removal writes no music
+file, so the witness is a second check; the live database and library state
+are witnessed on every path.
+
+**Closes when:** the folders are resolved as the deletion pass resolves
+them. Ledger only.
+
+---
+
+## R-2879. A sync removed rehearsal calls commit_removal on the frozen rows and never runs apply_removed's replan on the write handle
+
+**Found:** at the review of #1681, U1178, 2026-12-22.
+
+**The mechanism.** The brief asks the rehearsal to call no account, and the
+live replan needs the account's reads, which the frozen plan does not hold.
+So `rehearse_removed` takes the frozen rows out of the copy with
+`commit_removal`, and the apply's replan and its digest check on the write
+handle run only at the live apply.
+
+**Measured cost.** Not driven. A defect in that replan would first show at
+the live apply after an `equal` verdict; the apply still refuses with
+nothing written (`decision-stale`).
+
+**Closes when:** the frozen plan carries what the replan reads, so the
+rehearsal runs `apply_removed` itself. Ledger only.
+
+---
+
+## R-2880. An adopt move job interrupted between its additions and removals cannot be resumed once the write code changes, and fails for good
+
+**Found:** at the review of #1681, U1178, 2026-12-22.
+
+**The mechanism.** A job `adopt move` queues carries the rule's key, so its
+worker refuses `rehearsal-required` when the job's frozen digest has no equal
+rehearsal of today's write code. `crate adopt move --rehearse` rehearses
+today's plan, whose digest differs from a half finished job's, so nothing
+can clear the job, and its retry is spent.
+
+**Measured cost.** Driven with `rb_writer.remove_memberships` failing, then
+the fingerprint changed: the job ended failed and not retryable, nothing
+written by the refused resume. A new rehearsed run finished the move, which
+is what the refusal names. A dead job and a second run, no data lost.
+`adopt apply` behaves the same way (U1096).
+
+**Closes when:** `adopt move --rehearse --job JOB` rehearses a job's frozen
+plan, or the refusal of a half finished job names the new run plainly.
+Ledger only.
+
+---
+
+## R-2881. The registry declares db_metadata for analyze restamp, whose worker writes no database row
+
+**Found:** at the build of #1681, U1178, 2026-12-22.
+
+**The mechanism.** `analyze.restamp` in `cli/registry_pipeline.py` writes
+`files` and `db_metadata`, but its worker writes only the energy level file
+tag and every report says `db_written: false` (U58). The coverage guard reads
+the registry, so it holds the verb on its exemption list with that reason.
+
+**Measured cost.** None to a person: a declared write never performed, read
+by the guard as a verb to account for.
+
+**Closes when:** the registry entry drops `db_metadata`, and the exemption
+with it. Ledger only.
+
+---
+
+## R-2882. The rehearsal coverage guard's own path table checks that each named function exists, not that the verb calls it
+
+**Found:** at the review of #1681, U1178, round two, 2026-12-22.
+
+**The mechanism.** `OWN_PATH` in `tests/test_rehearsal_coverage.py` names
+the function that rehearses each of `intake land`, `swipe apply` and `intake
+unland`, and `resolves` checks only that it is a callable. A verb on the rule
+is held to a parsed call of `assert_may_apply`; an own path verb is not held
+to a call of its function.
+
+**Measured cost.** Driven by pointing `intake.unland` at an unrelated
+callable: the guard stayed green. No producer today: each of the three
+modules calls its function on its apply path.
+
+**Closes when:** the guard parses each own path verb's module for a call of
+the named function, as it does for `assert_may_apply`. Ledger only.

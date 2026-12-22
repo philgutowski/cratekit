@@ -29,6 +29,17 @@ The rules are :mod:`cratekit.sync.removed`'s; this is the order a person meets t
   refuses ``decision-stale`` on any change. No file is touched; ``crate delete
   review`` offers them later from the session record.
 
+ON THE REHEARSAL RULE, ALWAYS REHEARSED (U1178): every removal changes what
+the collection holds, so the rule requires a rehearsal of every plan that
+writes. The gate shows ``plan writes``, ``rehearsal requirement`` and
+``rehearsal_verdict``, and an apply with no equal rehearsal of today's write
+code is refused ``rehearsal-required`` for every actor before the database is
+opened to write. The gate's plan is frozen on its run (its digest and every
+offered row), so ``crate --run RUN sync removed --rehearse`` takes those rows
+out of a copy's collection through the one removal path, with no account
+call and no live record written, and keeps the rehearsal under the gate's
+digest; an apply over it that reads back proves the verb.
+
 ``--retire`` (U320) reads every synced playlist the held reads do not hold,
 lists each unlisted one whose id answered not found at the gate
 ``sync.removed.retire``, and writes the not found record only on ``retire``;
@@ -41,13 +52,27 @@ command-line layer, for the reason ``adopt.apply_cli`` gives.
 from __future__ import annotations
 
 import dataclasses
+import shlex
+from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
-from cratekit.cli.output import Envelope, digest_of
-from cratekit.core import active_taxonomy, analysis_store, jobs, rb_writer, session, tree_registry
-from cratekit.core.cause import Cause, Outcome
+from cratekit.cli.output import Envelope, approving_actor, digest_of
+from cratekit.core import (
+    active_taxonomy,
+    analysis_store,
+    config,
+    jobs,
+    rb_writer,
+    session,
+    tree_registry,
+)
+from cratekit.core.cause import Cause, Outcome, refuse
+from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.sync import cli as sync_cli
 from cratekit.sync import removed, removed_kept, removed_withdrawn, unavailable
+
+_ORIGIN = ("sync", "removed_cli")
 
 #: Nothing is offered, since a synced playlist was not read whole.
 PARTIAL = "sync-removed-partial"
@@ -89,10 +114,30 @@ RETIRE_COMMAND = "crate --calls N --calls-per-hour M sync removed --retire"
 RELINKED = "sync-removed-relinked"
 WITHDRAWN = "sync-removed-withdrawn"
 
+#: U1178. The verb on the rehearsal rule, as its records and refusals name it;
+#: a refusal names the command that rehearses its own run (:func:`_verb`).
+VERB = rehearsal_verbs.Verb(
+    name="sync removed", rehearse="crate --run RUN sync removed --rehearse"
+)
+
+#: The verb's own words, for a command line named when the run kept none.
+VERB_PATH = ("sync", "removed")
+
+#: What ``--rehearse`` rehearsed, and what it found nothing to rehearse in.
+REHEARSED = "sync-removed-rehearsed"
+NOTHING_REHEARSED = "sync-removed-nothing-rehearsed"
+
+#: The keys of what the gate's plan froze on its run (U1111): its digest and
+#: each offered row by its content id, with what the record says of it.
+FROZEN_DIGEST = "digest"
+FROZEN_ROWS = "rows"
+
 
 def build_removed(parser, entry) -> None:
     del entry
-    parser.add_argument(
+    # --retire WRITES NO DATABASE ROW, so it is never rehearsed (U1178).
+    either = parser.add_mutually_exclusive_group()
+    either.add_argument(
         "--retire",
         action="store_true",
         help=(
@@ -101,6 +146,18 @@ def build_removed(parser, entry) -> None:
             "the explicit gate sync.removed.retire, so they stop holding back every "
             "removal; writes Cratekit's own records only, the held reads as it reads, "
             "never the account or the database"
+        ),
+    )
+    either.add_argument(
+        "--rehearse",
+        action="store_true",
+        help=(
+            "rehearse the removal the gate sync.removed.confirm of this run showed instead "
+            "of asking to apply it, given with --run: take the offered rows out of a copy "
+            "of the database in a scratch area of the run's own, read it back, check the "
+            "copy, record the plan's digest and remove the area; asks the account nothing "
+            "and writes nothing in the library or Cratekit's records of it. Every apply "
+            "needs an equal rehearsal of today's code"
         ),
     )
     parser.set_defaults(_handler=sync_removed)
@@ -557,9 +614,162 @@ def retire(ctx, cfg) -> Envelope:
     )
 
 
+# The rehearsal rule (U1178)
+
+
+def classified(rows: Mapping[str, Mapping[str, Any]]) -> rehearsal_rule.Classified:
+    """Every offered row is a change: it takes out of the collection what is there."""
+    changed = tuple(
+        f"takes {one.get('artist')} - {one.get('title')} ({key}) out of the collection"
+        for key, one in rows.items()
+    )
+    return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)
+
+
+def classify(plan: removed.RemovedPlan) -> rehearsal_rule.Classified:
+    """The plan's offered rows, classified: each one a change."""
+    return classified(frozen(plan)[FROZEN_ROWS])
+
+
+def _verb(ctx) -> rehearsal_verbs.Verb:
+    """The verb as this run's refusal names it: the command that rehearses this run's plan."""
+    words = ["crate", "--run", ctx.run.run_id, *VERB_PATH, "--rehearse"]
+    return dataclasses.replace(VERB, rehearse=shlex.join(words))
+
+
+def judged(
+    ctx, cfg: config.Config, plan: removed.RemovedPlan
+) -> tuple[rehearsal_rule.Requirement, dict[str, Any]]:
+    """Whether this plan must be rehearsed, and its verdict on the newest rehearsal of it."""
+    needed = rehearsal_verbs.requirement(_verb(ctx), classify(plan), cfg)
+    return needed, rehearsal_verbs.verdict(_verb(ctx), plan.digest, needed)
+
+
+def frozen(plan: removed.RemovedPlan) -> dict[str, Any]:
+    """What the gate's plan freezes on its run: its digest and every offered row (U1111)."""
+    return {
+        FROZEN_DIGEST: plan.digest,
+        FROZEN_ROWS: {
+            one.content_id: {
+                "artist": one.artist,
+                "title": one.title,
+                "file": one.file,
+                "removed_from": list(one.removed_from),
+            }
+            for one in plan.offered
+        },
+    }
+
+
+def _thawed(ctx) -> tuple[str, dict[str, dict[str, Any]]] | None:
+    """The plan this run's gate showed, or None when it showed none.
+
+    REFUSED when what the run froze is not the plan its gate offers, or not a
+    plan at all: a rehearsal of other rows is no rehearsal of the one offered.
+    """
+    held = ctx.run.frozen.get(CONFIRM_GATE)
+    offered = ctx.run.offers.get(CONFIRM_GATE)
+    if held is None and offered is None:
+        return None
+    rows = held.get(FROZEN_ROWS) if isinstance(held, Mapping) else None
+    digest = held.get(FROZEN_DIGEST) if isinstance(held, Mapping) else None
+    if (
+        not isinstance(rows, Mapping)
+        or not rows
+        or not all(isinstance(one, Mapping) for one in rows.values())
+        or not digest
+        or digest != offered
+    ):
+        raise refuse(
+            "decision-stale",
+            f"run {ctx.run.run_id} holds no plan that is the one its gate {CONFIRM_GATE} "
+            f"offers, so nothing was rehearsed; run `crate sync removed` again and rehearse "
+            f"the run its gate shows",
+            origin=_ORIGIN,
+            detail={"run_id": ctx.run.run_id, "offered": offered, "frozen": digest},
+        )
+    return str(digest), {str(key): dict(value) for key, value in rows.items()}
+
+
+def rehearse_removed(ctx, cfg: config.Config) -> Envelope:
+    """``--rehearse``: the rows this run's gate showed taken out of a copy, and recorded.
+
+    NO ACCOUNT CALL AND NO LIVE RECORD: nothing is read from the account and
+    neither the not found record, the held reads nor the kept releases are
+    written, since the rows are the ones the run froze when its gate showed
+    them. The live database file set, the live library state folder and each
+    offered row's music folder are witnessed before and after.
+    """
+    # BEFORE ANYTHING IS COPIED (R-733), as the apply asks it.
+    session.assert_backup_acknowledged(cfg)
+    thawed = _thawed(ctx)
+    if thawed is None:
+        message = (
+            f"run {ctx.run.run_id} showed no removal at its gate {CONFIRM_GATE}, so there "
+            f"is nothing to rehearse; run `crate sync removed`, and when its gate offers "
+            f"a removal, rehearse it with crate --run <its run> sync removed --rehearse"
+        )
+        return ctx.envelope(
+            data={
+                "digest": "", "items": [], "totals": {"rehearsal": {"verdict": "none"}},
+                "chunk": None,
+            },
+            outcome=Outcome.NO_OP,
+            warnings=({"code": NOTHING_REHEARSED, "message": message},),
+        )
+    digest, rows = thawed
+    verb = _verb(ctx)
+    needed = rehearsal_verbs.requirement(verb, classified(rows), cfg)
+    declared = active_taxonomy.load(cfg)
+
+    def write(area_cfg: config.Config, db: Any) -> dict[str, Any]:
+        done = removed.commit_removal(
+            area_cfg,
+            db,
+            list(rows),
+            about=rows,
+            workflow=removed.WORKFLOW,
+            intake_tree=declared.intake.id,
+            registry=tree_registry.read(area_cfg),
+            analysis_roots=analysis_store.watch_roots(area_cfg),
+        )
+        return {
+            "removed": len(rows),
+            "rows deleted": sum(done.deleted.values()),
+            "memberships renumbered": done.renumbered,
+        }
+
+    folders = sorted({str(Path(one["file"]).parent) for one in rows.values() if one.get("file")})
+    facts_kept = rehearsal_verbs.rehearse(
+        cfg, ctx.run.run_id, verb, digest=digest,
+        plan=sorted(rows), needed=needed, write=write,
+        folders=[Path(one) for one in folders], witness_state=True,
+    )
+    items = [{"action": removed.OFFERED, "content_id": key, **one} for key, one in rows.items()]
+    return ctx.envelope(
+        data={
+            "digest": digest, "items": items, "totals": {"rehearsal": facts_kept}, "chunk": None,
+        },
+        warnings=(
+            {
+                "code": REHEARSED,
+                "message": (
+                    f"the removal was rehearsed on a copy: {facts_kept['removed']} track(s) "
+                    f"taken out of the copy's collection, {facts_kept['rows deleted']} row(s) "
+                    f"in all, read back and checked; nothing in the library, on the account "
+                    f"or in Cratekit's records of them was written, so answer the gate "
+                    f"{CONFIRM_GATE} of run {ctx.run.run_id} to write it"
+                ),
+            },
+        ),
+    )
+
+
 def sync_removed(ctx) -> Envelope:
     """Answer each removed track, then, behind the gate, take the offered rows out of the collection."""
     cfg = sync_cli._load()
+    if getattr(ctx.args, "rehearse", False):
+        return rehearse_removed(ctx, cfg)
     if getattr(ctx.args, "retire", False):
         return retire(ctx, cfg)
     declared = active_taxonomy.load(cfg)
@@ -596,11 +806,18 @@ def sync_removed(ctx) -> Envelope:
     # BEFORE THE GATE (R-733), and only once something is offered.
     session.assert_backup_acknowledged(cfg)
     synced = tuple(account for account in reads if account != removed.HEARTS)
-    if (
-        ctx.gate.require(_gate(ctx.entry), plan=data, context=facts(plan, kept, synced))
-        != "apply"
-    ):
+    spec = _gate(ctx.entry)
+    # U1178. THE PLAN THE GATE SHOWS, frozen on its run, so a rehearsal under
+    # it asks the account nothing; the verdict is shown beside it.
+    ctx.run.frozen[CONFIRM_GATE] = frozen(plan)
+    needed, ruled = judged(ctx, cfg, plan)
+    shown = {**facts(plan, kept, synced), **rehearsal_verbs.facts(needed, ruled)}
+    if ctx.gate.require(spec, plan=data, context=shown) != "apply":
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
+    # ANY ANSWER ONLY OVER ONE THE RULE REQUIRES (U1178), before the database is opened to write.
+    rehearsal_verbs.assert_may_apply(
+        _verb(ctx), spec.name, ruled, needed, actor=approving_actor(ctx, spec)
+    )
     done = written(
         cfg,
         plan,
@@ -613,6 +830,8 @@ def sync_removed(ctx) -> Envelope:
         unreadable=len(unreadable),
         before=before,
     )
+    # PROVEN ONLY BY A REMOVAL THAT READ BACK, which ``written`` refuses otherwise.
+    rehearsal_verbs.prove(_verb(ctx), ctx.run.run_id, ruled, needed)
     data["totals"] = {
         **data["totals"],
         "removed": len(done.rows),
@@ -688,7 +907,7 @@ def written(
 
 
 __all__ = [
-    "APPLIED", "CONFIRM_GATE", "GONE", "HEARTS_WITHHELD", "PARTIAL", "RECORDS_UNREADABLE",
+    "APPLIED", "CONFIRM_GATE", "GONE", "NOTHING_REHEARSED", "REHEARSED", "VERB", "HEARTS_WITHHELD", "PARTIAL", "RECORDS_UNREADABLE",
     "RELINKED", "RETIRED", "RETIRED_NOW", "RETIRE_COMMAND", "RETIRE_GATE", "UNAVAILABLE", "WITHDRAWN", "build_removed",
-    "facts", "payload", "retirable", "retire", "sync_removed", "written"
+    "classified", "classify", "facts", "frozen", "judged", "payload", "rehearse_removed", "retirable", "retire", "sync_removed", "written"
 ]
