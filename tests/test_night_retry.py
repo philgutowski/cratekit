@@ -786,7 +786,8 @@ def test_a_drive_that_leaves_between_the_two_checks_is_away_not_anothers(
         return real(*args, **kwargs)
 
     monkeypatch.setattr(preflight, "resolve_mount_state", left_meanwhile)
-    _night_refused_away()
+    cause = _night_refused_away()["cause"]
+    assert cause["remediation"]["remedy"] == Remedy.MOUNT_LIBRARY_VOLUME.value
     assert "; retry 1 of 3 at " in _status()["line"] and one_pass.calls == []
 
 
@@ -796,6 +797,20 @@ def test_the_librarys_own_drive_without_its_folder_is_not_called_anothers(
     net(set())
     shelf.away()
     shelf.attach(library=False)
+    exited(drive(["sync", "night"]))
+    assert len(one_pass.calls) == 1
+
+
+def test_staging_on_a_drive_of_its_own_is_never_held_to_the_librarys_identity(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    net(set())
+    spare = shelf.volumes / "SPARE"
+    spare.mkdir()
+    monkeypatch.setenv(config.ENV_DOWNLOAD_STAGING, str(spare / "staging"))
+    config.reset_cache()
+    _mounts.stand_in(monkeypatch, {shelf.slot: OWN, spare: OTHER}, otherwise=None,
+                     slots_under=shelf.volumes)
     exited(drive(["sync", "night"]))
     assert len(one_pass.calls) == 1
 
