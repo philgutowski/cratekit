@@ -11,7 +11,7 @@ import hashlib
 import json
 import shutil
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +19,7 @@ import pytest
 
 from cratekit import cli
 from cratekit.analysis import sound, vocals
-from cratekit.cli import registry
+from cratekit.cli import registry, tag_writes
 from cratekit.cli.verbs import tag_measure
 from cratekit.core import config, profiles, tag_write_log, tags, taxonomy
 from cratekit.core.exit_codes import ExitCode
@@ -120,9 +120,28 @@ def test_a_guess_follows_its_file_through_a_rename(before, after):
     records = genre_sources.index((), {f"/staging/{before}.flac": DAY})
     assert genre_sources.source_of(landed, records, DECLARED) == genre_sources.GUESSED
     assert genre_sources.untied(records, [landed]) == 0
+    # A name with no artist is another artist's title too, and never outranks a hand mark.
+    same = replace(_track("b", "Zed Marsh", title="Low Tide (Extended Mix)"), by_hand=DAY)
+    assert genre_sources.source_of(same, records, DECLARED) == genre_sources.BY_HAND
     stranger = _track("08A - 122 - High Noon", "Bo Reed", title="High Noon")
     assert genre_sources.source_of(stranger, records, DECLARED) == genre_sources.NO_RECORD
     assert genre_sources.untied(records, [stranger]) == 1, "a guess nothing answers to is counted"
+
+
+def test_the_last_of_two_guesses_is_the_one_a_hand_mark_is_read_against():
+    track = _track("a", title="Low Tide", by_hand=date(2026, 12, 5))
+    name = "/staging/Ana Vale - Low Tide.flac"
+    for logged in ({str(track.path): LATER, name: DAY}, {name: LATER, str(track.path): DAY},
+                   {name: LATER, "/staging/2/Ana Vale - Low Tide.flac": DAY}):
+        assert _source(track, logged=logged) == genre_sources.GUESSED
+    row = tag_write_log.Row(
+        at=datetime(2026, 12, 9, 12, tzinfo=timezone.utc), path="/a.flac", verb="tag guess",
+        action=tag_write_log.WRITE, fields=("genre",), size_before=1, size_after=1, no_op=False,
+    )
+    rows = (row, replace(row, at=datetime(2026, 12, 1, 12, tzinfo=timezone.utc)),
+            replace(row, path="/b.flac", verb="tag folder"))
+    reading = tag_write_log.Reading(rows=rows, unreadable=0)
+    assert tag_writes.last_written(reading, "genre", genre_sources.GUESSING) == {"/a.flac": LATER}
 
 
 def test_a_hand_mark_with_no_day_still_marks_and_every_guess_is_later(silence, tmp_path):
@@ -188,6 +207,18 @@ def test_every_other_file_is_left_out_by_name():
                 "Bo Reed Remix", "- Bo Reed Rmx", "w/ Bo Reed",
             )
         ),
+        # Names a describing word, a version word or a number opens or ends.
+        *(
+            (("Ana Vale", f"Low Tide ({name} {version})"), (name, "Another"))
+            for name in (
+                "Deep Tide", "A-Vale", "A Man Called Reed", "New Harbour", "Radio Reed", "707 Reed",
+                "Session Vale", "Vale Disco", "Deep House", "The Dub",
+            )
+            for version in ("Remix", "Extended Remix", "Night Mix")
+        ),
+        (("Ana Vale - Bo Reed", "Low Tide"), ("Bo Reed", "Another")),
+        (("Ana Vale", "Low Tide 2019"), ("Bo Reed", "Low Tide")),
+        (("Ana Vale", "Low Tide / High Noon"), ("Bo Reed", "High Noon")),
         *(
             (("Ana Vale", f"Low Tide{version}"), ("Bo Reed", "Low Tide"))
             for version in (" - Live", " Remix", " VIP", " Extended Mix", " Bo Reed Remix", " w/ Cy")
@@ -661,6 +692,33 @@ def test_a_folder_is_measured_against_the_rule_of_the_whole_library(cfg, library
     assert again["heard"]["now"] == 0 and again["on_record"] == summary["on_record"]
 
 
+@pytest.mark.parametrize("name", ["linked", ".held", "outside", "above"])
+def test_a_folder_the_librarys_own_walk_passes_over_is_measured(cfg, library, name):
+    root = Path(cfg.library.root)
+    away = root.parent / "away" / DEEP
+    home = root / "Music" / DEEP
+    asked = {"linked": root / "Linked", ".held": root / ".held", "outside": away,
+             "above": root.parent / "up"}[name]
+    if name == "above":
+        asked.symlink_to(root.parent, target_is_directory=True)
+    else:
+        target = root / ".held" / DEEP if name == ".held" else away
+        target.mkdir(parents=True)
+        for who in range(6):
+            made = library(f"other {who}", f"{DEEP} Player {who}", DEEP)
+            made.rename(target / made.name)
+        if name == "linked":
+            asked.symlink_to(away.parent, target_is_directory=True)
+    library("123", "Lost Player", TECH, by="tag guess").rename(home / "gone.flac")
+    summary = _run(str(asked))["data"]["summary"]
+    if name == "above":
+        # Every file once, as the library spells it, so no track's own genre is a vote.
+        assert summary["on_record"]["tracks"] == 12 and summary["on_record"]["rule"]["answered"] == 0
+        return
+    assert summary["tracks"] == 6
+    assert summary["on_record"]["rule"]["right"] == 6, "the library's tracks beside them"
+
+
 def test_a_real_guess_renamed_since_is_left_out_and_one_lost_is_counted(cfg, library):
     path = library("01 Night Swim", "New Player", TECH, by="tag guess")
     path = path.rename(path.with_name("08A - 122 - 01 Night Swim.flac"))
@@ -680,6 +738,13 @@ def test_when_nothing_is_scored_the_reason_is_the_true_one(cfg, library, monkeyp
     envelope = _run("--sample", "4")
     assert _said(envelope, "verdict").startswith("The sample is too small")
     assert "A sample of 4 tracks" in _said(envelope, "measured")
+    folder = library("lone", "Lone Player", TRANCE, by="nobody").parent
+    for who in range(5):
+        library(f"more {who}", f"Lone Player {who}", TRANCE, by="nobody")
+    envelope = _run(str(folder), "--sample", "5")
+    assert envelope["data"]["summary"]["with_no_record"]["tracks"] == 5
+    assert _said(envelope, "verdict").startswith("No genre has enough tracks whose genre is on")
+    shutil.rmtree(folder)
     config.state_path(feature_cache.STATE_KEY, cfg).unlink()
     monkeypatch.setattr(vocals, "_DECODER", lambda path: None)
     envelope = _run()

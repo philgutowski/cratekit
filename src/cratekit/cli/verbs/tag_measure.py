@@ -108,25 +108,33 @@ def _folder(ctx, cfg: config.Config) -> Path:
             origin=_ORIGIN,
             detail={"folder": str(folder)},
         )
+    return _spelled(folder, root)
+
+
+def _spelled(path: Path, root: Path) -> Path:
+    """A path as the library spells it when it leads into the library, else as given."""
     try:
-        return root / folder.resolve().relative_to(root.resolve())
+        return root / path.resolve().relative_to(root.resolve())
     except ValueError:
-        return folder
+        return path
 
 
 def _walk(folder: Path, root: Path) -> tuple[list[Path], list[Path], list[dict[str, str]]]:
-    """The files to measure, every file of the library beside them, and what the walk
-    could not see. THE LIBRARY IS READ WHOLE WHATEVER THE FOLDER, since ``tag guess``
-    asks the whole library what an artist's other tracks are."""
-    whole = discovery.scan_audio(root, recursive=True)
-    every = [root / item for item in whole.items]
-    warnings = list(discovery.walk_warnings(whole.skipped_links, whole.unreadable, verb="read"))
-    if folder.is_relative_to(root):
-        return [path for path in every if path.is_relative_to(folder)], every, warnings
+    """The files to measure, those and every file of the library, and what the walks
+    could not see.
+
+    THE FOLDER IS WALKED ITSELF, never picked out of the library's walk, which passes
+    over a linked or a hidden folder a person may name. THE LIBRARY IS READ WHOLE
+    WHATEVER THE FOLDER, since ``tag guess`` asks all of it about an artist.
+    """
     scan = discovery.scan_audio(folder, recursive=True)
-    asked = [folder / item for item in scan.items]
-    warnings += discovery.walk_warnings(scan.skipped_links, scan.unreadable, verb="measured")
-    return asked, [*asked, *every], warnings
+    warnings = list(discovery.walk_warnings(scan.skipped_links, scan.unreadable, verb="measured"))
+    asked = list(dict.fromkeys(_spelled(folder / item, root) for item in scan.items))
+    if folder == root:
+        return asked, asked, warnings
+    whole = discovery.scan_audio(root, recursive=True)
+    warnings += discovery.walk_warnings(whole.skipped_links, whole.unreadable, verb="read")
+    return asked, list(dict.fromkeys([*asked, *(root / item for item in whole.items)])), warnings
 
 
 def spread(tracks: Sequence[Track], count: int) -> list[Track]:
@@ -272,7 +280,8 @@ def tag_measure(ctx) -> Envelope:
             measure.measure(held, rule, floor=ctx.args.floor, seed=ctx.args.seed)
         )
         members = [track for track, source in usable if source in sources_in]
-        return found | {"unscored": _unscored(found, members, held)}
+        enough, _small = measure.sized(members, ctx.args.floor)
+        return found | {"unscored": _unscored(found, members, held), "could_score": len(enough)}
 
     everything = _chosen(usable, ctx.args.floor, None)
     summary: dict[str, Any] = {

@@ -74,7 +74,7 @@ def _judged(summary: Mapping[str, Any]) -> str:
             f"{failed} tracks could not be listened to, and no genre had enough of the rest "
             f"with its genre on record"
         )
-    elif summary["sample"] is not None:
+    elif summary["sample"] is not None and summary["on_record"]["could_score"]:
         why = "The sample is too small to hold enough tracks of any genre"
     else:
         why = "No genre has enough tracks whose genre is on record"

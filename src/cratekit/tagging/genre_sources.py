@@ -208,9 +208,10 @@ def index(
         if not isinstance(path, str) or not path:
             continue
         at = _path_key(path)
-        track = _track_key(*_asked(report)) or _named_key(path)
-        if track is not None:
-            known[at] = track
+        asked = _track_key(*_asked(report))
+        if asked is not None:
+            known[at] = asked
+        track = asked or _named_key(path)
         keys = [at] if track is None else [at, track]
         # ``tag retag`` keeps its answer under a name of its own.
         word = report.get("genre_written") or report.get("written")
@@ -224,7 +225,12 @@ def index(
     guesses: list[frozenset[Key]] = []
     for path, day in logged.items():
         at = _path_key(path)
-        tied = {at, known.get(at) or _named_key(path), _name_key(Path(path).stem)} - {None}
+        # THE NAME'S WORDS ALONE NAME NO ARTIST, so they are asked only when no record does.
+        recorded = known.get(at)
+        tied = {at, recorded or _named_key(path)}
+        if recorded is None:
+            tied.add(_name_key(Path(path).stem))
+        tied -= {None}
         guesses.append(frozenset(tied))
         for key in tied:
             guessed[key] = max(day, guessed.get(key, day))
@@ -280,10 +286,12 @@ def source_of(track: Track, records: Records, declared: taxonomy.Taxonomy) -> st
 
 def _recorded(track: Track, keys: set[Key], records: Records) -> str:
     """What the records say of a file with one genre fine enough to learn."""
-    guesses = [records.guessed[key] for key in _guess_keys(track) if key in records.guessed]
-    if track.by_hand is not None and all(day <= track.by_hand for day in guesses):
+    # A hand mark gives way to a later guess of this file or recording, never to one
+    # tied by a name's words, which another artist's track may share.
+    later = [records.guessed[key] for key in keys if key in records.guessed]
+    if track.by_hand is not None and all(day <= track.by_hand for day in later):
         return BY_HAND
-    if guesses:
+    if not _guess_keys(track).isdisjoint(records.guessed):
         return GUESSED
     word = genre_key(track.genre)
     if any(word in records.catalogue.get(key, ()) for key in keys):

@@ -70,7 +70,7 @@ STEPS = 400
 #: track out of training; splitting too little lets an artist onto both sides.
 _BETWEEN = re.compile(
     r"\s*[,;/&+|\\×·•()\[\]]"
-    r"|\s+(?:x|vs|versus|and|y|with|feat|ft|featuring|pres|presents|b2b|meets|prod|aka|a\.k\.a)"
+    r"|\s+-\s+|\s+(?:x|vs|versus|and|y|with|feat|ft|featuring|pres|presents|b2b|meets|prod|aka|a\.k\.a)"
     r"\b\.?\s*",
     re.IGNORECASE,
 )
@@ -81,7 +81,9 @@ _CREDIT = re.compile(
 _BARE_CREDIT = re.compile(
     r"\s(?:(?:feat|ft|featuring|with|prod|remix(?:ed)? by)\b\.?|w/)\s*(.+)$", re.IGNORECASE
 )
-_DASH = " - "
+#: What stands between the parts of a title: an artist's name, or a second song.
+_PARTS = re.compile(r"\s+[-/]\s+")
+_YEAR = re.compile(r"(?:19|20)\d\d")
 
 #: Words that end a version's name, and the ones that only describe one.
 _KINDS = match_identity.VERSION_WORDS | {
@@ -132,26 +134,36 @@ def _makers(version: str, known: frozenset[Key]) -> set[Key]:
     """Who may have made a version. ``Nightwave Extended Remix`` names Nightwave and
     ``Extended Mix`` nobody; ``Bo Reed Night Mix`` may name Bo Reed or Bo Reed Night,
     so every run of words from its start counts, a lone word only when it is an
-    artist of the library or all there is."""
+    artist these tracks credit or all there is.
+
+    READ TWICE, since a describing word may open or end a name: ``Deep Tide Remix`` is
+    Deep Tide's or Tide's, so the runs are taken with those words on and off."""
     credit = _CREDIT.search(version)
     found = _names(credit.group(1)) if credit else set()
     for part in _split(version):
         words = _words(part)
-        while words and (words[-1] in _PLAIN or words[-1].isdigit()):
-            words.pop()
-        while words and (words[0] in _PLAIN or words[0].isdigit()):
-            words.pop(0)
+        plain = [word in _PLAIN or word.isdigit() for word in words]
+        named = [at for at, one in enumerate(plain) if not one]
+        ends = len(words)
+        while ends and words[ends - 1] in _KINDS:
+            ends -= 1
         for size in range(1, len(words) + 1):
             key = ("artist", _joined(words[:size]))
-            if size == len(words) or size > 1 or key in known:
+            if key in known or (1 < size <= ends and not all(plain[:size])):
                 found.add(key)
+        if named:
+            inside = words[named[0] : named[-1] + 1]
+            for size in range(1, len(inside) + 1):
+                key = ("artist", _joined(inside[:size]))
+                if size == len(inside) or size > 1 or key in known:
+                    found.add(key)
     return found
 
 
 def _title(words: Sequence[str]) -> set[Key]:
     """A title's key, and its key with a version written into it bare taken off."""
     found = {("title", _joined(words))} if words else set()
-    if len(words) > 1 and words[-1] in _KINDS:
+    if len(words) > 1 and (words[-1] in _KINDS or _YEAR.fullmatch(words[-1])):
         left = list(words)
         while len(left) > 1 and (left[-1] in _PLAIN or left[-1].isdigit()):
             left.pop()
@@ -161,7 +173,7 @@ def _title(words: Sequence[str]) -> set[Key]:
 
 def _titled(text: str, known: frozenset[Key]) -> set[Key]:
     """What a title with no bracket and no dash holds: its keys, a bare credit's
-    artists, and any artist of the library named ahead of a bare version."""
+    artists, and any known artist named ahead of a bare version."""
     found: set[Key] = set()
     credit = _BARE_CREDIT.search(text)
     if credit:
@@ -181,7 +193,7 @@ def keys_of(track: Track, known: frozenset[Key] = frozenset()) -> frozenset[Key]
     """What two tracks share when a model that heard one has an unfair ear for the
     other: any artist either credits, the title with no version, or the ISRC.
 
-    ``known`` is every artist the library credits, which tells a name inside a
+    ``known`` is every artist the scored tracks credit, which tells a name inside a
     title or a version from any other words.
     """
     found: set[Key] = set()
@@ -195,7 +207,7 @@ def keys_of(track: Track, known: frozenset[Key] = frozenset()) -> frozenset[Key]
     for inside in (*brackets.every_group(text), version):
         found |= _makers(inside, known)
     found |= _title(_words(title))
-    parts = [part for part in title.split(_DASH) if not _PLAIN.issuperset(_words(part))]
+    parts = [part for part in _PARTS.split(title) if not _PLAIN.issuperset(_words(part))]
     for part in parts:
         found |= _titled(part, known)
     if len(parts) > 1:
