@@ -66,3 +66,15 @@ file under `/tmp` getting inode 620,000 or so; it passes in a full run on
 disk only after the run has written gigabytes. So the battery's default stays
 disk while Phillip decides (#702), and with `--temp memory` this test reads
 as the machine's in both the baseline and the compare.
+
+## Since U1173, closed
+
+The test no longer reads the allocator, so no `TMPDIR` choice, scratch copy
+or `ON_DISK` entry is needed for it. The inode the plan reads for the test's
+file is given through the stat seam the plan reads files by
+(`row_defaults._file_inode` calls `os.stat`), above the bound by
+construction, with the real file's device and mode; every other path still
+meets the real `os.stat`. Its neighbour, the real bound test, asserts a
+fresh inode above an older one only where the filesystem reads `apfs`, the
+one filesystem that promises it. Both pass on any disk and under
+`cloud_battery.py --temp memory`, and the id left `ON_DISK`.
