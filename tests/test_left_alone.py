@@ -64,6 +64,7 @@ FALLBACK = ("Electronica / Other", "Unsorted")
         pytest.param("Deep House", "/vol/lib/Music/a.flac", TOOLS, None, id="ordinary"),
         pytest.param("Drum & Bass", "/vol/lib/Music/a.flac", TOOLS, None, id="letters"),
         pytest.param("2-Step", "/vol/lib/Music/a.flac", TOOLS, None, id="digit"),
+        pytest.param("1990", "/vol/lib/Music/a.flac", TOOLS, None, id="digits-alone"),
         pytest.param("Deep House", "/vol/lib/Music/Toolsmith/a.flac", TOOLS, None, id="sibling"),
         pytest.param("Deep House", "/vol/lib/Music/Tools", TOOLS, None, id="the-folder"),
         pytest.param("Deep House", "/vol/lib/Music/Tools/../a.flac", TOOLS, None, id="dots"),
@@ -122,6 +123,31 @@ def test_the_derivation_without_a_tools_folder_still_reads_the_genre():
     found = _destinations([divider, separator], tools=None)
     assert divider.location in found
     assert separator.location not in found
+
+
+def test_the_xml_bridge_reads_the_tools_folder(monkeypatch):
+    """The export sweep routes by the same derivation, with the configured folder."""
+    from types import SimpleNamespace
+
+    from cratekit.write import routing_export
+
+    def read_truth(path: Path) -> rebuild.Truth:
+        return rebuild.Truth(location=str(path), genre="Deep House", energy=6)
+
+    monkeypatch.setattr(rebuild, "read_truth", read_truth)
+    monkeypatch.setattr(routing_export, "_readable_file", lambda location, _cfg: Path(location))
+    cfg = SimpleNamespace(library=SimpleNamespace(tools_folder=TOOLS))
+    warnings: list[dict[str, str]] = []
+    decision = routing_export._decide(
+        cfg,
+        DECLARED,
+        [("11", {"Location": f"{TOOLS}/divider.flac"}), ("12", {"Location": "/vol/lib/Music/a.flac"})],
+        None,
+        warnings,
+    )
+    assert "11" not in decision.destined
+    assert "12" in decision.destined
+    assert warnings == []
 
 
 def test_a_left_alone_track_files_into_no_bucket():
