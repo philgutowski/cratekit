@@ -345,7 +345,8 @@ def _plan_playlists(spec: sources.SourceSpec, ctx) -> _Plan:
             set_built=set_built,
             paired=paired,
             mirrored=mirrored,
-            only=tuple(getattr(ctx.args, "only", None) or ()),
+            # U1167. HANDED ONLY WHEN GIVEN, so a full pass calls the sweep as it did.
+            **({"only": _only(ctx)} if _only(ctx) else {}),
         )
 
     def describe(filed: list[jobs.Job]) -> dict[str, Any]:
@@ -455,12 +456,17 @@ def _guided_check(spec: sources.SourceSpec) -> dict[str, Any]:
     }
 
 
+def _only(ctx) -> tuple[str, ...]:
+    """The playlists ``--only`` names (U1167), none for a caller with no parsed arguments."""
+    return tuple(getattr(getattr(ctx, "args", None), "only", None) or ())
+
+
 def _plan(spec: sources.SourceSpec, ctx) -> _Plan:
     if spec.handler_key is None:
         return _Plan(spec=spec, not_queued=NOT_BUILT)
     from cratekit.sync import playlists
 
-    if getattr(ctx.args, "only", None) and spec.source_id != playlists.SOURCE_ID:
+    if _only(ctx) and spec.source_id != playlists.SOURCE_ID:
         # U1167. ``--only`` FILTERS THE ACCOUNT PLAYLISTS ALONE, so no other
         # source is planned, called or queued.
         return _Plan(spec=spec, not_queued=ONLY_NAMED)

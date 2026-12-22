@@ -86,7 +86,7 @@ description = "sync all _plan: plan every other source under --only too"
 file = "src/cratekit/sync/cli.py"
 surface = "user"
 tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
-old = '''    if getattr(ctx.args, "only", None) and spec.source_id != playlists.SOURCE_ID:'''
+old = '''    if _only(ctx) and spec.source_id != playlists.SOURCE_ID:'''
 new = '''    if False:'''
 
 [[rows]]
@@ -95,8 +95,8 @@ description = "sync all _plan_playlists: hand the planner no --only, so a filter
 file = "src/cratekit/sync/cli.py"
 surface = "user"
 tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
-old = '''            only=tuple(getattr(ctx.args, "only", None) or ()),'''
-new = '''            only=(),'''
+old = '''            **({"only": _only(ctx)} if _only(ctx) else {}),'''
+new = '''            **{},'''
 
 [[rows]]
 id = "M11_left_said_on_the_check"

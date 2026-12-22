@@ -118,7 +118,7 @@ which lands one batch with no INBOX playlist per account playlist, no twin
 and no mark. A refusal `sync-only-refused` names each playlist it cannot take
 and has queued nothing. Where an earlier pass holds a named playlist, a step
 names that pass's `crate sync land --pass-run`, the way it lands; where a job
-queued by hand holds it, a step names `crate job cancel` for it, after which
+queued by hand holds it, a step names how to cancel that job, after which
 the same `--only` takes it as a pass. Every way on a stopped `--only` pass
 prints keeps its `--only`; never run a pass without it in its place. Carry
 the refusal into the report.
