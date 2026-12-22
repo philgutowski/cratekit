@@ -649,3 +649,36 @@ def test_a_failed_full_run_is_still_a_refusal(cfg, real_rclone):
         )
     assert excinfo.value.cause.reason == "backup-transfer-failed"
     assert _full_age(cfg).state is backup_facts.AgeState.NEVER_RECORDED
+
+
+# What rclone counts as a check (U1175, R-2313): read off a macos-15 runner's
+# rclone 1.76.1, whose first mirror into an empty remote logged
+# "Checks: 1 / 1" beside "Updated dirs: 1", the one check the directory whose
+# modification time it set; ``--no-update-dir-modtime`` made it 0, and the
+# second pass with nothing changed checked 3 and sent 0. These stand in for
+# that output, so the count is read on every machine.
+
+_SYNC = backup.Command(label=backup.MIRROR, argv=("rclone", "sync", backup.FAST_LIST))
+
+
+def _stats_read(**stats) -> dict:
+    line = json.dumps({"level": "notice", "msg": "Transferred", "stats": stats})
+    return backup.comparison_report(_SYNC, backup.CommandResult(0, stderr=line + "\n", elapsed=0.5))
+
+
+def test_a_directory_whose_time_rclone_set_is_not_a_file_checked():
+    """The runner's first pass: three sent, one directory updated, no file on both sides."""
+    read = _stats_read(checks=1, updatedDirs=1, transfers=3, bytes=59)
+    assert (read["checked"], read["sent"]) == (0, 3)
+
+
+def test_nothing_changed_checks_every_file_on_both_sides():
+    """The runner's second pass, and every pass of an rclone that sets no directory time."""
+    assert _stats_read(checks=3, transfers=0, bytes=0)["checked"] == 3
+    assert _stats_read(checks=3, updatedDirs=0, transfers=0, bytes=0)["checked"] == 3
+
+
+@pytest.mark.parametrize("directories", [4, "one", None, True], ids=["more-than-checked", "text", "null", "a-bool"])
+def test_a_directory_count_that_cannot_be_read_leaves_the_files_checked_unread(directories):
+    """Never zero and never the raw count: a count that cannot be read is None."""
+    assert _stats_read(checks=3, updatedDirs=directories, transfers=0)["checked"] is None

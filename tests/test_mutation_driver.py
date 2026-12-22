@@ -215,9 +215,15 @@ KINDS = {
 }
 
 
+#: git's background maintenance off (R-2315): a commit may otherwise start a
+#: detached ``git maintenance run --auto`` whose ``.git/objects/maintenance.lock``
+#: comes and goes while a session template is copied.
+NO_MAINTENANCE = ("-c", "maintenance.auto=false", "-c", "gc.auto=0")
+
+
 def _git(root: Path, *args: str) -> None:
     done = subprocess.run(
-        ["git", "-c", "user.email=driver@test", "-c", "user.name=driver", *args],
+        ["git", "-c", "user.email=driver@test", "-c", "user.name=driver", *NO_MAINTENANCE, *args],
         cwd=root, capture_output=True, check=False,
     )
     assert done.returncode == 0, done.stderr.decode()
@@ -244,13 +250,65 @@ def _build_fixture(root: Path, extra: dict[str, str] | None = None) -> Path:
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text, encoding="utf-8")
     _git(root, "init", "-q", "-b", "main")
+    # Kept in the repository too, so the driver's own git in a copy starts none.
+    _git(root, "config", "maintenance.auto", "false")
+    _git(root, "config", "gc.auto", "0")
     _commit(root, "fixture")
     return root
 
 
+def _transient_locks(directory: str, names: list[str]) -> set[str]:
+    """The lock files under ``.git`` a git process holds for a moment, which a
+    copy leaves out, since one may vanish between the listing and its copy."""
+    if ".git" not in Path(directory).parts:
+        return set()
+    return {name for name in names if name.endswith(".lock")}
+
+
 def _copy(template: Path, target: Path) -> Path:
-    shutil.copytree(template, target)
+    shutil.copytree(template, target, ignore=_transient_locks)
     return target
+
+
+def test_a_template_copies_while_a_maintenance_lock_comes_and_goes(tmp_path, monkeypatch):
+    """R-2315's shape, with the walk stood in: the lock is listed, then gone
+    before its turn, as git's detached maintenance leaves it on a runner."""
+    template = tmp_path / "template"
+    (template / ".git" / "objects").mkdir(parents=True)
+    (template / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
+    (template / "src").mkdir()
+    (template / "src" / "kept.py").write_text("kept = True\n")
+    lock = template / ".git" / "objects" / "maintenance.lock"
+    lock.write_text("")
+    real_copy = shutil.copy2
+
+    def copy_while_maintenance_ends(source, destination, **kwargs):
+        lock.unlink(missing_ok=True)
+        return real_copy(source, destination, **kwargs)
+
+    monkeypatch.setattr(shutil, "copy2", copy_while_maintenance_ends)
+    copied = _copy(template, tmp_path / "copy")
+    assert (copied / "src" / "kept.py").read_text() == "kept = True\n"
+    assert (copied / ".git" / "HEAD").is_file()
+    assert not (copied / ".git" / "objects" / "maintenance.lock").exists()
+
+
+def test_a_lock_named_file_outside_git_is_copied(tmp_path):
+    """Only git's own locks are transient; a project file of that name is content."""
+    template = tmp_path / "template"
+    (template / "data").mkdir(parents=True)
+    (template / "data" / "uv.lock").write_text("pinned\n")
+    assert (_copy(template, tmp_path / "copy") / "data" / "uv.lock").read_text() == "pinned\n"
+
+
+def test_a_template_repository_starts_no_background_maintenance(tmp_path):
+    root = _build_fixture(tmp_path / "repo")
+    for key, value in (("maintenance.auto", "false"), ("gc.auto", "0")):
+        read = subprocess.run(
+            ["git", "config", "--local", key], cwd=root, capture_output=True, text=True,
+            check=False,
+        )
+        assert read.stdout.strip() == value, key
 
 
 @pytest.fixture(scope="session")

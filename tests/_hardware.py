@@ -165,9 +165,17 @@ def calibrate(*, repeats: int = 25) -> dict:
             "max": max(durations),
         },
         "relative_spread": (max(durations) - min(durations)) / med,
-        "python": platform.python_version(),
-        "cpu_count": os.cpu_count(),
+        "python": machine_facts()[0],
+        "cpu_count": machine_facts()[1],
     }
+
+
+def machine_facts() -> tuple[str, int | None]:
+    """What a calibration is bound to: this interpreter's version and CPU count.
+
+    The one place they are read, so a test stands in for another machine (U1175).
+    """
+    return platform.python_version(), os.cpu_count()
 
 
 @dataclass(frozen=True)
@@ -193,37 +201,60 @@ def write_calibration(payload: dict, path: Path = CALIBRATION_PATH, *, force: bo
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
 
 
-def load_calibration(path: Path = CALIBRATION_PATH) -> Calibration:
-    """Load a stored calibration, refusing one another machine wrote (interpreter, CPU count)."""
-    data = json.loads(path.read_text())
+def read_calibration(path: Path = CALIBRATION_PATH) -> Calibration:
+    """A stored calibration's shape, on any machine: refused as broken when a
+    field is missing or not what calibrate writes, never as another machine's."""
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"calibration {path.name} is broken, not JSON: {exc}; {_RECALIBRATE}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"calibration {path.name} is broken, not an object; {_RECALIBRATE}")
     if data.get("schema") != CALIBRATION_SCHEMA:
         raise ValueError(
             f"calibration schema {data.get('schema')!r} is not {CALIBRATION_SCHEMA}; "
             "re-run scripts/calibrate_timing.py on a quiet machine"
         )
-    median_seconds = float(data["seconds"]["median"])
+    try:
+        median_seconds = float(data["seconds"]["median"])
+        repeats = int(data["repeats"])
+        captured = str(data["captured"])
+        relative_spread = float(data["relative_spread"])
+        stored_python = str(data["python"])
+        stored_cpus = int(data["cpu_count"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(
+            f"calibration {path.name} is broken, its field {exc} is missing or unreadable; "
+            f"{_RECALIBRATE}"
+        ) from exc
     if median_seconds <= 0:
         raise ValueError(f"calibrated median {median_seconds} is not a duration")
-    stored_python = str(data["python"])
-    stored_cpus = int(data["cpu_count"])
-    running_python = platform.python_version()
-    running_cpus = os.cpu_count()
-    same_interpreter = stored_python.split(".")[:2] == running_python.split(".")[:2]
-    if not same_interpreter or stored_cpus != running_cpus:
-        raise ValueError(
-            f"this calibration was captured on python {stored_python} with "
-            f"{stored_cpus} CPUs and this machine runs python {running_python} with "
-            f"{running_cpus}; a baseline from a different machine sizes every "
-            "threshold wrongly, so re-run scripts/calibrate_timing.py here"
-        )
     return Calibration(
         median_seconds=median_seconds,
-        repeats=int(data["repeats"]),
-        captured=str(data["captured"]),
-        relative_spread=float(data["relative_spread"]),
+        repeats=repeats,
+        captured=captured,
+        relative_spread=relative_spread,
         python_version=stored_python,
         cpu_count=stored_cpus,
     )
+
+
+_RECALIBRATE = "re-run scripts/calibrate_timing.py on a quiet machine"
+
+
+def load_calibration(path: Path = CALIBRATION_PATH) -> Calibration:
+    """Load a stored calibration, refusing one another machine wrote (interpreter, CPU count)."""
+    cal = read_calibration(path)
+    running_python, running_cpus = machine_facts()
+    same_interpreter = cal.python_version.split(".")[:2] == running_python.split(".")[:2]
+    if not same_interpreter or cal.cpu_count != running_cpus:
+        raise ValueError(
+            f"this calibration was captured on python {cal.python_version} with "
+            f"{cal.cpu_count} CPUs and this machine runs python {running_python} with "
+            f"{running_cpus}; a baseline from a different machine sizes every "
+            "threshold wrongly, so re-run scripts/calibrate_timing.py here"
+        )
+    return cal
 
 
 def threshold_seconds(multiplier: float, calibration: Calibration | None = None) -> float:
