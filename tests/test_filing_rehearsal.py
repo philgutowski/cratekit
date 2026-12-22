@@ -551,3 +551,109 @@ def test_a_reading_s_unread_parts_are_changes_beside_its_gaps():
     assert (found.adds, found.changes) == (2, 2)
     assert found.changed[-1] == "the genre half x"
     assert not found.adds_only
+
+
+# Each rehearsal guard alone (U1189, R-2594): the copy's own refusals and warnings
+
+
+def _genre_half_refused(monkeypatch) -> None:
+    """The additive half refused by the mark wherever it runs from here on."""
+    from cratekit.write import genre_favorites
+
+    refused = genre_favorites.AdditiveOutcome(
+        skipped="this commit would change what the library already held",
+        cause=rb_writer.ADDS_ONLY_VIOLATED,
+    )
+    monkeypatch.setattr(genre_favorites, "refresh_additive", lambda *_a, **_k: refused)
+
+
+def test_adopt_apply_s_rehearsal_refuses_a_genre_half_the_copy_did_not_write_whole(
+    cfg, silence, monkeypatch
+):
+    """``_rehearsed_write``: a genre half that reads back otherwise is no rehearsal of it."""
+    playlist = _unfiled_two(cfg, silence, gap=True)
+    before = _members(cfg, playlist)
+    _adopt_asked()
+    _genre_half_refused(monkeypatch)
+    code, refused = drive([*ADOPT, "--rehearse"])
+    assert code != int(ExitCode.OK), refused
+    assert "the genre Favorites were not written whole on the copy" in json.dumps(refused["cause"])
+    assert _members(cfg, playlist) == before
+
+
+def test_adopt_apply_s_rehearsal_refuses_a_row_the_copy_s_tree_cannot_place(
+    cfg, silence, monkeypatch
+):
+    """``_refuse_unplaced_rehearsed``: the copy's membership write skipping a row stops it."""
+    from dataclasses import replace
+
+    from cratekit.adopt import apply_cli
+
+    playlist = _unfiled_two(cfg, silence, gap=True)
+    before = _members(cfg, playlist)
+    _adopt_asked()
+    real = apply_cli._write_memberships
+
+    def unplaced(*args, **kwargs):
+        report = real(*args, **kwargs)
+        return replace(report, skipped=(SimpleNamespace(requested=Path("/probe/Two.flac")),))
+
+    monkeypatch.setattr(apply_cli, "_write_memberships", unplaced)
+    code, refused = drive([*ADOPT, "--rehearse"])
+    assert code != int(ExitCode.OK), refused
+    said = json.dumps(refused["cause"])
+    assert "could not be placed in the copy's library tree: /probe/Two.flac" in said, said
+    assert _members(cfg, playlist) == before
+
+
+def test_a_landing_s_rehearsal_whose_copy_refuses_its_filing_says_so(cfg, silence, monkeypatch):
+    """The copy's filing marked as the live one will be, and its refusal warned.
+
+    The filing's gap left unread, so the plan reads adds only and both handles
+    are marked: the copy's filing renumbers a held row, the mark refuses it,
+    and the rehearsal says ``intake-rehearsal-not-filed``. Unmarked, the copy
+    would file it whole and read cleaner than the live run will.
+    """
+    playlist = _one_filed_then_gapped(cfg, silence)
+    before = _members(cfg, playlist)
+    _file(cfg, silence, "Two.flac", genre="Deep House", energylevel=7)
+    monkeypatch.setattr(
+        filing_rule, "read", lambda *_a, pairs, **_k: filing_rule.Reading(adds=sum(map(len, pairs.values())))
+    )
+    code, rehearsed = drive([*NEXT, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    facts = rehearsed["data"]["totals"]["rehearsal"]
+    assert facts["filing"] == filing.NOT_FILED, facts
+    (warning,) = [
+        one for one in rehearsed["warnings"] if one["code"] == filing.REHEARSAL_NOT_FILED_WARNING
+    ]
+    assert f"were not filed there ({filing.NOT_FILED})" in warning["message"], warning
+    assert "the plan was classified as adds only" in warning["message"]
+    assert _members(cfg, playlist) == before
+
+
+def test_a_landing_s_rehearsal_whose_copy_adds_no_genre_favorites_says_so(
+    cfg, silence, monkeypatch
+):
+    """A filing the copy filed whole with its genre half refused is warned, not read as clean."""
+    _genre_half_refused(monkeypatch)
+    _file(cfg, silence, "One.flac", genre="Deep House", energylevel=7)
+    code, rehearsed = drive([*NEXT, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    facts = rehearsed["data"]["totals"]["rehearsal"]
+    assert facts["filing"] == filing.FILED and facts["filing favorites skipped"], facts
+    (warning,) = [
+        one for one in rehearsed["warnings"] if one["code"] == filing.REHEARSAL_NOT_FILED_WARNING
+    ]
+    assert "their genre Favorites were not added there" in warning["message"], warning
+    assert rb_writer.ADDS_ONLY_VIOLATED in warning["message"]
+
+
+def test_a_landing_s_rehearsal_leaves_no_collection_of_its_copy_cached(cfg, silence):
+    """``file_rehearsed`` forgets the collection it read off the copy, so no later read meets it."""
+    _file(cfg, silence, "One.flac", genre="Deep House", energylevel=7)
+    collection.reset_cache()
+    code, rehearsed = drive([*NEXT, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    assert rehearsed["data"]["totals"]["rehearsal"]["filing"] == filing.FILED
+    assert collection._CACHE == {} and collection._INDEX == {}

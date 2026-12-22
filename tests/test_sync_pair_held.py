@@ -81,7 +81,10 @@ class Gated:
 class GatedPlaylist(LivePlaylist):
     def __init__(self, world, playlist_id: str) -> None:
         super().__init__(world, playlist_id)
-        self.num_tracks = len(world.account.playlists.get(playlist_id, []))
+        # R-2783. A count beyond what it serves is a shortfall the reader withholds.
+        self.num_tracks = len(world.account.playlists.get(playlist_id, [])) + world.withheld.get(
+            playlist_id, 0
+        )
 
     def tracks(self, limit=None, offset=0):
         return self.world.gated.call(lambda: LivePlaylist.tracks(self, limit, offset))
@@ -288,6 +291,38 @@ def test_a_stop_mid_pair_keeps_nothing_of_that_pair(stamped, later, cfg):
     assert second in left
 
 
+def test_a_miss_told_to_a_pair_stopped_part_way_is_not_asked_again(stamped, later, monkeypatch):
+    """R-2665. A pair stopped in its lookups keeps no plan, but each miss it was told stands."""
+    made = _made(stamped, 2)
+    later()
+    _first, second_rb = made
+    for content_id in ("7", "8"):
+        stamped.account.catalog.pop(content_id, None)
+    stamped.rekordbox_add(second_rb, "7", "8")
+    # Every lookup sent through the same gate as the reads, so the ceiling can fall between two.
+    real = stamped.account.match_track
+    monkeypatch.setattr(
+        stamped.account,
+        "match_track",
+        lambda **asked: stamped.gated.call(lambda: real(**asked)),
+    )
+
+    def looked_up(run) -> tuple[list[str], tuple[int, dict]]:
+        before = len(stamped.account.matches)
+        answered = run()
+        return [one["identity"] for one in stamped.account.matches[before:]], answered
+
+    # The listing, three reads a pair, then the second pair's first lookup: its second is refused.
+    asked, (code, envelope) = looked_up(lambda: drive(["--calls", "8", *VERB]))
+    assert code == BLOCKED, envelope
+    assert envelope["cause"]["reason"] == provider_gate.CEILING
+    assert asked == ["7"]
+    # The next plan asks only the row the stopped pair was not told about.
+    asked, (code, again) = looked_up(lambda: drive(VERB))
+    assert code == int(ExitCode.DECISION_REQUIRED), again
+    assert asked == ["8"]
+
+
 def test_the_hours_budget_reached_before_any_pair_is_read_whole_stops_as_before(
     stamped, later, cfg
 ):
@@ -332,6 +367,34 @@ def test_a_stop_with_nothing_to_write_among_the_pairs_read_parks_again_not_no_op
     assert again["outcome"] == "no_op"
     assert len(asked) == 2
     assert set(asked) <= set(made.values())
+
+
+
+def test_a_stop_looking_for_new_playlists_with_no_pair_left_out_names_none_left_out():
+    """R-2665. A discovery stop over pairs with nothing to write says no pair was left out unread.
+
+    Driven on the plan directly: every marked pair read whole, then the
+    ceiling while new playlists were looked for, so ``not_read`` is empty.
+    """
+    from cratekit.core.cause import refuse
+
+    planned = pair_screen.Plan(
+        pairs=(SimpleNamespace(), SimpleNamespace()),
+        stopped=(
+            "the plan stopped at the call ceiling after planning 2 pair(s) from reads "
+            "made whole, and new playlists to pair were not all looked for"
+        ),
+    )
+    planned.stop = refuse(provider_gate.CEILING, "the call ceiling was reached")
+    cause = pair_cli._unread_stop(planned)
+    assert cause.reason == provider_gate.CEILING
+    assert cause.message == (
+        f"the call ceiling was reached; {planned.stopped}, and none of the 2 pair(s) "
+        "planned has anything to write"
+    )
+    assert "left out unread" not in cause.message
+    assert cause.detail["left_out"] == []
+    assert cause.detail["left_out_calls"] == 0
 
 
 # The rules a held read is taken by
@@ -568,3 +631,52 @@ def test_sync_removed_reading_the_same_mark_keeps_the_pairs_field(cfg):
     store.keep("pl-1", moved, removed.whole_listing("pl-1", "One", _readable(("t1", "t2", "t3"))))
     store.flush()
     assert pair_held.PAIR_KEY not in _held_doc(cfg)["pl-1"]
+
+
+def _paired_read(cfg) -> AccountPlaylist:
+    """``pl-1`` read whole by a pair and held, every track named; the listing that shows it."""
+    settled = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    shown = AccountPlaylist(playlist_id="pl-1", name="One", tracks=2, updated=settled)
+    pair_reads = pair_held.PairReads(cfg)
+    pair_reads.stage("pl-1", shown, _readable())
+    pair_reads.keep("pl-1")
+    pair_reads.flush()
+    from cratekit.sync import removed
+
+    store = removed_kept.SyncedReads(cfg)
+    store.keep("pl-1", shown, removed.whole_listing("pl-1", "One", _readable()))
+    store.flush()
+    assert {pair_held.PAIR_KEY, "tracks"} <= set(_held_doc(cfg)["pl-1"])
+    return shown
+
+
+def test_a_read_held_by_an_older_reader_carries_no_other_verbs_field(cfg, monkeypatch):
+    """R-2665. Under a bumped reader the pair's field is not kept beside a read of the same mark."""
+    shown = _paired_read(cfg)
+    from cratekit.sync import removed
+
+    monkeypatch.setattr(removed_kept, "READER", removed_kept.READER + 1)
+    store = removed_kept.SyncedReads(cfg)
+    store.keep("pl-1", shown, removed.whole_listing("pl-1", "One", _readable()))
+    store.flush()
+    entry = _held_doc(cfg)["pl-1"]
+    assert entry["reader"] == removed_kept.READER
+    assert pair_held.PAIR_KEY not in entry
+
+
+def test_a_read_naming_fewer_tracks_keeps_no_track_of_the_read_before(cfg):
+    """R-2665. The module's own fields are never carried: a later read not naming every track holds none."""
+    import dataclasses
+
+    shown = _paired_read(cfg)
+    from cratekit.sync import removed
+
+    whole = removed.whole_listing("pl-1", "One", _readable())
+    fewer = dataclasses.replace(whole, tracks={"t1": whole.tracks["t1"]})
+    store = removed_kept.SyncedReads(cfg)
+    store.keep("pl-1", shown, fewer)
+    store.flush()
+    entry = _held_doc(cfg)["pl-1"]
+    assert "tracks" not in entry
+    # Another verb's field of the same mark and reader is still kept beside it.
+    assert pair_held.PAIR_KEY in entry
