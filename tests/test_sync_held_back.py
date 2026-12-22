@@ -365,6 +365,31 @@ def test_a_lone_job_s_refusal_for_a_track_still_missing_names_the_commands_that_
     assert mark_record.MarkRecord(slim).taken_ids() == frozenset()
 
 
+def test_a_lone_job_not_succeeded_is_told_to_finish_never_to_land(slim, monkeypatch):
+    """Review round one: ``intake missing --job`` refuses an unfinished job, so
+    the refusal never names it."""
+    _owned(slim, "701", "702")
+    bind_playlists(monkeypatch, (_playlist("pl-z", "Instrumental Tracks"), _tracks("701", "702")))
+    job_id = exited(drive(["intake", "playlist", "pl-z"]))["data"]["job_id"]
+    with jobs.open_store() as store:
+        assert jobs.get(store, job_id).state is not jobs.JobState.SUCCEEDED
+    _bare(monkeypatch)
+    refused = exited(_by_job(job_id), ExitCode.PRECONDITION)
+    steps = " ".join(refused["cause"]["remediation"]["steps"])
+    assert "finish the playlist first" in steps
+    assert "crate intake missing" not in steps
+
+
+def test_a_lone_job_read_with_the_music_folder_gone_refuses_rather_than_reads_it_missing(
+    slim, monkeypatch
+):
+    job_id = _lone(slim, monkeypatch, "701", "702", owned=())
+    _music(slim).rmdir()
+    refused = exited(_by_job(job_id), ExitCode.LIBRARY_UNAVAILABLE)
+    assert refused["cause"]["reason"] == "library-volume-unmounted"
+    assert mark_record.MarkRecord(slim).taken_ids() == frozenset()
+
+
 def test_a_job_of_a_sync_pass_is_refused_naming_its_pass(slim, monkeypatch):
     _held(slim, monkeypatch, "101", "102", landed=("101", "102"))
     (job,) = _playlist_jobs()

@@ -269,6 +269,31 @@ def test_a_rejected_version_question_leaves_its_track_off_the_twin_and_names_it(
     assert "The Fjords - Fjord" in " ".join(_warned(done, twins_cli.MISSING))
 
 
+def test_a_track_its_own_download_refused_for_good_is_left_off_the_twin_and_named(
+    world, cfg, monkeypatch
+):
+    from cratekit.acquire import cli as acquire_cli
+    from cratekit.intake import beside
+    from tests.test_sync_leftovers import LOSSY, _cause
+
+    world.names["t20"], world.artists["t20"] = WORDS["t20"], f"The {WORDS['t20']}s"
+    world.playlist("acc-inst", INSTRUMENTAL, ["t3", "t1", "t20"], folder="")
+    job = _job(
+        cfg, "acc-inst", {"t3": "owned", "t1": "missing", "t20": "missing"}, monkeypatch, run=None
+    )
+    _land(cfg, "t1")
+    listed = cfg.paths.download_staging / missing_cli.LISTS_DIR / f"intake-{job.job_id}.list.json"
+    with jobs.open_store() as store:
+        download = jobs.enqueue(
+            store, handler_key=beside.DOWNLOAD_KEY, payload={acquire_cli.LIST: str(listed)},
+            cfg=cfg, item_ids=("t20",),
+        )
+        jobs.decline_item(store, download.job_id, "t20", _cause(*LOSSY))
+    done = exited(_by_twin_job(job.job_id))
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1"]
+    assert "The Fjords - Fjord" in " ".join(_warned(done, twins_cli.MISSING))
+
+
 def test_a_hand_job_not_succeeded_plans_no_twin(world, cfg, monkeypatch):
     _instrumental(world)
     job = _job(cfg, "acc-inst", {"t3": "owned"}, monkeypatch, run=None, done=False)

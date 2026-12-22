@@ -138,9 +138,6 @@ SUPPRESSED = "suppressed"
 REFUSED = leftovers.REFUSED
 ASKED = leftovers.ASKED
 SETTLED_KINDS = (LANDED, OWNED, SUPPRESSED, REFUSED, ASKED)
-#: A track a person answered the library's version of will not do, which a
-#: job's twin leaves off and names (U1168); a mark still owes it.
-REJECTED = "rejected"
 
 #: The gate screen's line naming what a mark settles without the track.
 LEFT_SAID = "settled without the track"
@@ -1313,9 +1310,13 @@ def plan_job(cfg: config.Config, job_id: str, *, listing=None) -> PassPlan:
     if any(entry.planned and entry.wanted for entry in decided):
         _music_or_refuse(cfg, job.job_id, nothing="nothing was marked")
     gone = _settle(decided, frozenset(), cfg, name=name, refusals=refusals, logged=logged)
+    # THE LANDING STEPS ONLY FOR TRACKS STILL MISSING: an unfinished or
+    # unread job is finished first, since ``intake missing --job`` refuses it.
+    lacking = all(entry.reason == ROWS_OUTSTANDING for entry in decided if entry.reason in UNFINISHED)
     _refuse_unfinished(
         (identity,), decided, name, what=f"intake job {job.job_id}",
-        steps=(*lands(job.job_id), f"then run crate sync mark --job {job.job_id} again"),
+        steps=(*lands(job.job_id), f"then run crate sync mark --job {job.job_id} again")
+        if lacking else (),
     )
     payload = _payload(decided, proof=proof, seen=None)
     _say_put_back(cfg, name, payload)

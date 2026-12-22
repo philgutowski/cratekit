@@ -2739,7 +2739,7 @@ proven.
 
 ```bash
 crate sync twins
-crate sync twins --job JOB_ID    # a playlist taken with every track already owned
+crate sync twins --job JOB_ID    # a playlist taken owned whole, or by hand once what it lacked landed
 crate sync pair
 crate sync release ACCOUNT_ID    # or --all
 crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
