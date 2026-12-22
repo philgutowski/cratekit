@@ -9,8 +9,6 @@ writes nothing is never refused.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from cratekit.cli.verbs import route_inbox, route_pending
@@ -117,8 +115,6 @@ def test_an_inbox_rehearsed_over_other_files_or_by_other_write_code_is_refused(a
 
 
 def test_an_empty_intake_folder_answers_as_it_did_and_rehearses_nothing(arrived, monkeypatch):
-    for one in (Path(config.load().library.root) / "WIP").glob("*"):
-        one.unlink()
     from cratekit.write import routing_cli
 
     monkeypatch.setattr(routing_cli, "_inbox_files", lambda folder: [])

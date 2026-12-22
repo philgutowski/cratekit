@@ -8,11 +8,13 @@ no row and asks nothing new.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from cratekit.core import rb_writer
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import file_cli, native, rehearsal_rule
+from cratekit.intake import file_cli, rehearsal_rule
 from tests import _rehearse_witness as witness
 from tests import test_intake_writers_native as suite
 from tests.cli_drive import drive
@@ -136,4 +138,4 @@ def test_the_bridge_asks_nothing_new_and_has_nothing_to_rehearse(
     suite._assert_nothing_written(bridge_library, tmp_path)
     code, done = drive(suite._file(path, "--export", str(export)))
     assert code == int(ExitCode.PENDING_HUMAN), done
-    assert native.ANALYZE not in str(done["warnings"] if "warnings" in done else "")
+    assert "rehearsal_verdict" not in json.dumps(done)

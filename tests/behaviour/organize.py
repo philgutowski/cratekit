@@ -54,6 +54,9 @@ def _json(stage, *argv):
 
 def _gated(stage, argv, *answers: tuple[str, str]) -> None:
     """The first gate as a person reads it, each gate's two acts, and the acting run printed."""
+    if (DB_GATE, "approve") in answers:
+        # REHEARSED FIRST, as a sitting does, since the rekordbox side always is (U1194).
+        assert _json(stage, *argv, "--rehearse").code == OK
     assert _crate(stage, *argv).code == DECISION
     refused = _json(stage, *argv)
     run_id = refused.envelope["run_id"]

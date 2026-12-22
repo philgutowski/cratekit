@@ -140,6 +140,6 @@ def test_a_live_handle_cannot_turn_the_file_half_off(landed):
     assert suite._rows(landed) == rows and (suite._music(landed) / BATCH).is_dir()
 
 
-def test_a_report_asks_nothing_and_goes_with_no_rehearsal(landed, capsys):
+def test_a_report_asks_nothing_and_goes_with_no_rehearsal(landed):
     code, done = drive(suite._shelve("--report", BATCH))
     assert code == OK and "rehearsal" not in done["data"]["totals"], done
