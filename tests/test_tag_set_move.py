@@ -121,7 +121,7 @@ def _job(verb: list[str], gate: str, *, rehearse: bool = False) -> dict:
 
 
 def _move() -> dict:
-    return _job(["adopt", "move"], "adopt.move.approve")
+    return _job(["adopt", "move"], "adopt.move.approve", rehearse=True)
 
 
 def _apply() -> dict:
@@ -129,7 +129,7 @@ def _apply() -> dict:
 
 
 def _queued_move() -> str:
-    return approve_and_queue(["adopt", "move"], "adopt.move.approve")[1]
+    return approve_and_queue(["adopt", "move"], "adopt.move.approve", rehearse=True)[1]
 
 
 def test_the_moved_track_leaves_its_old_genre_folder_for_the_new_ones_band(filed):
