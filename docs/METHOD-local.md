@@ -71,7 +71,10 @@ and after its write code changes, so a small add by hand is answered with no
 copy. `sync removed` and `adopt move` read the same lines and are always
 rehearsed (U1178): run `crate --run RUN sync removed --rehearse` under the run
 its gate showed, or `crate adopt move --rehearse`, before answering. A verb not
-yet on the rule is rehearsed every time, as CLAUDE.md says.
+yet on the rule is rehearsed every time, as CLAUDE.md says. `restore run` and
+`rebuild` are exempt from the refusal on purpose, being recovery (U1196), and a
+sitting still walks them first: the restore's gate names its own `--dry-run`
+command under `dry run`, and a rebuild is run on a disposable copy by hand.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,
 `crate swipe serve` runs `crate swipe apply --unattended` after each batch a
