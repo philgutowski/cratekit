@@ -365,9 +365,13 @@ def test_the_gate_ages_say_what_they_could_not_read_and_never_raise(cfg, monkeyp
     assert session_ack.gate_ages(cfg, MINTED) == {"unreadable": "the volume went away"}
 
 
-def test_an_unknown_age_leaves_no_refusal_time(cfg, monkeypatch):
+@pytest.mark.parametrize("still_known", [(), (backup_facts.Portion.DATABASE,)], ids=["none-known", "one-known"])
+def test_an_unknown_age_leaves_no_refusal_time(cfg, monkeypatch, still_known):
+    """One portion's age unknown is enough: the other's known age gives no time."""
     _minted_by(cfg, session.APP_ACTOR)
     backup_facts.path_for(cfg).unlink()
+    for portion in still_known:
+        backup_facts.record(cfg, portion, completed_at=MINTED - timedelta(days=1), destination="/backups/probe")
     monkeypatch.setattr(
         session, "assert_backup_record_reachable",
         lambda c, **_given: session_ack.assert_backup_record_reachable(c, **open_gates(cfg)),
