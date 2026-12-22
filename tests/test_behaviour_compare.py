@@ -672,7 +672,6 @@ def test_another_files_inode_in_that_row_is_a_difference(tmp_path):
     assert found.startswith("write/route: file state/inode.txt: bytes differ, first at offset ")
 
 
-
 #: A holder's two words, before and after the container's process ids wrapped (R-2816).
 WRAPPED_FIRST = ["24450", "1795265299.040"]
 WRAPPED_SECOND = ["527", "1795265311.350"]
@@ -717,7 +716,6 @@ def test_a_byte_count_off_by_one_more_than_the_pid_moves_it_is_a_difference(tmp_
     first, second = _wrapped_pair(tmp_path, off=-1)
     [found] = _differences(first, second)
     assert found.startswith("write/route: file state/rehearsal.json: bytes differ")
-
 
 
 def _counted_elsewhere(process: list[str], off: int = 0):
@@ -773,8 +771,13 @@ PROCESS_PAIRS = [("24450", "527"), ("1795265299.040", "1795265311.350")]
         ('{"a bytes": 5, "b bytes": 6}', '{"a bytes": 5}', PROCESS_PAIRS, False),
         # A count beside the words themselves: both read past.
         ('{"pid": 24450, "total bytes": 90}', '{"pid": 527, "total bytes": 88}', PROCESS_PAIRS, True),
-        # A count no bigger than its file could hold the words is still bounded.
+        # The words held four times at most: a pid growing a digit moves a count by 4, not 5.
         ('{"total bytes": 900000}', '{"total bytes": 890000}', PROCESS_PAIRS, False),
+        ('{"bytes": 5000}', '{"bytes": 5004}', [("1910", "10002")], True),
+        ('{"bytes": 5000}', '{"bytes": 5005}', [("1910", "10002")], False),
+        ('{"bytes": 5000}', '{"bytes": 5037}', [("1910", "10002")], False),
+        ('{"total bytes": 374580}', '{"total bytes": 374572}', PROCESS_PAIRS, True),
+        ('{"total bytes": 374580}', '{"total bytes": 374570}', PROCESS_PAIRS, False),
     ],
 )
 def test_a_byte_count_moves_only_by_the_process_words_lengths(first, second, process, same):

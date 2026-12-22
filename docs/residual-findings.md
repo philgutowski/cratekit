@@ -1106,7 +1106,7 @@ INVALID batch is discarded whole.
 test, so the next occurrence names the difference, or a run on the base shows
 the same kill and it is filed as the base's. Ledger only.
 
-**Closed 2026-12-22, U1173 (issue #1688).** `scripts/behaviour_compare.py` reads a byte count, a number standing as the value of a JSON key ending in `bytes` in what a command prints, a written file or a table's row, as the same in two captures when the two differ by what the process words' lengths account for, a whole number of times each word's length changed, by 4096 bytes at most; two counts off by anything else still differ. The capture side changed; no rehearsal record loses a figure and nothing in `src/cratekit` changed.
+**Closed 2026-12-22, U1173 (issue #1688).** `scripts/behaviour_compare.py` reads a byte count, a number standing as the value of a JSON key ending in `bytes` in what a command prints, a written file or a table's row, as the same in two captures when the two differ by what the process words' lengths account for, the sum of at most four of the words' length changes; two counts off by anything else, a different amount, the other sign or more than four times, still differ. The capture side changed; no rehearsal record loses a figure and nothing in `src/cratekit` changed.
 
 ---
 
@@ -3537,7 +3537,7 @@ attended skill, closed at a sitting.
 
 **Closes when:** the capture normalises the holder's pid and start time in a session record before the rehearsal copies it, or the scenario's rehearsal record leaves out the copied byte counts. Ledger only.
 
-**Closed 2026-12-22, U1173 (issue #1688).** `scripts/behaviour_compare.py` reads a byte count, a number standing as the value of a JSON key ending in `bytes` in what a command prints, a written file or a table's row, as the same in two captures when the two differ by what the process words' lengths account for, a whole number of times each word's length changed, by 4096 bytes at most; two counts off by anything else still differ. The capture side changed; no rehearsal record loses a figure and nothing in `src/cratekit` changed.
+**Closed 2026-12-22, U1173 (issue #1688).** `scripts/behaviour_compare.py` reads a byte count, a number standing as the value of a JSON key ending in `bytes` in what a command prints, a written file or a table's row, as the same in two captures when the two differ by what the process words' lengths account for, the sum of at most four of the words' length changes; two counts off by anything else, a different amount, the other sign or more than four times, still differ. The capture side changed; no rehearsal record loses a figure and nothing in `src/cratekit` changed.
 
 ---
 

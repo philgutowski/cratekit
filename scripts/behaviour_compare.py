@@ -108,8 +108,8 @@ row), and two texts that read the same
 past the words but for their byte counts are
 the same when each count's change is a sum of whole multiples of the process
 words' length changes, the second capture's word's length less the first's,
-no count moving by more than `MOST_EXPLAINED` bytes, and every other character
-agrees. A count off by anything else, a count where no process word changed
+the words counted `MOST_TIMES` (four) times at most between them, and every
+other character agrees. A count off by anything else, a count where no process word changed
 length, a key spelled differently, or one text holding more counts than the
 other, is a difference. A schema declaration is read by the words alone.
 
@@ -859,29 +859,25 @@ def same_but_for(first: str, second: str, words: list[tuple[str, str]]) -> bool:
 #: escaped, as a row's dump writes JSON text held in a column.
 BYTE_COUNT = re.compile(r'(\\?"[^"\\\n]*bytes\\?"[ \t]*:[ \t]*)(\d+)(?![0-9A-Za-z_.])')
 
-#: The largest change in a byte count the process words are read as explaining.
-MOST_EXPLAINED = 4096
+#: The most times the counted files may hold the process words between them: the
+#: resort's library state holds a session's holder, and a lock beside it at most.
+MOST_TIMES = 4
 
 
 def explained_by_lengths(change: int, process: list[tuple[str, str]]) -> bool:
     """Whether a byte count's ``change`` is what the process words' lengths account for.
 
-    A copied file holds each word some whole number of times, so its byte count
-    moves by a sum of whole multiples of each word's length change, the second
-    capture's length less the first's, and by nothing else.
+    The counted files hold the words some whole number of times, at most
+    ``MOST_TIMES`` between them, so a count moves by the sum of that many of
+    the words' length changes, each the second capture's length less the
+    first's, and by nothing else. Where no word changed length nothing moves.
     """
-    steps = sorted({len(two) - len(one) for one, two in process if one and two} - {0})
+    steps = {len(two) - len(one) for one, two in process if one and two} - {0}
     if change == 0:
         return True
-    if not steps or abs(change) > MOST_EXPLAINED:
-        return False
-    window = abs(change) + max(abs(step) for step in steps)
-    reached = frontier = {0}
-    while frontier and change not in reached:
-        frontier = {
-            total + step for total in frontier for step in steps if abs(total + step) <= window
-        } - reached
-        reached = reached | frontier
+    reached = {0}
+    for _time in range(MOST_TIMES):
+        reached = reached | {total + step for total in reached for step in steps}
     return change in reached
 
 

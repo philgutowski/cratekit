@@ -1,11 +1,11 @@
 ---
-title: The behaviour compare's byte count rule explains any change when two process words change length in opposite directions, and never checks the counted files hold the words
+title: The behaviour compare's byte count rule reads every key ending in bytes, not only the rehearsal's, and never checks the counted files hold the process words
 found: at the review of #1688, U1173, 2026-12-22.
 issue: no
 ---
 
-**The mechanism.** `scripts/behaviour_compare.py`'s `explained_by_lengths` reads a byte count's change as explained when it is a sum of whole multiples of the process words' length changes. When one word grows and another shrinks (a pid losing two digits while the start time gains one), every change up to `MOST_EXPLAINED` is such a sum, so any byte count under a key ending in `bytes`, in output, a written file or a row, may move freely. And the rule never checks that the files a count was taken over hold the process words at all; any such count may move by the pid's length change.
+**The mechanism.** `scripts/behaviour_compare.py`'s `explained_by_lengths` reads a byte count's change as explained when it is a sum of at most `MOST_TIMES` (four) of the process words' length changes. The rule reads any number under a JSON key ending in `bytes`, in what a command prints, a written file or a table's row, so a count that has nothing to do with the rehearsal's copied state (an export's or a restore's printed `bytes`) may move by up to four times the pid's length change, when the two captures' pids differ in digit count, and read as none. It never checks that the files a count was taken over hold the words at all. `BYTE_COUNT` also accepts a key with one quote escaped and the other not, which only matters where both texts hold the same key.
 
-**Measured cost.** Not reached today: a capture has one pid, and its start time is a fixed width `.3f` epoch, so only the pid changes length and the steps never have opposite signs. A real change of a count by exactly a multiple of the pid's length change would read as none, which no scenario has shown. Maintainer facing.
+**Measured cost.** Driven at the review: with pids 1910 and 10002 a printed count moved by 4 reads as the same, by 5 as a difference. A real regression of one to four bytes in a printed or stored count, on a compare whose pids differ in digit count, would be missed. No such regression has been seen. Maintainer facing.
 
-**Closes when:** the rule requires every step to have one sign, or the capture records, per file, how many times it holds each process word and the rule reads counts by those. Ledger only.
+**Closes when:** the capture records, per file, how many times it holds each process word and the rule reads counts by those, or the rule is limited to the rehearsal's own keys. Ledger only.
