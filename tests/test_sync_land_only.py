@@ -454,3 +454,36 @@ def test_a_playlist_taken_by_a_pass_under_a_later_hand_job_names_that_pass(slim,
     first, last = envelope["cause"]["remediation"]["steps"]
     assert first.endswith(f"crate sync land --pass-run {run_id}")
     assert last.startswith("no playlist --only named is one this pass would take")
+
+
+# ---------------------------------------------------------------------------
+# The mutation table's two zeros, M18 and M21, each pinned by its input
+# ---------------------------------------------------------------------------
+
+
+def test_a_download_another_pass_already_holds_is_not_named_as_waiting(
+    machine, monkeypatch, tail
+):
+    cfg, _script = machine
+    with jobs.open_store() as store:
+        held = intake_cli.queue_playlist(
+            store, cfg, handler_key=mirror_downloads.HANDLER, reference="pl-edit",
+            tracks={"r3": {"isrc": "ISRC00000003"}}, source_id=mirror_downloads.SOURCE_ID,
+        )
+        jobs.join_run(store, held.job_id, "run-of-another-pass")
+    envelope = _only_pass(machine, monkeypatch, "pl-1")
+    assert held.job_id not in _said(envelope, sync_land.SYNC), "another pass's download named"
+
+
+def test_a_held_playlist_names_its_open_job_not_a_newer_cancelled_one(slim, monkeypatch):
+    _account(monkeypatch, *FIVE)
+    queued = exited(drive(["sync", "all", "--only", "pl-1"]))
+    run_id = queued["data"]["summary"]["run_id"]
+    hand = _hand_job(slim, "pl-1")
+    with jobs.open_store() as store:
+        jobs.cancel(store, hand.job_id)
+    code, envelope = drive(["sync", "all", "--only", "pl-1"])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    assert "an open intake job already holds it" in envelope["cause"]["message"]
+    first, _last = envelope["cause"]["remediation"]["steps"]
+    assert first.endswith(f"crate sync land --pass-run {run_id}")
