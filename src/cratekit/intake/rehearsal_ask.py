@@ -11,9 +11,9 @@ asked as it always was, no apply of it is refused, and ``--rehearse`` copies
 nothing and says so, ``skipped``, so a caller that rehearses only when required
 reads an answer and never a rehearsal that failed.
 
-A REHEARSAL IS KEPT UNDER WHAT THE CLASSIFICATION READ, not the gate's digest
-alone (:func:`rehearsal_digest`): a playlist's gap opened since moves rows the
-rehearsal never moved, though no item of the plan did, so it is no rehearsal of
+A REHEARSAL IS KEPT UNDER ALL THE PLAN WRITES, not the gate's digest alone where
+that says less (:func:`rehearsal_digest`): a playlist's gap opened since moves rows
+the rehearsal never moved, though no item of the plan did, so it is no rehearsal of
 this plan. The gate's own digest is unchanged.
 
 THE WITNESS IS THE WHOLE LIBRARY: the live database hashed, the live library
@@ -87,8 +87,7 @@ class Judged:
     """A plan and what the rule says of it; both None for a plan that writes nothing."""
 
     verb: rehearsal_verbs.Verb
-    #: What its rehearsal is kept under, :func:`rehearsal_digest`'s; the gate's own
-    #: for a plan that writes nothing.
+    #: What its rehearsal is kept under, :func:`rehearsal_digest`'s.
     digest: str
     needed: rehearsal_rule.Requirement | None = None
     found: dict[str, Any] | None = None
@@ -111,16 +110,10 @@ class Judged:
             rehearsal_verbs.prove(self.verb, run_id, self.found, self.needed)
 
 
-def rehearsal_digest(
-    digest: str, classified: rehearsal_rule.Classified, written: Sequence[str] = ()
-) -> str:
-    """What a rehearsal of this plan is kept under: its digest, its adds counted and
-    each change in words, a held membership's move among them, and ``written``, what
-    it writes that its digest does not say."""
-    return digest_of({
-        "plan": digest, "adds": classified.adds, "changed": list(classified.changed),
-        "written": list(written),
-    })
+def rehearsal_digest(digest: str, unsaid: Sequence[str] = ()) -> str:
+    """What a rehearsal of this plan is kept under: its digest, and ``unsaid``, what it
+    writes that its digest does not say, when there is any, as ``adopt apply``'s is."""
+    return digest_of({"plan": digest, "unsaid": list(unsaid)}) if unsaid else digest
 
 
 def judged(
@@ -129,12 +122,16 @@ def judged(
     digest: str,
     classified: rehearsal_rule.Classified | None,
     *,
-    written: Sequence[str] = (),
+    unsaid: Sequence[str] = (),
 ) -> Judged:
-    """The rule's requirement and verdict over one plan; ``classified`` None when it writes nothing."""
+    """The rule's requirement and verdict over one plan; ``classified`` None when it writes nothing.
+
+    ``unsaid`` is everything it writes that ``digest`` leaves out: a held membership
+    the commit moves, for a plan that adds to a playlist.
+    """
     if classified is None:
         return Judged(verb, digest)
-    key = rehearsal_digest(digest, classified, written)
+    key = rehearsal_digest(digest, unsaid)
     needed = rehearsal_verbs.requirement(verb, classified, cfg)
     return Judged(verb, key, needed, rehearsal_verbs.verdict(verb, key, needed))
 

@@ -98,7 +98,7 @@ def test_the_modules_that_read_the_hand_answers_are_the_verbs_write_code():
     """A change to who is tagged by hand rehearses again, as a change to the write does."""
     assert set(rehearsal_verbs.WRITE_SOURCES) < set(mytags.VERB.sources)
     root = Path(mytags.__file__).parent.parent
-    for source in ("vocals/mytags.py", "swipe/vocals.py"):
+    for source in ("vocals/mytags.py", "swipe/vocals.py", "swipe/answers.py", "swipe/plan.py"):
         assert source in mytags.VERB.sources and (root / source).is_file()
 
 

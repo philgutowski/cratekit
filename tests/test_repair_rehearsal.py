@@ -156,7 +156,8 @@ def test_a_rehearsal_writes_a_copy_and_nothing_live_and_then_the_apply_lands_and
 
     refused = _shown(verb)["cause"]["detail"]["shown"]
     assert refused["rehearsal_verdict"]["verdict"] == rehearsal_verbs.VERDICT_EQUAL
-    assert refused["rehearsal_verdict"]["plan_digest"] == said["plan_digest"]
+    # The gate's own digest says every change, so a person can compare the two.
+    assert refused["digest"] == refused["rehearsal_verdict"]["plan_digest"] == said["plan_digest"]
     assert rehearsal_rule.last_proven(verb.module.VERB.name) is None
     code, acted = _answered(verb)
     assert code == int(ExitCode.OK), acted

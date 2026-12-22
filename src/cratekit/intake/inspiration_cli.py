@@ -200,9 +200,12 @@ def intake_inspiration(ctx) -> Envelope:
     plan = planned(cfg, declared, job, words, reports, posted=posted)
     payload = set_playlist.payload(plan)
     session.assert_backup_acknowledged(cfg)
+    writes = classify(plan)
+    # A PLAYLIST IT MAKES holds every member the digest names; one it joins, the rows it lacks.
+    joined = (plan.joins, *plan.lacking) if plan.joins else ()
     asked = rehearsal_ask.judged(
-        cfg, rehearsal_ask.named(VERB, *_command(ctx)), plan.digest, classify(plan),
-        written=(plan.joins, *plan.lacking),
+        cfg, rehearsal_ask.named(VERB, *_command(ctx)), plan.digest, writes,
+        unsaid=(*joined, *(writes.changed if writes is not None else ())),
     )
     if rehearsal_ask.wanted(ctx.args):
         given = {"declared": declared, "job": job, "words": words, "reports": reports}

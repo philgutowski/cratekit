@@ -284,8 +284,10 @@ def inbox_refill(ctx) -> Envelope:
     plan = planned(cfg, declared, str(ctx.args.pass_name or ""), job_ids)
     data = payload(plan)
     warnings = warnings_of(plan)
+    writes = classify(plan)
     asked = rehearsal_ask.judged(
-        cfg, rehearsal_ask.named(VERB, *_command(ctx)), plan.digest, classify(plan)
+        cfg, rehearsal_ask.named(VERB, *_command(ctx)), plan.digest, writes,
+        unsaid=writes.changed if writes is not None else (),
     )
     if rehearsal_ask.wanted(ctx.args):
         return _rehearse(ctx, cfg, declared, plan, asked, data)

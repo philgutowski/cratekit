@@ -137,15 +137,6 @@ old = '''adds_only=asked.adds_only)'''
 new = '''adds_only=False)'''
 
 [[rows]]
-id = "I3_inspiration_records"
-description = "_rehearse: plan the copy over the area's records and not the live library's"
-file = "src/cratekit/intake/inspiration_cli.py"
-surface = "user"
-tests = ["tests/test_set_inspiration_rehearsal.py"]
-old = '''watch_roots(area_cfg), records=cfg,'''
-new = '''watch_roots(area_cfg),'''
-
-[[rows]]
 id = "M1_carried"
 description = "mytags classify: count a value its row already carries as an add"
 file = "src/cratekit/vocals/mytags.py"
@@ -198,22 +189,31 @@ new = '''            REHEARSE, "ok",
 # what a rehearsal is kept under, and the witness's walk (review round one)
 
 [[rows]]
-id = "K1_key_gaps"
-description = "rehearsal_digest: keep a rehearsal under no change the plan makes, so a gap opened since reads equal"
-file = "src/cratekit/intake/rehearsal_ask.py"
+id = "K1_key_refill_gaps"
+description = "inbox refill: keep a rehearsal under no held row its plan moves, so a gap opened since reads equal"
+file = "src/cratekit/intake/refill_cli.py"
 surface = "user"
-tests = ["tests/test_inbox_refill_rehearsal.py", "tests/test_set_inspiration_rehearsal.py"]
-old = '''"changed": list(classified.changed),'''
-new = '''"changed": [],'''
+tests = ["tests/test_inbox_refill_rehearsal.py"]
+old = '''unsaid=writes.changed if writes is not None else (),'''
+new = '''unsaid=(),'''
 
 [[rows]]
-id = "K2_key_written"
-description = "rehearsal_digest: keep a rehearsal under nothing of what it writes beside its digest"
-file = "src/cratekit/intake/rehearsal_ask.py"
+id = "K6_key_inspiration_gaps"
+description = "intake inspiration: keep a rehearsal under no held row its plan moves, so a gap opened since reads equal"
+file = "src/cratekit/intake/inspiration_cli.py"
 surface = "user"
 tests = ["tests/test_set_inspiration_rehearsal.py"]
-old = '''"written": list(written),'''
-new = '''"written": [],'''
+old = '''unsaid=(*joined, *(writes.changed if writes is not None else ())),'''
+new = '''unsaid=joined,'''
+
+[[rows]]
+id = "K2_key_joined"
+description = "intake inspiration: keep a rehearsal under neither the playlist joined nor the rows it lacks"
+file = "src/cratekit/intake/inspiration_cli.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''(plan.joins, *plan.lacking) if plan.joins else ()'''
+new = '''()'''
 
 [[rows]]
 id = "K3_walk_state"
