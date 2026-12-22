@@ -22,6 +22,8 @@ KEBAB_LITERALS = {
         'changed-since-plan',
         'internal-error',
         'job-unfinished',
+        # 2026-12-22, U1168: a job's tracks are not read with the music folder gone.
+        'library-volume-unmounted',
         'not-listed',
         'reports-unreadable',
         'rows-outstanding',
