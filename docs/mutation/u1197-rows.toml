@@ -1,0 +1,95 @@
+name = "u1197"
+pass_kind = "light"
+
+[[rows]]
+id = "Q1_only_a_miss"
+description = "an unread first question is asked again, so a second miss closes it"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
+old = '''        if first.answer is not Answer.MISS:
+'''
+new = '''        if first.answer is Answer.MATCHED:
+'''
+
+[[rows]]
+id = "Q2_same_question"
+description = "the same question is sent twice for a file with one artist and no credit"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
+old = '''        if not alone or (alone, shed) == (by, bare):
+'''
+new = '''        if not alone:
+'''
+
+[[rows]]
+id = "Q3_no_artist"
+description = "a file with no artist spends a second question that can match nothing"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
+old = '''        if not alone or (alone, shed) == (by, bare):
+'''
+new = '''        if (alone, shed) == (by, bare):
+'''
+
+[[rows]]
+id = "Q4_whole_name"
+description = "a second question takes a release by part of an artist's name"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
+old = '''shed, read, whole_name=alone != by)'''
+new = '''shed, read, whole_name=False)'''
+
+[[rows]]
+id = "Q5_seen_releases"
+description = "a release the first question read is read again"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
+old = '''        for number in [each for each in numbers if each not in seen][:DISCOGS_RELEASES_READ]:
+'''
+new = '''        for number in numbers[:DISCOGS_RELEASES_READ]:
+'''
+
+[[rows]]
+id = "Q6_question_recorded"
+description = "the second question's answer is recorded as the first's"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
+old = '''question=SECOND_QUESTION,'''
+new = '''question=FIRST_QUESTION,'''
+
+[[rows]]
+id = "T1_article_last"
+description = "an article filed last is read as a second artist"
+file = "src/cratekit/tagging/titles.py"
+surface = "user"
+tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
+old = '''    if set(words(normalized(whole[joined.end() :]))) <= {"the", "a", "an"}:
+'''
+new = '''    if not words(normalized(whole[joined.end() :])):
+'''
+
+[[rows]]
+id = "T2_group_whole"
+description = "a credit inside a bracket group leaves half the group behind"
+file = "src/cratekit/tagging/titles.py"
+surface = "user"
+tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
+old = '''    before = title[: opened[0] if opened else cut].rstrip('''
+new = '''    before = title[:cut].rstrip('''
+
+[[rows]]
+id = "T3_names_a_title"
+description = "a title with nothing before its credit is asked as nothing"
+file = "src/cratekit/tagging/titles.py"
+surface = "user"
+tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
+old = '''    return before if identifies(before) else title
+'''
+new = '''    return before
+'''
