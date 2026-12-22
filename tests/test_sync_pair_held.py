@@ -529,6 +529,7 @@ def test_a_stop_while_looking_for_new_playlists_parks_and_never_ends_no_op(
     assert code == BLOCKED, envelope
     assert envelope["cause"]["reason"] == provider_gate.BUDGET
     assert "new playlists to pair were not all looked for" in envelope["cause"]["message"]
+    assert "left out unread" not in envelope["cause"]["message"]
 
 
 def test_a_stop_while_looking_for_new_playlists_gates_the_pairs_and_says_so(
