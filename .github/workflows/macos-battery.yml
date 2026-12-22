@@ -64,6 +64,28 @@ jobs:
         with:
           path: .venv
           key: ${{ steps.venv.outputs.cache-primary-key }}
+      - name: Diagnose R-2313 (temporary, U1175, reverted before the merge)
+        run: |
+          rclone version | head -1
+          B="$RUNNER_TEMP/r"; L="$B/lib"; R="$B/remotes"
+          printf '[remote]\ntype = alias\nremote = %s\n' "$R/remote" > "$B.conf"
+          export RCLONE_CONFIG="$B.conf"
+          for variant in plain no-dir-modtime; do
+            for mode in fast full; do
+              rm -rf "$B"; mkdir -p "$L/Music" "$R/remote/mirror" "$R/remote/archive"
+              for f in kept retagged removed; do printf "$f one" > "$L/Music/$f.flac"; touch -t 202608291200 "$L/Music/$f.flac"; done
+              touch "$R/remote/mirror/library-volume.x"
+              EXTRA=""; [ $mode = fast ] && EXTRA="--fast-list"
+              [ $variant = no-dir-modtime ] && EXTRA="$EXTRA --no-update-dir-modtime"
+              for pass in 1 2; do
+                echo "=== $variant $mode pass $pass"
+                rclone sync "$L" remote:mirror --exclude '/library-volume.*' --backup-dir "remote:archive/s$pass" \
+                  --transfers 8 --checkers 16 $EXTRA --use-json-log --stats 1h --stats-log-level NOTICE -vv \
+                  --track-renames --track-renames-strategy hash 2>&1 | grep -vE 'Setting --config|Using config|rclone: Version|Creating backend|Fs is|Waiting for|Added (fs|backend)' | cut -c1-400
+              done
+            done
+          done
+          exit 1
       - name: Ruff
         id: ruff
         continue-on-error: true
