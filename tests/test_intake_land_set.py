@@ -55,13 +55,18 @@ class SetTail(Tail):
 
     def __init__(self) -> None:
         super().__init__()
+        #: What ``intake inspiration --rehearse`` answers: adds only unless replaced (U1180).
+        self.backfill: tuple[int, dict[str, Any]] = _ok({"totals": {"rehearsal": {
+            "verdict": "skipped", "reason": "adds only", "plan_digest": "d-backfill"}}})
         self.landing = self._landing
         self.rehearsal: dict[str, tuple[int, dict[str, Any]]] = {}
         self.names: dict[str, tuple[int, dict[str, Any]]] = {}
 
     def __call__(self, argv: list[str]) -> tuple[int, dict[str, Any]]:
-        if argv[:2] == ["intake", "inspiration"]:
+        if "inspiration" in argv:
             self.calls.append(list(argv))
+            if "--rehearse" in argv:
+                return self.backfill
             return _refused(_gate("backfill-run", tail_chain.INSPIRATION_GATE), outcome="blocked")
         if "name" in argv and "apply" in argv:
             root = argv[argv.index("--root") + 1]
@@ -312,13 +317,79 @@ def test_a_set_with_every_track_owned_plans_its_playlist_with_nothing_to_downloa
     assert _download_jobs() == []
     assert script.fetched == []
     assert ("tag", "folder") not in tail.verbs()
-    assert tail.calls[-1] == ["intake", "inspiration", "--job", job_id]
+    backfill = ["intake", "inspiration", "--job", job_id]
+    # REHEARSED UNDER THE GATE'S OWN RUN, only when required (U1180): a plan that only
+    # adds is skipped, so the gate is not shown again.
+    assert [argv for argv in tail.calls if "inspiration" in argv] == [
+        backfill, ["--run", "backfill-run", *backfill, "--rehearse", "--if-required"],
+    ]
+    said = _of(envelope, job_id)["rehearsal"]
+    assert (said["verdict"], said["reason"]) == ("skipped", "adds only")
     assert _of(envelope, job_id)["stopped_at"] == tail_chain.INSPIRATION_GATE
     assert any(
         "intake.inspiration.approve apply --actor session" in step
         for step in envelope["pending_human_action"]["steps"]
     )
     assert envelope["pending_human_action"]["verify_verb"] == "intake.inspiration"
+
+
+def _backfilled(machine, tail) -> tuple[dict, str]:
+    """A set the library owns whole, run to its playlist's gate."""
+    cfg, script = machine
+    owned(cfg.library.root, "Probe - One.flac")
+    job_id = set_job(cfg, script, "One")
+    return exited(drive(["intake", "land-set", job_id]), ExitCode.PENDING_HUMAN), job_id
+
+
+def _rows(envelope: dict, step: str) -> list[dict]:
+    return [row for row in envelope["data"]["checks"] if row["title"] == step]
+
+
+def test_a_playlist_that_needed_a_rehearsal_is_rehearsed_and_its_gate_shown_again(machine, tail):
+    """U1180: the gate left waiting is the one shown after the rehearsal, reading ``equal``."""
+    tail.backfill = _ok({"totals": {"rehearsal": {
+        "verdict": "rehearsed", "run": "backfill-run", "plan_digest": "d-backfill"}}})
+    envelope, job_id = _backfilled(machine, tail)
+    under = ["--run", "backfill-run", "intake", "inspiration", "--job", job_id]
+    assert tail.calls[-2:] == [[*under, "--rehearse", "--if-required"], under]
+    assert _of(envelope, job_id)["stopped_at"] == tail_chain.INSPIRATION_GATE
+    assert _of(envelope, job_id)["rehearsal"] == {
+        "verdict": "rehearsed", "rehearsal_run": "backfill-run", "plan_digest": "d-backfill",
+    }
+    assert [row["status"] for row in _rows(envelope, land_set.REHEARSE)] == ["ok"]
+
+
+def test_a_playlist_whose_rehearsal_failed_waits_with_a_warning_row(machine, tail):
+    """The gate waits as it was shown, and the row names the command that rehearses it."""
+    tail.backfill = _refused(Cause(
+        reason="snapshot-integrity-failed", message="the copy is not sound",
+        remediation=Remediation(steps=("look",)), retryable=True, origin=("test",), detail={},
+    ))
+    envelope, job_id = _backfilled(machine, tail)
+    assert "--rehearse" in tail.calls[-1], "the gate was shown again after a failed rehearsal"
+    assert _of(envelope, job_id)["state"] == land_set.WAITING
+    (row,) = _rows(envelope, land_set.REHEARSE)
+    assert row["status"] == "warn"
+    assert "snapshot-integrity-failed: the copy is not sound" in row["detail"]
+    assert f"crate intake inspiration --job {job_id} --rehearse" in row["detail"]
+    assert _of(envelope, job_id)["rehearsal"]["verdict"] == "failed"
+
+
+def test_a_playlist_stopped_at_the_acknowledgment_is_not_rehearsed(machine, monkeypatch, tail):
+    real = SetTail.__call__
+
+    def lapsed(self, argv):
+        if "inspiration" in argv:
+            self.calls.append(list(argv))
+            return _refused(Cause(
+                reason=tail_chain.ACK_STOP, message="acknowledge the backup",
+                remediation=Remediation(steps=("look",)), retryable=True, origin=("test",), detail={},
+            ))
+        return real(self, argv)
+
+    monkeypatch.setattr(SetTail, "__call__", lapsed)
+    _envelope, job_id = _backfilled(machine, tail)
+    assert tail.calls[-1] == ["intake", "inspiration", "--job", job_id]
 
 
 def test_a_set_whose_rehearsal_refuses_stops_there_and_the_next_still_runs(

@@ -23,7 +23,9 @@ recorded, with nothing left to download and nothing in its folder, is
 landed; one asking for a track again is taken on, its missing list and its
 download a part of their own, numbered by the landings recorded for the set. A set with nothing to
 download and nothing staged plans ``intake inspiration`` to its gate
-instead, since an empty landing writes no playlist. It refuses while
+instead, since an empty landing writes no playlist, and rehearses that plan
+on a copy when the rule requires one (U1180), so its gate waits reading
+``equal`` or ``skipped``. It refuses while
 rekordbox or a backup is running, holds the staging lock, answers only
 ``name apply``'s confirm inline, as ``sync land`` does, never a landing's
 gate, never mints an acknowledgment, opens rekordbox or writes a beat grid.
@@ -38,7 +40,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from cratekit.cli import gates, registry, sync_land, tail
+from cratekit.cli import gates, registry, sync_land, sync_pair_step, tail
 from cratekit.cli.output import Envelope, PendingHumanAction
 from cratekit.cli.tail import (
     ACK_STOP,
@@ -259,19 +261,72 @@ def _missing(chain: tail.Chain, job_id: str, folder: Path, out: Path) -> sync_la
 def _inspiration(chain: tail.Chain, job_id: str) -> None:
     """``intake inspiration --job`` planned to its gate, for a set with nothing to land.
 
-    Ends by :class:`tail.Attend` at the gate or the acknowledgment, by
-    :class:`tail.Done` when it has nothing to write, else :class:`tail.Stop`.
+    Ends by :class:`tail.Attend` at the gate, rehearsed when the rule requires
+    it, or at the acknowledgment, by :class:`tail.Done` when it has nothing to
+    write, else :class:`tail.Stop`.
     """
     argv = ["intake", "inspiration", "--job", job_id]
+    cause = _asked(chain, argv)
+    detail = cause.detail or {}
+    if cause.reason == tail.GATE_STOP and detail.get("gate") == INSPIRATION_GATE:
+        cause = _rehearsed(chain, argv, cause)
+    _lift_playlist(chain, cause)
+    raise tail.Attend(INSPIRATION, argv, cause)
+
+
+def _asked(chain: tail.Chain, argv: Sequence[str]) -> Any:
+    """The stop for a person ``intake inspiration`` ends at; its own end raised otherwise."""
     code, envelope = chain.call(INSPIRATION, argv)
     if tail.succeeded(code, envelope):
         chain.check(INSPIRATION, "info", "intake inspiration planned nothing to write")
         raise tail.Done(INSPIRATION)
     cause = tail.cause_of(chain, INSPIRATION, argv, code, envelope)
     if cause.reason == ACK_STOP or cause.code in gates.GATE_CODES:
-        _lift_playlist(chain, cause)
-        raise tail.Attend(INSPIRATION, argv, cause)
+        return cause
     raise tail.Stop.of(INSPIRATION, cause)
+
+
+def _rehearsed(chain: tail.Chain, argv: Sequence[str], cause: Any) -> Any:
+    """Rehearse the playlist waiting at its gate, and answer the gate to leave waiting (U1180).
+
+    Under the gate's own run and only when the rule requires one, as ``sync
+    pair``'s step does (U1095): a plan that only adds is answered ``skipped``
+    and copies nothing. One that rehearsed is shown again under the run, so
+    the gate's screen carries the verdict it is answered over. A REHEARSAL IT
+    COULD NOT MAKE IS A WARNING ROW and the gate waits as it was shown, its
+    apply refused; the command it names takes a run of its own, since a failed
+    rehearsal may keep its area under this one.
+    """
+    run = str((cause.detail or {}).get("run_id") or "")
+    under = [*(["--run", run] if run else []), *argv]
+    said, reason, why = sync_pair_step.rehearsal_of(
+        *chain.call(REHEARSE, [*under, tail.REHEARSE_FLAG, tail.IF_REQUIRED_FLAG])
+    )
+    if said is None:
+        by_hand = shlex.join(["crate", *argv, tail.REHEARSE_FLAG])
+        chain.summary["rehearsal"] = {
+            "verdict": tail.REHEARSAL_FAILED, "reason": reason, "cause": why,
+        }
+        chain.check(
+            REHEARSE, "warn",
+            f"the set's playlist needs a rehearsal this run could not make ({reason}: "
+            f"{why}), so an apply at {INSPIRATION_GATE} is refused until {by_hand} rehearses it",
+        )
+        return cause
+    if said.get("verdict") == tail.VERDICT_SKIPPED:
+        kept = str(said.get("reason") or "adds only")
+        chain.summary["rehearsal"] = {
+            "verdict": tail.VERDICT_SKIPPED, "plan_digest": said.get("plan_digest"),
+            "reason": kept,
+        }
+        chain.check(REHEARSE, "info", f"the set's playlist is not rehearsed: {kept}")
+        return cause
+    chain.summary["rehearsal"] = {
+        "verdict": sync_pair_step.REHEARSAL_REHEARSED, "rehearsal_run": said.get("run"),
+        "plan_digest": said.get("plan_digest"),
+    }
+    chain.check(REHEARSE, "ok", "the set's playlist was rehearsed on a copy and read back")
+    return _asked(chain, under)
 
 
 def _lift_playlist(chain: tail.Chain, cause: Any) -> None:
