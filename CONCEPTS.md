@@ -1572,7 +1572,10 @@ The actor a paired phone's Approve is recorded as (U1010): the phone's own id,
 each applied answer's `applied_by`, so an audit tells a phone's Approve, tapped
 or sent by Approve automatically (U1053), from a session or the app. Like `session` and `app` it mints only by the ages rule,
 never the terminal rule, and its answer is always bound to the digest the
-phone's counts were read from.
+phone's counts were read from. Since U1187 it also answers a landing's gate,
+`intake.land.native`, for a phone landing approval is on for, and an answer
+recorded as any id spelled `phone-` takes the menu bar app's verdict rule
+there (`Gates.answered_by_app`), whatever route recorded it.
 
 ### Playlist of yours
 A live playlist membership that keeps a row from removal (U1059): one in a

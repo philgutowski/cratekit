@@ -7,7 +7,9 @@ answers in, this phone's history and the Mac's status (U1009), read by
 :func:`cratekit.swipe.status.facts`, the function ``crate status``'s glance
 reads, and changing nothing; and since U1010 the counts of what waits at the
 apply gate and the phone's Approve of them, :mod:`cratekit.swipe.approve`; and since U1058 each phone's
-share of the work beside all phones', :func:`cratekit.swipe.status.shares`. Every reply is JSON carrying the version,
+share of the work beside all phones', :func:`cratekit.swipe.status.shares`; and since U1187 the
+landing waiting at its gate and a phone's Approve of it, :mod:`cratekit.swipe.landing`, for a
+phone the Mac turned landing approval on for. Every reply is JSON carrying the version,
 but a clip and a cover. The app's own files are served from the package.
 
 **Who may ask.** Every route under the prefix but the pairing exchange needs a
@@ -27,7 +29,8 @@ option to listen anywhere else, and Tailscale's own HTTPS front is what a phone
 reaches. **What it touches.** The answers store, the clip cache read only, and
 the database through a read only copy, by way of the deal verbs' engine. Its
 routes open no database for writing; only the unattended run and a phone's
-Approve do, through ``swipe apply``'s own write handle, one at a time. It starts or stops no rekordbox process,
+Approve do, through ``swipe apply``'s own write handle, and a phone's Approve of a
+landing, through the landing verb's own (U1187), one at a time. It starts or stops no rekordbox process,
 and calls no outside service. A clip or cover is the file the cache's
 index names, served only if it resolves to a file directly in the cache folder.
 
