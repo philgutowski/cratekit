@@ -418,9 +418,13 @@ SCHEDULE_NOW = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
 
 
 def _schedule_shown(library: Path, *, installed: bool, state: str, edit: Callable[[dict[str, Any]], None]
-                    = lambda document: None) -> dict[str, Any]:
-    """``crate schedule show`` over an agent written as install writes it (U1074)."""
-    from cratekit.cli import schedule
+                    = lambda document: None, retry: bool = False) -> dict[str, Any]:
+    """``crate schedule show`` over an agent written as install writes it (U1074).
+
+    With ``retry``, a night refused for no internet has a retry pending and its
+    agent installed (U1140), as ``install_retry`` leaves them (U1186).
+    """
+    from cratekit.cli import night_retry, schedule
 
     with pytest.MonkeyPatch.context() as patch:
         agents = library.parent / "agents"
@@ -440,6 +444,18 @@ def _schedule_shown(library: Path, *, installed: bool, state: str, edit: Callabl
             document = schedule.agent(crate, (13, 30), log, env)
             edit(document)
             (agents / schedule.PLIST_NAME).write_bytes(schedule.plistlib.dumps(document, sort_keys=True))
+        if retry:
+            kept = night_retry.new(
+                "2026-01-01", SCHEDULE_NOW - timedelta(hours=6), [SCHEDULE_NOW + timedelta(hours=1)],
+                "night of 2026-01-01, run at 03:17: refused, no internet")
+            # The window and the hour held to UTC, so a Mac in any zone writes one fixture.
+            kept["until"] = (SCHEDULE_NOW + timedelta(hours=4)).isoformat(timespec="minutes")
+            patch.setattr(night_retry, "_clock_words", lambda moment: moment.astimezone(timezone.utc).strftime("%H:%M"))
+            state_file = home / config.ENV_STATE_DIR.lower() / config.state_file(night_retry.STATE_KEY).relative
+            state_file.parent.mkdir(parents=True, exist_ok=True)
+            state_file.write_text(json.dumps(kept), encoding="utf-8")
+            (agents / schedule.RETRY_PLIST_NAME).write_bytes(
+                schedule.plistlib.dumps({"Label": schedule.RETRY_LABEL}, sort_keys=True))
         patch.setattr(schedule, "platform", lambda: schedule.MACOS)
         patch.setattr(schedule, "uid", lambda: 501)
         patch.setattr(schedule, "launch_agents_dir", lambda: agents)
@@ -464,6 +480,14 @@ def schedule_not_loaded(library: Path) -> dict[str, Any]:
 def schedule_off(library: Path) -> dict[str, Any]:
     document = _schedule_shown(library, installed=False, state="not loaded")
     assert document["data"]["summary"]["schedule"]["next"] == "off", document
+    return document
+
+
+def schedule_retry(library: Path) -> dict[str, Any]:
+    """A night refused for no internet with its retry still to come (U1186)."""
+    document = _schedule_shown(library, installed=True, state="loaded", retry=True)
+    retry = document["data"]["summary"]["schedule"]["retry"]
+    assert retry is not None and retry.startswith("pending: retry 1 of "), document
     return document
 
 
@@ -492,6 +516,7 @@ SCENARIOS: dict[str, Callable[[Path], dict[str, Any]]] = {
     "schedule_not_loaded": schedule_not_loaded,
     "schedule_off": schedule_off,
     "schedule_unusable": schedule_unusable,
+    "schedule_retry": schedule_retry,
 }
 
 
@@ -875,10 +900,12 @@ def test_the_fixtures_are_the_scenarios_and_nothing_else():
     from tests.test_app_backup_fixtures import BACKUPS
     from tests.test_app_gate_fixtures import LANDINGS
     from tests.test_app_pair_fixtures import PAIR_FIXTURES
+    from tests.test_app_pair_kept_fixtures import KEPT_FIXTURES
+    from tests.test_app_unland_fixtures import UNLAND_FIXTURES
 
     written = [
         *SCENARIOS, *SYNC_ENDINGS, SYNC_STREAM, *GATE_SCENARIOS, *LANDINGS, *BACKUPS,
-        *PAIR_FIXTURES,
+        *PAIR_FIXTURES, *KEPT_FIXTURES, *UNLAND_FIXTURES,
     ]
     assert sorted(path.stem for path in listed) == sorted(written), listed
     assert all(path.suffix == ".json" for path in listed), listed

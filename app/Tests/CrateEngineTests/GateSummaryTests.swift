@@ -96,10 +96,12 @@ final class GateSummaryTests: XCTestCase {
         for name in GateTests.screens + ["run_show_landing_tags"] {
             let shown = try screen(name)
             for option in shown.options {
-                // Offered exactly when answerable on a summarised gate; every
-                // option stays on any other, disabled where it cannot be answered.
+                // Offered exactly when answerable on a summarised gate, and on a
+                // gate the app never applies (U1186); every option stays on any
+                // other, disabled where it cannot be answered.
                 let offered = shown.offeredOptions.contains(option)
-                XCTAssertEqual(offered, shown.summary == nil || shown.unavailable(option) == nil, "\(name) \(option)")
+                let filtered = shown.summary != nil || shown.neverApplied != nil
+                XCTAssertEqual(offered, !filtered || shown.unavailable(option) == nil, "\(name) \(option)")
             }
             XCTAssertEqual(Set(shown.offeredOptions).isSubset(of: Set(shown.options)), true, name)
         }
