@@ -310,6 +310,8 @@ def _plan(
             "message": (
                 f"{_command(verb, job_id)} plans nothing now, so run {reuse.run_id} waits no "
                 f"more at {reuse.gate}, its offer withdrawn"
+                # U1172. A TWIN LEFT UNMADE SAYS WHY, as the line it replaces did.
+                + (f": {record['left']}" if record.get("left") else "")
             ),
         }
     if record["state"] == WAITING and verb in REHEARSED_WITH:
@@ -734,12 +736,13 @@ def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict
     if cause is None:
         if code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
             left = _left_said(envelope) if verb == TWIN else ""
+            if left:
+                return _record(
+                    verb, job_id, SAME, left=left,
+                    message=f"{command} made no twin, so no gate waits: {left}",
+                )
             return _record(
-                verb, job_id, SAME,
-                message=(
-                    f"{command} made no twin, so no gate waits: {left}" if left
-                    else f"{command} had nothing to plan, so no gate waits"
-                ),
+                verb, job_id, SAME, message=f"{command} had nothing to plan, so no gate waits",
             )
         return _record(
             verb, job_id, UNPLANNED, reason="unreadable",

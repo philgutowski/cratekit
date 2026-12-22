@@ -177,7 +177,10 @@ def test_the_twin_approved_first_leaves_the_landing_stale_and_planned_again_into
     detail = _stale(*both.answer_landing(run_id))
     # NOTHING WRITTEN, and the plan is made again in place under the same run.
     assert both.held(2027) == [OWNED_NAME] and len(pairs.PairStore(both.cfg).all()) == 1
+    # The refusal names the folder only as the plan always did, the same line before and
+    # after (a residual of U1172's); what moved is the folder's row, made since the plan.
     assert detail["shown"]["custom playlist twins"] == f"{twins.folder_name(2027)} / {LANDED}"
+    assert detail["expected"] == planned and detail["actual"] != planned
     assert gates.load(run_id).offers[land.GATE] == detail["actual"] != planned
     # The app may still apply it: a plan that only adds, its rehearsal skipped.
     assert detail["shown"]["rehearsal_verdict"]["verdict"] == "skipped"
@@ -241,8 +244,18 @@ def test_two_folders_of_the_year_leave_both_twins_unplanned_and_make_nothing(bot
     second = both.world.make(twins.folder_name(2027), folder=True)
     run_id = both.landing_asked()
     twin = both.twin_asked()
-    print("TWIN", twin)
-    print("VERB", drive(["sync", "twins", "--job", both.job_id]))
+    unplaceable = "rekordbox holds 2 top level folders named 'Custom Playlists 2027'"
+    shown = land._shown(both.verb)["custom playlist twins"]
+    assert shown.startswith(f"{LANDED} gets none: ") and unplaceable in shown, shown
+    # THE OWNED STEP SAYS WHY, never that there was nothing to plan.
+    assert twin["state"] == sync_owned_step.SAME and twin["run"] is None, twin
+    assert unplaceable in twin["message"] and "made no twin" in twin["message"], twin
+    code, verb = drive(["sync", "twins", "--job", both.job_id])
+    assert code == int(ExitCode.OK) and verb["outcome"] == "no_op", verb
+    (left,) = [one for one in verb["data"]["items"] if one["action"] == twins.LEFT]
+    assert unplaceable in left["why"]
+    (nothing,) = [one["message"] for one in verb["warnings"] if one["code"] == twins_cli.NOTHING]
+    assert "has its twin already" not in nothing and "no twin can be made" in nothing, nothing
     exited(both.answer_landing(run_id))
     assert both.folders(2027) == [first, second]
     for folder in (first, second):
@@ -292,3 +305,14 @@ def test_a_twin_verb_with_nothing_left_still_says_the_twin_is_had():
         {"outcome": "no_op", "warnings": [{"code": twins_cli.LEFT, "message": "not a mark's"}]},
     )
     assert "not a mark's" not in marked["message"], marked
+
+
+def test_a_twin_left_unmade_while_its_run_waits_says_why_it_is_withdrawn(both):
+    """Round one's fifth pattern: a waiting twin whose year folder now holds its name."""
+    twin = both.twin_asked()
+    folder = both.world.make(twins.folder_name(2027), folder=True)
+    both.world.make(OWNED_NAME, parent=folder)
+    again = both.twin_asked()
+    assert again["state"] == sync_owned_step.WITHDRAWN and again["run"] == twin["run"], again
+    why = again["message"].split("its offer withdrawn: ", 1)[1]
+    assert f"already holds a playlist named '{OWNED_NAME}'" in why, again
