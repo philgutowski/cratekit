@@ -351,3 +351,37 @@ def test_an_account_playlist_named_as_the_batch_s_source_never_shares_its_inbox_
     }
     names = [row[0] for row in _query(cfg, "SELECT Name FROM djmdPlaylist WHERE ParentID = ?", root_id)]
     assert len(names) == len(set(names)), names
+
+
+def test_a_pass_whose_only_unplaced_heart_stays_in_staging_names_its_batch_without_hearts(
+        native_library, silence, monkeypatch):
+    """U1189, R-2700: a heart held in staging leaves no heart in the batch, so its name drops Favorites.
+
+    The heart's file has a sample rate rekordbox will not export (U1077), stood
+    in for at ``export_rates.held_rate`` so no conversion runs: the plan holds it
+    in staging, and only the placed heart and that held one are the pass's.
+    """
+    from cratekit.acquire import export_rates
+    from cratekit.intake import native_plan
+
+    cfg, root_id = native_library
+    folder_id, _source_id = _home(cfg)
+    swept(cfg, {"pl-a": ("Sunset Warmup", ("One",))})
+    _stage(cfg, silence, "One")
+    _hearted(cfg, silence, {"Hearted": NOV, "Held": NOV})
+    _stage(cfg, silence, "Plain")
+    real = export_rates.held_rate
+    monkeypatch.setattr(
+        native_plan.export_rates, "held_rate",
+        lambda source: 192000 if Path(source).name == "Held.flac" else real(source),
+    )
+    acted, refused = _acted(_land())
+    (held,) = [
+        one for one in refused["cause"]["detail"]["shown"]["items"]
+        if one["action"] == native.UNSUPPORTED
+    ]
+    assert "Held.flac" in held["why"]
+    batch = f"{batch_name.PLAYLISTS} {batch_name.month_word(batch_name.today())}"
+    assert _inbox(cfg, root_id) == {batch: ["Plain"], "Sunset Warmup oct 26": ["One"]}
+    assert _favorites(cfg, folder_id) == {SOURCE: ["Hearted"], "2026-11": ["Hearted"]}
+    assert (Path(cfg.paths.download_staging) / "Held.flac").is_file()
