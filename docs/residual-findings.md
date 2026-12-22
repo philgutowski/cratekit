@@ -4144,3 +4144,39 @@ test outright, with the rows that would stop matching measured. Ledger only.
 A version naming one of the row's own artists is subtracted as a remixer is:
 `Lumen & Orrin - X (Lumen Edit)` is exact against `Orrin - X (Lumen Edit)`,
 which the review read as fitting the rule; no table holds the opposite case.
+
+---
+
+## R-2850. A hand job's twin names a track it leaves off as missing, never as refused, rejected or waiting
+
+**Found:** at the review of #1661, U1168, 2026-12-22.
+
+**The mechanism.** `mark_cli._read_now` settles a hand job's track refused for good, waiting on an open question, or answered rejected, and `twin_job` then plans the twin, but it returns only a `Whole`: the reason each track was settled without (`_Playlist.rejected`, `_Playlist.left`) is not carried to `twins_cli`. The gate names the left off tracks through the twin's own misses and its `sync-twins-missing` note, as "the library holds no row for it". And a track is left off only because the twin's matcher finds no row for it: a rejected other version whose row carries the account track's ISRC would be matched into the twin. That case was not driven.
+
+**Measured cost.** Driven: the rejected and refused scenarios of `tests/test_owned_whole_twins.py` name the track on the gate as missing, never as rejected or refused. No false statement was driven; the reason is unsaid. The shared ISRC case is unmeasured.
+
+**Closes when:** the twin's gate says why each left off track was settled, carried from `_read_now`, and a rejected version a row matches by ISRC is kept off the twin, with a test of each. Ledger only.
+
+---
+
+## R-2851. A hand job with no reports still meets the refusal that promises a landing will make its twin
+
+**Found:** at the review of #1661, U1168, 2026-12-22.
+
+**The mechanism.** `mark_cli.twin_job` counts a hand job's reports after reading it against the library; a job of no reports counts nothing and falls to the old refusal, "its playlist gets its twin when what it lacks lands", the sentence U1168 replaced for every other hand job.
+
+**Measured cost.** Driven through the twin suite's job fixture with no tracks: exit 30 with that sentence. One producer was driven and does not make the input: `crate intake playlist` on an empty account playlist exits 0 and queues no job. Reachability by any other producer is unmeasured.
+
+**Closes when:** a job of no tracks is refused by its own sentence, or the fallback is shown unreachable. Ledger only.
+
+---
+
+## R-2852. sync mark --job on a hand job with a damaged report is told to finish a job that already succeeded
+
+**Found:** at the review of #1661, U1168, 2026-12-22.
+
+**The mechanism.** `mark_cli.plan_job` refuses a playlist whose job reports cannot be read (`reports-unreadable`) through `_refuse_unfinished`, whose generic step is "finish the playlist first, the remedy its reason names, then mark it again". The reason text names no remedy, and the job has succeeded. `intake missing --job` gives the real one: queue the playlist again by hand and name the new job. The same step was given on main before U1168.
+
+**Measured cost.** Driven at round two: a hand job's report file deleted under its artifacts folder, then `crate sync mark --job`: exit 30, the generic step. A misleading instruction, nothing written.
+
+**Closes when:** the unreadable case carries its own step, re queue by hand and name that job, with a test. Ledger only.
