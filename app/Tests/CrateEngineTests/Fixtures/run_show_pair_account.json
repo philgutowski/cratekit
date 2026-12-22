@@ -35,6 +35,28 @@
         "prompt": "Write these additions, removals and order to the streaming account's playlists?",
         "screen_missing": null,
         "shown": {
+          "backup_ages": {
+            "acknowledgment": {
+              "decided_by": null,
+              "expires_at": "2026-01-01T00:00:00+00:00",
+              "rule": "terminal",
+              "valid": true
+            },
+            "portions": [
+              {
+                "age_seconds": null,
+                "completed_at": null,
+                "portion": "files",
+                "state": "never-recorded"
+              },
+              {
+                "age_seconds": null,
+                "completed_at": null,
+                "portion": "database",
+                "state": "never-recorded"
+              }
+            ]
+          },
           "calls to continue": {
             "calls": 500,
             "calls_per_hour": null

@@ -171,18 +171,25 @@ def test_an_unreachable_record_refuses_the_write_and_reads_no_age(cfg, monkeypat
     _wrote_nothing(cfg)
 
 
-def test_each_verbs_own_consult_rechecks_through_the_one_function(cfg):
-    """Every caller of ``assert_backup_acknowledged`` before its gate, ``swipe apply``'s
-    ``_preconditions`` among them, is refused over the same ages."""
+def test_swipe_applys_own_consult_before_its_gate_rechecks_through_the_one_function(
+    cfg, monkeypatch
+):
+    """A verb's consult before its gate, ``swipe apply``'s ``_preconditions`` here, is
+    the same function, so its gate is never offered over ages its write refuses."""
     from cratekit.swipe import apply_cli
 
-    _minted_by(cfg, session.APP_ACTOR)
+    real_volume, real_reachable = session.assert_volume_identity, session.assert_backup_record_reachable
+    monkeypatch.setattr(session, "assert_volume_identity", lambda c, **_s: real_volume(c, **open_gates(cfg)))
+    monkeypatch.setattr(
+        session, "assert_backup_record_reachable", lambda c, **_s: real_reachable(c, **open_gates(cfg)))
+    now = datetime.now(UTC)
+    _completed(cfg, now - AT_THE_MINT)
+    session.record_acknowledgment(cfg, decided_by=session.APP_ACTOR)
+    apply_cli._preconditions(cfg)
+    _completed(cfg, now - FIVE_DAYS - timedelta(hours=2))
     with pytest.raises(CratekitError) as refused:
-        session.assert_backup_acknowledged(cfg, now=MINTED + timedelta(hours=6), **open_gates(cfg))
-    assert refused.value.cause.reason == TOO_OLD
-    with pytest.raises(CratekitError) as before:
         apply_cli._preconditions(cfg)
-    assert before.value.cause.reason in {TOO_OLD, "library-volume-mismatch", "library-volume-unmounted"}
+    assert refused.value.cause.reason == TOO_OLD, refused.value.cause
 
 
 # The terminal acknowledgment and recovery, unchanged
