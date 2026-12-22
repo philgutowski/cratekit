@@ -180,10 +180,16 @@ reaches `main` without a pull request, because it carries nothing but the
 version. `crate doctor`'s `install.release` check tells an installed copy
 when a newer release exists and prints the pipx command that upgrades it,
 keeping its extras. No package index, no automatic upgrade, no cadence.
-**The cut is the Mac's**: a cloud session's proxy refuses tag pushes and the
-releases API, so a cloud session plans and judges the bump and hands the cut
-to an attended card, which runs it with `--mac-battery`, and the green cut
-writes the standing battery's line (below).
+**The cut runs on the Mac or in the release workflow**, never in a cloud
+container, whose proxy refuses tag pushes and the releases API. On the Mac it
+runs with `--mac-battery`, and the green cut writes the standing battery's
+line (below). `.github/workflows/release.yml` (U1181), dispatched by hand and
+by nothing else, runs the nightly battery on a GitHub macOS runner and, only
+when it is green and its `cut` input is true, `release.py cut --expect SHA
+--battery-line FILE`, which also refuses when `main` moved since the bump was
+judged. Its default is a dry run that publishes nothing. A session dispatches
+a cut only when Phillip asked for that release in his own words, on the
+decisions page or a card; the `release` skill has the command.
 
 ## Local attended work, decided 2026-10-28
 
@@ -233,10 +239,16 @@ runs on Linux, so the tests bound to the machine (METHOD's battery on
 Linux) run only here. That debt belongs to `main`, not to a unit, and one
 green run settles every merge before the commit it ran on. It is run on a fresh `main` at the start of
 every attended sitting, at every local build before its merge, and by every
-release cut (`--mac-battery`), and recorded in `docs/cutover.md` as one line
+release cut on the Mac (`--mac-battery`), and recorded in `docs/cutover.md` as one line
 in this form, so the next session finds the last one with a grep:
 
     macOS battery green at <full sha>: N passed, N skipped, ruff and scan clean
+
+A release cut by the workflow (U1181) leaves its line in that run's summary
+and job log, on the commit before the release commit, and the next local
+session records it in `docs/cutover.md` with the words "by the release
+workflow" after it. It is a runner's line, so like a green nightly one (below)
+it does not settle the standing battery, which is still run.
 
 Before it runs, the venv is reinstalled with `.venv/bin/pip install -e
 '.[dev]'` whenever `pyproject.toml` moved since the venv was built, so it holds
