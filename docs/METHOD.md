@@ -260,7 +260,9 @@ demand, never on a pull request, by `.github/workflows/macos-battery.yml`
 (U1005): it fails on the commit it ran on without blocking anything, and its
 job log carries the standing battery's one line verdict (a cloud session
 reads it over REST, `actions/jobs/<id>/logs`; the artifact `macos-battery-<sha>`
-with the junit report is out of the container's reach).
+with the junit report is out of the container's reach). It installs the dev and
+analysis extras, and its line names the failing ids new and gone since the run
+before, or says no earlier run's ids were found (U1175).
 
 ## Committing and merging
 
@@ -407,7 +409,7 @@ before it is called either. The macOS battery is owed by `main`, never by a
 unit: a record's OWED paragraph names it, no card is filed for it, and
 METHOD-local's standing battery settles every merge before the commit it
 runs on (decided by Phillip on 2026-11-24). The nightly macOS run's verdict
-shows the suite on a clean macOS without the analysis extra; whether it replaces the standing battery for
+shows the suite on a clean macOS with the analysis extra; whether it replaces the standing battery for
 a merge is Phillip's call (U1005), so until he makes it the OWED line stands.
 
 **GitHub GraphQL is refused on the container**: `gh issue`, `gh repo`,
