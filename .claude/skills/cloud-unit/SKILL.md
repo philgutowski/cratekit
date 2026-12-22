@@ -343,6 +343,12 @@ push `main`, and file the refusal as a residual unless one records it. Then:
     git add docs/residual-findings.md docs/ledger docs/residuals && git commit -m "docs(residuals): number what landed"   # only if it numbered any
     git push origin main
 
+`--land` ends with any warning that a new entry names a test or symbol an
+open entry already names (U1191); it changed nothing landed, so read those
+entries before filing a card for the new one, and cite the open one there.
+Run plain `board.py residuals` on the branch at step 8 to see the same
+warning while the file can still be amended.
+
 If the push is refused because `main` moved, fetch, merge `origin/main` into
 `main` and push again; the numbering commit carries no code, so the battery
 need not run for it. Never force push `main`. For each residual `--land`

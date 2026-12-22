@@ -38,6 +38,11 @@ options, and the conservative one is taken.
 6. **Merge** by Committing and merging below, then on `main`
    `board.py residuals --land`, commit what it numbered, push, delete the
    local branch, `board.py audit`, and file each issue `--land` names.
+   Both `--land` and the plain `board.py residuals` a unit runs on its branch
+   warn when a new residual names, in backticks, a test or a symbol an open
+   entry or another waiting file already names (U1191): amend that entry or
+   cite it in the file before the merge, and read it before filing a card.
+   The warning never refuses and changes no number.
 
 ## Card sizes, decided by Phillip on 2026-11-02
 
