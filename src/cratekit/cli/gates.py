@@ -16,7 +16,7 @@ import shlex
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from cratekit.cli import output
 from cratekit.cli.registry import DB_WRITE_SURFACES, Entry, GateSpec
@@ -718,6 +718,37 @@ def load(run_id: str) -> RunState:
     return RunState.from_json(raw)
 
 
+#: Where a database writing verb's gate shows the backup ages (U1177).
+BACKUP_AGES_KEY = "backup_ages"
+
+
+class _BackupAges(Mapping[str, Any]):
+    """A gate's context with :data:`BACKUP_AGES_KEY` added, read once, on first use.
+
+    The verb's facts come first and keep their order; the ages are read only
+    when something reads the context, a refusal's detail or a kept screen.
+    """
+
+    def __init__(self, facts: Mapping[str, Any], read: Callable[[], Mapping[str, Any]]) -> None:
+        self._facts = facts
+        self._read = read
+        self._whole: dict[str, Any] | None = None
+
+    def _all(self) -> dict[str, Any]:
+        if self._whole is None:
+            self._whole = {**self._facts, BACKUP_AGES_KEY: dict(self._read())}
+        return self._whole
+
+    def __getitem__(self, key: str) -> Any:
+        return self._all()[key]
+
+    def __iter__(self):
+        return iter(self._all())
+
+    def __len__(self) -> int:
+        return len(self._all())
+
+
 #: The keys :func:`shown_plan` fills from the plan; a fact under one is refused.
 SHOWN_PLAN_KEYS = ("digest", "count", "items")
 
@@ -781,11 +812,16 @@ class Gates:
         state: RunState,
         supplied: Mapping[str, str] | None = None,
         actor: str = "cli",
+        backup_ages: Callable[[], Mapping[str, Any]] | None = None,
     ) -> None:
         self.state = state
         self.supplied = dict(supplied or {})
         self.actor = actor
         self.reached: list[str] = []
+        #: What a database writing verb's gate shows of the backups (U1177),
+        #: read only when a gate stops, under :data:`BACKUP_AGES_KEY`. Display
+        #: only: never in a digest, a pin or an answer.
+        self.backup_ages = backup_ages
 
     def answered_by_app(self, name: str) -> bool:
         """Whether this run's recorded answer to gate ``name`` is the menu bar app's (U964).
@@ -828,6 +864,8 @@ class Gates:
             digest = plan["digest"]
             context = shown_plan(plan, context)
         self.reached.append(spec.name)
+        # Bound once the digest is taken, so the ages never reach it (U1177).
+        context = self._with_backup_ages(context)
 
         recorded = self.state.decisions.get(spec.name)
         inline = self.supplied.get(spec.name)
@@ -892,6 +930,17 @@ class Gates:
         self.state.screens.pop(spec.name, None)
         self.state.open_gate = None
         return chosen
+
+    def _with_backup_ages(self, context: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+        """``context`` with the backups as read now, for a database writing verb (U1177).
+
+        Lazy, so a gate that passes reads nothing: the ages are read the first
+        time a refusal or a kept screen reads the context. A fact already named
+        :data:`BACKUP_AGES_KEY` is the verb's own and is left as it is.
+        """
+        if self.backup_ages is None or (context is not None and BACKUP_AGES_KEY in context):
+            return context
+        return _BackupAges(context or {}, self.backup_ages)
 
     def _keep(
         self,
@@ -1491,6 +1540,7 @@ __all__ = [
     "save",
     "shown_plan",
     "SHOWN_PLAN_KEYS",
+    "BACKUP_AGES_KEY",
     "sibling_warnings",
     "siblings",
     "waiting",
