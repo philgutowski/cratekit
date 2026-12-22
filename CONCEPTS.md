@@ -266,8 +266,9 @@ heaviest genre, then the first by name, and reports **split**. Part of the tail.
 
 ### Needs genre backlog
 Every row adoption's census reads as **needs-genre**, and every row whose
-file is outside the library root that would (adoption excludes it as
-`outside-root`, and the tag verbs' walk still reads it), as `crate tag backlog`
+file is outside the library root, or that the genre tree leaves alone, that
+would (adoption excludes it as `outside-root` or `left-alone`, and the tag
+verbs' walk still reads it), as `crate tag backlog`
 sorts it (`tagging/backlog.py`) into one **cause**: `row-lags-file` (the file
 carries a genre the row lacks), `no-genre`, `too-coarse`, `off-taxonomy` (one
 question per word, folded on case) or `file-unread`. The **floor** is the high
@@ -1250,6 +1251,17 @@ An account playlist the playlists source will not queue again: taken, or its
 id in `swept` because its job succeeded. Swept means resolved, not acquired
 (`swept_means: resolved-not-acquired`).
 
+### Tools folder
+The folder under the library root, `library.tools_dir` (`Music/Tools` unless
+set), where silent separators and other tools live (U1169). A track whose file
+is under it, or whose genre is punctuation alone as a separator's row of hyphens
+is, is **left alone** by the genre tree: `cratekit.core.routing.left_alone` is
+the one question every filer asks before it chooses a bucket, so `route resort`,
+`route inbox`, `rebuild`, adoption and the filing after a landing place it
+nowhere and name it (adoption's census category `left-alone`). A blank genre is
+not punctuation, so a track with no genre still lands in Electronica / Other.
+Nothing already filed is taken out.
+
 ### Taken playlist
 An account playlist Cratekit has finished with (U242): its id is held in the
 mark record's taken ledger, by a pass's `sync mark`, `label mark` or the set
@@ -1512,7 +1524,9 @@ lists the playlist (U1133, `twins.home_of`), where `sync twins` also moves one
 already landed. Never rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
-unless a landing of the same pass claims it and makes its twin (U1139).
+unless a landing of the same pass claims it and makes its twin (U1139). A
+playlist taken by hand gets its twin by its job too, once the tracks it lacked
+have landed, read against the library as it stands (U1168).
 
 *Avoid:* the INBOX playlist, or a mirror.
 

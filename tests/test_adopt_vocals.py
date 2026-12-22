@@ -106,7 +106,7 @@ def test_the_vocal_sub_is_where_the_routing_pass_files_whatever_present_in_says(
         rebuild.Truth(location=f"/m/{bucket.id}.flac", genre=bucket.display, voxlevel=90)
         for bucket in declared.buckets
     ]
-    placements, _gaps = rebuild.derive_from_taxonomy(declared, truth, vocal_threshold=5.0)
+    placements, _gaps = rebuild.derive_from_taxonomy(declared, truth, vocal_threshold=5.0, tools=None)
     routed = {placement.bucket for placement in placements if placement.sub == VOX}
 
     assert routed

@@ -803,6 +803,7 @@ def resort_plan(cfg: config.Config) -> ResortPlan:
     # older build froze, which the resume's gate says (R-2020).
     facts: dict[str, Any] = {"trees": list(routed), "unidentified": [], "untagged": 0}
     opened: str | None = None
+    left: set[str] = set()
     if routed:
         threshold = metadata_cli.load_vocal_threshold(cfg)
         reports, opened = rebuild.preview_governed_trees(
@@ -820,7 +821,14 @@ def resort_plan(cfg: config.Config) -> ResortPlan:
         facts["unidentified"] = sorted(
             entry for report in reports for entry in report.unidentified
         )
-    facts["left_alone"] = [row["message"] for row in warnings]
+        # EACH FILE ROUTING LEAVES ALONE, NAMED (U1169): a separator under the
+        # tools folder, or a genre of punctuation alone, files into no tree.
+        left = {
+            rebuild.left_alone_message(location, why, root=cfg.library.root)
+            for report in reports
+            for location, why in report.left_alone
+        }
+    facts["left_alone"] = [row["message"] for row in warnings] + sorted(left)
     # And on every envelope after the gate, since each reads as the whole answer.
     warnings = [*warnings, *rebuild.unidentified_warnings(facts.get("unidentified") or ())]
     return ResortPlan(

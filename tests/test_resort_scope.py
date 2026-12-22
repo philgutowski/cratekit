@@ -659,3 +659,126 @@ def test_a_queued_job_is_never_rehearsed(both_native, capsys):
     assert code != int(ExitCode.OK)
     said = capsys.readouterr().err + err.getvalue()
     assert "not allowed with argument --job" in said, said
+
+
+# ── U1169: what routing leaves alone is named and filed nowhere ──
+
+#: The brief's separator: a silent divider in the tools folder, its genre a row of hyphens.
+SEPARATOR = "Tools/separator-false-start.flac"
+HYPHENS = "-" * 10
+
+
+def _second_as(cfg: config.Config, monkeypatch, relative: str, genre, energy) -> Path:
+    """Move the second row's file to ``relative`` under Music and read it as ``genre``."""
+    path = _music(cfg) / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"")
+    with contextlib.closing(sqlite3.connect(Path(cfg.library.db_path))) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '2'", (str(path),))
+        conn.commit()
+
+    def readings(music: Path):
+        return [
+            rebuild.Truth(location=str(music / FIRST), genre=GENRE_SUB, energy=5),
+            rebuild.Truth(location=str(path), genre=genre, energy=energy),
+        ]
+
+    monkeypatch.setattr(rebuild, "library_truth", readings)
+    return path
+
+
+def _first_only(cfg: config.Config) -> list[tuple[str, str, str]]:
+    return sorted(
+        (BUCKET_FOLDER, playlist, str(_music(cfg) / FIRST))
+        for playlist in ("Med Energy", GENRE_SUB)
+    )
+
+
+def _items(shown: dict) -> list[tuple[str, str, str]]:
+    return sorted((row["folder"], row["playlist"], row["path"]) for row in shown["items"])
+
+
+def test_a_separator_under_the_tools_folder_is_left_alone_and_named(both_native, monkeypatch):
+    """The sitting's plan, driven: the separator is planned nowhere, named, and never filed."""
+    cfg = config.load()
+    _second_as(cfg, monkeypatch, SEPARATOR, HYPHENS, None)
+    shown = _offered()["cause"]["detail"]["shown"]
+    assert _items(shown) == _first_only(cfg), shown
+    assert (
+        "left alone: Music/Tools/separator-false-start.flac, not filed into the genre "
+        "tree, since it is in the tools folder"
+    ) in shown["left alone"], shown["left alone"]
+
+    _exited(_resort())
+    genre = _below(cfg, both_native["genre"])
+    assert not any("2" in rows for rows in genre.values()), genre
+    assert genre[f"{BUCKET_FOLDER} / {GENRE_SUB}"] == {"1"}, genre
+
+
+def test_a_hyphen_genre_track_outside_the_tools_folder_is_left_alone(both_native, monkeypatch):
+    cfg = config.load()
+    _second_as(cfg, monkeypatch, "hyphen-genre.flac", HYPHENS, 5)
+    shown = _offered()["cause"]["detail"]["shown"]
+    assert _items(shown) == _first_only(cfg), shown
+    assert (
+        "left alone: Music/hyphen-genre.flac, not filed into the genre tree, since its "
+        "genre is punctuation alone"
+    ) in shown["left alone"], shown["left alone"]
+
+
+def test_a_track_with_no_genre_still_goes_to_the_fallback(both_native, monkeypatch):
+    """Out of scope by the brief (U1117): the fallback for no genre is the design."""
+    cfg = config.load()
+    path = _second_as(cfg, monkeypatch, "no-genre.flac", None, None)
+    shown = _offered()["cause"]["detail"]["shown"]
+    assert _items(shown) == sorted(
+        [*_first_only(cfg), ("Electronica / Other", "Unsorted", str(path))]
+    ), shown
+    assert not any("no-genre.flac" in line for line in shown["left alone"]), shown
+
+
+def test_a_separator_adds_nothing_to_the_digest(both_native, monkeypatch):
+    """The gate digests its adds alone, so a plan whose only change is a separator
+    digests as the plan without it, and a plan with none keeps its digest."""
+    cfg = config.load()
+
+    def first_only(music: Path):
+        return [rebuild.Truth(location=str(music / FIRST), genre=GENRE_SUB, energy=5)]
+
+    monkeypatch.setattr(rebuild, "library_truth", first_only)
+    without = _offered()["cause"]["detail"]["shown"]["digest"]
+    _second_as(cfg, monkeypatch, SEPARATOR, HYPHENS, None)
+    assert _offered()["cause"]["detail"]["shown"]["digest"] == without
+
+
+def test_a_divider_with_a_real_genre_in_the_tools_folder_is_left_alone(both_native, monkeypatch):
+    """The tools half alone: a genre the tree files, and still nothing planned."""
+    cfg = config.load()
+    _second_as(cfg, monkeypatch, "Tools/divider.flac", GENRE_SUB, 5)
+    shown = _offered()["cause"]["detail"]["shown"]
+    assert _items(shown) == _first_only(cfg), shown
+    assert (
+        "left alone: Music/Tools/divider.flac, not filed into the genre tree, since it "
+        "is in the tools folder"
+    ) in shown["left alone"], shown["left alone"]
+
+
+def test_route_inbox_over_separators_alone_files_nothing_and_refuses_nothing(
+    both_native, monkeypatch
+):
+    """Review round one, finding 2: every file left alone is an answer, not a walk that
+    read nothing, so the verb neither refuses nor writes."""
+    cfg = config.load()
+    intake = Path(cfg.library.root) / taxonomy.default_taxonomy().intake.display
+    intake.mkdir(parents=True, exist_ok=True)
+    arrived = intake / "separator-false-start.flac"
+    arrived.write_bytes(b"")
+    with contextlib.closing(sqlite3.connect(Path(cfg.library.db_path))) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '2'", (str(arrived),))
+        conn.commit()
+    monkeypatch.setattr(
+        rebuild, "read_truth", lambda path: rebuild.Truth(location=str(path), genre=HYPHENS)
+    )
+    _exited(_drive(["-d", "route.inbox.apply=apply", "route", "inbox"]))
+    assert _below(cfg, both_native["genre"]) == {}, "a separator was filed"
+    assert _below(cfg, both_native["intake"]) == {BATCH: {"1", "2"}}

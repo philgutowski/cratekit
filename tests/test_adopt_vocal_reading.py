@@ -175,7 +175,7 @@ def test_the_rebuild_files_a_level_by_its_detector_s_cut():
 
     def placed(level: int, detector: str | None) -> set[str]:
         out, _gaps = rebuild.derive_from_taxonomy(
-            declared, [_truth(level, detector)], vocal_threshold=CUT
+            declared, [_truth(level, detector)], vocal_threshold=CUT, tools=None
         )
         return {entry.sub for entry in out}
 

@@ -12,7 +12,11 @@ gate and holds no answer has its offer, screen and open gate withdrawn
 
 ``--job`` PLANS THE TWIN OF A PLAYLIST TAKEN OWNED WHOLE (U1116): one intake
 job, by hand or of a sync pass, whose every track the library already owned,
-so nothing lands for it and no landing writes its twin. Its twin goes into
+so nothing lands for it and no landing writes its twin. A job by hand is
+read against the library as it stands (U1168), so one whose missing tracks
+landed since (``intake land FOLDER``, no pass) is planned too, every track
+owned now or settled for good; one still missing a track is refused, naming
+it and the commands that land it. Its twin goes into
 the year filing files the playlist into, its mark's in local time or else
 this year's, whether or not it is filed or marked yet, on the same gate and
 rehearsal rule; one already paired is counted, not planned.
@@ -94,8 +98,9 @@ def build(parser, entry) -> None:
         "--job", action="append", default=[], metavar="JOB_ID", dest="job",
         help=(
             "plan only the twin of the playlist this intake job took, by hand or in a "
-            "sync pass, when every track it asked for was already owned, into the "
-            "year filing reads (its mark's, else this year's), filed or not; repeatable"
+            "sync pass, when every track it asked for was already owned, or, by hand, "
+            "is owned now or settled for good, into the year filing reads (its mark's, "
+            "else this year's), filed or not; repeatable"
         ),
     )
     parser.set_defaults(_handler=sync_twins)
@@ -122,7 +127,8 @@ def _named(
 ) -> list[tuple[str, str, str]]:
     """The playlists ``--job`` names, as ``(year, id, name)``, or the refusal (U1116).
 
-    Each job must have found every track already owned (:func:`mark_cli.twin_job`),
+    Each job must have found every track already owned, or by hand have every
+    track owned now or settled for good (:func:`mark_cli.twin_job`, U1168),
     and its playlist must still be the account's and no label's, set's or mirror's,
     nor one ``crate export playlist`` made or the set archive took (U1139).
     THE YEAR IS THE ONE FILING READS (``filing.year_of_mark``): a marked

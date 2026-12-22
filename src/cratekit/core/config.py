@@ -207,6 +207,9 @@ from cratekit.core.config_schema import (
     RECOGNITION_HOST_DOMAIN as RECOGNITION_HOST_DOMAIN,
 )
 from cratekit.core.config_schema import (
+    TOOLS_DIR_KEY as TOOLS_DIR_KEY,
+)
+from cratekit.core.config_schema import (
     OutboundConfig as OutboundConfig,
 )
 from cratekit.core.config_validate import (

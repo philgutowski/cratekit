@@ -4144,3 +4144,130 @@ test outright, with the rows that would stop matching measured. Ledger only.
 A version naming one of the row's own artists is subtracted as a remixer is:
 `Lumen & Orrin - X (Lumen Edit)` is exact against `Orrin - X (Lumen Edit)`,
 which the review read as fitting the rule; no table holds the opposite case.
+
+---
+
+## R-2850. A hand job's twin names a track it leaves off as missing, never as refused, rejected or waiting
+
+**Found:** at the review of #1661, U1168, 2026-12-22.
+
+**The mechanism.** `mark_cli._read_now` settles a hand job's track refused for good, waiting on an open question, or answered rejected, and `twin_job` then plans the twin, but it returns only a `Whole`: the reason each track was settled without (`_Playlist.rejected`, `_Playlist.left`) is not carried to `twins_cli`. The gate names the left off tracks through the twin's own misses and its `sync-twins-missing` note, as "the library holds no row for it". And a track is left off only because the twin's matcher finds no row for it: a rejected other version whose row carries the account track's ISRC would be matched into the twin. That case was not driven.
+
+**Measured cost.** Driven: the rejected and refused scenarios of `tests/test_owned_whole_twins.py` name the track on the gate as missing, never as rejected or refused. No false statement was driven; the reason is unsaid. The shared ISRC case is unmeasured.
+
+**Closes when:** the twin's gate says why each left off track was settled, carried from `_read_now`, and a rejected version a row matches by ISRC is kept off the twin, with a test of each. Ledger only.
+
+---
+
+## R-2851. A hand job with no reports still meets the refusal that promises a landing will make its twin
+
+**Found:** at the review of #1661, U1168, 2026-12-22.
+
+**The mechanism.** `mark_cli.twin_job` counts a hand job's reports after reading it against the library; a job of no reports counts nothing and falls to the old refusal, "its playlist gets its twin when what it lacks lands", the sentence U1168 replaced for every other hand job.
+
+**Measured cost.** Driven through the twin suite's job fixture with no tracks: exit 30 with that sentence. One producer was driven and does not make the input: `crate intake playlist` on an empty account playlist exits 0 and queues no job. Reachability by any other producer is unmeasured.
+
+**Closes when:** a job of no tracks is refused by its own sentence, or the fallback is shown unreachable. Ledger only.
+
+---
+
+## R-2852. sync mark --job on a hand job with a damaged report is told to finish a job that already succeeded
+
+**Found:** at the review of #1661, U1168, 2026-12-22.
+
+**The mechanism.** `mark_cli.plan_job` refuses a playlist whose job reports cannot be read (`reports-unreadable`) through `_refuse_unfinished`, whose generic step is "finish the playlist first, the remedy its reason names, then mark it again". The reason text names no remedy, and the job has succeeded. `intake missing --job` gives the real one: queue the playlist again by hand and name the new job. The same step was given on main before U1168.
+
+**Measured cost.** Driven at round two: a hand job's report file deleted under its artifacts folder, then `crate sync mark --job`: exit 30, the generic step. A misleading instruction, nothing written.
+
+**Closes when:** the unreadable case carries its own step, re queue by hand and name that job, with a test. Ledger only.
+
+---
+
+## R-2853. A separator filed into the genre tree before U1169 reads as left behind in converge and the resort
+
+**Found:** at the build of #1662, U1169, 2026-12-22.
+
+**The mechanism.** U1169 makes every derivation place a track the genre tree
+leaves alone nowhere (its file under `library.tools_dir`, or its genre
+punctuation alone). A separator some earlier resort or adoption already filed,
+in Electronica / Other / Unsorted say, is then a membership the declaration no
+longer names: the convergence check reads it `unexpected`, the resort's gate
+counts it under `left behind`, and the tree reads unconverged until a person
+takes it out. Nothing removes it, since every writer here only adds, which is
+what the card asked.
+
+**Measured cost.** Not driven on a real library. On the sitting that filed the
+card the resort was held, so its three separators were never filed; a library
+whose resort was approved before this card would see each named left behind,
+which is true, and a tree that waits on a person's removal.
+
+**Closes when:** a later card decides whether a filed track routing now
+leaves alone is held apart from `unexpected`, or taken out by a gated verb.
+Ledger only: nothing is lost or misreported, the leftover is named.
+
+---
+
+## R-2854. The account mirror, the swipe and tag Peak moves and the bridge era intake do not read the tools folder
+
+**Found:** at the build of #1662, U1169, 2026-12-22, and its review round one.
+
+**The mechanism.** `organize`'s genre and band moves (`mirror_edits._refile`
+and the Peak memberships) read no configuration, so they ask
+`routing.left_alone` with `tools=None`: a separator's punctuation genre is
+left alone and keeps every place it holds, but a track in the tools folder
+with a real genre is refiled by that genre as before. The swipe energy moves
+(`swipe/energies.py`) and `tag peak` (`tagging/peak.py`) choose a bucket by
+`routing.resolve_bucket` alone, as before this card. The bridge era intake,
+`intake.ingest.decide_placement`, which records routing intents for a tree
+still on the XML bridge, does not ask either: review round one drove `intake
+land --export` on a bridge library with a separator staged, and `route
+pending` filed it into Electronica / Other, as the base does. A None from
+`decide_placement` would refuse the whole landing with a sentence about a
+missing sub, so the fix needs its own outcome that records no intent.
+
+**Measured cost.** Each is a person's own move of a track in the tools folder,
+or a routing tree still on the bridge; the cut over library this card was
+filed from has neither. A misfiled membership, never a removal.
+
+**Closes when:** each asks `left_alone` with `library.tools_folder`, the
+bridge intake with a left alone outcome rather than the no sub refusal.
+Ledger only.
+
+---
+
+## R-2855. The tag verbs still read a separator as needing a genre and ask about its hyphens
+
+**Found:** at the review of #1662, U1169, round one, 2026-12-22.
+
+**The mechanism.** The tag verbs' walk (`tagging/rows.py`, `confine_to_root`
+False) files nothing, so U1169 left it reading every row as it always has: a
+separator under the tools folder, its genre ten hyphens, reads `readable` and
+`needs-genre`, and `tag backlog` and `tag campaign` list it and may ask a
+question about the hyphen word. Adoption and every filer leave it alone, so
+nothing is ever filed by an answer.
+
+**Measured cost.** Driven by review round one on `scan_rows`; the base does the
+same. A question nobody needs, on every backlog over a library that keeps
+separators.
+
+**Closes when:** the backlog leaves out what the genre tree leaves alone, or
+names it apart. Ledger only.
+
+---
+
+## R-2856. analyze adopt's vox filing over rows that are all left alone is read but not driven
+
+**Found:** at the review of #1662, U1169, round one, 2026-12-22.
+
+**The mechanism.** `analyze adopt` files the rows gaining the vox My Tag through
+the same derivation as `route resort`. Before the fix round, a derivation whose
+every reading was left alone refused `rebuild-derivation-empty`; the fix round
+made it an answer that places nothing, which `route inbox` is driven through.
+The vox filing path's own report of such rows, listed as refused or as nothing
+to file, was read in the source and not driven.
+
+**Measured cost.** Not driven: it needs a visit where every row gaining vox is
+a separator, which is unmeasured and unlikely.
+
+**Closes when:** a test drives `analyze adopt` with a separator gaining vox
+beside none other. Ledger only.

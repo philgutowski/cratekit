@@ -14,6 +14,8 @@ here takes VALUES, never paths.
 
 from __future__ import annotations
 
+import posixpath
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 from enum import Enum
@@ -150,6 +152,57 @@ def resolve_bucket(taxonomy: Taxonomy, raw_genre: str | None) -> Resolution:
             return Resolution(rule.bucket, Match.FUZZY, rule.keyword)
 
     return Resolution(taxonomy.fallback.bucket, Match.FALLBACK, None)
+
+
+class LeftAlone(str, Enum):
+    """Why routing leaves a track out of the genre tree (U1169).
+
+    NOT A TIER OF :func:`resolve_bucket`, which must always land: every filer
+    asks :func:`left_alone` before it chooses a bucket, and files nothing for a
+    track it names. A blank genre is not one, so a track with no genre still
+    lands in the fallback (U1117).
+    """
+
+    #: Its file is under the library's tools folder, ``library.tools_dir``:
+    #: silent dividers and the like, which are not music the tree sorts.
+    TOOLS_FOLDER = "tools-folder"
+    #: Its genre is punctuation alone, no letter and no digit, as a separator's
+    #: row of hyphens is, wherever its file sits.
+    PUNCTUATION_GENRE = "punctuation-genre"
+
+
+def punctuation_only(raw_genre: str | None) -> bool:
+    """Whether a genre word holds something and none of it is a letter or a digit."""
+    value = (raw_genre or "").strip()
+    return bool(value) and not any(char.isalnum() for char in value)
+
+
+def left_alone(
+    raw_genre: str | None, *, path: str | None, tools: str | None
+) -> LeftAlone | None:
+    """Why the genre tree leaves this track alone, or None when routing files it (U1169).
+
+    ``path`` is the track's file as an absolute path, ``tools`` the tools
+    folder's, both values. The folder is asked BY NAME, on whole components,
+    NFC normalised and case folded, since the volumes a library lives on fold
+    case; no file is opened. A caller that reads no configuration passes
+    ``tools=None`` and still has the genre half.
+    """
+    if path and tools and _under(path, tools):
+        return LeftAlone.TOOLS_FOLDER
+    if punctuation_only(raw_genre):
+        return LeftAlone.PUNCTUATION_GENRE
+    return None
+
+
+def _under(path: str, folder: str) -> bool:
+    """Whether ``path`` lies strictly below ``folder``, by name alone."""
+
+    def spelled(value: str) -> str:
+        return posixpath.normpath(unicodedata.normalize("NFC", value)).casefold()
+
+    anchor = spelled(folder)
+    return spelled(path).startswith(anchor.rstrip("/") + "/")
 
 
 def files_by_genre(taxonomy: Taxonomy, raw_genre: str | None) -> str | None:

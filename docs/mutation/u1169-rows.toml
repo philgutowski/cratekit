@@ -1,0 +1,247 @@
+name = "u1169"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_blank_is_punctuation"
+description = "punctuation_only: drop the holds something test, so a blank genre is left alone and never reaches the fallback"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_resort_scope.py"]
+old = '''    return bool(value) and not any(char.isalnum() for char in value)'''
+new = '''    return not any(char.isalnum() for char in value)'''
+
+[[rows]]
+id = "M2_spaces_unstripped"
+description = "punctuation_only: read the genre unstripped, so a genre of spaces is left alone"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''    value = (raw_genre or "").strip()
+    return bool(value) and not any('''
+new = '''    value = raw_genre or ""
+    return bool(value) and not any('''
+
+[[rows]]
+id = "M3_digits_are_punctuation"
+description = "punctuation_only: count a digit as punctuation, so a genre of letters and digits stays but one of digits alone is left alone"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''    return bool(value) and not any(char.isalnum() for char in value)'''
+new = '''    return bool(value) and not any(char.isalpha() for char in value)'''
+
+[[rows]]
+id = "M4_no_tools_question"
+description = "left_alone: never ask the tools folder, so a divider with a real genre is filed"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_resort_scope.py"]
+old = '''    if path and tools and _under(path, tools):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M5_no_genre_question"
+description = "left_alone: never ask the genre, so a hyphen genre track outside the tools folder is filed into the fallback"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_resort_scope.py"]
+old = '''    if punctuation_only(raw_genre):
+        return LeftAlone.PUNCTUATION_GENRE'''
+new = '''    if False:
+        return LeftAlone.PUNCTUATION_GENRE'''
+
+[[rows]]
+id = "M6_prefix_not_component"
+description = "_under: compare a bare prefix, so Music/Toolsmith and the folder itself read as under the tools folder"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''    return spelled(path).startswith(anchor.rstrip("/") + "/")'''
+new = '''    return spelled(path).startswith(anchor.rstrip("/"))'''
+
+[[rows]]
+id = "M7_case_kept"
+description = "_under: keep case, so a path spelled in another case on a folding volume is filed"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''        return posixpath.normpath(unicodedata.normalize("NFC", value)).casefold()'''
+new = '''        return posixpath.normpath(unicodedata.normalize("NFC", value))'''
+
+[[rows]]
+id = "M9_dots_unread"
+description = "_under: drop the normpath, so a path that climbs out of the tools folder reads as inside it"
+file = "src/cratekit/core/routing.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''        return posixpath.normpath(unicodedata.normalize("NFC", value)).casefold()'''
+new = '''        return unicodedata.normalize("NFC", value).casefold()'''
+
+[[rows]]
+id = "M10_filed_genres_files_all"
+description = "filed_genres: drop the question, so every derivation files a separator into the fallback"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_resort_scope.py"]
+old = '''    if left_alone(entry, tools=tools) is not None:
+        return ()'''
+new = '''    if False:
+        return ()'''
+
+[[rows]]
+id = "M11_membership_reads_no_tools"
+description = "declared_membership: pass no tools folder, so route resort files a divider with a real genre"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_resort_scope.py", "tests/test_rebuild.py"]
+old = '''    tools = cfg.library.tools_folder
+    placements, gaps = derive('''
+new = '''    tools = None
+    placements, gaps = derive('''
+
+[[rows]]
+id = "M12_report_drops_left_alone"
+description = "report_convergence: carry nothing routing left alone, so the resort's screen names no separator"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_resort_scope.py"]
+old = '''    return replace(report, left_alone=derived.left_alone) if derived.left_alone else report'''
+new = '''    return report'''
+
+[[rows]]
+id = "M13_resort_facts_unnamed"
+description = "resort_plan: leave the left alone files off the gate's left alone fact"
+file = "src/cratekit/write/routing_cli.py"
+surface = "user"
+tests = ["tests/test_resort_scope.py"]
+old = '''    facts["left_alone"] = [row["message"] for row in warnings] + sorted(left)'''
+new = '''    facts["left_alone"] = [row["message"] for row in warnings]'''
+
+[[rows]]
+id = "M14_bridge_reads_no_tools"
+description = "routing_export: pass no tools folder, so the XML bridge files a divider with a real genre"
+file = "src/cratekit/write/routing_export.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_second_genre_guards_counts.py"]
+old = '''        declared, readings, vocal_threshold=threshold, tools=cfg.library.tools_folder'''
+new = '''        declared, readings, vocal_threshold=threshold, tools=None'''
+
+[[rows]]
+id = "M15_census_files_all"
+description = "scan_rows: drop the question, so adoption and the landing's filing route a separator"
+file = "src/cratekit/adopt/scan.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_adopt_outside_root.py", "tests/test_adoption.py"]
+old = '''            and routing.left_alone(row.genre, path=path, tools=tools) is not None'''
+new = '''            and False'''
+
+[[rows]]
+id = "M16_census_on_a_tag_walk"
+description = "scan_rows: ask on a walk that files nothing too, so the tag verbs stop reading a separator"
+file = "src/cratekit/adopt/scan.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''            readability is None
+            and confine_to_root
+            and routing.left_alone('''
+new = '''            readability is None
+            and routing.left_alone('''
+
+[[rows]]
+id = "M17_apply_reads_no_tools"
+description = "apply_cli.scanned: pass no tools folder, so adopt apply files a divider with a real genre"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_adopt_outside_root.py"]
+old = '''            rows, declared, root=cfg.library.root, prefix_map=collection.prefix_rules(cfg),
+            tools=cfg.library.tools_folder,'''
+new = '''            rows, declared, root=cfg.library.root, prefix_map=collection.prefix_rules(cfg),
+            tools=None,'''
+
+[[rows]]
+id = "M18_prediction_routes"
+description = "predicted_place: drop the question, so the landing predicts a separator routed or needing a genre"
+file = "src/cratekit/adopt/plan.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_intake_land_filing.py", "tests/test_peak_adopt.py"]
+old = '''    if routing.left_alone(genre, path=path, tools=tools) is not None:
+        return Predicted(disposition=Disposition.EXCLUDED)'''
+new = '''    if False:
+        return Predicted(disposition=Disposition.EXCLUDED)'''
+
+[[rows]]
+id = "M20_digest_counts_the_zero"
+description = "AdoptionPlan.digest: keep the left alone zero in the counts, so every plan with none digests anew"
+file = "src/cratekit/adopt/plan.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''        if not left:
+            # A PLAN WITH NONE KEEPS ITS DIGEST'''
+new = '''        if False:
+            # A PLAN WITH NONE KEEPS ITS DIGEST'''
+
+[[rows]]
+id = "M21_digest_unnamed"
+description = "AdoptionPlan.digest: leave the rows off the digest, so a screen naming another separator binds the same answer"
+file = "src/cratekit/adopt/plan.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''                **({"left_alone": left} if left else {}),'''
+new = '''                **({}),'''
+
+[[rows]]
+id = "M22_gate_unnamed"
+description = "to_json: name no left alone row, so the adoption gate lists none"
+file = "src/cratekit/adopt/plan.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''        "left_alone": [outside_row(entry) for entry in plan.left_alone()],'''
+new = '''        "left_alone": [],'''
+
+[[rows]]
+id = "M23_mirror_leaves_held"
+description = "_refile: drop the keep, so a mirror move of a separator filed before this card leaves its places"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_left_alone.py"]
+old = '''    if rebuild.left_alone(moved, tools=None) is not None:
+        return {"leave": (), "join": (), "missing": (), "untagged": ()}'''
+new = '''    if False:
+        return {"leave": (), "join": (), "missing": (), "untagged": ()}'''
+
+[[rows]]
+id = "M24_tools_dir_climbs_out"
+description = "_validate_tools_dir: accept a value that climbs out of the root"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_config.py"]
+old = '''    if not parts or parts[0] == "/" or ".." in parts:'''
+new = '''    if not parts or parts[0] == "/":'''
+
+[[rows]]
+id = "M25_tools_dir_absolute"
+description = "_validate_tools_dir: accept an absolute value, so the tools folder can be anywhere"
+file = "src/cratekit/core/config_validate.py"
+surface = "user"
+tests = ["tests/test_left_alone.py", "tests/test_config.py"]
+old = '''    if not parts or parts[0] == "/" or ".." in parts:'''
+new = '''    if not parts or ".." in parts:'''
+
+[[rows]]
+id = "M26_all_left_alone_refuses"
+description = "declared_membership: refuse an empty derivation even when every file read was left alone, so route inbox over separators alone refuses with a false sentence"
+file = "src/cratekit/write/rebuild.py"
+surface = "user"
+tests = ["tests/test_resort_scope.py", "tests/test_rebuild.py"]
+old = '''    if not placements and (not readings or len(left) < len(readings)):'''
+new = '''    if not placements:'''
+
+[[dropped]]
+id = "M8_no_nfc"
+description = "_under: compare unnormalised"
+reason = "ranked below the cap: the same spelling line as M7 and M9, which are measured, and the NFC case is pinned in tests/test_left_alone.py"
+
+[[dropped]]
+id = "M19_landing_predicts_no_tools"
+description = "native_planner: predict with no tools folder"
+reason = "no input reaches it: a native landing targets its batch folder under the processed tree, never the tools folder, and review round one drove two candidates and neither differs; the genre half of the same prediction is M18"

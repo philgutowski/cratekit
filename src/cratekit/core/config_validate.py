@@ -15,7 +15,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import fields, replace
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from cratekit.core import profiles
 from cratekit.core.config_base import (
@@ -49,6 +49,7 @@ from cratekit.core.config_schema import (
     PREFIX_VOLUME_IDENTITY_KEY,
     RECOGNITION_HOST_DOMAIN,
     REHEARSAL_THRESHOLD_KEY,
+    TOOLS_DIR_KEY,
     AcquisitionConfig,
     BackupConfig,
     OutboundConfig,
@@ -275,6 +276,7 @@ def validate(data: Mapping) -> list[str]:
     problems += _validate_export_staleness(data)
     problems += _validate_pair_skip_folders(data)
     problems += _validate_keep_folders(data)
+    problems += _validate_tools_dir(data)
     problems += _validate_pair_order_every_pair(data)
     problems += _validate_open_gate_staleness(data)
     problems += _validate_rehearsal_threshold(data)
@@ -662,6 +664,23 @@ def _validate_keep_folders(data: Mapping) -> list[str]:
             f"{KEEP_FOLDERS_KEY} must be a list of one rekordbox folder name or more, found "
             f"{value!r}. A track is kept from removal only by a playlist under one of "
             f"these folders, so a list that names none would keep nothing."
+        ]
+    return []
+
+
+def _validate_tools_dir(data: Mapping) -> list[str]:
+    """The tools folder the genre tree leaves alone (U1169): a folder under the
+    library root, named relative to it. Anything else is refused, since a value
+    read wrong would leave the wrong files alone, or none."""
+    value = _dig(data, TOOLS_DIR_KEY)
+    if value is None:
+        return []
+    parts = PurePosixPath(value).parts if isinstance(value, str) else ()
+    if not parts or parts[0] == "/" or ".." in parts:
+        return [
+            f"{TOOLS_DIR_KEY} must name a folder under the library root, relative to it, "
+            f"found {value!r}. The genre tree leaves the files under it alone, so a value "
+            f"that names no such folder would leave the wrong files alone, or none."
         ]
     return []
 
