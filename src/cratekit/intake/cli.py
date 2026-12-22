@@ -875,7 +875,7 @@ def queue_playlist(
 def _same_source_or_refuse(named: str | None, job, handler_key: str) -> None:
     """Refuse a resume that names a playlist other than the one the job froze (U1170).
 
-    No source, or an empty one, continues from the frozen source; the same one is
+    Compared as playlists, not spellings, by :func:`_playlist_key`. No source, or an empty one, continues from the frozen source; the same one is
     accepted so the saved resume command line still drives. Favorites is compared
     by its canonical spelling, as it is frozen. Only this verb's own jobs are read,
     since another verb's payload may use the key differently.
@@ -886,7 +886,7 @@ def _same_source_or_refuse(named: str | None, job, handler_key: str) -> None:
     if not frozen:
         return
     given = FAVORITES if is_favorites(str(named)) else str(named).strip()
-    if given == frozen:
+    if _playlist_key(given) == _playlist_key(frozen):
         return
     raise _unusable(
         f"job {job.job_id} lists the playlist it froze, {frozen}, and this command "
@@ -895,6 +895,21 @@ def _same_source_or_refuse(named: str | None, job, handler_key: str) -> None:
         "or queue the other playlist as a job of its own by naming it without --job",
         job_id=job.job_id, frozen=frozen, named=given,
     )
+
+
+def _playlist_key(reference: str) -> str:
+    """The playlist a reference names, so a URL, its share link and a bare id agree.
+
+    A sync pass freezes a bare identifier where a person types the URL (U1170's
+    review), so both are read as the catalogue reads them; a reference it cannot
+    read, favorites among them, is compared as typed.
+    """
+    from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
+
+    try:
+        return catalogue.playlist_id(reference)
+    except catalogue.PlaylistReferenceInvalid:
+        return reference
 
 
 def intake_playlist(ctx) -> Envelope:

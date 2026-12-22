@@ -926,6 +926,23 @@ def test_job_alone_continues_a_playlist_from_its_frozen_source_and_a_different_o
     assert fake.playlists_asked_for == ["pl-1"]
 
 
+def test_a_job_frozen_as_a_bare_id_continues_by_its_url_or_share_link(cfg, library, monkeypatch):
+    """A sync pass freezes the bare identifier; the person types the URL (U1170 review)."""
+    pid = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+    other = "1a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+    bind_playlist(monkeypatch, pid, [Track("101", "Aurora Bloom", "Sun Path")])
+    with jobs.open_store() as store:
+        job = intake_cli.queue_playlist(
+            store, cfg, handler_key="intake.playlist", reference=pid,
+            tracks={"101": {"artist": "Aurora Bloom", "title": "Sun Path", "ref": "101"}},
+        )
+    url = f"https://tidal.com/playlist/{pid.upper()}"
+    code, refused = drive(["intake", "playlist", f"https://tidal.com/playlist/{other}", "--job", job.job_id])
+    assert code == int(ExitCode.PRECONDITION), refused
+    for typed in (url, f"{url}?u", f"https://listen.tidal.com/playlist/{pid}"):
+        assert ok(drive(["intake", "playlist", typed, "--job", job.job_id]))["data"]["state"] == "succeeded"
+
+
 def test_favorites_continues_by_any_spelling_of_its_frozen_source(cfg, library, monkeypatch):
     bind_hearts(monkeypatch, [Track("201", "Aurora Bloom", "Sun Path")])
     job_id = ok(drive(["intake", "playlist", "favorites"]))["data"]["job_id"]

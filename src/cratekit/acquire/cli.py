@@ -277,7 +277,14 @@ def own_folder(cfg: config.Config, given: str) -> Path:
     """
     root = Path(cfg.paths.download_staging).expanduser().absolute()
     bare = not _has_separator(given) and not given.startswith("~")
-    folder = root / given if bare else Path(given).expanduser().absolute()
+    if bare:
+        folder = root / given
+    else:
+        try:
+            folder = Path(given).expanduser().absolute()
+        except RuntimeError:
+            # A tilde naming no user, refused below as a folder outside staging.
+            folder = Path(given).absolute()
     # RESOLVED TOO, so a link inside staging to a folder outside it is refused.
     inside = folder.parent == root and folder.resolve().parent == root.resolve()
     if not inside or folder.name.startswith(".") or not folder.name.strip():

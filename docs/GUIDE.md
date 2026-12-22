@@ -1561,8 +1561,9 @@ crate match run /path/to/tracklist.txt
   nothing and writes nothing to the account.
 - `intake playlist --job JOB` continues a job already queued from the
   source it froze, so the URL need not be typed again. Given with `--job`,
-  a URL other than the job's own is refused, naming both; the same URL, or
-  `favorites` in any case for a hearts job, still continues it.
+  a playlist other than the job's own is refused, naming both; the same
+  playlist, by its URL, share link or identifier, or `favorites` in any case
+  for a hearts job, still continues it.
 - `intake file` plans one file. On the xml bridge it writes only with
   `--export`; once the intake tree is native it takes no export, plans one
   collection row and one INBOX playlist for the file where it sits (it must be

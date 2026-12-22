@@ -461,7 +461,7 @@ def test_a_bare_folder_name_lands_inside_staging_and_a_relative_path_or_dot_name
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     monkeypatch.chdir(elsewhere)
-    for wrong in ("a/b", f"./{folder.name}", ".", "..", ".hidden", "", " "):
+    for wrong in ("a/b", f"./{folder.name}", ".", "..", ".hidden", "", " ", "~", f"~{folder.name}"):
         refused = exited(
             drive(["acquire", "download", path, "--into", wrong]), ExitCode.PRECONDITION
         )
