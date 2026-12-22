@@ -79,6 +79,9 @@ def by_ages(actor: object) -> bool:
 #: The oldest any backup portion may be for a session to mint (U138).
 SESSION_MAX_BACKUP_AGE = timedelta(days=5)
 
+#: The intent of a session that reads no age at the write, ``session.Intent.RECOVERY``'s value.
+RECOVERY_INTENT = "recovery"
+
 #: Which rule minted an acknowledgment; an older record reads as the terminal rule.
 RULE_TERMINAL = "terminal"
 RULE_SESSION_AGES = "session-ages"
@@ -383,6 +386,106 @@ def _too_old_for_a_session(shown: Sequence[ShownAge]) -> list[str]:
     return named
 
 
+#: What the ages rule was asked to allow, in its refusal's words.
+_MINTS = "mints the backup acknowledgment"
+_WRITES = "writes the live database over its backup acknowledgment"
+
+
+def _who(decided_by: object) -> str:
+    """The ages rule's actor in words: a session, the app or a phone, else the rule."""
+    named = {SESSION_ACTOR: "a session", APP_ACTOR: "the app"}.get(str(decided_by))
+    if named is not None:
+        return named
+    return "a phone" if is_phone_actor(decided_by) else "the ages rule"
+
+
+def judge_ages(
+    cfg: config.Config, now: datetime, *, decided_by: object, act: str = _WRITES
+) -> tuple[ShownAge, ...]:
+    """Read both portions' ages now and refuse ``backup-acknowledgment-backup-too-old``
+    unless every one is under :data:`SESSION_MAX_BACKUP_AGE` (U1177).
+
+    The one judgment of the ages rule, asked at the mint and again at every
+    live write an ages rule acknowledgment answers for, through
+    :func:`_shown_ages` and :func:`_too_old_for_a_session` unchanged, so the two
+    never disagree. ``decided_by`` names who the rule answers for in the
+    refusal, ``act`` what it was asked to allow. Ask
+    :func:`assert_backup_record_reachable` first, as every rule does (R-2096).
+    Answers the ages it judged.
+    """
+    shown = _shown_ages(cfg, now)
+    stale = _too_old_for_a_session(shown)
+    if stale:
+        raise refuse(
+            "backup-acknowledgment-backup-too-old",
+            f"{_who(decided_by)} {act} only while every backup "
+            f"portion is under {SESSION_MAX_BACKUP_AGE.days} days old, and "
+            f"{'; '.join(stale)}; run a backup first, or a person acknowledges "
+            f"from a terminal",
+            remedy=Remedy.RUN_BACKUP,
+            scope=Scope.RUN,
+            detail={
+                "library": str(cfg.library.root),
+                "portions": [entry.to_json() for entry in shown],
+                "max_age_days": SESSION_MAX_BACKUP_AGE.days,
+            },
+        )
+    return shown
+
+
+def gate_ages(cfg: config.Config, now: datetime | None = None) -> dict[str, Any]:
+    """What a database writing gate shows of the backups (U1177): DISPLAY ONLY.
+
+    Each portion's age read now, the acknowledgment on record (its rule, who
+    it was decided by, when it expires) and, for an ages rule record, when the
+    oldest portion turns :data:`SESSION_MAX_BACKUP_AGE`, the moment its write
+    starts refusing. Never raises: what could not be read is said under
+    ``unreadable`` beside what could, never shown as clean (R-2096), and the
+    gate's digest, pins and rehearsal comparison never read it.
+    """
+    moment = now or datetime.now(timezone.utc)
+    shown: dict[str, Any] = {}
+    try:
+        _session().assert_backup_record_reachable(cfg)
+        ages = _shown_ages(cfg, moment)
+    except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
+        return {"unreadable": _said(exc)}
+    shown["portions"] = [entry.to_json() for entry in ages]
+    try:
+        recorded = read_acknowledgment(cfg)
+    except Exception as exc:  # noqa: BLE001 - see the docstring
+        shown["acknowledgment"] = {"unreadable": _said(exc)}
+        return shown
+    if recorded is None:
+        shown["acknowledgment"] = None
+        return shown
+    shown["acknowledgment"] = {
+        "rule": recorded.rule,
+        "decided_by": recorded.decided_by,
+        "expires_at": recorded.expires_at.isoformat(),
+        "valid": recorded.valid_at(moment),
+    }
+    if recorded.rule == RULE_SESSION_AGES:
+        # None when an age is not known, since the rule refuses it already.
+        known = [
+            entry.age_seconds
+            for entry in ages
+            if entry.state == backup_facts.AgeState.KNOWN and entry.age_seconds is not None
+        ]
+        shown["acknowledgment"]["refuses_from"] = (
+            (moment + SESSION_MAX_BACKUP_AGE - timedelta(seconds=max(known))).isoformat()
+            if ages and len(known) == len(ages)
+            else None
+        )
+    return shown
+
+
+def _said(exc: BaseException) -> str:
+    """A failure to read, as a refusal's message or the exception's own words."""
+    cause = getattr(exc, "cause", None)
+    return str(getattr(cause, "message", None) or exc)
+
+
 def stale_portions(cfg: config.Config, now: datetime) -> list[str]:
     """Each backup portion the ages rule refuses to mint over, with why; empty when
     every portion is under :data:`SESSION_MAX_BACKUP_AGE` (U1080).
@@ -425,24 +528,7 @@ def record_acknowledgment(
         cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
     )
     if by_ages(decided_by):
-        shown = _shown_ages(cfg, moment)
-        stale = _too_old_for_a_session(shown)
-        if stale:
-            who = {SESSION_ACTOR: "a session", APP_ACTOR: "the app"}.get(str(decided_by), "a phone")
-            raise refuse(
-                "backup-acknowledgment-backup-too-old",
-                f"{who} mints the backup acknowledgment only while every backup "
-                f"portion is under {SESSION_MAX_BACKUP_AGE.days} days old, and "
-                f"{'; '.join(stale)}; run a backup first, or a person acknowledges "
-                f"from a terminal",
-                remedy=Remedy.RUN_BACKUP,
-                scope=Scope.RUN,
-                detail={
-                    "library": str(cfg.library.root),
-                    "portions": [entry.to_json() for entry in shown],
-                    "max_age_days": SESSION_MAX_BACKUP_AGE.days,
-                },
-            )
+        shown = judge_ages(cfg, moment, decided_by=decided_by, act=_MINTS)
         rule = RULE_SESSION_AGES
     else:
         probe = terminal or _session().has_controlling_terminal
@@ -501,15 +587,36 @@ def read_acknowledgment(cfg: config.Config) -> Acknowledgment | None:
 
 
 def assert_backup_acknowledged(
-    cfg: config.Config, *, now: datetime | None = None
+    cfg: config.Config,
+    *,
+    now: datetime | None = None,
+    intent: str = "write",
+    identity_provider: preflight.IdentityProvider | None = None,
+    mount_enumerator: preflight.MountEnumerator | None = None,
 ) -> Acknowledgment:
     """Consult the RECORD. Never an assertion made on this command line (R34).
 
-    Absent and expired are one refusal, since the remedy is one act.
+    Absent and expired are one refusal, since the remedy is one act. A valid
+    record the ages rule minted (the session, the app or a phone) is judged
+    again by :func:`judge_ages` at this moment, after
+    :func:`assert_backup_record_reachable`, so a write never runs over a
+    backup that has turned five days old since the mint (U1177, R-2544). A
+    terminal record is judged by its window alone, as before, and an ``intent``
+    of :data:`RECOVERY_INTENT`, ``session.Intent.RECOVERY`` (a restore, the
+    rebuild's membership recovery), reads no age at all, so the way back is
+    never refused by one; any other intent reads them, the safe way to be
+    wrong. Not a boolean, which is what a blanket affirmative looks like (R34). The two seams are the platform's, for a
+    test, as :func:`assert_backup_record_reachable` takes them.
     """
     moment = now or datetime.now(timezone.utc)
     acknowledgment = read_acknowledgment(cfg)
     if acknowledgment is not None and acknowledgment.valid_at(moment):
+        if acknowledgment.rule == RULE_SESSION_AGES and intent != RECOVERY_INTENT:
+            # Through the session at call time, as the mint reads it (U300).
+            _session().assert_backup_record_reachable(
+                cfg, identity_provider=identity_provider, mount_enumerator=mount_enumerator
+            )
+            judge_ages(cfg, moment, decided_by=acknowledgment.decided_by)
         return acknowledgment
     recorded = acknowledgment.recorded_at.isoformat() if acknowledgment else None
     raise refuse(

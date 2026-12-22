@@ -639,7 +639,13 @@ per kind of change with a count above zero, then each track with its removal,
 favourite, genre, vocals answer, or energy band and folder move in words.
 Everything else the gate carries, the prompt, the digest, whether the gate is
 explicit and writes the database, every fact in key order and the cut when the
-run kept the screen short, sits under **Details**, closed by default. Any
+run kept the screen short, sits under **Details**, closed by default. Before
+it shows a gate that writes the database the window runs `crate --output json
+session ack --as app` (U1177), and when that neither mints nor finds an
+acknowledgment it offers no answer but Dismiss and says in its place what is
+missing: `Approve waits for a backup` when a backup is five days old or of
+unknown age, `Approve waits for the library drive` when the volume is away,
+with the check's ages and the engine's message under Details. Any
 other gate says it has no summary there, with its facts under Details too and
 any option it cannot answer said in view. A gate with no screen to show says
 so, its reason and the command that shows it again under Details, and offers
@@ -4452,9 +4458,9 @@ Electronica / Other.
 |---|---|
 | `tag backlog [--catalogue]` | Sorts every row adoption leaves under needs genre, and any such row whose file is outside the library root, by cause, names the verb that settles each and one question per genre word no folder takes; writes nothing. |
 | `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. |
-| `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. A row it moves out of a genre folder, Electronica / Other for one that had no genre or one too coarse, is recorded for `adopt move`. |
-| `tag suggest [--band] [--leave ID] [--set ID=GENRE] [--catalogue] [--playlist PATH]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues, across the library or only the rows named playlists or folders hold; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
-| `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
+| `tag rows [--leave ID] [--rehearse]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. A row it moves out of a genre folder, Electronica / Other for one that had no genre or one too coarse, is recorded for `adopt move`. |
+| `tag suggest [--band] [--leave ID] [--set ID=GENRE] [--catalogue] [--playlist PATH] [--rehearse]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues, across the library or only the rows named playlists or folders hold; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
+| `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID] [--rehearse]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
 | `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
 | `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
@@ -4462,6 +4468,31 @@ Electronica / Other.
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
 | `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. |
+
+**Three genre writers are rehearsed first (U1179).** `tag rows`, `tag suggest`
+and `tag set` rewrite a genre in every item, so each gate shows `plan writes`,
+`rehearsal requirement` and `rehearsal_verdict`, and an `apply` with no equal
+rehearsal of today's code is refused `rehearsal-required`, whoever answered,
+with nothing written. The refusal names the command to run, the same verb and
+flags under the same run with `--rehearse`, for example:
+
+```
+crate tag set "Deep House" --row ID                      # shows the plan and its gate
+crate --run RUN tag set "Deep House" --row ID --rehearse # the rows on a copy, recorded
+crate run decide RUN tag.set.confirm apply
+crate --run RUN tag set "Deep House" --row ID            # writes it
+```
+
+The rehearsal writes the plan's genres to the rows of a copy of the database,
+reads them back and checks the copy. It writes no music file and nothing in
+your library, and it says how many files it left unwritten: writing a file's
+own tag is the one part only the apply does. `tag suggest --catalogue
+--rehearse` asks no catalogue. It reads the answers the plan kept, and refuses
+`decision-stale` when one is no longer kept. A plan that has changed since its
+run's gate refuses `decision-stale` too, and a plan with nothing to write
+rehearses nothing. An apply after an equal rehearsal that wrote every file and
+row records the verb as proven. `tag campaign` and `swipe apply` write genres
+through their own gates, and nothing here changes them.
 
 **Giving chosen tracks another genre.** `tag set GENRE` is for tracks you
 decide belong in another genre folder, whatever genre they carry now. Name the
@@ -5718,8 +5749,10 @@ crate session ack --as app
 
 It mints only while both backup ages are under five days, and refuses
 otherwise, or when either age is unknown, as
-`backup-acknowledgment-backup-too-old`; an acknowledgment already valid is
-reported, not minted again. When it can tell the library volume is not at
+`backup-acknowledgment-backup-too-old`; an acknowledgment already valid, of
+either rule, is reported, not minted again, only while both ages read under
+five days now, and over an older one it refuses the same way and leaves the
+record as it is (U1177). When it can tell the library volume is not at
 the configured root, every way of minting, from a terminal or in one
 command, refuses before it reads an age or writes
 anything, as `library-volume-unmounted` or `library-volume-mismatch`, and
@@ -5735,6 +5768,24 @@ system's mount folders. The app is held to the ages even at a terminal,
 and so is an answer to the gate given `--actor app`. The record says which
 rule minted it, `session-ages` or `terminal`, and in `decided_by` who
 answered, `session`, `app` or the name given.
+
+**The ages are read again at the write** (U1177). An acknowledgment minted
+by the ages rule, by a session, the app or a phone, answers for its twelve
+hours only while both backups stay under five days: every live write reads
+both ages again, after the library volume is checked and before the session
+lock is taken, and refuses `backup-acknowledgment-backup-too-old` with the
+remedy `run-backup` once either is five days old or of unknown age, so
+nothing is written, the session log included. Run `crate backup run`, which
+no age ever refuses, then answer again. An acknowledgment a person gave at a
+terminal is judged by its twelve hours alone, as before, and a restore or
+the rebuild's membership recovery reads no age at all. Every gate of a verb
+that writes the database shows the ages under `backup_ages`, as read when
+the gate stopped: each portion's age, the acknowledgment's rule, who decided
+it and when it expires, and for one the ages rule minted, `refuses_from`,
+when the oldest backup turns five days. It is for reading only: the gate's
+digest and what its answer binds to never include it. Each session record
+names the rule its acknowledgment was minted by and who decided it, in
+`acknowledgment_rule` and `acknowledgment_decided_by`.
 
 ## Safety
 

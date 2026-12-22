@@ -12,6 +12,12 @@ invocation rebuilds the plan, so a changed file refuses ``decision-stale``. The
 gate takes no inline answer (R34). Every path says how many differing rows
 were left and why.
 
+ON THE REHEARSAL RULE, EVERY WRITE (U1179, :mod:`cratekit.tagging.rehearsed`):
+each written row's genre, and each file a hand row's word is copied to, was
+there before, so ``--rehearse`` writes the rows on a copy with no file touched,
+and an apply no equal rehearsal covers is refused for every actor. The refusal
+is :func:`tag_rows`'s, not :func:`apply_plan`'s, which ``tag campaign`` calls.
+
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
 """
@@ -24,7 +30,8 @@ from cratekit.adopt import placements
 from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session
 from cratekit.core.cause import Outcome
-from cratekit.tagging import plan_verbs, rows
+from cratekit.intake import rehearsal_verbs
+from cratekit.tagging import plan_verbs, rehearsed, rows
 from cratekit.tagging.plan_verbs import counted, warning
 from cratekit.write import row_baseline
 
@@ -33,7 +40,7 @@ CONFIRM_GATE = "tag.rows.confirm"
 
 #: The warnings: a file's genre not learned, nothing to write, what was written
 #: and read back, differing rows left, a ``--leave`` naming no differing row,
-#: rows changed by hand kept, and writes not judged for a hand change.
+#: rows changed by hand kept, writes not judged for a hand change, and a plan rehearsed.
 FILES_NOT_READ = "rows-file-not-read"
 NOTHING_TO_WRITE = "rows-nothing-to-write"
 GENRES_WRITTEN = "rows-genre-written"
@@ -41,6 +48,12 @@ ROWS_LEFT = "rows-left-alone"
 LEAVE_UNMATCHED = "rows-leave-unmatched"
 CHANGED_BY_HAND = "rows-changed-by-hand"
 UNJUDGED = "rows-not-judged-for-hand-changes"
+REHEARSED = "rows-rehearsed"
+
+#: The verb as the rehearsal rule records it (U1179).
+VERB = rehearsal_verbs.Verb(
+    name="tag rows", rehearse="crate tag rows --rehearse", sources=rehearsed.SOURCES
+)
 
 #: What the majority refusal says cannot be done until a prefix rule exists.
 _BLOCKED = "no row's genre can be compared with its file"
@@ -63,6 +76,7 @@ def build(parser, entry) -> None:
             "row, and give the same rows again on the run that applies"
         ),
     )
+    rehearsed.add_flag(parser)
     parser.set_defaults(_handler=tag_rows)
 
 
@@ -208,7 +222,9 @@ def _written(plan: rows.RowsPlan, written: rows.Written) -> dict[str, str]:
     return warning(GENRES_WRITTEN, f"{message}; undo with a restore of session {written.session_id}")
 
 
-def read_plan(cfg: config.Config, declared, leave: list[str]) -> rows.RowsPlan:
+def read_plan(
+    cfg: config.Config, declared, leave: list[str], *, record: bool = True
+) -> rows.RowsPlan:
     """The plan over the library as it stands, through a handle opened to read.
 
     ``require_closed`` is left False, as the collection reader leaves it, so the
@@ -219,26 +235,68 @@ def read_plan(cfg: config.Config, declared, leave: list[str]) -> rows.RowsPlan:
     refusal matches the vocal tag verb's and doctor's ``library.paths_resolved``,
     and it reads no tag, so a drive renamed with no prefix rule opens no file.
     The rows the plan saw agreeing or left are recorded as the baseline a hand
-    change is told by (U1026), which judges no row of this plan otherwise.
+    change is told by (U1026), which judges no row of this plan otherwise;
+    ``record`` is False for a rehearsal alone, which writes nothing live (U1179).
     """
     with plan_verbs.reading(cfg, _BLOCKED) as db:
         # THE TREE, through its own read handle: the folder each row leaves (U1117).
         held = placements.read_placements(cfg, declared)
         plan = rows.plan_rows(cfg, db, declared, leave=leave, held=held)
-        row_baseline.record(cfg, db, row_baseline.GENRE, plan.seen)
+        if record:
+            row_baseline.record(cfg, db, row_baseline.GENRE, plan.seen)
         return plan
 
 
-def apply_plan(cfg: config.Config, plan: rows.RowsPlan) -> rows.Written:
+def apply_plan(
+    cfg: config.Config, plan: rows.RowsPlan, *, files: bool = True
+) -> rows.Written:
     """Apply the plan on a handle opened to write, refusing over what does not
-    read back. The one apply path, the verb's and ``tag campaign``'s (U294)."""
+    read back. The one apply path, the verb's and ``tag campaign``'s (U294);
+    ``files`` is False for a rehearsal alone (U1179)."""
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
     try:
-        written = rows.apply_rows(cfg, db, plan, analysis_roots=analysis_store.watch_roots(cfg))
+        written = rows.apply_rows(
+            cfg, db, plan, analysis_roots=analysis_store.watch_roots(cfg), files=files
+        )
     finally:
         rb_writer.close_db(db)
     rows.assert_read_back(written)
     return written
+
+
+def _acting(plan: rows.RowsPlan) -> tuple[rows.Item, ...]:
+    """Every item the plan writes: a row's genre, or a hand row's file."""
+    return (*plan.writes, *plan.copies)
+
+
+def _changes(plan: rows.RowsPlan) -> list[str]:
+    """What each written item changes, as the rule names it."""
+    return [
+        *(f"row {one.content_id}: {_word(one.row)} to {_word(one.file)}" for one in plan.writes),
+        *(
+            f"row {one.content_id}'s file: {_word(one.file)} to {_word(one.row)}, set by hand"
+            for one in plan.copies
+        ),
+    ]
+
+
+def _rehearse(
+    ctx, cfg: config.Config, plan: rows.RowsPlan, data: dict[str, Any], stands: rehearsed.Standing
+) -> Envelope:
+    """``--rehearse``: the rows written on a copy, no hand row's word copied to its file."""
+
+    def write(area_cfg: config.Config) -> dict[str, Any]:
+        done = apply_plan(area_cfg, plan, files=False)
+        return {
+            "rows written": done.written, "rows read back": done.read_back,
+            "files not written there": len(plan.copies),
+        }
+
+    return rehearsed.rehearse(
+        ctx, cfg, stands, data, _acting(plan), write=write, code=REHEARSED,
+        said=lambda facts: f"{facts['rows written']} row(s) took their file's genre there",
+        nothing=_nothing(plan), advisories=_advisories(plan),
+    )
 
 
 def tag_rows(ctx) -> Envelope:
@@ -249,23 +307,37 @@ def tag_rows(ctx) -> Envelope:
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
     session.assert_backup_acknowledged(cfg)
 
-    plan = read_plan(cfg, declared, list(getattr(ctx.args, "leave", None) or ()))
+    leave = list(getattr(ctx.args, "leave", None) or ())
+    rehearsing = bool(getattr(ctx.args, "rehearse", False))
+    plan = read_plan(cfg, declared, leave, record=not rehearsing)
     data = _payload(plan)
-    if ctx.gate.require(spec, plan=data, context=_facts(plan)) != "apply":
+    stands = rehearsed.standing(
+        ctx, cfg, VERB, CONFIRM_GATE, ["tag", "rows", *rehearsed.flags("--leave", leave)],
+        digest=plan.digest, said=_changes(plan),
+    )
+    if rehearsing:
+        return _rehearse(ctx, cfg, plan, data, stands)
+    if not stands.approved(ctx, spec, data, _facts(plan)):
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=_advisories(plan))
+
+    def apply() -> rows.Written:
+        stands.assert_may_apply(ctx, spec)
+        written = apply_plan(cfg, plan)
+        return stands.proven(ctx, written, whole=not written.not_copied)
+
     return plan_verbs.applied(
         ctx,
         plan,
         data,
         _advisories,
         nothing=_nothing,
-        apply=lambda: apply_plan(cfg, plan),
+        apply=apply,
         said=lambda written: _written(plan, written),
-        acts=bool(plan.writes or plan.copies),
+        acts=bool(_acting(plan)),
     )
 
 
 __all__ = [
     "CHANGED_BY_HAND", "CONFIRM_GATE", "FILES_NOT_READ", "UNJUDGED", "GENRES_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
-    "ROWS_LEFT", "apply_plan", "build", "read_plan", "tag_rows",
+    "REHEARSED", "ROWS_LEFT", "VERB", "apply_plan", "build", "read_plan", "tag_rows",
 ]

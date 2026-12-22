@@ -150,6 +150,25 @@ def _is_missing_extra(exc: ImportError, entry: Entry) -> bool:
     return bool(missing) and missing in entry.extras_modules
 
 
+def _backup_ages(entry: Entry) -> Callable[[], dict[str, Any]] | None:
+    """What a gate of ``entry`` shows of the backups, for a verb declaring a
+    database write surface alone (U1177), else None. Display only, read off the
+    configuration loaded when a gate stops, and never raising."""
+    if not entry.writes & registry.DB_WRITE_SURFACES:
+        return None
+
+    def read() -> dict[str, Any]:
+        from cratekit.core import session_ack
+
+        try:
+            cfg = config.load()
+        except Exception as exc:  # noqa: BLE001 - a gate says what it could not read
+            return {"unreadable": f"the configuration could not be loaded: {exc}"}
+        return session_ack.gate_ages(cfg)
+
+    return read
+
+
 def _stub_cause(entry: Entry, exc: ImportError) -> Cause:
     return Cause(
         reason="module-extras-missing",
@@ -1133,7 +1152,7 @@ def _dispatched_in_scope(
             entry=entry,
             args=args,
             run=state,
-            gate=gates.Gates(state=state, supplied=supplied),
+            gate=gates.Gates(state=state, supplied=supplied, backup_ages=_backup_ages(entry)),
             started=started,
             progress=progress,
         )
