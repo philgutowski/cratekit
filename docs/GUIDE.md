@@ -1369,7 +1369,8 @@ unattended run needs, each a refusal before any provider call:
   continue is kept.
 - A firing of the schedule refused for no internet (U1140), or because a drive
   is not mounted (U1199), tries again later in the same budget window, so
-  plugging the drive or the power back in is enough. On macOS, with the night's agent installed, it
+  plugging the drive or the power back in is enough while a try is left, about
+  three hours after the refusal on a Mac that stays awake. On macOS, with the night's agent installed, it
   writes a second agent, `cratekit.sync-night-retry.plist`, that runs `crate
   sync night --retry` an hour later and then each hour, the last at least an
   hour before the window ends (`budget_window.until`, noon) and never more
@@ -5668,7 +5669,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
 | `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
 | `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
-| `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. A scheduled night pass tries again by itself, hourly in its own window. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |
+| `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. A scheduled night pass tries again by itself up to three times, hourly in its own window. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |
 | `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. On a root that is an empty mount point, a mirror holding files and no marker is refused `backup-destination-foreign` first: mounting the volume answers that too. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |

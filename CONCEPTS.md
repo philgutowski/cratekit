@@ -1204,7 +1204,9 @@ unattended apply found rekordbox open or a backup stale) and `ok`. A source that
 `crate sync night` (`cli/sync_night.py`, U293): `crate sync land` run with
 nobody watching, for a schedule at any hour, stopping at the landing's gate. It
 answers no gate, refuses first when the library root or the staging folder is
-on a drive that is not mounted (`library-volume-not-mounted`, U982), then beside
+on a drive that is not mounted (`library-volume-not-mounted`, U982) or another
+drive is in the library's place (`library-volume-mismatch`, U1199), a drive away
+or no internet scheduling its hourly **retry** (`cli/night_retry.py`), then beside
 rekordbox, a live job driver, the staging lock and a staging folder holding
 what a landing takes, holds the **night's
 budget** (`[provider] night_calls`, 1,200, noon to noon across every firing,
