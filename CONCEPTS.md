@@ -1563,7 +1563,8 @@ An answer recorded only over the plan its screen showed: `crate run decide`
 given `--expect-digest`, refused and nothing recorded unless the run offers
 that digest for the gate now (U962). The menu bar app answers as the actor
 `app`, always bound on a gate that shows a plan, and mints the backup
-acknowledgment only by the ages rule a session's answer takes. A paired
+acknowledgment only by the ages rule a session's answer takes, which every
+live write over it judges again (U1177). A paired
 phone's Approve does the same as its own id (see Phone actor).
 
 ### Phone actor

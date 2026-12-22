@@ -602,7 +602,13 @@ per kind of change with a count above zero, then each track with its removal,
 favourite, genre, vocals answer, or energy band and folder move in words.
 Everything else the gate carries, the prompt, the digest, whether the gate is
 explicit and writes the database, every fact in key order and the cut when the
-run kept the screen short, sits under **Details**, closed by default. Any
+run kept the screen short, sits under **Details**, closed by default. Before
+it shows a gate that writes the database the window runs `crate --output json
+session ack --as app` (U1177), and when that neither mints nor finds an
+acknowledgment it offers no answer but Dismiss and says in its place what is
+missing: `Approve waits for a backup` when a backup is five days old or of
+unknown age, `Approve waits for the library drive` when the volume is away,
+with the check's ages and the engine's message under Details. Any
 other gate says it has no summary there, with its facts under Details too and
 any option it cannot answer said in view. A gate with no screen to show says
 so, its reason and the command that shows it again under Details, and offers
@@ -5566,8 +5572,10 @@ crate session ack --as app
 
 It mints only while both backup ages are under five days, and refuses
 otherwise, or when either age is unknown, as
-`backup-acknowledgment-backup-too-old`; an acknowledgment already valid is
-reported, not minted again. When it can tell the library volume is not at
+`backup-acknowledgment-backup-too-old`; an acknowledgment already valid, of
+either rule, is reported, not minted again, only while both ages read under
+five days now, and over an older one it refuses the same way and leaves the
+record as it is (U1177). When it can tell the library volume is not at
 the configured root, every way of minting, from a terminal or in one
 command, refuses before it reads an age or writes
 anything, as `library-volume-unmounted` or `library-volume-mismatch`, and
@@ -5583,6 +5591,24 @@ system's mount folders. The app is held to the ages even at a terminal,
 and so is an answer to the gate given `--actor app`. The record says which
 rule minted it, `session-ages` or `terminal`, and in `decided_by` who
 answered, `session`, `app` or the name given.
+
+**The ages are read again at the write** (U1177). An acknowledgment minted
+by the ages rule, by a session, the app or a phone, answers for its twelve
+hours only while both backups stay under five days: every live write reads
+both ages again, after the library volume is checked and before the session
+lock is taken, and refuses `backup-acknowledgment-backup-too-old` with the
+remedy `run-backup` once either is five days old or of unknown age, so
+nothing is written, the session log included. Run `crate backup run`, which
+no age ever refuses, then answer again. An acknowledgment a person gave at a
+terminal is judged by its twelve hours alone, as before, and a restore or
+the rebuild's membership recovery reads no age at all. Every gate of a verb
+that writes the database shows the ages under `backup_ages`, as read when
+the gate stopped: each portion's age, the acknowledgment's rule, who decided
+it and when it expires, and for one the ages rule minted, `refuses_from`,
+when the oldest backup turns five days. It is for reading only: the gate's
+digest and what its answer binds to never include it. Each session record
+names the rule its acknowledgment was minted by and who decided it, in
+`acknowledgment_rule` and `acknowledgment_decided_by`.
 
 ## Safety
 

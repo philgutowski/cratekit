@@ -52,9 +52,15 @@ backup; its Library section says while one runs or what an owed one waits
 for. **The backup acknowledgment** is one
 command since U184, `crate session ack --as session`, with no gate and no run
 left waiting; since U138 the verb accepts that answer with no controlling
-terminal and itself refuses unless both ages are under five days. Until the
-installed copy carries U184, use the gate; until it carries U138, run it
-under `script -q /dev/null`. Answer as `session` either way.
+terminal and itself refuses unless both ages are under five days. Since
+U1177 the ages are read again at every live write an acknowledgment the
+ages rule minted answers for, so a sitting that runs past the moment a
+backup turns five days is refused `backup-acknowledgment-backup-too-old` at
+its next write: run `crate backup run`, then the same command again, which
+also refuses over a valid record while an age is five days or more and
+leaves that record as it is. Until the installed copy carries U184, use the
+gate; until it carries U138, run it under `script -q /dev/null`. Answer as
+`session` either way.
 
 **A rehearsal is read off the gate, not assumed** (U1092, decided by Phillip
 on 2026-12-09): a landing's gate says in `rehearsal requirement` whether its
