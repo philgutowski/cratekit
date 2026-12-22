@@ -3438,3 +3438,32 @@ def test_a_resort_whose_backups_turn_five_days_after_its_gate_writes_nothing(
     assert "backup-acknowledgment-backup-too-old" in json.dumps(ran), ran
     assert [item.state for item in _items(job_id)] != [jobs.ItemState.DONE]
     assert _membership(configured, native) == before
+
+
+def test_a_rebuild_whose_backups_turn_six_days_after_its_gate_still_writes(
+    configured, native, monkeypatch
+):
+    """U1177, the review's round two: `crate rebuild` is the membership recovery the
+    card exempts, so the ages an ages rule acknowledgment answers for are not read
+    again at its write. Minted over backups four days twenty hours old, the queued
+    job runs over backups six days old and writes the tree."""
+    from datetime import UTC, datetime, timedelta
+
+    from cratekit.core import backup_facts
+
+    def aged(old: timedelta) -> None:
+        now = datetime.now(UTC)
+        for portion in backup_facts.Portion:
+            backup_facts.record(configured, portion, completed_at=now - old, destination="/backups/probe")
+
+    _identity_agrees(configured, monkeypatch)
+    aged(timedelta(days=4, hours=20))
+    minted = session.record_acknowledgment(configured, decided_by=session.SESSION_ACTOR)
+    assert minted.rule == session.RULE_SESSION_AGES
+    before = _membership(configured, native)
+    _, queued = _drive(["rebuild", "--actor", "a-person"])
+    job_id = queued["data"]["job_id"]
+    aged(timedelta(days=6))
+    _drive(["rebuild", "--actor", "a-person", "--job", job_id])
+    assert [item.state for item in _items(job_id)] == [jobs.ItemState.DONE]
+    assert _membership(configured, native) != before
