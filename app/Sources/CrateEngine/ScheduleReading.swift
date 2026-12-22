@@ -1,5 +1,42 @@
 import Foundation
 
+/// A retry of a night refused for no internet (U1140), as `crate schedule
+/// show` reads it in `summary.schedule.retry` (U1186).
+public enum NightRetry: Equatable, Sendable {
+    /// `retry` is null: no retry is pending.
+    case none
+    /// `pending: ...`, the verb's own words, its hour among them.
+    case pending(String)
+    /// Any other words the verb said of it: a retry it could not read, or
+    /// one kept with no agent to run it.
+    case problem(String)
+    /// The key is missing or not text, so whether one is pending is unknown.
+    case notShown
+
+    /// The verb's prefix on a retry still to come (`schedule._retry_line`).
+    static let pendingPrefix = "pending: "
+
+    init(_ value: JSONValue?) {
+        switch value {
+        case .null?: self = .none
+        case .string(let words)?:
+            self = words.hasPrefix(Self.pendingPrefix)
+                ? .pending(String(words.dropFirst(Self.pendingPrefix.count))) : .problem(words)
+        default: self = .notShown
+        }
+    }
+
+    /// The window's line for it, nil when none is pending.
+    public var line: MenuLine? {
+        switch self {
+        case .none: return nil
+        case .pending(let words): return MenuLine(.item, "Night retry pending: \(words)")
+        case .problem(let words): return MenuLine(.problem, "Night retry: \(words)")
+        case .notShown: return MenuLine(.item, "Night retry: not shown by this crate")
+        }
+    }
+}
+
 /// The night pass's schedule as `crate schedule show` reads it (U1074): the
 /// app reads and runs the schedule verbs and holds no scheduling logic.
 public struct ScheduleReading: Equatable, Sendable {
@@ -19,6 +56,8 @@ public struct ScheduleReading: Equatable, Sendable {
     public let problems: [String]
     /// The installation's names the agent carries, which a change runs under.
     public var environment: [String: String] = [:]
+    /// A retry of a night refused for no internet (U1186).
+    public var retry: NightRetry = .notShown
 
     /// Read the envelope's `data`.
     public static func decode(_ data: JSONValue) throws -> ScheduleReading {
@@ -38,7 +77,8 @@ public struct ScheduleReading: Equatable, Sendable {
             next: schedule["next"]?.stringValue ?? "unknown",
             nextRun: schedule["next_run"]?.stringValue,
             problems: problems,
-            environment: (schedule["environment"]?.objectValue ?? [:]).compactMapValues(\.stringValue))
+            environment: (schedule["environment"]?.objectValue ?? [:]).compactMapValues(\.stringValue),
+            retry: NightRetry(schedule["retry"]))
     }
 
     /// What a run of `crate schedule show` came to. An agent that is not the
@@ -168,6 +208,7 @@ public enum ScheduleMenu {
                 made = [MenuLine(.item, "Schedule: off, nothing installed (launchd: \(found.loaded))")]
             }
             made += found.problems.map { MenuLine(.problem, "Schedule: \($0)") }
+            if let retry = found.retry.line { made.append(retry) }
         }
         if let said = state.said { made.append(MenuLine(.item, said)) }
         if let problem = state.problem { made.append(MenuLine(.problem, problem)) }
