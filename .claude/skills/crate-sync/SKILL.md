@@ -101,6 +101,32 @@ and branch on `data.summary.night.outcome`:
 
     crate --output json sync land
 
+**Only some playlists (U1167).** When Phillip asks to land just some new
+account playlists, not a full pass, run the same pass with one `--only` per
+playlist, each its URL, its id or its exact name on the account:
+
+    crate --output json sync land --only "FIRST PLAYLIST" --only "SECOND PLAYLIST"
+
+It is an ordinary pass over those playlists, so everything below holds as
+written: their INBOX playlists, twins, marks and filing are a full pass's,
+and the next full pass does not take them again. Like every pass, it also
+lists and lands the tracks earlier taken playlists still owe, into their own
+INBOX playlists, and it leaves the downloads `crate organize` and `sync pair`
+queued for the next full pass. Never build the route by
+hand (`intake playlist`, `intake missing`, `acquire download`, `intake land`),
+which lands one batch with no INBOX playlist per account playlist, no twin
+and no mark. A refusal `sync-only-refused` names each playlist it cannot take
+and has queued nothing. Where an earlier pass holds a named playlist, a step
+names that pass's `crate sync land --pass-run`, the way it lands; where a job
+queued by hand holds it, a step names how to cancel that job, after which
+the same `--only` takes it as a pass. Every way on a stopped `--only` pass
+prints keeps its `--only`; never run a pass without it in its place. Carry
+the refusal into the report.
+`data.summary.only.left` of the run that started the pass names the new
+playlists left for the next pass, which the report lists; keep it, since a
+pass continued with `--pass-run` alone, as any pass is, does not list the
+account again and carries no `only`.
+
 One verb runs the whole pass: `sync all`, the intake jobs it queued, the
 missing list, the download, then the tail of `tag folder`, `tag guess`,
 `analyze run`, `analyze restamp` and `name apply` over the staging folder, the
@@ -329,7 +355,8 @@ take it as any provider stop, after the hour.
   release`. Name each twin with a hold and its count in the report.
 
 A track the account lists that the library lacks is queued once, an `intake
-playlist` job under no run. **The next pass takes it** to its landing, as it
+playlist` job under no run. **The next pass takes it** (a pass `--only`
+filters leaves it for the one after) to its landing, as it
 takes the account mirror's downloads (U227), since this step runs after this
 pass's download; the report says so, naming `data.summary.totals.queued_jobs`.
 A pass whose own download step comes after the queue (one started once the

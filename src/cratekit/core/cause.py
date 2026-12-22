@@ -1320,6 +1320,10 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "provider-account-rebind-held": ExitCode.PRECONDITION,
         # A rebinding with nobody at a terminal to ask for it.
         "provider-account-rebind-no-terminal": ExitCode.ACK_REQUIRED,
+        # ── U1167's refusal ──
+        # ``--only`` named a playlist the account does not list, a name two of
+        # its playlists share, or one the pass would not take; nothing queued.
+        "sync-only-refused": ExitCode.PRECONDITION,
     }
 )
 
