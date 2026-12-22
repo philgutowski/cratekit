@@ -101,6 +101,22 @@ and branch on `data.summary.night.outcome`:
 
     crate --output json sync land
 
+**Only some playlists (U1167).** When Phillip asks to land just some new
+account playlists, not a full pass, run the same pass with one `--only` per
+playlist, each its URL, its id or its exact name on the account:
+
+    crate --output json sync land --only "FIRST PLAYLIST" --only "SECOND PLAYLIST"
+
+It is an ordinary pass over those playlists alone, so everything below holds
+as written: their INBOX playlists, twins, marks and filing are a full pass's,
+and the next full pass does not take them again. Never build the route by
+hand (`intake playlist`, `intake missing`, `acquire download`, `intake land`),
+which lands one batch with no INBOX playlist per account playlist, no twin
+and no mark. A refusal `sync-only-refused` names each playlist it cannot take
+and has queued nothing; carry it into the report. `data.summary.only.left`
+names the new playlists left for the next pass, which the report lists.
+Continue it with `--pass-run` alone, as any pass.
+
 One verb runs the whole pass: `sync all`, the intake jobs it queued, the
 missing list, the download, then the tail of `tag folder`, `tag guess`,
 `analyze run`, `analyze restamp` and `name apply` over the staging folder, the
