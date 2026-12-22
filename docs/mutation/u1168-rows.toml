@@ -1,0 +1,163 @@
+name = "u1168"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_rejected_twin_only"
+description = "_settle: a rejected answer settles for the mark too, so a pass's mark takes a playlist a track it wants is not in"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''                    rejected_settles
+                    and found.state is match.MatchState.MISSING'''
+new = '''                    True
+                    and found.state is match.MatchState.MISSING'''
+
+[[rows]]
+id = "A2_twin_reads_rejected"
+description = "_read_now: the twin's reading no longer settles a rejected answer, so its twin is refused"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''rejected_settles=True)'''
+new = '''rejected_settles=False)'''
+
+[[rows]]
+id = "A3_rejected_why"
+description = "_settle: settle every missing track for the twin, not only a rejected one, so a track still missing plans the twin"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''found.why == match.Why.VERDICT_REJECTED'''
+new = '''found.why != match.Why.VERDICT_REJECTED'''
+
+[[rows]]
+id = "A4_mark_music_guard"
+description = "plan_job: drop the music folder check, so an unmounted volume reads every track as missing"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''    if any(entry.planned and entry.wanted for entry in decided):
+        _music_or_refuse'''
+new = '''    if False:
+        _music_or_refuse'''
+
+[[rows]]
+id = "A5_twin_music_guard"
+description = "_read_now: drop the music folder check, so an unmounted volume reads every track as missing"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''    if entry.wanted:
+        _music_or_refuse(cfg, job.job_id, nothing=NO_TWIN)'''
+new = '''    if False:
+        _music_or_refuse(cfg, job.job_id, nothing=NO_TWIN)'''
+
+[[rows]]
+id = "A6_lacking_reason"
+description = "plan_job: the landing steps for any unfinished reason, so an unfinished job is told to run a verb that refuses it"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''    lacking = all(entry.reason == ROWS_OUTSTANDING for entry'''
+new = '''    lacking = all(entry.reason in UNFINISHED for entry'''
+
+[[rows]]
+id = "A7_mark_lands_steps"
+description = "plan_job: drop the landing steps from the refusal of a track still missing"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''        steps=(*lands(job.job_id), f"then run crate sync mark --job {job.job_id} again")
+        if lacking else (),'''
+new = '''        steps=(),'''
+
+[[rows]]
+id = "A8_twin_state_guard"
+description = "twin_job: drop the refusal of a hand job not succeeded, so its tracks never resolved plan a twin"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''    if job.state is not jobs.JobState.SUCCEEDED:
+        raise _blocked_job(
+            f"job {job.job_id} is {job.state}, not succeeded'''
+new = '''    if False:
+        raise _blocked_job(
+            f"job {job.job_id} is {job.state}, not succeeded'''
+
+[[rows]]
+id = "A9_hand_job_read"
+description = "twin_job: never read a hand job against the library now, the refusal of main"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''    if not count and not run:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "A10_outstanding_refusal"
+description = "twin_job: plan the twin though a track is still missing"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''        if entry.outstanding:
+            raise _blocked_job('''
+new = '''        if False:
+            raise _blocked_job('''
+
+[[rows]]
+id = "A11_count_after_read"
+description = "twin_job: count nothing after the reading, so a settled hand job is refused as before"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''        count = len(missing_cli.job_reports(store, job))'''
+new = '''        count = 0'''
+
+[[rows]]
+id = "A12_twin_refusals"
+description = "_read_now: read no refusal for good of the job's own download, so a refused track refuses the twin"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''    refusals = _refusals(store, cfg, name, frozenset({entry.identity}))
+    _settle([entry]'''
+new = '''    refusals = {}
+    _settle([entry]'''
+
+[[rows]]
+id = "A13_lands_command"
+description = "lands: name the run form of intake missing, a command that refuses a job id"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''f"list what it lacks with crate intake missing --job {job_id}, download that list "'''
+new = '''f"list what it lacks with crate intake missing --run {job_id}, download that list "'''
+
+[[rows]]
+id = "A14_twin_names_missing"
+description = "twin_job: the refusal no longer names the tracks still missing"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''                + "; ".join(f"{row['track']} ({row['why']})" for row in entry.outstanding),
+                *lands(job.job_id),'''
+new = '''                + "some tracks",
+                *lands(job.job_id),'''
+
+[[rows]]
+id = "S1_pass_job_not_whole"
+description = "_lone_job, existing (U1116): a pass's job not owned whole is not refused, so its twin is made off its landing"
+file = "src/cratekit/sync/mark_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''    if run and not whole:'''
+new = '''    if run and False:'''
+
+[[rows]]
+id = "S2_kept_playlist"
+description = "_named, existing (U1139): a playlist a label, set or mirror keeps gets a twin"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_owned_whole_twins.py", "tests/test_sync_held_back.py", "tests/test_owned_whole.py", "tests/test_sync_mark.py", "tests/test_sync_twins.py"]
+old = '''        if one.identity in excluded:'''
+new = '''        if False:'''
