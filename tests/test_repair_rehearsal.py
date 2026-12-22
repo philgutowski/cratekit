@@ -266,6 +266,22 @@ def test_a_rehearsal_that_touched_a_music_file_is_refused_as_the_defect_it_is(
     assert str(deep) in out["cause"]["message"] and "defect" in out["cause"]["message"]
 
 
+def test_a_rehearsal_that_left_a_live_state_file_is_refused_as_the_defect_it_is(
+    acknowledged, monkeypatch
+):
+    test_repair_rows.build(acknowledged)
+    real = repair_rows.row_defaults.apply_rows
+
+    def meddles(cfg, db, plan, **kwargs):
+        (config.library_state_dir(acknowledged) / "left-behind.json").write_text("{}")
+        return real(cfg, db, plan, **kwargs)
+
+    monkeypatch.setattr(repair_rows.row_defaults, "apply_rows", meddles)
+    code, out = drive(["repair", "rows", "--rehearse"])
+    assert code != int(ExitCode.OK)
+    assert "left-behind.json" in str(out["cause"]) and "defect" in out["cause"]["message"]
+
+
 def test_a_missing_music_folder_is_witnessed_as_absent(tmp_path, acknowledged):
     gone = dataclasses.replace(
         acknowledged, library=dataclasses.replace(acknowledged.library, music_dir="nowhere")
