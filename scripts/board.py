@@ -31,6 +31,10 @@ DEPENDS_RE = re.compile(r"^\*\*Depends on:\*\*\s*(.+)$", re.MULTILINE)
 CLOSES_WITH_RE = re.compile(r"^\*\*Closes with:\*\*\s*(.+)$", re.MULTILINE)
 ISSUE_REF_RE = re.compile(r"#(\d+)")
 UNIT_TITLE_RE = re.compile(r"^U(\d+):")
+# What an attended card needs at the sitting (U1185), the line under its Depends on.
+NEEDS_RE = re.compile(r"^\*\*Needs:\*\*[ \t]*(.*)$", re.MULTILINE | re.IGNORECASE)
+NEEDS_VOCAB = ("account", "database", "rekordbox", "phone", "hands")
+HEAVY_NEEDS = frozenset({"rekordbox", "database"})
 
 
 class Fail(Exception):
@@ -174,6 +178,21 @@ def parse_deps(body: str) -> list[int] | None:
     return [int(n) for n in ISSUE_REF_RE.findall(match.group(1))]
 
 
+def parse_needs(body: str | None) -> set[str] | None:
+    """An attended card's needs, lower cased: set() for `none`, None for no line or an empty one.
+
+    A word outside `NEEDS_VOCAB` is kept as written, so the listing can show a typo
+    rather than guess at it.
+    """
+    match = NEEDS_RE.search(body or "")
+    if not match:
+        return None
+    words = {w.strip(".") for w in re.split(r"[\s,]+", match.group(1).lower())} - {""}
+    if not words:
+        return None
+    return set() if words == {"none"} else words
+
+
 def closes_with(body: str) -> list[int]:
     """A residual finding waits on whichever unit closes it, if one does."""
     match = CLOSES_WITH_RE.search(body or "")
@@ -191,7 +210,7 @@ def build_graph(issues: list[dict]) -> dict:
             "closed": issue["state"] == "CLOSED", "labels": labels, "unit": is_unit,
             "attended": "attended" in labels,
             "deps": parse_deps(issue["body"]) if is_unit else closes_with(issue["body"]),
-            "body": issue["body"], "unblocks": [],
+            "needs": parse_needs(issue["body"]), "body": issue["body"], "unblocks": [],
         }
     for node in by_number.values():
         for dep in node["deps"] or []:
@@ -1555,6 +1574,27 @@ def cmd_cloud(args) -> int:
     return 0
 
 
+def _needs_label(needs: set[str] | None) -> str:
+    """A card's needs in words: the vocabulary's order, or why they are not stated."""
+    if needs is None:
+        return "not stated"
+    unknown = sorted(needs - set(NEEDS_VOCAB))
+    if unknown:
+        return "not stated: " + ", ".join(unknown)
+    if not needs:
+        return "nothing but the Mac"
+    return ", ".join(word for word in NEEDS_VOCAB if word in needs)
+
+
+def _needs_rank(needs: set[str] | None) -> tuple:
+    """Groups free of rekordbox and the database first, fewer needs first, unstated last."""
+    if needs is None or needs - set(NEEDS_VOCAB):
+        return (2,)
+    heavy = bool(needs & HEAVY_NEEDS)
+    order = tuple(NEEDS_VOCAB.index(word) for word in NEEDS_VOCAB if word in needs)
+    return (int(heavy), len(order), order)
+
+
 def cmd_local(args) -> int:
     """The work only Phillip's Mac can do: every open card labelled attended."""
     graph = build_graph(load_issues())
@@ -1570,13 +1610,25 @@ def cmd_local(args) -> int:
         (waiting if still else ready).append((node, still))
     if ready:
         print(f"Ready at your Mac ({len(ready)}):")
+        groups: dict[tuple, list[dict]] = {}
         for node, _ in ready:
-            print(f"  #{node['number']:<4} {node['title'][:76]}")
+            groups.setdefault(_needs_rank(node["needs"]), []).append(node)
+        for rank in sorted(groups):
+            members = groups[rank]
+            heading = "not stated" if rank == (2,) else _needs_label(members[0]["needs"])
+            print(f"  Needs {heading} ({len(members)}):")
+            for node in members:
+                line = f"    #{node['number']:<4} {node['title'][:76]}"
+                if rank == (2,) and node["needs"] is not None:
+                    unknown = sorted(node["needs"] - set(NEEDS_VOCAB))
+                    line += "  (unknown need: " + ", ".join(unknown) + ")"
+                print(line)
     if waiting:
         print(f"Waiting on the cloud ({len(waiting)}):")
         for node, still in waiting:
             on = ", ".join(f"#{d}" for d in still)
-            print(f"  #{node['number']:<4} {node['title'][:60]}  (after {on})")
+            print(f"  #{node['number']:<4} {node['title'][:60]}  "
+                  f"[needs {_needs_label(node['needs'])}]  (after {on})")
     print("Read one with: .venv/bin/python scripts/board.py show N")
     return 0
 
