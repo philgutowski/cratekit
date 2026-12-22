@@ -61,12 +61,13 @@ from cratekit.tagging.catalogues import (
     unread_outcome,
 )
 
-#: The last bracketed group of a title, left out of the Discogs query.
-_LAST_GROUP = re.compile(r"\s*\([^()]*\)\s*$")
-
 
 def _last_group_stripped(value: str) -> str:
-    return _LAST_GROUP.sub("", value).strip()
+    """``value`` less the round bracketed group it ends with, left out of the Discogs query."""
+    from cratekit.acquire import brackets  # here, so the doctor's help loads no more for it
+
+    before, _inside = next(brackets.trailing_groups(value, brackets.ROUND), (value, ""))
+    return before.strip()
 
 
 def _track_asked(track: str) -> str:
