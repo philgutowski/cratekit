@@ -283,9 +283,22 @@ def test_one_command_reports_a_valid_acknowledgment_and_does_not_mint_again(
     assert _waiting_runs() == []
 
 
-def test_a_valid_acknowledgment_a_person_minted_is_reported_over_old_backups(installed):  # noqa: F811
-    """Valid is what every destructive verb's gate accepts, whoever minted it."""
+def test_a_valid_acknowledgment_a_person_minted_is_refused_over_old_backups_and_kept(installed):  # noqa: F811
+    """U1177: the session answers only by the ages, so a valid terminal record over
+    backups thirty days old is refused as the mint refuses, and left as it was."""
     _backed_up(installed, files=timedelta(days=30), database=timedelta(days=30))
+    exited(_answered_by("a-person"))
+    written = session.ack_path(installed).read_bytes()
+
+    envelope = exited(_drive(ONE_COMMAND), ExitCode.ACK_REQUIRED)
+    assert envelope["cause"]["reason"] == "backup-acknowledgment-backup-too-old", envelope
+    assert envelope["cause"]["remediation"]["remedy"] == "run-backup", envelope
+    assert "files portion is 30.0 days old" in envelope["cause"]["message"], envelope
+    assert session.ack_path(installed).read_bytes() == written
+
+
+def test_a_valid_acknowledgment_a_person_minted_is_reported_over_young_backups(installed):  # noqa: F811
+    _backed_up(installed, files=timedelta(days=4), database=timedelta(days=4))
     exited(_answered_by("a-person"))
     written = session.ack_path(installed).read_bytes()
 

@@ -1482,12 +1482,20 @@ def rebuild_tree(
     The membership writer opens the session with ``Purpose.REBUILD`` and
     ``Intent.RECOVERY``, which shed more latches than a rebuild answers; the
     surplus is put back first, by ``session.assert_no_unresolved_session`` and
-    :func:`assert_no_latched_restore`.
+    :func:`assert_no_latched_restore`, and for any ``workflow`` but the
+    rebuild's own, route resort's, the backup ages a recovery does not read
+    (U1177).
     """
     source = registry.derivation_source(tree_id)
     tree_registry.assert_rebuildable(tree_id, source)
     session.assert_no_unresolved_session(cfg)
     assert_no_latched_restore(cfg)
+    if workflow != REBUILD_WORKFLOW:
+        # A WRITE THAT BORROWS THE ENGINE READS THE AGES (U1177): the recovery
+        # intent exempts the rebuild's own membership recovery alone, so route
+        # resort's live write is judged as every write over an ages rule
+        # acknowledgment is, before anything is derived or written.
+        session.assert_backup_acknowledged(cfg)
     tree = _Tree(
         cfg, db, tree_id, registry, declared, tuple(rows), root_exists, prefix_map,
         analysis_roots, workflow,

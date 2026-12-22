@@ -824,6 +824,26 @@ def test_the_night_record_carries_the_rehearsal_verdict_beside_the_gate_run(
     assert rows["sync.night.rehearsal_verdict"] == "differs-in-paths"
 
 
+def test_a_copy_the_pass_set_aside_is_named_in_the_record_and_its_last_reading(
+    machine, monkeypatch, tail
+):
+    """U1198: a night pass that kept one of two copies says where the other went."""
+    _ready(machine, monkeypatch, "101")
+    real = sync_night._summary
+    aside = [
+        {"kept": {"file": "9001.flac"}, "aside": [{"file": "1002.flac", "moved_to": "/x/1002.flac"}]},
+        {"kept": None, "aside": [{"file": "52.flac", "moved_to": "/x/52.flac"}]},
+    ]
+    monkeypatch.setattr(sync_night, "_summary", lambda env: {**real(env), "set_aside": aside})
+    drive(["sync", "night"])
+    assert "2 second copy(s) of one recording set aside" in _status()["line"]
+    _code, envelope = drive(["sync", "night", "--last"])
+    rows = {row["key"]: row["detail"] for row in envelope["data"]["checks"]}
+    assert rows["sync.night.set_aside"] == (
+        "1002.flac is now /x/1002.flac, 9001.flac kept; 52.flac is now /x/52.flac"
+    )
+
+
 def test_a_track_the_download_refused_is_named_in_the_record(machine, monkeypatch, tail):
     """Finding 7: a pass that waits at its gate is landed without its own run."""
     cfg, script = _ready(machine, monkeypatch, "101", "107", lossy=("107",))

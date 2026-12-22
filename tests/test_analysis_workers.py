@@ -7,6 +7,7 @@ handler key fails here; seams are bound with ``monkeypatch``.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import shutil
 import sys
@@ -27,6 +28,8 @@ from tests._containers import synth_container
 from tests.cli_drive import drive
 from tests.test_analysis import _FakeModel
 from tests.test_config import valid_data
+from tests.test_rb_writer_db import _build_disposable_database
+from tests.test_rebuild import _record_locations
 
 SRC_ROOT = Path(__file__).resolve().parent.parent / "src"
 VOCALS_SOURCE = SRC_ROOT / "cratekit" / "analysis" / "vocals.py"
@@ -1372,6 +1375,32 @@ def test_a_restamp_job_runs_pending_to_done_and_records_the_previous_value(
     assert sorted(path.name for path in folder.iterdir()) == ["high.flac", "low.flac", "untagged.flac"], (
         "a restamp writes one tag and renames nothing"
     )
+
+
+def test_a_restamp_changes_the_file_tag_and_leaves_the_database_as_it_was(
+    cfg, calibrated, folder, silence, monkeypatch
+):
+    """U1196: the restamp is exempt from the rehearsal rule because it writes no row, on a
+    database that holds one for this very file. A build that starts writing it must join
+    the rule, so this fails there and the exemption goes with it."""
+    track = place(folder, silence, "low", energylevel=7)
+    database = config.state_path("rekordbox_db", cfg)
+    _build_disposable_database(database)
+    _record_locations(database, {"1": str(track)})
+    bind_measuring(monkeypatch, {"low": 0})
+
+    def held() -> dict[str, str]:
+        return {
+            path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in sorted(database.parent.iterdir())
+        }
+
+    before = held()
+
+    driven_ok(["analyze", "restamp", str(folder)])
+
+    assert tags.read_energy_from_file(track) == energy.LEVEL_MIN
+    assert held() == before
 
 
 def test_a_file_whose_level_did_not_move_is_reported_unchanged_and_not_rewritten(

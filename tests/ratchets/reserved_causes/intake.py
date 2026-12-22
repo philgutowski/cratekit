@@ -149,7 +149,8 @@ KEBAB_LITERALS = {
         'nothing-to-file',
     ],
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
-    'intake/file_cli.py': ['intake-list-unusable'],
+    # 2026-12-22, U1194: intake file and intake shelve rehearse themselves.
+    'intake/file_cli.py': ['intake-file-nothing-to-rehearse', 'intake-file-rehearsed', 'intake-list-unusable'],
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/land_native.py': [
         'account-archive',
@@ -180,6 +181,7 @@ KEBAB_LITERALS = {
         'batch-already-filed',
         'batch-skipped',
         'intake-list-unusable',
+        'shelve-rehearsed',
     ],
     'intake/imported_cli.py': [
         'intake-export-is-stub',
@@ -189,6 +191,8 @@ KEBAB_LITERALS = {
         'not-imported',
         'path-permission-denied',
     ],
+    # 2026-12-22, U1180: the set's playlist written on a copy, and one with nothing to rehearse.
+    'intake/inspiration_cli.py': ['inspiration-nothing', 'inspiration-rehearsed'],
     'intake/ingest.py': [
         'intake-export-is-stub',
         'intake-list-unusable',
@@ -295,6 +299,7 @@ KEBAB_LITERALS = {
         'refill-nothing-planned',
         'refill-playlist-unfound',
         'refill-records-unreadable',
+        'refill-rehearsed',  # 2026-12-22, U1180: the refill written on a copy.
     ],
     'intake/repair.py': ['path-repair'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.

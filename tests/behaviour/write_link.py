@@ -24,6 +24,9 @@ def test_three_probe_values_written_behind_the_gate(stage, acknowledged):
     seed(acknowledged)
     argv = [*VERB, *_sets(f"101:{LINK}={HOUSE}", f"101:{ISRC}=", f"102:{ISRC}=")]
 
+    # ALWAYS REHEARSED FIRST, on a copy, writing nothing (U1180).
+    rehearsed = stage.json(*argv, "--rehearse")
+    assert rehearsed.code == OK, rehearsed.stdout
     assert stage.crate(*argv).code == int(ExitCode.DECISION_REQUIRED)
     refused = stage.json(*argv)
     assert refused.code == int(ExitCode.DECISION_REQUIRED), refused.stdout

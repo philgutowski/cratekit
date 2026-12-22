@@ -259,6 +259,30 @@ def test_a_dry_run_puts_no_file_back(keyed):
     assert envelope["data"]["totals"]["file_tags"]["read_back"] == 0
 
 
+def test_a_dry_run_over_kept_file_tags_changes_no_byte_of_the_library(keyed):
+    """U1196: the walk the restore's gate names writes no database, no state and no audio;
+    the one file it adds is the record of its own session, as every session keeps."""
+    cfg, _before, adopted = keyed
+
+    def held() -> dict[str, bytes]:
+        root = Path(cfg.library.root)
+        return {
+            str(path.relative_to(root)): path.read_bytes()
+            for path in sorted(root.rglob("*"))
+            if path.is_file()
+        }
+
+    before = held()
+    assert any(name.endswith(".flac") for name in before)
+    assert str(Path(cfg.library.db_path).relative_to(cfg.library.root)) in before
+
+    _restore(adopted, "--dry-run")
+
+    after = held()
+    (own,) = {name for name in {*before, *after} if before.get(name) != after.get(name)}
+    assert own not in before and own.startswith(".cratekit/history/sessions/")
+
+
 def test_a_record_it_cannot_read_refuses_before_the_database_is_replaced(
     keyed
 ):

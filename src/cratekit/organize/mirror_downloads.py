@@ -29,6 +29,9 @@ KIND = "mirror-downloads"
 
 TITLE = "queue for download each track added on the account to a mirrored playlist that the library lacks"
 
+#: What a rehearsal says of this step, which it never runs (U1194).
+NOT_QUEUED = "a download is queued only by the live apply, and queuing one writes no database row"
+
 #: The handler key a download is queued under, ``sync pair``'s own ``intake playlist`` job.
 HANDLER = "intake.playlist"
 
@@ -449,6 +452,8 @@ def add_step(cfg: config.Config, shared: Any, *, one_read: Any = None) -> Step:
     )
     if writes:
         step.apply = lambda: {"queued_jobs": write(cfg, planned), "queued": planned.tracks}
+        # A REHEARSAL QUEUES NO DOWNLOAD (U1194), and nothing here writes a row.
+        step.unrehearsed = NOT_QUEUED
     return step
 
 

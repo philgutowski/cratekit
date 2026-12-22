@@ -53,6 +53,9 @@ def test_collection_removal(stage, native_library, silence, monkeypatch, offline
     refused = stage.json(*VERB)
     assert refused.code == int(ExitCode.DECISION_REQUIRED), refused.stdout
     run_id = refused.envelope["run_id"]
+    # Every removal is rehearsed on a copy under its run before it applies (U1178).
+    rehearsed = stage.json("--run", run_id, *VERB, "--rehearse")
+    assert rehearsed.code == OK, rehearsed.stdout
     assert stage.decide(run_id, removed_cli.CONFIRM_GATE, "apply").code == OK
 
     acted = stage.json("--run", run_id, *VERB)

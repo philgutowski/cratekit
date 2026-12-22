@@ -25,6 +25,7 @@ from typing import Any
 
 from cratekit.core import config, rb_writer
 from cratekit.core.cause import refuse
+from cratekit.core.exit_codes import Remedy
 
 _ORIGIN = ("core", "rehearsal")
 
@@ -234,6 +235,30 @@ def _carry_installation_state(area: Area) -> None:
             config.atomic_write_bytes(data, config.state_path(key))
 
 
+#: The areas whose body is running now, innermost last (U1194).
+_RUNNING: list[Area] = []
+
+
+def assert_on_copy(db: Any, *, doing: str) -> None:
+    """Refuse ``db`` unless it is open on the copy of the rehearsal running now (U1194).
+
+    A write that leaves a live half out, as a shelve that renames no folder, is
+    a rehearsal's alone, so it asks here rather than trust a flag its caller passed.
+    """
+    opened = rb_writer.handle_path(db)
+    if _RUNNING and opened and Path(opened).resolve() == _RUNNING[-1].database.resolve():
+        return
+    raise refuse(
+        "internal-error",
+        f"{doing} was asked for on {opened or 'a handle that names no file'}, which is not "
+        f"the copy of a rehearsal running now, so nothing was written; this is a defect, "
+        f"report it",
+        remedy=Remedy.REPORT_DEFECT,
+        origin=_ORIGIN,
+        detail={"database": opened},
+    )
+
+
 @contextmanager
 def redirected(area: Area) -> Iterator[config.Config]:
     """Run the body with config and installation state pointed into the area.
@@ -249,9 +274,11 @@ def redirected(area: Area) -> Iterator[config.Config]:
     os.environ[config.ENV_CONFIG_DIR] = str(area.local / "config")
     os.environ[config.ENV_STATE_DIR] = str(area.local / "state")
     config.reset_cache()
+    _RUNNING.append(area)
     try:
         yield area.cfg
     finally:
+        _RUNNING.pop()
         for key, value in saved.items():
             if value is None:
                 os.environ.pop(key, None)

@@ -92,11 +92,11 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-22, U302: the export path and the convergence check left their modules.
     'write/routing_cli.py': [
-        'inbox-empty',
         'inbox-vocal-untagged',  # 2026-11-24, R-2062
         'internal-error',
         'job-unknown',
         'no-native-tree',
+        'pending-placements',  # 2026-12-22, U1194
         'refused-by-policy',
         'resort-again',
         'resort-artifacts',
@@ -136,20 +136,12 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-24, U958: the repair that numbers the product's playlists 1 to N.
     'write/numbers.py': ['decision-stale', 'repair-numbers', 'session-committed-unverified'],
-    'write/numbers_cli.py': ['numbers-held', 'numbers-nothing-to-write', 'numbers-written'],
     'write/row_defaults.py': [
         'decision-stale',
         'internal-error',
         'library-directory-missing',
         'repair-rows',
         'whitelist-violation',
-    ],
-    # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
-    'write/row_defaults_cli.py': [
-        'rows-defaults-nothing-to-write',
-        'rows-defaults-written',
-        'rows-file-id-undecidable',
-        'rows-file-id-unrenumbered',
     ],
     'write/row_link.py': [
         'decision-stale',
@@ -161,11 +153,6 @@ KEBAB_LITERALS = {
         'link-value-unheld',
         'repair-link',
         'whitelist-violation',
-    ],
-    # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
-    'write/row_link_cli.py': [
-        'rows-link-nothing-to-write',
-        'rows-link-written',
     ],
     'write/trees.py': [
         'catalog-tree-undeclared',

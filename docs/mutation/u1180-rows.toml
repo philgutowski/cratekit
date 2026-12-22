@@ -1,0 +1,248 @@
+name = "u1180"
+pass_kind = "light"
+
+# the shared helper
+
+[[rows]]
+id = "A1_refusal"
+description = "rehearsal_ask.assert_may_apply: refuse nothing, so any of the six applies unrehearsed"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_repair_rehearsal.py", "tests/test_inbox_refill_rehearsal.py", "tests/test_set_inspiration_rehearsal.py", "tests/test_mytags_vocals_rehearsal.py"]
+old = '''    if plan.needed is None or plan.found is None:
+        return
+    rehearsal_verbs.assert_may_apply('''
+new = '''    return
+    rehearsal_verbs.assert_may_apply('''
+
+[[rows]]
+id = "A3_prove"
+description = "Judged.prove: record no live apply as proven"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_repair_rehearsal.py", "tests/test_inbox_refill_rehearsal.py", "tests/test_set_inspiration_rehearsal.py", "tests/test_mytags_vocals_rehearsal.py"]
+old = '''            rehearsal_verbs.prove(self.verb, run_id, self.found, self.needed)'''
+new = '''            pass'''
+
+[[rows]]
+id = "A4_state_unwitnessed"
+description = "answer: leave the live state folder out of the witness"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_repair_rehearsal.py", "tests/test_inbox_refill_rehearsal.py", "tests/test_set_inspiration_rehearsal.py", "tests/test_mytags_vocals_rehearsal.py"]
+old = '''witness_state=True,'''
+new = '''witness_state=False,'''
+
+[[rows]]
+id = "A5_folders_unwitnessed"
+description = "music_folders: witness the music folder alone and none under it"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_repair_rehearsal.py"]
+old = '''        found.add(Path(base))'''
+new = '''        pass'''
+
+[[rows]]
+id = "A6_if_required"
+description = "answer: rehearse under --if-required though the rule requires none"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_inbox_refill_rehearsal.py", "tests/test_set_inspiration_rehearsal.py", "tests/test_mytags_vocals_rehearsal.py"]
+old = '''    if getattr(ctx.args, "if_required", False) and not plan.needed.required:'''
+new = '''    if False:'''
+
+# the repair verbs
+
+[[rows]]
+id = "Rn_classified"
+description = "repair numbers: read every write as an add, so the rule may read the plan skipped"
+file = "src/cratekit/cli/verbs/repair_numbers.py"
+surface = "user"
+tests = ["tests/test_repair_rehearsal.py", "tests/test_repair_numbers.py"]
+old = '''rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)'''
+new = '''rehearsal_rule.Classified(adds=len(changed), changes=0, changed=())'''
+
+[[rows]]
+id = "Rr_classified"
+description = "repair rows: read every write as an add, so the rule may read the plan skipped"
+file = "src/cratekit/cli/verbs/repair_rows.py"
+surface = "user"
+tests = ["tests/test_repair_rehearsal.py", "tests/test_repair_rows.py"]
+old = '''rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)'''
+new = '''rehearsal_rule.Classified(adds=len(changed), changes=0, changed=())'''
+
+[[rows]]
+id = "Rl_classified"
+description = "repair link: read every write as an add, so the rule may read the plan skipped"
+file = "src/cratekit/cli/verbs/repair_link.py"
+surface = "user"
+tests = ["tests/test_repair_rehearsal.py", "tests/test_repair_link.py"]
+old = '''rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)'''
+new = '''rehearsal_rule.Classified(adds=len(changed), changes=0, changed=())'''
+
+# the adding verbs
+
+[[rows]]
+id = "F1_refill_gaps"
+description = "refill classify: count no held membership the commit renumbers"
+file = "src/cratekit/intake/refill_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_refill_rehearsal.py", "tests/test_inbox_refill.py"]
+old = '''changed = tuple(land_native.gap_changes(plan.gaps))'''
+new = '''changed = ()'''
+
+[[rows]]
+id = "F2_refill_marked"
+description = "inbox_refill: never mark the live handle adds only"
+file = "src/cratekit/intake/refill_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_refill_rehearsal.py", "tests/test_inbox_refill.py"]
+old = '''adds_only=asked.adds_only)'''
+new = '''adds_only=False)'''
+
+[[rows]]
+id = "F3_refill_records"
+description = "_rehearse: plan the copy over the area's records and not the live library's"
+file = "src/cratekit/intake/refill_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_refill_rehearsal.py"]
+old = '''read=read, records=cfg,'''
+new = '''read=read,'''
+
+[[rows]]
+id = "F4_refill_jobs"
+description = "_rehearse: read the jobs from the area's redirected store"
+file = "src/cratekit/intake/refill_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_refill_rehearsal.py"]
+old = '''read=read, records=cfg,'''
+new = '''records=cfg,'''
+
+[[rows]]
+id = "I1_inspiration_gaps"
+description = "inspiration classify: count no held membership the commit renumbers"
+file = "src/cratekit/intake/inspiration_cli.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''changed = tuple(land_native.gap_changes(plan.gaps))'''
+new = '''changed = ()'''
+
+[[rows]]
+id = "I2_inspiration_marked"
+description = "intake_inspiration: never mark the live handle adds only"
+file = "src/cratekit/intake/inspiration_cli.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''adds_only=asked.adds_only)'''
+new = '''adds_only=False)'''
+
+[[rows]]
+id = "M1_carried"
+description = "mytags classify: count a value its row already carries as an add"
+file = "src/cratekit/vocals/mytags.py"
+surface = "user"
+tests = ["tests/test_mytags_vocals_rehearsal.py", "tests/test_metadata_cli.py"]
+old = '''        if value not in carried.get(str(item["content_id"]), ())
+'''
+new = ''''''
+
+[[rows]]
+id = "M2_unmarked"
+description = "mytags _committed: mark no handle adds only"
+file = "src/cratekit/vocals/mytags.py"
+surface = "user"
+tests = ["tests/test_mytags_vocals_rehearsal.py", "tests/test_metadata_cli.py"]
+old = '''with rb_writer.adds_only(db, classify(db, again).adds_only):'''
+new = '''with rb_writer.adds_only(db, False):'''
+
+[[rows]]
+id = "M3_recorded_live"
+description = "mytags_vocals: record the hand changes live under --rehearse"
+file = "src/cratekit/vocals/mytags.py"
+surface = "user"
+tests = ["tests/test_mytags_vocals_rehearsal.py"]
+old = '''standing_answers if rehearsing else answered_and_recorded'''
+new = '''answered_and_recorded'''
+
+# the set landing
+
+[[rows]]
+id = "L1_not_rehearsed"
+description = "_inspiration: leave the gate waiting with no rehearsal"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''        cause = _rehearsed(chain, argv, cause)'''
+new = '''        pass'''
+
+[[rows]]
+id = "L2_failed_silent"
+description = "_rehearsed: say a rehearsal it could not make as ok"
+file = "src/cratekit/cli/land_set.py"
+surface = "user"
+tests = ["tests/test_intake_land_set.py"]
+old = '''            REHEARSE, "warn",
+            f"the set's playlist needs a rehearsal'''
+new = '''            REHEARSE, "ok",
+            f"the set's playlist needs a rehearsal'''
+
+# what a rehearsal is kept under, and the witness's walk (review round one)
+
+[[rows]]
+id = "K1_key_refill_gaps"
+description = "inbox refill: keep a rehearsal under no held row its plan moves, so a gap opened since reads equal"
+file = "src/cratekit/intake/refill_cli.py"
+surface = "user"
+tests = ["tests/test_inbox_refill_rehearsal.py"]
+old = '''unsaid=writes.changed if writes is not None else (),'''
+new = '''unsaid=(),'''
+
+[[rows]]
+id = "K6_key_inspiration_gaps"
+description = "intake inspiration: keep a rehearsal under no held row its plan moves, so a gap opened since reads equal"
+file = "src/cratekit/intake/inspiration_cli.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''unsaid=(*joined, *(writes.changed if writes is not None else ())),'''
+new = '''unsaid=joined,'''
+
+[[rows]]
+id = "K2_key_joined"
+description = "intake inspiration: keep a rehearsal under neither the playlist joined nor the rows it lacks"
+file = "src/cratekit/intake/inspiration_cli.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''(plan.joins, *plan.lacking) if plan.joins else ()'''
+new = '''()'''
+
+[[rows]]
+id = "K3_walk_state"
+description = "music_folders: walk into Cratekit's own state folder"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_repair_rehearsal.py"]
+old = '''        inside[:] = [one for one in inside if Path(base, one) != state]
+'''
+new = ''''''
+
+[[rows]]
+id = "K4_nothing_marked"
+description = "Judged.adds_only: leave the handle of a plan that adds nothing unmarked"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''return self.needed is None or self.needed.classified.adds_only'''
+new = '''return self.needed is not None and self.needed.classified.adds_only'''
+
+[[rows]]
+id = "K5_found_by_name"
+description = "_counted: never find by name the playlist the write adds to"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''    if not target and plan.folder_id:
+        row = named_playlist_found(db, plan.name, plan.folder_id)
+        target'''
+new = '''    if False:
+        row = named_playlist_found(db, plan.name, plan.folder_id)
+        target'''
