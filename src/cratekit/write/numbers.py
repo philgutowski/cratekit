@@ -262,6 +262,20 @@ def held_moves(db: Any, playlist_ids: Iterable[str]) -> tuple[tuple[str, str, in
     )
 
 
+#: One membership where it stands: its id, its playlist, its place, whether it is live.
+Place = tuple[str, str, int | None, bool | None]
+
+
+def places(db: Any, playlist_ids: Iterable[str]) -> tuple[Place, ...]:
+    """Every membership of ``playlist_ids`` where it stands now, by its id, read from SQL (U1193).
+
+    What a rehearsal is kept under beside its plan. An empty id, a playlist
+    not made yet, holds none.
+    """
+    wanted = sorted({str(one) for one in playlist_ids if one})
+    return tuple(sorted(rb_writer.membership_rows(db, wanted))) if wanted else ()
+
+
 def plan(db: Any, declared: taxonomy.Taxonomy, *, named: Sequence[str] = ()) -> NumbersPlan:
     """The playlists in scope whose live rows are not 1 to N, planned on this handle."""
     paths = scope(db, declared, named)
