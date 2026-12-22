@@ -616,7 +616,7 @@ def _check_rekordbox_closed(inputs: _Inputs) -> Finding:
 def _dependency_reinstall(kind: str) -> str:
     """The command that resolves this copy's dependencies again inside its declared ranges."""
     if kind == "editable":
-        return "`.venv/bin/pip install -e '.[dev]'` in the checkout"
+        return "`pip install -e '.[dev]'` run by the checkout's own venv"
     return "`pipx reinstall cratekit`"
 
 
@@ -682,15 +682,21 @@ def _check_dependency_versions(inputs: _Inputs) -> Finding:
 
 
 def _release_of(version: str | None) -> tuple[int, ...] | None:
-    """The leading release numbers of ``version``, ``2.1.10`` of ``2.1.10.post1``, or None."""
+    """The release numbers of ``version``, ``2.1.10`` of ``2.1.10.post1`` or ``2.1.10+local``.
+
+    None for a pre or development release (``2.1.10rc1``, ``2.1.10.dev0``),
+    which PEP 440 orders below its release, so the check notes it as unread
+    rather than reading it as the release it precedes.
+    """
     if not version:
         return None
-    numbers: list[int] = []
-    for part in version.split("."):
-        if not part.isdigit():
-            break
-        numbers.append(int(part))
-    return tuple(numbers) or None
+    public = version.split("+", 1)[0]
+    parts = public.split(".")
+    if parts and parts[-1].startswith("post") and parts[-1][4:].isdigit():
+        parts = parts[:-1]
+    if not parts or not all(part.isdigit() for part in parts):
+        return None
+    return tuple(int(part) for part in parts)
 
 
 def _check_rekordbox_pins(inputs: _Inputs) -> Finding:

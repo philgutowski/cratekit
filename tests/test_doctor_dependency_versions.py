@@ -119,3 +119,11 @@ def test_the_reader_is_none_without_the_distribution(monkeypatch):
     monkeypatch.setattr(doctor_model.registry, "DISTRIBUTION", "cratekit-no-such-distribution")
     assert doctor_model._declared_dependency_ranges() is None
     assert doctor_model._installed_version("cratekit-no-such-distribution") is None
+
+
+def test_a_local_build_reads_by_its_release_and_a_pre_release_is_never_ok():
+    """Round one: a pre or dev release sorts below its bound, a local one is its release."""
+    checked(_on({"SQLAlchemy": "2.1.10+local", "rapidfuzz": "4.0.1"}), OK)
+    for early in ("2.1.10.dev0", "2.1.10rc1", "2.1.10.0a1"):
+        finding = _on({"SQLAlchemy": early, "rapidfuzz": "4.0.1"})
+        assert finding.status is INFO, (early, finding.detail)
