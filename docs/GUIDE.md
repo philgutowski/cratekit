@@ -2309,9 +2309,16 @@ analyze adopt` after the visit. Neither is a warning.
   `crate intake inspiration --job JOB` does the same for a set landed without
   it. The gate's `set tracks` is the count the playlist will hold: two heard
   versions resolving to one library row are held once, and a `set merged`
-  line says how many were (`1 heard twice, held once`).
+  line says how many were (`1 heard twice, held once`). `intake inspiration` is
+  on the rehearsal rule (U1180): its gate shows `plan writes`, `rehearsal
+  requirement` and `rehearsal_verdict`, each track it adds, the playlist and
+  the folder where it makes them an add, and each track the playlist already
+  holds that the write renumbers a change. A plan that only adds reads
+  `skipped` and is answered at once; an apply the rule requires a rehearsal for
+  is refused `rehearsal-required` until the same command with `--rehearse`
+  wrote it on a copy (`--if-required` rehearses only when the rule asks).
 - A row landed by an older version that will not load to a deck is mended by
-  `crate repair rows`.
+  `crate repair rows`, rehearsed first (`crate repair rows --rehearse`, below).
 
 #### Undo a false match
 
@@ -2827,7 +2834,10 @@ FOLDER --set JOB`, which stops at `intake.land.native`. Each set has a folder
 of its own, `set-JOB` inside download staging, so a set lands as its own batch
 with its own INSPIRATION playlist and a file another download left in
 staging is never moved or landed by it. A set whose every track is owned
-plans `intake inspiration --job JOB` to its gate instead. A refusal (two
+plans `intake inspiration --job JOB` to its gate instead, rehearsed on a copy
+first when the rule requires one (U1180), so the gate waits reading `equal` or
+`skipped`; a rehearsal it could not make is a warning naming the command that
+makes it. A refusal (two
 files `name apply` would give one name, a rehearsal that fails) ends that set
 alone, the files named and left in its folder, and the next set goes on; a
 track refused for good at the download is named and the set still lands. The
@@ -4236,7 +4246,8 @@ crate report library EXPORT
 crate report intake-aging EXPORT
 crate report genres
 crate repair paths
-crate repair numbers [--playlist NAME]
+crate repair numbers [--playlist NAME] [--rehearse]
+crate repair rows [--rehearse]
 crate inbox rotate
 ```
 
@@ -4345,7 +4356,15 @@ crate inbox rotate
   takes out the row whose stored number equals the row's shown position, so a
   playlist numbered with gaps loses the wrong track when you remove one by
   hand. Each playlist is shown with its row count and how far its numbers run,
-  at `repair.numbers.confirm`; no track joins or leaves. A playlist holding a
+  at `repair.numbers.confirm`; no track joins or leaves. It is rehearsed before
+  every apply that writes, as `repair rows` and `repair link` are (U1180):
+  `crate repair numbers --rehearse` writes the same plan on a copy of the
+  database, reads it back, checks the copy and records the digest, nothing in
+  the library written; each gate shows `plan writes`, `rehearsal requirement`
+  and `rehearsal_verdict`, and an approval no equal rehearsal of today's code
+  covers is refused `rehearsal-required`, whoever answered, naming the command
+  that rehearses it. A plan that writes nothing is asked as before and needs
+  none. A playlist holding a
   row whose removal mark cannot be read is shown and left alone. `crate
   doctor`'s `library.playlist_numbers` line counts the playlists it would
   number. Every track Cratekit adds to or removes from a playlist (`adopt
@@ -4378,7 +4397,13 @@ crate inbox rotate
   `--if-writes` ends a plan that writes nothing with no question. `inbox refill --pass
   PASS` refills a pass's mirrored INBOX playlists from the account, and `inbox
   refill --jobs JOB [JOB ...]` those a landing or `inbox split` gave jobs
-  named by hand (U1171). `crate
+  named by hand (U1171). It is on the rehearsal rule (U1180): each track it adds
+  is an add, and each row its playlist already holds that the write renumbers a
+  change, a removed row among them, so a playlist you emptied by hand in
+  rekordbox is refilled after `crate inbox refill --pass PASS --rehearse`, and
+  one that only gains tracks reads `skipped`. A track you take off the
+  playlist after a rehearsal makes a gap that rehearsal never closed, so the
+  gate asks for another, as `intake inspiration`'s does. `crate
   report intake-aging` reads every playlist in INBOX's Archive and its years,
   or in an `Old` not yet moved over, as `kept`, never stale, expired, undated
   or failed, whatever its age or date.
@@ -4813,7 +4838,7 @@ crate analyze vocals /path/to/folder [--recursive] [--unscored]
 crate analyze restamp /path/to/folder [--recursive] [--scored-by RUN_JOB_ID]
 crate analyze calibrate LIBRARY_ROOT --recursive
 crate analyze validate /path/to/labelled-folder
-crate metadata mytags-vocals [--apply]
+crate metadata mytags-vocals [--apply | --rehearse [--if-required]]
 ```
 
 - `analyze run` needs the `analysis` extra; `analyze vocals` needs the
@@ -4918,7 +4943,11 @@ crate metadata mytags-vocals [--apply]
   which plans again and writes nothing if the digest moved. A plan that names
   no value, none at all or a No vocals answer alone, asks nothing; values
   already on their rows are still shown and asked, and the apply counts them
-  `already`. Without
+  `already`. It is on the rehearsal rule (U1180): every tag it writes is new, so
+  its gate reads `skipped` unless it adds more than `gates.rehearsal_threshold`
+  tags or its write is unproven or changed since its last equal rehearsal, when
+  `crate metadata mytags-vocals --rehearse` writes them on a copy first and an
+  approval without it is refused `rehearsal-required`. Without
   a current backup acknowledgment `--apply` refuses before the gate.
 
 ### Build a set, master a recording
