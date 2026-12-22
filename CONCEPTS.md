@@ -1512,7 +1512,9 @@ lists the playlist (U1133, `twins.home_of`), where `sync twins` also moves one
 already landed. Never rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
-unless a landing of the same pass claims it and makes its twin (U1139).
+unless a landing of the same pass claims it and makes its twin (U1139). A
+playlist taken by hand gets its twin by its job too, once the tracks it lacked
+have landed, read against the library as it stands (U1168).
 
 *Avoid:* the INBOX playlist, or a mirror.
 
