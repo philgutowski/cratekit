@@ -660,3 +660,29 @@ def test_the_landing_prints_its_warnings_after_the_numbers_and_exits_0(
         "R-13 names `crate_sync.land`, as R-12 does: The highest, past a gap"
     )
     assert "read those entries before filing a card" in out
+
+
+def test_the_landing_reads_an_archived_open_entry_and_refuses_a_missing_ledger(
+    tmp_path, monkeypatch, capsys, board
+):
+    """Most open entries live in the archives; a missing ledger refuses with its cause."""
+    ledger, folder = _folder(tmp_path, **{"u1-a": _residual("New") + "In `jobs.drive`.\n"})
+    (tmp_path / "ledger").mkdir()
+    (tmp_path / "ledger" / "R-0001-R-0004.md").write_text(
+        "# Residual findings, R-1 to R-4\n\n## R-3. An archived one\n\nIn `jobs.drive`.\n"
+    )
+    overlaps = []
+    assert board.land_residuals(ledger, folder, overlaps=overlaps) == [(13, "New", False)]
+    assert overlaps == [(13, "jobs.drive", 3, "An archived one")]
+
+    root = tmp_path / "repo"
+    run = _seed(root)
+    folder = root / "docs" / "residuals"
+    (folder / "u9-a.md").write_text(_residual("Waits on a ledger"))
+    (root / "docs" / "residual-findings.md").unlink()
+    _commit(run, "u9")
+    monkeypatch.setattr(board, "LEDGER", root / "docs" / "residual-findings.md")
+    monkeypatch.setattr(board, "RESIDUALS_DIR", folder)
+    assert board.cmd_residuals(SimpleNamespace(land=True)) == 2
+    assert "nothing numbered, no residual ledger at" in capsys.readouterr().err
+    assert (folder / "u9-a.md").exists()
