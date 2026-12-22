@@ -9,6 +9,7 @@ KEBAB_LITERALS = {
     'sync/cli.py': [
         'not-built',
         'nothing-new',
+        'only-named',  # 2026-12-22, U1167: a source --only does not plan.
         'sync-playlists-unread',
         'sync-playlists-unreadable',
         'sync-playlists-withheld',
@@ -109,6 +110,7 @@ KEBAB_LITERALS = {
         'label-playlist-unreadable',
         'resolved-not-acquired',
         'set-playlist',
+        'sync-only-refused',  # 2026-12-22, U1167: --only names what the pass cannot take.
         'sync-source-lookups-failed',
     ],
     # 2026-11-05, U221: sync release lets a twin's held tracks go.
@@ -213,6 +215,7 @@ NAMED_WITHOUT_OWN = {
         'sync-pair-steps-unwritten',
     ],
     # 2026-11-05, U221.
+    'sync/playlists.py': ['sync-only-refused'],  # 2026-12-22, U1167: the --only refusal.
     'sync/release_cli.py': ['sync-release-not-a-twin', 'sync-release-unnamed'],
     # 2026-11-21, U320: the reader's refusal of rows a playlist served.
     'sync/removed.py': ['intake-list-unusable', 'keep-folder-unresolved'],  # U1059 joined 2026-12-03.
@@ -234,6 +237,7 @@ NAMED_WITH_OWN = {
         'label-debris',
         'label-folder',
         'set-playlist',
+        'sync-only-refused',  # 2026-12-22, U1167: the --only refusal.
     ],
     # 2026-11-05, U221.
     'sync/release_cli.py': ['sync-release-not-a-twin', 'sync-release-unnamed'],
@@ -269,7 +273,12 @@ LITERAL_HOLDERS = {
     ],
     # 2026-11-04, U202: the rekordbox side of a pair made from the account.
     'sync/pair_reverse.py': ['decision-stale'],
-    'sync/playlists.py': ['intake-list-unusable', 'label-playlist-unreadable', 'sync-source-lookups-failed'],
+    'sync/playlists.py': [
+        'intake-list-unusable',
+        'label-playlist-unreadable',
+        'sync-only-refused',  # 2026-12-22, U1167: the --only refusal.
+        'sync-source-lookups-failed',
+    ],
     # 2026-11-05, U221.
     'sync/release_cli.py': ['sync-release-not-a-twin', 'sync-release-unnamed'],
     # 2026-11-21, U288: the removal's stale plan and unverified read back.

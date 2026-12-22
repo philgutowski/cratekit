@@ -44,6 +44,14 @@ reads newest first (U1119), and last ``organize --only mirror`` waiting at
 the account gate, so the account's INBOX and genre tree follow rekordbox's
 with no step to remember (U1159); one whose landing waits or failed
 dispatches neither.
+
+``--only PLAYLIST`` (U1167) hands each named account playlist to ``sync all``,
+the pass's one source filter before queuing, and changes nothing after it: the
+named playlists are queued as a full pass queues them, so their landing's INBOX
+playlists, twins and marks are a full pass's, and every other new playlist is
+left unqueued and named under ``data.summary.only``. Such a pass takes no
+download ``crate organize`` or ``sync pair`` queued, which waits for a full
+pass, and is continued by ``--pass-run`` from its own jobs.
 """
 
 from __future__ import annotations
@@ -159,6 +167,11 @@ CLOSED_AGAIN = "closed_again"
 #: How many of the library's recent passes a refused ``--pass-run`` names.
 RECENT_PASSES = 5
 
+#: U1167. The flag naming the only account playlists a pass takes, handed to
+#: ``sync all`` as it came, and the summary key that names them and the rest.
+ONLY_FLAG = "--only"
+ONLY_KEY = "only"
+
 #: The seam every step goes through, shared with the tail's other verb.
 Child = tail.Child
 
@@ -185,6 +198,20 @@ def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
             "once the pass reaches its end (nothing to land, or the landing gate), plan "
             "crate sync pair for every marked pair under its own run and stop at its "
             "gates, answering neither; data.summary.pairs says how many pairs wait"
+        ),
+    )
+    parser.add_argument(
+        ONLY_FLAG,
+        action="append",
+        default=None,
+        dest="only",
+        metavar="PLAYLIST",
+        help=(
+            "take only this new account playlist, by its URL, its id or its exact name, "
+            "repeated for several: it lands with its INBOX playlist, twin and mark as a "
+            "full pass lands it, every other new playlist is left for the next pass and "
+            "named, and one the account does not list or the pass would not take "
+            "refuses by name before anything is queued"
         ),
     )
     parser.add_argument(
@@ -952,20 +979,26 @@ def _pair_job(job: jobs.Job) -> bool:
     )
 
 
-def _sync(report: _Pass, cfg: config.Config) -> str | None:
+def _sync(report: _Pass, cfg: config.Config, only: Sequence[str] = ()) -> str | None:
     """Run ``sync all`` and return the pass's run, or None when there is none to take.
 
     When it queued nothing, a single earlier pass with open intake jobs is
     taken; several are a person's choice and are named. The favourites write
     half's refusal is read out of a ``sync all`` that queued nothing, and the
-    step decided from what remains (U1014).
+    step decided from what remains (U1014). ``only`` is handed to it as typed
+    (U1167), and what it took and left is said.
     """
+    argv = ["sync", "all"]
+    for reference in only:
+        argv += [ONLY_FLAG, reference]
     try:
-        envelope = tail.required(report, SYNC, ["sync", "all"])
+        envelope = tail.required(report, SYNC, argv)
     except tail.Stop as stop:
         envelope = _queued_nothing(report, stop)
     _lift_failed_checks(report, envelope)
     summary = tail.summary_of(envelope)
+    if only:
+        _say_only(report, summary)
     run_id = str(summary.get("run_id") or envelope.get("run_id") or "")
     report.summary["pass_run"] = run_id
     report.summary["sync_run"] = run_id
@@ -1003,6 +1036,33 @@ def _sync(report: _Pass, cfg: config.Config) -> str | None:
         f"sync all queued {summary.get('queued', 0)} job(s) under run {run_id}",
     )
     return run_id
+
+
+def _say_only(report: _Pass, summary: dict[str, Any]) -> None:
+    """Name the playlists an ``--only`` pass took and every new one it left (U1167)."""
+    block = summary.get("playlists") if isinstance(summary.get("playlists"), dict) else {}
+    queued = [
+        str(one.get("name") or one.get("playlist_id") or "")
+        for one in block.get("queued") or ()
+        if isinstance(one, dict)
+    ]
+    left = [
+        str(one.get("name") or one.get("playlist_id") or "")
+        for one in block.get("left") or ()
+        if isinstance(one, dict)
+    ]
+    report.summary[ONLY_KEY] = {"taken": queued, "left": left}
+    report.check(
+        SYNC,
+        "info",
+        f"{ONLY_FLAG} takes {len(queued)} account playlist(s): {', '.join(queued) or 'none'}; "
+        + (
+            f"the {len(left)} other new playlist(s) are left for the next pass: "
+            + ", ".join(left)
+            if left
+            else "no other new playlist is left"
+        ),
+    )
 
 
 def _owed(run_id: str) -> bool:
@@ -1081,14 +1141,8 @@ def _take_mirror_downloads(report: _Pass, cfg: config.Config, run_id: str) -> li
     mirrored: list[str] = []
     paired: list[str] = []
     with jobs.open_store() as store:
-        for job in jobs.list_jobs(store, states=[jobs.JobState.QUEUED]):
+        for job in _unjoined_downloads(store, cfg):
             pair = sync_pair_step.pair_download(job)
-            if (
-                not (_mirror_download(job) or pair)
-                or job.library_id != cfg.library.volume_id
-                or _run_of(job)
-            ):
-                continue
             try:
                 jobs.join_run(store, job.job_id, run_id)
             except CratekitError:
@@ -1111,6 +1165,98 @@ def _take_mirror_downloads(report: _Pass, cfg: config.Config, run_id: str) -> li
             f"playlist into this pass, run {run_id}, so they land with it: {', '.join(paired)}",
         )
     return [*mirrored, *paired]
+
+
+def _unjoined_downloads(store: jobs.JobStore, cfg: config.Config) -> list[jobs.Job]:
+    """Each still queued download of this library ``crate organize`` or ``sync pair``
+    queued under no run, which a fresh pass takes (U227, U1089)."""
+    return [
+        job
+        for job in jobs.list_jobs(store, states=[jobs.JobState.QUEUED])
+        if (_mirror_download(job) or sync_pair_step.pair_download(job))
+        and job.library_id == cfg.library.volume_id
+        and not _run_of(job)
+    ]
+
+
+def _leave_downloads(report: _Pass, cfg: config.Config) -> None:
+    """Say the downloads an ``--only`` pass leaves queued for a full pass (U1167).
+
+    THEY ARE NOT THE NAMED PLAYLISTS', so the pass does not take them, and nothing
+    is lost: each stays queued under no run, and the next full pass takes it.
+    """
+    with jobs.open_store() as store:
+        waiting = [job.job_id for job in _unjoined_downloads(store, cfg)]
+    if waiting:
+        report.check(
+            SYNC,
+            "info",
+            f"{len(waiting)} download(s) crate organize or crate sync pair queued are not "
+            f"taken into a pass {ONLY_FLAG} filters and wait for the next full pass: "
+            + ", ".join(waiting),
+        )
+
+
+def _only_continues(report: _Pass, cfg: config.Config, run_id: str, only: Sequence[str]) -> None:
+    """Refuse an ``--only`` given beside ``--pass-run`` unless it names that pass's playlists.
+
+    A CONTINUED PASS IS ITS OWN JOBS (U1167), so ``--pass-run`` alone continues
+    an ``--only`` pass with the filter it was queued under; ``--only`` beside it
+    may only say so again. Each reference is read against the pass's own
+    playlist jobs, by identifier, by the identifier in a URL, or by the account
+    name the job carries, and the account is not asked.
+    """
+    from cratekit.intake import cli as intake_cli  # noqa: PLC0415 - one module's keys
+    from cratekit.label.catalogue import (  # noqa: PLC0415 - one module's reading
+        PlaylistReferenceInvalid,
+    )
+    from cratekit.label.catalogue import (  # noqa: PLC0415 - one module's reading
+        playlist_id as typed_playlist_id,
+    )
+    from cratekit.sync import playlists  # noqa: PLC0415 - one module's keys
+
+    with jobs.open_store() as store:
+        held = {
+            playlists.playlist_of(job): str((job.payload or {}).get(intake_cli.PLAYLIST_NAME) or "")
+            # ``list_jobs`` is newest first; named in the order they were queued.
+            for job in reversed(_pass_jobs(store, run_id, cfg))
+            if (job.payload or {}).get("source_id") == playlists.SOURCE_ID
+            and playlists.playlist_of(job)
+        }
+    named: set[str] = set()
+    for reference in only:
+        text = str(reference or "").strip()
+        try:
+            parsed = typed_playlist_id(text)
+        except PlaylistReferenceInvalid:
+            parsed = ""
+        found = [
+            identity
+            for identity, name in held.items()
+            if text in (identity, name) or (parsed and parsed == identity.lower())
+        ]
+        if len(found) != 1:
+            named.add(f"?{text}")
+        else:
+            named.add(found[0])
+    if held and named == set(held):
+        report.check(
+            SYNC,
+            "info",
+            f"{ONLY_FLAG} names the playlist(s) pass {run_id} took, which it continues",
+        )
+        return
+    took = ", ".join(f"{name or identity} ({identity})" for identity, name in held.items())
+    raise refuse(
+        playlists.ONLY_REFUSED,
+        f"crate sync land cannot continue pass {run_id} with {ONLY_FLAG} "
+        + ", ".join(repr(str(one)) for one in only)
+        + ": a continued pass takes the playlists it queued and no others, "
+        + (f"and it took {took}" if took else "and it queued no account playlist"),
+        steps=(f"continue it as it was queued: {_continue_command(run_id)}",),
+        origin=_ORIGIN,
+        detail={"run_id": run_id, "only": list(only), "pass_playlists": held},
+    )
 
 
 def _pass_jobs(store: jobs.JobStore, run_id: str, cfg: config.Config) -> list[jobs.Job]:
@@ -1790,6 +1936,9 @@ def _sync_land(ctx: Context) -> Envelope:
     report = _report(ctx.progress, pairs=pairs, run_id=ctx.run.run_id)
     report.summary[LEFTOVERS_LOG] = str(leftovers.path_of(cfg))
     taken = _resolve(report, cfg, ctx.args.pass_run) if ctx.args.pass_run else None
+    only = tuple(getattr(ctx.args, "only", None) or ())
+    if taken and only:
+        _only_continues(report, cfg, taken, only)
     try:
         with report.timed(PREFLIGHT):
             preflight(report, cfg)
@@ -1804,10 +1953,13 @@ def _sync_land(ctx: Context) -> Envelope:
                 report.summary["pass_run"] = run_id
                 report.check(SYNC, "info", f"continuing the pass queued under run {run_id}")
             else:
-                run_id = _sync(report, cfg)
-                # A fresh pass takes the account's queued downloads (U227).
+                run_id = _sync(report, cfg, only)
+                # A fresh pass takes the account's queued downloads (U227),
+                # but for one ``--only`` filters, which leaves them (U1167).
                 fresh = str(report.summary.get("sync_run") or "")
-                if (
+                if only:
+                    _leave_downloads(report, cfg)
+                elif (
                     fresh
                     and run_id in (None, fresh)
                     and _take_mirror_downloads(report, cfg, fresh)
@@ -1941,6 +2093,8 @@ __all__ = [
     "OWNED_KEY",
     "OWNED_LANDING",
     "OWNED_LEFT",
+    "ONLY_FLAG",
+    "ONLY_KEY",
     "OPEN_TRACKS",
     "REKORDBOX",
     "REKORDBOX_KEY",
