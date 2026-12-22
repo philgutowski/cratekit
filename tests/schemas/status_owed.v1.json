@@ -1,0 +1,29 @@
+{
+  "$comment": "U1188: the shape of crate status --owed's data.summary.owed, a list of what is still owed. tests/test_status_owed.py validates every list it drives against this file. Plain crate status carries no owed key, so tests/schemas/status_glance.v1.json is unchanged. Add a v2 file beside this one when a key changes meaning or goes.",
+  "schema": "status_owed/1",
+  "type": "array",
+  "items": {
+    "anyOf": [
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "count", "detail", "command"],
+        "properties": {
+          "kind": {"enum": ["pairs-waiting", "resort-due", "review-open", "held-back", "label-held"]},
+          "count": {"type": "integer"},
+          "detail": {"type": "string"},
+          "command": {"type": "string"}
+        }
+      },
+      {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "unreadable"],
+        "properties": {
+          "kind": {"enum": ["pairs-waiting", "resort-due", "review-open", "held-back", "label-held"]},
+          "unreadable": {"type": "string"}
+        }
+      }
+    ]
+  }
+}

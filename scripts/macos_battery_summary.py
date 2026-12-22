@@ -10,6 +10,12 @@ or `red`, its counts, each check's outcome and every failing test id. A check
 that did not succeed, or a report that is missing or unreadable, reads as red,
 never green. It always exits 0: the workflow's last step is the verdict.
 
+After the verdict it says what is new (U1175): given ``--previous``, the ids
+record the run before wrote, it names the failing ids new since that run and
+those gone since it, in order; a record that is missing, unreadable or written
+over no report reads as no comparison, never as nothing new. ``--ids-out``
+writes this run's record for the next run, read first when both name one file.
+
 The counts and ids are junit's, not pytest's own summary: an error counts as a
 failure, an xfail as a skip and an xpass as a pass, and an id is the report's
 `classname::name`, which names the test but is not a path pytest accepts.
@@ -44,24 +50,78 @@ def read_report(path: Path) -> tuple[dict[str, int], list[str]] | None:
     return counts, failing
 
 
-def summary(report: Path, sha: str, ruff: str, suite: str, scan: str) -> str:
+#: The first line of a run's ids record, then one failing id a line.
+RECORD_HEADER = "# macOS battery failing ids at "
+#: The first line of a record written over a report that could not be read.
+UNREAD_HEADER = "# macOS battery report unread at "
+
+
+def write_record(path: Path, sha: str, failing: list[str] | None) -> None:
+    """This run's failing ids for the next run, or a record that it has none to give."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if failing is None:
+        path.write_text(f"{UNREAD_HEADER}{sha}\n")
+        return
+    path.write_text("".join(f"{line}\n" for line in [f"{RECORD_HEADER}{sha}", *failing]))
+
+
+def read_record(path: Path | None) -> tuple[str, list[str]] | None:
+    """The earlier run's commit and failing ids, or None when there is no usable record."""
+    if path is None:
+        return None
+    try:
+        lines = path.read_text().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not lines or not lines[0].startswith(RECORD_HEADER):
+        return None
+    earlier = lines[0].removeprefix(RECORD_HEADER).strip()
+    if not earlier:
+        return None
+    return earlier, [line for line in lines[1:] if line.strip()]
+
+
+def comparison(failing: list[str], previous: tuple[str, list[str]] | None) -> list[str]:
+    """The lines saying which failing ids are new since the earlier run and which are gone."""
+    if previous is None:
+        return ["  no earlier run's failing ids were found, so nothing is compared"]
+    earlier, before = previous
+    new = [test_id for test_id in failing if test_id not in set(before)]
+    gone = [test_id for test_id in before if test_id not in set(failing)]
+    lines = [f"  new since {earlier}: {len(new)}"]
+    lines += [f"    {test_id}" for test_id in new]
+    lines += [f"  gone since {earlier}: {len(gone)}"]
+    lines += [f"    {test_id}" for test_id in gone]
+    return lines
+
+
+def summary(
+    report: Path, sha: str, ruff: str, suite: str, scan: str, *,
+    previous: Path | None = None, ids_out: Path | None = None,
+) -> str:
     read = read_report(report)
+    earlier = read_record(previous)
+    if ids_out is not None:
+        write_record(ids_out, sha, None if read is None else read[1])
     if read is None:
-        return (
-            f"macOS battery red at {sha}: no junit report, ruff {ruff}, suite {suite}, scan {scan}"
-        )
+        return "\n".join([
+            f"macOS battery red at {sha}: no junit report, ruff {ruff}, suite {suite}, scan {scan}",
+            "  this run read no failing ids, so nothing is compared",
+        ])
     counts, failing = read
     green = (ruff, suite, scan) == ("success",) * 3 and not failing and counts["tests"] > 0
     if green:
-        return (
+        return "\n".join([
             f"macOS battery green at {sha}: {counts['passed']} passed, "
-            f"{counts['skipped']} skipped, ruff and scan clean"
-        )
+            f"{counts['skipped']} skipped, ruff and scan clean",
+            *comparison(failing, earlier),
+        ])
     lines = [
         f"macOS battery red at {sha}: {counts['passed']} passed, {counts['failed']} failed, "
         f"{counts['skipped']} skipped, ruff {ruff}, suite {suite}, scan {scan}"
     ]
     lines += [f"  {test_id}" for test_id in failing]
+    lines += comparison(failing, earlier)
     return "\n".join(lines)
 
 
@@ -72,8 +132,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ruff", required=True)
     parser.add_argument("--suite", required=True)
     parser.add_argument("--scan", required=True)
+    parser.add_argument("--previous", type=Path, help="the ids record the run before wrote")
+    parser.add_argument("--ids-out", type=Path, help="where this run's ids record goes")
     args = parser.parse_args(argv)
-    print(summary(args.report, args.sha, args.ruff, args.suite, args.scan))
+    print(summary(
+        args.report, args.sha, args.ruff, args.suite, args.scan,
+        previous=args.previous, ids_out=args.ids_out,
+    ))
     return 0
 
 
