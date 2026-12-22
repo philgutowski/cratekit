@@ -390,7 +390,15 @@ def sync_twins(ctx) -> Envelope:
                 {
                     "code": NOTHING,
                     "message": (
+                        # U1172. A TWIN LEFT IS NO TWIN HAD: two folders of the
+                        # year's name, or a name its folder holds, leave it unmade.
                         (
+                            f"no twin can be made this run ({len(plan.left)} left, as "
+                            f"{LEFT} says; {plan.paired} already paired), so nothing "
+                            f"was written"
+                        )
+                        if plan.left
+                        else (
                             f"the playlist of every job named has its twin already "
                             f"({plan.paired} already paired), so nothing was written"
                         )
