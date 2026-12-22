@@ -1,0 +1,85 @@
+name = "u1176"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_compare_refuses_another_rclone"
+description = "cmd_compare: drop the refusal of a run whose rclone differs from the baseline's"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py"]
+old = '''    if rclone != base.rclone:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M2_baseline_without_rclone_refused"
+description = "read_baseline: read a baseline measured before U1176 as if it named its rclone"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py"]
+old = '''    if match.group("rclone") is None:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M3_unread_rclone_refuses_baseline"
+description = "cmd_baseline: measure a baseline while rclone resolves but will not say its version"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py"]
+old = '''    if rclone == UNREAD_RCLONE:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M4_version_read_only_from_rclone"
+description = "rclone_reading: take the second word of any answer, a failed or foreign one included"
+file = "scripts/cloud_battery.py"
+surface = "maintainer"
+tests = ["tests/test_cloud_battery.py"]
+old = '''    if done.returncode == 0 and len(words) >= 2 and words[0] == RCLONE_FIELD:'''
+new = '''    if len(words) >= 2:'''
+
+[[rows]]
+id = "M5_driver_refuses_another_rclone"
+description = "refuse_another_rclone: subtract known failures measured with another rclone"
+file = "scripts/mutate.py"
+surface = "maintainer"
+tests = ["tests/test_mutation_driver.py"]
+old = '''    if now != known.rclone:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M6_driver_refuses_a_baseline_before_u1176"
+description = "read_known_failures: read a known failures file that says nothing of rclone"
+file = "scripts/mutate.py"
+surface = "maintainer"
+tests = ["tests/test_mutation_driver.py"]
+old = '''    if not rclone:
+        raise DriverRefusal('''
+new = '''    if False:
+        raise DriverRefusal('''
+
+[[rows]]
+id = "M7_hook_refreshes_only_empty_lists"
+description = "cloud_session.sh: never refresh the package lists, so an empty set cannot find rclone"
+file = "scripts/cloud_session.sh"
+surface = "maintainer"
+tests = ["tests/test_cloud_session_hook.py"]
+old = '''    if ! ls "$LISTS" 2>/dev/null | grep -q '_Packages'; then'''
+new = '''    if false; then'''
+
+[[rows]]
+id = "M8_hook_reuses_the_extracted_rclone"
+description = "cloud_session.sh: fetch again though the checkout holds the extracted rclone"
+file = "scripts/cloud_session.sh"
+surface = "maintainer"
+tests = ["tests/test_cloud_session_hook.py"]
+old = '''    if [ ! -x "$bin/rclone" ]; then'''
+new = '''    if true; then'''
+
+[[rows]]
+id = "M9_hook_bounds_the_download"
+description = "cloud_session.sh: run apt-get download unbounded, so a hang holds the session start"
+file = "scripts/cloud_session.sh"
+surface = "maintainer"
+tests = ["tests/test_cloud_session_hook.py"]
+old = '''timeout -k 5 "$STEP" apt-get download -qq rclone'''
+new = '''apt-get download -qq rclone'''

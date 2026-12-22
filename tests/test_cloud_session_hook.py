@@ -180,3 +180,13 @@ def test_outside_a_cloud_container_the_rclone_step_never_runs(checkout):
     assert written == ""
     assert not (checkout[0] / ".cloud-rclone").exists()
     assert "rclone" not in done.stdout
+
+
+def test_a_download_that_hangs_once_the_lists_are_there_ends_inside_its_bound(checkout):
+    (checkout[2] / "archive_noble_main_binary-amd64_Packages").write_text("", encoding="utf-8")
+    done, calls, written, elapsed = _hook(checkout, apt="hang")
+    assert done.returncode == 0
+    assert calls == ["download -qq rclone"]
+    assert written == ""
+    assert "apt-get download rclone failed or took over" in done.stdout
+    assert elapsed < STEP_BOUND + 20
