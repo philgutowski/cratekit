@@ -4460,9 +4460,9 @@ Electronica / Other.
 |---|---|
 | `tag backlog [--catalogue]` | Sorts every row adoption leaves under needs genre, and any such row whose file is outside the library root, by cause, names the verb that settles each and one question per genre word no folder takes; writes nothing. |
 | `tag campaign [--alias WORD=GENRE] [--folder WORD] [--leave-word WORD] [--catalogue] [--rehearsed DIGEST]` | Applies the backlog under one gate: `tag rows`, `tag suggest` at the floor, the answered words, then `tag rows` again; writes file and row, and names `route resort`. |
-| `tag rows [--leave ID]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. A row it moves out of a genre folder, Electronica / Other for one that had no genre or one too coarse, is recorded for `adopt move`. |
-| `tag suggest [--band] [--leave ID] [--set ID=GENRE] [--catalogue] [--playlist PATH]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues, across the library or only the rows named playlists or folders hold; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
-| `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
+| `tag rows [--leave ID] [--rehearse]` | Writes each row's genre from its file where they disagree, except a row whose genre was changed by hand in rekordbox, whose genre is copied to its file with the hand mark instead. A row it moves out of a genre folder, Electronica / Other for one that had no genre or one too coarse, is recorded for `adopt move`. |
+| `tag suggest [--band] [--leave ID] [--set ID=GENRE] [--catalogue] [--playlist PATH] [--rehearse]` | Suggests a genre for rows with none, from artist, folder and optionally the catalogues, across the library or only the rows named playlists or folders hold; writes file and row, and records each row Electronica / Other holds as leaving it for `adopt move`. |
+| `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID] [--rehearse]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
 | `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
 | `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
@@ -4470,6 +4470,31 @@ Electronica / Other.
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
 | `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. |
+
+**Three genre writers are rehearsed first (U1179).** `tag rows`, `tag suggest`
+and `tag set` rewrite a genre in every item, so each gate shows `plan writes`,
+`rehearsal requirement` and `rehearsal_verdict`, and an `apply` with no equal
+rehearsal of today's code is refused `rehearsal-required`, whoever answered,
+with nothing written. The refusal names the command to run, the same verb and
+flags under the same run with `--rehearse`, for example:
+
+```
+crate tag set "Deep House" --row ID                      # shows the plan and its gate
+crate --run RUN tag set "Deep House" --row ID --rehearse # the rows on a copy, recorded
+crate run decide RUN tag.set.confirm apply
+crate --run RUN tag set "Deep House" --row ID            # writes it
+```
+
+The rehearsal writes the plan's genres to the rows of a copy of the database,
+reads them back and checks the copy. It writes no music file and nothing in
+your library, and it says how many files it left unwritten: writing a file's
+own tag is the one part only the apply does. `tag suggest --catalogue
+--rehearse` asks no catalogue. It reads the answers the plan kept, and refuses
+`decision-stale` when one is no longer kept. A plan that has changed since its
+run's gate refuses `decision-stale` too, and a plan with nothing to write
+rehearses nothing. An apply after an equal rehearsal that wrote every file and
+row records the verb as proven. `tag campaign` and `swipe apply` write genres
+through their own gates, and nothing here changes them.
 
 **Giving chosen tracks another genre.** `tag set GENRE` is for tracks you
 decide belong in another genre folder, whatever genre they carry now. Name the

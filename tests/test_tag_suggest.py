@@ -698,7 +698,12 @@ def test_with_rekordbox_open_the_plan_is_read_and_no_file_is_written(
     paths = _offered(cfg, silence)
     files = _bytes(paths)
     monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: True)
-    code, running, _ = acts(VERB, GATE)
+    code, offered = drive(VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), offered
+    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: False)
+    run_id, _ = decided(VERB, GATE)
+    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: True)
+    code, running = drive(["--run", run_id, *VERB])
     assert code != int(ExitCode.OK) and running["cause"]["reason"] == "rekordbox-running"
     assert _bytes(paths) == files and _genre_of(cfg, "10") == ""
 
@@ -739,8 +744,9 @@ def test_a_row_that_reads_back_wrong_also_names_the_files_that_did_not_take_it(
 ):
     paths = _offered(acknowledged, silence, Track("11", artist="The Artist"))
     _refusing_writes(monkeypatch, paths["11"])
+    run_id, _ = decided(VERB, GATE)
     monkeypatch.setattr(rows, "judge", lambda writes, *rest: (("10: reads wrong",), ()))
-    code, refused, _ = acts(VERB, GATE)
+    code, refused = drive(["--run", run_id, *VERB])
     assert code != int(ExitCode.OK) and refused["cause"]["reason"] == "internal-error"
     assert "could not be written: 11" in refused["cause"]["message"]
     assert refused["cause"]["detail"]["files"]["failed"] == ["11"]
@@ -758,8 +764,9 @@ def test_a_file_given_a_genre_after_the_gate_is_left_and_named(
         assert tags.write_tags(paths["10"], {"genre": DEEP})
         return real(*args, **kwargs)
 
+    run_id, _ = decided(VERB, GATE)
     monkeypatch.setattr(rows, "apply_rows", a_person_got_there_first)
-    code, refused, _ = acts(VERB, GATE)
+    code, refused = drive(["--run", run_id, *VERB])
     assert code != int(ExitCode.OK) and refused["cause"]["reason"] == "tag-suggest-unwritten"
     assert refused["cause"]["detail"]["moved"] == ["10"]
     assert tags.read_genre_from_file(paths["10"]) == DEEP and _genre_of(cfg, "10") == ""

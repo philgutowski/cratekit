@@ -54,6 +54,9 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "analyze.adopt",
         "route.resort",
         "tag.peak",
+        "tag.rows",
+        "tag.suggest",
+        "tag.set",
         "playlist.redate",
         "playlist.add",
         "repair.numbers",
@@ -83,16 +86,12 @@ class Exempt:
     card: str = ""
 
 
-_TAG_VERBS = "U1179, the tag verbs card"
 _NATIVE = (
     "it shares land_native.ask_then_write with the landing but not the landing's rule"
 )
 
 #: Each verb that writes the database and is rehearsed by hand, by session procedure.
 EXEMPT: Mapping[str, Exempt] = {
-    "tag.rows": Exempt("its gate carries no rehearsal verdict", _TAG_VERBS),
-    "tag.suggest": Exempt("its gate carries no rehearsal verdict", _TAG_VERBS),
-    "tag.set": Exempt("its gate carries no rehearsal verdict", _TAG_VERBS),
     "tag.campaign": Exempt(
         "it shows a --rehearsed digest beside its plan but refuses nothing (R-1810)"
     ),
