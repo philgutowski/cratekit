@@ -47,8 +47,10 @@ def _stand_in_filesystem_root(tmp_path_factory, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_rclone(monkeypatch):
-    """U1176: the run reads no rclone, as the known failures files below were measured."""
+    """U1176: the run reads no rclone, as the known failures files below were measured, and
+    so does every baseline the battery measures here, whatever rclone the session has."""
     monkeypatch.setattr(mutate.BATTERY, "rclone_reading", lambda: "none")
+    monkeypatch.setattr(battery, "rclone_reading", lambda: "none")
 
 
 def _says(text: str, *parts: str) -> None:
