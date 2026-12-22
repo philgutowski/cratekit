@@ -102,9 +102,9 @@ final class ScheduleTests: XCTestCase {
 
     func testARetryPendingIsShownWithItsHour() throws {
         let retry = try reading("schedule_retry")
-        XCTAssertEqual(retry.retry, .pending("retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left"))
+        XCTAssertEqual(retry.retry, .pending("retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left, waiting for the internet"))
         XCTAssertTrue(lines(retry).contains(
-            MenuLine(.item, "Night retry pending: retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left")),
+            MenuLine(.item, "Night retry pending: retry 1 of 3 of the night of 2026-01-01 at 10:00, 3 tries left, waiting for the internet")),
             "\(lines(retry))")
     }
 

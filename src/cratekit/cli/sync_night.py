@@ -4,17 +4,18 @@ It is ``crate sync land`` dispatched in this process, nothing decided again,
 plus what running unattended needs, each refused before any provider call: it
 takes no ``-d`` and no raised ``--calls`` line, so every explicit gate waits for
 the session; it refuses while the library root or the staging folder is on a
-drive that is not mounted, as a Mac asleep on battery leaves it (U982); it waits
+drive that is not mounted, as a Mac asleep on battery leaves it (U982), or where
+another drive is mounted in the library's place (U1199); it waits
 up to two minutes for the provider's hosts to answer and refuses, holding no lock
 and opening no budget, when they do not (U1069); it runs
 alone, refusing beside rekordbox, a live job driver or the staging lock; it refuses while staging holds anything a landing would take
 (R-1499); it holds the night's call budget (:mod:`cratekit.core.night_budget`);
 and it continues its own pass when waiting is what mends the stop.
 
-A scheduled firing refused for no internet writes a retry (U1140,
-:mod:`cratekit.cli.night_retry`): an agent that runs ``sync night --retry`` an
-hour later, then hourly, inside the night's budget window, until a retry finds
-the internet or three have not. A retry is a firing like any other, through
+A scheduled firing refused for no internet (U1140) or for a drive that is not
+mounted (U1199) writes a retry (:mod:`cratekit.cli.night_retry`): an agent that
+runs ``sync night --retry`` an hour later, then hourly, inside the night's
+budget window, until a retry passes both checks or three have not. A retry is a firing like any other, through
 the same checks in the same order; one with no retry pending runs nothing and
 writes nothing.
 
@@ -93,11 +94,11 @@ CONTINUES: frozenset[str] = frozenset(
 )
 
 #: The detail key the night's own two policy refusals are told apart by.
-REFUSAL_KEY = "night_refusal"
+REFUSAL_KEY = night_retry.REFUSAL_KEY
 NO_ANSWER = "answer"
 OCCUPIED = "staging"
 #: No connection to the provider when the firing checked (U1069).
-OFFLINE = "offline"
+OFFLINE = night_retry.OFFLINE
 
 #: The record's field saying whether the machine drew from its battery as the
 #: pass started, written only when that was read (U982).
@@ -121,8 +122,8 @@ def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
         "--retry",
         action="store_true",
         help=(
-            "run as the retry a night refused for no internet scheduled; with no retry "
-            "pending, or past the window's last hour, it runs nothing"
+            "run as the retry a night refused for no internet or a drive away "
+            "scheduled; with no retry pending, or past the window's last hour, it runs nothing"
         ),
     )
     parser.set_defaults(_handler=sync_night)
@@ -374,6 +375,8 @@ def _drives_mounted(cfg: config.Config) -> None:
         where = Path(path).expanduser().absolute()
         try:
             config.refuse_unless_mounted(where, what=what, origin=_ORIGIN, remedy=remedy)
+            if path is cfg.library.root:
+                _its_own_drive(cfg, where)
         except OSError as exc:
             raise refuse(
                 "library-root-unreachable",
@@ -382,6 +385,42 @@ def _drives_mounted(cfg: config.Config) -> None:
                 origin=_ORIGIN,
                 detail={"path": str(where)},
             ) from exc
+
+
+def _its_own_drive(cfg: config.Config, root: Path) -> None:
+    """Refuse when a drive that is not the library's is mounted in its place (U1199).
+
+    A retry fires because a drive was away, so it may meet another one at the
+    same mount point, and a pass that went on would make its folders there. Only
+    for a library under a mount slot, and only over an identity that was read
+    and differs from the recorded one: one unread or never recorded says nothing.
+    Its caller words a read that fails, so the refusal is recorded.
+    """
+    if not preflight.mount_location_ancestors(root):
+        return
+    status = preflight.resolve_mount_state(root, cfg.library.volume_id)
+    if status.state not in (
+        preflight.MountState.FOREIGN_VOLUME,
+        preflight.MountState.MOUNTED_ELSEWHERE,
+        preflight.MountState.NOT_MOUNTED,
+    ):
+        return
+    # A drive that left since the slot was read is away, not another's.
+    config.refuse_unless_mounted(
+        root, what="the library root", origin=_ORIGIN, remedy=Remedy.MOUNT_LIBRARY_VOLUME
+    )
+    raise refuse(
+        "library-volume-mismatch",
+        f"the drive mounted at {status.mount_point} is not the library's, whose root is "
+        f"{root}, so crate sync night makes nothing on it and no call",
+        remedy=Remedy.MOUNT_LIBRARY_VOLUME,
+        steps=(
+            f"eject the drive at {status.mount_point}, then attach the library's, ejecting it "
+            f"first if it is attached already; the next scheduled run goes ahead then",
+        ),
+        origin=_ORIGIN,
+        detail={"path": str(root), "state": status.state.value},
+    )
 
 
 #: The pause and the clock the connection check waits by; the suite names them.
@@ -811,11 +850,12 @@ def _refused(
 def _retry_words(firing: _Firing, cause: Cause, line: str) -> str:
     """The refusal's clause on retrying (U1140), and the retry kept or written.
 
-    A retry refused offline takes a try, refused for anything else takes none;
-    a firing of the schedule refused offline schedules the retry. Any other
+    A retry refused offline or for a drive away (:data:`night_retry.WAITS`) takes
+    a try, refused for anything else takes none; a firing of the schedule
+    refused for either schedules the retry. Any other
     refusal of a firing of the schedule says nothing and schedules nothing.
     """
-    offline = (cause.detail or {}).get(REFUSAL_KEY) == OFFLINE
+    waits = night_retry.waits_for(cause)
     if firing.retry is not None:
         try:
             now_kept = night_retry.read()
@@ -825,13 +865,15 @@ def _retry_words(firing: _Firing, cause: Cause, line: str) -> str:
             # Ended or changed meanwhile, by remove or a firing by hand: left as it is.
             return "; the retry changed while this firing ran, so it is left as it is"
         kept, words = night_retry.after_refusal(
-            firing.retry, _clock(), offline=offline, reason=cause.reason, line=line
+            firing.retry, _clock(), waits=waits, reason=cause.reason, line=line
         )
         trouble = night_retry.write(kept)
         return f"; {words}" + (f" ({trouble})" if trouble else "")
-    if not offline:
+    if waits is None:
         return ""
-    return "; " + night_retry.schedule(firing.night, firing.started, line, run_id=firing.run_id)
+    return "; " + night_retry.schedule(
+        firing.night, firing.started, line, waits=waits, run_id=firing.run_id
+    )
 
 
 def _no_retry(ctx: Context, why: str) -> Envelope:
