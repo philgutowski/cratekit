@@ -1,0 +1,245 @@
+name = "u1193"
+pass_kind = "light"
+
+# The four favourites verbs on the rehearsal rule (U1193)
+
+[[rows]]
+id = "A1_refresh_refusal"
+description = "favorites_refresh: drop the refusal, so an unrehearsed apply lands"
+file = "src/cratekit/favorites/refresh_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py"]
+old = '''        rehearsal_verbs.assert_may_apply(VERB, APPROVE_GATE, *rule.judged(plan), actor=actor)'''
+new = '''        pass'''
+
+[[rows]]
+id = "A2_backfill_refusal"
+description = "favorites_backfill: drop the refusal, so an unrehearsed apply lands"
+file = "src/cratekit/favorites/backfill_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''        rehearsal_verbs.assert_may_apply(VERB, APPROVE_GATE, *rule.judged(plan), actor=actor)'''
+new = '''        pass'''
+
+[[rows]]
+id = "A3_split_refusal"
+description = "favorites_split: drop the refusal, so an unrehearsed apply lands"
+file = "src/cratekit/favorites/split_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''        rehearsal_verbs.assert_may_apply(VERB, APPROVE_GATE, *rule.judged(plan), actor=actor)'''
+new = '''        pass'''
+
+[[rows]]
+id = "A4_order_refusal"
+description = "favorites_order: drop the refusal, so an unrehearsed apply lands"
+file = "src/cratekit/favorites/order_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''        rehearsal_verbs.assert_may_apply(VERB, APPROVE_GATE, *rule.judged(plan), actor=actor)'''
+new = '''        pass'''
+
+[[rows]]
+id = "C1_refresh_removal_unread"
+description = "refresh classify: leave the removals out of the changes, so a plan that removes reads adds only"
+file = "src/cratekit/favorites/refresh_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py"]
+old = '''        for row in folder.removes
+'''
+new = '''        for row in ()
+'''
+
+[[rows]]
+id = "C2_refresh_gap_unread"
+description = "refresh classify: a held membership the commit moves is no change"
+file = "src/cratekit/favorites/refresh_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py"]
+old = '''    changed.extend(land_native.gap_changes(gaps))'''
+new = ''''''
+
+[[rows]]
+id = "C4_backfill_gaps_empty"
+description = "backfill beside: read no gap the commit closes"
+file = "src/cratekit/favorites/backfill_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''        gaps=land_native.owned_gaps(db, plan),'''
+new = ''''''
+
+[[rows]]
+id = "C5_split_retired_unread"
+description = "split classify: a quarter retired is not counted as a change"
+file = "src/cratekit/favorites/split_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''        + [f"the quarter playlist {one.name!r} is retired" for one in plan.quarters]'''
+new = ''''''
+
+[[rows]]
+id = "C6_changes_read_as_adds"
+description = "every_change: count the changes as adds, so split and order read adds only"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''rehearsal_rule.Classified(adds=0, changes=len(said), changed=said)'''
+new = '''rehearsal_rule.Classified(adds=len(said), changes=0, changed=())'''
+
+[[rows]]
+id = "K1_key_adds"
+description = "key: leave the additions out of what a rehearsal is kept under"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py", "tests/test_favorites_placed_rehearsal.py"]
+old = '''            "adds": list(read.adds),'''
+new = ''''''
+
+[[rows]]
+id = "K2_key_places"
+description = "key: leave the memberships' places out"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py", "tests/test_favorites_placed_rehearsal.py"]
+old = '''            "places": [list(one) for one in read.places],'''
+new = ''''''
+
+[[rows]]
+id = "K3_key_seats"
+description = "key: leave the folder's positions out"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''            "seats": [list(one) for one in read.seats],'''
+new = ''''''
+
+[[rows]]
+id = "K4_backfill_places"
+description = "backfill beside: leave the source out of the playlists read"
+file = "src/cratekit/favorites/backfill_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''db, [home.source_id, *(home.present.get(month, "") for month in months)]'''
+new = '''db, [home.present.get(month, "") for month in months]'''
+
+[[rows]]
+id = "W1_settle_refusal"
+description = "settle: write a plan whose key moved"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py", "tests/test_favorites_placed_rehearsal.py"]
+old = '''        if found != was:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "W2_refresh_settle_dropped"
+description = "refresh written: never take the key again on the write handle"
+file = "src/cratekit/favorites/refresh_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py"]
+old = '''        if settle is not None:
+            settle(cfg, db, plan)'''
+new = ''''''
+
+[[rows]]
+id = "W3_copy_not_settled"
+description = "_rehearsal: never ask the copy whether it is what the plan read"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''            self.settle(area_cfg, db, plan)'''
+new = ''''''
+
+[[rows]]
+id = "W4_unmarked_adds"
+description = "run: never mark the handle of a plan that only adds"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py", "tests/test_favorites_placed_rehearsal.py"]
+old = '''written(plan, verdicts[-1][1].classified.adds_only)'''
+new = '''written(plan, False)'''
+
+[[rows]]
+id = "W5_unproven"
+description = "run: record no proof after an equal rehearsal"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py", "tests/test_favorites_placed_rehearsal.py"]
+old = '''            rehearsal_verbs.prove(self.verb, self.ctx.run.run_id, found, needed)
+'''
+new = '''            pass
+'''
+
+[[rows]]
+id = "W6_rehearsal_ack"
+description = "_rehearsal: plan and copy with no backup acknowledgment"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''        session.assert_backup_acknowledged(self.cfg)'''
+new = ''''''
+
+[[rows]]
+id = "W7_skip_required"
+description = "_rehearsal: --if-required skips a rehearsal the rule requires"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py"]
+old = '''and not needed.required:'''
+new = '''and True:'''
+
+[[rows]]
+id = "W8_copy_interruption"
+description = "_copied: report the interruption, not what refused the copy's removals"
+file = "src/cratekit/favorites/refresh_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py"]
+old = '''        if isinstance(exc.__cause__, CratekitError):
+            raise exc.__cause__ from None
+        raise
+
+
+def _left'''
+new = '''        raise
+
+
+def _left'''
+
+[[rows]]
+id = "W9_empty_plan_rehearsed"
+description = "_rehearsal: rehearse a plan that writes nothing"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_refresh_rehearsal.py", "tests/test_favorites_placed_rehearsal.py"]
+old = '''        warnings = told(plan)
+        if not plan.writes:'''
+new = '''        warnings = told(plan)
+        if False:'''
+
+[[rows]]
+id = "K5_split_quarters"
+description = "split beside: leave the quarters it retires out of the playlists read"
+file = "src/cratekit/favorites/split_cli.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''
+             *(one.playlist_id for one in plan.quarters)],'''
+new = '''],'''
+
+[[rows]]
+id = "W10_spine_settle_dropped"
+description = "spine.handles: never take the key again on the write handle of split, backfill and order"
+file = "src/cratekit/favorites/spine.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''                settle(cfg, db, approved)'''
+new = '''                pass'''
+
+[[rows]]
+id = "W11_copy_not_read_back"
+description = "_rehearsal: record a copy that did not read back"
+file = "src/cratekit/favorites/rehearsed.py"
+surface = "user"
+tests = ["tests/test_favorites_placed_rehearsal.py"]
+old = '''            engine.assert_read_back(result)'''
+new = '''            pass'''
