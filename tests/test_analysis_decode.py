@@ -478,6 +478,7 @@ def test_one_dropped_flac_frame_is_enough(tmp_path):
     header counting samples can show it."""
     out = tmp_path / "whole.flac"
     ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-frame_size", "576", str(out))
+    assert decode.pcm_digest(out)
     data = bytearray(out.read_bytes())
     middle = len(data) // 2
     data[middle : middle + 40] = bytes(40)
