@@ -99,9 +99,9 @@ def _readme(version: str) -> str:
     """A README in the shipped one's shape: two install lines and the sentence naming the tag."""
     return (
         "# Fixture\n\n"
-        f'    pipx install "cratekit @ git+https://github.com/o/r@v{version}"\n\n'
+        f'    pipx install "cratekit @ git+https://github.com/o/cratekit@v{version}"\n\n'
         f"Use the newest tag in\nplace of `v{version}`, never `main`.\n\n"
-        f'    pipx install --force "cratekit[analysis] @ git+https://github.com/o/r@v{version}"\n'
+        f'    pipx install --force "cratekit[analysis] @ git+https://github.com/o/cratekit@v{version}"\n'
     )
 
 
@@ -321,6 +321,18 @@ def test_the_readme_pins_are_read_and_a_mismatch_names_both_versions():
         "README.md installs v0.2.0, not v0.3.1"
     )
     assert release.readme_version_problem("# Fixture\n", "0.3.1") == release.NO_README_LINE
+
+
+def test_another_repositorys_pin_is_left_alone_and_a_wrapped_sentence_is_read():
+    other = 'pipx inject "lib @ git+https://github.com/someone/otherlib@v2.0.0"\n'
+    text = _readme("0.3.1") + other
+    assert release.readme_pins(text) == ["0.3.1", "0.3.1", "0.3.1"]
+    assert release.readme_version_problem(other, "0.3.1") == release.NO_README_LINE
+    wrapped = _readme("0.3.1").replace("in\nplace of `v0.3.1`", "in place\nof `v0.2.0`")
+    assert wrapped != _readme("0.3.1")
+    assert release.readme_version_problem(wrapped, "0.3.1") == (
+        "README.md installs v0.2.0, not v0.3.1"
+    )
 
 
 def test_a_refused_release_says_the_tag_is_pushed_and_prints_the_publish_command(repo, capsys):

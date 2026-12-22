@@ -43,11 +43,12 @@ BUMPS = ("patch", "minor", "major")
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 PYPROJECT_VERSION_RE = re.compile(r'^version = "([^"]*)"$', re.MULTILINE)
 INIT_VERSION_RE = re.compile(r'^__version__ = "([^"]*)"$', re.MULTILINE)
-# The README's pins (U1182): each install line's tag, and the sentence naming it.
+# The README's pins (U1182): each install line's cratekit tag, and the sentence
+# naming it, wherever the sentence wraps; another repository's pin is left alone.
 NO_README_LINE = "README.md has no install line naming a release tag to write"
 README_PIN_RES = (
-    re.compile(r"(git\+https://github\.com/[\w.-]+/[\w.-]+@v)(\d+\.\d+\.\d+)\b"),
-    re.compile(r"(place of `v)(\d+\.\d+\.\d+)(?=`)"),
+    re.compile(r"(git\+https://github\.com/[\w.-]+/cratekit@v)(\d+\.\d+\.\d+)\b"),
+    re.compile(r"(place\s+of\s+`v)(\d+\.\d+\.\d+)(?=`)"),
 )
 
 # A title's kind of change: `!` before the colon or BREAKING breaks, a residual or
