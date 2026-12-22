@@ -59,7 +59,7 @@ file = "scripts/release.py"
 surface = "maintainer"
 tests = ["tests/test_release.py", "tests/test_docs_current.py"]
 old = '''/cratekit@v)'''
-new = '''/[\\w.-]+@v)'''
+new = '''/[\w.-]+@v)'''
 
 [[rows]]
 id = "M7_sentence_one_line"
@@ -67,7 +67,7 @@ description = "README_PIN_RES: read the sentence only on one line again"
 file = "scripts/release.py"
 surface = "maintainer"
 tests = ["tests/test_release.py", "tests/test_docs_current.py"]
-old = '''(place\\s+of\\s+`v)'''
+old = '''(place\s+of\s+`v)'''
 new = '''(place of `v)'''
 
 [[rows]]
