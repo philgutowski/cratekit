@@ -380,16 +380,18 @@ the latest `main` and runs the battery again before it merges.
 answer, a question does not stop the build, and any session, attended or not,
 asks this way rather than stopping (`docs/decisions-page.md`).
 
-**Opus 5.5 brainstorms, plans and builds, at high effort, or medium for a
-small card, the coordinator starting each thread so; Fable at high effort
-reviews**, as the `fable-reviewer` agent whatever the session runs. A session
-on another model hands the plan and the build to the `opus-builder` agent, and
-the plan goes on the card, never plan mode (the skill). **When Fable is out of
-usage, Opus 5.5 at high effort reviews in its place**, decided by Phillip on
-2026-11-08, the same definition and merge bar, named in the record and the
-pull request; only a usage limit refusal allows it. No follow up Fable pass is
-owed, decided by Phillip on 2026-11-12, unless the session judges the Opus
-review missed something, and then it files a residual naming what to look at.
+**Opus 5.6 brainstorms, plans and builds, at high effort, or medium for a small
+card, the coordinator starting each thread so; Fable at high effort reviews**,
+as the `fable-reviewer` agent whatever the session runs. Opus 5.6 is Phillip's
+decision of 2026-12-22 ("Start all new tasks on Opus 5.6."), for the review
+stand in below as well. A session on another model hands the plan and the build
+to the `opus-builder` agent, and the plan goes on the card, never plan mode
+(the skill). **When Fable is out of usage, Opus 5.6 at high effort reviews in
+its place**, decided by Phillip on 2026-11-08, the same definition and merge
+bar, named in the record and the pull request; only a usage limit refusal
+allows it. No follow up Fable pass is owed, decided by Phillip on 2026-11-12,
+unless the session judges the Opus review missed something, and then it files a
+residual naming what to look at.
 
 **The battery on Linux is read against the base's own failures**, about 180
 tests bound to the machine (no `rclone`, no `hdiutil`, the timing calibration
