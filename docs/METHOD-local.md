@@ -70,7 +70,10 @@ Phillip on 2026-12-17): its plan that only adds, at or under
 and after its write code changes, so a small add by hand is answered with no
 copy. `sync removed` and `adopt move` read the same lines and are always
 rehearsed (U1178): run `crate --run RUN sync removed --rehearse` under the run
-its gate showed, or `crate adopt move --rehearse`, before answering. A verb not
+its gate showed, or `crate adopt move --rehearse`, before answering. `favorites
+refresh` and `backfill` read the same lines, `--rehearse --if-required`
+rehearsing only when the rule asks, and `favorites split` and `order` are
+always rehearsed (U1193), each by its own `--rehearse`. A verb not
 yet on the rule is rehearsed every time, as CLAUDE.md says. `restore run` and
 `rebuild` are exempt from the refusal on purpose, being recovery (U1196), and a
 sitting still walks them first: the restore's gate names its own `--dry-run`
@@ -232,14 +235,17 @@ its merge; one with a live step keeps the live step only.
 runs the same three commands on a GitHub macOS runner against `main` every
 night, and on demand from its Actions page, with ffmpeg and rclone
 installed, and writes the line above into its job log, its run summary and its
-`macos-battery-<sha>` artifact. It installs the dev extras only, so the
-analysis tests that need the `analysis` extra skip there (12 on its first
-run, against the Mac's 1). It settles the rest of what a clean macOS
-settles. It cannot settle what reads this Mac (the
-timing calibration pinned to it, whose test fails on a runner by design, the
-library volume, the live account, rekordbox, the keychain). Its first run
-read red on nine ids bound to the runner, each filed as a residual by U1005, so a red line from
-it is read failure by failure against the ledger, never filed whole. A sitting reads its last
+`macos-battery-<sha>` artifact. It installs the dev and analysis extras
+(U1175), so the analysis tests the Mac runs run there too. After the verdict
+its line names the failing ids new since the run before and those gone since
+it, read from the ids each run keeps in an Actions cache entry, or says that
+no earlier run's ids were found, which is no comparison and never nothing
+new. It settles the rest of what a clean macOS settles. It cannot settle what
+reads this Mac (the timing calibration's magnitude, which a runner refuses to
+size a threshold from while its test proves the file's shape there, the
+library volume, the live account, rekordbox, the keychain). Since U1175 a
+green line means a clean macOS passed the whole battery, analysis included; a
+red one is read by its new ids first, each against the ledger, never filed whole. A sitting reads its last
 verdict on the Actions page and runs the standing battery for what it leaves. Whether a green
 nightly verdict stands in for the standing battery on a merge is Phillip's
 call at the next sitting; until then the standing battery is still run.

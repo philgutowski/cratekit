@@ -60,3 +60,6 @@ docs/backlog.md
 
 # scripts/cloud_battery.py, the machine bound failures measured on this container
 .cloud-battery/
+
+# scripts/cloud_session.sh, the rclone a cloud session downloads for the backup tests (U1176)
+.cloud-rclone/

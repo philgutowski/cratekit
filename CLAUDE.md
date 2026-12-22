@@ -127,18 +127,20 @@ hunt what a green suite cannot see, as METHOD lists.
   to its gate though the verb is unproven or its write code changed.
   `intake land`, and so `sync land`, `sync night`, `label sync --go` and the
   app's Sync, are on the rule, with the pass's owned hearts alone, `sync
-  twins` (U1093), `favorites add` (U1094), the filing after a landing,
+  twins` (U1093), `favorites add` (U1094), `favorites refresh` and `favorites
+  backfill` (U1193), the filing after a landing,
   rehearsed with it on its copy, and `adopt apply` (U1096), and `sync pair`'s
   rekordbox half, which the pass rehearses before the app answers it (U1095);
-  `tag campaign`, `analyze adopt`, `inbox analyzed`, `inbox split` (U1171)
-  and `playlist redate` (U1097) rewrite, rename or remove what is there in
+  `tag campaign`, `analyze adopt`, `inbox analyzed`, `inbox split` (U1171),
+  `playlist redate` (U1097), `favorites split` and `favorites order` (U1193)
+  rewrite, rename or remove what is there in
   every item,
   and `restore`, `route resort`, `adopt move`, `organize` and `tree cutover`
   replace, remove or move what is there with no plan that can be read as adds
   only with certainty, so they rehearse every write, `analyze adopt`, `inbox
   analyzed`, `inbox split` and `route resort` by their own `--rehearse` (U1138),
-  and `adopt move` and `sync removed` by theirs, each refusing an unrehearsed
-  apply (U1178); every other verb rehearses
+  and `adopt move`, `sync removed` (U1178), `favorites split` and `favorites
+  order` (U1193) by theirs, each refusing an unrehearsed apply; every other verb rehearses
   every write, and `crate swipe apply` always. `tests/test_rehearsal_coverage.py`
   fails the build on a verb the registry says writes the database that is
   neither on the rule in code nor on its named exemption list (U1178). The code

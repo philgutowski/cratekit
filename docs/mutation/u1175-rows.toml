@@ -1,0 +1,98 @@
+name = "u1175"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_unread_record_is_no_comparison"
+description = "read_record: take any first line as a record, so a record written over no report, or one with no header, reads as a comparison"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    if not lines or not lines[0].startswith(RECORD_HEADER):
+        return None'''
+new = '''    if not lines:
+        return None'''
+
+[[rows]]
+id = "M2_new_ids_named"
+description = "comparison: name no id as new, so a fresh failure reads as nothing new"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    new = [test_id for test_id in failing if test_id not in set(before)]'''
+new = '''    new = []'''
+
+[[rows]]
+id = "M3_record_read_before_written"
+description = "summary: write this run's record before reading the earlier one on the same path, so every run compares against itself"
+file = "scripts/macos_battery_summary.py"
+surface = "user"
+tests = ["tests/test_macos_battery_workflow.py"]
+old = '''    earlier = read_record(previous)
+    if ids_out is not None:
+        write_record(ids_out, sha, None if read is None else read[1])'''
+new = '''    if ids_out is not None:
+        write_record(ids_out, sha, None if read is None else read[1])
+    earlier = read_record(previous)'''
+
+[[rows]]
+id = "M4_directories_left_out_of_files_checked"
+description = "_files_checked: return rclone's raw checks, counting a directory whose time it set as a file on both sides"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_comparison.py", "tests/test_backup_measures.py", "tests/test_backup_quick.py", "tests/test_backup_cli.py"]
+old = '''    return checks - directories'''
+new = '''    return checks'''
+
+[[rows]]
+id = "M5_unreadable_directory_count_unread"
+description = "_files_checked: drop the refusal of a directory count over the checks, so a negative count is reported"
+file = "src/cratekit/modules/tools/backup.py"
+surface = "user"
+tests = ["tests/test_backup_comparison.py", "tests/test_backup_measures.py", "tests/test_backup_quick.py", "tests/test_backup_cli.py"]
+old = '''    if directories is None or directories > checks:'''
+new = '''    if directories is None:'''
+
+[[rows]]
+id = "M6_percussive_release_boundary"
+description = "complements_the_percussive_mask: from the release after 1.0.1, so 1.0.1's pair is one bit off librosa's"
+file = "src/cratekit/analysis/separation.py"
+surface = "user"
+tests = ["tests/test_analysis_separation_release.py", "tests/test_analysis_separation.py"]
+old = '''    return tuple(parts + [0] * (3 - len(parts))) >= COMPLEMENT_FROM'''
+new = '''    return tuple(parts + [0] * (3 - len(parts))) > COMPLEMENT_FROM'''
+
+[[rows]]
+id = "M7_calibration_cpu_check"
+description = "load_calibration: compare the interpreter alone, so a calibration from a machine with other CPUs sizes thresholds"
+file = "tests/_hardware.py"
+surface = "maintainer"
+tests = ["tests/test_hardware_fixtures.py"]
+old = '''    if not same_interpreter or cal.cpu_count != running_cpus:'''
+new = '''    if not same_interpreter:'''
+
+[[rows]]
+id = "M8_template_lock_left_out"
+description = "_transient_locks: leave out nothing, so a lock that vanishes mid walk breaks the copy"
+file = "tests/test_mutation_driver.py"
+surface = "maintainer"
+tests = ["tests/test_mutation_driver.py"]
+old = '''    return {name for name in names if name.endswith(".lock")}'''
+new = '''    return set()'''
+
+[[rows]]
+id = "M9_day_guard_reads_now"
+description = "CLOCK_READS: drop datetime.now, so a module level EARLIER read at import passes the guard"
+file = "tests/test_no_day_read_at_import.py"
+surface = "maintainer"
+tests = ["tests/test_no_day_read_at_import.py"]
+old = '''CLOCK_READS = {"date": {"today"}, "datetime": {"today", "now", "utcnow"}}'''
+new = '''CLOCK_READS = {"date": {"today"}, "datetime": {"today", "utcnow"}}'''
+
+[[rows]]
+id = "M10_day_pinned_where_the_write_reads"
+description = "pin: read the day once and pin it nowhere, so the write reads the clock again"
+file = "tests/_today.py"
+surface = "maintainer"
+tests = ["tests/test_swipe_apply_energy.py", "tests/test_swipe_apply_peak.py", "tests/test_tag_peak.py"]
+old = '''        monkeypatch.setattr(module, "date", _Pinned)'''
+new = '''        pass'''
