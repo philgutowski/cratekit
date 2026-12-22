@@ -643,7 +643,7 @@ def _featuring_at(text: str) -> int | None:
     written, or None: 12 of "Vocal Mix feat. Tide"."""
     found = list(_WORD.finditer(text))
     return next(
-        (word.start() for index, word in enumerate(found) if index and word.group() in _FEATURING),
+        (word.start() for index, word in enumerate(found) if index and word.group().lower() in _FEATURING),
         None,
     )
 
@@ -677,6 +677,57 @@ def _credit_words(part: str) -> set[Words]:
         if credited:
             found.add(credited)
     return {each for each in found if each}
+
+
+# The credit a second question leaves out (U1197)
+
+
+#: What joins a second artist to the first where a credit is split to be asked.
+#: Stricter than :data:`_CREDIT_JOIN`, which only compares names: a mark or a
+#: word counts only as it is written between names, so "AC/DC", "R&B Allstars"
+#: and "10,000 Maniacs" are one artist, and so is "Malcolm X". A NUL is what an
+#: ID3 tag of several artists is read back with. One act named with a spaced
+#: "&", "Salt & Harbor", cannot be told from two artists and is split.
+_SECOND_ARTIST = re.compile(
+    rf"[;\x00]|,\s|\s[&/+]\s|\s[(\[]?(?:{'|'.join(sorted(_CREDIT_WORDS))})(?:\.\s*|\s+)(?=\S)", re.IGNORECASE
+)
+
+
+def first_credited(artist: str) -> str:
+    """The first artist of a credit as written, "Aurora Bloom" of "Aurora
+    Bloom, Tide", or the whole credit when it names one: "Tides, The" is the
+    article filed last, never a second artist."""
+    whole = artist.strip()
+    joined = _SECOND_ARTIST.search(whole)
+    if joined is None or not identifies(whole[: joined.start()]):
+        return whole
+    if set(words(normalized(whole[joined.end() :]))) <= {"the", "a", "an"}:
+        return whole
+    return whole[: joined.start()].strip()
+
+
+def without_feature_credit(title: str) -> str:
+    """A title before the feature credit written into it, bare or in brackets:
+    "Sunrise Mood" of "Sunrise Mood (feat. Tide) (Dub)". The title as written
+    when it credits no one, or when nothing before the credit names a title."""
+    cut = _featuring_at(title)
+    if cut is None or len(words(title[cut:])) < 2:
+        return title
+    # A credit inside a group goes with the whole group, never half of it.
+    opened: list[int] = []
+    for index, letter in enumerate(title[:cut]):
+        if letter in _OPENING:
+            opened.append(index)
+        elif letter in _CLOSING and opened:
+            opened.pop()
+    before = title[: opened[0] if opened else cut].rstrip(" -,")
+    return before if identifies(before) else title
+
+
+def share_a_whole_name(mine: str, theirs: str) -> bool:
+    """Whether two credits hold one artist's whole name, folded as a credit is
+    read: "Above" is no name of "Above The Rest"."""
+    return bool(_credited_names(normalized(mine)) & _credited_names(normalized(theirs)))
 
 
 # A file's title or name, read into its parts

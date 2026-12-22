@@ -1785,7 +1785,18 @@ crate route pending
   `Sunshine Hotel`; a title tag ending in `_PN` is asked as written, and so
   is a name whose last part is `_PN` alone, as before. Each file's record names the artist and the title read
   past the head, and how they were read, under `asked`; Discogs is sent that
-  title with a round bracketed group it ends with set aside, as before. A Discogs style no folder holds is written nowhere and is
+  title with a round bracketed group it ends with set aside, as before. When
+  that finds nothing and the file credits several artists, or its title
+  carries a featured artist, Discogs is asked once more by the first artist
+  alone with the featured artist left out, so "Aurora Bloom, Tide" is asked
+  again as "Aurora Bloom"; the answer must still match the file's own title
+  and mix, and a release found that way must carry one of the file's artists
+  by their whole name. One act whose own name holds an "&" or a comma, "Salt &
+  Harbor", is read as several artists here, so after a miss it is asked again
+  as "Salt". Each answer in the record says which question it
+  answers under `question`, `first` or `second` for Discogs and empty for
+  every other source, and the second's note says what was asked. The second
+  question adds at most four requests to a file. A Discogs style no folder holds is written nowhere and is
   the file's unmapped word only if Beatport writes no genre either. A catalogue's row counts only when its title names the file's own
   recording word for word, once the version, a featured artist and the
   `KEY - BPM` head are set aside; a file's title is read from where it
