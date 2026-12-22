@@ -1918,6 +1918,36 @@ among them. A playlist named before this form came
 in, `Melodic and Deep 2026-12-09`, keeps its name until you rename it with
 `crate playlist redate`, below.
 
+**Land account playlists taken by hand as a pass lands them** (U1171). A
+playlist job queued outside a pass, `crate intake playlist` run by hand,
+carries no run, so a landing of its files is a landing of no pass: one
+`2026-12-01 Downloads` batch and nothing else. Name its jobs and it lands as
+a pass does: `crate intake land STAGING --jobs JOB [JOB ...]` gives each job
+its own INBOX playlist in the same commit, named as above, every track the
+library owns in the account playlist's order, the rows a job left named with
+why, and each recorded with its job beside the account, so `inbox refill`,
+`inbox rotate`, the account mirror and a rerun of the jobs read it as a pass's.
+Each job must be a succeeded intake playlist job on this library, as `crate
+job list` names it; any other, a hearts job among them, refuses by name and
+nothing moves. Not with `--pass` or `--set`, and on database native intake
+trees only. A planned name an INBOX playlist made by hand already carries
+refuses the landing by name, since a landing only adds: land without
+`--jobs` and split the batch.
+
+**Split a batch landed by hand into its account playlists** (U1171). `crate
+inbox split BATCH --jobs JOB [JOB ...]` gives a batch already landed the
+playlists `--jobs` would have made: BATCH is its folder's name, `2026-12-01
+Downloads`, or its INBOX playlist's own, and its playlists are named for the
+month the batch's name opens with. Each track the jobs claim leaves the
+batch's playlist, and a batch left holding nothing is removed, memberships
+and that one playlist only, never a track or a file. An INBOX playlist of a
+planned name that no landing recorded, one you made by hand, is adopted, not
+doubled: its tracks are brought to the account's set and order, and it is
+recorded as the job's; two such playlists of one name refuse. Every split
+takes tracks out of a playlist, so it is always rehearsed: run it with
+`--rehearse` first, then without to answer `inbox.split.approve`; an apply
+with no equal rehearsal is refused `rehearsal-required`.
+
 **Rename the playlists dated before the month word.** `crate playlist redate`
 plans every playlist under INBOX whose name ends in the old date,
 `Lisa_10_27_26 2026-10-27` to `Lisa_10_27_26 oct 26`, every batch playlist
@@ -4147,7 +4177,9 @@ crate inbox rotate
   each folder. Every write is a change on the rehearsal rule: run `crate inbox
   rotate --rehearse` first, or an apply is refused `rehearsal-required`.
   `--if-writes` ends a plan that writes nothing with no question. `inbox refill --pass
-  PASS` refills a pass's mirrored INBOX playlists from the account. `crate
+  PASS` refills a pass's mirrored INBOX playlists from the account, and `inbox
+  refill --jobs JOB [JOB ...]` those a landing or `inbox split` gave jobs
+  named by hand (U1171). `crate
   report intake-aging` reads every playlist in INBOX's Archive and its years,
   or in an `Old` not yet moved over, as `kept`, never stale, expired, undated
   or failed, whatever its age or date.
@@ -5373,6 +5405,7 @@ ceiling stop it met is named once (U1131).
 | `adopt.backfill.approve` | approve | `adopt backfill` |
 | `inbox.rotate.approve` | approve | `inbox rotate` |
 | `inbox.refill.approve` | apply | `inbox refill` |
+| `inbox.split.approve` | apply | `inbox split` |
 | `sync.removed.confirm` | apply | `sync removed` |
 | `sync.removed.retire` | retire | `sync removed --retire` |
 | `swipe.apply.confirm` | apply | `swipe apply` |
