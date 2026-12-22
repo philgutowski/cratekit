@@ -535,3 +535,63 @@ R-1431 and R-1331, the other costs of a short listing.
 Tracks served there make it a stale read, said as that, with nothing planned
 or recorded for the pair; none served there leaves it withheld, as now.
 Earns an issue: the product says something false about tracks that are there.
+
+---
+
+## R-2927. A set playlist deleted from the account by hand makes every sync pass warn about it for good
+
+**Found:** at the build of #1734, U1202, 2026-12-22.
+
+**The mechanism.** The set step reads each recorded set's playlist to compare
+it with the library. One a person deleted from the account, never archived,
+is still in the outbound ledger, so its listing refuses, the step waits with
+that refusal, and the pass's `sync.land.sets` row is a warning each time.
+Nothing here tells a playlist deleted from one that could not be read, so the
+conservative reading waits, and no verb forgets a set's record.
+
+**Measured cost.** One warn row a pass and one refused listing, not driven on
+the live account. Nothing is written.
+
+**Closes when:** the ledger can record that a set's playlist is gone from the
+account, or the account answers absent apart from unreadable. Ledger only.
+
+---
+
+## R-2928. A set playlist a person keeps in their own folder costs a listing of every account folder on each pass
+
+**Found:** at the review of #1734, U1202, 2026-12-22.
+
+**The mechanism.** A set whose tracks the library holds is looked for in the
+account's folders before it is filed, so one a person put in a folder of
+their own is left there. It is never marked, so every pass proves it again and
+walks the folders again. The filing step makes the same walk in the same area
+of its own accord, and the two do not share it.
+
+**Measured cost.** On a fake account of 41 root folders, 40 folder listings a
+pass while one such set stands, and as many again for the nested folders.
+Several such sets cost one walk between them.
+
+**Closes when:** the set step and the filing read one walk, or a set left in a
+person's folder is remembered as theirs. Ledger only.
+
+---
+
+## R-2929. A track a set's playlist counts and does not list, that Cratekit did not add, keeps the set waiting until it is taken off
+
+**Found:** at the build of #1734, U1202, 2026-12-22.
+
+**The mechanism.** The provider can count a track it withdrew and no longer
+list it. Where the outbound ledger records that Cratekit added it, the set
+step asks about it by its identifier and files the set without it, named. One
+a person added by hand is in no record, so all that is known is a count one
+higher than the list, and `set_proof` waits, saying how many it cannot name.
+Where a track Cratekit added was withdrawn too, that one is taken to be the one
+counted, the plan saying so, and a hand added one behind the same count is not
+named.
+A set made before U1202 kept no names in the ledger, so a track that has left
+its playlist is named there by its identifier alone.
+
+**Measured cost.** Such a set stays at the account root until the track is
+taken off the playlist by hand. Not driven on the live account.
+
+**Closes when:** the listing can name what it withholds. Ledger only.
