@@ -87,6 +87,13 @@ by the real run.
 crate restore run SESSION-ID --dry-run
 ```
 
+Walking it first is your choice and never a condition. Many other verbs refuse an
+apply that no rehearsal on a copy matched; a restore and a rebuild never do,
+because both are recovery and have to work on a library that is already wrong.
+The confirmation says so under `rehearsal requirement`, and names under `dry
+run` the command for the very restore it is offering, session, discards and
+snapshot included. Nothing else is waived.
+
 ## The confirmation is a separate recorded act
 
 There is no `--yes` and no `--confirm`, in this verb or anywhere in the package.
@@ -275,7 +282,8 @@ crate rebuild --tree TREE-ID --actor NAME
 
 The actor has no default and an empty one is refused. An actor nobody typed is
 the product answering for the user, and this is a write to somebody's library
-membership taken on a named person's say so. A rebuild derives that membership
+membership taken on a named person's say so. No rehearsal is asked for, since a
+marked tree refuses every other write until this runs. A rebuild derives that membership
 from the declared sources and the library's own rows, keyed on stable identifiers
 rather than on folder names, so a playlist a write recorded (`adopt apply`,
 `rebuild` or `route resort`) is written into after its folder is renamed in

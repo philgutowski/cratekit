@@ -140,6 +140,35 @@ def test_one_command_reports_a_valid_acknowledgment_and_does_not_mint_again(
     assert _waiting_runs() == []
 
 
+@pytest.mark.parametrize("minted_by", ["app", "a-person"], ids=["ages-rule", "terminal-rule"])
+def test_a_valid_acknowledgment_over_a_portion_now_five_days_old_is_refused_and_kept(
+    nobody_at_a_terminal, minted_by, monkeypatch
+):
+    """U1177: the app's backup check before an Approve judges the ages now, so a
+    valid record of either rule is not reported once a portion is five days old,
+    and the record is left as it is."""
+    cfg = nobody_at_a_terminal
+    _backed_up(cfg, files=FOUR_DAYS, database=FOUR_DAYS)
+    if minted_by == "app":
+        exited(_drive(ONE_COMMAND))
+    else:
+        monkeypatch.setattr(session, "has_controlling_terminal", lambda: True)
+        run_id = exited(_drive(["session", "ack"]), ExitCode.DECISION_REQUIRED)["run_id"]
+        exited(_drive(["run", "decide", run_id, ACK_GATE, "acknowledged", "--actor", minted_by]))
+        exited(_drive(["--run", run_id, "session", "ack"]))
+        monkeypatch.setattr(session, "has_controlling_terminal", lambda: False)
+    written = session.ack_path(cfg).read_bytes()
+    assert session.read_acknowledgment(cfg).valid_at(datetime.now(UTC))
+    _backed_up(cfg, files=FIVE_DAYS)
+
+    cause = exited(_drive(ONE_COMMAND), ExitCode.ACK_REQUIRED)["cause"]
+    assert cause["reason"] == "backup-acknowledgment-backup-too-old", cause
+    assert "files portion is 5.0 days old" in cause["message"], cause["message"]
+    assert cause["remediation"]["remedy"] == "run-backup", cause
+    assert {entry["portion"] for entry in cause["detail"]["portions"]} == {"files", "database"}
+    assert session.ack_path(cfg).read_bytes() == written
+
+
 def test_one_command_prints_the_rule_and_the_expiry_a_person_reads(nobody_at_a_terminal):
     _backed_up(nobody_at_a_terminal, files=FOUR_DAYS, database=FOUR_DAYS)
 

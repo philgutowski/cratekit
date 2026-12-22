@@ -3,8 +3,10 @@ lock twice in one process raises, so one acquisition is measurable (D1)."""
 
 from __future__ import annotations
 
+import argparse
 import io
 import json
+import shlex
 import shutil
 from dataclasses import replace
 from datetime import timedelta
@@ -485,6 +487,167 @@ def test_the_digest_moves_when_the_mirror_half_or_the_rehearsal_flag_is_added(
     _code, preview = _drive(["restore", "run", record.session_id, "--dry-run"])
     assert _offered_digest(capture_only) != _offered_digest(with_mirror), "the mirror half"
     assert _offered_digest(preview) != _offered_digest(capture_only), "the rehearsal flag"
+
+
+# U1196: recovery is exempt from the rehearsal rule, and the gate says so
+
+
+def _gate_facts(refused: dict) -> dict:
+    """What the confirmation put in front of the person."""
+    assert refused["cause"]["reason"] == "decision-required", refused
+    return refused["cause"]["detail"]["shown"]
+
+
+def _no_rehearsal_was_ever_kept() -> bool:
+    return not config.state_path("rehearsals").exists()
+
+
+def test_a_restore_of_an_old_capture_applies_with_no_rehearsal_ever_kept(installed, acked):
+    """The exemption held by behaviour: a refusal here would leave the capture unrestorable."""
+    old, _captured = completed_session(installed, started="2025-01-02T00:00:00+00:00", stamp="a")
+    database = config.state_path("rekordbox_db", installed)
+    before = database.read_bytes()
+    database.write_bytes(b"database, generation two")
+    assert _no_rehearsal_was_ever_kept()
+
+    code, refused, envelope = _two_acts(["restore", "run", old.session_id])
+
+    assert refused["cause"]["reason"] == "decision-required", refused
+    assert code == int(ExitCode.OK), envelope
+    assert database.read_bytes() == before
+    assert _no_rehearsal_was_ever_kept()
+
+
+def test_the_gate_says_no_rehearsal_is_required_and_names_the_dry_run_of_this_restore(
+    installed, acked
+):
+    """A bare run's command names the session it resolved to, and walks it performing nothing."""
+    target, _captured = completed_session(installed, started="2026-08-01T00:00:00+00:00", stamp="a")
+    later, _second = completed_session(installed, started="2026-08-02T00:00:00+00:00", stamp="b")
+    argv = ["restore", "run", target.session_id, "--discard", later.session_id]
+
+    _code, refused = _drive(argv)
+
+    shown = _gate_facts(refused)
+    assert shown["rehearsal requirement"].startswith("none: the code requires no rehearsal")
+    assert "this is recovery" in shown["rehearsal requirement"]
+    assert shown["dry run"] == f"crate {' '.join(argv)} --dry-run"
+    _code, bare = _drive(["restore", "run"])
+    assert _gate_facts(bare)["dry run"] == f"crate restore run {later.session_id} --dry-run"
+
+    database = config.state_path("rekordbox_db", installed)
+    database.write_bytes(b"database, generation two")
+    code, walking, walked = _two_acts(shlex.split(shown["dry run"])[1:])
+    assert code == int(ExitCode.OK), walked
+    assert walked["data"]["totals"]["dry_run"] is True
+    assert _offered_digest(walking) != _offered_digest(refused), "the walk is its own question"
+    assert walked["data"]["digest"] == _offered_digest(walking)
+    assert walked["data"]["totals"]["steps"], "the command named walked no step"
+    assert database.read_bytes() == b"database, generation two"
+    # The dry run's own gate names no other to walk first.
+    assert _gate_facts(walking)["dry run"] == "this run is the dry run, and performs no step"
+
+
+def test_the_screen_a_person_reads_carries_both_lines(installed, record):
+    out, err = io.StringIO(), io.StringIO()
+    assert cli.run(["restore", "run"], stdout=out, stderr=err) == int(ExitCode.DECISION_REQUIRED)
+    screen = out.getvalue() + err.getvalue()
+    assert "  rehearsal requirement: none: the code requires no rehearsal of a restore" in screen
+    assert f"  dry run: crate restore run {record.session_id} --dry-run" in screen
+
+
+def test_the_dry_run_of_a_pull_names_the_snapshot_offered_and_every_flag(
+    installed, remote_log, tmp_path, monkeypatch
+):
+    """The stamp the gate shows, not whatever is newest later, and the target quoted whole.
+
+    The flags are the parser's own, so one added to the verb and not to the command
+    fails here: the gate would name the dry run of another restore.
+    """
+    own = installed.library.volume_id
+    scratch = tmp_path / "a scratch folder"
+    scratch.mkdir()
+    # Typed from where the person stood, and named whole, so it is walked from anywhere.
+    monkeypatch.chdir(tmp_path)
+
+    _code, refused = _drive(
+        ["restore", "run", "--from-backup", "--include-mirror", "--snapshot-volume", own,
+         "--target", scratch.name]
+    )
+
+    facts = _gate_facts(refused)
+    assert facts["off_machine"]["snapshot"] == STAMP
+    assert shlex.split(facts["dry run"]) == [
+        "crate", "restore", "run", "--from-backup", "--snapshot", STAMP,
+        "--snapshot-volume", own, "--include-mirror", "--target", str(scratch.resolve()),
+        "--dry-run",
+    ]
+    parser = argparse.ArgumentParser(add_help=False)
+    restore_cli.build_run(parser, None)
+    declared = {flag for action in parser._actions for flag in action.option_strings}
+    # A discard names a session and a target takes none, so it is spelled in the test above.
+    assert declared - set(shlex.split(facts["dry run"])) == {"--discard"}
+    _code, plain = _drive(["restore", "run", "--from-backup"])
+    assert _gate_facts(plain)["dry run"] == (
+        f"crate restore run --from-backup --snapshot {STAMP} --dry-run"
+    )
+
+
+def test_an_answer_recorded_before_the_gate_said_it_stays_good(
+    installed, acked, record, monkeypatch
+):
+    """The lines are shown and never digested, so they make no recorded answer stale."""
+    argv = ["restore", "run", record.session_id]
+    with monkeypatch.context() as patched:
+        patched.setattr(restore_cli, "NO_REHEARSAL_REQUIRED", "nothing was said")
+        patched.setattr(restore_cli, "_dry_run_command", lambda *_a, **_k: "nothing was named")
+        _code, before = _drive(argv)
+        _answer(before["run_id"], "restore")
+    assert _gate_facts(before)["dry run"] == "nothing was named"
+
+    code, envelope = _drive(["--run", before["run_id"], *argv])
+
+    assert code == int(ExitCode.OK), envelope
+    _code, now = _drive(argv)
+    assert _offered_digest(now) == _offered_digest(before)
+
+
+def _changed_beside_the_sessions_own_record(cfg_value, before: dict) -> set[str]:
+    """Every path under the library that moved, less what opening a session keeps of itself."""
+    root = Path(cfg_value.library.root)
+    state = root / ".cratekit"
+    own = {str(state / "local" / "session.lock"), str(state / "local" / "volume.json")}
+    history = str(state / "history" / "sessions")
+    after = _everything_on_disk(root)
+    moved = {p for p in {*before, *after} if before.get(p, 0) != after.get(p, 0)}
+    return {p for p in moved - own if p in before or not p.startswith(f"{history}/")}
+
+
+@pytest.mark.parametrize("case", ["declined", "undeclared-discard", "rekordbox-running"])
+def test_what_stops_a_restore_today_still_stops_it_with_nothing_written(
+    installed, acked, monkeypatch, case
+):
+    """The exemption is from a rehearsal and from nothing else."""
+    target, _captured = completed_session(installed, started="2026-08-01T00:00:00+00:00", stamp="a")
+    if case == "undeclared-discard":
+        completed_session(installed, started="2026-08-02T00:00:00+00:00", stamp="b")
+    config.state_path("rekordbox_db", installed).write_bytes(b"database, generation two")
+    argv = ["restore", "run", target.session_id]
+    _code, refused = _drive(argv)
+    _answer(refused["run_id"], "abort" if case == "declined" else "restore")
+    if case == "rekordbox-running":
+        monkeypatch.setattr(processes, "running_process_names", lambda: ("rekordbox",))
+    before = _everything_on_disk(Path(installed.library.root))
+
+    code, envelope = _drive(["--run", refused["run_id"], *argv])
+
+    if case == "declined":
+        assert (code, envelope["outcome"]) == (int(ExitCode.OK), str(Outcome.NO_OP))
+    elif case == "undeclared-discard":
+        _refused_as(code, envelope, "restore-discards-committed-work", ExitCode.DECISION_REQUIRED)
+    else:
+        _refused_as(code, envelope, "rekordbox-running", ExitCode.REKORDBOX_OPEN)
+    assert _changed_beside_the_sessions_own_record(installed, before) == set()
 
 
 def test_the_confirmation_gate_is_found_by_digest_source_and_not_by_position(installed):

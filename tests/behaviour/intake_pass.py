@@ -44,6 +44,9 @@ def _two_acts(stage, verb: list[str], gate: str = GATE):
     if verb[:2] == ["inbox", "analyzed"]:
         # ALWAYS REHEARSED, as a visit does: every row cleared is a change (U1138).
         assert stage.json(*verb, "--rehearse").code == OK
+    if verb[:2] == ["inbox", "refill"]:
+        # REHEARSED WHEN THE RULE REQUIRES: a removed row the commit renumbers is a change (U1180).
+        assert stage.json(*verb, "--rehearse", "--if-required").code == OK
     assert stage.crate(*verb).code == ASKED
     refused = stage.json(*verb)
     assert refused.code == ASKED, refused.stdout

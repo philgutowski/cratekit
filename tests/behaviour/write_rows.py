@@ -30,6 +30,9 @@ def _built_with_no_inode_to_write(cfg) -> None:
 def test_bare_rows_given_their_defaults_behind_the_gate(stage, acknowledged):
     _built_with_no_inode_to_write(acknowledged)
 
+    # ALWAYS REHEARSED FIRST, on a copy, writing nothing (U1180).
+    rehearsed = stage.json(*VERB, "--rehearse")
+    assert rehearsed.code == OK, rehearsed.stdout
     # The plan as a person reads it, then as the envelope the two acts answer.
     assert stage.crate(*VERB).code == int(ExitCode.DECISION_REQUIRED)
     refused = stage.json(*VERB)

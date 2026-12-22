@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import pytest
 
+from cratekit.cli.verbs import repair_numbers
 from cratekit.core import active_taxonomy, analysis_store, rb_writer, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.write import numbers, numbers_cli
+from cratekit.write import numbers
 from tests.cli_drive import drive
 from tests.test_favorites_backfill import _db, _sql
 from tests.test_intake_land_native import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -23,7 +24,7 @@ from tests.test_intake_land_native import library as library  # noqa: PLC0414
 from tests.test_intake_land_native import machine as machine  # noqa: PLC0414
 
 VERB = ["repair", "numbers"]
-GATE = numbers_cli.CONFIRM_GATE
+GATE = repair_numbers.CONFIRM_GATE
 
 
 @pytest.fixture
@@ -247,6 +248,8 @@ def test_with_no_acknowledgment_the_verb_refuses_before_the_gate(cfg):
 def test_the_verb_asks_then_writes_on_approval(cfg):
     gapped = _tree(cfg, _tree_name(cfg), "Deep House", "Mid")
     _gap(cfg, gapped, 1, 3, 5, 7)
+    code, rehearsed = drive([*VERB, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
     code, refused = drive(VERB)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
@@ -259,7 +262,7 @@ def test_the_verb_asks_then_writes_on_approval(cfg):
     code, acted = drive(["--run", refused["run_id"], *VERB])
     assert code == int(ExitCode.OK), acted
     assert [n for _c, n in _live(cfg, gapped)] == [1, 2, 3, 4]
-    assert any(w["code"] == numbers_cli.NUMBERS_WRITTEN for w in acted["warnings"])
+    assert any(w["code"] == repair_numbers.NUMBERS_WRITTEN for w in acted["warnings"])
 
 
 def test_nothing_gapped_asks_and_writes_nothing(cfg):
@@ -271,7 +274,7 @@ def test_nothing_gapped_asks_and_writes_nothing(cfg):
     assert decided == int(ExitCode.OK)
     code, acted = drive(["--run", refused["run_id"], *VERB])
     assert code == int(ExitCode.OK), acted
-    assert any(w["code"] == numbers_cli.NOTHING_TO_WRITE for w in acted["warnings"])
+    assert any(w["code"] == repair_numbers.NOTHING_TO_WRITE for w in acted["warnings"])
     assert _memberships(cfg) == before
 
 

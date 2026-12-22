@@ -293,6 +293,25 @@ KEBAB_LITERALS = {
         'scored-by-run',
         'source-missing',
     ],
+    # 2026-12-22, U1180: the three repair shells, moved above the write layer to rehearse.
+    'cli/verbs/repair_link.py': [
+        'rows-link-nothing-to-write',
+        'rows-link-rehearsed',
+        'rows-link-written',
+    ],
+    'cli/verbs/repair_numbers.py': [
+        'numbers-held',
+        'numbers-nothing-to-write',
+        'numbers-rehearsed',
+        'numbers-written',
+    ],
+    'cli/verbs/repair_rows.py': [
+        'rows-defaults-nothing-to-write',
+        'rows-defaults-rehearsed',
+        'rows-defaults-written',
+        'rows-file-id-undecidable',
+        'rows-file-id-unrenumbered',
+    ],
     # 2026-12-17, U1138: route resort's shell, moved above the write layer to rehearse.
     'cli/verbs/route_resort.py': [
         'no-derivable-tree',
