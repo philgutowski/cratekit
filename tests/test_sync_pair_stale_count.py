@@ -249,8 +249,17 @@ class _Asked:
         return remote_ids
 
 
-@pytest.mark.parametrize("removes", [("t9",), ("t1",)], ids=["landed", "still-there"])
-def test_a_recorded_removal_is_asked_again_only_while_its_track_is_there(removes):
+@pytest.mark.parametrize(
+    ("removes", "listed", "asked"),
+    [
+        (("t9",), ("t1", "t2"), False),
+        (("t1",), ("t1", "t2"), True),
+        # The listing is not what the run left: the track it took off is back.
+        (("t9",), ("t1", "t2", "t9"), True),
+    ],
+    ids=["landed", "still-there", "back-again"],
+)
+def test_a_recorded_removal_is_asked_again_only_while_its_track_is_there(removes, listed, asked):
     one = pair_cli.PairPlan(
         target=pair_cli.Target(account_id="acct", rekordbox_id="7", marked=True),
         name="Opener", rekordbox_name="Opener", first=False,
@@ -261,9 +270,8 @@ def test_a_recorded_removal_is_asked_again_only_while_its_track_is_there(removes
     )
     account, steps = _Asked(), _Recorded(["t1", "t2"])
     pair_write._write_account(
-        one, account, "acct", pair_cli.Done(account_id="acct"), steps, account_listed=("t1", "t2")
+        one, account, "acct", pair_cli.Done(account_id="acct"), steps, account_listed=listed
     )
-    asked = removes == ("t1",)
     assert account.removed == ([removes] if asked else [])
     # What this command did not write is proven by the run's record, never by the adapter's.
     assert account.proof == (("another", "run") if asked else ("t1", "t2"))
