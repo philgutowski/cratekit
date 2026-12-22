@@ -151,7 +151,9 @@ def test_a_playlist_made_and_filled_whose_count_never_left_nothing_is_ordered(in
     """A made playlist began empty by this adapter's own create, so nothing hides in it."""
     provider = Behind([])
     account = _account(installed, provider)
-    account._members["mine"], account._counted["mine"] = [], []
+    made = SimpleNamespace(id="mine", set_playlist_private=lambda: True)
+    account._session.user = SimpleNamespace(create_playlist=lambda name, about: made)
+    assert account.create_playlist("Made") == "mine"
     account.add_tracks("mine", ("a", "b", "c"))
     assert account.order_tracks("mine", ("c", "a", "b")) == ("c", "a", "b")
 
@@ -193,16 +195,16 @@ def test_a_stale_count_whose_window_and_unpaged_reads_disagree_is_refused(instal
     assert provider.moves == []
 
 
-@pytest.mark.parametrize("change", ["gained", "lost", "swapped"])
+@pytest.mark.parametrize("change", ["gained", "lost", "swapped", "doubled"])
 def test_a_stale_count_over_tracks_this_run_did_not_leave_is_refused(installed, change):
     provider, account = _wrote(installed)
     if change != "lost":
-        provider.members.append("stranger")
-    if change != "gained":
+        provider.members.append("t101" if change == "doubled" else "stranger")
+    if change not in ("gained", "doubled"):
         provider.members.remove("t100")
     _refuses_stale(
         lambda: account.order_tracks("mine", _wanted(provider)), provider,
-        said="not what this run's own writes left",
+        said="not what this run recorded its own writes left",
     )
 
 
@@ -215,7 +217,7 @@ def test_a_track_changed_since_is_refused_even_when_the_caller_expects_the_readi
     listed = tuple(provider.members)
     _refuses_stale(
         lambda: again.order_tracks("mine", _wanted(provider), expect=listed, left=left), provider,
-        said="not what this run's own writes left",
+        said="not what this run recorded its own writes left",
     )
 
 
@@ -228,7 +230,7 @@ def test_a_stale_count_in_an_order_the_caller_did_not_expect_is_refused(installe
     again = _account(installed, provider)
     _refuses_stale(
         lambda: again.order_tracks("mine", listed, expect=listed, left=left), provider,
-        said="not what this run's own writes left",
+        said="not what this run recorded its own writes left",
     )
 
 
@@ -264,17 +266,84 @@ def test_writes_begun_beside_a_video_prove_nothing(installed):
     assert account.writes_left("mine") is None
 
 
-def test_an_added_track_the_provider_did_not_name_is_not_counted_as_left(installed, monkeypatch):
+@pytest.mark.parametrize("landed", [True, False], ids=["landed", "refused"])
+def test_an_added_track_the_provider_did_not_name_is_left_only_when_the_playlist_shows_it(
+    installed, monkeypatch, landed
+):
+    """An add whose answer was lost is retried and names nothing, though its tracks are on (U270)."""
     provider = Behind(["a", "b"])
     account = _account(installed, provider)
     real = Opened.add
 
     def quiet(self, media_ids, allow_duplicates=False):
-        return [one for one in real(self, media_ids) if one != "d"]
+        real(self, media_ids if landed else [one for one in media_ids if one != "d"])
+        return [one for one in media_ids if one != "d"]
 
     monkeypatch.setattr(Opened, "add", quiet)
     account.add_tracks("mine", ("c", "d"))
+    assert account.writes_left("mine") == (("a", "b", "c", "d") if landed else ("a", "b", "c"))
+
+
+def test_writes_a_removal_found_nothing_to_take_before_are_still_proven(installed):
+    provider = Behind(["a", "b"])
+    account = _account(installed, provider)
+    account.remove_tracks("mine", ("elsewhere",))
+    assert account.writes_left("mine") is None, "nothing was written yet"
+    account.add_tracks("mine", ("c",))
     assert account.writes_left("mine") == ("a", "b", "c")
+
+
+def test_a_removal_that_took_another_track_leaves_nothing_proven(installed):
+    provider = Behind(["a", "ghost", "b", "c"])
+    account = _account(installed, provider)
+    account.remove_tracks("mine", ("c",))
+    provider.wrong = 0
+    _refused(lambda: account.remove_tracks("mine", ("b",)))
+    assert account.writes_left("mine") is None
+    provider.hidden = {"ghost"}
+    provider.count = len(provider.members)
+    account.add_tracks("mine", ("d",))
+    assert account.writes_left("mine") is None, "a base from before the hidden track was kept"
+
+
+def test_an_order_takes_the_proof_so_a_later_run_of_one_process_is_not_proven_by_it(installed):
+    provider, account = _wrote(installed)
+    account.order_tracks("mine", _wanted(provider))
+    assert account.writes_left("mine") is None
+    sent = len(provider.moves)
+    _refuses_stale(
+        lambda: account.order_tracks("mine", _wanted(provider)), provider,
+        said="no write of this run", moves=sent,
+    )
+
+
+def test_what_a_run_recorded_is_what_is_known_where_nothing_else_is(installed):
+    """A right count and other tracks than the run left: read again, then refused."""
+    provider = Behind(["a", "b", "stranger"])
+    account = _account(installed, provider)
+    cause = _refused(lambda: account.order_tracks("mine", ("b", "a"), left=("a", "b")))
+    assert cause.detail["problem"] == "read-differs"
+    assert provider.moves == []
+
+
+@pytest.mark.parametrize("after", [0, 1])
+def test_a_412_over_a_stale_count_stops_the_order_rather_than_sending_the_move_again(
+    installed, monkeypatch, after
+):
+    """A track came off by hand while every reading still served it: the tag alone says so."""
+    provider, account = _wrote(installed)
+    wanted = _wanted(provider)
+    real = Opened.move_by_indices
+
+    def changed(self, indices, position):
+        if len(provider.moves) == after:
+            provider.version += 1
+        return real(self, indices, position)
+
+    monkeypatch.setattr(Opened, "move_by_indices", changed)
+    cause = _refused(lambda: account.order_tracks("mine", wanted))
+    assert cause.reason == "unavailable-transient"
+    assert len(provider.moves) == after + 1 and provider.refused == 1
 
 
 @pytest.mark.parametrize(
@@ -316,6 +385,16 @@ def test_a_removal_over_a_stale_count_refuses_at_once_even_where_an_order_would_
     assert cause.scope == Scope.SOURCE
     assert provider.removals == sent, "a removal was sent"
     assert provider.opened == 1 and slept == []
+
+
+def test_a_removal_after_one_the_window_lags_carries_the_tag_its_positions_came_with(installed):
+    """The longer window sends the walk a page further, served old: its tag must not stay."""
+    provider = Behind([f"t{number}" for number in range(6)], lag=99)
+    provider.window_only = provider.walk_lags = True
+    account = _account(installed, provider)
+    assert account.remove_tracks("mine", ("t1",)) == ("t1",)
+    assert account.remove_tracks("mine", ("t2",)) == ("t2",)
+    assert provider.members == ["t0", "t3", "t4", "t5"]
 
 
 # ── the walks ───────────────────────────────────────────────────────────────

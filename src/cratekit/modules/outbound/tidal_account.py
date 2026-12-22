@@ -214,7 +214,8 @@ def _count_stale(
     return _refused(
         f"the playlist {identifier} declares {declared} track(s) and {read} were read "
         f"after {note['readings']} reading(s) and {_waited(note['waited'])} seconds, so "
-        f"the provider's track count is stale, left behind by a recent change; {why}, so "
+        f"the provider's track count is stale, or the tracks it serves are, after a "
+        f"recent change; {why}, so "
         f"{kept}; run it again once the provider has counted the playlist again",
         "wait a few minutes for the provider to count the playlist again, then run it again",
         Scope.SOURCE, playlist_id=identifier, problem="count-stale",
@@ -404,9 +405,9 @@ class TidalAccount(Reads):
     def writes_left(self, playlist_id: str) -> tuple[str, ...] | None:
         """The tracks this adapter's own additions and removals left there, or None (U1201).
 
-        KEPT ONLY FROM A READING THAT HELD ITS DECLARED COUNT, so a track the
-        provider hides is never in doubt, with what each add's answer NAMED. A
-        later reading that lists anything else is not this run's playlist.
+        KEPT ONLY FROM A READING THAT HELD ITS DECLARED COUNT, so no track was
+        hidden in it, with each track an add asked for that the playlist was
+        then shown to hold. An order takes it, so no later run is proven by it.
         """
         left = self._left.get(str(playlist_id))
         return tuple(left) if left is not None else None
@@ -544,6 +545,9 @@ class TidalAccount(Reads):
         held = set(members)
         lacking = [one for one in wanted if one not in held]
         if lacking:
+            # U1201. Taken now and put back whole, so a stop part way leaves none.
+            base = self._counted.pop(playlist_id, None)
+            base = self._left.pop(playlist_id, base)
             opened: list[Any] = [self._playlist(playlist_id)]
             doing = f"add {len(lacking)} tracks to the playlist {playlist_id}"
             unconfirmed = False
@@ -565,14 +569,13 @@ class TidalAccount(Reads):
                     raise _gone(playlist_id, doing)
                 named = {str(item) for item in added or ()}
                 members.extend(one for one in chunk if one in named)
-                base = self._left.get(playlist_id, self._counted.get(playlist_id))
-                if base is not None:
-                    self._left[playlist_id] = [*base, *(one for one in chunk if one in named)]
                 unconfirmed = unconfirmed or any(one not in named for one in chunk)
             if unconfirmed:
                 del self._members[playlist_id]
                 members = self._membership(playlist_id)
             held = set(members)
+            if base is not None:
+                self._left[playlist_id] = [*base, *(one for one in lacking if one in held)]
         return tuple(one for one in wanted if one in held)
 
     # ── folders (R-835) ─────────────────────────────────────────────────────
@@ -776,7 +779,7 @@ class TidalAccount(Reads):
         kept: str = "no track was moved",
         agreed: tuple[str, ...] | None = None,
         left: tuple[str, ...] | None = None,
-    ) -> tuple[Any, list[str]]:
+    ) -> tuple[Any, list[str], bool]:
         """The playlist opened and read for an order or a removal, once the reading agrees (U220).
 
         ``known`` is what was last known of the playlist, None for nothing.
@@ -798,7 +801,8 @@ class TidalAccount(Reads):
         when all of them are one order and hold exactly ``left``, what this
         run's own writes left there. A removal passes no ``known`` and no
         ``left``, so it refuses at once: a wrong position there loses a track,
-        where a wrong move loses only a place.
+        where a wrong move loses only a place. The third value says a reading
+        was taken so, over a count that never matched it.
         """
 
         def agrees(reading: list[str]) -> bool:
@@ -840,15 +844,14 @@ class TidalAccount(Reads):
                 elif left is not None and (
                     sorted(reading) != sorted(left) or not agrees(reading)
                 ):
-                    why = "what was read is not what this run's own writes left there"
+                    why = "what was read is not what this run recorded its own writes left there"
                 elif left is not None:
                     proven.append(reading)
                     if len(proven) == ORDER_REREADS + 1 and all(
                         one == reading for one in proven
                     ):
-                        self._members[identifier] = reading
                         note["outcome"] = "done"
-                        return playlist, reading
+                        return playlist, reading, True
                     why = "its readings did not all agree"
                 last = _count_stale(identifier, stale, len(reading), kept, why, note)
                 if known is None:
@@ -856,7 +859,7 @@ class TidalAccount(Reads):
                 continue
             if agrees(reading):
                 note["outcome"] = "done"
-                return playlist, reading
+                return playlist, reading, False
             last = _refused(
                 f"the playlist {identifier} read {attempt + 1} time(s) does not hold "
                 f"what was last known of it, so the reading may lag a write and "
@@ -900,15 +903,20 @@ class TidalAccount(Reads):
         ``left`` is what the run's own writes left there, as an earlier command
         recorded it from :meth:`writes_left`, this adapter's own when not given.
         It lets a playlist whose declared count stays low be ordered (U1201,
-        :meth:`_settled`), and is what is known of one nothing else is.
+        :meth:`_settled`), and is what is known of one nothing else is. Over
+        such a count NO MOVE IS SENT AGAIN ON A 412: the tag says the playlist
+        is not the one read, and no count is there to say otherwise.
         """
         identifier = str(playlist_id)
         self._vouched(identifier, "no track was moved")
-        left = tuple(str(one) for one in left) if left is not None else self.writes_left(identifier)
+        own = self.writes_left(identifier)
+        self._left.pop(identifier, None)
+        self._counted.pop(identifier, None)
+        left = tuple(str(one) for one in left) if left is not None else own
         known: Iterable[str] | None = self._members.get(identifier, left)
         if expect is not None:
             known = expect
-        playlist, before = self._settled(
+        playlist, before, low = self._settled(
             identifier,
             tuple(known) if known is not None else None,
             exact=expect is not None,
@@ -941,7 +949,7 @@ class TidalAccount(Reads):
                         # R-1394. A 412 CHANGED NOTHING: recorded before the
                         # pause, so a stop inside it reads as no move in flight.
                         told(number - 1, number - 1)
-                    if stale >= ORDER_REREADS:
+                    if low or stale >= ORDER_REREADS:
                         raise
                     # The same move, never planned afresh, sent once the
                     # playlist is opened for the tag it carries now.
@@ -1000,12 +1008,12 @@ class TidalAccount(Reads):
         self._vouched(identifier, "no track was taken off it", removal=tuple(wanted))
         asked = set(wanted)
         doing = f"take {len(wanted)} tracks off the playlist {identifier}"
-        playlist, before = (
+        playlist, before, _low = (
             self._settled(
                 identifier, None, after="removal positions", kept="nothing was taken off it"
             )
             if wanted
-            else (None, [])
+            else (None, [], False)
         )
         while playlist is not None:
             at = sorted(i for i, one in enumerate(before) if one in asked)[:REMOVE_CHUNK]
@@ -1072,7 +1080,6 @@ class TidalAccount(Reads):
         # WHAT THE PLAYLIST HOLDS IS NOT KNOWN NOW, so it is forgotten.
         self._members.pop(identifier, None)
         self._left.pop(identifier, None)
-        self._counted.pop(identifier, None)
         shown = {
             ("before", "before"): "still read as it was before a removal",
             ("before", "after"): (

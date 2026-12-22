@@ -176,7 +176,12 @@ hour. A count and its tracks are therefore not one fact:
 - **A set that matches proves positions only from a base that held its
   count.** Reads never show a hidden track, so `writes_left` is kept only when
   the reading the writes began from held exactly its declared count, and an
-  order needs every reading alike besides. A removal still refuses.
+  order needs every reading alike besides. A track the reads hide, put on by
+  someone else after that reading, is still unseen. A removal still refuses.
+- **Over a stale count a 412 stops the order.** The right count is what would
+  say the playlist is the one that was read, so the same move is not sent again.
+- **A page the unpaged walk refuses gives its tag back.** The object must carry
+  the tag of the tracks answered, or the next write by position is a 412.
 
 ## Still unmeasured
 

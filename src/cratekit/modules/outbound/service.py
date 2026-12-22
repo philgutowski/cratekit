@@ -104,8 +104,8 @@ class RemoteAccount(Protocol):
     def writes_left(self, playlist_id: str) -> tuple[str, ...] | None:
         """The tracks this account's own additions and removals left the playlist, or None (U1201).
 
-        Asks the provider nothing. None when it wrote nothing there, or began
-        from a reading the declared count did not match.
+        Asks the provider nothing. None when it wrote nothing there since its
+        last order, or began from a reading the declared count did not match.
         """
         ...
 

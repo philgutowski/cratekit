@@ -11,15 +11,6 @@ old = '''if not _count(declared) or declared > len(members) or not _count(videos
 new = '''if not _count(declared) or not _count(videos) or videos != 0:'''
 
 [[rows]]
-id = "P2_no_count_passes_to_compare"
-description = "_positions: a count that is no count is not refused as unknown"
-file = "src/cratekit/modules/outbound/tidal_account.py"
-surface = "user"
-tests = ["tests/test_outbound_stale_count.py", "tests/test_outbound_order.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_remove_lag.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_stale_count.py", "tests/test_sync_pair_account.py", "tests/test_sync_pair_calls.py", "tests/test_prune.py"]
-old = '''if not _count(declared) or declared > len(members) or not _count(videos)'''
-new = '''if (_count(declared) and declared > len(members)) or not _count(videos)'''
-
-[[rows]]
 id = "P3_a_video_passes"
 description = "_positions: a declared video is no longer refused"
 file = "src/cratekit/modules/outbound/tidal_account.py"
@@ -53,21 +44,6 @@ old = '''        if declared < len(members):
 new = '''        if False:
             return members, declared
 '''
-
-[[rows]]
-id = "S1_removal_waits_and_goes_on"
-description = "_settled: a removal over a stale count is not refused at once"
-file = "src/cratekit/modules/outbound/tidal_account.py"
-surface = "user"
-tests = ["tests/test_outbound_stale_count.py", "tests/test_outbound_order.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_remove_lag.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_stale_count.py", "tests/test_sync_pair_account.py", "tests/test_sync_pair_calls.py", "tests/test_prune.py"]
-old = '''                if known is None:
-                    raise last
-                continue
-            if agrees'''
-new = '''                if False:
-                    raise last
-                continue
-            if agrees'''
 
 [[rows]]
 id = "S2_set_not_held_to_the_writes"
@@ -138,15 +114,6 @@ old = '''== len(members) and _count(videos) and videos == 0:'''
 new = '''== len(members):'''
 
 [[rows]]
-id = "W3_unnamed_add_counts"
-description = "add_tracks: a track the provider's answer did not name is recorded as left"
-file = "src/cratekit/modules/outbound/tidal_account.py"
-surface = "user"
-tests = ["tests/test_outbound_stale_count.py", "tests/test_outbound_order.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_remove_lag.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_stale_count.py", "tests/test_sync_pair_account.py", "tests/test_sync_pair_calls.py", "tests/test_prune.py"]
-old = '''self._left[playlist_id] = [*base, *(one for one in chunk if one in named)]'''
-new = '''self._left[playlist_id] = [*base, *chunk]'''
-
-[[rows]]
 id = "W4_removal_not_recorded"
 description = "_removal_read_back: a removal read back whole is not recorded as left"
 file = "src/cratekit/modules/outbound/tidal_account.py"
@@ -156,15 +123,6 @@ old = '''                self._left[identifier] = list(reading)
 '''
 new = '''                pass
 '''
-
-[[rows]]
-id = "O1_recorded_left_ignored"
-description = "order_tracks: what an earlier command of the run recorded is ignored"
-file = "src/cratekit/modules/outbound/tidal_account.py"
-surface = "user"
-tests = ["tests/test_outbound_stale_count.py", "tests/test_outbound_order.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_remove_lag.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_stale_count.py", "tests/test_sync_pair_account.py", "tests/test_sync_pair_calls.py", "tests/test_prune.py"]
-old = '''left = tuple(str(one) for one in left) if left is not None else self.writes_left(identifier)'''
-new = '''left = self.writes_left(identifier)'''
 
 [[rows]]
 id = "L1_low_total_ends_the_walk"
@@ -248,3 +206,43 @@ surface = "user"
 tests = ["tests/test_outbound_stale_count.py", "tests/test_outbound_order.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_remove_lag.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_stale_count.py", "tests/test_sync_pair_account.py", "tests/test_sync_pair_calls.py", "tests/test_prune.py"]
 old = '''"wait a few minutes for the provider to count the playlist again, then run it again"'''
 new = '''"remove the tracks this account cannot play first"'''
+
+[[rows]]
+id = "W3_every_add_counts"
+description = "add_tracks: a track the playlist does not hold after the add is recorded as left"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_stale_count.py", "tests/test_outbound_order.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_remove_lag.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_stale_count.py", "tests/test_sync_pair_account.py", "tests/test_sync_pair_calls.py", "tests/test_prune.py"]
+old = '''[*base, *(one for one in lacking if one in held)]'''
+new = '''[*base, *lacking]'''
+
+[[rows]]
+id = "O2_412_sent_again"
+description = "order_tracks: over a stale count a move answered 412 is sent again, onto whatever stands there now"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_stale_count.py", "tests/test_outbound_order.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_remove_lag.py", "tests/test_outbound_tidal_account.py", "tests/test_sync_pair_stale_count.py", "tests/test_sync_pair_account.py", "tests/test_sync_pair_calls.py", "tests/test_prune.py"]
+old = '''if low or stale >= ORDER_REREADS:'''
+new = '''if stale >= ORDER_REREADS:'''
+
+[[rows]]
+id = "L4_refused_pages_tag_kept"
+description = "playlist_tracks_unpaged: the object keeps the tag of a page the walk refused"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_outbound_stale_count.py", "tests/test_adapter_listing.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_label_tidal_catalogue.py"]
+old = '''                playlist._etag = tag
+'''
+new = '''                pass
+'''
+
+[[rows]]
+id = "R5_other_runs_proof"
+description = "_write_account: what the adapter knows of another run's writes is taken as this run's"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_count.py", "tests/test_sync_pair_order.py", "tests/test_sync_pair_resume_one.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_stopped.py"]
+old = '''        if asked:
+            written'''
+new = '''        if True:
+            written'''

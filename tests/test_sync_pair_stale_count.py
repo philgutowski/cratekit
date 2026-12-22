@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import pytest
 
+from cratekit.core.cause import Scope, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs, tidal_account
-from cratekit.sync import pair_stopped, pair_write
+from cratekit.sync import pair_cli, pair_merge, pair_stopped, pair_write
+from cratekit.sync.pair_write import PairSteps
+from cratekit.write import playlist_pair
 from tests import outbound_fakes
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
-from tests.test_outbound_stale_count import READINGS, Behind, BehindClient
+from tests.test_outbound_stale_count import READINGS, Behind, BehindClient, Opened
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_rebuild import _release_process_locks as _release_process_locks  # noqa: PLC0414
 from tests.test_rebuild import cfg as cfg  # noqa: PLC0414
@@ -169,6 +172,101 @@ def test_a_continue_of_a_run_that_recorded_no_proof_still_refuses_with_nothing_s
     refused = failed(drive(["--run", run_id, *VERB]))
     assert refused["cause"]["detail"]["problem"] == "count-stale"
     assert sitting.provider.removals == removals and sitting.provider.moves == []
+
+
+def test_a_continue_asks_again_for_an_addition_the_provider_refused(sitting, cfg, monkeypatch):
+    real = Opened.add
+    refusing = [True]
+
+    def add(self, media_ids, allow_duplicates=False):
+        return real(self, [one for one in media_ids if not refusing or one != "t7"])
+
+    monkeypatch.setattr(Opened, "add", add)
+    run_id, _cause = _stopped(sitting, monkeypatch)
+    assert "t7" not in sitting.provider.members
+    refusing.clear()
+    sitting.provider.count = len(sitting.provider.members)
+    sitting.provider.right_from = 0
+    # The continue that adds it stops: the check listed the playlist before it was on (U220).
+    sitting.fresh()
+    refused = failed(drive(["--run", run_id, *VERB]))
+    assert refused["cause"]["detail"]["problem"] == "read-differs"
+    assert "t7" in sitting.provider.members and sitting.provider.moves == []
+    sitting.continued(run_id)
+    assert sitting.provider.members == ORDERED
+
+
+def test_another_refused_order_is_not_told_to_continue_as_a_step(sitting, monkeypatch):
+    def order_tracks(self, *args, **kwargs):
+        raise refuse(
+            "outbound-remove-refused", "another order was read", steps=("look at it",),
+            scope=Scope.RUN, origin=("test", "order"), detail={"problem": "read-differs"},
+        )
+
+    monkeypatch.setattr(tidal_account.TidalAccount, "order_tracks", order_tracks)
+    assert list(failed(sync())["cause"]["remediation"]["steps"]) == ["look at it"]
+
+
+class _Recorded(PairSteps):
+    """One pair's steps, held in memory, an earlier command's order recorded with what it left."""
+
+    def __init__(self, left: list[str]) -> None:
+        super().__init__(object(), "acct")
+        self.kept = {pair_write.STEP_ORDERING: {"left": left}}
+
+    def has(self, step):
+        return step in self.kept
+
+    def get(self, step, default=None):
+        return self.kept.get(step, default)
+
+    def mark(self, step, value=True):
+        self.kept[step] = value
+
+    def carry(self):
+        return None
+
+    def carried(self, step):
+        return None
+
+
+class _Asked:
+    """An account that takes what it is asked and may know another run's writes."""
+
+    def __init__(self) -> None:
+        self.removed: list[tuple] = []
+        self.proof: object = None
+
+    def remove_tracks(self, playlist_id, remote_ids):
+        self.removed.append(remote_ids)
+        return remote_ids
+
+    def writes_left(self, playlist_id):
+        return ("another", "run")
+
+    def order_tracks(self, playlist_id, remote_ids, *, expect=None, begun=None, left=None):
+        self.proof = left
+        return remote_ids
+
+
+@pytest.mark.parametrize("removes", [("t9",), ("t1",)], ids=["landed", "still-there"])
+def test_a_recorded_removal_is_asked_again_only_while_its_track_is_there(removes):
+    one = pair_cli.PairPlan(
+        target=pair_cli.Target(account_id="acct", rekordbox_id="7", marked=True),
+        name="Opener", rekordbox_name="Opener", first=False,
+        merged=pair_merge.Merged(order=(), leader="rekordbox", first=False),
+        account_now=("t1", "t2", "t9"), rekordbox_before=(),
+        change=playlist_pair.Change(playlist_id="7", before=()),
+        account_removes=removes, account_order=("t2", "t1"),
+    )
+    account, steps = _Asked(), _Recorded(["t1", "t2"])
+    pair_write._write_account(
+        one, account, "acct", pair_cli.Done(account_id="acct"), steps, account_listed=("t1", "t2")
+    )
+    asked = removes == ("t1",)
+    assert account.removed == ([removes] if asked else [])
+    # What this command did not write is proven by the run's record, never by the adapter's.
+    assert account.proof == (("another", "run") if asked else ("t1", "t2"))
 
 
 @pytest.mark.parametrize("step", [None, {}, {"left": "t1"}, {"left": ["t1", 2]}, {"left": [""]}, "x"])

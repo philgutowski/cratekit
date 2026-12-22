@@ -656,16 +656,19 @@ def _write_account(
         if left is not None and account_listed is not None and set(account_listed) == set(left)
         else None
     )
+    asked = False
     if held is not None and held.isdisjoint(one.account_removes):
         removed = one.account_removes
         done.account_removed = len(removed)
     elif one.account_removes:
+        asked = True
         removed = tuple(remote.remove_tracks(playlist_id, one.account_removes))
         done.account_removed = len(removed)
     if held is not None and held.issuperset(one.account_adds):
         added = one.account_adds
         done.account_added = len(set(added))
     elif one.account_adds:
+        asked = True
         added = tuple(remote.add_tracks(playlist_id, one.account_adds))
         done.account_added = len(set(added))
     if one.account_order:
@@ -711,8 +714,11 @@ def _write_account(
         # one marks it: one begun with no move sent stopped before any, so its
         # continue agrees first. The carried record counts when the steps are gone.
         continued = steps.has(STEP_ORDERING) or steps.carried(STEP_ORDERING) is not None
-        written = remote.writes_left(playlist_id)
-        left = written if written is not None else left
+        # U1201. WHAT THIS COMMAND ITSELF WROTE, else what an earlier one of the run
+        # recorded: an adapter a long lived process keeps may know another run's.
+        if asked:
+            written = remote.writes_left(playlist_id)
+            left = written if written is not None else left
         # BEFORE THE FIRST MOVE (U210), and what the order is doing (U225), so a
         # later plan that finds it stopped reads its moves as this write's. THE
         # START IS WHAT THE ADAPTER ANSWERED, not what was asked: a track the
