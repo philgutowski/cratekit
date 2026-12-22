@@ -11,7 +11,7 @@ import shlex
 
 import pytest
 
-from cratekit.core import config, session
+from cratekit.core import config, rb_writer, session
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import (
     inspiration_cli,
@@ -23,6 +23,7 @@ from cratekit.intake import (
 from tests import _rehearse_witness
 from tests import test_set_inspiration_playlist as sets
 from tests.cli_drive import drive
+from tests.test_inbox_rotate import _handle
 from tests.test_set_inspiration_playlist import APPROVE, NAME, WORDS, _inspiration
 
 # The set playlist suite's fixtures, bound so pytest finds them here.
@@ -153,6 +154,76 @@ def test_a_row_added_to_a_gapped_playlist_is_a_change_and_refused_until_rehearse
     # Not marked adds only, so the commit may close the gap it was shown closing.
     _applied(verb)
     assert _members(cfg) == ["held-One", "held-Three", "held-Two"]
+
+
+def test_another_row_lacked_is_another_rehearsal(held, monkeypatch):
+    """As many adds and no gap, but a row the rehearsal never added."""
+    cfg, verb = held
+    _applied(verb)
+    playlist_id = sets._set_playlist_id(cfg)
+    monkeypatch.setattr(rehearsal_rule, "threshold", lambda _cfg: 0)
+
+    def holding(*kept: str) -> None:
+        sets._sql(cfg, "DELETE FROM djmdSongPlaylist WHERE PlaylistID = ?", playlist_id)
+        with _handle(cfg) as handle:
+            rb_writer.add_memberships(handle, handle.get_playlist(ID=playlist_id), list(kept))
+            handle.session.commit()
+
+    holding("held-One", "held-Two")
+    _rehearsed(verb)
+    holding("held-One", "held-Three")
+    _rehearse_witness.refused_unrehearsed(
+        _rehearse_witness.answered(verb, APPROVE), _command(verb)
+    )
+    assert _members(cfg) == ["held-One", "held-Three"]
+
+
+def test_a_gap_opened_after_the_rehearsal_makes_it_no_rehearsal_of_the_playlist(held):
+    cfg, verb = held
+    _applied(verb)
+    playlist_id = sets._set_playlist_id(cfg)
+    sets._sql(
+        cfg, "DELETE FROM djmdSongPlaylist WHERE PlaylistID = ? AND ContentID = 'held-Three'",
+        playlist_id,
+    )
+    _rehearsed(verb)
+    sets._sql(
+        cfg, "UPDATE djmdSongPlaylist SET TrackNo = 7 WHERE PlaylistID = ? AND TrackNo = 2",
+        playlist_id,
+    )
+    outcome = _rehearse_witness.answered(verb, APPROVE)
+    _rehearse_witness.refused_unrehearsed(outcome, _command(verb))
+    assert outcome[2]["plan writes"] == {"adds": 1, "changes": 1}
+    assert _members(cfg) == ["held-One", "held-Two"]
+
+
+def test_a_playlist_no_record_of_the_set_names_is_found_by_name_and_its_gaps_counted(held):
+    """Another job over the same set finds the playlist the write would add to."""
+    cfg, verb = held
+    _applied(verb)
+    playlist_id = _one_removed_from_the_middle(cfg)
+    again = _inspiration(sets.set_job(cfg, ("One", "Two", "Three")), *WORDS)
+    outcome = _rehearse_witness.answered(again, APPROVE)
+    _rehearse_witness.refused_unrehearsed(outcome, _command(again))
+    assert outcome[2]["plan writes"] == {"adds": 1, "changes": 1}
+    _rehearsed(again)
+    _applied(again)
+    assert sets._set_playlist_id(cfg) == playlist_id and len(_members(cfg)) == 3
+
+
+def test_a_plan_that_adds_nothing_is_written_on_a_handle_marked_adds_only(held, monkeypatch):
+    cfg, verb = held
+    _applied(verb)
+    marked: list[bool] = []
+    real = inspiration_cli.written
+
+    def written(*args, adds_only: bool, **kwargs):
+        marked.append(adds_only)
+        return real(*args, adds_only=adds_only, **kwargs)
+
+    monkeypatch.setattr(inspiration_cli, "written", written)
+    _applied(verb)
+    assert marked == [True]
 
 
 def test_a_gap_in_a_playlist_that_lacks_nothing_is_no_change_and_is_left(held, monkeypatch):

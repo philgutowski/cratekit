@@ -16,15 +16,6 @@ new = '''    return
     rehearsal_verbs.assert_may_apply('''
 
 [[rows]]
-id = "A2_facts"
-description = "Judged.facts: show nothing of the rule at the gate"
-file = "src/cratekit/intake/rehearsal_ask.py"
-surface = "user"
-tests = ["tests/test_repair_rehearsal.py", "tests/test_inbox_refill_rehearsal.py", "tests/test_set_inspiration_rehearsal.py", "tests/test_mytags_vocals_rehearsal.py"]
-old = '''        return rehearsal_verbs.facts(self.needed, self.found)'''
-new = '''        return {}'''
-
-[[rows]]
 id = "A3_prove"
 description = "Judged.prove: record no live apply as proven"
 file = "src/cratekit/intake/rehearsal_ask.py"
@@ -48,8 +39,8 @@ description = "music_folders: witness the music folder alone and none under it"
 file = "src/cratekit/intake/rehearsal_ask.py"
 surface = "user"
 tests = ["tests/test_repair_rehearsal.py"]
-old = '''    return tuple(sorted({root, *(Path(base) for base, _dirs, _files in os.walk(root))}))'''
-new = '''    return (root,)'''
+old = '''        found.add(Path(base))'''
+new = '''        pass'''
 
 [[rows]]
 id = "A6_if_required"
@@ -59,15 +50,6 @@ surface = "user"
 tests = ["tests/test_inbox_refill_rehearsal.py", "tests/test_set_inspiration_rehearsal.py", "tests/test_mytags_vocals_rehearsal.py"]
 old = '''    if getattr(ctx.args, "if_required", False) and not plan.needed.required:'''
 new = '''    if False:'''
-
-[[rows]]
-id = "A7_command_words"
-description = "named: drop the plan's own words from the command a refusal names"
-file = "src/cratekit/intake/rehearsal_ask.py"
-surface = "user"
-tests = ["tests/test_repair_rehearsal.py", "tests/test_inbox_refill_rehearsal.py", "tests/test_set_inspiration_rehearsal.py"]
-old = '''shlex.join(["crate", *verb.name.split(), *words, REHEARSE])'''
-new = '''shlex.join(["crate", *verb.name.split(), REHEARSE])'''
 
 # the repair verbs
 
@@ -164,15 +146,6 @@ old = '''watch_roots(area_cfg), records=cfg,'''
 new = '''watch_roots(area_cfg),'''
 
 [[rows]]
-id = "I4_made_uncounted"
-description = "_counted: leave the playlist and the folder it makes out of the adds"
-file = "src/cratekit/intake/set_playlist.py"
-surface = "user"
-tests = ["tests/test_set_inspiration_rehearsal.py"]
-old = '''        adds=lacking + made,'''
-new = '''        adds=lacking,'''
-
-[[rows]]
 id = "M1_carried"
 description = "mytags classify: count a value its row already carries as an add"
 file = "src/cratekit/vocals/mytags.py"
@@ -221,3 +194,55 @@ old = '''            REHEARSE, "warn",
             f"the set's playlist needs a rehearsal'''
 new = '''            REHEARSE, "ok",
             f"the set's playlist needs a rehearsal'''
+
+# what a rehearsal is kept under, and the witness's walk (review round one)
+
+[[rows]]
+id = "K1_key_gaps"
+description = "rehearsal_digest: keep a rehearsal under no change the plan makes, so a gap opened since reads equal"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_inbox_refill_rehearsal.py", "tests/test_set_inspiration_rehearsal.py"]
+old = '''"changed": list(classified.changed),'''
+new = '''"changed": [],'''
+
+[[rows]]
+id = "K2_key_written"
+description = "rehearsal_digest: keep a rehearsal under nothing of what it writes beside its digest"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''"written": list(written),'''
+new = '''"written": [],'''
+
+[[rows]]
+id = "K3_walk_state"
+description = "music_folders: walk into Cratekit's own state folder"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_repair_rehearsal.py"]
+old = '''        inside[:] = [one for one in inside if Path(base, one) != state]
+'''
+new = ''''''
+
+[[rows]]
+id = "K4_nothing_marked"
+description = "Judged.adds_only: leave the handle of a plan that adds nothing unmarked"
+file = "src/cratekit/intake/rehearsal_ask.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''return self.needed is None or self.needed.classified.adds_only'''
+new = '''return self.needed is not None and self.needed.classified.adds_only'''
+
+[[rows]]
+id = "K5_found_by_name"
+description = "_counted: never find by name the playlist the write adds to"
+file = "src/cratekit/intake/set_playlist.py"
+surface = "user"
+tests = ["tests/test_set_inspiration_rehearsal.py"]
+old = '''    if not target and plan.folder_id:
+        row = named_playlist_found(db, plan.name, plan.folder_id)
+        target'''
+new = '''    if False:
+        row = named_playlist_found(db, plan.name, plan.folder_id)
+        target'''

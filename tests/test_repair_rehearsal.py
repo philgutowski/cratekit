@@ -156,7 +156,7 @@ def test_a_rehearsal_writes_a_copy_and_nothing_live_and_then_the_apply_lands_and
 
     refused = _shown(verb)["cause"]["detail"]["shown"]
     assert refused["rehearsal_verdict"]["verdict"] == rehearsal_verbs.VERDICT_EQUAL
-    assert refused["digest"] == said["plan_digest"]
+    assert refused["rehearsal_verdict"]["plan_digest"] == said["plan_digest"]
     assert rehearsal_rule.last_proven(verb.module.VERB.name) is None
     code, acted = _answered(verb)
     assert code == int(ExitCode.OK), acted
@@ -264,6 +264,22 @@ def test_a_rehearsal_that_touched_a_music_file_is_refused_as_the_defect_it_is(
     code, out = drive(["repair", "rows", "--rehearse"])
     assert code != int(ExitCode.OK)
     assert str(deep) in out["cause"]["message"] and "defect" in out["cause"]["message"]
+
+
+def test_a_music_folder_that_is_the_library_root_rehearses_too(acknowledged):
+    """The area is made under the state folder, so the walk leaves that folder alone."""
+    whole = dataclasses.replace(
+        acknowledged, library=dataclasses.replace(acknowledged.library, music_dir=".")
+    )
+    config.save(whole)
+    config.reset_cache()
+    test_repair_rows.build(whole)
+    for _twice in range(2):
+        _rehearse(CASES["rows"])
+    state = config.library_state_dir(whole)
+    walked = rehearsal_ask.music_folders(whole)
+    assert state.is_dir() and not any(one.is_relative_to(state) for one in walked)
+    assert Path(whole.library.root) / "Music" in walked
 
 
 def test_a_rehearsal_that_left_a_live_state_file_is_refused_as_the_defect_it_is(

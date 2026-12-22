@@ -201,7 +201,8 @@ def intake_inspiration(ctx) -> Envelope:
     payload = set_playlist.payload(plan)
     session.assert_backup_acknowledged(cfg)
     asked = rehearsal_ask.judged(
-        cfg, rehearsal_ask.named(VERB, *_command(ctx)), plan.digest, classify(plan)
+        cfg, rehearsal_ask.named(VERB, *_command(ctx)), plan.digest, classify(plan),
+        written=(plan.joins, *plan.lacking),
     )
     if rehearsal_ask.wanted(ctx.args):
         given = {"declared": declared, "job": job, "words": words, "reports": reports}

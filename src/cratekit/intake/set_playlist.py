@@ -519,6 +519,10 @@ class SetPlaylistPlan:
     #: :func:`plan_for_backfill` alone; a landing counts its own. Like ``gaps``, not
     #: in :func:`identity`.
     adds: int = 0
+    #: The playlist those rows join, empty when the write makes it, and each row it
+    #: lacks: what a rehearsal is kept under beside the digest, which says neither.
+    joins: str = ""
+    lacking: tuple[str, ...] = ()
     #: Each membership already held that the backfill's commit would move, closing
     #: up the playlist's gaps (R-2585), as :func:`numbers.held_moves` reads them.
     gaps: tuple[tuple[str, str, int, int], ...] = ()
@@ -1063,11 +1067,13 @@ def _counted(db: Any, plan: SetPlaylistPlan) -> SetPlaylistPlan:
         row = named_playlist_found(db, plan.name, plan.folder_id)
         target = "" if row is None else str(row.ID)
     present = frozenset(read_back(db, target)) if target else frozenset()
-    lacking = sum(one.content_id not in present for one in plan.held)
+    lacking = tuple(one.content_id for one in plan.held if one.content_id not in present)
     made = (0 if plan.folder_id else 1) + (0 if target else 1)
     return replace(
         plan,
-        adds=lacking + made,
+        adds=len(lacking) + made,
+        joins=target,
+        lacking=lacking,
         gaps=numbers.held_moves(db, (target,)) if target and lacking else (),
     )
 

@@ -349,6 +349,8 @@ def test_a_playlist_that_needed_a_rehearsal_is_rehearsed_and_its_gate_shown_agai
     """U1180: the gate left waiting is the one shown after the rehearsal, reading ``equal``."""
     tail.backfill = _ok({"totals": {"rehearsal": {
         "verdict": "rehearsed", "run": "backfill-run", "plan_digest": "d-backfill"}}})
+    note = {"code": "inspiration-rehearsed", "message": "run crate intake inspiration"}
+    tail.backfill[1]["warnings"] = [note, {"code": "set-playlist-kept", "message": "kept"}]
     envelope, job_id = _backfilled(machine, tail)
     under = ["--run", "backfill-run", "intake", "inspiration", "--job", job_id]
     assert tail.calls[-2:] == [[*under, "--rehearse", "--if-required"], under]
@@ -357,6 +359,9 @@ def test_a_playlist_that_needed_a_rehearsal_is_rehearsed_and_its_gate_shown_agai
         "verdict": "rehearsed", "rehearsal_run": "backfill-run", "plan_digest": "d-backfill",
     }
     assert [row["status"] for row in _rows(envelope, land_set.REHEARSE)] == ["ok"]
+    # The rehearsal's own note would send a person to a second gate; every other one stays.
+    codes = [one["code"] for one in envelope["warnings"]]
+    assert note["code"] not in codes and "set-playlist-kept" in codes
 
 
 def test_a_playlist_whose_rehearsal_failed_waits_with_a_warning_row(machine, tail):

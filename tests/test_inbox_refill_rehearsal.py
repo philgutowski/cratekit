@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from cratekit.core import config, session
+from cratekit.core import config, rb_writer, session
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import refill, refill_cli, rehearsal, rehearsal_rule, rehearsal_verbs
 from tests import _rehearse_witness
@@ -34,6 +34,8 @@ from tests.test_inbox_refill import machine as machine  # noqa: PLC0414
 from tests.test_inbox_refill import native_library as native_library  # noqa: PLC0414
 from tests.test_inbox_refill import pinned_day as pinned_day  # noqa: PLC0414
 from tests.test_inbox_refill import silence as silence  # noqa: PLC0414
+from tests.test_inbox_rotate import _handle
+from tests.test_intake_land_native import _query
 
 FIVE = ["Held1", "New1", "Held2", "New2", "Held3"]
 COMMAND = " ".join(["crate", *_refill(), "--rehearse"])
@@ -132,6 +134,26 @@ def test_a_refill_whose_playlist_has_a_gap_is_a_change_and_refused_until_rehears
     assert said["verdict"] == "rehearsed"
     assert f"already held in the playlist {playlist_id} moves from place 5 to 0" in said["changed"][0]
     # Not marked adds only, so the commit may close the gap it was shown closing.
+    _applied()
+    assert _live_members(cfg, playlist_id) == FIVE
+
+
+def test_a_gap_opened_after_the_rehearsal_makes_it_no_rehearsal_of_the_refill(bare):
+    """THE GATE'S DIGEST SAYS NO GAP, so the rehearsal is kept under the gaps too."""
+    cfg, playlist_id = bare
+    with _handle(cfg) as handle:
+        ((other,),) = _query(cfg, "SELECT MIN(ID) FROM djmdContent WHERE rb_local_deleted = 1")
+        rb_writer.add_memberships(handle, handle.get_playlist(ID=playlist_id), [str(other)])
+        handle.session.commit()
+    first = _rehearsed()["data"]["totals"]["rehearsal"]
+    assert (first["adds"], first["changes"]) == (5, 0)
+    # A person takes it out in rekordbox: marked removed, its place kept.
+    _sql(cfg, "UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE PlaylistID = ?", playlist_id)
+    outcome = _rehearse_witness.answered(_refill(), GATE)
+    _rehearse_witness.refused_unrehearsed(outcome, COMMAND)
+    assert outcome[2]["plan writes"] == {"adds": 5, "changes": 1}
+    assert _live_members(cfg, playlist_id) == []
+    _rehearsed()
     _applied()
     assert _live_members(cfg, playlist_id) == FIVE
 

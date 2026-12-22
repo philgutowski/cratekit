@@ -4312,7 +4312,9 @@ crate inbox rotate
   is an add, and each row its playlist already holds that the write renumbers a
   change, a removed row among them, so a playlist you emptied by hand in
   rekordbox is refilled after `crate inbox refill --pass PASS --rehearse`, and
-  one that only gains tracks reads `skipped`. `crate
+  one that only gains tracks reads `skipped`. A track you take off the
+  playlist after a rehearsal makes a gap that rehearsal never closed, so the
+  gate asks for another, as `intake inspiration`'s does. `crate
   report intake-aging` reads every playlist in INBOX's Archive and its years,
   or in an `Old` not yet moved over, as `kept`, never stale, expired, undated
   or failed, whatever its age or date.

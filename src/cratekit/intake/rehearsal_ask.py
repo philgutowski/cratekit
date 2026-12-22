@@ -11,9 +11,14 @@ asked as it always was, no apply of it is refused, and ``--rehearse`` copies
 nothing and says so, ``skipped``, so a caller that rehearses only when required
 reads an answer and never a rehearsal that failed.
 
+A REHEARSAL IS KEPT UNDER WHAT THE CLASSIFICATION READ, not the gate's digest
+alone (:func:`rehearsal_digest`): a playlist's gap opened since moves rows the
+rehearsal never moved, though no item of the plan did, so it is no rehearsal of
+this plan. The gate's own digest is unchanged.
+
 THE WITNESS IS THE WHOLE LIBRARY: the live database hashed, the live library
 state folder listed to the file, and every folder under the music folder
-listed, before and after. None of these verbs writes a file, so there is no
+listed, before and after, Cratekit's own state folder left to the state listing. None of these verbs writes a file, so there is no
 file half to switch off, and the witness is what holds that.
 
 Layer: modules.
@@ -28,7 +33,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from cratekit.cli.output import Envelope, approving_actor
+from cratekit.cli.output import Envelope, approving_actor, digest_of
 from cratekit.core import config
 from cratekit.core.cause import Outcome
 from cratekit.intake import rehearsal_rule, rehearsal_verbs
@@ -82,6 +87,8 @@ class Judged:
     """A plan and what the rule says of it; both None for a plan that writes nothing."""
 
     verb: rehearsal_verbs.Verb
+    #: What its rehearsal is kept under, :func:`rehearsal_digest`'s; the gate's own
+    #: for a plan that writes nothing.
     digest: str
     needed: rehearsal_rule.Requirement | None = None
     found: dict[str, Any] | None = None
@@ -104,17 +111,32 @@ class Judged:
             rehearsal_verbs.prove(self.verb, run_id, self.found, self.needed)
 
 
+def rehearsal_digest(
+    digest: str, classified: rehearsal_rule.Classified, written: Sequence[str] = ()
+) -> str:
+    """What a rehearsal of this plan is kept under: its digest, its adds counted and
+    each change in words, a held membership's move among them, and ``written``, what
+    it writes that its digest does not say."""
+    return digest_of({
+        "plan": digest, "adds": classified.adds, "changed": list(classified.changed),
+        "written": list(written),
+    })
+
+
 def judged(
     cfg: config.Config,
     verb: rehearsal_verbs.Verb,
     digest: str,
     classified: rehearsal_rule.Classified | None,
+    *,
+    written: Sequence[str] = (),
 ) -> Judged:
     """The rule's requirement and verdict over one plan; ``classified`` None when it writes nothing."""
     if classified is None:
         return Judged(verb, digest)
+    key = rehearsal_digest(digest, classified, written)
     needed = rehearsal_verbs.requirement(verb, classified, cfg)
-    return Judged(verb, digest, needed, rehearsal_verbs.verdict(verb, digest, needed))
+    return Judged(verb, key, needed, rehearsal_verbs.verdict(verb, key, needed))
 
 
 def assert_may_apply(ctx: Any, spec: Any, plan: Judged) -> None:
@@ -127,9 +149,18 @@ def assert_may_apply(ctx: Any, spec: Any, plan: Judged) -> None:
 
 
 def music_folders(cfg: config.Config) -> tuple[Path, ...]:
-    """Every folder under the live music folder, itself first; itself alone when it is not there."""
+    """Every folder under the live music folder, itself first; itself alone when it is not there.
+
+    Never Cratekit's own state folder, which a music folder set to the library root
+    holds: the rehearsal's area is made there, and the state listing witnesses it.
+    """
     root = Path(cfg.library.root) / cfg.library.music_dir
-    return tuple(sorted({root, *(Path(base) for base, _dirs, _files in os.walk(root))}))
+    state = config.library_state_dir(cfg)
+    found = {root}
+    for base, inside, _files in os.walk(root):
+        inside[:] = [one for one in inside if Path(base, one) != state]
+        found.add(Path(base))
+    return tuple(sorted(found))
 
 
 def answer(
@@ -175,5 +206,5 @@ def answer(
 
 __all__ = [
     "IF_REQUIRED", "REHEARSE", "Judged", "add_arguments", "answer", "applies", "assert_may_apply",
-    "judged", "music_folders", "named", "wanted",
+    "judged", "music_folders", "named", "rehearsal_digest", "wanted",
 ]

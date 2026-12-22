@@ -297,6 +297,8 @@ def _rehearsed(chain: tail.Chain, argv: Sequence[str], cause: Any) -> Any:
     apply refused; the command it names takes a run of its own, since a failed
     rehearsal may keep its area under this one.
     """
+    from cratekit.intake import inspiration_cli  # noqa: PLC0415 - one module's word
+
     run = str((cause.detail or {}).get("run_id") or "")
     under = [*(["--run", run] if run else []), *argv]
     said, reason, why = sync_pair_step.rehearsal_of(
@@ -326,6 +328,10 @@ def _rehearsed(chain: tail.Chain, argv: Sequence[str], cause: Any) -> Any:
         "plan_digest": said.get("plan_digest"),
     }
     chain.check(REHEARSE, "ok", "the set's playlist was rehearsed on a copy and read back")
+    # Its note says to run the verb, which here would open a second gate beside this one.
+    chain.warnings[:] = [
+        one for one in chain.warnings if one["code"] != inspiration_cli.REHEARSED
+    ]
     return _asked(chain, under)
 
 
