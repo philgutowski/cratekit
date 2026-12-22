@@ -100,8 +100,9 @@ FLUSH_EVERY = 50
 VERSION = 1
 
 #: Raised whenever what a read holds, or how it is folded, changes, so a read
-#: made by an older build is read again rather than trusted.
-READER = 1
+#: made by an older build is read again rather than trusted. Two since U1200, whose
+#: title split reads a mix name's own brackets.
+READER = 2
 
 #: The warnings the verb carries: what was taken from the store, and why the
 #: store could not be read or written.
