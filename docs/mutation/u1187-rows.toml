@@ -1,0 +1,243 @@
+name = "u1187"
+pass_kind = "full"
+
+[[rows]]
+id = "L1_unread_record"
+description = "offered: drop the refusal of an unread run record, so a landing is offered beside a record it could not read"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if unreadable:
+        return None, UNREAD'''
+new = '''    if False:
+        return None, UNREAD'''
+
+[[rows]]
+id = "L2_gate_filter"
+description = "offered: keep any gate a run waits at, so a pair or vocals gate is dealt"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''one.get("gate") == GATE and one.get("verb") == VERB]'''
+new = '''one.get("verb") == VERB]'''
+
+[[rows]]
+id = "L3_verb_filter"
+description = "offered: keep the landing gate on any verb's run"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''one.get("gate") == GATE and one.get("verb") == VERB]'''
+new = '''one.get("gate") == GATE]'''
+
+[[rows]]
+id = "L4_many_wait"
+description = "offered: deal the first of two landings waiting"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if len(landings) > 1:
+        return None, MANY_WAIT'''
+new = '''    if False:
+        return None, MANY_WAIT'''
+
+[[rows]]
+id = "L5_counts_unread"
+description = "offer_of: deal a screen whose counts could not be read"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if any(value is None for value in counts.values()) or named is None:'''
+new = '''    if named is None:'''
+
+[[rows]]
+id = "L6_count_bool"
+description = "_count: read a boolean fact as a count"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''isinstance(value, int) and not isinstance(value, bool) and value >= 0'''
+new = '''isinstance(value, int) and value >= 0'''
+
+[[rows]]
+id = "L7_allowed_ignores_switch"
+description = "_phone: read every live phone as having landing approval on"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    return live, live and found is not None and found.landing'''
+new = '''    return live, live'''
+
+[[rows]]
+id = "L8_shown_off"
+description = "shown: show the landing to a phone landing approval is off for"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if not allowed:
+        return quiet'''
+new = '''    if False:
+        return quiet'''
+
+[[rows]]
+id = "L9_revoked"
+description = "_approve: drop the re-read of a revoked phone under the lock"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if not live:
+        return Approval(REVOKED'''
+new = '''    if False:
+        return Approval(REVOKED'''
+
+[[rows]]
+id = "L10_off"
+description = "_approve: drop the refusal of a phone landing approval is off for"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if not allowed:
+        return Approval(OFF'''
+new = '''    if False:
+        return Approval(OFF'''
+
+[[rows]]
+id = "L11_stale_run"
+description = "_approve: accept an Approve naming another run"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if found.run_id != run_id or found.digest != digest:'''
+new = '''    if found.digest != digest:'''
+
+[[rows]]
+id = "L12_stale_digest"
+description = "_approve: accept an Approve naming another digest"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if found.run_id != run_id or found.digest != digest:'''
+new = '''    if found.run_id != run_id:'''
+
+[[rows]]
+id = "L13_blockers"
+description = "_approve: ignore the live checks before recording"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if held:
+        # A check'''
+new = '''    if False:
+        # A check'''
+
+[[rows]]
+id = "L14_blocker_order"
+description = "_approve: name the first blocker listed, not the first known"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''first = sorted(held, key=lambda one: not one["known"])[0]'''
+new = '''first = held[0]'''
+
+[[rows]]
+id = "L15_mint_actor"
+description = "_approve: mint the acknowledgment as the app, not the phone"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''session.record_acknowledgment(cfg, decided_by=phone)'''
+new = '''session.record_acknowledgment(cfg, decided_by=session.APP_ACTOR)'''
+
+[[rows]]
+id = "L16_decide_actor"
+description = "_approve: answer the gate as the session, so the app's verdict rule is not taken"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''"--actor", phone, "--expect-digest", digest,'''
+new = '''"--actor", "session", "--expect-digest", digest,'''
+
+[[rows]]
+id = "L17_stale_mapping"
+description = "_refused: read a moved plan as a wait, not stale"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if reason in STALE_REASONS:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "L18_applied_kept"
+description = "approve: keep no record of the phone that landed a run and digest"
+file = "src/cratekit/swipe/landing.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''            applied[(run_id, digest)] = phone'''
+new = '''            pass'''
+
+[[rows]]
+id = "L19_no_digest"
+description = "approve: accept an Approve naming no digest"
+file = "src/cratekit/swipe/landing.py"
+surface = "maintainer"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py"]
+old = '''    if not isinstance(digest, str) or not digest or not isinstance(run_id, str) or not run_id:'''
+new = '''    if not isinstance(run_id, str) or not run_id:'''
+
+[[rows]]
+id = "G1_phone_rule"
+description = "answered_by_app: read only the app, so a phone's answer skips the app's verdict rule"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_intake_land_verdict.py", "tests/test_intake_unland.py"]
+old = '''        return actor == APP_ACTOR or actor.startswith(PHONE_ACTOR_PREFIX)'''
+new = '''        return actor == APP_ACTOR'''
+
+[[rows]]
+id = "G2_app_rule"
+description = "answered_by_app: read only a phone, so the app's answer skips its rule"
+file = "src/cratekit/cli/gates.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_intake_land_verdict.py", "tests/test_intake_unland.py"]
+old = '''        return actor == APP_ACTOR or actor.startswith(PHONE_ACTOR_PREFIX)'''
+new = '''        return actor.startswith(PHONE_ACTOR_PREFIX)'''
+
+[[rows]]
+id = "P1_listed_default"
+description = "listed: read a phone with no landing value as on"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py", "tests/test_swipe_approve.py"]
+old = '''              r["landing"] == LANDING_ON)'''
+new = '''              r["landing"] != "off")'''
+
+[[rows]]
+id = "P2_set_off"
+description = "set_landing: write on when asked for off"
+file = "src/cratekit/swipe/phones.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py", "tests/test_swipe_approve.py"]
+old = '''                     (LANDING_ON if on else None, phone))'''
+new = '''                     (LANDING_ON, phone))'''
+
+[[rows]]
+id = "S1_reason_key"
+description = "_land: leave the reason out of a refusal by the Mac's rules"
+file = "src/cratekit/swipe/service.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py", "tests/test_swipe_service.py", "tests/test_swipe_approve.py"]
+old = '''        if done.outcome == landing.WAITS:
+            error["reason"]'''
+new = '''        if False:
+            error["reason"]'''
+
+[[rows]]
+id = "W1_reader_unread"
+description = "landings: skip an unread run record without naming it"
+file = "src/cratekit/cli/swipe_serve.py"
+surface = "user"
+tests = ["tests/test_swipe_landing.py"]
+old = '''            unreadable.append(path.stem)
+'''
+new = '''            pass
+'''

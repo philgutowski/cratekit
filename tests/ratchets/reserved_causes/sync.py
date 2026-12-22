@@ -140,14 +140,18 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-21, U320: the withheld hearts, the playlists seen unavailable
     # and retired, and the retire step's warning and digest kind.
+    # 2026-12-22, U1178: the rehearsal's stale frozen plan and its two warnings.
     'sync/removed_cli.py': [
+        'decision-stale',
         'sync-removed-applied',
         'sync-removed-hearts-withheld',
+        'sync-removed-nothing-rehearsed',
         'sync-removed-partial',
         'sync-removed-playlist-gone',
         'sync-removed-playlist-retired',
         'sync-removed-playlist-unavailable',
         'sync-removed-records-unreadable',
+        'sync-removed-rehearsed',
         # 2026-12-11, R-2650: the service's edits, kept and named.
         'sync-removed-relinked',
         'sync-removed-retire',
@@ -292,6 +296,7 @@ LITERAL_HOLDERS = {
     'sync/removed.py': [  # U1059 joined the keep folders' refusal, 2026-12-03.
         'decision-stale', 'intake-list-unusable', 'keep-folder-unresolved', 'session-committed-unverified',
     ],
+    'sync/removed_cli.py': ['decision-stale'],  # 2026-12-22, U1178: the rehearsal's stale frozen plan.
     'sync/run.py': ['sync-source-lookups-failed'],
     # 2026-11-12, U242: the strip verb joined.
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.

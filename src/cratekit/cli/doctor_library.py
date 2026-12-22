@@ -8,7 +8,15 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from cratekit.cli import render
-from cratekit.cli.doctor_model import Finding, Status, _Inputs, _unchecked, satisfies
+from cratekit.cli.doctor_model import (
+    PROVEN_DEPENDENCIES,
+    Finding,
+    Status,
+    _canonical,
+    _Inputs,
+    _unchecked,
+    satisfies,
+)
 from cratekit.core import (
     config,
     preflight,
@@ -28,6 +36,9 @@ from cratekit.write import metadata_cli
 
 #: U1075. Whether every keep folder is found once at the playlist tree's root.
 KEEP_FOLDERS_CHECK = "library.keep_folders_found"
+
+#: U1174. Whether SQLAlchemy and rapidfuzz are inside the ranges the batteries measured.
+DEPENDENCY_VERSIONS_CHECK = "install.dependency_versions"
 
 
 def _check_interpreter(inputs: _Inputs) -> Finding:
@@ -600,6 +611,93 @@ def _check_rekordbox_closed(inputs: _Inputs) -> Finding:
         ),
         remedy=Remedy.QUIT_REKORDBOX,
     )
+
+
+def _dependency_reinstall(kind: str) -> str:
+    """The command that resolves this copy's dependencies again inside its declared ranges."""
+    if kind == "editable":
+        return "`pip install -e '.[dev]'` run by the checkout's own venv"
+    return "`pipx reinstall cratekit`"
+
+
+def _check_dependency_versions(inputs: _Inputs) -> Finding:
+    """Whether SQLAlchemy and rapidfuzz are the versions every battery measured (U1174).
+
+    The ranges are the installed Cratekit's own Requires-Dist, read and never
+    copied. NEVER A FAILURE: another version still runs, and the guarded
+    writer's ``pyrekordbox`` pin stays the only refusal, so a version outside
+    its range, or a range this install does not declare (a venv built before
+    the bound), is a note whose words open ``warn:``, as the night's version
+    row's do. A pre or development release is a note that it could not be
+    read against the range, never ok.
+    """
+    key, title = DEPENDENCY_VERSIONS_CHECK, "dependency versions"
+    ranges = inputs.probes.dependency_ranges()
+    if ranges is None:
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.INFO,
+            detail=(
+                "the ranges Cratekit declares for "
+                + " and ".join(PROVEN_DEPENDENCIES)
+                + " could not be read from this installation's packaging metadata, "
+                "so nothing was asserted about their versions"
+            ),
+        )
+    said: list[str] = []
+    outside = unknown = False
+    for name in PROVEN_DEPENDENCIES:
+        installed = inputs.probes.installed_version(name)
+        declared = ranges.get(_canonical(name))
+        shown = installed or "not installed"
+        if not declared:
+            outside = True
+            said.append(f"{name} {shown}, for which this install declares no range")
+            continue
+        release = _release_of(installed)
+        verdict = None if release is None else satisfies(release, declared)
+        if installed is None or verdict is False:
+            outside = True
+            said.append(f"{name} {shown}, outside {declared}")
+        elif verdict is None:
+            unknown = True
+            said.append(f"{name} {shown}, against {declared} in a shape this check cannot read")
+        else:
+            said.append(f"{name} {shown}, inside {declared}")
+    detail = "; ".join(said)
+    if outside:
+        return Finding(
+            key=key,
+            title=title,
+            status=Status.INFO,
+            detail=(
+                f"warn: {detail}. The batteries measure only the declared ranges, so "
+                f"a refusal or a score here may read as no test read it; reinstall "
+                f"with {_dependency_reinstall(inputs.probes.install_origin().kind)}"
+            ),
+        )
+    if unknown:
+        return Finding(key=key, title=title, status=Status.INFO, detail=detail)
+    return Finding(key=key, title=title, status=Status.OK, detail=detail)
+
+
+def _release_of(version: str | None) -> tuple[int, ...] | None:
+    """The release numbers of ``version``, ``2.1.10`` of ``2.1.10.post1`` or ``2.1.10+local``.
+
+    None for a pre or development release (``2.1.10rc1``, ``2.1.10.dev0``),
+    which PEP 440 orders below its release, so the check notes it as unread
+    rather than reading it as the release it precedes.
+    """
+    if not version:
+        return None
+    public = version.split("+", 1)[0]
+    parts = public.split(".")
+    if parts and parts[-1].startswith("post") and parts[-1][4:].isdigit():
+        parts = parts[:-1]
+    if not parts or not all(part.isdigit() for part in parts):
+        return None
+    return tuple(int(part) for part in parts)
 
 
 def _check_rekordbox_pins(inputs: _Inputs) -> Finding:

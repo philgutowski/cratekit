@@ -1,0 +1,227 @@
+name = "u1174"
+pass_kind = "light"
+
+[[rows]]
+id = "W1_pair_flush"
+description = "pair_reverse.create: the reading before taken first with the automatic flush left on, so its own textual reads flush a pending change into it"
+file = "src/cratekit/sync/pair_reverse.py"
+surface = "user"
+tests = ["tests/test_sync_pair_back.py"]
+old = '''    with db.session.no_autoflush:
+        before = rb_writer.node_tables(db)
+    recheck(db, home, order)'''
+new = '''    if True:
+        before = rb_writer.node_tables(db)
+    recheck(db, home, order)'''
+
+[[rows]]
+id = "W3_order_flush"
+description = "order.apply: the reading before taken first with the automatic flush left on, so its own textual reads flush a pending change into it"
+file = "src/cratekit/favorites/order.py"
+surface = "user"
+tests = ["tests/test_favorites_order.py"]
+old = '''    with db.session.no_autoflush:
+        before = rb_writer.node_tables(db)
+    watched, planned = spine.prepared('''
+new = '''    if True:
+        before = rb_writer.node_tables(db)
+    watched, planned = spine.prepared('''
+
+[[rows]]
+id = "W5_split_add_flush"
+description = "split.apply additions: the reading before taken first with the automatic flush left on, so its own textual reads flush a pending change into it"
+file = "src/cratekit/favorites/split.py"
+surface = "user"
+tests = ["tests/test_favorites_split.py"]
+old = '''    with db.session.no_autoflush:
+        before = rb_writer.node_tables(db)
+    watched, planned = spine.prepared('''
+new = '''    if True:
+        before = rb_writer.node_tables(db)
+    watched, planned = spine.prepared('''
+
+[[rows]]
+id = "W7_split_retire_flush"
+description = "split.apply retirements: the reading before taken first with the automatic flush left on, so its own textual reads flush a pending change into it"
+file = "src/cratekit/favorites/split.py"
+surface = "user"
+tests = ["tests/test_favorites_split.py"]
+old = '''        with db.session.no_autoflush:
+            before = rb_writer.node_tables(db)
+        unemptied = _unemptied(db, planned, rows)'''
+new = '''        if True:
+            before = rb_writer.node_tables(db)
+        unemptied = _unemptied(db, planned, rows)'''
+
+[[rows]]
+id = "W9_redate_flush"
+description = "redate.write: the reading before taken first with the automatic flush left on, so its own textual reads flush a pending change into it"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py", "tests/test_u1162_redate_batches.py"]
+old = '''    with db.session.no_autoflush:
+        before = rb_writer.node_tables(db)
+    rows = _recheck(db, renames)'''
+new = '''    if True:
+        before = rb_writer.node_tables(db)
+    rows = _recheck(db, renames)'''
+
+[[rows]]
+id = "W11_rotate_flush"
+description = "rotate.apply_rotation: the reading before taken first with the automatic flush left on, so its own textual reads flush a pending change into it"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate.py", "tests/test_inbox_rotate_order.py"]
+old = '''    with db.session.no_autoflush:
+        before = rb_writer.node_tables(db)
+    registry = tree_registry.read(cfg)'''
+new = '''    if True:
+        before = rb_writer.node_tables(db)
+    registry = tree_registry.read(cfg)'''
+
+[[rows]]
+id = "W2_pair_late"
+description = "pair_reverse.create: the reading before taken again where it stood before U1174, after the recheck, the gates and the capture"
+file = "src/cratekit/sync/pair_reverse.py"
+surface = "user"
+tests = ["tests/test_sync_pair_back.py"]
+old = '''    recheck(db, home, order)
+'''
+new = '''    recheck(db, home, order)
+    before = rb_writer.node_tables(db)
+'''
+
+[[rows]]
+id = "W4_order_late"
+description = "order.apply: the reading before taken again where it stood before U1174, after the recheck, the gates and the capture"
+file = "src/cratekit/favorites/order.py"
+surface = "user"
+tests = ["tests/test_favorites_order.py"]
+old = '''        with spine.witnessed(db, lambda: _record_order_commit(record, moved=len(moved), cfg=cfg)):
+'''
+new = '''        with spine.witnessed(db, lambda: _record_order_commit(record, moved=len(moved), cfg=cfg)):
+            before = rb_writer.node_tables(db)
+'''
+
+[[rows]]
+id = "W6_split_add_late"
+description = "split.apply additions: the reading before taken again where it stood before U1174, after the recheck, the gates and the capture"
+file = "src/cratekit/favorites/split.py"
+surface = "user"
+tests = ["tests/test_favorites_split.py"]
+old = '''                    )
+            for name, ids in planned.months.items():
+'''
+new = '''                    )
+            before = rb_writer.node_tables(db)
+            for name, ids in planned.months.items():
+'''
+
+[[rows]]
+id = "W8_split_retire_late"
+description = "split.apply retirements: the reading before taken again where it stood before U1174, after the recheck, the gates and the capture"
+file = "src/cratekit/favorites/split.py"
+surface = "user"
+tests = ["tests/test_favorites_split.py"]
+old = '''        unemptied = _unemptied(db, planned, rows)
+'''
+new = '''        unemptied = _unemptied(db, planned, rows)
+        before = rb_writer.node_tables(db)
+'''
+
+[[rows]]
+id = "W10_redate_late"
+description = "redate.write: the reading before taken again where it stood before U1174, after the recheck, the gates and the capture"
+file = "src/cratekit/intake/redate.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py", "tests/test_u1162_redate_batches.py"]
+old = '''    rows = _recheck(db, renames)
+'''
+new = '''    rows = _recheck(db, renames)
+    before = rb_writer.node_tables(db)
+'''
+
+[[rows]]
+id = "W12_rotate_late"
+description = "rotate.apply_rotation: the reading before taken again where it stood before U1174, after the recheck, the gates and the capture"
+file = "src/cratekit/intake/rotate.py"
+surface = "user"
+tests = ["tests/test_inbox_rotate.py", "tests/test_inbox_rotate_order.py"]
+old = '''        try:
+            archive = db.get_playlist(ID=plan.archive_id) if plan.archive_id else None
+'''
+new = '''        try:
+            before = rb_writer.node_tables(db)
+            archive = db.get_playlist(ID=plan.archive_id) if plan.archive_id else None
+'''
+
+[[rows]]
+id = "D1_missing_install"
+description = "doctor: a dependency not installed is not read as outside, so it falls to a note that is not a warn"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_doctor_dependency_versions.py", "tests/test_doctor.py"]
+old = '''        if installed is None or verdict is False:'''
+new = '''        if verdict is False:'''
+
+[[rows]]
+id = "D2_undeclared_range"
+description = "doctor: a range this install does not declare is not counted as outside, so a venv from before the bound reads with no warn"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_doctor_dependency_versions.py", "tests/test_doctor.py"]
+old = '''            outside = True
+            said.append(f"{name} {shown}, for which this install declares no range")'''
+new = '''            outside = False
+            said.append(f"{name} {shown}, for which this install declares no range")'''
+
+[[rows]]
+id = "D3_warn_dropped"
+description = "doctor: a version outside its range reads ok, the warn branch never taken"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_doctor_dependency_versions.py", "tests/test_doctor.py"]
+old = '''    if outside:
+        return Finding('''
+new = '''    if False:
+        return Finding('''
+
+[[rows]]
+id = "D4_unknown_ok"
+description = "doctor: a version or range the check cannot read reads ok rather than a note"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_doctor_dependency_versions.py", "tests/test_doctor.py"]
+old = '''    if unknown:
+        return Finding(key=key, title=title, status=Status.INFO, detail=detail)'''
+new = '''    if False:
+        return Finding(key=key, title=title, status=Status.INFO, detail=detail)'''
+
+[[rows]]
+id = "D5_extras_kept"
+description = "doctor: the metadata reader keeps an extra's requirement as a core range"
+file = "src/cratekit/cli/doctor_model.py"
+surface = "user"
+tests = ["tests/test_doctor_dependency_versions.py", "tests/test_doctor.py"]
+old = '''        if name is None or "extra" in marker:'''
+new = '''        if name is None:'''
+
+[[rows]]
+id = "D6_checkout_reinstall"
+description = "doctor: a checkout is told to pipx reinstall rather than reinstall the checkout"
+file = "src/cratekit/cli/doctor_library.py"
+surface = "user"
+tests = ["tests/test_doctor_dependency_versions.py", "tests/test_doctor.py"]
+old = '''    if kind == "editable":
+        return'''
+new = '''    if False:
+        return'''
+
+[[rows]]
+id = "M1_split_width"
+description = "_sorted_words splits on the plain space only, so U+0085 and U+00A0 stay inside a word as rapidfuzz 3 kept them"
+file = "src/cratekit/acquire/match_identity.py"
+surface = "user"
+tests = ["tests/test_match_states.py"]
+old = '''    return " ".join(sorted(token.split()))'''
+new = '''    return " ".join(sorted(token.split(" ")))'''

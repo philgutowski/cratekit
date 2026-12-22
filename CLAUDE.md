@@ -85,7 +85,7 @@ hunt what a green suite cannot see, as METHOD lists.
   Writing to the live database outside a gated destructive session stays
   forbidden, with the one exception below, `crate swipe apply` run when a
   paired phone syncs.
-- **One verb writes the live database with no person at its gate**, decided by Phillip on 2026-12-01: `crate swipe apply`, run when a paired phone syncs or when the menu bar app sees rekordbox quit with answers waiting on it alone (U1012, named here by Phillip on 2026-12-01). It removes disliked rows, moves their files to the volume's Trash and writes favourites, answering its gates as `app` bound to the plan's digest. A paired phone's Approve (U1010, decided by Phillip on 2026-12-01) is a person answering the same gate as the phone's id, bound to the digest its counts were read from, under every rule here with no override, and a phone paired as never removes approves no removal. It runs only with `rekordbox` and `rekordboxAgent` confirmed gone and both backups under five days old, only after rehearsing the same plan on a disposable copy to the same digest, and it never removes a row a playlist under one of the keep folders holds (`library.keep_folders`, WIP, GIG READY, ARCHIVE and Bandcamp Purchases, decided by Phillip on 2026-12-02, U1059), a keep folder it cannot name refusing the plan. Every other write to the live database stays behind a gated session.
+- **One verb writes the live database with no person at its gate**, decided by Phillip on 2026-12-01: `crate swipe apply`, run when a paired phone syncs or when the menu bar app sees rekordbox quit with answers waiting on it alone (U1012, named here by Phillip on 2026-12-01). It removes disliked rows, moves their files to the volume's Trash and writes favourites, answering its gates as `app` bound to the plan's digest. A paired phone's Approve (U1010, decided by Phillip on 2026-12-01) is a person answering the same gate as the phone's id, bound to the digest its counts were read from, under every rule here with no override, and a phone paired as never removes approves no removal. It runs only with `rekordbox` and `rekordboxAgent` confirmed gone and both backups under five days old, only after rehearsing the same plan on a disposable copy to the same digest, and it never removes a row a playlist under one of the keep folders holds (`library.keep_folders`, WIP, GIG READY, ARCHIVE and Bandcamp Purchases, decided by Phillip on 2026-12-02, U1059), a keep folder it cannot name refusing the plan. **A paired phone may also approve a landing waiting at its gate** (U1187), decided by Phillip on 2026-12-22, "Yes with app rules": the phone answers `intake.land.native` alone, never the pair or vocals gates, as its own id under the menu bar app's verdict rule (a rehearsal `equal`, `differs-in-paths` or `skipped`), bound to the digest its counts were read from, with `rekordbox` and `rekordboxAgent` gone, both backups under five days old and the volume mounted, refusing with nothing written otherwise, and only once landing approval is turned on for that phone at the Mac (`crate swipe phones --landing-on`), off for every phone until then. Every other write to the live database stays behind a gated session.
 - **rekordbox is opened by an attended session and by nothing else**, decided
   2026-09-29. A session Phillip is present for may open, drive and quit
   rekordbox on the live library through the desktop control tool, to import,
@@ -136,8 +136,12 @@ hunt what a green suite cannot see, as METHOD lists.
   and `restore`, `route resort`, `adopt move`, `organize` and `tree cutover`
   replace, remove or move what is there with no plan that can be read as adds
   only with certainty, so they rehearse every write, `analyze adopt`, `inbox
-  analyzed`, `inbox split` and `route resort` by their own `--rehearse` (U1138); every other verb rehearses
-  every write, and `crate swipe apply` always. Never relaxed: `rekordbox`
+  analyzed`, `inbox split` and `route resort` by their own `--rehearse` (U1138),
+  and `adopt move` and `sync removed` by theirs, each refusing an unrehearsed
+  apply (U1178); every other verb rehearses
+  every write, and `crate swipe apply` always. `tests/test_rehearsal_coverage.py`
+  fails the build on a verb the registry says writes the database that is
+  neither on the rule in code nor on its named exemption list (U1178). Never relaxed: `rekordbox`
   and `rekordboxAgent` confirmed gone before any write, the guarded writer and its integrity check after commit,
   both backups under five days old before a live write, the beat grid suites
   and the keep folders.

@@ -4103,7 +4103,8 @@ def test_every_pair_scores_the_same_through_the_sorted_form():
     from rapidfuzz import fuzz
 
     index, rows = _u265_library(7)
-        # Raw tokens too, at every width, with the characters only a wide string splits on.
+    # Raw tokens too, at every width, with U+0085 and U+00A0, which rapidfuzz 3
+    # split only in a wide string and 4 splits at every width (U1174).
     raw = [
         "a\x85b\x1fc", "a\xa0b\x1fc d", "x\xa0y\x1fПривет", "a\x85b body\x1fﬁne",
         "\x1f", "", " ", "\x1f\x1f", "tab\there\x1f  spaced  ", "😀\x1fz a\xa0b",
@@ -4119,7 +4120,11 @@ def test_every_pair_scores_the_same_through_the_sorted_form():
 
 
 def test_the_word_sort_splits_on_exactly_the_whitespace_the_scorer_splits_on():
-    """Below U+0100 the scorer does not split on U+0085 or U+00A0; every width covered."""
+    """rapidfuzz 4 splits on exactly Python's whitespace at every width (U1174); every width covered.
+
+    rapidfuzz 3 kept U+0085 and U+00A0 in a string whose every character is
+    below U+0100 (U265). A release that splits otherwise fails here.
+    """
     from rapidfuzz import fuzz
 
     points = {cp for cp in range(0x110000) if chr(cp).isspace()}
@@ -4135,8 +4140,10 @@ def test_the_word_sort_splits_on_exactly_the_whitespace_the_scorer_splits_on():
                 assert fuzz.ratio(match._sorted_words(token), match._sorted_words(other)) == (
                     fuzz.token_sort_ratio(token, other)
                 ), (hex(cp), widen)
-    assert match._sorted_words("b\xa0a") == "b\xa0a", "a narrow string keeps its no-break space"
-    assert match._sorted_words("b\xa0a Ā") == "a b Ā", "a wide one splits on it"
+    for c in ("\x85", "\xa0"):
+        assert match._sorted_words(f"b{c}a") == "a b", "a narrow string splits on it"
+        assert match._sorted_words(f"b{c}a Ā") == "a b Ā", "a wide one splits on it"
+        assert fuzz.token_sort_ratio(f"zz{c}aa", "aa zz") == 100, "the scorer splits it too"
         # U+00FF is the widest narrow character and U+0100 the narrowest wide one.
     for edge in ("\xff", "Ā"):
         for c in ("\x85", "\xa0"):
@@ -4144,6 +4151,20 @@ def test_the_word_sort_splits_on_exactly_the_whitespace_the_scorer_splits_on():
             assert fuzz.ratio(match._sorted_words(token), match._sorted_words(other)) == (
                 fuzz.token_sort_ratio(token, other)
             ), (hex(ord(edge)), hex(ord(c)))
+
+
+def test_a_title_holding_nel_or_a_no_break_space_folds_to_a_plain_space_and_scores_alike():
+    """U1174: no recording token carries U+0085 or U+00A0, so the split change moves no score."""
+    from rapidfuzz import fuzz
+
+    for c in ("\x85", "\xa0"):
+        held = match.recording_token("Artist Name", f"Night{c}Drive")
+        plain = match.recording_token("Artist Name", "Night Drive")
+        assert held == plain and "\x85" not in held and "\xa0" not in held, repr(held)
+        other = match.recording_token("Artist Name", "Drive Night")
+        assert fuzz.ratio(match._sorted_words(held), match._sorted_words(other)) == (
+            fuzz.token_sort_ratio(held, other)
+        ) == fuzz.token_sort_ratio(plain, other)
 
 
 def test_each_name_is_sorted_once_for_the_index_and_each_row_once_a_call(monkeypatch):

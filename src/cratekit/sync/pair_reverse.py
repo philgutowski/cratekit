@@ -114,6 +114,12 @@ def create(
             "library's grids; name the roots this write could touch"
         )
     order = tuple(dict.fromkeys(str(row) for row in rows))
+    # THE READING BEFORE IS TAKEN FIRST, with the automatic flush suspended
+    # (U1174, as U1104 did for the twins): SQLAlchemy 2.1 flushes on the textual
+    # reads in the recheck, the gates and the capture, and 2.0 does not, so a
+    # reading after them held work pending on the handle on one version only.
+    with db.session.no_autoflush:
+        before = rb_writer.node_tables(db)
     recheck(db, home, order)
     # THE PLAYLIST IS NO TREE, so an out of band restore is detected and
     # marked, never refused, as the twins' writer does.
@@ -126,7 +132,6 @@ def create(
         record, capture = trees.attached_capture(gates, cfg, db)
         with rb_writer.commit_witness(db) as witness:
             try:
-                before = rb_writer.node_tables(db)
                 parent = db.get_playlist(ID=home.parent_id) if home.parent_id else None
                 playlist = db.create_playlist(home.name, parent=parent)
                 db.session.flush()
