@@ -45,6 +45,14 @@ def _stand_in_filesystem_root(tmp_path_factory, monkeypatch):
     return real
 
 
+@pytest.fixture(autouse=True)
+def _no_rclone(monkeypatch):
+    """U1176: the run reads no rclone, as the known failures files below were measured, and
+    so does every baseline the battery measures here, whatever rclone the session has."""
+    monkeypatch.setattr(mutate.BATTERY, "rclone_reading", lambda: "none")
+    monkeypatch.setattr(battery, "rclone_reading", lambda: "none")
+
+
 def _says(text: str, *parts: str) -> None:
     for part in parts:
         assert part in text, part
@@ -215,9 +223,15 @@ KINDS = {
 }
 
 
+#: git's background maintenance off (R-2315): a commit may otherwise start a
+#: detached ``git maintenance run --auto`` whose ``.git/objects/maintenance.lock``
+#: comes and goes while a session template is copied.
+NO_MAINTENANCE = ("-c", "maintenance.auto=false", "-c", "gc.auto=0")
+
+
 def _git(root: Path, *args: str) -> None:
     done = subprocess.run(
-        ["git", "-c", "user.email=driver@test", "-c", "user.name=driver", *args],
+        ["git", "-c", "user.email=driver@test", "-c", "user.name=driver", *NO_MAINTENANCE, *args],
         cwd=root, capture_output=True, check=False,
     )
     assert done.returncode == 0, done.stderr.decode()
@@ -244,13 +258,65 @@ def _build_fixture(root: Path, extra: dict[str, str] | None = None) -> Path:
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_text(text, encoding="utf-8")
     _git(root, "init", "-q", "-b", "main")
+    # Kept in the repository too, so the driver's own git in a copy starts none.
+    _git(root, "config", "maintenance.auto", "false")
+    _git(root, "config", "gc.auto", "0")
     _commit(root, "fixture")
     return root
 
 
+def _transient_locks(directory: str, names: list[str]) -> set[str]:
+    """The lock files under ``.git`` a git process holds for a moment, which a
+    copy leaves out, since one may vanish between the listing and its copy."""
+    if ".git" not in Path(directory).parts:
+        return set()
+    return {name for name in names if name.endswith(".lock")}
+
+
 def _copy(template: Path, target: Path) -> Path:
-    shutil.copytree(template, target)
+    shutil.copytree(template, target, ignore=_transient_locks)
     return target
+
+
+def test_a_template_copies_while_a_maintenance_lock_comes_and_goes(tmp_path, monkeypatch):
+    """R-2315's shape, with the walk stood in: the lock is listed, then gone
+    before its turn, as git's detached maintenance leaves it on a runner."""
+    template = tmp_path / "template"
+    (template / ".git" / "objects").mkdir(parents=True)
+    (template / ".git" / "HEAD").write_text("ref: refs/heads/main\n")
+    (template / "src").mkdir()
+    (template / "src" / "kept.py").write_text("kept = True\n")
+    lock = template / ".git" / "objects" / "maintenance.lock"
+    lock.write_text("")
+    real_copy = shutil.copy2
+
+    def copy_while_maintenance_ends(source, destination, **kwargs):
+        lock.unlink(missing_ok=True)
+        return real_copy(source, destination, **kwargs)
+
+    monkeypatch.setattr(shutil, "copy2", copy_while_maintenance_ends)
+    copied = _copy(template, tmp_path / "copy")
+    assert (copied / "src" / "kept.py").read_text() == "kept = True\n"
+    assert (copied / ".git" / "HEAD").is_file()
+    assert not (copied / ".git" / "objects" / "maintenance.lock").exists()
+
+
+def test_a_lock_named_file_outside_git_is_copied(tmp_path):
+    """Only git's own locks are transient; a project file of that name is content."""
+    template = tmp_path / "template"
+    (template / "data").mkdir(parents=True)
+    (template / "data" / "uv.lock").write_text("pinned\n")
+    assert (_copy(template, tmp_path / "copy") / "data" / "uv.lock").read_text() == "pinned\n"
+
+
+def test_a_template_repository_starts_no_background_maintenance(tmp_path):
+    root = _build_fixture(tmp_path / "repo")
+    for key, value in (("maintenance.auto", "false"), ("gc.auto", "0")):
+        read = subprocess.run(
+            ["git", "config", "--local", key], cwd=root, capture_output=True, text=True,
+            check=False,
+        )
+        assert read.stdout.strip() == value, key
 
 
 @pytest.fixture(scope="session")
@@ -484,7 +550,7 @@ def _listing(tmp_path: Path, header: str, *ids: str) -> Path:
     return listed
 
 
-WHOLE = "# commit abc host here temp disk history full ids whole"
+WHOLE = "# commit abc host here rclone none temp disk history full ids whole"
 
 
 def test_a_baseline_red_only_by_the_machines_known_failures_is_green(red_repo, tmp_path, places):
@@ -601,11 +667,14 @@ def _refused(tmp_path: Path, capsys, listed: Path, root: Path | None = None) -> 
         ("# commit abc host here temp history full ids whole", "U273", "temporary files"),
         ("# commit abc host here temp tmpfs history full ids whole", "U273", "temporary files"),
         ("# commit abc host here memory history full ids whole", "U273", "temporary files"),
+        ("# commit abc host here temp disk history full ids whole", "U1176", "rclone resolved"),
+        ("# commit abc host here rclone temp disk history full ids whole", "U1176", "U1176"),
     ],
     ids=[
         "before-u200", "shallow", "by-hand", "by-hand-with-field", "field-not-last",
         "whole-field-not-last", "whole-without-history", "by-hand-with-both-fields", "empty",
         "before-u268", "before-u273", "no-place", "not-a-place", "no-field",
+        "before-u1176", "rclone-without-a-reading",
     ],
 )
 def test_a_known_failures_file_the_battery_did_not_measure_is_refused_with_the_command(
@@ -653,13 +722,26 @@ def test_known_failures_are_refused_on_a_shallow_clone(repo, tmp_path, capsys):
 def _known_file(tmp_path: Path, place: str, *ids: str, on_disk=()) -> Path:
     listed = tmp_path / "known.txt"
     listed.write_text(
-        f"# commit abc host here temp {place} history full ids whole\n# 1 failed\n"
+        f"# commit abc host here rclone none temp {place} history full ids whole\n# 1 failed\n"
         + "".join(f"# on disk test {one}\n" for one in on_disk)
         + "# on disk summary 1 passed in 0.01s\n" * bool(on_disk)
         + "".join(f"{one}\n" for one in ids),
         encoding="utf-8",
     )
     return listed
+
+
+@pytest.mark.parametrize(("measured", "now"), [("none", "v1.60.1-DEV"), ("v1.60.1-DEV", "none"),
+                                               ("v1.60.1-DEV", "v1.68.2")])
+def test_known_failures_measured_with_another_rclone_are_refused_naming_both(
+    measured, now, repo, tmp_path, capsys, monkeypatch
+):
+    """U1176: a backup or restore failure is subtracted only where the baseline's rclone ran."""
+    listed = _listing(tmp_path, WHOLE.replace("rclone none", f"rclone {measured}"), "t")
+    assert mutate.read_known_failures(listed).rclone == measured
+    monkeypatch.setattr(mutate.BATTERY, "rclone_reading", lambda: now)
+    err = _refused(tmp_path, capsys, listed, repo)
+    _says(err, f"rclone {measured}", f"rclone {now}", "scripts/cloud_battery.py baseline")
 
 
 def test_known_failures_carry_their_place_and_their_tests_on_disk(tmp_path):

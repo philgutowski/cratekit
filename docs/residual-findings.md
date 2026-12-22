@@ -1012,6 +1012,11 @@ verdict red, so a red night says less than it could.
 **Closes when:** the three ids pass on the runner, or a reading shows why
 the rotation listing runs there and not here and the tests say which.
 
+**Closed 2026-12-22, U1175 (issue #1690), on the evidence.** None of its
+three ids failed on any of the 11 nightly macOS runs from 2026-12-11 to
+2026-12-21 (runs 48901550042 to 50841756248), after U1108 landed, nor on the
+branch's dispatched run 51077921313.
+
 ---
 
 ## R-2656. intake missing --run with a run no pass carries writes a list whenever earlier playlists owe something
@@ -4839,3 +4844,150 @@ the named function, as it does for `assert_may_apply`. Ledger only.
 **Measured cost.** Driven at the review on the disposable native library: the phone is told the Mac's refusal in its card, then shows nothing; the landing lands once a person rehearses and answers it at the Mac (`run decide ... --actor session --continue`). The app's own Approve through `run decide` leaves the identical state (U964), so this is not new to the phone.
 
 **Closes when:** a refused continuation clears or marks the answer it refused, for the app and the phone alike, so the gate reads as waiting again. Ledger only: no data is lost and the refusal is said.
+
+---
+
+## R-2889. A nightly macOS run that reads no junit report leaves the next night with no comparison
+
+**Found:** at U1175's dispatched runs on the branch, 2026-12-22.
+
+**The mechanism.** `scripts/macos_battery_summary.py` writes a record that says the report was unread when the suite left no junit report, and the workflow saves it as that run's entry. The next run restores that entry, the newest under the prefix, and reads it as no comparison, though an older record with ids may still be in the cache. Run 51077921313 restored the entry of the diagnostic run 51076435810, which stopped before the suite, and said no earlier run's ids were found.
+
+**Measured cost.** One night's line says nothing is compared where it could have compared against the night before that. It never reads as nothing new.
+
+**Closes when:** a run with no report saves no entry, or the restore walks back to the newest entry holding ids. Ledger only.
+
+---
+
+## R-2890. The day pin's entry for the mirror's edits kills no test
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** `tests/_today.py` pins the day in `cratekit.swipe.energies`, `cratekit.tagging.peak` and `cratekit.organize.mirror_edits`. Dropping `mirror_edits` from `DAY_READERS` leaves the energy, peak and tag peak files green, since the writes they drive take the day from the other two. The entry is defensive and nothing proves it is needed.
+
+**Measured cost.** None: a test only seam. A write that read the day through `mirror_edits` alone would be pinned, but no test reaches it.
+
+**Closes when:** a test drives a write whose day only `mirror_edits` reads, or the entry is removed. Ledger only.
+
+---
+
+## R-2891. A re-run of the nightly macOS run compares its failing ids against its own first attempt
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** `.github/workflows/macos-battery.yml` saves each run's failing ids under `macos-battery-ids-<run id>-<attempt>` and restores the newest entry under the prefix `macos-battery-ids-`. A second attempt of the same run would restore the first attempt's entry, so its line compares a commit against itself and reads "new since" the same sha.
+
+**Measured cost.** Not driven: it rests on GitHub's newest entry rule for a prefix, and the producer is a person pressing Re-run. The line names the earlier sha, so a reader can see it is the same commit.
+
+**Closes when:** the restore skips an entry of the same run id, or a re-run is shown to restore the run before. Ledger only.
+
+---
+
+## R-2892. The guard on a day read at import misses a method alias and a time read through fromtimestamp
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** `tests/test_no_day_read_at_import.py` refuses a module level `date.today()`, `datetime.now()`, `datetime.today()` or `datetime.utcnow()` under any import alias. It returns nothing for `today = date.today` followed by `TODAY = today()`, for `date.fromtimestamp(time.time())`, or for `functools.partial(date.today)()`, each of which reads the day at import too.
+
+**Measured cost.** None today: the review grepped `tests/` for module level `time.time`, `fromtimestamp` and `strftime` assignments, and for module or session scoped fixtures that read the day, and found none. The guard flags exactly the four base files the card fixed.
+
+**Closes when:** the guard follows a name bound to one of those methods, and a call of `fromtimestamp` on `time.time()`, or a test shows none can appear. Ledger only.
+
+---
+
+## R-2893. The midnight tests prove the day pin holds, not a write made after midnight
+
+**Found:** at the review of #1690, U1175, 2026-12-22.
+
+**The mechanism.** The midnight tests in `tests/test_swipe_apply_energy.py`, `tests/test_swipe_apply_peak.py` and `tests/test_tag_peak.py` read a stand in clock at 23:59:59 through `tests/_today.py`, which replaces `date` in the modules that stamp a hand mark, so the write can never see 00:00:01. What kills a reader that leaves the pin is the mark asserted at 2026-12-11: the review made `peak.py` and `energies.py` each read `datetime.now()` and the matching tests failed with today's date.
+
+**Measured cost.** None to a user: a test only seam. The guard is lost on a run made on a real 2026-12-11.
+
+**Closes when:** the stamping modules take the day through a seam a test can advance between the read and the write, or the tests pin a day no run can fall on. Ledger only.
+
+---
+
+## R-2894. crate status --owed's read only opener leaves SQLite's two sidecar files beside a closed store
+
+**Found:** at the review of #1677, U1188, 2026-12-22.
+
+**The mechanism.** `core.private_store.read_only` opens the job and review
+queues with `mode=ro`. On a store in write ahead log mode whose writer closed
+cleanly, SQLite makes the `-wal` and `-shm` files to read it and leaves them
+when the read only connection closes: driven, a 32768 byte `-shm` and an empty
+`-wal`, both mode 0600. The brief asks for the state folder's files byte for
+byte the same; the suite's `_tree` skips the sidecars, as the glance's own test
+does for `jobs.read_jobs`, which has the same behaviour.
+
+**Measured cost.** None measured: the store's own bytes are unchanged and the
+sidecars are private, and the next writer uses them as its own.
+
+**Closes when:** a reader opens with a mode that makes no sidecar where none
+exists (an `immutable` read is unsafe beside a live writer, so it needs care),
+or the brief's byte for byte reading is settled as the store's own bytes.
+Ledger only.
+
+---
+
+## R-2895. With the labels module off, open label-release review items still show under review-open
+
+**Found:** at the review of #1677, U1188, 2026-12-22.
+
+**The mechanism.** `crate status --owed` leaves out `label-held` while the
+labels module is off, but `review-open` counts every declared queue, so an
+open item in the `label-release` queue, filed while the module was on, still
+shows as `review-open ... crate review list --queue label-release`.
+
+**Measured cost.** None false: `crate review list --queue label-release` runs
+with the module off and shows the items, so the count and the command are true.
+Whether a module that is off should hide its review queue too is a call the
+brief does not make; the conservative reading shows what is open.
+
+**Closes when:** Phillip decides whether a module's review queue follows its
+toggle. Ledger only.
+
+---
+
+## R-2896. The guard in missing_cli._answered for a review queue never made kills no test
+
+**Found:** at the review of #1677, U1188, 2026-12-22.
+
+**The mechanism.** `crate status --owed` reads held back rows through
+`missing_cli.held_back`, whose `_answered` now takes a reader that yields None
+for a review queue never made. The guard `items is not None` keeps an offered
+row unanswered there. Reverting it left every test of `test_status_owed.py`,
+`test_sync_held_back.py` and `test_sync_mark.py` green: no test reaches an
+offered held row while the review queue file is absent.
+
+**Measured cost.** None to a person: without the guard the call raises inside
+the held back reader, which is reported as an unreadable `held-back` entry, a
+conservative answer and not a false one. The producer, a review queue removed
+after a worker offered a row, was not driven, so its reachability is
+unmeasured.
+
+**Closes when:** a test offers a held row, removes the review queue and reads
+`status --owed`'s `held-back` count. Ledger only, a maintainer facing guard.
+
+---
+
+## R-2897. The cloud reads the backup and restore tests with the distribution's rclone 1.60.1, not the Mac's newer Homebrew one
+
+**Found:** at the build of #1691, U1176, 2026-12-22.
+
+**The mechanism.** `scripts/cloud_session.sh` fetches Ubuntu 24.04's `rclone` package, `v1.60.1-DEV`, while the Mac and the `macos-battery` workflow run Homebrew's current release. On the base at `e7d68eb72` no backup or restore test fails with 1.60.1, so nothing is subtracted for the version. A test that passes with one version and fails with the other is read in only one place: a behaviour newer rclone changes is seen on the Mac alone, and one only 1.60.1 shows is a cloud failure the Mac never has.
+
+**Measured cost.** Not driven against Homebrew's version, which the container cannot fetch without a pinned download the card puts out of scope. Maintainer facing only; no user runs the cloud's rclone.
+
+**Closes when:** the container's rclone and the Mac's are the same version, or a test failing with only one of them is found, driven and named. Ledger only.
+
+---
+
+## R-2898. Whether the hook's extracted rclone survives into a later session's checkout is unmeasured
+
+**Found:** at the review of #1691, U1176, 2026-12-22.
+
+**The mechanism.** `scripts/cloud_session.sh` reuses `.cloud-rclone/usr/bin/rclone` when the checkout already holds it, and fetches once more when that copy cannot say its version. Every cloud session today starts from a fresh clone, so the reuse path runs only within a container whose hook runs twice, such as a resumed session; whether a resumed container keeps the ignored folder, and whether a hook killed partway through `dpkg -x` leaves one, was driven only with stand ins.
+
+**Measured cost.** Not driven on a real resume. At worst a session start fetches about 20 MB again; a copy that cannot run is fetched once more and never put on PATH.
+
+**Closes when:** a resumed cloud session's hook note is read and says the reused version. Ledger only.

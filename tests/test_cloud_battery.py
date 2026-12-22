@@ -34,6 +34,13 @@ def _load_battery():
 
 
 battery = _load_battery()
+REAL_RCLONE_READING = battery.rclone_reading
+
+
+@pytest.fixture(autouse=True)
+def _no_rclone(monkeypatch):
+    """U1176: every run here reads no rclone unless a test says otherwise."""
+    monkeypatch.setattr(battery, "rclone_reading", lambda: battery.NO_RCLONE)
 
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
@@ -71,7 +78,7 @@ def _baseline_file(
     tmp_path, monkeypatch, place="disk", on_disk=(), *, fields=None, ids=("tests/a.py::t",)
 ) -> Path:
     """A baseline for this host; ``fields`` replaces everything after the host."""
-    fields = f" temp {place} history full ids whole" if fields is None else fields
+    fields = f" rclone none temp {place} history full ids whole" if fields is None else fields
     baseline = tmp_path / "baseline.txt"
     baseline.write_text(
         f"# commit abc123 host {HOST}{fields}\n# 1 failed\n"
@@ -158,7 +165,7 @@ def test_a_shallow_clone_is_unshallowed_and_the_baseline_header_says_so(
     assert _is_shallow(clone) == "false"
     assert _git(clone, "cat-file", "-e", first).returncode == 0
     header = (state / "baseline.txt").read_text(encoding="utf-8").splitlines()[0]
-    assert header.endswith(" temp disk history full ids whole")
+    assert header.endswith(" rclone none temp disk history full ids whole")
     expected = battery.Baseline({"tests/a.py::t"}, header.split()[2], "disk", ())
     assert battery.read_baseline() == expected
 
@@ -219,8 +226,10 @@ def test_a_directory_git_cannot_read_is_never_read_as_complete_or_clean(tmp_path
         (" history full ids whole", ["U273", "scripts/cloud_battery.py baseline"]),
         (" temp tmpfs history full ids whole", ["U273"]),
         (" temp elsewhere history full ids whole", ["U273"]),
+        (" temp disk history full ids whole", ["U1176", "scripts/cloud_battery.py baseline"]),
     ],
-    ids=["before-u200", "shallow", "before-u268", "before-u273", "a-filesystem", "unknown"])
+    ids=["before-u200", "shallow", "before-u268", "before-u273", "a-filesystem", "unknown",
+         "before-u1176"])
 def test_a_baseline_without_a_field_compare_needs_is_refused_saying_why(
         fields, said, tmp_path, monkeypatch, capsys):
     """A baseline from before U268 kept ids cut at a space, so it is never read beside whole ids."""
@@ -555,6 +564,94 @@ def test_a_skip_an_unrun_xfail_and_a_setup_error_each_count_as_run(tmp_path, mon
     assert suite.collected == suite.ran == 4
 
 
+# The rclone a run measured, U1176
+
+
+def _stand_in_rclone(tmp_path: Path, said: str, code: int = 0) -> Path:
+    """An executable that answers `version` as ``said``: what `rclone_reading` reads, not a backup."""
+    rclone = tmp_path / "bin" / "rclone"
+    rclone.parent.mkdir(parents=True, exist_ok=True)
+    rclone.write_text(f"#!/bin/sh\nprintf '%s\\n' '{said}'\nexit {code}\n", encoding="utf-8")
+    rclone.chmod(0o755)
+    return rclone
+
+
+@pytest.mark.parametrize(
+    ("said", "code", "reading"),
+    [
+        ("rclone v1.60.1-DEV", 0, "v1.60.1-DEV"),
+        ("rclone v1.68.2", 0, "v1.68.2"),
+        ("rclone v1.60.1-DEV", 3, "unread"),
+        ("something else v1", 0, "unread"),
+        ("", 0, "unread"),
+    ],
+    ids=["distribution", "homebrew", "failed", "not-rclone", "silent"])
+def test_rclone_is_read_off_path_as_the_real_rclone_tests_read_it(said, code, reading, tmp_path,
+                                                                  monkeypatch):
+    monkeypatch.setenv("PATH", str(_stand_in_rclone(tmp_path, said, code).parent))
+    assert REAL_RCLONE_READING() == reading
+
+
+def test_rclone_in_a_fallback_directory_is_read(tmp_path, monkeypatch):
+    rclone = _stand_in_rclone(tmp_path, "rclone v1.68.2")
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setattr("cratekit.core.binaries.fallback_dirs", lambda: (rclone.parent,))
+    assert REAL_RCLONE_READING() == "v1.68.2"
+
+
+def test_no_rclone_reads_none_whatever_the_override_names(tmp_path, monkeypatch):
+    """The `real_rclone` fixtures drop `CRATEKIT_BIN_RCLONE`, so an override alone is no rclone."""
+    monkeypatch.setenv("CRATEKIT_BIN_RCLONE", str(_stand_in_rclone(tmp_path, "rclone v1.60.1")))
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setattr("cratekit.core.binaries.fallback_dirs", lambda: ())
+    assert REAL_RCLONE_READING() == "none"
+
+
+def test_a_baseline_header_names_its_rclone_and_reads_it_back(tmp_path, monkeypatch, capsys):
+    state = _point(monkeypatch, tmp_path, head="abc1234")
+    monkeypatch.setattr(battery, "rclone_reading", lambda: "v1.60.1-DEV")
+    monkeypatch.setattr(battery, "measure_suite", _one_failure)
+    assert battery.cmd_baseline(None) == 0
+    header = (state / "baseline.txt").read_text(encoding="utf-8").splitlines()[0]
+    assert header == f"# commit abc1234 host {HOST} rclone v1.60.1-DEV temp disk history full ids whole"
+    assert "rclone: v1.60.1-DEV" in capsys.readouterr().out
+    assert battery.read_baseline().rclone == "v1.60.1-DEV"
+    assert _record(tmp_path)["rclone"] == "v1.60.1-DEV"
+
+
+def test_a_baseline_where_rclone_will_not_say_its_version_is_refused(tmp_path, monkeypatch, capsys):
+    state = _point(monkeypatch, tmp_path, head="abc1234")
+    monkeypatch.setattr(battery, "rclone_reading", lambda: battery.UNREAD_RCLONE)
+    _refuse_runs(monkeypatch)
+    assert battery.cmd_baseline(None) == 1
+    assert "REFUSED" in capsys.readouterr().out
+    assert not (state / "baseline.txt").exists()
+
+
+@pytest.mark.parametrize(("measured", "now"), [("v1.60.1-DEV", "none"), ("none", "v1.60.1-DEV"),
+                                               ("v1.60.1-DEV", "v1.68.2")])
+def test_a_compare_with_another_rclone_than_its_baseline_is_refused_naming_both(
+        measured, now, tmp_path, monkeypatch, capsys):
+    _point(monkeypatch, tmp_path)
+    _baseline_file(tmp_path, monkeypatch, fields=f" rclone {measured} temp disk history full ids whole")
+    monkeypatch.setattr(battery, "rclone_reading", lambda: now)
+    _refuse_runs(monkeypatch)
+    assert battery.main(["compare"]) == 2
+    out = capsys.readouterr().out
+    assert f"rclone {measured}" in out and f"rclone {now}" in out
+    assert "REFUSED" in out and "scripts/cloud_battery.py baseline" in out
+    assert not (tmp_path / ".cloud-battery" / "last-compare.txt").exists()
+
+
+def test_a_compare_with_the_baselines_rclone_is_compared_as_before(tmp_path, monkeypatch, capsys):
+    _point(monkeypatch, tmp_path)
+    _baseline_file(tmp_path, monkeypatch, fields=" rclone v1.60.1-DEV temp disk history full ids whole")
+    monkeypatch.setattr(battery, "rclone_reading", lambda: "v1.60.1-DEV")
+    monkeypatch.setattr(battery, "measure_suite", lambda place=None: _one_failure(place, ran=1))
+    assert battery.main(["compare"]) == 0
+    assert "rclone: v1.60.1-DEV" in capsys.readouterr().out
+
+
 # Temporary files in one named place, memory or disk, U273
 @pytest.mark.parametrize(("measured", "asked"), [("memory", "disk"), ("disk", "memory")])
 def test_a_compare_in_the_other_place_from_its_baseline_is_refused(
@@ -752,7 +849,7 @@ def test_a_baseline_header_names_its_place_and_lists_its_tests_on_disk(placed, c
     baseline = suite / ".cloud-battery" / "baseline.txt"
     assert battery.main(["baseline", "--temp", "memory"]) == 0
     lines = baseline.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == f"# commit abc1234 host {HOST} temp memory history full ids whole"
+    assert lines[0] == f"# commit abc1234 host {HOST} rclone none temp memory history full ids whole"
     assert f"# on disk test {NEEDS_A_DISK}" in lines
     assert any(line.startswith("# on disk summary 1 passed") for line in lines)
     assert "temporary files: memory, then 1 test(s) again on disk" in capsys.readouterr().out

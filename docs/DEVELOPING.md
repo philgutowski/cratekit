@@ -60,7 +60,12 @@ Nothing merges until all three are clean:
   fails on tests the branch newly breaks, and stops first on a red ruff or
   scan or a missing baseline. It compares whole node ids, and refuses a
   baseline measured before U268, whose ids were cut at their first space;
-  measure that one again. Each run that reaches its reading leaves
+  measure that one again. The baseline's header names the rclone it was
+  measured with, or `none`, and `compare` and `mutate.py --known-failures`
+  refuse a run with another, and a baseline measured before U1176; the
+  session hook, `scripts/cloud_session.sh`, downloads the distribution's
+  rclone into the ignored `.cloud-rclone/` folder and puts it first on PATH,
+  so the backup and restore tests are read in the container. Each run that reaches its reading leaves
   `.cloud-battery/verdict.json`,
   which `scripts/mutate.py --known-failures` reads in place of its own full
   baseline when it is for the same commit, on a tree clean then and now, on this machine,
@@ -448,11 +453,14 @@ so `.github/workflows/app.yml` does all three on a macOS runner whenever `app/`,
 the fixture test or the workflow changes, and uploads the zip for seven days;
 the repository is public, so those minutes cost nothing.
 `.github/workflows/macos-battery.yml` runs the whole Python battery on a
-macOS runner nightly against `main` and on demand (U1005), caching the venv
-by the digest of `pyproject.toml` and installing ffmpeg and rclone with
-Homebrew; its job log and run summary carry the one line verdict
-`scripts/macos_battery_summary.py` writes, and its `macos-battery-<sha>`
-artifact holds that line and the junit report.
+macOS runner nightly against `main` and on demand (U1005), with the dev and
+analysis extras, caching the venv by the digest of `pyproject.toml` and
+installing ffmpeg and rclone with Homebrew; its job log and run summary carry
+the one line verdict `scripts/macos_battery_summary.py` writes, followed by
+the failing ids new and gone since the run before (U1175), whose ids each run
+saves in an Actions cache entry `macos-battery-ids-<run>` that the next
+restores by prefix, and its `macos-battery-<sha>` artifact holds that line and
+the junit report.
 
 ## Deferred guards
 

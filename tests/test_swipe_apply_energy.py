@@ -12,7 +12,7 @@ import dataclasses
 import json
 import sqlite3
 from contextlib import closing
-from datetime import date
+from datetime import datetime
 
 import pytest
 
@@ -21,6 +21,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.organize import mirror_edits
 from cratekit.swipe import answers, apply, apply_cli, auto_apply, energies, plan, store
 from cratekit.write import hand_marks, metadata_cli, rebuild, routing_pass
+from tests import _today
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DECLARED, DEEP
 from tests.test_swipe_apply import _answer, _database, _file, _gated
@@ -39,10 +40,15 @@ from tests.test_swipe_plan import tree as tree  # noqa: PLC0414
 
 WAITING = str(answers.State.WAITING)
 APPLIED = str(answers.State.APPLIED)
-TODAY = hand_marks.stamp(date.today())
 
 #: A bucket the shipped taxonomy files with no energy split.
 FLAT = DECLARED.bucket("chill_ambient")
+
+
+@pytest.fixture(autouse=True)
+def today(monkeypatch) -> str:
+    """The hand mark's stamp, the day read once and pinned where the write reads it (U1175)."""
+    return hand_marks.stamp(_today.pin(monkeypatch))
 
 
 @pytest.fixture
@@ -99,7 +105,7 @@ def _bands_of(cfg, row: str) -> set[str]:
     return {routing_pass.destination(DECLARED, one.bucket, one.sub)[1] for one in placements}
 
 
-def test_low_to_high_moves_the_level_the_mark_and_the_band_behind_the_one_gate(banded, tmp_path, offline):
+def test_low_to_high_moves_the_level_the_mark_and_the_band_behind_the_one_gate(banded, tmp_path, offline, today):
     cfg, ids = banded
     _record(tmp_path, cfg, ("1", "energy", "high"))
 
@@ -117,7 +123,7 @@ def test_low_to_high_moves_the_level_the_mark_and_the_band_behind_the_one_gate(b
     assert code == int(ExitCode.OK), out
     assert out["data"]["totals"][energies.ENERGY] == 1
     assert tags.read_energy_from_file(_file(cfg, "1")) == 7, "the nearest level inside High"
-    assert tags.read_tag(_file(cfg, "1"), "energyhand") == TODAY
+    assert tags.read_tag(_file(cfg, "1"), "energyhand") == today
     assert "1" in _members(cfg, ids["High"]) and "1" not in _members(cfg, ids["Med"])
     assert {"2", "3"} <= _members(cfg, ids["Med"]), "no other row moved"
     assert tags.read_energy_from_file(_file(cfg, "2")) == 5
@@ -138,7 +144,7 @@ def test_a_row_already_in_the_band_and_marked_is_no_effect_and_writes_nothing(ba
     assert (_database(cfg), _file(cfg, "1").read_bytes()) == before
 
 
-def test_a_row_already_in_the_band_with_no_mark_is_given_the_mark_alone(banded, tmp_path, offline):
+def test_a_row_already_in_the_band_with_no_mark_is_given_the_mark_alone(banded, tmp_path, offline, today):
     cfg, ids = banded
     _record(tmp_path, cfg, ("1", "energy", "medium"))
     refused = _gated()
@@ -147,7 +153,7 @@ def test_a_row_already_in_the_band_with_no_mark_is_given_the_mark_alone(banded, 
     assert "joins" not in item["change"] and "leaves" not in item["change"]
     code, out = _answer(refused)
     assert code == int(ExitCode.OK), out
-    assert (tags.read_energy_from_file(_file(cfg, "1")), tags.read_tag(_file(cfg, "1"), "energyhand")) == (5, TODAY)
+    assert (tags.read_energy_from_file(_file(cfg, "1")), tags.read_tag(_file(cfg, "1"), "energyhand")) == (5, today)
     assert "1" in _members(cfg, ids["Med"])
 
 
@@ -329,3 +335,28 @@ def test_a_phones_approve_is_shown_the_energy_bands_it_would_write():
     energised = energies.EnergyPlan(answers=(moving,), moves={moving.arrival: move})
     counts = approve.counts(apply.ApplyPlan(energised=energised))
     assert counts["energy"] == 1 and "energy" in approve.COUNTS
+
+
+def _across_midnight():
+    """A clock read at 23:59:59 and next at 00:00:01, and how often it was read."""
+    readings = iter([datetime(2026, 12, 11, 23, 59, 59), datetime(2026, 12, 12, 0, 0, 1)])
+    reads: list[datetime] = []
+
+    def clock() -> datetime:
+        reads.append(next(readings))
+        return reads[-1]
+
+    return clock, reads
+
+
+def test_a_run_crossing_midnight_marks_the_day_it_read(banded, tmp_path, offline, monkeypatch):
+    """U1175: the day read at 23:59:59 and the write at 00:00:01 read one day."""
+    clock, _reads = _across_midnight()
+    day = _today.pin(monkeypatch, clock)
+    cfg, _ids = banded
+    _record(tmp_path, cfg, ("1", "energy", "high"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert tags.read_tag(_file(cfg, "1"), "energyhand") == hand_marks.stamp(day) == "2026-12-11"
+    # The guard is the mark, a past day no run is on: these prove the pin holds
+    # (a residual of U1175's review), not a write made after midnight.
