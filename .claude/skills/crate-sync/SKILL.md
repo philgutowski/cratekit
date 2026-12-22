@@ -386,6 +386,26 @@ names (U1107), using its `clears` command with `--actor session`: a pair run
 whose answers bind a plan that has since moved, which the pass already reads
 as finished and plans past.
 
+**Then the twins whose Tidal folder changed** (U1204), only while
+`outbound.twin_homes` in the configuration maps a folder, and after the pairs are answered,
+since a pair's write changes the rows a move's plan names:
+
+    crate --output json sync twins --moves
+
+It plans only the moves: a twin out of `Custom Playlists <year>` into the
+folder its Tidal folder is mapped to, or from one mapped folder to another
+when its playlist moved on Tidal. With none owed it ends `no_op` and asks
+nothing. Otherwise it stops at `sync.twins.approve`, whose screen names each
+under `moves`, the folders it makes under `folders to make`, and each it
+could not move under `not moved` with why. A move is a change, so rehearse it
+under its run, `crate --run RUN sync twins --moves --rehearse`, show the gate
+again with `crate --run RUN sync twins --moves`, and answer `approve --actor
+session`. A night's pass and the app's Sync leave the same run waiting, named
+under `data.summary.twin_moves`: read its screen with `crate run show RUN_ID`
+and answer that one rather than planning another. A twin moved by hand
+anywhere else in rekordbox is never planned. Report `not on the account`,
+a mapped folder Tidal no longer holds, as a question for the closing report.
+
 ## 5. The account's tail: the pass's questions answered, every finished pass marked, then filed
 
 Nothing in this step needs a screen, so all of it runs before the visit. A
@@ -714,6 +734,8 @@ One message, in this order, and nothing before it except a stop:
    and lost, each twin with a hold and its count, each pair left for the
    next sync and why, and each track queued for download, saying it waits for
    the next pass, or that this pass took it (`pair_downloads_taken`).
+   Then each twin moved to another folder (`sync twins --moves`), from where
+   to where, and each left with why.
 4. **The account.** The playlists marked, by pass, and where each was filed,
    and every track `sync removed` offered, kept or left, with those it took
    out of the collection and their files, waiting for `delete review`.
