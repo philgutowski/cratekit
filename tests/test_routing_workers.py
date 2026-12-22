@@ -29,6 +29,7 @@ from cratekit.cli import rebuild as rebuild_verb
 from cratekit.core import (
     active_taxonomy,
     config,
+    convergence,
     jobs,
     locations,
     preflight,
@@ -726,6 +727,38 @@ def _failed_item() -> jobs.Item:
     assert item.state == jobs.ItemState.FAILED
     assert item.cause is not None, item
     return item
+
+
+def test_a_tree_a_restore_marked_is_rebuilt_with_no_rehearsal_ever_kept(acknowledged, native):
+    """U1196: held by behaviour, since a refusal here would leave a marked tree with no exit."""
+    exited(_queue_and_resume()[1:])
+    recorded = convergence.read(acknowledged).fingerprint
+    assert recorded is not None and recorded.local_usn
+    # An older database came back out of band, as a restore off the mirror brings it.
+    _set_row(
+        acknowledged,
+        "UPDATE AgentRegistry SET int_1 = ? WHERE registry_id = 'localUpdateCount'",
+        recorded.local_usn - 1,
+    )
+    _set_row(acknowledged, "DELETE FROM djmdSongPlaylist")
+    rebuild.detect_restore(acknowledged)
+    assert convergence.read(acknowledged).blocking_trees() == (TREE_ID,)
+    assert _membership(acknowledged, native) == set()
+    assert not config.state_path("rehearsals").exists()
+
+    job_id, code, envelope = _queue_and_resume()
+
+    assert code == int(ExitCode.OK), envelope
+    assert [item.state for item in _items(job_id)] == [jobs.ItemState.DONE]
+    assert _membership(acknowledged, native) == {"1"}
+    assert convergence.read(acknowledged).blocking_trees() == ()
+    assert not config.state_path("rehearsals").exists()
+
+
+def test_a_rebuild_with_no_named_person_is_refused_and_queues_nothing(acknowledged, native):
+    for argv in (["rebuild"], ["rebuild", "--actor", " "]):
+        assert _fails(_drive(argv))["cause"]["reason"] == "rebuild-actor-required"
+    assert _queued_jobs() == ()
 
 
 def test_a_driven_rebuild_without_an_acknowledgment_refuses_through_the_real_gates(
