@@ -39,7 +39,22 @@ def make_private(path: Path, own_only: Callable[[Path], None]) -> None:
         own_only(path.with_name(path.name + sidecar.suffix))
 
 
-class PrivateStore:
+class _Connected:
+    """A store's connection, closed by ``close`` or by leaving its ``with``."""
+
+    conn: sqlite3.Connection
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info) -> None:
+        self.close()
+
+
+class PrivateStore(_Connected):
     """One SQLite store this program keeps: its connection, pragmas and transaction.
 
     The job queue and the review queue are both this, each with its own
@@ -87,14 +102,6 @@ class PrivateStore:
             name_the_database(exc, path)
             raise
 
-    def close(self) -> None:
-        self.conn.close()
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc_info) -> None:
-        self.close()
 
     @contextmanager
     def immediate(self) -> Iterator[sqlite3.Connection]:
@@ -114,4 +121,68 @@ class PrivateStore:
         self.conn.execute("COMMIT")
 
 
-__all__ = ["PrivateStore", "make_private"]
+class ReadOnlyStore(_Connected):
+    """A store opened by a reader that must change nothing (U1188).
+
+    ``mode=ro``, unlike :class:`PrivateStore`: no directory is made, no mode is
+    set, no schema is created and no pragma is written, and SQLite refuses any
+    write rather than obeying it. It carries ``path`` and ``conn`` alone, so a
+    reader that reads ``store.conn`` reads it as it reads the private one. Its
+    version is checked by :func:`read_only`, as an opening checks it, so a
+    queue another build wrote is refused rather than read across versions.
+    """
+
+    def __init__(self, path: Path, conn: sqlite3.Connection) -> None:
+        self.path = path
+        self.conn = conn
+
+
+
+#: How long a read only reader waits on a writer's lock, as ``jobs.read_jobs`` does.
+READ_ONLY_TIMEOUT = 2.0
+
+
+def read_only(path: Path, *, version_table: str, version: int) -> ReadOnlyStore | None:
+    """``path`` opened for reading alone, or None when no store was ever made there.
+
+    An absent file is no store, and nothing is created in its place. Any other
+    failure to open or read it raises, so it never reads as an empty store; a
+    schema other than ``version`` raises :class:`StoreVersionMismatch`. SQLite
+    may still make the log's two sidecar files beside a store in write-ahead
+    mode, as every reader of the store does; the store's own bytes are not
+    changed.
+    """
+    try:
+        path.stat()
+    except FileNotFoundError:
+        return None
+    conn = sqlite3.connect(
+        f"{path.absolute().as_uri()}?mode=ro", uri=True, timeout=READ_ONLY_TIMEOUT
+    )
+    try:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(f"SELECT version FROM {version_table}").fetchone()
+        found = None if row is None else int(row["version"])
+        if found != version:
+            raise StoreVersionMismatch(path, found, version)
+    except BaseException:
+        conn.close()
+        raise
+    return ReadOnlyStore(path, conn)
+
+
+class StoreVersionMismatch(Exception):
+    """A store this build would refuse to open, met by a reader (U1188)."""
+
+    def __init__(self, path: Path, found: int | None, expected: int) -> None:
+        super().__init__(
+            f"{path} holds schema {found if found is not None else 'none'} and this build "
+            f"speaks {expected}, so it is not read across versions"
+        )
+        self.path, self.found, self.expected = path, found, expected
+
+
+__all__ = [
+    "READ_ONLY_TIMEOUT", "PrivateStore", "ReadOnlyStore", "StoreVersionMismatch",
+    "make_private", "read_only",
+]
