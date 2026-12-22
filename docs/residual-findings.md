@@ -4459,3 +4459,49 @@ after the tap, which the engine still refuses with nothing written.
 (or a gate declaration carries it), and the check reads that rather than a
 call site's text. Ledger only: a maintainer facing gap in a test, with
 nothing to produce it yet.
+
+---
+
+## R-2868. The residual overlap warning reads an entry closed in a form other than a Closed line as open, and misses relative module paths
+
+**Found:** at the review of #1680, U1191, 2026-12-22.
+
+**The mechanism.** `shared_identifiers` in `scripts/board.py` reads an entry
+as open unless it carries a line opening `**Closed`, the form the card names.
+The ledger also closes entries as `**Decided ..., closed without building.**`,
+`**How it is closed.**` and a sentence saying one half closed, and those read
+as open, so a new file naming their symbols is warned against a dead entry.
+`identifiers` follows the card's shapes and no more: a module path relative to
+the package, such as `modules/tools/backup.py`, the commonest path form in the
+ledger (about 925 spans), is never an identifier, nor a class qualified or
+parametrised test, `tests/x.py::TestA::test_y` or `::test_y[a]`; and a
+directory span such as `src/cratekit/` or a two letter abbreviation such as
+`e.g` counts as one.
+
+**Measured cost.** Driven by the review over 41 spans and today's ledger: a
+missed overlap reads as none and a dead entry reads as live. Noise, never a
+refusal or a changed number, since the warning changes nothing landed.
+
+**Closes when:** the ledger settles on one closed form, or the reader learns
+the others, and the identifier shapes take relative module paths. Ledger only.
+
+---
+
+## R-2869. A Needs line inside a code fence in an attended card's body is read as the card's needs
+
+**Found:** at the review of #1673, U1185, 2026-12-22.
+
+**The mechanism.** `parse_needs` in `scripts/board.py` takes the first line of
+the body that starts `**Needs:**`, wherever it sits, so a body that quotes the
+line inside a fenced code block, and carries no line of its own, is grouped by
+the quoted words. `parse_deps` reads `**Depends on:**` the same way.
+
+**Measured cost.** Driven on `parse_needs` alone: a fenced `**Needs:** account`
+reads as `{"account"}`. Reachability not produced: none of the 19 open
+attended bodies on the board at build time quotes the line or carries a second
+one, each line sits directly under `**Depends on:**`, and a quoted line
+(`> **Needs:**`) or a bullet does not match. A card so grouped would sit in
+the wrong group of `board.py local`, its body still read whole at the sitting.
+
+**Closes when:** the line is read only where the brief puts it, the line after
+`**Depends on:**`, or fenced blocks are skipped before the search. Ledger only.
