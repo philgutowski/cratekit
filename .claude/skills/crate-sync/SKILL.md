@@ -521,8 +521,9 @@ its file, and counts the playlist memberships after them the removal
 renumbers. `apply` takes them out of the rekordbox collection as rekordbox's
 Remove from Collection does, so the verb rehearses it itself (U1178): rehearse
 the plan that run's gate showed, which asks the account nothing and writes
-nothing live, read its `rehearsal_verdict` on the gate as `equal`, then answer
-the live gate as the session:
+nothing live and reports `rehearsed`, then answer the live gate as the
+session, and the apply lands only when its plan's digest equals the
+rehearsal's:
 
     crate --output json --run RUN_ID sync removed --rehearse
     crate run decide RUN_ID sync.removed.confirm apply --actor session --continue
@@ -534,8 +535,8 @@ catalogue could not tell, is kept and named in the warnings
 `sync-removed-relinked` and `sync-removed-withdrawn` (R-2650); report each
 by name and do not chase it. One kept so on an earlier run is kept again
 unasked and named as kept since that run (R-2653); report it the same way. A `vox` or
-`dyn` track is offered like any other, its My Tag links leaving with it. A `rehearsal_verdict` other than
-`equal`, or any refusal of the rehearsal, stops this step: report it and answer nothing. A run
+`dyn` track is offered like any other, its My Tag links leaving with it. A refusal of the rehearsal, or
+an apply refused `rehearsal-required`, stops this step: report it and answer nothing. A run
 that stops at the call ceiling or the hour's line holds each synced playlist it
 read whole for six hours, so run `crate --output json sync removed` again,
 once the hour's calls have left the window when the stop was the hour's, and

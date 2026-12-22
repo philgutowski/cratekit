@@ -321,3 +321,18 @@ def test_a_rehearsal_that_touches_a_music_file_it_removes_is_refused_as_a_defect
 
     assert out["cause"]["reason"] == "internal-error"
     assert f"the live folder {music.parent}" in out["cause"]["message"]
+
+
+def test_a_rehearsal_with_no_backup_acknowledgment_is_refused_before_any_copy(one_offered):
+    from cratekit.core import session
+
+    cfg = one_offered
+    refused = _shown()
+    session.ack_path(cfg).unlink()
+    root = rehearsal.volume_root(cfg)
+    before = sorted(root.glob("*")) if root.exists() else []
+
+    out = failed(drive(["--run", refused["run_id"], *VERB, REHEARSE]))
+
+    assert out["cause"]["reason"] == "backup-acknowledgment-missing", out
+    assert (sorted(root.glob("*")) if root.exists() else []) == before

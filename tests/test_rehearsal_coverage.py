@@ -15,7 +15,9 @@ registry entry whose ``writes`` meets ``DB_WRITE_SURFACES`` and whose
 
 A verb in none fails, naming the verb, its module and the three tables; so
 does a verb in two, a table entry the registry no longer has, a verb on the
-rule whose module holds no ``VERB``, and a verb exempt or on its own path whose
+rule whose module holds no ``VERB`` or never calls
+``rehearsal_verbs.assert_may_apply``, the refusal that makes the ``VERB``
+bind, and a verb exempt or on its own path whose
 module now holds one. So THE EXEMPTION LIST ONLY SHRINKS: each later card
 takes its verbs off it as it puts them on the rule.
 """
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
+import inspect
 from collections.abc import Callable, Iterable, Mapping
 
 import pytest
@@ -101,7 +104,10 @@ EXEMPT: Mapping[str, Exempt] = {
     "intake.shelve": Exempt(_NATIVE),
     "route.pending": Exempt("its gate carries no rehearsal verdict"),
     "route.inbox": Exempt("its gate carries no rehearsal verdict"),
-    "analyze.restamp": Exempt("its gate carries no rehearsal verdict"),
+    "analyze.restamp": Exempt(
+        "its worker writes the energy level file tag and no database row, every report "
+        "saying db_written false (U58), though the registry declares db_metadata"
+    ),
     "rebuild": Exempt("its gate carries no rehearsal verdict"),
     "restore.run": Exempt(
         "its rehearsal is a restore to a target that is not the live library, with no "
@@ -127,6 +133,15 @@ def holds_verb(module: str) -> bool:
     return isinstance(getattr(importlib.import_module(module), "VERB", None), rehearsal_verbs.Verb)
 
 
+def refuses_unrehearsed(module: str) -> bool:
+    """Whether ``module``'s source calls ``assert_may_apply``, the refusal a ``VERB`` needs.
+
+    A ``VERB`` alone binds nothing: the verb is on the rule only where its
+    apply is refused without a matching rehearsal (U1178 review).
+    """
+    return "assert_may_apply(" in inspect.getsource(importlib.import_module(module))
+
+
 def resolves(target: str) -> bool:
     """Whether ``module:function`` names a callable."""
     module, _, name = target.partition(":")
@@ -146,6 +161,7 @@ def problems(
     exempt: Mapping[str, Exempt],
     verb_of: Callable[[str], bool] = holds_verb,
     resolve: Callable[[str], bool] = resolves,
+    refuses: Callable[[str], bool] = refuses_unrehearsed,
 ) -> list[str]:
     """Every way the three tables disagree with the registry, each naming its verb."""
     found = population(entries)
@@ -171,6 +187,11 @@ def problems(
         has_verb = verb_of(module)
         if within == ["ON_THE_RULE"] and not has_verb:
             out.append(f"{name} ({module}) is on the rule and its module holds no VERB")
+        if within == ["ON_THE_RULE"] and has_verb and not refuses(module):
+            out.append(
+                f"{name} ({module}) is on the rule and its module never calls "
+                f"rehearsal_verbs.assert_may_apply, so nothing refuses an unrehearsed apply"
+            )
         if within == ["EXEMPT"] and has_verb:
             out.append(
                 f"{name} ({module}) is exempt and its module now holds a VERB; "
@@ -227,7 +248,11 @@ def _stand_in(name: str = "stand.in", *, writes=frozenset({"db_tree"}), planned_
     )
 
 
-def _check(*entries, on_rule=(), own_path=None, exempt=None, verbs=(), resolve=lambda _t: True):
+def _check(
+    *entries, on_rule=(), own_path=None, exempt=None, verbs=(), resolve=lambda _t: True,
+    refusing=None,
+):
+    refusing = verbs if refusing is None else refusing
     return problems(
         entries,
         on_rule=on_rule,
@@ -235,6 +260,7 @@ def _check(*entries, on_rule=(), own_path=None, exempt=None, verbs=(), resolve=l
         exempt=exempt or {},
         verb_of=lambda module: module in verbs,
         resolve=resolve,
+        refuses=lambda module: module in refusing,
     )
 
 
@@ -267,6 +293,16 @@ def test_an_own_path_verb_given_a_verb_fails():
 def test_a_verb_on_the_rule_whose_module_holds_none_fails():
     (said,) = _check(_stand_in(), on_rule={"stand.in"})
     assert "stand.in" in said and "holds no VERB" in said
+
+
+def test_a_verb_on_the_rule_whose_module_never_refuses_an_unrehearsed_apply_fails():
+    (said,) = _check(_stand_in(), on_rule={"stand.in"}, verbs={"m.x"}, refusing=())
+    assert "stand.in" in said and "never calls rehearsal_verbs.assert_may_apply" in said
+
+
+def test_every_module_on_the_rule_calls_the_refusal():
+    found = population(registry.ENTRIES)
+    assert [name for name in sorted(ON_THE_RULE) if not refuses_unrehearsed(found[name])] == []
 
 
 def test_an_own_path_function_that_does_not_resolve_fails():

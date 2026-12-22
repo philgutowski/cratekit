@@ -262,3 +262,17 @@ def test_a_job_whose_moves_did_not_all_finish_proves_nothing(moved, monkeypatch)
     _refused(lambda: handler(job, item, jobs.frozen_config(job)), "adopt-entries-failed")
 
     assert rehearsal_rule.last_proven(move_cli.VERB.name) is None
+
+
+def test_a_keyed_job_resumed_under_a_new_run_shows_the_rules_facts_on_its_gate(moved):
+    _run, job_id = approve_and_queue(VERB, GATE, rehearse=True)
+    argv = _resume(job_id)
+    fresh = argv[argv.index("--run") + 2 :] if "--run" in argv else argv
+
+    code, refused = drive(fresh)
+
+    assert code == int(ExitCode.DECISION_REQUIRED), refused
+    shown = refused["cause"]["detail"]["shown"]
+    assert shown["plan writes"]["changes"] >= 1
+    assert "rehearsal requirement" in shown
+    assert shown["rehearsal_verdict"]["verdict"] == rehearsal_verbs.VERDICT_EQUAL
