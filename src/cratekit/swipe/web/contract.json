@@ -233,6 +233,30 @@
       "token": true,
       "reply": {"version": 1, "phone": "this phone's share, {waiting, applied, held}: its answers waiting and applied, of the kinds an applier settles, and the tracks dealt to it it has not answered, each a whole number", "phones": "every phone's together, {waiting, applied, held}, a track two phones hold counted once"},
       "note": "U1058: read only, from cratekit.swipe.status.shares; a revoked phone holds nothing; the phone shows both in Stats once all phones' counts differ from this phone's; a request changes nothing"
+    },
+    "landing": {
+      "method": "GET",
+      "path": "/api/v1/landing",
+      "token": true,
+      "reply": {
+        "version": 1,
+        "enabled": "true when the Mac turned landing approval on for this phone (crate swipe phones --landing-on); false for every phone until then, with nothing of a landing shown",
+        "waiting": "true when one landing waits at intake.land.native and this phone may be shown it",
+        "run_id": "the run the landing waits on, or null",
+        "digest": "the digest the landing's gate offers, the one its counts were read from, or null",
+        "counts": {"land": 0, "set_aside": 0, "present": 0},
+        "playlists": ["the INBOX playlists the landing fills, in the gate screen's own words"],
+        "note": "why nothing is shown although a landing waits (two at once, a run record unread, counts unread), or empty"
+      },
+      "note": "U1187, decided by Phillip on 2026-12-22, Yes with app rules: read only, off the screen the landing's gate kept with its run; counts null and playlists empty while nothing is shown; only the landing's own gate is ever shown, never a pair gate or the vocals gate; a request changes nothing"
+    },
+    "land": {
+      "method": "POST",
+      "path": "/api/v1/land",
+      "token": true,
+      "request": {"run_id": "the run GET landing gave", "digest": "the digest GET landing gave"},
+      "reply": {"version": 1, "outcome": "applied", "run_id": "the run the landing's gate was answered on"},
+      "note": "U1187: answers the landing's gate as this phone, crate run decide RUN intake.land.native apply --actor PHONE --expect-digest DIGEST --continue, under the menu bar app's verdict rule; 403 landing-not-allowed while landing approval is off for this phone, 409 landing-stale when the run no longer offers that digest or the plan moved, 409 landing-nothing-waits, 409 landing-waits when rekordbox or its agent runs, a backup is five days old, the volume is away (each refused before anything is recorded) or the landing itself refused, as a rehearsal verdict the app may not apply, writing nothing, the reply carrying reason, the live check's code rekordbox_open, backup_stale or volume_away or the landing's own refusal reason; a refusal as stale or nothing waits of a landing another phone's Approve landed carries applied_by, that phone's paired name; never sent automatically"
     }
   },
   "headers": "every reply carries X-Content-Type-Options: nosniff, and the app's own files Content-Security-Policy: frame-ancestors 'none', which a page's own meta element cannot set"
