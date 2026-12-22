@@ -485,7 +485,8 @@ what it sent.
 The window's Sync and night pass section shows the schedule as `crate schedule
 show` reads it: installed or off, the time, whether launchd holds it, the next
 run and the `crate` it runs, and `Night retry pending:` with the retry's
-number, hour and tries left when a night refused for no internet scheduled one
+number, hour, tries left and what it waits for when a night refused for no
+internet or a drive that is away scheduled one
 (U1186); nothing when none is pending, the verb's own words as a problem when
 it could not read the retry, and `Night retry: not shown by this crate` when
 `show` carries no retry at all. Pick a slot (03:17, 06:00, 12:00, 13:30, 18:00)
@@ -1352,7 +1353,10 @@ unattended run needs, each a refusal before any provider call:
   provider call. A Mac asleep on battery unmounts its external drives, so a
   firing in a dark wake meets the drive away; keep the Mac awake with the
   drive attached at the night's hour, or move the hour with `crate schedule
-  install --at`. No grant of Full Disk Access helps here.
+  install --at`. No grant of Full Disk Access helps here. Where another drive
+  is mounted in the library's place, its identity read and not the one the
+  library was set up on, it refuses as `library-volume-mismatch` and makes
+  nothing on it.
 - It then checks for an internet connection: a name lookup and a connect to
   port 443 of the provider's auth and API hosts (`auth.tidal.com`,
   `api.tidal.com`), never a request, so it costs no call.
@@ -1363,8 +1367,9 @@ unattended run needs, each a refusal before any provider call:
   menu bar app say `no internet at 03:17, no calls`. That is not a failed
   pass: the next firing runs as usual, and a pass waiting or still to
   continue is kept.
-- A firing of the schedule refused for no internet tries again later in the
-  same budget window (U1140). On macOS, with the night's agent installed, it
+- A firing of the schedule refused for no internet (U1140), or because a drive
+  is not mounted (U1199), tries again later in the same budget window, so
+  plugging the drive or the power back in is enough. On macOS, with the night's agent installed, it
   writes a second agent, `cratekit.sync-night-retry.plist`, that runs `crate
   sync night --retry` an hour later and then each hour, the last at least an
   hour before the window ends (`budget_window.until`, noon) and never more
@@ -1376,10 +1381,12 @@ unattended run needs, each a refusal before any provider call:
   firing by hand never adds tries). Each retry is a
   firing of its own with its own line (`night of ..., run at 04:17, retry 1
   of 3: ...`) through the same checks in the same order. One that finds the
-  internet runs the pass as any firing does; one that finds none takes one of
-  its three tries and says how many are left and when the next is; one
+  drive mounted and the internet runs the pass as any firing does; one that
+  finds either still away takes one of the night's three tries, one count for
+  both, and says how many are left and when the next is, making no call and
+  nothing where the drive mounts; one
   refused for anything else (rekordbox, another pass, a live job, staging
-  holding a pass) is refused as the firing is and takes no try. After the
+  holding a pass, another drive in the library's place) is refused as the firing is and takes no try. After the
   pass has run, three tries are spent, or the window's last hour has passed,
   the agent's firings run nothing and write nothing. No other refusal
   schedules a retry. The next firing of the schedule boots the retry agent
@@ -1445,7 +1452,7 @@ unattended run needs, each a refusal before any provider call:
   staging folder, what to do next, any track the download refused and how
   many tracks the pass left behind (`leftovers`), the night's refusal that
   scheduled a retry and each retry with its outcome, and a retry still
-  pending (`data.summary.retry`), and
+  pending with what it waits for (`data.summary.retry`), and
   runs nothing; the record also keeps the pass's `timings` (U1127); where `pmset` answers, the record also says, as
   `on_battery`, whether the Mac drew from its battery when the firing
   started, and `--last`'s power at the start row says it for the latest
@@ -1513,8 +1520,9 @@ The menu bar app).
   away. A replace whose plist cannot be written (`schedule-agent-unwritten`)
   says the earlier schedule is booted out and its plist kept, so it is off
   until the next login or an install that succeeds.
-- `show` says a retry is pending, its number, hour and tries left, when a
-  night refused for no internet scheduled one (`schedule.retry`, `retry` in
+- `show` says a retry is pending, its number, hour, tries left and what it
+  waits for (`waiting for the drive to be mounted` or `waiting for the
+  internet`), when a night refused for either scheduled one (`schedule.retry`, `retry` in
   `--output json`, `none pending` otherwise). `remove` boots out and deletes
   the retry agent too.
 - `show` says which Cratekit the night will run (`schedule.night_version`,
@@ -5660,7 +5668,7 @@ Read the refusal's reason and remedy before retrying, then `crate doctor`.
 | `backup-acknowledgment-missing` | [The backup acknowledgment](#the-backup-acknowledgment). |
 | `backup-destination-foreign` | `backup.dest` or `backup.archive_root`, named in the message, is another library's, or holds files no marker or record says are this library's. Set it to an empty folder of this library's own; nothing was sent or archived. |
 | `backup-destination-unreadable` | A backup destination could not be listed, so whose it is is unknown. Check the remote is reachable and its credential current in rclone, then back up again. |
-| `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |
+| `library-volume-not-mounted` | A folder would have been made, or the night pass would have run, on a drive that is not mounted: the message names the path and where the drive mounts, which may be a drive other than the library's. Nothing was made in its place, and no provider call was made. Attach that drive and run it again. A scheduled night pass tries again by itself, hourly in its own window. For the night pass, a Mac asleep on battery unmounts its external drives, so keep it awake with the drive attached at the night's hour, or move the hour with `crate schedule install --at HH:MM`. Full Disk Access does not help; it answers `path-permission-denied`, a mounted path this account may not reach. |
 | `library-root-unproven`, `library-root-foreign` | The backup found no library at the root, usually the volume not mounted. Mount it and run `crate backup run` again; `--library-emptied` only for a library emptied on purpose. On a root that is an empty mount point, a mirror holding files and no marker is refused `backup-destination-foreign` first: mounting the volume answers that too. |
 | `sync land` lists intake jobs left open | `crate job cancel --stale-days DAYS --dry-run`, then without `--dry-run`. A queued `crate organize` download is taken by the next new pass. |
 | An unknown verb | `crate profile show`: its module is off. |
