@@ -23,7 +23,7 @@ from typing import Any
 
 from cratekit.cli import status_glance
 from cratekit.cli.status import PAIR_ACCOUNT_GATE, PAIR_REKORDBOX_GATE
-from cratekit.core import config, convergence, jobs, profiles, review
+from cratekit.core import config, convergence, jobs, preflight, profiles, review
 
 #: The kinds, in the order the list carries them.
 PAIRS_WAITING = "pairs-waiting"
@@ -187,20 +187,45 @@ def _modules(cfg: config.Config) -> frozenset[str]:
     return frozenset(profiles.resolve(cfg.profile.name, dict(cfg.modules.explicit)).modules)
 
 
+def _volume_unread(cfg: config.Config) -> str | None:
+    """Why the library volume's records cannot be believed, or None when they can.
+
+    The convergence record, the review queue and the records a held back
+    reading asks live on the library volume, where a missing file and a
+    missing volume look the same, so they are read only when
+    ``core.preflight``'s rule says the volume's state may be believed, as the
+    glance's backup ages are. Otherwise each is unreadable, never nothing owed.
+    """
+    try:
+        mount = preflight.resolve_mount_state(cfg.library.root, cfg.library.volume_id)
+    except Exception as exc:  # noqa: BLE001 - every failure to read is said, never folded
+        return f"the library volume's state could not be read: {type(exc).__name__}: {exc}"
+    if preflight.library_state_is_readable(mount):
+        return None
+    return (
+        f"this kind is read from the library volume, and this run could not establish "
+        f"that the volume is there ({mount.state.value}), so nothing at the configured "
+        f"root was read"
+    )
+
+
 def owed(
     cfg: config.Config, *, runs: list[status_glance.LoadedRun] | Exception
 ) -> list[Entry]:
-    """Every entry, kind by kind; a module that is off is never read."""
-    readers: Sequence[Callable[[], list[Entry]]] = (
-        lambda: pairs_waiting(runs),
-        lambda: resort_due(cfg),
-        lambda: review_open(cfg),
-        lambda: held_back(cfg),
-        *((lambda: label_held(cfg),) if LABELS_MODULE in _modules(cfg) else ()),
-    )
-    found: list[Entry] = []
-    for read in readers:
-        found += read()
+    """Every entry, kind by kind; a module that is off is never read.
+
+    The run records are this account's; every other kind waits on the volume.
+    """
+    on_volume: list[tuple[str, Callable[[], list[Entry]]]] = [
+        (RESORT_DUE, lambda: resort_due(cfg)),
+        (REVIEW_OPEN, lambda: review_open(cfg)),
+        (HELD_BACK, lambda: held_back(cfg)),
+        *([(LABEL_HELD, lambda: label_held(cfg))] if LABELS_MODULE in _modules(cfg) else []),
+    ]
+    found: list[Entry] = pairs_waiting(runs)
+    away = _volume_unread(cfg)
+    for kind, read in on_volume:
+        found += [{"kind": kind, UNREADABLE: away}] if away is not None else read()
     return found
 
 

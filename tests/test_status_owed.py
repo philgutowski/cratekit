@@ -20,6 +20,7 @@ from cratekit.core import config, convergence, jobs, review
 from cratekit.core.exit_codes import ExitCode
 from cratekit.core.private_store import StoreVersionMismatch, read_only
 from cratekit.label import gate as genre_gate
+from tests import _mounts
 from tests.test_doctor import document_for
 from tests.test_status_glance import (
     SCHEMA_PATH,
@@ -181,6 +182,8 @@ def test_items_in_a_queue_this_build_does_not_declare_are_counted_not_lost(cfg):
 def test_a_held_back_playlist_owes_its_rows_and_the_next_pass_clears_them(slim, monkeypatch):
     xml = _held(slim, monkeypatch, "101", "102")
     _answered(xml)
+    # The root is the recorded volume, so its records are believed (U980).
+    _mounts.recorded_volume(monkeypatch, Path(slim.library.root), slim.library.volume_id)
     roots = (Path(os.environ["HOME"]), slim.library.root)
     before = _tree(*roots)
     code, envelope, err = owed_of()
@@ -353,3 +356,23 @@ def test_a_held_job_whose_reports_cannot_be_read_is_said_never_left_out(cfg, mon
     code, envelope, _err = owed_of()
     assert code == int(ExitCode.PRECONDITION)
     assert "job-made-up" in _unread(envelope, "held-back")["unreadable"]
+
+
+@pytest.mark.parametrize("platform", _mounts.PLATFORM_SHAPES, indirect=True)
+def test_an_absent_library_volume_is_unreadable_never_nothing_owed(cfg, platform):
+    """Review round one: the volume's records read empty when the volume is away."""
+    backed_up(cfg)
+    _blocking(cfg, "tree-alpha")
+    with review.open_store(cfg) as store:
+        _offer(store, review.Queue.VERSION_MATCH, "provider-candidate", 1)
+        _hold(store, "rel-1")
+    _code, envelope, _err = owed_of()
+    assert {one["kind"] for one in kinds(envelope)} == {"resort-due", "review-open", "label-held"}
+    root = cfg.library.root
+    root.rename(root.with_name("ejected"))
+    code, envelope, err = owed_of()
+    assert code == int(ExitCode.PRECONDITION)
+    for kind in ("resort-due", "review-open", "held-back", "label-held"):
+        assert "could not establish that the volume is there" in _unread(envelope, kind)["unreadable"]
+    _code, _out, err = drive(["status", "--owed"])
+    assert "Nothing is owed" not in err

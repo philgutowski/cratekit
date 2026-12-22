@@ -365,7 +365,9 @@ not declare); `held-back`, the rows playlists held back by an earlier pass
 still owe (`crate sync land`, whose listing joins them); and `label-held`,
 releases the label genre gate holds (`crate label held`), only while the
 labels module is on. A source it could not read is `{kind, unreadable}` and
-fails the call as `status-owed-unreadable`, never a zero. It only reads: a
+fails the call as `status-owed-unreadable`, never a zero; every kind but
+`pairs-waiting` is read from the library volume, so while the volume cannot be
+established each of those is unreadable. It only reads: a
 queue never made is not created, and the job and review queues are opened
 read only. Plain `crate status`, which the menu bar app polls, carries no
 `owed` key, and `tests/schemas/status_owed.v1.json` is the list's shape.
