@@ -73,9 +73,9 @@ class Typed:
         self.tracklist.parent.mkdir(parents=True, exist_ok=True)
         self.tracklist.write_text("".join(f"{a} - {t}\n" for a, t in ROWS), encoding="utf-8")
 
-    def built(self) -> tuple[int, dict]:
+    def built(self, *extra: str) -> tuple[int, dict]:
         """``export set`` answered, and its playlist listing what the account holds after it."""
-        done = _two_acts(["export", "set", str(self.tracklist)], SET_BUILD)
+        done = _two_acts(["export", "set", str(self.tracklist), *extra], SET_BUILD)
         self.remote = ledger.set_playlist(self.cfg, SET_NAME).remote_id
         self.lists(*self.held.playlists[self.remote])
         return done
@@ -241,6 +241,7 @@ def test_a_withdrawn_track_the_service_counts_and_does_not_list_is_named_and_not
     step = typed.step()
     assert step["state"] == "planned", step
     assert f"{NAMES['tid-4']} ({set_proof.WITHDRAWN})" in step["detail"]
+    assert "the service counting 1 more it does not list" in step["detail"]
 
 
 def test_a_track_counted_and_not_listed_that_nothing_names_keeps_the_set_waiting(typed):
@@ -285,6 +286,31 @@ def test_a_list_the_build_stopped_part_way_through_waits_until_it_is_finished(
     assert typed.built()[0] == OK
     typed.holds("tid-4")
     assert typed.step()["state"] == "planned"
+    assert dict(ledger.set_playlist(typed.cfg, SET_NAME).names) == NAMES, "the first three kept"
+
+
+@pytest.mark.parametrize("since", ["corrected", "pruned", "no longer found", "withdrawn"])
+def test_a_half_built_list_that_owes_nothing_any_more_stops_waiting(
+    seams, silence, monkeypatch, since
+):
+    """A rerun with nothing left to add settles what the stopped one never reached."""
+    monkeypatch.setattr(sets, "CHUNK", 3)
+    typed = unbuilt(seams, silence)
+    typed.held.fail_on, typed.held.provider_error = frozenset({"tid-4"}), True
+    assert typed.built()[0] != OK
+    typed.holds(*IDS[:3])
+    assert typed.step()["state"] == "listed"
+    if since == "withdrawn":
+        typed.held.withdrawn = {"tid-4"}
+    else:
+        if since == "no longer found":
+            typed.fake.searches.pop(ROWS[3])
+        else:
+            typed.tracklist.write_text("".join(f"{a} - {t}\n" for a, t in ROWS[:3]), encoding="utf-8")
+        assert typed.built(*(["--prune"] if since == "pruned" else []))[0] == OK
+    step = typed.step()
+    assert step["state"] == "planned", step
+    assert (f"{NAMES['tid-4']} ({set_proof.WITHDRAWN})" in step["detail"]) == (since == "withdrawn")
 
 
 def test_a_track_a_prune_took_off_is_not_one_the_build_never_reached(typed):
@@ -295,12 +321,25 @@ def test_a_track_a_prune_took_off_is_not_one_the_build_never_reached(typed):
     assert step["state"] == "planned" and NAMES["tid-4"] not in step["detail"], step
 
 
-def test_a_set_a_person_put_in_a_folder_of_their_own_is_left_there(typed):
+@pytest.mark.parametrize("nested", [False, True])
+def test_a_set_a_person_put_in_a_folder_of_their_own_is_left_there(typed, nested):
     typed.holds(*IDS)
-    typed.held.placed[typed.remote] = typed.held.create_folder("My Warmups")
+    folder, called = typed.held.create_folder("My Warmups"), "My Warmups"
+    if nested:
+        folder, called = typed.held.nest_folder("Opening", folder), "My Warmups / Opening"
+    typed.held.placed[typed.remote] = folder
     step = typed.step()
     assert step["state"] == "listed", step
-    assert "in the folder 'My Warmups', where a person put it, so it is left there" in step["detail"]
+    assert f"in the folder {called!r}, where a person put it, so it is left there" in step["detail"]
+
+
+def test_a_set_an_archive_moved_and_never_marked_is_recorded_where_it_is(typed):
+    typed.holds(*IDS)
+    year = ledger.set_playlist(typed.cfg, SET_NAME).year
+    typed.held.placed[typed.remote] = typed.held.create_folder(f"Downloaded Sets {year}")
+    step = typed.step()
+    assert step["state"] == "planned", step
+    assert step["detail"].startswith("record it as taken where it is"), step
 
 
 def test_another_version_of_a_track_is_never_read_as_held(typed):
@@ -418,6 +457,7 @@ def test_a_pass_that_could_not_read_names_its_own_run_still_waiting(typed, monke
     ((_note, status, said),) = chain.notes
     assert status == "warn" and "no gate waits" not in said
     assert f"run {first['run']} still waits at {ACCOUNT_GATE}" in said
+    assert "plan it again under that run once it can be read" in said
 
 
 # The earlier proofs hold alone

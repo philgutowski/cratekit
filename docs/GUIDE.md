@@ -2902,8 +2902,8 @@ library lacks and how many it holds. Four kinds of track are not waited for,
 each named on the plan: one you deleted on purpose, one you took off the
 playlist, one the service answers it no longer offers, and one it would not
 add when the set was made. A set `export set` stopped part way through waits
-until that command is run again. A set you put in a folder of your own is left
-there by this proof. A library that cannot be read archives nothing by that
+until that command is run again on its tracklist, corrected or not. A set you
+put in a folder of your own, nested or not, is left there by this proof. A library that cannot be read archives nothing by that
 proof and says so. Once a typed list is archived, `crate organize`'s
 `inspiration` step reads it as a downloaded set too, so it plans an
 INSPIRATION playlist for it behind its own gate. A list made before

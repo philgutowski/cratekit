@@ -22,17 +22,6 @@ old = '''    if not reading.files:'''
 new = '''    if False:'''
 
 [[rows]]
-id = "S3_walk_error_escapes"
-description = "_reading: let the walk's own error out rather than wait"
-file = "src/cratekit/export/set_proof.py"
-surface = "user"
-tests = ["tests/test_set_proof.py"]
-old = '''    except OSError as exc:
-        raise _unread('''
-new = '''    except KeyError as exc:
-        raise _unread('''
-
-[[rows]]
 id = "S4_a_track_short_is_proven"
 description = "_owned: file a set the library lacks a track of"
 file = "src/cratekit/export/set_proof.py"
@@ -62,15 +51,6 @@ old = '''        while lacks and self._offered'''
 new = '''        while False and self._offered'''
 
 [[rows]]
-id = "S7_deleted_is_waited_for"
-description = "_owned: wait for a track deleted on purpose"
-file = "src/cratekit/export/set_proof.py"
-surface = "user"
-tests = ["tests/test_set_proof.py"]
-old = '''            if read.state is match.MatchState.SUPPRESSED:'''
-new = '''            if False:'''
-
-[[rows]]
 id = "S9_withheld_passed_over"
 description = "_owned: file a set the service counts an unnamed track more of"
 file = "src/cratekit/export/set_proof.py"
@@ -98,15 +78,6 @@ old = '''        if not held:
 '''
 new = '''        if False:
 '''
-
-[[rows]]
-id = "S13_struck_reads_withdrawn"
-description = "_owned: call a track a person took off withdrawn"
-file = "src/cratekit/export/set_proof.py"
-surface = "user"
-tests = ["tests/test_set_proof.py"]
-old = '''WITHDRAWN if one in withdrawn else TAKEN_OFF if one in recorded.added else NOT_ADDED'''
-new = '''WITHDRAWN if one in recorded.added else NOT_ADDED'''
 
 [[rows]]
 id = "S14_digest_without_the_reading"
@@ -239,3 +210,30 @@ surface = "user"
 tests = ["tests/test_set_proof.py"]
 old = '''            if read.state is match.MatchState.MATCHED:'''
 new = '''            if read.state in (match.MatchState.MATCHED, match.MatchState.NEEDS_REVIEW):'''
+
+[[rows]]
+id = "S23_owed_nothing_not_settled"
+description = "apply_planned: leave what a stopped apply never reached named once a rerun adds nothing"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''            ledger.record_set_names(cfg, planned.name, {})'''
+new = '''            pass'''
+
+[[rows]]
+id = "S24_nested_folder_reads_as_root"
+description = "folder_of_each: read the root folders alone, so a nested playlist is moved out"
+file = "src/cratekit/organize/filing.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        nested = remote.folder_folders(folder_id).items()'''
+new = '''        nested = ()'''
+
+[[rows]]
+id = "S25_moved_and_unmarked_waits"
+description = "_own_folder: read the archive's own year folder as a person's"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        return "" if ours else where'''
+new = '''        return where'''

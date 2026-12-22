@@ -134,8 +134,10 @@ def record_set_names(cfg: config.Config, name: str, planned: Mapping[str, str]) 
         entry = _found(cfg, document["sets"].get(name), f"set playlist named {name!r}")
         settled = {*_listed(entry, "added"), *_listed(entry, "refused")}
         held = {one: said for one, said in ledger._rows(entry, "names").items() if one in settled}
-        entry["names"] = {**held, **planned}
-        ledger._write(cfg, document)
+        names = {**held, **planned}
+        if names != ledger._rows(entry, "names"):
+            entry["names"] = names
+            ledger._write(cfg, document)
 
 
 def record_set_tracks(

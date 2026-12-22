@@ -239,7 +239,8 @@ class Proofs:
             one for one in sorted({*recorded.added, *recorded.refused, *recorded.names})
             if one not in listing.order
         ]
-        unreached = [one for one in missing if one not in recorded.added | recorded.refused]
+        unsent = [one for one in missing if one not in recorded.added | recorded.refused]
+        unreached = [one for one in unsent if self._offered(one) is not False]
         if unreached:
             named = "; ".join(recorded.names[one] for one in unreached)
             said = (
@@ -247,10 +248,11 @@ class Proofs:
                 f"{len(unreached)}: {named}; run it again on the set's tracklist"
             )
             return replace(proof, said=f"{said}; {_way_on(name)}")
-        gone = [one for one in missing if one in recorded.added]
-        withdrawn = {one for one in gone if self._offered(one) is False}
+        withdrawn = {
+            one for one in missing if one in recorded.added and self._offered(one) is False
+        }
         for one in missing:
-            why = WITHDRAWN if one in withdrawn else TAKEN_OFF if one in recorded.added else NOT_ADDED
+            why = WITHDRAWN if one in withdrawn or one in unsent else TAKEN_OFF if one in recorded.added else NOT_ADDED
             without.append(Track(one, recorded.names.get(one) or f"track {one}", why))
         proof = replace(proof, without=tuple(without))
         withheld = listing.short.withheld if listing.short is not None else 0
@@ -281,16 +283,18 @@ class Proofs:
         return replace(proof, kind=LIBRARY, said=whole + _left_out(without))
 
     def _own_folder(self, recorded: ledger.SetPlaylist) -> str:
-        """The folder a person put the set's playlist in, or nothing at the root or in its year's."""
+        """The folder a person put the set's playlist in, nested ones read, or nothing.
+
+        Nothing at the root, and in a ``Downloaded Sets <year>`` folder at the
+        root, where an archive that failed before its mark leaves it.
+        """
         from cratekit.modules.outbound import account  # noqa: PLC0415 - one module's path
+        from cratekit.organize import filing  # noqa: PLC0415 - one walk
 
         remote = self._once("account", lambda: account.resolve(self._cfg))
-        placed = self._once("places", lambda: {
-            one: title for folder, title in remote.folders().items()
-            for one in remote.folder_playlists(folder)
-        })
-        where = placed.get(recorded.remote_id, "")
-        return "" if where.startswith(sets.folder_name("")) else where
+        where = self._once("places", lambda: filing.folder_of_each(remote)).get(recorded.remote_id, "")
+        ours = where.startswith(sets.folder_name("")) and " / " not in where
+        return "" if ours else where
 
     def _offered(self, remote_id: str) -> bool | None:
         from cratekit.modules.outbound import account  # noqa: PLC0415 - one module's path

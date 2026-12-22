@@ -334,11 +334,10 @@ def apply_set(
     )
     done.remote_id, done.created = remote_id, made
     called = {row.remote_id: f"{row.artist} - {row.title}" for row in planned.rows if row.matched}
-    if planned.add:
-        # BEFORE THE FIRST IS SENT (U1202), so an apply stopped part way leaves what it owed named.
-        ledger.record_set_names(
-            cfg, planned.name, {one: called[one] for one in planned.add if one in called}
-        )
+    # BEFORE THE FIRST IS SENT (U1202), so an apply stopped part way leaves what it owed named.
+    ledger.record_set_names(
+        cfg, planned.name, {one: called[one] for one in planned.add if one in called}
+    )
     for start in range(0, len(planned.add), CHUNK):
         chunk = planned.add[start : start + CHUNK]
         held = set(account.add_tracks(remote_id, chunk))

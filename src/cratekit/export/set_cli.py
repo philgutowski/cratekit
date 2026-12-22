@@ -441,6 +441,10 @@ def apply_planned(cfg, built: SetPlanned) -> tuple[dict[str, Any], list[dict[str
     planned = built.planned
     warnings = unmatched_warnings(planned)
     if not planned.writes:
+        if planned.remote_id:
+            # NOTHING IS OWED ANY MORE (U1202): what an earlier apply never reached is
+            # on no list now, so the set stops waiting for it.
+            ledger.record_set_names(cfg, planned.name, {})
         return built.payload, warnings, False
     done = sets.SetApplied()
     try:
@@ -501,7 +505,7 @@ def export_set(ctx) -> Envelope:
     _hold(ctx, frozen, [built], built.planned.identity(), built.payload, shown)
     # THE PLAN ITSELF, so the screen shows every item the digest covers (R-693).
     option = ctx.gate.require(ctx.entry.gates[0], plan=built.payload, context=shown)
-    if option != "apply" or not built.writes:
+    if option != "apply":
         return _settled(ctx, built.payload, unmatched_warnings(built.planned), False)
     return _settled(ctx, *apply_planned(cfg, built))
 

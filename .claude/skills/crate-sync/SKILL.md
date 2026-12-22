@@ -503,7 +503,9 @@ for a typed tracklist, by the library holding its tracks. Read its plan, then
 answer it as the marks were, under its own run; it writes the account and
 Cratekit's record of what is taken, never the database. A set still waiting
 is left: its step names each track the library lacks and how many it holds.
-Never build a set again or hand it an intake file to make it go. A step that says the
+Never build a set again or hand it an intake file to make it go; only when its
+step names tracks never added, name them in the closing report with the
+command the step gives. A step that says the
 library could not be read plans nothing: check the volume is mounted, then run
 it again.
 
