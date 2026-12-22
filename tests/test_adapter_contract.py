@@ -1655,6 +1655,18 @@ def test_two_files_beside_a_missing_report_are_named_and_neither_taken(tmp_path)
     assert "cannot be told" in str(caught.value)
 
 
+def test_a_file_under_the_reported_suffix_in_another_case_is_not_taken_for_it(tmp_path):
+    """U1189 (R-2663): the search beside a missing report is for another suffix the tool
+    writes, never the reported one again. On a filesystem that tells case apart, a file
+    under the reported suffix in other letters is not what the tool wrote, so the report
+    is returned for the probe to say absent; where case is not told apart it is the
+    reported file itself, which exists, and is returned all the same."""
+    beside = tmp_path / "1234.m4a"
+    beside.write_bytes(b"x")
+    reported = tmp_path / "1234.M4A"
+    assert vendored.written_file(reported, "1234") == reported
+
+
 def test_the_reported_file_wins_when_it_is_there(tmp_path):
     flac = synth_container(tmp_path, ".flac")
     beside = flac.with_suffix(".m4a")

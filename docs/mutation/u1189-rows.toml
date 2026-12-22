@@ -1,0 +1,274 @@
+name = "u1189"
+pass_kind = "full"
+
+[[rows]]
+id = "A1_rehearsed_genre_half_refusal"
+description = "adopt apply_cli._rehearsed_write: a genre half the copy read back otherwise is taken as rehearsed (R-2594)"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_adopt_apply_cli.py"]
+old = '''        if not favorites_read_back(favorites):
+            # A GENRE HALF THE COPY COULD NOT WRITE WHOLE IS NO REHEARSAL OF IT.'''
+new = '''        if False:
+            # A GENRE HALF THE COPY COULD NOT WRITE WHOLE IS NO REHEARSAL OF IT.'''
+
+[[rows]]
+id = "A2_refuse_unplaced_rehearsed"
+description = "adopt apply_cli._refuse_unplaced_rehearsed: a row the copy's tree could not place lets the rehearsal through (R-2594)"
+file = "src/cratekit/adopt/apply_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_adopt_apply_cli.py"]
+old = '''    """A row the copy's tree could not place stops the rehearsal before its ledger is marked."""
+    if not membership.skipped:'''
+new = '''    """A row the copy's tree could not place stops the rehearsal before its ledger is marked."""
+    if True:'''
+
+[[rows]]
+id = "A3_rehearsal_not_filed_warning"
+description = "land_cli._rehearse_native: a filing the copy did not file carries no intake-rehearsal-not-filed warning (R-2594)"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_intake_land_rehearse.py"]
+old = '''    if facts.get("filing") in (filing.NOT_FILED, filing.FILED_DIFFERENTLY):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "A4_rehearsal_genre_half_warning"
+description = "land_cli._rehearse_native: a genre half the copy did not add carries no intake-rehearsal-not-filed warning (R-2594)"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_filing_rehearsal.py", "tests/test_intake_land_filing.py", "tests/test_intake_land_rehearse.py"]
+old = '''    elif facts.get("filing favorites skipped"):'''
+new = '''    elif False:'''
+
+[[rows]]
+id = "A7_set_homes_nothing"
+description = "native_plan.plan_rows: a set landing homes its hearts too, so a heart leaves the set's INBOX playlist (R-2700, U135)"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_u135_set_inbox_join.py", "tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py"]
+old = '''    homed = () if set_plan is not None else _homed(favorites, labels)'''
+new = '''    homed = _homed(favorites, labels)'''
+
+[[rows]]
+id = "A8_name_swap_writable"
+description = "native_plan.plan_rows: a heart left in staging counts as a heart in the batch, so its name keeps Favorites (R-2700)"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py", "tests/test_u135_set_inbox_join.py"]
+old = '''        if not any(str(item.target) in writable and str(item.target) not in homed for item in hearts):'''
+new = '''        if not any(str(item.target) not in homed for item in hearts):'''
+
+[[rows]]
+id = "A9_set_batch_written"
+description = "native.apply_rows: a set landing with nothing left for its batch writes no INBOX playlist (R-2700, U135)"
+file = "src/cratekit/intake/native.py"
+surface = "user"
+tests = ["tests/test_u135_set_inbox_join.py", "tests/test_intake_land_homed_native.py", "tests/test_intake_land_hearts_native.py"]
+old = '''            if ordered or (plan.set_playlist is not None and not accounts):'''
+new = '''            if ordered:'''
+
+[[rows]]
+id = "B2_kept_copy_header_check"
+description = "_earlier_copy_kept: drop the document header comparison, so a copy whose header differs from the list read again is kept (R-2663)"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_missing.py", "tests/test_intake_missing_staged.py"]
+old = '''    if {key: value for key, value in earlier.items() if key != "tracks"} != {'''
+new = '''    if False and {key: value for key, value in earlier.items() if key != "tracks"} != {'''
+
+[[rows]]
+id = "B3_kept_copy_empty_list_check"
+description = "_earlier_copy_kept: drop the empty list check, so a list read again with no track left keeps the copy (R-2663)"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_missing.py", "tests/test_intake_missing_staged.py"]
+old = '''    if not now or len(now) >= len(before):'''
+new = '''    if len(now) >= len(before):'''
+
+[[rows]]
+id = "B4_settled_handler_key"
+description = "_settled_by_download_over: drop the job's handler key, so another verb's job over the same list settles the tracks that left it (R-2663)"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_missing.py", "tests/test_intake_missing_staged.py"]
+old = '''                job.handler_key == beside.DOWNLOAD_KEY
+                and job.library_id == library_id'''
+new = '''                job.library_id == library_id'''
+
+[[rows]]
+id = "B5_settled_library"
+description = "_settled_by_download_over: drop the library check, so another library's download over the same list settles the tracks that left it (R-2663)"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_missing.py", "tests/test_intake_missing_staged.py"]
+old = '''                and job.library_id == library_id
+'''
+new = '''
+'''
+
+[[rows]]
+id = "B6_settled_list_path"
+description = "_settled_by_download_over: drop the list path check, so a download over another list settles the tracks that left this one (R-2663)"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_intake_missing.py", "tests/test_intake_missing_staged.py"]
+old = '''                and str((job.payload or {}).get(acquire_cli.LIST) or "") == wanted
+'''
+new = '''
+'''
+
+[[rows]]
+id = "B7_written_file_suffix_exclusion"
+description = "written_file: drop the exclusion of the reported suffix, so a file under the reported suffix in other case is taken for the one the tool wrote (R-2663)"
+file = "src/cratekit/acquire/vendored.py"
+surface = "user"
+tests = ["tests/test_adapter_contract.py", "tests/test_vendored_drive.py"]
+old = '''        if suffix != reported.suffix.lower() and reported.with_suffix(suffix).is_file()'''
+new = '''        if reported.with_suffix(suffix).is_file()'''
+
+[[rows]]
+id = "B8_pass_continues_over_kept_copy"
+description = "_written_or_refuse: never keep the earlier copy, so a sync land pass continued after a download failed in part is refused at its missing step (R-2663, the pass level test alone)"
+file = "src/cratekit/intake/missing_cli.py"
+surface = "user"
+tests = ["tests/test_sync_land.py"]
+old = '''        kept = _earlier_copy_kept(out, name, rows, handed_on)
+        if kept is not None:'''
+new = '''        kept = None
+        if kept is not None:'''
+
+[[rows]]
+id = "B9_closed_again_one_row"
+description = "_closed_again: keep the earlier closed_again row, so a --pairs pass whose rehearsal found nothing carries two (R-2776)"
+file = "src/cratekit/cli/sync_land.py"
+surface = "maintainer"
+tests = ["tests/test_sync_land_rekordbox_open.py", "tests/test_sync_land_pairs.py", "tests/test_sync_land.py"]
+old = '''    report.checks[:] = [row for row in report.checks if row.get("key") != key]'''
+new = '''    report.checks[:] = list(report.checks)'''
+
+[[rows]]
+id = "C1_listed_withheld_plain"
+description = "pair_check.check (R-2783): a plain pair's list withholding another count at its stamp is not flagged proved moved, so its held read is kept"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py"]
+old = '''            elif withheld != one.withheld:
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        "withholds a different number of tracks than the plan read",
+                        listed=True,'''
+new = '''            elif withheld != one.withheld:
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        "withholds a different number of tracks than the plan read",
+                        listed=False,'''
+
+[[rows]]
+id = "C2_listed_unread_plain"
+description = "pair_check.check (R-2783): a plain pair's list with other unreadable tracks at its stamp is not flagged proved moved"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py"]
+old = '''            elif unread_moved:
+                moved.append(
+                    Moved(ACCOUNT_SIDE, account_id, one.name, unread_said, listed=True)'''
+new = '''            elif unread_moved:
+                moved.append(
+                    Moved(ACCOUNT_SIDE, account_id, one.name, unread_said, listed=False)'''
+
+[[rows]]
+id = "C3_listed_withheld_part_written"
+description = "pair_check.check (R-2783): a list part written by this run withholding another count is not flagged proved moved"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_let_go.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair.py"]
+old = '''                elif not one.target.new and withheld != one.withheld:
+                    moved.append(
+                        Moved(
+                            ACCOUNT_SIDE,
+                            account_id,
+                            one.name,
+                            "withholds a different number of tracks than the plan read",
+                            listed=True,'''
+new = '''                elif not one.target.new and withheld != one.withheld:
+                    moved.append(
+                        Moved(
+                            ACCOUNT_SIDE,
+                            account_id,
+                            one.name,
+                            "withholds a different number of tracks than the plan read",
+                            listed=False,'''
+
+[[rows]]
+id = "C6_keep_own_fields"
+description = "SyncedReads.keep (R-2665): the module's own fields are carried too, so a read naming fewer tracks keeps the old read's tracks"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_removed_kept.py", "tests/test_sync_pair_let_go.py"]
+old = '''{key: one for key, one in before.items() if key not in _OWN}'''
+new = '''{key: one for key, one in before.items()}'''
+
+[[rows]]
+id = "C7_unread_stop_left_out_clause"
+description = "pair_cli._unread_stop (R-2665): a stop with no pair left out says pairs were left out unread"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py"]
+old = '''                if planned.not_read
+                else ""'''
+new = '''                if True
+                else ""'''
+
+[[rows]]
+id = "C8_stopped_pair_misses"
+description = "pair_screen.plan (R-2665): a plan stopped part way remembers none of the misses it was told, so the next plan asks a stopped pair's rows again"
+file = "src/cratekit/sync/pair_screen.py"
+surface = "user"
+tests = ["tests/test_sync_pair_held.py", "tests/test_sync_pair.py", "tests/test_sync_pair_discover.py"]
+old = '''            misses=dict(reader.fresh),'''
+new = '''            misses=dict(reader.fresh) if stop is None else {},'''
+
+[[rows]]
+id = "D1_redate_record_already"
+description = "redate_cli._where: drop the line for an export's copy whose record is already under its new name, so the gate names a move of the record onto itself (R-2637)"
+file = "src/cratekit/intake/redate_cli.py"
+surface = "user"
+tests = ["tests/test_playlist_redate.py"]
+old = '''    if one.export_key == one.export_to and one.export_key:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "D2_set_failed_taken_clause"
+description = "set_cli._set_failed: say the taken off clause whenever a playlist is in hand, so a failure before any removal lands says 0 track(s) taken off (R-2790)"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''    if done.remote_id and done.taken:'''
+new = '''    if done.remote_id:'''
+
+[[rows]]
+id = "D4_tree_places_unmatched"
+description = "head_vox_filing._tree_places: drop the unmatched file guard, so a file no single active row holds is read as already in its with vox (R-2815)"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''        if truth.location in unmatched:
+            out.append(replace(base, reason=NOT_ONE_ROW))
+            continue'''
+new = ''''''
+
+[[rows]]
+id = "D5_tree_places_missing_match"
+description = "head_vox_filing._tree_places: plan the add whatever row the check's missing entry names, so a file matched to another single active row is placed for this one (R-2815)"
+file = "src/cratekit/analysis/head_vox_filing.py"
+surface = "user"
+tests = ["tests/test_adopt_vox_filing.py"]
+old = '''            elif missing.get((entry.bucket, entry.sub, entry.location)) == item.content_id:'''
+new = '''            elif True:'''
