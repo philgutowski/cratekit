@@ -77,7 +77,7 @@ numbered one.
 | `board.py closing` | refuse a `Closes` trailer while a register still owes that unit |
 | `board.py residuals` | list the residual files waiting for a number; `--land` numbers them on `main`, `--search` finds ledger headings in every ledger file, `--archive` moves the working file's oldest entries to `docs/ledger/` while it is over the limit, `--check` refuses a duplicated heading or a bad archive (`--against REV` adds a removed heading, `--unchanged` a changed entry) |
 | `board.py cloud` | the cloud lane's queue, read from the cards' comments over REST |
-| `board.py local` | the attended cards only Phillip's Mac can do |
+| `board.py local` | the attended cards only Phillip's Mac can do, the ready ones grouped by their `**Needs:**` line (U1185) |
 
 `next` ranks by **transitive** reach rather than direct dependents. A unit whose
 one dependent is the gateway to a whole phase outranks a unit with three dead-end
