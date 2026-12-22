@@ -71,6 +71,9 @@ def _approved(stage, *verb: str, gate: str) -> str:
 
 
 def test_move_job_queued_driven_and_reported(stage, moved):
+    # Every move is rehearsed on a copy before its approval acts (U1178).
+    rehearsed = stage.json(*MOVE, "--rehearse")
+    assert rehearsed.code == OK, rehearsed.stdout
     run_id = _approved(stage, *MOVE, gate=MOVE_GATE)
     queued = stage.json("--run", run_id, *MOVE)
     assert queued.code == OK, queued.stdout

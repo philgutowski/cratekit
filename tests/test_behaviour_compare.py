@@ -672,6 +672,126 @@ def test_another_files_inode_in_that_row_is_a_difference(tmp_path):
     assert found.startswith("write/route: file state/inode.txt: bytes differ, first at offset ")
 
 
+#: A holder's two words, before and after the container's process ids wrapped (R-2816).
+WRAPPED_FIRST = ["24450", "1795265299.040"]
+WRAPPED_SECOND = ["527", "1795265311.350"]
+
+
+def _rehearsed(process: list[str], off: int = 0):
+    """A world whose rehearsal record counts the bytes of a state holding the holder's words."""
+
+    def change(world: Path) -> None:
+        sessions = world / "state" / "sessions"
+        sessions.mkdir()
+        (sessions / "resort.json").write_text(
+            json.dumps({"detail": {"holder": {"pid": int(process[0]), "started": process[1]}}}),
+            encoding="utf-8",
+        )
+        state = sum(one.stat().st_size for one in (world / "state").rglob("*") if one.is_file())
+        record = {"database bytes": 1000, "library state bytes": state + off}
+        record["total bytes"] = 1000 + state + off
+        (world / "state" / "rehearsal.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+
+    return change
+
+
+def _wrapped_pair(tmp_path: Path, off: int = 0) -> tuple[Path, Path]:
+    first = _capture(tmp_path / "first", process=WRAPPED_FIRST, change=_rehearsed(WRAPPED_FIRST))
+    second = _capture(
+        tmp_path / "second", process=WRAPPED_SECOND, change=_rehearsed(WRAPPED_SECOND, off)
+    )
+    return first, second
+
+
+def test_a_rehearsal_record_counting_a_holders_wrapped_pid_compares_equal(tmp_path):
+    """The holder's pid of five digits against three moves both byte counts, and only that (U1173)."""
+    first, second = _wrapped_pair(tmp_path)
+    one = (first / "write/route" / compare.TREE / "state/rehearsal.json").read_text()
+    two = (second / "write/route" / compare.TREE / "state/rehearsal.json").read_text()
+    assert one != two and not compare.same_but_for(one, two, PROCESS_PAIRS)
+    assert _differences(first, second) == []
+
+
+def test_a_byte_count_off_by_one_more_than_the_pid_moves_it_is_a_difference(tmp_path):
+    first, second = _wrapped_pair(tmp_path, off=-1)
+    [found] = _differences(first, second)
+    assert found.startswith("write/route: file state/rehearsal.json: bytes differ")
+
+
+def _counted_elsewhere(process: list[str], off: int = 0):
+    """The counts a rehearsal derives, as a command prints them and a job's row holds them."""
+    counted = 374580 + (len(process[0]) - len(WRAPPED_FIRST[0])) + off
+    printed = json.dumps({"rehearsal": {"library state bytes": counted, "pid": int(process[0])}})
+
+    def change(world: Path) -> None:
+        connection = sqlite3.connect(world / "library" / "db" / "master.db")
+        connection.execute("INSERT INTO tracks VALUES (3, ?)", (printed,))
+        connection.commit()
+        connection.close()
+
+    commands = [{"argv": ["route", "resort", "--rehearse"], "exit": 0, "stdout": printed + "\n", "stderr": ""}]
+    return change, commands
+
+
+@pytest.mark.parametrize(("off", "found"), [(0, []), (-1, ["stdout", "tracks: 1 row(s) only in the first", "tracks: 1 row(s) only in the second"])])
+def test_a_byte_count_a_command_prints_and_a_row_holds_moves_only_by_the_pid(tmp_path, off, found):
+    """The resort's printed rehearsal and the job's state carry the same counts as its record."""
+    change, commands = _counted_elsewhere(WRAPPED_FIRST)
+    first = _capture(tmp_path / "first", process=WRAPPED_FIRST, change=change, commands=commands)
+    change, commands = _counted_elsewhere(WRAPPED_SECOND, off)
+    second = _capture(tmp_path / "second", process=WRAPPED_SECOND, change=change, commands=commands)
+    differences = _differences(first, second)
+    assert len(differences) == len(found)
+    for line, where in zip(differences, found):
+        assert line.startswith("write/route: ") and where in line
+
+
+#: The holder's two words paired, the pid five digits against three.
+PROCESS_PAIRS = [("24450", "527"), ("1795265299.040", "1795265311.350")]
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "process", "same"),
+    [
+        # Moved by the pid's length change, once and twice.
+        ('{"total bytes": 374580}', '{"total bytes": 374578}', PROCESS_PAIRS, True),
+        ('{"total bytes": 374580}', '{"total bytes": 374576}', PROCESS_PAIRS, True),
+        # Off by one more, or the wrong way.
+        ('{"total bytes": 374580}', '{"total bytes": 374577}', PROCESS_PAIRS, False),
+        ('{"total bytes": 374580}', '{"total bytes": 374582}', PROCESS_PAIRS, False),
+        # No word changed length, so no count may move.
+        ('{"total bytes": 374580}', '{"total bytes": 374578}', [("3409", "3467")], False),
+        # A number not under a key ending in bytes is read by the words alone.
+        ('{"total": 374580}', '{"total": 374578}', PROCESS_PAIRS, False),
+        ('{"tracks": 374580}', '{"tracks": 374578}', PROCESS_PAIRS, False),
+        # The key must be the same, and every other character agree.
+        ('{"total bytes": 374580}', '{"state bytes": 374578}', PROCESS_PAIRS, False),
+        ('{"total bytes": 374580, "x": 1}', '{"total bytes": 374578, "x": 2}', PROCESS_PAIRS, False),
+        # One file holding a count the other lacks.
+        ('{"a bytes": 5, "b bytes": 6}', '{"a bytes": 5}', PROCESS_PAIRS, False),
+        # A count beside the words themselves: both read past.
+        ('{"pid": 24450, "total bytes": 90}', '{"pid": 527, "total bytes": 88}', PROCESS_PAIRS, True),
+        # The words held four times at most: a pid growing a digit moves a count by 4, not 5.
+        ('{"total bytes": 900000}', '{"total bytes": 890000}', PROCESS_PAIRS, False),
+        ('{"bytes": 5000}', '{"bytes": 5004}', [("1910", "10002")], True),
+        ('{"bytes": 5000}', '{"bytes": 5005}', [("1910", "10002")], False),
+        ('{"bytes": 5000}', '{"bytes": 5037}', [("1910", "10002")], False),
+        ('{"total bytes": 374580}', '{"total bytes": 374572}', PROCESS_PAIRS, True),
+        ('{"total bytes": 374580}', '{"total bytes": 374570}', PROCESS_PAIRS, False),
+    ],
+)
+def test_a_byte_count_moves_only_by_the_process_words_lengths(first, second, process, same):
+    assert compare.same_but_for_counts(first, second, PROCESS_PAIRS, process) is same
+
+
+def test_lengths_that_change_both_ways_explain_what_their_sums_make():
+    assert compare.explained_by_lengths(0, []) is True
+    assert compare.explained_by_lengths(-3, [("24450", "527"), ("1.5", "1.25")]) is True
+    assert compare.explained_by_lengths(1, [("24450", "527"), ("1.5", "1.25")]) is True
+    assert compare.explained_by_lengths(1, [("24450", "527")]) is False
+    assert compare.explained_by_lengths(-2, []) is False
+
+
 # compare: what it will not read
 
 

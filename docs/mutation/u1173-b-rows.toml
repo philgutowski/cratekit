@@ -1,0 +1,47 @@
+name = "u1173-b"
+pass_kind = "light"
+
+[[rows]]
+id = "D1_stdout_by_words_alone"
+description = "compare_commands: read standard output and error by the words alone, so a printed count the pid moves differs again"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''                if not same_but_for_counts(one[stream], other[stream], words, list(process)):'''
+new = '''                if not same_but_for(one[stream], other[stream], words):'''
+
+[[rows]]
+id = "D2_rows_by_words_alone"
+description = "unmatched_rows: read a dumped row by the words alone, so a job row's count the pid moves differs again"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''            (other for other in come if same_but_for_counts(row, other, words, list(process))),'''
+new = '''            (other for other in come if same_but_for(row, other, words)),'''
+
+[[rows]]
+id = "D3_escaped_quotes_not_read"
+description = "BYTE_COUNT: no escaped quote, so a count inside a dumped row's JSON text is not read as a count"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''BYTE_COUNT = re.compile(r'(\\?"[^"\\\n]*bytes\\?"[ \t]*:[ \t]*)(\d+)(?![0-9A-Za-z_.])')'''
+new = '''BYTE_COUNT = re.compile(r'("[^"\\\n]*bytes"[ \t]*:[ \t]*)(\d+)(?![0-9A-Za-z_.])')'''
+
+[[rows]]
+id = "D4_times_unbounded"
+description = "explained_by_lengths: let the words be held eight times, so a count moved by five past a grown pid reads as the same"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''    for _time in range(MOST_TIMES):'''
+new = '''    for _time in range(2 * MOST_TIMES):'''
+
+[[rows]]
+id = "D5_times_one"
+description = "explained_by_lengths: the words held once at most, so the wrapped holder and its lock moving a count by four differ"
+file = "scripts/behaviour_compare.py"
+surface = "maintainer"
+tests = ["tests/test_behaviour_compare.py"]
+old = '''    for _time in range(MOST_TIMES):'''
+new = '''    for _time in range(1):'''
