@@ -82,7 +82,7 @@ in its declaration, which means nothing to SQLite and which the suite's own
 database builder does not hold still from one process to the next.
 
 ONE EQUIVALENCE IS DECLARED, and it is the only one: a capture's own words
-for what the operating system gave it. The scenario run is one process, and
+for what the operating system gave it, and the byte counts they move. The scenario run is one process, and
 the product writes that process's id and start time into a session's holder,
 a lock file and the job queue; and it writes a landed file's inode into the
 row rekordbox loads it by. Each capture records its process's two words and
@@ -95,6 +95,20 @@ else. Nothing is scrubbed out of a capture to arrange this: what a capture
 holds is what the commands printed and wrote. What is not covered is a file's
 own times read back within the command that wrote it, which no scenario here
 records.
+
+A byte count a written file records over files that hold those words moves
+with their length: a rehearsal record counts the bytes of the library state it
+copies, and a session record there carries the holder's process id, so a pid
+of five digits against one of three moves the count by two (U1173). So in a
+written file, and nowhere else, a byte count is a number standing as the value
+of a JSON key whose name ends in `bytes` (`"library state bytes": 374580`),
+and two files that read the same past the words but for their byte counts are
+the same when each count's change is a sum of whole multiples of the process
+words' length changes, the second capture's word's length less the first's,
+and every other character agrees. A count off by anything else, a count where
+no process word changed length, a key spelled differently, or one file holding
+more counts than the other, is a difference. Standard output, standard error
+and database rows are read by the words alone.
 
 Exit codes
 ----------
@@ -838,6 +852,62 @@ def same_but_for(first: str, second: str, words: list[tuple[str, str]]) -> bool:
     return re.fullmatch("".join(pattern), second, flags=re.DOTALL) is not None
 
 
+#: A byte count a written file records, as JSON spells it: a key ending in ``bytes``, a number.
+BYTE_COUNT = re.compile(r'("[^"\n]*bytes"[ \t]*:[ \t]*)(\d+)(?![0-9A-Za-z_.])')
+
+#: The largest change in a byte count the process words are read as explaining.
+MOST_EXPLAINED = 4096
+
+
+def explained_by_lengths(change: int, process: list[tuple[str, str]]) -> bool:
+    """Whether a byte count's ``change`` is what the process words' lengths account for.
+
+    A copied file holds each word some whole number of times, so its byte count
+    moves by a sum of whole multiples of each word's length change, the second
+    capture's length less the first's, and by nothing else.
+    """
+    steps = sorted({len(two) - len(one) for one, two in process if one and two} - {0})
+    if change == 0:
+        return True
+    if not steps or abs(change) > MOST_EXPLAINED:
+        return False
+    window = abs(change) + max(abs(step) for step in steps)
+    reached = frontier = {0}
+    while frontier and change not in reached:
+        frontier = {
+            total + step for total in frontier for step in steps if abs(total + step) <= window
+        } - reached
+        reached = reached | frontier
+    return change in reached
+
+
+def same_but_for_counts(
+    first: str, second: str, words: list[tuple[str, str]], process: list[tuple[str, str]]
+) -> bool:
+    """Whether two written texts are the same past the words and the byte counts they move.
+
+    Each byte count of the first is paired in order with the second's under the
+    same key; every count's change must be one ``explained_by_lengths`` reads,
+    and with the first's counts put back the two must be ``same_but_for``.
+    """
+    if same_but_for(first, second, words):
+        return True
+    ones, twos = list(BYTE_COUNT.finditer(first)), list(BYTE_COUNT.finditer(second))
+    if not ones or len(ones) != len(twos):
+        return False
+    rebuilt: list[str] = []
+    position = 0
+    for one, two in zip(ones, twos):
+        if one.group(1) != two.group(1):
+            return False
+        if not explained_by_lengths(int(two.group(2)) - int(one.group(2)), process):
+            return False
+        rebuilt += [second[position : two.start(2)], one.group(2)]
+        position = two.end(2)
+    rebuilt.append(second[position:])
+    return same_but_for(first, "".join(rebuilt), words)
+
+
 def own_words(
     process: list[str], other_process: list[str], listing: dict, other_listing: dict
 ) -> list[tuple[str, str]]:
@@ -906,9 +976,13 @@ def compare_files(
     words: list,
     limit: int,
     undumped: dict[str, str],
+    process: tuple[tuple[str, str], ...] = (),
 ) -> list[str]:
     """Paths, kinds, modes and links for every entry; bytes for a file that is not a
-    database, and for a database in ``undumped``, whose rows could not be read."""
+    database, and for a database in ``undumped``, whose rows could not be read.
+
+    ``process`` pairs the two captures' process words, whose length changes are
+    the only ones a written byte count may move by."""
     found: list[str] = []
     for relative in sorted(set(before) | set(after)):
         where = f"{name}: file {relative}"
@@ -939,7 +1013,7 @@ def compare_files(
             texts = old.decode("utf-8"), new.decode("utf-8")
         except UnicodeDecodeError:
             texts = None
-        if texts is not None and same_but_for(*texts, words):
+        if texts is not None and same_but_for_counts(*texts, words, list(process)):
             continue
         found.append(
             f"{where}: bytes differ, first at offset {first_difference(old, new)} "
@@ -1038,15 +1112,21 @@ def compare_captures(first: Path, second: Path, *, limit: int = SHOWN_LINES) -> 
         ran = _read(first, name, COMMANDS), _read(second, name, COMMANDS)
         listed = _read(first, name, LISTING), _read(second, name, LISTING)
         dumped = _read(first, name, DATABASES), _read(second, name, DATABASES)
-        words = own_words(
-            _read(first, name, PROCESS), _read(second, name, PROCESS), *listed
-        )
+        processes = _read(first, name, PROCESS), _read(second, name, PROCESS)
+        words = own_words(*processes, *listed)
         commands += len(ran[0])
         files += len(listed[0])
         databases += len(dumped[0])
         found += compare_commands(name, *ran, words, limit)
         found += compare_files(
-            name, first, second, *listed, words, limit, undumped_databases(*dumped)
+            name,
+            first,
+            second,
+            *listed,
+            words,
+            limit,
+            undumped_databases(*dumped),
+            tuple((str(one), str(two)) for one, two in zip(*processes)),
         )
         found += compare_databases(name, *dumped, words, limit)
     summary = (

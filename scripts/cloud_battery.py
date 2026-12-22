@@ -59,10 +59,9 @@ MEMORY_FILESYSTEMS = frozenset({"tmpfs", "ramfs"})
 MEMORY_FLOOR = 6 * 2**30
 MOUNTS = Path("/proc/self/mounts")
 
-#: Run again on disk after a run in memory: a memory filesystem's inodes sit below its bound.
-ON_DISK: tuple[str, ...] = (
-    "tests/test_repair_rows.py::test_an_id_above_the_bound_that_is_the_files_inode_is_not_random",
-)
+#: Run again on disk after a run in memory, for a test whose outcome rides on its filesystem.
+#: Empty since U1173, when the inode bound test stopped reading the allocator.
+ON_DISK: tuple[str, ...] = ()
 
 #: Disk by default (U273): a test newly read as the machine's is never traded for speed.
 DEFAULT_PLACE = DISK

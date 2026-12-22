@@ -67,11 +67,10 @@ Nothing merges until all three are clean:
   `--temp` naming the other; the baseline names its place in its header, the
   driver keeps every child in the place its known failures name, and a
   baseline naming no place, measured before U273, is measured again. In
-  memory the tests on the battery's `ON_DISK` list, the inode bound test alone
-  today, run a second time on disk and their disk outcome stands. Memory is
-  not for a merge battery until #702 is answered: the inode bound test fails
-  on the container's disk alone, so a memory baseline reads it as the
-  machine's.
+  memory the tests on the battery's `ON_DISK` list, empty since U1173 gave
+  the inode bound test its inode through the stat seam, run a second time on
+  disk and their disk outcome stands. Memory is not for a merge battery until
+  #702 is answered.
 - A macOS volume is case insensitive by default and Linux's is not, so two
   fixture paths that differ only in letter case, such as `tailscale` and
   `Tailscale` in one folder, are one file on the Mac and the second write
