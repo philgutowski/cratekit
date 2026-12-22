@@ -377,6 +377,8 @@ NAMED_WITHOUT_OWN = {
 }
 
 NAMED_WITH_OWN = {
+    # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.
+    'cli/night_retry.py': ['library-volume-not-mounted'],
     # 2026-11-30, R-2140: the retiring cause carries its own steps.
     'cli/verbs/account.py': ['provider-account-mismatch'],
     # 2026-10-28, U152: the sync pass driver's two stops and the unasked write.
@@ -392,6 +394,8 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.
+    'cli/night_retry.py': ['library-volume-not-mounted'],
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
     'cli/restore_prune.py': ['internal-error', 'restore-prune-session-open'],  # 2026-12-10, U1101
     # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
