@@ -15,4 +15,4 @@ over a baseline read as red.
 
 **Closes when:** a failing run names the file that differed, which the battery would keep if it
 printed the short failure of each newly failing test, and that difference is read past or cured.
-Ledger only. R-2816 is the earlier instance.
+Ledger only. R-2816 is the earlier instance; R-1788 and R-1942 name the same test for its cost.
