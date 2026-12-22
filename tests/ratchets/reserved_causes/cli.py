@@ -3,6 +3,8 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-22, U1203.
+    'cli/verbs/tag_measure.py': ['library-volume-unmounted', 'source-missing', 'utf-8'],
     'cli/restore_prune.py': ['internal-error', 'restore-prune-session-open'],  # 2026-12-10, U1101
     # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
     'cli/verbs/account.py': [
@@ -397,6 +399,8 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-22, U1203.
+    'cli/verbs/tag_measure.py': ['library-volume-unmounted', 'source-missing'],
     # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.
     'cli/night_retry.py': ['library-volume-not-mounted'],
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
@@ -529,6 +533,7 @@ LITERAL_HOLDERS = {
 
 # 2026-12-01, U1004: cli/doctor.py left the set when crate status moved out of it.
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    'cli/verbs/tag_measure.py',  # 2026-12-22, U1203: the fewest tracks a floor may be.
     'cli/verbs/adopt_backfill.py',  # 2026-12-12, U1117: how many entries did not read back.
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
     'cli/status.py',  # 2026-12-22, U1188: crate status's open runs and folded gates.
