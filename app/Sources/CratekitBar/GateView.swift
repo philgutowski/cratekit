@@ -226,6 +226,11 @@ struct ScreenView: View {
     @State private var detailsShown = false
 
     var body: some View {
+        // The backup check that holds Approve, first, in its own words (U1177).
+        if let hold = screen.backupHold, let held = hold.holdsApproval {
+            Label(held, systemImage: "externaldrive.badge.exclamationmark").font(.headline)
+            DetailLines(lines: hold.lines)
+        }
         if let summary = screen.summary {
             ForEach(Array(summary.headline.enumerated()), id: \.offset) { index, line in
                 Text(line).font(index == 0 ? .headline : .body)

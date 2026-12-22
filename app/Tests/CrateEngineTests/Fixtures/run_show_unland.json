@@ -28,6 +28,28 @@
         "prompt": "Take these rows a landing added out of the collection, their files into the Trash?",
         "screen_missing": null,
         "shown": {
+          "backup_ages": {
+            "acknowledgment": {
+              "decided_by": null,
+              "expires_at": "2026-01-01T00:00:00+00:00",
+              "rule": "terminal",
+              "valid": true
+            },
+            "portions": [
+              {
+                "age_seconds": null,
+                "completed_at": null,
+                "portion": "files",
+                "state": "never-recorded"
+              },
+              {
+                "age_seconds": null,
+                "completed_at": null,
+                "portion": "database",
+                "state": "never-recorded"
+              }
+            ]
+          },
           "count": 1,
           "digest": "digest-fixture-1",
           "items": [

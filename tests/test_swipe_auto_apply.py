@@ -377,6 +377,35 @@ def test_a_four_day_old_backup_applies_and_a_five_day_old_one_waits_even_under_a
     assert "1" not in _rows(cfg)
 
 
+def test_ages_that_turn_five_days_between_the_mint_and_the_write_wait_at_the_write(
+    tree, db, switched, tmp_path, offline
+):
+    """U1177: the mint passed over four days, the write itself reads five and refuses,
+    kept as the backup wait the mint's own refusal is, and nothing is removed."""
+    cfg = switched
+    _ready(tree, db, cfg)
+    from tests.test_swipe_apply import _record
+
+    _record(tmp_path, cfg, ("1", "dislike"))
+    before = _database(cfg)
+    real = swipe_serve.wiring().dispatch
+    answered = []
+
+    def aged_before_the_answer(argv):
+        if list(argv[:2]) == ["run", "decide"]:
+            answered.append(list(argv))
+            _backed_up(cfg, files=FIVE_DAYS + timedelta(hours=2), database=FIVE_DAYS + timedelta(hours=2))
+        return real(argv)
+
+    found = _once(cfg, dispatch=aged_before_the_answer)
+    assert answered, "the run never reached its answer"
+    assert (found.outcome, found.reason) == (auto_apply.WAITED, auto_apply.BACKUP), found
+    assert "writes the live database over its backup acknowledgment" in found.message, found
+    assert _database(cfg) == before and "1" in _rows(cfg)
+    assert session.records(cfg) == ()
+    assert session.read_acknowledgment(cfg).rule == session.RULE_SESSION_AGES
+
+
 def test_a_gate_other_than_the_one_it_answers_is_a_wait_and_never_answered(
     tree, db, switched, tmp_path, offline, monkeypatch
 ):
