@@ -57,7 +57,7 @@ fetch_rclone() {
 }
 
 rclone_step() {
-    bin="$(pwd)/$RCLONE_DIR/usr/bin"
+    bin="$(pwd -P)/$RCLONE_DIR/usr/bin"
     if [ ! -x "$bin/rclone" ]; then
         if command -v rclone >/dev/null 2>&1; then
             note "rclone: $(timeout -k 5 20 rclone version 2>/dev/null | head -n 1) was already on PATH."

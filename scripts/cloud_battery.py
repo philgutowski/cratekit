@@ -498,8 +498,8 @@ def cmd_baseline(args) -> int:
     at, measured, tree = done
     STATE.mkdir(exist_ok=True)
     lines = [
-        f"# commit {at} host {socket.gethostname()} {TEMP_FIELD} {place} "
-        f"{FULL_HISTORY} {WHOLE_IDS} {RCLONE_FIELD} {rclone}",
+        f"# commit {at} host {socket.gethostname()} {RCLONE_FIELD} {rclone} "
+        f"{TEMP_FIELD} {place} {FULL_HISTORY} {WHOLE_IDS}",
         f"# {measured.summary}",
         *(f"# on disk test {one}" for one in measured.on_disk),
     ]
@@ -552,7 +552,8 @@ def read_baseline() -> Baseline | None:
     lines = BASELINE.read_text(encoding="utf-8").splitlines()
     header = lines[0] if lines else ""
     match = re.match(
-        rf"# commit (\S+) host (\S+)(?: {TEMP_FIELD} (\S+))?(?: (history \S+))?(?: (ids \S+))?(?: {RCLONE_FIELD} (\S+))?$",
+        rf"# commit (\S+) host (\S+)(?: {RCLONE_FIELD} (?P<rclone>\S+))?"
+        rf"(?: {TEMP_FIELD} (\S+))?(?: (history \S+))?(?: (ids \S+))?$",
         header,
     )
     if not match:
@@ -560,13 +561,13 @@ def read_baseline() -> Baseline | None:
     if match.group(2) != socket.gethostname():
         print(f"the baseline was measured on {match.group(2)}, not this machine; measure it again")
         return None
-    if match.group(4) != FULL_HISTORY:
+    if match.group(5) != FULL_HISTORY:
         print(
             "the baseline does not say it was measured with full history, so a test a "
             "shallow clone held red may be in it; measure it again"
         )
         return None
-    if match.group(5) != WHOLE_IDS:
+    if match.group(6) != WHOLE_IDS:
         print(
             "the baseline does not say its ids are whole: it was measured before U268, "
             "which kept each failing id only up to its first space, so a new failure "
@@ -574,14 +575,14 @@ def read_baseline() -> Baseline | None:
             f"{REMEASURE}"
         )
         return None
-    if match.group(3) not in PLACES:
+    if match.group(4) not in PLACES:
         print(
             "the baseline does not say where its temporary files were: it was measured "
             "before U273, and a run in memory is never read against one whose place is "
             f"unknown; measure it again with {REMEASURE}"
         )
         return None
-    if match.group(6) is None:
+    if match.group("rclone") is None:
         print(
             "the baseline does not say whether rclone resolved: it was measured before "
             "U1176, and a run with a real rclone is never read against one without it, "
@@ -590,7 +591,7 @@ def read_baseline() -> Baseline | None:
         return None
     ids = {line for line in lines if line and not line.startswith("#")}
     on_disk = tuple(ln.removeprefix(ON_DISK_PREFIX) for ln in lines if ln.startswith(ON_DISK_PREFIX))
-    return Baseline(ids, match.group(1), match.group(3), on_disk, match.group(6))
+    return Baseline(ids, match.group(1), match.group(4), on_disk, match.group("rclone"))
 
 
 def cmd_compare(args) -> int:

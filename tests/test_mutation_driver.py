@@ -45,6 +45,12 @@ def _stand_in_filesystem_root(tmp_path_factory, monkeypatch):
     return real
 
 
+@pytest.fixture(autouse=True)
+def _no_rclone(monkeypatch):
+    """U1176: the run reads no rclone, as the known failures files below were measured."""
+    monkeypatch.setattr(mutate.BATTERY, "rclone_reading", lambda: "none")
+
+
 def _says(text: str, *parts: str) -> None:
     for part in parts:
         assert part in text, part
@@ -484,7 +490,7 @@ def _listing(tmp_path: Path, header: str, *ids: str) -> Path:
     return listed
 
 
-WHOLE = "# commit abc host here temp disk history full ids whole"
+WHOLE = "# commit abc host here rclone none temp disk history full ids whole"
 
 
 def test_a_baseline_red_only_by_the_machines_known_failures_is_green(red_repo, tmp_path, places):
@@ -601,11 +607,14 @@ def _refused(tmp_path: Path, capsys, listed: Path, root: Path | None = None) -> 
         ("# commit abc host here temp history full ids whole", "U273", "temporary files"),
         ("# commit abc host here temp tmpfs history full ids whole", "U273", "temporary files"),
         ("# commit abc host here memory history full ids whole", "U273", "temporary files"),
+        ("# commit abc host here temp disk history full ids whole", "U1176", "rclone resolved"),
+        ("# commit abc host here rclone temp disk history full ids whole", "U1176", "U1176"),
     ],
     ids=[
         "before-u200", "shallow", "by-hand", "by-hand-with-field", "field-not-last",
         "whole-field-not-last", "whole-without-history", "by-hand-with-both-fields", "empty",
         "before-u268", "before-u273", "no-place", "not-a-place", "no-field",
+        "before-u1176", "rclone-without-a-reading",
     ],
 )
 def test_a_known_failures_file_the_battery_did_not_measure_is_refused_with_the_command(
@@ -653,13 +662,26 @@ def test_known_failures_are_refused_on_a_shallow_clone(repo, tmp_path, capsys):
 def _known_file(tmp_path: Path, place: str, *ids: str, on_disk=()) -> Path:
     listed = tmp_path / "known.txt"
     listed.write_text(
-        f"# commit abc host here temp {place} history full ids whole\n# 1 failed\n"
+        f"# commit abc host here rclone none temp {place} history full ids whole\n# 1 failed\n"
         + "".join(f"# on disk test {one}\n" for one in on_disk)
         + "# on disk summary 1 passed in 0.01s\n" * bool(on_disk)
         + "".join(f"{one}\n" for one in ids),
         encoding="utf-8",
     )
     return listed
+
+
+@pytest.mark.parametrize(("measured", "now"), [("none", "v1.60.1-DEV"), ("v1.60.1-DEV", "none"),
+                                               ("v1.60.1-DEV", "v1.68.2")])
+def test_known_failures_measured_with_another_rclone_are_refused_naming_both(
+    measured, now, repo, tmp_path, capsys, monkeypatch
+):
+    """U1176: a backup or restore failure is subtracted only where the baseline's rclone ran."""
+    listed = _listing(tmp_path, WHOLE.replace("rclone none", f"rclone {measured}"), "t")
+    assert mutate.read_known_failures(listed).rclone == measured
+    monkeypatch.setattr(mutate.BATTERY, "rclone_reading", lambda: now)
+    err = _refused(tmp_path, capsys, listed, repo)
+    _says(err, f"rclone {measured}", f"rclone {now}", "scripts/cloud_battery.py baseline")
 
 
 def test_known_failures_carry_their_place_and_their_tests_on_disk(tmp_path):
