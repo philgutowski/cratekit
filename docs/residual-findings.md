@@ -322,6 +322,12 @@ full battery read the five writers' suites green on 2.0.
 **Closes when:** each takes its reading before first under `no_autoflush`,
 with a test forcing a flush in its recheck. Ledger only.
 
+**Closed 2026-12-22, U1174 (issue #1689).** All five take `node_tables` first
+inside `db.session.no_autoflush`, before the recheck, the gates and the
+capture, the split for both its commits, each with a test that leaves a rename
+pending on the handle and forces a flush in its recheck, refused by the
+writer's own check; each test fails on the old order.
+
 ---
 
 ## R-2623. The twins refusal tests find row 1 in the message by substring, so a refusal naming the wrong rows or too many would still pass
@@ -356,6 +362,12 @@ and red on the Mac and stopped a release cut. A DJ installing fresh gets 2.1.
 
 **Closes when:** a decision on pinning SQLAlchemy to one minor version, or a
 CI job on the other, so both are measured. Ledger only.
+
+**Closed 2026-12-22, U1174 (issue #1689).** `pyproject.toml` declares
+`SQLAlchemy>=2.1.10,<2.2`, the minor the container and the nightly runner
+measure, and `crate doctor`'s `install.dependency_versions` row names a venv
+outside it or installed before it, as a note. The Mac moves to 2.1 at its next
+reinstall, which the standing battery then measures.
 
 ---
 

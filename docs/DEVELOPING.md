@@ -15,6 +15,11 @@ python3.12 -m venv .venv
 cp .scan-identity.example .scan-identity
 ```
 
+- Reinstall after `pyproject.toml` changes. An editable install keeps the
+  dependency ranges it was installed with, and SQLAlchemy (one minor) and
+  rapidfuzz (one major) are bounded to what every battery measures (U1174);
+  `crate doctor`'s `install.dependency_versions` row names a venv outside
+  them. No lockfile: the bounds are the lock.
 - Activate `.venv` in the shell you commit from: the hooks call `ruff` and
   `python3` from your PATH.
 - Name both hook types. The `pre-commit` hook runs the repository scan and
