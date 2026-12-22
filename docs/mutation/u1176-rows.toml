@@ -83,3 +83,13 @@ surface = "maintainer"
 tests = ["tests/test_cloud_session_hook.py"]
 old = '''timeout -k 5 "$STEP" apt-get download -qq rclone'''
 new = '''apt-get download -qq rclone'''
+
+[[rows]]
+id = "M10_hook_refetches_a_broken_cache"
+description = "cloud_session.sh: give up on a cached rclone that cannot say its version, never fetching again"
+file = "scripts/cloud_session.sh"
+surface = "maintainer"
+tests = ["tests/test_cloud_session_hook.py"]
+old = '''            fetch_rclone || return 0
+            version=$(rclone_version "$bin/rclone")'''
+new = '''            :'''

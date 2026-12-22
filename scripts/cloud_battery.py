@@ -139,15 +139,20 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):
 def rclone_reading() -> str:
     """`none`, the version rclone gives (`v1.60.1-DEV`), or `unread`, as one header token.
 
-    Resolved the way the backup resolves it, `binaries.find`: the override, PATH, then
-    the fallback directories, so the reading is the binary the tests would run.
+    Resolved as the backup's real rclone tests resolve it: PATH, then the fallback
+    directories, never the `CRATEKIT_BIN_RCLONE` override, which their fixtures drop.
     """
-    try:
-        from cratekit.core.binaries import find
-    except ImportError:
-        found = shutil.which(RCLONE_FIELD)
-    else:
-        found = find(RCLONE_FIELD)
+    found = shutil.which(RCLONE_FIELD)
+    if not found:
+        try:
+            from cratekit.core.binaries import fallback_dirs
+        except ImportError:
+            fallback_dirs = tuple
+        for directory in fallback_dirs():
+            candidate = directory / RCLONE_FIELD
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                found = str(candidate)
+                break
     if not found:
         return NO_RCLONE
     try:

@@ -586,16 +586,23 @@ def _stand_in_rclone(tmp_path: Path, said: str, code: int = 0) -> Path:
         ("", 0, "unread"),
     ],
     ids=["distribution", "homebrew", "failed", "not-rclone", "silent"])
-def test_rclone_is_read_through_the_backups_own_resolution(said, code, reading, tmp_path,
-                                                          monkeypatch):
-    """The override `binaries.find` honours names the binary, so the reading is the tests'."""
-    monkeypatch.setenv("CRATEKIT_BIN_RCLONE", str(_stand_in_rclone(tmp_path, said, code)))
+def test_rclone_is_read_off_path_as_the_real_rclone_tests_read_it(said, code, reading, tmp_path,
+                                                                  monkeypatch):
+    monkeypatch.setenv("PATH", str(_stand_in_rclone(tmp_path, said, code).parent))
     assert REAL_RCLONE_READING() == reading
 
 
-def test_no_rclone_reads_none(tmp_path, monkeypatch):
-    monkeypatch.delenv("CRATEKIT_BIN_RCLONE", raising=False)
-    monkeypatch.setenv("PATH", str(tmp_path))
+def test_rclone_in_a_fallback_directory_is_read(tmp_path, monkeypatch):
+    rclone = _stand_in_rclone(tmp_path, "rclone v1.68.2")
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setattr("cratekit.core.binaries.fallback_dirs", lambda: (rclone.parent,))
+    assert REAL_RCLONE_READING() == "v1.68.2"
+
+
+def test_no_rclone_reads_none_whatever_the_override_names(tmp_path, monkeypatch):
+    """The `real_rclone` fixtures drop `CRATEKIT_BIN_RCLONE`, so an override alone is no rclone."""
+    monkeypatch.setenv("CRATEKIT_BIN_RCLONE", str(_stand_in_rclone(tmp_path, "rclone v1.60.1")))
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
     monkeypatch.setattr("cratekit.core.binaries.fallback_dirs", lambda: ())
     assert REAL_RCLONE_READING() == "none"
 

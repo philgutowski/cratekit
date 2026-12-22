@@ -190,3 +190,15 @@ def test_a_download_that_hangs_once_the_lists_are_there_ends_inside_its_bound(ch
     assert written == ""
     assert "apt-get download rclone failed or took over" in done.stdout
     assert elapsed < STEP_BOUND + 20
+
+
+def test_a_cached_rclone_that_cannot_say_its_version_is_fetched_once_more(checkout):
+    root = checkout[0]
+    _hook(checkout)
+    broken = root / ".cloud-rclone" / "usr" / "bin" / "rclone"
+    broken.write_text("#!/bin/sh\nexit 139\n", encoding="utf-8")
+    done, calls, written, _ = _hook(checkout)
+    assert done.returncode == 0
+    assert [c.split()[0] for c in calls].count("download") == 2
+    assert written == _path_line(root)
+    assert "rclone: rclone v1.60.1-DEV put first on PATH" in done.stdout

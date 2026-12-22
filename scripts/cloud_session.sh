@@ -35,7 +35,7 @@ STEP=${CRATEKIT_FETCH_TIMEOUT:-120}
 LISTS=${CRATEKIT_APT_LISTS:-/var/lib/apt/lists}
 
 no_rclone() {
-    note "rclone could not be fetched: $*. The backup and restore tests fail here as the machine's, and cloud_battery.py refuses a baseline measured with rclone."
+    note "rclone could not be fetched: $*. The backup and restore tests fail here, and cloud_battery.py compare refuses a baseline measured with rclone; the docs/solutions entry on rclone says how to fetch it by hand."
 }
 
 fetch_rclone() {
@@ -56,17 +56,29 @@ fetch_rclone() {
     done
 }
 
+rclone_version() {
+    (timeout -k 5 20 "$1" version 2>/dev/null | head -n 1) 2>/dev/null
+}
+
 rclone_step() {
     bin="$(pwd -P)/$RCLONE_DIR/usr/bin"
     if [ ! -x "$bin/rclone" ]; then
         if command -v rclone >/dev/null 2>&1; then
-            note "rclone: $(timeout -k 5 20 rclone version 2>/dev/null | head -n 1) was already on PATH."
+            note "rclone: $(rclone_version rclone) was already on PATH."
             return 0
         fi
         fetch_rclone || return 0
         [ -x "$bin/rclone" ] || { no_rclone "the package held no usr/bin/rclone"; return 0; }
     fi
-    version=$(timeout -k 5 20 "$bin/rclone" version 2>/dev/null | head -n 1)
+    version=$(rclone_version "$bin/rclone")
+    case "$version" in
+        rclone\ v*) ;;
+        *)
+            # A folder left broken, say by a start cut short in dpkg -x, is fetched once more.
+            fetch_rclone || return 0
+            version=$(rclone_version "$bin/rclone")
+            ;;
+    esac
     case "$version" in
         rclone\ v*) ;;
         *) no_rclone "$RCLONE_DIR/usr/bin/rclone did not say its version"; return 0 ;;
