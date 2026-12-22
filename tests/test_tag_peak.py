@@ -11,7 +11,6 @@ import dataclasses
 import shutil
 import sqlite3
 from contextlib import closing
-from datetime import date
 from pathlib import Path
 
 import pytest
@@ -23,6 +22,7 @@ from cratekit.intake import rehearsal_verbs
 from cratekit.organize import mirror_edits
 from cratekit.tagging import peak, peak_cli
 from cratekit.write import hand_marks, rebuild, routing_pass
+from tests import _today
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DECLARED, DEEP, _closed
 from tests.test_genre_favorites import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -37,11 +37,16 @@ from tests.test_genre_favorites import tree as tree  # noqa: PLC0414
 from tests.test_swipe_apply_genres import silence as silence  # noqa: PLC0414
 
 GATE = peak_cli.CONFIRM_GATE
-TODAY = hand_marks.stamp(date.today())
 PEAK = DECLARED.energy.peak.display
 
 #: A bucket the shipped taxonomy files with no energy split.
 FLAT = DECLARED.bucket("chill_ambient")
+
+
+@pytest.fixture(autouse=True)
+def today(monkeypatch) -> str:
+    """The hand mark's stamp, the day read once and pinned where the write reads it (U1175)."""
+    return hand_marks.stamp(_today.pin(monkeypatch))
 
 
 def _file(cfg, row: str) -> Path:
@@ -132,7 +137,7 @@ def test_with_no_acknowledgment_the_verb_refuses_before_the_gate(cfg, db):
     assert Path(cfg.library.db_path).read_bytes() == before
 
 
-def test_a_marked_energy_10_track_files_peak_and_an_unmarked_one_stays_high(filed):
+def test_a_marked_energy_10_track_files_peak_and_an_unmarked_one_stays_high(filed, today):
     cfg, ids = filed
     assert _playlist(cfg, DEEP.display, PEAK) is None, "no Peak playlist before a track is marked"
 
@@ -141,7 +146,7 @@ def test_a_marked_energy_10_track_files_peak_and_an_unmarked_one_stays_high(file
     made = _playlist(cfg, DEEP.display, PEAK)
     assert made is not None and _members(cfg, made) == {"1"}
     assert _members(cfg, ids["High"]) == {"2"}, "the marked row left High, the unmarked one stays"
-    assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == today
     assert tags.read_energy_from_file(_file(cfg, "1")) == 10, "the level is never raised or rewritten"
     assert tags.read_tag(_file(cfg, "1"), "energyhand") is None, "the level is not marked set by hand"
     assert tags.read_tag(_file(cfg, "2"), "peakhand") is None
@@ -468,7 +473,7 @@ def test_two_peak_playlists_of_one_name_leave_the_row_whole_and_its_file_unmarke
     assert _state(cfg) == before, "a file marked and filed nowhere is never left behind"
 
 
-def test_a_clear_whose_level_band_is_doubled_leaves_the_row_marked_and_in_peak(filed):
+def test_a_clear_whose_level_band_is_doubled_leaves_the_row_marked_and_in_peak(filed, today):
     cfg, ids = filed
     _applied("1")
     made = _playlist(cfg, DEEP.display, PEAK)
@@ -479,7 +484,7 @@ def test_a_clear_whose_level_band_is_doubled_leaves_the_row_marked_and_in_peak(f
     (item,) = refused["cause"]["detail"]["shown"]["items"]
     assert (item["action"], item["file"]) == (peak.UNREACHABLE, "as it is")
     assert item["cannot be reached"] == [f"{DEEP.display} / High"]
-    assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY, "the mark stays with the membership"
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == today, "the mark stays with the membership"
     assert _members(cfg, made) == {"1"}
 
 
@@ -497,10 +502,10 @@ def test_a_genre_folder_the_tree_does_not_hold_is_named_and_nothing_is_made(file
     assert _playlist(cfg, "Tech House", PEAK) is None and _state(cfg) == before
 
 
-def test_the_mark_is_read_back_as_the_day_written_and_nothing_else(filed, monkeypatch):
+def test_the_mark_is_read_back_as_the_day_written_and_nothing_else(filed, monkeypatch, today):
     cfg, _ids = filed
     change = mirror_edits.Change(
-        "1", "t", mirror_edits.PEAK, "t", str(_file(cfg, "1")), peak=True, hand=TODAY,
+        "1", "t", mirror_edits.PEAK, "t", str(_file(cfg, "1")), peak=True, hand=today,
     )
     real = tags.write_tags
     monkeypatch.setattr(
@@ -510,7 +515,7 @@ def test_the_mark_is_read_back_as_the_day_written_and_nothing_else(filed, monkey
     monkeypatch.setattr(tags, "write_tags", real)
     assert tags.clear_tags(_file(cfg, "1"), ["peakhand"])
     assert mirror_edits._write_tags(change) is True
-    assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == today
 
 
 def _afro(cfg, *bands: str) -> dict[str, str]:
@@ -600,7 +605,7 @@ def test_a_change_that_makes_a_playlist_digests_apart_from_one_that_makes_none()
     ], "a change that is no peak move and makes nothing digests as it did"
 
 
-def test_the_change_never_carries_a_new_energy_level_and_its_writer_writes_the_mark_alone(filed):
+def test_the_change_never_carries_a_new_energy_level_and_its_writer_writes_the_mark_alone(filed, today):
     cfg, _ids = filed
     handle = rb_writer.open_db(cfg.library.db_path, unlock=False, cfg=cfg)
     try:
@@ -619,7 +624,7 @@ def test_the_change_never_carries_a_new_energy_level_and_its_writer_writes_the_m
     }
     assert mirror_edits._write_tags(planned.changes[0])
     after = {name: tags.read_tag(_file(cfg, "1"), name) for name in before}
-    assert after == before and tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY
+    assert after == before and tags.read_tag(_file(cfg, "1"), "peakhand") == today
 
 
 def test_a_write_with_no_file_half_admits_peak_moves_alone(filed):
@@ -632,12 +637,12 @@ def test_a_write_with_no_file_half_admits_peak_moves_alone(filed):
         )
 
 
-def test_a_file_whose_mark_moved_since_the_plan_is_not_written_and_does_not_take(filed):
+def test_a_file_whose_mark_moved_since_the_plan_is_not_written_and_does_not_take(filed, today):
     """The mutation table's zero M16: the plan taken again on the write handle covers a mark
     that moved before it, so the writer's own check is driven here, on the file alone."""
     cfg, _ids = filed
     path = _file(cfg, "1")
-    marking = mirror_edits.Change("1", "t", mirror_edits.PEAK, "t", str(path), peak=True, hand=TODAY)
+    marking = mirror_edits.Change("1", "t", mirror_edits.PEAK, "t", str(path), peak=True, hand=today)
     assert tags.write_tags(path, {"peakhand": "2026-11-11"})
     assert mirror_edits._write_tags(marking) is False, "the plan read no mark and the file has one"
     assert tags.read_tag(path, "peakhand") == "2026-11-11", "and it is not written over"

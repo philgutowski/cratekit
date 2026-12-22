@@ -9,7 +9,7 @@ from __future__ import annotations
 import dataclasses
 import sqlite3
 from contextlib import closing
-from datetime import date
+from datetime import datetime
 
 import pytest
 
@@ -19,6 +19,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.organize import mirror_edits
 from cratekit.swipe import answers, apply, approve, deal_cli, energies, plan
 from cratekit.write import hand_marks
+from tests import _today
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DECLARED, DEEP
 from tests.test_peak_swipe import _in
@@ -38,12 +39,17 @@ from tests.test_swipe_plan import titled as titled  # noqa: PLC0414
 from tests.test_swipe_plan import tree as tree  # noqa: PLC0414
 
 PEAK = DECLARED.energy.peak.display
-TODAY = hand_marks.stamp(date.today())
 MARKED = "2026-12-10"
 APPLIED = str(answers.State.APPLIED)
 WAITING = str(answers.State.WAITING)
 #: Every field the file carries but the Peak mark, read before and after the write.
 OTHERS = tuple(name for name in tags.FIELDS if name != "peakhand")
+
+
+@pytest.fixture(autouse=True)
+def today(monkeypatch) -> str:
+    """The hand mark's stamp, the day read once and pinned where the write reads it (U1175)."""
+    return hand_marks.stamp(_today.pin(monkeypatch))
 
 
 def _high(cfg, ids, row: str, level: int) -> None:
@@ -64,7 +70,7 @@ def _item(refused, row: str) -> dict:
 
 # ── a Peak answer marks the file and files it Peak ───────────────────────────
 
-def test_peak_on_a_high_track_marks_it_and_moves_it_from_high_to_peak(banded, tmp_path, offline):
+def test_peak_on_a_high_track_marks_it_and_moves_it_from_high_to_peak(banded, tmp_path, offline, today):
     cfg, ids = banded
     top = int(DECLARED.energy.scale_max)
     _high(cfg, ids, "1", top)
@@ -87,7 +93,7 @@ def test_peak_on_a_high_track_marks_it_and_moves_it_from_high_to_peak(banded, tm
 
     assert code == int(ExitCode.OK), out
     assert out["data"]["totals"][energies.ENERGY] == 1
-    assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == today
     assert tags.read_tags(_file(cfg, "1"), OTHERS) == before, "the mark alone: no level, tempo or grid"
     assert _in(cfg, "1") == {(DEEP.display, PEAK)}
     assert "1" not in _members(cfg, ids["High"])
@@ -96,14 +102,14 @@ def test_peak_on_a_high_track_marks_it_and_moves_it_from_high_to_peak(banded, tm
     assert _energy_states(cfg) == {"e0": (APPLIED, "")}
 
 
-def test_peak_on_a_med_track_marks_it_and_moves_it_from_med_to_peak(banded, tmp_path, offline):
+def test_peak_on_a_med_track_marks_it_and_moves_it_from_med_to_peak(banded, tmp_path, offline, today):
     cfg, ids = banded
     _record(tmp_path, cfg, ("1", "energy", "peak"))
 
     code, out = _answer(_gated())
 
     assert code == int(ExitCode.OK), out
-    assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == today
     assert tags.read_energy_from_file(_file(cfg, "1")) == 5, "the level is kept"
     assert tags.read_tag(_file(cfg, "1"), "energyhand") is None, "and no energy hand mark is given"
     assert _in(cfg, "1") == {(DEEP.display, PEAK)}
@@ -192,7 +198,7 @@ def test_a_peak_place_the_tree_cannot_reach_leaves_the_answer_waiting(banded, tm
 
 # ── a band answer on a marked track takes the mark off ───────────────────────
 
-def test_peak_then_high_clears_the_mark_and_files_the_track_in_high(banded, tmp_path, offline):
+def test_peak_then_high_clears_the_mark_and_files_the_track_in_high(banded, tmp_path, offline, today):
     cfg, ids = banded
     _record(tmp_path, cfg, ("1", "energy", "peak"), prefix="a", second=0)
     code, out = _answer(_gated())
@@ -208,7 +214,7 @@ def test_peak_then_high_clears_the_mark_and_files_the_track_in_high(banded, tmp_
     assert code == int(ExitCode.OK), out
     assert tags.read_tag(_file(cfg, "1"), "peakhand") is None, "the mark is taken off"
     assert tags.read_energy_from_file(_file(cfg, "1")) == 7
-    assert tags.read_tag(_file(cfg, "1"), "energyhand") == TODAY
+    assert tags.read_tag(_file(cfg, "1"), "energyhand") == today
     assert _in(cfg, "1") == {(DEEP.display, "High")}
     assert _bands_of(cfg, "1") == {"High"}
     (record,) = [
@@ -216,7 +222,7 @@ def test_peak_then_high_clears_the_mark_and_files_the_track_in_high(banded, tmp_
         if one.workflow == energies.WORKFLOW and mirror_edits.PEAK_RECORD_KEY in one.detail
         and one.detail[mirror_edits.PEAK_RECORD_KEY][0]["peakhand"]
     ]
-    assert record.detail[mirror_edits.PEAK_RECORD_KEY][0]["peakhand"] == TODAY
+    assert record.detail[mirror_edits.PEAK_RECORD_KEY][0]["peakhand"] == today
 
 
 def test_a_band_answer_on_a_track_in_that_band_already_takes_the_peak_mark_off(banded, tmp_path, offline):
@@ -246,8 +252,7 @@ def test_peak_then_high_in_one_batch_files_high_and_marks_nothing(banded, tmp_pa
 
 
 def test_a_band_answer_whose_band_the_tree_lacks_leaves_a_marked_track_in_peak(
-    banded, tmp_path, offline
-):
+    banded, tmp_path, offline, today):
     """The mark is never taken off a track with nowhere to go: High is not in the tree."""
     cfg, ids = banded
     _record(tmp_path, cfg, ("1", "energy", "peak"), prefix="a", second=0)
@@ -263,7 +268,7 @@ def test_a_band_answer_whose_band_the_tree_lacks_leaves_a_marked_track_in_peak(
     assert code == int(ExitCode.OK), out
     (item,) = [one for one in out["data"]["items"] if one["chosen"] == "high"]
     assert (item["action"], item["why"]) == (plan.LEFT, f"{energies.UNREACHED}: {DEEP.display} / High")
-    assert tags.read_tag(_file(cfg, "1"), "peakhand") == TODAY
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == today
     assert _in(cfg, "1") == {(DEEP.display, PEAK)}
 
 
@@ -306,7 +311,7 @@ def test_a_save_that_keeps_the_mark_does_not_take(banded, tmp_path, offline, mon
     assert _energy_states(cfg) == {"e0": (WAITING, "")}
 
 
-def test_a_mark_moved_since_the_plan_is_not_taken_off(banded, tmp_path, offline):
+def test_a_mark_moved_since_the_plan_is_not_taken_off(banded, tmp_path, offline, today):
     """The writer's own check: the plan taken again on the write handle reads the mark, so the
     window is between that plan and the file's save, driven here on the writer itself."""
     cfg, _ids = banded
@@ -315,13 +320,13 @@ def test_a_mark_moved_since_the_plan_is_not_taken_off(banded, tmp_path, offline)
     before = path.read_bytes()
     change = mirror_edits.Change(
         "1", "t", mirror_edits.BAND, "t", str(path), DEEP.display, DEEP.display, 5, 7,
-        hand=TODAY, genre_row=False, peak=False, peak_was=MARKED,
+        hand=today, genre_row=False, peak=False, peak_was=MARKED,
     )
     assert mirror_edits._write_tags(change) is False
     assert path.read_bytes() == before, "nothing of the file is written"
     assert mirror_edits._write_tags(dataclasses.replace(change, peak_was="2026-12-11")) is True
     assert tags.read_tag(path, "peakhand") is None
-    assert (tags.read_energy_from_file(path), tags.read_tag(path, "energyhand")) == (7, TODAY)
+    assert (tags.read_energy_from_file(path), tags.read_tag(path, "energyhand")) == (7, today)
 
 
 def test_a_marked_track_answered_again_after_its_mark_was_redated_is_still_taken_off(
@@ -470,3 +475,30 @@ def test_a_routing_tree_that_cannot_be_read_leaves_a_peak_answer_waiting(
     (item,) = out["data"]["items"]
     assert (item["action"], item["why"]) == (plan.LEFT, energies.NO_TREE)
     assert tags.read_tag(_file(cfg, "1"), "peakhand") is None
+
+
+def _across_midnight():
+    """A clock read at 23:59:59 and next at 00:00:01, and how often it was read."""
+    readings = iter([datetime(2026, 12, 11, 23, 59, 59), datetime(2026, 12, 12, 0, 0, 1)])
+    reads: list[datetime] = []
+
+    def clock() -> datetime:
+        reads.append(next(readings))
+        return reads[-1]
+
+    return clock, reads
+
+
+def test_a_run_crossing_midnight_marks_peak_with_the_day_it_read(
+    banded, tmp_path, offline, monkeypatch
+):
+    """U1175: the day read at 23:59:59 and the write at 00:00:01 read one day."""
+    clock, reads = _across_midnight()
+    day = _today.pin(monkeypatch, clock)
+    cfg, ids = banded
+    _high(cfg, ids, "1", int(DECLARED.energy.scale_max))
+    _record(tmp_path, cfg, ("1", "energy", "peak"))
+    code, out = _answer(_gated())
+    assert code == int(ExitCode.OK), out
+    assert tags.read_tag(_file(cfg, "1"), "peakhand") == hand_marks.stamp(day) == "2026-12-11"
+    assert len(reads) == 1, "the write read the clock again"
