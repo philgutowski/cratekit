@@ -1,7 +1,7 @@
 import Foundation
 
-/// A retry of a night refused for no internet (U1140), as `crate schedule
-/// show` reads it in `summary.schedule.retry` (U1186).
+/// A retry of a night refused for no internet (U1140) or a drive away (U1199),
+/// as `crate schedule show` reads it in `summary.schedule.retry` (U1186).
 public enum NightRetry: Equatable, Sendable {
     /// `retry` is null: no retry is pending.
     case none
@@ -56,7 +56,7 @@ public struct ScheduleReading: Equatable, Sendable {
     public let problems: [String]
     /// The installation's names the agent carries, which a change runs under.
     public var environment: [String: String] = [:]
-    /// A retry of a night refused for no internet (U1186).
+    /// A retry of a night refused for no internet or a drive away (U1186).
     public var retry: NightRetry = .notShown
 
     /// Read the envelope's `data`.
