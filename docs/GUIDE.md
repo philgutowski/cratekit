@@ -4060,9 +4060,12 @@ equal rehearsal is refused `rehearsal-required` before either side is written.
 `crate organize --rehearse`, with the same `--only` and `--as-of`, plans that
 side once and writes it step by step on a copy of the database and the library
 state. It never writes the account, queues no download and touches no file, so
-a queued download and an account edit that retags a file are named under `not
-written by a rehearsal`, there and on the gate. A run of account kinds alone
-needs no rehearsal.
+a queued download and any account edit but a peak move are named under `not
+written by a rehearsal`, there and on the gate. A step that another step of the
+same plan moves the ground from under (a rotation filing away the INBOX batch
+an account edit joined) is refused alone on the copy, as it is live, and is
+planned again by the next `organize`. A run of account kinds alone needs no
+rehearsal.
 
 | Side | Kind | Does |
 |---|---|---|

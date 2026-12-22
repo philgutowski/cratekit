@@ -12,7 +12,8 @@ no job queued, the rotation, the INSPIRATION playlists, and an account edit
 that is a peak move alone with no file touched. It asks no provider anything
 and never plans the account area. A step it does not write whole says why, on
 the screen, in the record and at the live gate; one that says neither how nor
-why refuses as the defect it is.
+why refuses as the defect it is. A STEP THE STEPS BEFORE IT LEAVE STALE is
+refused alone on the copy as it is live, and the record names it.
 
 Layer: modules.
 """
@@ -24,8 +25,9 @@ import json
 import shlex
 from typing import Any
 
+from cratekit.cli.output import digest_of
 from cratekit.core import config
-from cratekit.core.cause import Remedy, refuse
+from cratekit.core.cause import CratekitError, Remedy, refuse
 from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_scoped, rehearsal_verbs
 from cratekit.organize.steps import Area, Step
 
@@ -42,6 +44,12 @@ ALWAYS = "organize rehearses every plan of its rekordbox side"
 
 #: The fact, and the key of the record, naming each step a rehearsal leaves unwritten.
 NOT_REHEARSED = "not written by a rehearsal"
+
+#: What a rehearsal says of a step whose plan the steps before it moved from under it.
+LEFT_STALE = (
+    "the steps before it change what it was planned on, so the copy refused it alone and "
+    "wrote nothing of it, as a live run does; organize again once they have landed"
+)
 
 _ORIGIN = ("organize", "rehearsed")
 
@@ -69,7 +77,7 @@ def _writing(area: Area) -> list[Step]:
 
 def requirement(area: Area, cfg: config.Config) -> rehearsal_rule.Requirement:
     """What the rule asks of ``area``: a rehearsal, always, every change named."""
-    changed = tuple(one for step in _writing(area) for one in step.changes)
+    changed = tuple(one for step in _writing(area) for one in (*step.changes, *step.moves))
     needed = rehearsal_verbs.requirement(
         VERB, rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed), cfg
     )
@@ -88,7 +96,15 @@ def plan_lines(area: Area) -> list[str]:
         lines.append(f"{step.key}: {json.dumps(step.identity()[1:])}")
         if step.writes:
             lines += [f"{step.key}: {json.dumps(one, sort_keys=True, default=str)}" for one in step.items]
+            lines += [f"{step.key}: {one}" for one in step.moves]
     return lines
+
+
+def digest(area: Area) -> str:
+    """What a rehearsal is kept under: the gate's digest, and the held memberships its
+    commits would move when there are any, as ``adopt apply`` keeps its own."""
+    moved = [[step.key, *step.moves] for step in _writing(area) if step.moves]
+    return digest_of({"plan": area.digest(), "moves": moved}) if moved else area.digest()
 
 
 def unwritten(area: Area) -> list[str]:
@@ -96,13 +112,21 @@ def unwritten(area: Area) -> list[str]:
     return [f"{step.title}: {step.unrehearsed}" for step in _writing(area) if step.unrehearsed]
 
 
+def _bind(area: Area) -> None:
+    """Read, once, what each step's commits would move of the memberships already held."""
+    for step in _writing(area):
+        if step.read_moves is not None:
+            step.moves, step.read_moves = list(step.read_moves()), None
+
+
 def judged(area: Area, cfg: config.Config) -> tuple[rehearsal_rule.Requirement, dict[str, Any]] | None:
     """The requirement and the verdict on the rehearsals kept, None for an area that writes nothing."""
     if not area.writes:
         return None
+    _bind(area)
     needed = requirement(area, cfg)
     return needed, rehearsal_scoped.verdict(
-        VERB, scope_key(area), digest=area.digest(), plan=plan_lines(area), needed=needed
+        VERB, scope_key(area), digest=digest(area), plan=plan_lines(area), needed=needed
     )
 
 
@@ -112,11 +136,24 @@ def facts(area: Area, found: tuple[rehearsal_rule.Requirement, dict[str, Any]]) 
     return {**rehearsal_scoped.facts(*found), **({NOT_REHEARSED: left} if left else {})}
 
 
-def _written(area: Area, area_cfg: config.Config) -> dict[str, Any]:
+def _written(area: Area, area_cfg: config.Config) -> tuple[dict[str, Any], list[str]]:
+    """Each step written on the copy in turn, and each the steps before it left stale."""
     done: dict[str, Any] = {}
+    stale: list[str] = []
+    wrote = False
     for step in _writing(area):
         if step.rehearse is not None:
-            done[step.key] = step.rehearse(area_cfg)
+            try:
+                done[step.key] = step.rehearse(area_cfg)
+            except CratekitError as exc:
+                # ONLY WHERE A STEP BEFORE IT WROTE: over an untouched copy the same
+                # refusal says the library moved, and the rehearsal is refused.
+                if not (wrote and exc.cause.reason == "decision-stale"):
+                    raise
+                done[step.key] = {"written": 0}
+                stale.append(f"{step.title}: {LEFT_STALE}")
+            else:
+                wrote = wrote or not step.unrehearsed
         elif step.unrehearsed:
             done[step.key] = {"written": 0}
         else:
@@ -126,18 +163,19 @@ def _written(area: Area, area_cfg: config.Config) -> dict[str, Any]:
                 f"none does, so this plan cannot be rehearsed; report it",
                 remedy=Remedy.REPORT_DEFECT, origin=_ORIGIN, detail={"step": step.key},
             )
-    return done
+    return done, stale
 
 
 def rehearse(area: Area, live: config.Config, run_id: str) -> dict[str, Any]:
     """Write ``area``'s plan on a copy, check it and record it; nothing live is written."""
+    _bind(area)
 
     def body(scratch: rehearsal.Area) -> tuple[str, list[str], dict[str, Any]]:
         reading = rehearsal_scoped.reading_live_music(scratch, live)
-        done = _written(area, reading)
+        done, stale = _written(area, reading)
         rehearsal.assert_copy_sound(scratch.database, origin=_ORIGIN, after="the rehearsal's steps")
-        return area.digest(), plan_lines(area), {
-            "steps": done, NOT_REHEARSED: unwritten(area), "integrity": "ok",
+        return digest(area), plan_lines(area), {
+            "steps": done, NOT_REHEARSED: [*unwritten(area), *stale], "integrity": "ok",
         }
 
     return rehearsal_scoped.rehearse(
@@ -147,6 +185,6 @@ def rehearse(area: Area, live: config.Config, run_id: str) -> dict[str, Any]:
 
 
 __all__ = [
-    "ALWAYS", "NOT_REHEARSED", "VERB", "command", "facts", "judged", "plan_lines", "rehearse",
+    "ALWAYS", "LEFT_STALE", "NOT_REHEARSED", "VERB", "command", "digest", "facts", "judged", "plan_lines", "rehearse",
     "requirement", "scope_key", "unwritten", "verb",
 ]

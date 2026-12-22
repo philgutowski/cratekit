@@ -176,3 +176,72 @@ surface = "user"
 tests = ["tests/test_intake_shelve_rehearsal.py"]
 old = '''        rehearsal.assert_on_copy(db, doing="a shelve that renames no folder")'''
 new = '''        pass'''
+
+[[rows]]
+id = "M19_inbox_binds_the_write"
+description = "route inbox: a rehearsal that skipped or found a file filed covers one that files it"
+file = "src/cratekit/cli/verbs/route_inbox.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''    if writes.plain:
+        return gate'''
+new = '''    if True:
+        return gate'''
+
+[[rows]]
+id = "M20_inbox_same_write"
+description = "route inbox: a write that would do otherwise than was judged goes ahead"
+file = "src/cratekit/cli/verbs/route_inbox.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''        if writes == (judged.writes if judged is not None else filing.Filing()):'''
+new = '''        if True:'''
+
+[[rows]]
+id = "M21_stale_only_after_a_write"
+description = "organize: a stale step over an untouched copy no longer ends the rehearsal"
+file = "src/cratekit/organize/rehearsed.py"
+surface = "user"
+tests = ["tests/test_organize_stale_step_rehearsal.py"]
+old = '''                if not (wrote and exc.cause.reason == "decision-stale"):'''
+new = '''                if not (exc.cause.reason == "decision-stale"):'''
+
+[[rows]]
+id = "M22_stale_step_recorded"
+description = "organize: a step an earlier one left stale ends the rehearsal"
+file = "src/cratekit/organize/rehearsed.py"
+surface = "user"
+tests = ["tests/test_organize_stale_step_rehearsal.py"]
+old = '''                if not (wrote and exc.cause.reason == "decision-stale"):'''
+new = '''                if True:'''
+
+[[rows]]
+id = "M23_organize_binds_gaps"
+description = "organize: a numbering gap made after the rehearsal reads equal"
+file = "src/cratekit/organize/rehearsed.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py"]
+old = '''"moves": moved}) if moved else area.digest()'''
+new = '''"moves": moved}) if False else area.digest()'''
+
+[[rows]]
+id = "M24_pending_refusal"
+description = "route pending: a run that cannot be planned is passed over in silence"
+file = "src/cratekit/write/routing_cli.py"
+surface = "user"
+tests = ["tests/test_route_rehearsal.py"]
+old = '''        if planned.refusal is not None:
+            raise planned.refusal
+    finally:'''
+new = '''        if False:
+            raise planned.refusal
+    finally:'''
+
+[[rows]]
+id = "M25_live_music"
+description = "rehearsals: a verb that files reads the copy's music folder"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_organize_rehearsal.py"]
+old = '''music_dir=live.library.music_dir'''
+new = '''music_dir=area.cfg.library.music_dir'''

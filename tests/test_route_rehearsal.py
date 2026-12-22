@@ -9,10 +9,16 @@ writes nothing is never refused.
 
 from __future__ import annotations
 
+import contextlib
+import dataclasses
+import sqlite3
+from pathlib import Path
+
 import pytest
 
 from cratekit.cli.verbs import route_inbox, route_pending
-from cratekit.core import config, rb_writer
+from cratekit.core import config, rb_writer, session
+from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import rehearsal_rule
 from cratekit.write import rebuild, routing_pass
@@ -126,6 +132,69 @@ def test_an_empty_intake_folder_answers_as_it_did_and_rehearses_nothing(arrived,
     assert rehearsed["data"]["totals"]["reason"] == "inbox-empty"
 
 
+def _sql(cfg, statement: str, *values) -> list:
+    with contextlib.closing(sqlite3.connect(Path(cfg.library.db_path))) as conn:
+        found = conn.execute(statement, values).fetchall()
+        conn.commit()
+    return found
+
+
+def test_a_file_imported_after_the_rehearsal_is_no_rehearsal_of_filing_it(arrived):
+    """Skipped on the copy for want of a row, so the apply that would file it is refused."""
+    cfg = config.load()
+    ((path,),) = _sql(cfg, "SELECT FolderPath FROM djmdContent WHERE ID = '2'")
+    _sql(cfg, "UPDATE djmdContent SET FolderPath = '/nowhere/Puls.flac' WHERE ID = '2'")
+    facts = _facts(_exited(_drive([*INBOX, "--rehearse"])))
+    assert facts["added"] == 0 and facts["skipped"] > 0, facts
+    # THE SAME LIBRARY is covered, and the apply files nothing, as its rehearsal did.
+    _code, asked = _drive(INBOX)
+    assert asked["cause"]["detail"]["shown"]["rehearsal_verdict"]["verdict"] == "equal"
+    _sql(cfg, "UPDATE djmdContent SET FolderPath = ? WHERE ID = '2'", path)
+    before = _below(cfg, arrived["genre"])
+    found = _unrehearsed(_answered("session"), "crate route inbox --rehearse")
+    assert found["verdict"] == "differs-in-writes"
+    assert "a new membership" in str(found["lines"]), found
+    assert _below(cfg, arrived["genre"]) == before
+
+
+def test_a_membership_or_a_gap_that_moved_after_the_rehearsal_is_no_rehearsal(arrived):
+    cfg = config.load()
+    _exited(_drive([*INBOX, "--rehearse"]))
+    _exited(_answered("session"))
+    # EVERY PLACEMENT IS HELD NOW, so the plan's own digest covers another write.
+    _code, asked = _drive(INBOX)
+    found = asked["cause"]["detail"]["shown"]["rehearsal_verdict"]
+    assert found["verdict"] == "differs-in-writes" and "already there" in str(found["lines"])
+    # A NEW MEMBERSHIP BESIDE A HELD ONE OUT OF PLACE names the move its commit makes.
+    ((sub_id,),) = _sql(
+        cfg, "SELECT PlaylistID FROM djmdSongPlaylist WHERE ContentID = '2' AND PlaylistID IN "
+        "(SELECT ID FROM djmdPlaylist WHERE Name = ?)", GENRE_SUB,
+    )
+    _sql(cfg, "UPDATE djmdSongPlaylist SET ContentID = '1', TrackNo = 7 WHERE PlaylistID = ?", sub_id)
+    facts = _facts(_exited(_drive([*INBOX, "--rehearse"])))
+    assert "moves from place 7 to 1" in str(facts["changed"]), facts
+
+
+def test_a_write_that_would_do_otherwise_than_was_judged_writes_nothing(arrived, monkeypatch):
+    """The row lands between the plan and the write, so the write's own check stops it."""
+    from cratekit.write import filing, routing_cli
+
+    cfg = config.load()
+    _exited(_drive([*INBOX, "--rehearse"]))
+    real = routing_cli._inbox_filing
+    asked = []
+
+    def moved(*args):
+        asked.append(1)
+        found = real(*args)
+        return filing.Filing(found.lines[:1]) if len(asked) == 3 else found
+
+    monkeypatch.setattr(routing_cli, "_inbox_filing", moved)
+    code, out = _answered("session")
+    assert code != int(ExitCode.OK) and out["cause"]["reason"] == "decision-stale", out
+    assert len(asked) == 3 and _below(cfg, arrived["genre"]) == {}
+
+
 # ── route pending ──
 
 
@@ -189,6 +258,57 @@ def test_a_pass_that_places_nothing_is_never_refused(intended, monkeypatch):
     rehearsed = _exited(_drive([*PENDING, "--rehearse"]))
     assert rehearsed["outcome"] == "no_op"
     assert rehearsed["data"]["totals"]["reason"] == "nothing-to-place"
+
+
+def test_a_run_that_cannot_be_placed_stops_only_itself_and_the_runs_after_it(intended, monkeypatch):
+    """A second run naming a tree still on the bridge: the first is rehearsed and placed."""
+    cfg = config.load()
+    (first,) = routing_pass.read(cfg).outstanding(PENDING_SESSION)
+    stuck = f"{PENDING_SESSION}-stuck"
+    routing_pass.record_intents(cfg, [dataclasses.replace(first, session_id=stuck)])
+    real = routing_pass.writable
+    planned = []
+
+    def one_stuck(cfg_, db, placed, **more):
+        if placed and placed[0].intent.session_id == stuck:
+            planned.append(1)
+            raise refuse("tree-unconverged", "that tree is on the bridge", origin=("test",))
+        return real(cfg_, db, placed, **more)
+
+    monkeypatch.setattr(routing_pass, "writable", one_stuck)
+    rehearsed = _exited(_drive(["route", "pending", "--rehearse"]))
+    assert _facts(rehearsed)["runs"] == 1
+    assert stuck in rehearsed["warnings"][0]["message"], rehearsed["warnings"]
+
+    code, out = _drive(["route", "pending"])
+
+    assert code != int(ExitCode.OK) and out["cause"]["reason"] == "tree-unconverged", out
+    assert {"1"} in _below(cfg, intended["genre"]).values() and _outstanding(cfg) == []
+    assert len(routing_pass.read(cfg).outstanding(stuck)) == 1
+    # AND ALONE it is refused as it always was, rehearsed or not.
+    for more in ([], ["--rehearse"]):
+        code, out = _drive(["route", "pending", "--session", stuck, *more])
+        assert code != int(ExitCode.OK) and out["cause"]["reason"] == "tree-unconverged", out
+
+
+def test_a_pending_rehearsal_closes_the_copys_run_and_leaves_the_live_one_open(intended, monkeypatch):
+    """The session log is carried, so the close is rehearsed too, on the copy alone."""
+    from cratekit.write import routing_cli
+
+    cfg = config.load()
+    log = session.log_dir(cfg)
+    log.mkdir(parents=True, exist_ok=True)
+    (log / "kept-by-hand.txt").write_text("")
+    seen = []
+    monkeypatch.setattr(
+        routing_cli, "_close_if_settled",
+        lambda area_cfg, one: seen.append((one, sorted(p.name for p in session.log_dir(area_cfg).glob("*")))),
+    )
+    before = witness.live(cfg)
+    _exited(_drive([*PENDING, "--rehearse"]))
+    ((one, names),) = seen
+    assert one == PENDING_SESSION and "kept-by-hand.txt" in names
+    assert witness.live(cfg) == before
 
 
 def test_nothing_outstanding_is_a_no_op_rehearsed_or_not(both_native):

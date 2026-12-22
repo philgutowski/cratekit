@@ -30,7 +30,13 @@ from cratekit.cli.output import Envelope, load_config
 from cratekit.core import config, tree_registry
 from cratekit.core.cause import Outcome, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_scoped, rehearsal_verbs
+from cratekit.intake import (
+    land_native,
+    rehearsal,
+    rehearsal_rule,
+    rehearsal_scoped,
+    rehearsal_verbs,
+)
 from cratekit.write import routing_cli, routing_export
 
 #: The verb on the rehearsal rule, as its records and refusals name it.
@@ -75,10 +81,13 @@ def command(session_id: str | None) -> str:
 
 
 def classify(planned: routing_cli.PendingPlan) -> rehearsal_rule.Classified:
-    """Every membership a change: the plan never says which its place already holds."""
-    changed = tuple(
-        f"file {row['path']} into {row['playlist']} of the tree {row['tree']}"
-        for row in planned.items
+    """Every placement a change, and every held membership the write moves."""
+    changed = (
+        *(
+            f"file {row['path']} into {row['playlist']} of the tree {row['tree']}"
+            for row in planned.items
+        ),
+        *land_native.gap_changes(planned.filing.gaps),
     )
     return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)
 
@@ -89,8 +98,9 @@ def scope_key(session_id: str | None) -> dict[str, str]:
 
 
 def plan_lines(planned: routing_cli.PendingPlan) -> list[str]:
-    """The plan as lines, one per membership, so other placements are named."""
-    return sorted(json.dumps(row, sort_keys=True) for row in planned.items)
+    """The plan as lines, one per placement and one per write, so what differs is named."""
+    writes = [*planned.filing.lines, *planned.filing.gaps]
+    return sorted(json.dumps(row, sort_keys=True) for row in [*planned.items, *writes])
 
 
 def _rehearse(ctx, cfg: config.Config, session_ids: tuple[str, ...]) -> Envelope:
@@ -102,6 +112,8 @@ def _rehearse(ctx, cfg: config.Config, session_ids: tuple[str, ...]) -> Envelope
     # nothing would be placed rather than record a rehearsal of nothing.
     live = routing_cli.plan_pending(cfg, session_ids)
     if not live.items:
+        if live.refusal is not None:
+            raise live.refusal
         return ctx.envelope(
             data=routing_export.plan_data(rows, kind="pending", reason="nothing-to-place"),
             outcome=Outcome.NO_OP,
@@ -121,11 +133,13 @@ def _rehearse(ctx, cfg: config.Config, session_ids: tuple[str, ...]) -> Envelope
 
     def body(area: rehearsal.Area) -> tuple[str, list[str], dict[str, Any]]:
         placed = routing_cli.apply_pending(
-            rehearsal_scoped.reading_live_music(area, cfg), session_ids, admit=same
+            rehearsal_scoped.reading_live_music(area, cfg), live.runs, admit=same
         )
+        # AND AGAIN OF A PASS THAT PLACED NOTHING, which admits nothing.
+        same(placed)
         rehearsal.assert_copy_sound(area.database, origin=_ORIGIN, after="the rehearsal's pass")
         return placed.digest, plan_lines(placed), {
-            "placed": len(placed.items), "runs": len(session_ids), "integrity": "ok",
+            "placed": len(placed.items), "runs": len(live.runs), "integrity": "ok",
         }
 
     kept = rehearsal_scoped.rehearse(
@@ -138,6 +152,11 @@ def _rehearse(ctx, cfg: config.Config, session_ids: tuple[str, ...]) -> Envelope
         f"nothing in the library was written and no run was closed, so run it again without "
         f"--rehearse to place them"
     )
+    if live.refusal is not None:
+        said += (
+            f"; run {session_ids[len(live.runs)]} was not rehearsed and will be refused in its "
+            f"turn, after the runs before it: {live.refusal.cause.message}"
+        )
     return ctx.envelope(
         data=routing_export.plan_data(rows, kind="pending", reason="rehearsed", rehearsal=kept),
         warnings=[{"code": REHEARSED, "message": said}],

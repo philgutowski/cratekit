@@ -6,26 +6,34 @@ approved plan is filed. The plan and the write are
 the write layer sits below the rehearsal area the rule reads, as ``route
 resort``'s is (:mod:`cratekit.cli.verbs.route_resort`).
 
-ALWAYS REHEARSED: the plan names where each file goes and not whether the
-place already holds it, so no membership reads as an add with certainty and
-each counts as a change. ``--rehearse`` files the same plan on a copy of the
-database and the library state, reading the live intake and music folders,
-which it never writes, and records the plan's digest. An apply no equal
-rehearsal covers is refused ``rehearsal-required`` for every actor. ``--export``
-writes a file and no database, and keeps its own gate and answer.
+ALWAYS REHEARSED: each placement counts as a change. ``--rehearse`` files the
+same plan on a copy of the database and the library state, reading the live
+intake and music folders, which it never writes, and records the plan's digest,
+bound to what the write does with it there: a file with no row yet, one already
+filed, a gap closed. So a rehearsal that skipped a file covers no apply that
+files it. An apply no equal rehearsal covers is refused ``rehearsal-required``
+for every actor. ``--export`` writes a file and no database, and keeps its own
+gate and answer.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
 
-from cratekit.cli.output import Envelope, approving_actor, load_config
+from cratekit.cli.output import Envelope, approving_actor, digest_of, load_config
 from cratekit.core import active_taxonomy, config
-from cratekit.core.cause import Outcome
-from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_scoped, rehearsal_verbs
-from cratekit.write import rebuild, routing_cli, routing_export, routing_pass
+from cratekit.core.cause import Outcome, Remedy, refuse
+from cratekit.intake import (
+    land_native,
+    rehearsal,
+    rehearsal_rule,
+    rehearsal_scoped,
+    rehearsal_verbs,
+)
+from cratekit.write import filing, rebuild, routing_cli, routing_export, routing_pass
 
 #: The verb on the rehearsal rule, as its records and refusals name it.
 VERB = rehearsal_verbs.Verb(name="route inbox", rehearse="crate route inbox --rehearse")
@@ -72,11 +80,14 @@ def _placed(planned: routing_cli.InboxPlan) -> list[tuple[str, str, str]]:
     return found
 
 
-def classify(planned: routing_cli.InboxPlan) -> rehearsal_rule.Classified:
-    """Every membership a change: the plan never says which its place already holds."""
-    changed = tuple(
-        f"file {path} into {playlist} of the tree {tree}"
-        for tree, playlist, path in _placed(planned)
+def classify(planned: routing_cli.InboxPlan, writes: filing.Filing) -> rehearsal_rule.Classified:
+    """Every placement a change, and every held membership the write moves."""
+    changed = (
+        *(
+            f"file {path} into {playlist} of the tree {tree}"
+            for tree, playlist, path in _placed(planned)
+        ),
+        *land_native.gap_changes(writes.gaps),
     )
     return rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed)
 
@@ -86,24 +97,52 @@ def scope_key(planned: routing_cli.InboxPlan) -> dict[str, str]:
     return {"intake": str(planned.folder), "trees": ",".join(sorted(planned.native))}
 
 
-def plan_lines(planned: routing_cli.InboxPlan) -> list[str]:
-    """The plan as lines, one per file and one per membership, so other files are named."""
-    return sorted(json.dumps(one, sort_keys=True) for one in [*planned.items, *_placed(planned)])
+def plan_lines(planned: routing_cli.InboxPlan, writes: filing.Filing) -> list[str]:
+    """The plan as lines, one per file and one per write, so what differs is named."""
+    return sorted(
+        json.dumps(one, sort_keys=True) for one in [*planned.items, *writes.lines, *writes.gaps]
+    )
 
 
-def digest(planned: routing_cli.InboxPlan) -> str:
-    """The digest the gate shows over this plan."""
-    return routing_export.plan_data(planned.items, kind="inbox")["digest"]
+def digest(planned: routing_cli.InboxPlan, writes: filing.Filing) -> str:
+    """What a rehearsal is kept under: the gate's digest, and what the write does when it is
+    anything but a new membership for each file, as ``adopt apply`` keeps its gaps."""
+    gate = routing_export.plan_data(planned.items, kind="inbox")["digest"]
+    if writes.plain:
+        return gate
+    return digest_of({"plan": gate, "writes": writes.lines, "gaps": writes.gaps})
 
 
-def _judged(cfg: config.Config, planned: routing_cli.InboxPlan) -> tuple[Any, dict[str, Any]] | None:
-    """The rule's requirement and its verdict, or None for a plan that files nothing."""
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Judged:
+    """The rule's requirement and verdict over what the write would do, as it was read."""
+
+    writes: filing.Filing
+    needed: rehearsal_rule.Requirement
+    found: dict[str, Any]
+
+
+def _judged(cfg: config.Config, planned: routing_cli.InboxPlan) -> _Judged | None:
+    """The rule over this plan on this library, or None for a plan that files nothing."""
     if not _placed(planned):
         return None
-    needed = rehearsal_verbs.requirement(VERB, classify(planned), cfg)
-    return needed, rehearsal_scoped.verdict(
-        VERB, scope_key(planned), digest=digest(planned), plan=plan_lines(planned), needed=needed
-    )
+    writes = routing_cli.inbox_filing(cfg, planned)
+    needed = rehearsal_verbs.requirement(VERB, classify(planned, writes), cfg)
+    return _Judged(writes, needed, rehearsal_scoped.verdict(
+        VERB, scope_key(planned), digest=digest(planned, writes),
+        plan=plan_lines(planned, writes), needed=needed,
+    ))
+
+
+def _same(judged: _Judged | None, reason: str, said: str, remedy: Remedy):
+    """The write's own check: what it will do is what was judged, or nothing is written."""
+
+    def admit(writes: filing.Filing) -> None:
+        if writes == (judged.writes if judged is not None else filing.Filing()):
+            return
+        raise refuse(reason, said, remedy=remedy, origin=_ORIGIN)
+
+    return admit
 
 
 def _rehearse(ctx, cfg: config.Config, planned: routing_cli.InboxPlan) -> Envelope:
@@ -120,15 +159,22 @@ def _rehearse(ctx, cfg: config.Config, planned: routing_cli.InboxPlan) -> Envelo
         )
 
     def body(area: rehearsal.Area) -> tuple[str, list[str], dict[str, Any]]:
-        done = routing_cli.apply_inbox(rehearsal_scoped.reading_live_music(area, cfg), planned)
+        done = routing_cli.apply_inbox(
+            rehearsal_scoped.reading_live_music(area, cfg), planned,
+            admit=_same(
+                judged, rehearsal_scoped.COPY_INCOMPLETE,
+                "the copy would file these tracks otherwise than the library, so nothing was "
+                "filed on it", Remedy.REPORT_DEFECT,
+            ),
+        )
         rehearsal.assert_copy_sound(area.database, origin=_ORIGIN, after="the rehearsal's filing")
-        return digest(planned), plan_lines(planned), {
+        return digest(planned, judged.writes), plan_lines(planned, judged.writes), {
             "trees": done["trees"], "added": done["added"], "skipped": done["skipped"],
             "integrity": "ok",
         }
 
     kept = rehearsal_scoped.rehearse(
-        cfg, ctx.run.run_id, VERB, key=scope_key(planned), body=body, needed=judged[0],
+        cfg, ctx.run.run_id, VERB, key=scope_key(planned), body=body, needed=judged.needed,
         history=True,
     )
     said = (
@@ -165,7 +211,7 @@ def route_inbox(ctx) -> Envelope:
     judged = _judged(cfg, planned)
     shown = routing_cli.inbox_facts(planned)
     if judged is not None:
-        shown.update(rehearsal_scoped.facts(*judged))
+        shown.update(rehearsal_scoped.facts(judged.needed, judged.found))
     option = routing_cli.apply_gate(ctx, plan, shown)
     # THE PLANNER'S WARNINGS RIDE ON EVERY ANSWER, declined included.
     if option != "apply":
@@ -184,11 +230,15 @@ def route_inbox(ctx) -> Envelope:
     if judged is not None:
         gate = ctx.entry.gates[0]
         rehearsal_scoped.assert_may_apply(
-            VERB, gate.name, judged[1], judged[0], actor=approving_actor(ctx, gate)
+            VERB, gate.name, judged.found, judged.needed, actor=approving_actor(ctx, gate)
         )
-    result = routing_cli.apply_inbox(cfg, planned)
+    result = routing_cli.apply_inbox(cfg, planned, admit=_same(
+        judged, "decision-stale",
+        "the library moved while this plan was judged, so nothing was filed; run crate route "
+        "inbox again and answer what it shows now", Remedy.REPLAN_THEN_DECIDE,
+    ))
     if judged is not None:
-        rehearsal_verbs.prove(VERB, ctx.run.run_id, judged[1], judged[0])
+        rehearsal_verbs.prove(VERB, ctx.run.run_id, judged.found, judged.needed)
     # THE GAPS RIDE AS A WARNING, NOT IN THE TOTALS, in the engine's words.
     not_compared = result.pop("not_compared", ())
     return ctx.envelope(

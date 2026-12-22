@@ -8,10 +8,12 @@ account touched, and a step it cannot write whole named as not written.
 
 from __future__ import annotations
 
+import dataclasses
+
 import pytest
 
-from cratekit.adopt import collection
-from cratekit.core import jobs
+from cratekit.adopt import apply_cli, collection
+from cratekit.core import jobs, session
 from cratekit.core.cause import CratekitError
 from cratekit.intake import rehearsal_rule
 from cratekit.organize import account, rehearsed, rekordbox
@@ -162,6 +164,44 @@ def test_a_side_with_nothing_to_write_rehearses_nothing(world):
     done = suite._ok([*VERB, "--only", rekordbox.ROTATE, "--rehearse"])
     assert done["outcome"] == "no_op"
     assert organize_cli.NOTHING_TO_WRITE in {w["code"] for w in done["warnings"]}
+
+
+def test_a_numbering_gap_made_after_the_rehearsal_makes_it_no_rehearsal_of_this_plan(
+        world, monkeypatch):
+    """The adoption's commit closes the gap, moving a membership the copy never held apart."""
+    argv = [*VERB, "--only", rekordbox.ADOPT]
+    suite._ok([*argv, "--rehearse"])
+    real = apply_cli.reading
+    gapped = lambda *a, **k: dataclasses.replace(real(*a, **k), gaps=(("pl-1", "song-1", 3, 1),))  # noqa: E731
+    monkeypatch.setattr(apply_cli, "reading", gapped)
+    shown = suite._refused(argv, suite.DB_GATE)["cause"]["detail"]["shown"]
+    assert shown["rehearsal_verdict"]["verdict"] == "differs-in-writes", shown
+    assert "from place 3 to 1" in str(shown["rehearsal_verdict"]["lines"])
+    # REHEARSED OVER THE GAP, it covers the plan that closes it.
+    suite._ok([*argv, "--rehearse"])
+    shown = suite._refused(argv, suite.DB_GATE)["cause"]["detail"]["shown"]
+    assert shown["rehearsal_verdict"]["verdict"] == "equal", shown
+
+
+def test_the_copy_reads_the_live_music_folder_and_its_own_database(world, monkeypatch):
+    """A step's write reads each file under the music folder, and every other path is the copy's."""
+    cfg, read = world[0], []
+    real = apply_cli.filed_on_copy
+    monkeypatch.setattr(
+        apply_cli, "filed_on_copy",
+        lambda area_cfg, *a: read.append((
+            area_cfg.library.music_dir, area_cfg.library.db_path,
+            sorted(one.name for one in session.log_dir(area_cfg).glob("*")),
+        )) or real(area_cfg, *a),
+    )
+    log = session.log_dir(cfg)
+    log.mkdir(parents=True, exist_ok=True)
+    (log / "kept-by-hand.txt").write_text("")
+    suite._ok([*VERB, "--only", rekordbox.ADOPT, "--rehearse"])
+    ((music, database, carried),) = read
+    assert music == cfg.library.music_dir and database != cfg.library.db_path
+    # AND THE SESSION LOG IS CARRIED, which the write's own sessions read.
+    assert "kept-by-hand.txt" in carried
 
 
 # A step a rehearsal does not write whole

@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from cratekit.cli.output import Envelope, load_config, no_job
+from cratekit.cli.output import Envelope, digest_of, load_config, no_job
 from cratekit.core import (
     active_taxonomy,
     analysis_store,
@@ -37,9 +37,9 @@ from cratekit.core import (
     taxonomy,
     tree_registry,
 )
-from cratekit.core.cause import Outcome, refuse
+from cratekit.core.cause import CratekitError, Outcome, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.write import metadata_cli, rebuild, routing_pass, trees
+from cratekit.write import filing, metadata_cli, rebuild, routing_pass, trees
 from cratekit.write.routing_export import (
     UNPLACED_EXPORT_REMEDY,
     _column,
@@ -444,12 +444,69 @@ def skipped_warnings(records: list[dict[str, Any]]) -> list[dict[str, str]]:
     return warnings
 
 
-def apply_inbox(cfg: config.Config, planned: InboxPlan) -> dict[str, Any]:
+def _inbox_destinations(
+    cfg: config.Config, handle: Any, planned: InboxPlan, tree_id: str, known: set[str]
+) -> tuple[str, dict]:
+    """One tree's root and its plan by display pair, as the write files it."""
+    root_id = tree_registry.anchored_root(
+        tree_id, planned.entries, root_exists=lambda root: root in known
+    )
+    standing = rebuild.read_tree(handle, root_id)
+    # THE NODE MAP U36 RECORDED, so a re-run after a rename converges.
+    record = convergence.read(cfg).tree(tree_id)
+    _destinations, plan = rebuild.plan_destinations(
+        planned.declared, planned.placements[tree_id], standing, record, tree_id=tree_id
+    )
+    return root_id, plan
+
+
+def _inbox_filing(
+    cfg: config.Config, handle: Any, planned: InboxPlan, rows: list[trees.ContentRow],
+    known: set[str],
+) -> filing.Filing:
+    """What :func:`apply_inbox` writes of ``planned`` on this library, tree by tree. Reads only."""
+    rules = trees.prefix_rules(cfg)
+    index = trees.index_active_rows(rows, root=cfg.library.root, prefix_map=rules)
+    found = filing.Filing()
+    for tree_id in planned.native:
+        root_id, plan = _inbox_destinations(cfg, handle, planned, tree_id, known)
+        wanted = [
+            filing.Wanted(
+                folder, sub, str(match.requested),
+                match.content_id if match.outcome is trees.MatchOutcome.MATCHED else None,
+                str(match.outcome.value),
+            )
+            for (folder, sub), requested in sorted(plan.items())
+            for match in trees.match_indexed_rows(
+                requested, index, root=cfg.library.root, prefix_map=rules
+            )
+        ]
+        found += filing.read(handle, tree_id=tree_id, root_id=root_id, wanted=wanted)
+    return found
+
+
+def inbox_filing(cfg: config.Config, planned: InboxPlan) -> filing.Filing:
+    """What filing ``planned`` would write now, read on a read only handle (U1194)."""
+    handle = rb_writer.open_db(cfg=cfg)
+    try:
+        return _inbox_filing(
+            cfg, handle, planned, list(routing_pass.content_rows(handle)),
+            {str(row.ID) for row in handle.get_playlist()},
+        )
+    finally:
+        rb_writer.close_db(handle)
+
+
+def apply_inbox(
+    cfg: config.Config, planned: InboxPlan, *, admit: Callable[[filing.Filing], None]
+) -> dict[str, Any]:
     """File the intake folder into every tree that has cut over.
 
     The placements the gate showed, consumed rather than remade (R-691). A
     library with nothing native writes nothing and answers ``no-native-tree``,
-    since the next import would overwrite a bridge tree's membership.
+    since the next import would overwrite a bridge tree's membership. ``admit``
+    IS HANDED WHAT THE WRITE WILL DO ON ITS OWN HANDLE, before the first write,
+    and refuses by raising (U1194).
     """
     entries = planned.entries
     native = planned.native
@@ -461,7 +518,6 @@ def apply_inbox(cfg: config.Config, planned: InboxPlan) -> dict[str, Any]:
             "skipped": 0,
             "skipped_files": [],
         }
-    declared = planned.declared
     added = 0
     skipped = 0
     # WHICH FILES, AND WHY, kept rather than counted (R-318).
@@ -471,17 +527,9 @@ def apply_inbox(cfg: config.Config, planned: InboxPlan) -> dict[str, Any]:
     try:
         known = {str(row.ID) for row in handle.get_playlist()}
         rows = list(routing_pass.content_rows(handle))
+        admit(_inbox_filing(cfg, handle, planned, rows, known))
         for tree_id in native:
-            placements = planned.placements[tree_id]
-            root_id = tree_registry.anchored_root(
-                tree_id, entries, root_exists=lambda root: root in known
-            )
-            standing = rebuild.read_tree(handle, root_id)
-            # THE NODE MAP U36 RECORDED, so a re-run after a rename converges.
-            record = convergence.read(cfg).tree(tree_id)
-            _destinations, plan = rebuild.plan_destinations(
-                declared, placements, standing, record, tree_id=tree_id
-            )
+            _root_id, plan = _inbox_destinations(cfg, handle, planned, tree_id, known)
             report = trees.write_tree_membership(
                 cfg,
                 handle,
@@ -848,29 +896,60 @@ class PendingPlan:
     """
 
     items: list[dict[str, str]]
+    #: What filing them writes on this library: each membership new or already
+    #: there, and each held one a commit would move.
+    filing: filing.Filing = filing.Filing()
+    #: The runs the pass covers, those before the first run it refuses.
+    runs: tuple[str, ...] = ()
+    #: Why the next run cannot be planned, or ``None`` when every run was.
+    refusal: CratekitError | None = None
 
     @property
     def digest(self) -> str:
-        return plan_data(self.items, kind="pending-placements")["digest"]
+        placed = plan_data(self.items, kind="pending-placements")["digest"]
+        if self.filing.plain:
+            return placed
+        return digest_of({"plan": placed, "writes": self.filing.lines, "gaps": self.filing.gaps})
 
 
 def _pending_plan(
     cfg: config.Config, handle: Any, session_ids: Iterable[str], entries: tree_registry.Registry,
     declared: taxonomy.Taxonomy, rows: list[trees.ContentRow], known: set[str],
 ) -> PendingPlan:
-    """Every placement the pass would make, by the calls the pass makes. Reads only."""
+    """Every placement the pass would make, by the calls the pass makes. Reads only.
+
+    A RUN THAT CANNOT BE PLANNED ENDS THE PLAN AND NOT THE PASS: the runs before
+    it are planned and placed, and its refusal is raised in its turn.
+    """
     rules = trees.prefix_rules(cfg)
     index = routing_pass.index_rows(rows, root=cfg.library.root, prefix_map=rules)
     items: list[dict[str, str]] = []
+    found = filing.Filing()
+    runs: list[str] = []
     for session_id in session_ids:
         placed = routing_pass.resolve_placements(
             routing_pass.read(cfg).outstanding(session_id), index, declared,
             root=cfg.library.root, prefix_map=rules,
         )
-        by_tree = routing_pass.writable(
-            cfg, handle, placed, registry=entries, declared=declared,
-            root_exists=lambda root_id: root_id in known,
-        )
+        try:
+            by_tree = routing_pass.writable(
+                cfg, handle, placed, registry=entries, declared=declared,
+                root_exists=lambda root_id: root_id in known,
+            )
+        except CratekitError as exc:
+            return PendingPlan(items, found, tuple(runs), exc)
+        runs.append(session_id)
+        for tree_id in sorted(by_tree):
+            found += filing.read(
+                handle, tree_id=tree_id,
+                root_id=tree_registry.anchored_root(
+                    tree_id, entries, root_exists=lambda root_id: root_id in known
+                ),
+                wanted=[
+                    filing.Wanted(one.folder, one.sub, one.intent.location, one.content_id)
+                    for one in by_tree[tree_id]
+                ],
+            )
         items.extend(
             {
                 "session_id": session_id, "tree": tree_id,
@@ -879,7 +958,7 @@ def _pending_plan(
             for tree_id in sorted(by_tree)
             for one in by_tree[tree_id]
         )
-    return PendingPlan(items)
+    return PendingPlan(items, found, tuple(runs))
 
 
 def pending_sessions(cfg: config.Config, wanted: str | None) -> tuple[str, ...]:
@@ -911,7 +990,8 @@ def apply_pending(
     ``admit`` IS HANDED THE WHOLE PLAN BEFORE THE FIRST WRITE of any run, on the
     handle that writes it, and refuses by raising (U1194): it has no default, so
     no caller writes a plan nobody judged. A plan that files nothing is not
-    asked about, since it writes no database row.
+    asked about, since it writes no database row. A run that cannot be planned
+    is refused once every run before it is placed, as it always was.
     """
     session_ids = tuple(session_ids)
     entries = tree_registry.read(cfg)
@@ -924,7 +1004,7 @@ def apply_pending(
         planned = _pending_plan(cfg, handle, session_ids, entries, declared, rows, known)
         if planned.items:
             admit(planned)
-        for session_id in session_ids:
+        for session_id in planned.runs:
             if not routing_pass.read(cfg).outstanding(session_id):
                 _close_if_settled(cfg, session_id)
                 continue
@@ -940,6 +1020,8 @@ def apply_pending(
             )
             if not routing_pass.read(cfg).outstanding(session_id):
                 _close_if_settled(cfg, session_id)
+        if planned.refusal is not None:
+            raise planned.refusal
     finally:
         rb_writer.close_db(handle)
     return planned

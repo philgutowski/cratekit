@@ -288,7 +288,9 @@ KEBAB_LITERALS = {
         'source-missing',
     ],
     # 2026-12-22, U1194: route inbox's and route pending's shells, moved up the same way.
-    'cli/verbs/route_inbox.py': ['inbox-empty', 'inbox-rehearsed', 'no-native-tree', 'nothing-to-file'],
+    'cli/verbs/route_inbox.py': [
+        'decision-stale', 'inbox-empty', 'inbox-rehearsed', 'no-native-tree', 'nothing-to-file',
+    ],
     'cli/verbs/route_pending.py': ['no-native-tree', 'nothing-to-place', 'pending-rehearsed'],
     # 2026-12-17, U1138: route resort's shell, moved above the write layer to rehearse.
     'cli/verbs/route_resort.py': [
@@ -399,6 +401,7 @@ LITERAL_HOLDERS = {
         'internal-error', 'provider-account-mismatch', 'provider-account-rebind-held',
         'provider-account-rebind-no-terminal',
     ],
+    'cli/verbs/route_inbox.py': ['decision-stale'],  # 2026-12-22, U1194.
     'cli/label_sync.py': ['intake-list-unusable'],  # 2026-11-11, R-1499 round one.
     'cli/land_set.py': ['intake-list-unusable'],  # 2026-12-17, U1135.
     # 2026-10-28, U152: the sync pass driver joined. 2026-11-01, U190: five

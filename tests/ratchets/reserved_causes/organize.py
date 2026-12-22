@@ -43,12 +43,12 @@ KEBAB_LITERALS = {
         'not-this-kind',
     ],
     # 2026-12-22, U1194: the rekordbox side's rehearsal.
-    'organize/rehearsed.py': ['internal-error'],
+    'organize/rehearsed.py': ['decision-stale', 'internal-error'],
 }
 
 LITERAL_HOLDERS = {
     'organize/cli.py': ['internal-error'],
-    'organize/rehearsed.py': ['internal-error'],  # 2026-12-22, U1194
+    'organize/rehearsed.py': ['decision-stale', 'internal-error'],  # 2026-12-22, U1194
     # 2026-10-13, U144: the INSPIRATION parity step's two write refusals.
     'organize/inspiration.py': ['decision-stale', 'session-committed-unverified'],
     # 2026-11-05, U201: the mirror edits step's two write refusals joined.

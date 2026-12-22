@@ -171,6 +171,8 @@ def _adoption(
             f"file {entry.recorded or entry.content_id} into {entry.bucket} / {entry.sub}"
             for entry in (*pending, *plan.vocal_additions())
         ],
+        # THE GAPS ITS COMMITS CLOSE, as ``adopt apply`` binds its own rehearsal to them.
+        read_moves=lambda: apply_cli.reading(cfg, plan, declared, one_read=one_read).changed(),
         rehearse=lambda area_cfg: apply_cli.filed_on_copy(area_cfg, plan, declared),
     )
 

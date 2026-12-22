@@ -56,6 +56,11 @@ class Step:
     #: Every change the step makes to what the library holds, in words, as the
     #: rehearsal rule counts them (U1194).
     changes: list[str] = field(default_factory=list)
+    #: Each membership already held that the step's commits would move, in words:
+    #: no part of its plan, so a rehearsal is bound to it beside the digest. Read by
+    #: ``read_moves`` once, when the rule is asked.
+    moves: list[str] = field(default_factory=list)
+    read_moves: Callable[[], Iterable[str]] | None = None
     #: The step's write made on a rehearsal's copy, given the copy's config;
     #: ``None`` when nothing of it can be made there.
     rehearse: Callable[[config.Config], dict[str, Any]] | None = None
@@ -98,18 +103,20 @@ def planned_step(
     counts: dict[str, Any] | None = None, items: Iterable[dict[str, Any]] = (),
     apply: Callable[[Step], dict[str, Any]] | None = None,
     changes: Iterable[str] = (),
+    read_moves: Callable[[], Iterable[str]] | None = None,
     rehearse: Callable[[config.Config], dict[str, Any]] | None = None,
 ) -> Step:
     """A step its verb planned: ``planned`` when it writes, else ``nothing``.
 
     ``apply`` is handed the step, so a write can add the warnings it raised.
-    ``changes`` and ``rehearse`` are the rehearsal rule's (U1194), kept only when it writes.
+    ``changes``, ``read_moves`` and ``rehearse`` are the rehearsal rule's (U1194), kept only when it writes.
     """
     state = PLANNED if writes else NOTHING
     step = Step(key, title, state, detail, digest, dict(counts or {}), list(items))
     if writes and apply is not None:
         step.apply = partial(apply, step)
         step.changes = list(changes)
+        step.read_moves = read_moves
         step.rehearse = rehearse
     return step
 
