@@ -79,10 +79,12 @@ first.
 
 ## 4b. Or cut through the release workflow
 
-Judge the bump on `main`'s tip (steps 1 and 3), then dispatch with that
-commit. This is a dry run, the default:
+Judge the bump on `main`'s tip (steps 1 and 3), then dispatch with the commit
+that plan read, `HEAD` of the checkout it ran in and never `origin/main`,
+which `plan` itself fetches, so it may already hold a landing nobody judged.
+This is a dry run, the default:
 
-    SHA=$(git rev-parse origin/main)
+    SHA=$(git rev-parse HEAD)
     gh api -X POST repos/<owner>/<repo>/actions/workflows/release.yml/dispatches \
       -f ref=main -f 'inputs[bump]=minor' -f "inputs[sha]=$SHA" -f 'inputs[cut]=false'
 
@@ -94,7 +96,10 @@ runs `cut --expect SHA --battery-line FILE` on a fresh checkout of `main`: it
 refuses if `main` moved since the bump was judged, and reads the standing
 battery line this same run measured. A cut needs no dry run before it, since
 it runs the whole battery itself. A landing while it runs makes it refuse, so
-dispatch it when no card is about to merge.
+dispatch it when no card is about to merge. Dispatch nothing when the plan says
+nothing landed, since the cut would refuse after the whole battery. Runs go
+one at a time and only the newest waits: a second dispatch waiting behind a
+run replaces the first, so never dispatch a dry run while a cut waits.
 
 The run summary carries the plan, the battery's line and, after a cut, the
 line `released vX.Y.Z: URL`; a cloud session reads the same words in the job
@@ -110,6 +115,7 @@ and publish that file with the `gh api` command it printed.
 Tell Phillip the version, the tag, the release URL `cut` printed, and the
 notes. If a card asked for the release, comment on it under the heading
 `Release` with the same three facts, and after a workflow cut with the
-battery's line, which the next local session records in `docs/cutover.md`. `crate doctor` on an installed copy reads
+battery's line, which the next local session records in `docs/cutover.md` as
+the release workflow's (METHOD-local's standing battery). `crate doctor` on an installed copy reads
 the new tag and prints the upgrade command, which is how the release reaches
 the people using it.

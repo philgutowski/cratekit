@@ -171,7 +171,7 @@ def test_a_run_on_another_branch_or_commit_stops_before_the_battery(
 
 
 def _fake_python(tmp_path: Path, says: str, code: int) -> str:
-    """A PATH whose `python` records its arguments, prints and exits; git is a no op."""
+    """A PATH whose `python` records its arguments, prints and exits; git only records."""
     folder = tmp_path / "bin"
     folder.mkdir()
     (tmp_path / "says.txt").write_text(says)
@@ -179,17 +179,21 @@ def _fake_python(tmp_path: Path, says: str, code: int) -> str:
         f'#!/bin/sh\nprintf "%s\\n" "$@" > "{tmp_path}/argv.txt"\n'
         f'cat "{tmp_path}/says.txt"\nexit {code}\n'
     )
-    (folder / "git").write_text("#!/bin/sh\nexit 0\n")
+    (folder / "git").write_text(f'#!/bin/sh\necho "$@" >> "{tmp_path}/git.txt"\n')
     for tool in folder.iterdir():
         tool.chmod(0o755)
     return f"{folder}{os.pathsep}{os.environ['PATH']}"
 
 
-def test_the_summary_carries_the_plan(workflow, tmp_path):
+@pytest.mark.parametrize("code", [0, 1], ids=["planned", "refused"])
+def test_the_summary_carries_the_plan_and_a_plan_that_failed_stops_the_run(
+    workflow, tmp_path, code
+):
     says = "current version 0.1.0, last tag v0.1.0\nproposed bump: minor, v0.1.0 to v0.2.0\n"
+    says = says if code == 0 else "release: this clone is shallow\n"
     step = _step(workflow["jobs"]["plan"], "Plan")
-    code, _log, summary = _bash(step, tmp_path, _fake_python(tmp_path, says, 0))
-    assert code == 0 and says in summary
+    seen, log, summary = _bash(step, tmp_path, _fake_python(tmp_path, says, code))
+    assert seen == code and says in log and says in summary
 
 
 @pytest.mark.parametrize("code", [0, 1], ids=["released", "refused"])
@@ -205,7 +209,18 @@ def test_the_summary_carries_what_the_cut_said_and_a_refusal_fails_the_run(
     assert summary.count(released) == (2 if code == 0 else 0)
     assert ("No release was published" in summary) is (code == 1)
     assert says in summary
+    # A runner has no identity of its own, and a commit without one is refused.
+    configured = (tmp_path / "git.txt").read_text()
+    assert "config user.name github-actions[bot]\n" in configured
+    assert "config user.email 41898282+github-actions[bot]@users.noreply.github.com\n" in configured
     assert (tmp_path / "argv.txt").read_text().split() == [
         "scripts/release.py", "cut", "--bump", "minor", "--expect", SHA,
         "--battery-line", f"{tmp_path}/macos-battery/summary.txt",
     ]
+
+
+def test_the_skill_dispatches_the_commit_its_plan_read():
+    """`plan` fetches, so `origin/main` may hold a landing the judged plan never listed."""
+    skill = (ROOT / ".claude" / "skills" / "release" / "SKILL.md").read_text()
+    assert "    SHA=$(git rev-parse HEAD)\n" in skill
+    assert "SHA=$(git rev-parse origin/main)" not in skill

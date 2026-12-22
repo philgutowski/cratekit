@@ -132,3 +132,15 @@ surface = "user"
 tests = ["tests/test_release_workflow.py"]
 old = '''          exit "$status"'''
 new = '''          exit 0'''
+
+[[rows]]
+id = "M15_a_failed_plan_stops_the_run"
+description = "release.yml: drop pipefail from the plan step, so a plan that refused passes and the battery and the cut go on"
+file = ".github/workflows/release.yml"
+surface = "user"
+tests = ["tests/test_release_workflow.py"]
+old = '''          set -o pipefail
+          status=0
+          python scripts/release.py plan'''
+new = '''          status=0
+          python scripts/release.py plan'''

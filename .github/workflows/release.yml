@@ -42,7 +42,7 @@ permissions:
   contents: read
 
 # One at a time, and a run in progress is never cancelled: it may be between
-# the push and the GitHub release.
+# the push and the GitHub release. GitHub keeps one waiting run, the newest.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -75,7 +75,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
-          python scripts/release.py plan 2>&1 | tee "$RUNNER_TEMP/plan.txt"
+          status=0
+          python scripts/release.py plan 2>&1 | tee "$RUNNER_TEMP/plan.txt" || status=$?
           {
             echo "## Release plan"
             echo
@@ -83,6 +84,7 @@ jobs:
             cat "$RUNNER_TEMP/plan.txt"
             echo '~~~~'
           } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
 
   # The nightly run itself, called, so there is one definition of the battery.
   # It writes the standing battery's line into this run's summary and into the

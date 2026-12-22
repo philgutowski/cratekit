@@ -221,7 +221,9 @@ in this form, so the next session finds the last one with a grep:
 
 A release cut by the workflow (U1181) leaves its line in that run's summary
 and job log, on the commit before the release commit, and the next local
-session records it in `docs/cutover.md`.
+session records it in `docs/cutover.md` with the words "by the release
+workflow" after it. It is a runner's line, so like a green nightly one (below)
+it does not settle the standing battery, which is still run.
 
 Before it runs, the venv is reinstalled with `.venv/bin/pip install -e
 '.[dev]'` whenever `pyproject.toml` moved since the venv was built, so it holds
