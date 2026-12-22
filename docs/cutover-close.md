@@ -55,7 +55,7 @@ row closes when every part of it has.
 |---|---|---|---|---|
 | 4 | single file ingest | `intake file` | never run live [s134], [#29] | throwaway |
 | 7 | fallback lossy acquisition | `acquire fallback`, `acquire fallback-fetch`, `acquire audit`, `acquire download` | never run live, off by Phillip's lossless policy [s101] | Phillip's word |
-| 12 | guarded database writes, per surface | `rebuild`, `restore run`, `restore bare-metal`, `tree revert`, `session release`, and others | in part: `rebuild`, `tree revert`, `session release`, `restore run` and the bare metal restore not live; `restore prune` live at sitting 126 [s126], [#29] | split: `tree revert` and `session release` Phillip's word, `rebuild` a throwaway, the bare metal restore hardware, `restore run` not sorted by the records |
+| 12 | guarded database writes, per surface | `rebuild`, `restore run`, `restore bare-metal`, `tree revert`, `session release`, and others | in part: `rebuild`, `tree revert`, `session release`, `restore run` and the bare metal restore not live; `restore prune` live at sitting 126 [s126], [#29/126]; the rest owed [#29] | split: `tree revert` and `session release` Phillip's word, `rebuild` a throwaway, the bare metal restore hardware, `restore run` not sorted by the records |
 | 17 | filename and path repair | `repair paths` | never run live [s134], [#29] | throwaway |
 | 18 | genre correction for a tag already too coarse | `tag retag` | in part: it ran live and correctly wrote nothing [s101]; a retag that writes is owed [#29] | throwaway |
 | 22 | label import and label harvest | `label harvest`, `label import`, `label approved` | in part: `label harvest` in no live row [s101], [#29] | throwaway |
@@ -108,18 +108,25 @@ below is for an attended card to carry; none ran here.
      `intake file` plans the file where it sits and it must be inside the
      library (`docs/GUIDE.md`).
   2. `crate intake file LIBRARY/THROWAWAY.aiff`, read its plan (one
-     collection row and one INBOX playlist), and answer
-     `intake.file.native` under the rehearsal rule.
+     collection row and one INBOX playlist). `intake file` is not among the
+     verbs CLAUDE.md lets take an adds only plan straight to its gate, and it
+     has never applied live, so rehearse it first on a disposable copy with
+     library state redirected (`docs/METHOD-local.md`), both backups under
+     five days, and answer `intake.file.native` as the session when the
+     digests match.
   3. Read the row back, then remove the throwaway from the collection and
      its file by hand, a database copy reading none left, as sitting 134 did
      for its throwaways.
 - **Row 17, `repair paths`.** Its plan finds work only for a file over
   `naming.path_budget_bytes` (250) or repeating its title, and it never
   renames a file the collection references (`docs/GUIDE.md`).
-  1. Put a throwaway click track in the library folder, outside the
-     collection, under a name over the path budget.
-  2. `crate repair paths`, read the proposal, accept it with `crate review
-     resolve`, then `crate repair paths --apply` under its gate.
+  1. Make a scratch folder inside the library, outside the collection, and
+     put a throwaway click track in it under a name over the path budget.
+  2. `crate repair paths --root SCRATCH_FOLDER`, read the proposal, accept
+     it with `crate review resolve`, then `crate repair paths --apply --root
+     SCRATCH_FOLDER` under its gate. Without `--root` the scan covers the
+     whole library root and `--apply` renames every accepted proposal
+     (`crate repair paths --help`), so the root is never left out.
   3. Read the new name back and delete the throwaway.
 - **Row 18, a `tag retag` that writes.** It replaces a genre too coarse to be
   final, never one set by hand, and asks the catalogue for the new one
@@ -129,8 +136,8 @@ below is for an attended card to carry; none ran here.
      into a scratch folder outside the library.
   2. `crate tag retag SCRATCH_FOLDER`, read the plan, and apply only if it
      offers a genre for a copy.
-  3. Read the tag back on the copy and delete the copies. If the plan finds
-     nothing, the row stays in part and the sitting records why.
+  3. Read the tag back on the copy, reject any review item the copies
+     raised, and delete the copies. If the plan finds nothing, the row stays in part and the sitting records why.
 - **Row 22, `label harvest`.** It offers the labels behind a playlist as
   review items, and `label registry adopt` adds each accepted one not already
   held (`docs/GUIDE.md`), so it finds work only on a playlist holding a label
@@ -140,23 +147,28 @@ below is for an attended card to carry; none ran here.
   2. `crate label harvest PLAYLIST_URL`, read the review items it offers,
      accept one with `crate review resolve`, then `crate label registry
      adopt`.
-  3. Read the registry back, take the check's label out again if Phillip
-     does not want it, and delete the playlist.
+  3. Read the registry back, take the check's label out again with `crate
+     label registry remove NAME` if Phillip does not want it, and delete the playlist.
 - **Row 12, `rebuild`.** It proves the row only on a tree that has drifted.
   1. `crate converge`. If every tree converges, `rebuild` has no work, the
      part stays owed, and nothing is made to drift on the live library.
-  2. If a tree reads unconverged, `crate rebuild --tree TREE_ID`, rehearsed
-     on a copy first, then answered at its gate as the session.
+  2. If a tree reads unconverged, `crate rebuild --tree TREE_ID --actor session`
+     (`docs/GUIDE.md`; it refuses with no actor), rehearsed on a copy first,
+     then answered at its gate as the session.
   3. `crate converge` again, reading the tree converged.
 - **`backup prune` at its gate.** Not an owed row: row 31 is proven by
   `backup run` [s101], and [#29/126] lists `backup prune` because it joined
   the row after the proof. `crate backup prune`, read the snapshots it would
   delete and keep, answer `backup.prune.confirm`, and read the remote back.
-- **Row 12, `restore run`: not sorted by the records.** [#29] owes it and
-  [#29/126] places it in no group. `crate restore run --from-backup --target`
-  an empty folder writes nothing in place (`docs/GUIDE.md`), so it may be a
-  throwaway run, but the records do not say so; a sitting or Phillip settles
-  which group it is.
+## Not sorted by the records
+
+- **Row 12, `restore run`.** [#29] owes it and [#29/126] places it in no
+  group. A `crate restore run --from-backup --target` run into an empty
+  folder rehearses the database half elsewhere (`docs/GUIDE.md`), which is
+  what [s101] already records as "`restore` only rehearsed to scratch" and
+  counts as not live, so a throwaway run would not move the row. What would
+  prove it live cannot be read from the records; it is left to Phillip
+  (question 5 below).
 
 ## Needs Phillip or hardware
 
@@ -185,19 +197,27 @@ drive and on Phillip.
 - **Row 12's `restore run`.** [s101] says `restore` was only rehearsed to
   scratch; [#29] owes it; [#29/126] places it in no group. Left unsorted
   above rather than guessed.
+- **The retirement condition.** #29's comments name the A5 lines and the
+  full cycle; #29's body also asks every workflow to run live once. Both are
+  given under Retiring DJ_tools, and neither is taken over the other.
 - **Sitting 129.** [#29] notes it has no section in `docs/cutover.md`; nothing
   in it bears on a row.
 
 ## Retiring DJ_tools
 
-DJ_tools retires when every A5 line is closed and Phillip says he has lived a
-full cycle on Cratekit alone [#29], [s101]. Today A5 line 9 is open [A5], so
-it is not retired whatever the rows read.
+The comments give the condition as every A5 line closed and Phillip's word
+that he has lived a full cycle on Cratekit alone [#29], [s101]. #29's own
+body asks more: its Approach cuts over one workflow at a time, "each after
+its replacement runs correctly on the live library at least once", and its
+Verification is "every inventory row maps to a verb; a full sync cycle runs
+on Cratekit alone". Read by the body, the 10 rows above are owed as well, or
+Phillip's word on each. Today A5 line 9 is open [A5], so DJ_tools is not
+retired on either reading.
 
 ### Phillip's questions
 
-Ready to copy to the decisions page, one per row in the first group and the
-full cycle question, each with a conservative recommendation first.
+Ready to copy to the decisions page, one per row in the first group, one
+for the row the records do not sort, and the full cycle question, each with a conservative recommendation first.
 
 1. **Row 7, the lossy fallback.** The fallback is off by your lossless policy
    and has never run live. Declare row 7 cut, or keep it owed for a live run
@@ -226,9 +246,17 @@ full cycle question, each with a conservative recommendation first.
    - **Declare them enough (recommended):** nobody makes a failure on the
      live library to prove a recovery verb.
    - Keep them owed: row 12 stays in part until a real failure needs one.
-5. **A full cycle.** DJ_tools retires once every A5 line is closed and you
+5. **Row 12, `restore run`.** A restore into an empty folder is what
+   sitting 101 counted as not live, and no record says what a live one is.
+   Declare the rehearsals enough, or keep it owed for a live restore?
+   - **Keep it owed (recommended):** a restore in place is the one write
+     that replaces the library, so nothing is declared without a run you
+     choose; the bare metal restore onto a spare drive may prove both.
+   - Declare it enough: row 12's `restore run` part closes on its
+     rehearsals to scratch.
+6. **A full cycle.** DJ_tools retires once every A5 line is closed and you
    say you have lived a full cycle on Cratekit alone. Have you?
    - **Not yet (recommended):** A5 line 9 is open, so the answer waits on the
      spare drive and the throwaway sittings above.
-   - Yes: recorded on U29 at the next sitting, retirement then waiting only
-     on A5 line 9.
+   - Yes: recorded on U29 at the next sitting, retirement then waiting on
+     A5 line 9 and on the 10 rows above, each run or declared.
