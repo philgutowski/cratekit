@@ -659,3 +659,29 @@ def test_a_hand_made_namesake_beside_a_recorded_one_is_numbered_past_never_adopt
     (made,) = [one for one in acted["data"]["items"] if one["action"] == "playlist"]
     assert made["playlist"] == f"{WARMUP} 2" and made["how"] == split.NEW
     assert _inbox(cfg, root_id)[f"{WARMUP} 2"] == ["New3"]
+
+
+# ── the two zeros of the mutation table, each given its test ──────────────
+
+
+def test_a_refill_by_job_takes_only_that_jobs_entry_of_the_account():
+    entries = [
+        refill.Recorded("s1", "", "pl-a", "Mix oct 26", "101", "job-one"),
+        refill.Recorded("s2", "", "pl-a", "Mix oct 26 2", "102", "job-two"),
+    ]
+    assert refill.recorded_ids(entries, pass_name="", account="pl-a", name="Mix oct 26",
+                               job="job-two") == ("102",)
+
+
+def test_a_succeeded_hearts_job_is_refused_as_no_account_playlist(native_library, silence):
+    cfg, _root_id = native_library
+    with jobs.open_store() as store:
+        hearts = intake_cli.queue_playlist(
+            store, cfg, handler_key="intake.playlist", reference="favorites",
+            tracks={"tid-h": {"artist": "Probe", "title": "Hearted", "origin": match.TIDAL,
+                              "ref": "tid-h"}},
+            source_id=intake_cli.FAVORITES_SOURCE_ID, name="Hearts")
+    code, resumed = drive(cli_jobs.argv_for(hearts))
+    assert resumed["data"]["state"] == str(jobs.JobState.SUCCEEDED), resumed
+    refused = _refused(["intake", "land", "--jobs", hearts.job_id], account_playlists.JOBS_UNUSABLE)
+    assert "not an account playlist's" in refused["cause"]["message"]
