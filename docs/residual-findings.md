@@ -224,3 +224,49 @@ answer, with the remedy, nothing written.
 **Closes when:** the answer's task runs the check before it sends `run decide`
 and shows the held screen instead when it does not mint, the call not counted
 as sent. Ledger only.
+
+---
+
+## R-2911. An answer a phone sends while a verb rehearses fails the rehearsal and is named a defect to report
+
+**Found:** at the review of #1683, U1180, 2026-12-22.
+
+**The mechanism.** A rehearsal that witnesses the live state folder
+(`rehearsal_verbs.rehearse` with `witness_state`, U1178) lists every live state
+file before and after and refuses any difference as its own defect. It leaves out
+only what a backup writes. The phone service keeps each answer in the swipe
+answers store in that folder, so an answer that arrives while the copy is written
+is a difference the rehearsal did not make. The six verbs U1180 put on the rule
+witness the folder too, `metadata mytags-vocals` the longest, since it reads the
+library's tags inside that window.
+
+**Measured cost.** Driven on a fixture, the phone's write simulated from a second
+connection: the rehearsal exits 1 naming `local/swipe/answers.db-wal` and says to
+report it, the copy is kept, and nothing live was written. A store only held open
+does not trip it. Running the command again succeeds. No real phone was driven.
+
+**Closes when:** the listing leaves the answers store out, or the refusal says
+another writer may have made the change and to run the rehearsal again. Ledger
+only: it fails safe and a second run clears it.
+
+---
+
+## R-2912. An approval given over a plan that only adds still applies after a rehearsal of the same digest that moves held rows
+
+**Found:** at the review of #1683, U1180, 2026-12-22.
+
+**The mechanism.** An approval is bound to the gate's digest. `inbox refill`,
+`intake inspiration` and `adopt apply` leave a playlist's gaps out of that digest
+and keep them in the rehearsal's alone (`rehearsal_ask.rehearsal_digest`,
+`adopt.apply_cli.rehearsal_digest`), so a gate shown and approved at no change
+answers the same digest as the plan that renumbers a held row once a gap opens.
+
+**Measured cost.** Driven on a fixture with `inbox refill`: approved at 0 changes,
+a gap opened, the act refused `rehearsal-required` as it should be, `--rehearse`
+run, and the act on the old approval then applied and renumbered one held row. The
+change was rehearsed, so the rule held; only the count the person read was old. The
+refusal says to answer the gate again, and nothing enforces it. `adopt apply` reads
+the same way and was not driven.
+
+**Closes when:** the approval is bound to the count of changes the screen showed, or
+the gate asks again when it moved. Ledger only: nothing unrehearsed is written.
