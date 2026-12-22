@@ -9,7 +9,9 @@ KEBAB_LITERALS = {
     'organize/account_mirror.py': ['organize-mirror-kept'],
     # 2026-12-19, U1159: --if-writes ends a plan with nothing to write unasked.
     'organize/cli.py': [
-        'internal-error', 'organize-area-refused', 'organize-nothing-to-write', 'organize-step-refused',
+        'internal-error', 'organize-area-refused', 'organize-nothing-to-write',
+        'organize-rehearsed',  # 2026-12-22, U1194
+        'organize-step-refused',
     ],
     # 2026-10-13, U144: the INSPIRATION parity step, its write and its unread warning.
     'organize/inspiration.py': [
@@ -40,10 +42,13 @@ KEBAB_LITERALS = {
         'not-owned',
         'not-this-kind',
     ],
+    # 2026-12-22, U1194: the rekordbox side's rehearsal.
+    'organize/rehearsed.py': ['internal-error'],
 }
 
 LITERAL_HOLDERS = {
     'organize/cli.py': ['internal-error'],
+    'organize/rehearsed.py': ['internal-error'],  # 2026-12-22, U1194
     # 2026-10-13, U144: the INSPIRATION parity step's two write refusals.
     'organize/inspiration.py': ['decision-stale', 'session-committed-unverified'],
     # 2026-11-05, U201: the mirror edits step's two write refusals joined.

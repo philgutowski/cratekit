@@ -52,6 +52,11 @@ ON_THE_RULE: frozenset[str] = frozenset(
         "tag.peak",
         "playlist.redate",
         "playlist.add",
+        "organize",
+        "intake.file",
+        "intake.shelve",
+        "route.inbox",
+        "route.pending",
     }
 )
 
@@ -76,9 +81,6 @@ class Exempt:
 _TAG_VERBS = "U1179, the tag verbs card"
 _REPAIR_VERBS = "U1180, the repair and metadata card"
 _FAVORITES = "its spine.run is given no admit, so no rehearsal verdict reaches its gate"
-_NATIVE = (
-    "it shares land_native.ask_then_write with the landing but not the landing's rule"
-)
 
 #: Each verb that writes the database and is rehearsed by hand, by session procedure.
 EXEMPT: Mapping[str, Exempt] = {
@@ -98,13 +100,6 @@ EXEMPT: Mapping[str, Exempt] = {
     "favorites.backfill": Exempt(_FAVORITES),
     "favorites.split": Exempt(_FAVORITES),
     "favorites.order": Exempt(_FAVORITES),
-    "organize": Exempt(
-        "it queues adopt apply's worker with no rule key, so its jobs rehearse by hand"
-    ),
-    "intake.file": Exempt(_NATIVE),
-    "intake.shelve": Exempt(_NATIVE),
-    "route.pending": Exempt("its gate carries no rehearsal verdict"),
-    "route.inbox": Exempt("its gate carries no rehearsal verdict"),
     "analyze.restamp": Exempt(
         "its worker writes the energy level file tag and no database row, every report "
         "saying db_written false (U58), though the registry declares db_metadata"

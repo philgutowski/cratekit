@@ -92,11 +92,11 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-22, U302: the export path and the convergence check left their modules.
     'write/routing_cli.py': [
-        'inbox-empty',
         'inbox-vocal-untagged',  # 2026-11-24, R-2062
         'internal-error',
         'job-unknown',
         'no-native-tree',
+        'pending-placements',  # 2026-12-22, U1194
         'refused-by-policy',
         'resort-again',
         'resort-artifacts',

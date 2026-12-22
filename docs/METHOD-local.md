@@ -70,7 +70,12 @@ Phillip on 2026-12-17): its plan that only adds, at or under
 and after its write code changes, so a small add by hand is answered with no
 copy. `sync removed` and `adopt move` read the same lines and are always
 rehearsed (U1178): run `crate --run RUN sync removed --rehearse` under the run
-its gate showed, or `crate adopt move --rehearse`, before answering. A verb not
+its gate showed, or `crate adopt move --rehearse`, before answering. So are
+`organize`'s rekordbox side, `intake shelve`, `route inbox` and `route pending`
+(U1194), each by the same command with `--rehearse`: `route pending` asks
+nothing and refuses instead, a shelve's folder renames and the organize steps
+named `not written by a rehearsal` are what the live run does first, and
+`intake file` reads `skipped` when it only adds. A verb not
 yet on the rule is rehearsed every time, as CLAUDE.md says.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,

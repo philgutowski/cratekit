@@ -287,6 +287,9 @@ KEBAB_LITERALS = {
         'scored-by-run',
         'source-missing',
     ],
+    # 2026-12-22, U1194: route inbox's and route pending's shells, moved up the same way.
+    'cli/verbs/route_inbox.py': ['inbox-empty', 'inbox-rehearsed', 'no-native-tree', 'nothing-to-file'],
+    'cli/verbs/route_pending.py': ['no-native-tree', 'nothing-to-place', 'pending-rehearsed'],
     # 2026-12-17, U1138: route resort's shell, moved above the write layer to rehearse.
     'cli/verbs/route_resort.py': [
         'no-derivable-tree',
