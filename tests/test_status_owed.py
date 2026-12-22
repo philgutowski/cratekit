@@ -338,3 +338,18 @@ def test_the_owed_lines_render_only_from_the_payload():
         "", "Owed", "  label-held (3): three held; crate label held",
         "  resort-due: could not be read: OSError: no",
     ]
+
+
+def test_a_held_job_whose_reports_cannot_be_read_is_said_never_left_out(cfg, monkeypatch):
+    from types import SimpleNamespace
+
+    from cratekit.intake import missing_cli
+
+    backed_up(cfg)
+    with jobs.open_store():
+        pass
+    unread = missing_cli.Held(rows=(), unread=((SimpleNamespace(job_id="job-made-up"), "gone"),))
+    monkeypatch.setattr(missing_cli, "held_back", lambda *_a, **_k: unread)
+    code, envelope, _err = owed_of()
+    assert code == int(ExitCode.PRECONDITION)
+    assert "job-made-up" in _unread(envelope, "held-back")["unreadable"]
