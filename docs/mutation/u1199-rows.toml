@@ -77,10 +77,9 @@ description = "_drives_mounted: the drive's identity is not asked, so a pass run
 file = "src/cratekit/cli/sync_night.py"
 surface = "user"
 tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
-old = '''            ) from exc
-    _its_own_drive(cfg)
+old = '''                _its_own_drive(cfg, where)
 '''
-new = '''            ) from exc
+new = '''                pass
 '''
 
 [[rows]]
@@ -129,5 +128,41 @@ old = '''        preflight.MountState.FOREIGN_VOLUME,
 '''
 new = '''        preflight.MountState.FOREIGN_VOLUME,
         preflight.MountState.IDENTITY_UNAVAILABLE,
+        preflight.MountState.MOUNTED_ELSEWHERE,
+'''
+
+[[rows]]
+id = "D6_a_failed_read_is_recorded"
+description = "_its_own_drive: called outside the handling, so a permission refusal leaves no record"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''                _its_own_drive(cfg, where)
+        except OSError as exc:'''
+new = '''                _its_own_drive(cfg, where)
+        except ZeroDivisionError as exc:'''
+
+[[rows]]
+id = "D7_a_drive_that_left_meanwhile"
+description = "_its_own_drive: a drive gone since the slot was read is called another's"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''    config.refuse_unless_mounted(
+        root, what="the library root", origin'''
+new = '''    str(
+        root) or dict(what="the library root", origin'''
+
+[[rows]]
+id = "D8_its_own_drive_without_the_folder"
+description = "_its_own_drive: the library's own drive without its folder is called another's"
+file = "src/cratekit/cli/sync_night.py"
+surface = "user"
+tests = ["tests/test_night_retry.py", "tests/test_sync_night.py", "tests/test_schedule.py"]
+old = '''        preflight.MountState.FOREIGN_VOLUME,
+        preflight.MountState.MOUNTED_ELSEWHERE,
+'''
+new = '''        preflight.MountState.FOREIGN_VOLUME,
+        preflight.MountState.LIBRARY_PATH_MISSING,
         preflight.MountState.MOUNTED_ELSEWHERE,
 '''

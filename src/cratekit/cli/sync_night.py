@@ -374,6 +374,8 @@ def _drives_mounted(cfg: config.Config) -> None:
         where = Path(path).expanduser().absolute()
         try:
             config.refuse_unless_mounted(where, what=what, origin=_ORIGIN, remedy=remedy)
+            if path is cfg.library.root:
+                _its_own_drive(cfg, where)
         except OSError as exc:
             raise refuse(
                 "library-root-unreachable",
@@ -382,18 +384,17 @@ def _drives_mounted(cfg: config.Config) -> None:
                 origin=_ORIGIN,
                 detail={"path": str(where)},
             ) from exc
-    _its_own_drive(cfg)
 
 
-def _its_own_drive(cfg: config.Config) -> None:
+def _its_own_drive(cfg: config.Config, root: Path) -> None:
     """Refuse when a drive that is not the library's is mounted in its place (U1199).
 
     A retry fires because a drive was away, so it may meet another one at the
     same mount point, and a pass that went on would make its folders there. Only
     for a library under a mount slot, and only over an identity that was read
     and differs from the recorded one: one unread or never recorded says nothing.
+    Its caller words a read that fails, so the refusal is recorded.
     """
-    root = Path(cfg.library.root).expanduser().absolute()
     if not preflight.mount_location_ancestors(root):
         return
     status = preflight.resolve_mount_state(root, cfg.library.volume_id)
@@ -403,14 +404,18 @@ def _its_own_drive(cfg: config.Config) -> None:
         preflight.MountState.NOT_MOUNTED,
     ):
         return
+    # A drive that left since the slot was read is away, not another's.
+    config.refuse_unless_mounted(
+        root, what="the library root", origin=_ORIGIN, remedy=Remedy.MOUNT_LIBRARY_VOLUME
+    )
     raise refuse(
         "library-volume-mismatch",
         f"the drive mounted at {status.mount_point} is not the library's, whose root is "
         f"{root}, so crate sync night makes nothing on it and no call",
         remedy=Remedy.MOUNT_LIBRARY_VOLUME,
         steps=(
-            f"eject the drive at {status.mount_point} and attach the library's; the next "
-            f"scheduled run goes ahead then",
+            f"eject the drive at {status.mount_point}, then attach the library's, ejecting it "
+            f"first if it is attached already; the next scheduled run goes ahead then",
         ),
         origin=_ORIGIN,
         detail={"path": str(root), "state": status.state.value},

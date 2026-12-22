@@ -19,8 +19,8 @@ from typing import Any
 import pytest
 
 from cratekit.cli import night_retry, schedule, sync_night
-from cratekit.core import config, night_budget, rb_writer, staging_lock
-from cratekit.core.exit_codes import ExitCode
+from cratekit.core import config, night_budget, preflight, rb_writer, staging_lock
+from cratekit.core.exit_codes import ExitCode, Remedy
 from tests import _mounts
 from tests._sync_builders import exited
 from tests.cli_drive import drive
@@ -708,6 +708,9 @@ def test_another_drive_at_the_mount_point_schedules_no_retry_and_is_not_written(
     envelope = exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
 
     assert envelope["cause"]["reason"] == "library-volume-mismatch"
+    remediation = envelope["cause"]["remediation"]
+    assert remediation["remedy"] == Remedy.MOUNT_LIBRARY_VOLUME.value
+    assert remediation["steps"][0].startswith(f"eject the drive at {shelf.slot}")
     assert not (agents / schedule.RETRY_PLIST_NAME).exists() and night_retry.read() is None
     assert "retry" not in _status()["line"]
     assert one_pass.calls == [] and shelf.made() == before
@@ -746,6 +749,55 @@ def test_a_retry_meeting_another_drive_takes_no_try(
     # It still waits for its own drive.
     assert _pending_words(monkeypatch, slot)[0].endswith("waiting for the drive to be mounted")
     assert one_pass.calls == []
+
+
+def test_a_drive_this_account_may_not_enter_is_refused_and_recorded(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    """Its refusal is this firing's record, never an earlier night's line left standing."""
+    net(set())
+    shelf.away()
+    _night_refused_away()
+    shelf.attach()
+    # The root sits a folder below the slot, so the slot reads mounted and the root does not.
+    shelf.slot.chmod(0)
+    _at(monkeypatch, night_retry.slots(NIGHT_AT)[0])
+    try:
+        envelope = exited(drive(["sync", "night", "--retry"]), ExitCode.PRECONDITION)
+    finally:
+        shelf.slot.chmod(0o755)
+
+    assert envelope["cause"]["reason"] == "path-permission-denied"
+    record = _status()
+    assert record["reason"] == "path-permission-denied"
+    assert "took no try: 3 tries left" in record["line"]
+    assert one_pass.calls == []
+
+
+def test_a_drive_that_leaves_between_the_two_checks_is_away_not_anothers(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    net(set())
+    real = preflight.resolve_mount_state
+
+    def left_meanwhile(*args, **kwargs):
+        shelf.away()
+        monkeypatch.setattr(preflight, "default_identity_provider", lambda: lambda _path: OTHER)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(preflight, "resolve_mount_state", left_meanwhile)
+    _night_refused_away()
+    assert "; retry 1 of 3 at " in _status()["line"] and one_pass.calls == []
+
+
+def test_the_librarys_own_drive_without_its_folder_is_not_called_anothers(
+    shelf, one_pass, net  # noqa: F811
+):
+    net(set())
+    shelf.away()
+    shelf.attach(library=False)
+    exited(drive(["sync", "night"]))
+    assert len(one_pass.calls) == 1
 
 
 def test_a_mounted_drive_whose_identity_cannot_be_read_runs_as_before(
