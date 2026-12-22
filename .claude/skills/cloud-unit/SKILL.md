@@ -28,12 +28,12 @@ edit the calibration file, never skip, deselect or mark a test.
 ## Models
 
 METHOD's cloud lane names who plans, builds and reviews. The coordinator
-starts this thread on Opus 5.5 at its card's size's effort, so it plans and
+starts this thread on Opus 5.6 at its card's size's effort, so it plans and
 builds itself, saying in the plan if the card is another size; a session not
-on Opus 5.5 hands step 4 to `opus-builder`. A Fable stand in, or a review
+on Opus 5.6 hands step 4 to `opus-builder`. A Fable stand in, or a review
 where the harness cannot load agents by name, is a general purpose agent at
 high effort on the `opus` (or `fable`) model told to read the `fable-reviewer`
-definition first and follow it; a stand in is named `Review: Opus 5.5 at high
+definition first and follow it; a stand in is named `Review: Opus 5.6 at high
 effort, Fable out of usage` in the Progress comment, the record and the pull
 request body. Any other refusal or failure of the review is retried, never
 substituted.
@@ -173,7 +173,7 @@ approval nobody is here to give: the seam, the files, the test scenarios from
 the brief, the residuals the unit closes, what is out of scope, which of the
 three the card is, and its size (METHOD's card sizes), which sets its effort,
 review rounds and mutation table. Fix an insufficient brief in the issue body
-first; a session not on Opus 5.5 gives `opus-builder` the card and the branch.
+first; a session not on Opus 5.6 gives `opus-builder` the card and the branch.
 
 Guard first; commit in units of meaning named for the unit, `feat(u57): ...`,
 subject and body only, running the test files for what you touched as you go.
