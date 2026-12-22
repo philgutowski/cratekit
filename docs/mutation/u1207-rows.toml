@@ -1,0 +1,43 @@
+name = "u1207"
+pass_kind = "scoped"
+
+[[rows]]
+id = "M01_length_check"
+description = "pcm_digest: drop the check that every declared sample decoded"
+file = "src/cratekit/analysis/decode.py"
+surface = "user"
+tests = ["tests/test_analysis_decode.py"]
+old = '''
+    if declared is not None and declared - seconds > slack:
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "M02_flac_counted"
+description = "_COUNTED: hold a FLAC to a tenth of a second, as a padded header, not to the sample"
+file = "src/cratekit/analysis/decode.py"
+surface = "user"
+tests = ["tests/test_analysis_decode.py"]
+old = '''
+_COUNTED = frozenset({".flac", ".wav"})
+'''
+new = '''
+_COUNTED = frozenset({".wav"})
+'''
+
+[[rows]]
+id = "M03_complaint"
+description = "pcm_digest: take a decode ffmpeg complained of or failed as a whole one"
+file = "src/cratekit/analysis/decode.py"
+surface = "user"
+tests = ["tests/test_analysis_decode.py"]
+old = '''
+        faults = _audio_faults(said.read().decode("utf-8", "replace"))
+    if proc.returncode != 0 or faults:
+'''
+new = '''
+        faults = _audio_faults(said.read().decode("utf-8", "replace"))
+    if False:
+'''
