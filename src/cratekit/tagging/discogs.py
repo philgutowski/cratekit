@@ -33,7 +33,6 @@ from typing import Any
 from urllib.parse import urlencode
 
 from cratekit import __version__
-from cratekit.acquire import brackets
 from cratekit.core import secrets
 from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.core.exit_codes import Remedy
@@ -54,6 +53,8 @@ from cratekit.tagging.catalogues import (
 
 def _last_group_stripped(value: str) -> str:
     """``value`` less the round bracketed group it ends with, left out of the Discogs query."""
+    from cratekit.acquire import brackets  # here, so the doctor's help loads no more for it
+
     before, _inside = next(brackets.trailing_groups(value, brackets.ROUND), (value, ""))
     return before.strip()
 
