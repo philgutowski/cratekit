@@ -99,7 +99,8 @@ def _rotation(cfg) -> rotate.RotationPlan:
 def _organized_rotation(cfg) -> tuple[Area, object]:
     """The organize step's rotation over ``cfg``: its area, and the step it answers."""
     area = Area(name="rekordbox")
-    return area, rekordbox_area._rotation(cfg, active_taxonomy.load(cfg), TODAY, area)
+    step, _plan = rekordbox_area._rotation(cfg, active_taxonomy.load(cfg), TODAY, area)
+    return area, step
 
 
 def _inbox(cfg) -> mirror.Folder:
