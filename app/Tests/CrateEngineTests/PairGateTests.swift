@@ -64,8 +64,85 @@ final class PairGateTests: XCTestCase {
             "My Sunset, paired with Sunset Warmup: Title t3, by Artist t3 added;"
                 + " Title t-missing, by Artist t-missing queued for download",
         ])
-        XCTAssertNil(summary.blocked)
+        // Shown before the pass rehearsed it: no Approve, and the window says why (R-2595).
+        XCTAssertEqual(read.verdict, .noRehearsal)
+        XCTAssertEqual(summary.verdict, "No rehearsal of this plan was kept.")
+        XCTAssertEqual(summary.blocked, GateSummary.pairNotApplied)
+        XCTAssertEqual(read.offeredOptions, ["skip"])
+        XCTAssertNil(read.defaultOption)
+        XCTAssertTrue(read.unavailable("apply")?.contains("rekordbox playlist changes only over a rehearsal") == true)
+        XCTAssertNil(read.unavailable("skip"))
+        // Nothing kept, so no kept line.
+        XCTAssertFalse(summary.headline.contains { $0.contains("kept,") }, "\(summary.headline)")
         XCTAssertEqual(read.confirmation("apply")?.title, "Approve these rekordbox playlist changes?")
+    }
+
+    func testARehearsedPairGateWithKeptRowsCountsThemAndListsEachUnderItsPlaylist() throws {
+        let read = try screen("run_show_pair_rekordbox_kept")
+        XCTAssertEqual(read.verdict, .equal)
+        let summary = try XCTUnwrap(read.summary)
+        XCTAssertEqual(summary.headline, [
+            "1 playlist pair changes in rekordbox: 1 track taken off.",
+            "2 rows kept, relinked to a new release: the account no longer lists their tracks, so they are not taken off.",
+            "1 row kept, withdrawn by the service: the account no longer lists its track, so it is not taken off.",
+        ])
+        XCTAssertEqual(summary.tracks, [
+            "Opener, paired with GIG READY Opener: Title t4 taken off; a track kept, relinked to a new release;"
+                + " another track kept, relinked to a new release; Title t3 kept, withdrawn by the service",
+        ])
+        XCTAssertEqual(summary.verdict, "The rehearsal is equal to this plan.")
+        XCTAssertNil(summary.blocked)
+        XCTAssertNil(read.unavailable("apply"))
+        XCTAssertEqual(read.offeredOptions, ["skip", "apply"])
+        XCTAssertEqual(read.defaultOption, "apply")
+        // The verdict is said first, never again among the facts.
+        XCTAssertFalse(read.facts.contains {
+            if case .list(let key, _) = $0 { return key == GateScreen.verdictFact }
+            return false
+        })
+    }
+
+    /// The kept fixture with `old` replaced by `new`, which must occur.
+    private func kept(replacing old: String, with new: String) throws -> GateScreen {
+        let text = try XCTUnwrap(String(data: Fixtures.data("run_show_pair_rekordbox_kept"), encoding: .utf8))
+        XCTAssertTrue(text.contains(old), "the fixture holds no \(old)")
+        let data = Data(text.replacingOccurrences(of: old, with: new).utf8)
+        guard case .envelope(let envelope, _, _) = CrateRunner.read(data, status: 2, stderr: "") else {
+            throw GateScreen.ReadError.malformed("not an envelope")
+        }
+        return try GateScreen.read(envelope)
+    }
+
+    func testAPairGateApprovesOnlyOverAnEqualRehearsalOrOneNotRequired() throws {
+        let equal = "\"verdict\": \"equal\""
+        for (word, allowed) in [("skipped", true), ("failed", false), ("none", false),
+                                ("differs-in-writes", false), ("differs-in-paths", false)] {
+            let read = try kept(replacing: equal, with: "\"verdict\": \"\(word)\"")
+            XCTAssertEqual(read.unavailable("apply") == nil, allowed, word)
+            XCTAssertEqual(read.summary?.blocked == nil, allowed, word)
+            XCTAssertEqual(read.offeredOptions.contains("apply"), allowed, word)
+            XCTAssertNil(read.unavailable("skip"), word)
+        }
+        // A screen that lost its verdict reads as unknown, never as equal.
+        let lost = try kept(replacing: "\"rehearsal_verdict\":", with: "\"rehearsal_verdict_gone\":")
+        XCTAssertEqual(lost.verdict, .unrecognised("not shown"))
+        XCTAssertNotNil(lost.unavailable("apply"))
+        XCTAssertEqual(lost.summary?.blocked, GateSummary.pairNotApplied)
+    }
+
+    func testAKeptCountOffACutItemsListIsSaidAsNotShownNeverAsNone() throws {
+        let shown: [String: JSONValue] = try JSONDecoder().decode(JSONValue.self, from: Data("""
+            {"pairs to sync": [{"pair": "a", "account": "Warmup", "twin": "Warmup twin",
+              "rekordbox_adds": 0, "rekordbox_removes": 1, "account_adds": 0, "account_removes": 0,
+              "acquire": 0, "on_hold": 0, "writes": true}],
+             "kept, withdrawn by the service": ["'Warmup': B - b (t2), withdrawn"],
+             "items": [{"pair": "a", "side": "rekordbox", "action": "remove", "artist": "A", "title": "a"}]}
+            """.utf8)).objectValue ?? [:]
+        let cut: JSONValue = .object(["lists": .object(["items": .object(["kept": .number(1), "left_out": .number(3)])])])
+        let summary = GateSummary.pairs(shown, cut: cut, rekordbox: true, verdict: .equal)
+        XCTAssertTrue(summary.headline.contains(
+            "How many rows are kept, withdrawn by the service is not shown here; Details has the plan."), "\(summary.headline)")
+        XCTAssertFalse(summary.headline.contains { $0.contains("relinked") }, "\(summary.headline)")
     }
 
     func testTheAccountPairGateSaysTheAccountSideOnly() throws {
@@ -74,6 +151,11 @@ final class PairGateTests: XCTestCase {
         let summary = try XCTUnwrap(read.summary)
         XCTAssertEqual(summary.headline.first, "1 playlist pair changes on the account: 1 track taken off.")
         XCTAssertEqual(summary.tracks, ["Sunset Warmup, paired with My Sunset: Title t2, by Artist t2 taken off"])
+        // The account half carries no rehearsal, so nothing is read or blocked by one.
+        XCTAssertNil(read.verdict)
+        XCTAssertNil(summary.verdict)
+        XCTAssertNil(summary.blocked)
+        XCTAssertNil(read.unavailable("apply"))
     }
 
     func testAScreenWithoutThePairsFactSaysItIsNotShownNeverNothing() {
@@ -100,7 +182,7 @@ final class PairGateTests: XCTestCase {
 
     func testAnApproveCarriesTheCeilingTheScreenNamesTheDigestAndTheAppActor() async throws {
         let (made, fake) = try await opened(
-            "run_show_pair_rekordbox", then: ["decide_pair_next_gate", "run_show_pair_account"])
+            "run_show_pair_rekordbox_kept", then: ["decide_pair_next_gate", "run_show_pair_account"])
         let shown = try XCTUnwrap(made.phase.shownScreen)
         XCTAssertEqual(shown.callArguments, ["--calls", "500"])
         guard case .sent(let task) = made.answer("apply", confirmedOn: shown) else {
@@ -123,7 +205,7 @@ final class PairGateTests: XCTestCase {
 
     func testAPlanThatMovedSinceItWasShownReloadsAndAnswersNothing() async throws {
         let (made, fake) = try await opened(
-            "run_show_pair_rekordbox", then: ["decide_moved", "run_show_pair_rekordbox"])
+            "run_show_pair_rekordbox_kept", then: ["decide_moved", "run_show_pair_rekordbox_kept"])
         guard case .sent(let task) = made.answer("apply", confirmedOn: made.phase.shownScreen) else {
             return XCTFail("not sent")
         }
