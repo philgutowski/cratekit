@@ -1049,7 +1049,7 @@ def native_planner(
             # answer covers the filing after the commit.
             if unfiled:
                 return made
-            predicted = filing.predict(declared, made.to_add())
+            predicted = filing.predict(declared, made.to_add(), tools=cfg.library.tools_folder)
             # WHAT THE FILING WRITES, READ ON THIS HANDLE (U1096): its gaps join
             # the landing's, and a source the hearts fill is not read as empty.
             hearts = made.favorites

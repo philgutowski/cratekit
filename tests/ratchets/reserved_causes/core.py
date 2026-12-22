@@ -558,7 +558,8 @@ KEBAB_LITERALS = {
     ],
     'core/review_groups.py': ['label-release', 'review-selection-invalid'],
     # 2026-12-03, U974: the model's detector value joined.
-    'core/routing.py': ['not-judged', 'panns-cnn14'],
+    # 2026-12-22, U1169: why the genre tree leaves a track alone joined.
+    'core/routing.py': ['not-judged', 'panns-cnn14', 'punctuation-genre', 'tools-folder'],
     'core/secrets.py': [
         'bandcamp-session',  # 2026-10-28, U176
         'catalogue-app-id',  # 2026-11-05, U205; 2026-12-03, U1071, a retired name now
@@ -765,7 +766,8 @@ NAMED_WITH_OWN = {
         'resolve-session',
     ],
     # 2026-11-22, U301: core/review.py's entry left with the surfaces table.
-    'core/routing.py': ['not-judged'],
+    # 2026-12-22, U1169: why the genre tree leaves a track alone joined.
+    'core/routing.py': ['not-judged', 'punctuation-genre', 'tools-folder'],
     'core/secrets.py': [
         'install-keychain-backend',
         'keychain-approval-needed',  # 2026-12-01, U1013

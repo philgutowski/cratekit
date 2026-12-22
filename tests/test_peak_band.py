@@ -38,7 +38,7 @@ MARKED = "2026-12-10"
 
 def _filed(*truths: rebuild.Truth, declared=DECLARED) -> dict[str, set[tuple[str, str]]]:
     """Where the resort's derivation files each truth: ``(genre folder, playlist)`` by location."""
-    placements, _gaps = rebuild.derive_from_taxonomy(declared, truths, vocal_threshold=None)
+    placements, _gaps = rebuild.derive_from_taxonomy(declared, truths, vocal_threshold=None, tools=None)
     found: dict[str, set[tuple[str, str]]] = {truth.location: set() for truth in truths}
     for one in placements:
         found[one.location].add(routing_pass.destination(declared, one.bucket, one.sub))

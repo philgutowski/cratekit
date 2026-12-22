@@ -350,7 +350,7 @@ def test_the_filing_after_a_landing_predicts_by_the_mark_through_one_open(
         return real(target, fields, **kwargs)
 
     monkeypatch.setattr(tags, "_read_tags", counting)
-    found = filing.predict(DECLARED, rows)
+    found = filing.predict(DECLARED, rows, tools=None)
 
     assert [one.place.sub for one in found] == [PEAK, MED, SINK]
     assert opened == [("energylevel", "peakhand")] * 3

@@ -1031,10 +1031,10 @@ def test_the_gap_rule_is_the_derivations_own():
     """``governed_not_compared`` and the derivation answer from one rule."""
     shipped = taxonomy.default_taxonomy()
     truth = [rebuild.Truth(location="/x/a.flac", genre=None, energy=None, voxlevel=None)]
-    _placements, gaps = rebuild.derive_from_taxonomy(shipped, truth, vocal_threshold=None)
+    _placements, gaps = rebuild.derive_from_taxonomy(shipped, truth, vocal_threshold=None, tools=None)
     assert gaps == (rebuild.VOCAL_DIMENSION,)
     assert rebuild.governed_not_compared(None, shipped) == gaps
-    assert rebuild.derive_from_taxonomy(shipped, truth, vocal_threshold=0.5)[1] == ()
+    assert rebuild.derive_from_taxonomy(shipped, truth, vocal_threshold=0.5, tools=None)[1] == ()
     assert rebuild.governed_not_compared(0.5, shipped) == ()
 
 

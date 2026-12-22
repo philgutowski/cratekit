@@ -106,7 +106,8 @@ def census(
         rows = tuple(row for row in rows if row.content_id in scope)
     return tuple(
         scan.scan_rows(
-            rows, declared, root=cfg.library.root, prefix_map=collection.prefix_rules(cfg)
+            rows, declared, root=cfg.library.root, prefix_map=collection.prefix_rules(cfg),
+            tools=cfg.library.tools_folder,
         )
     )
 
@@ -517,6 +518,7 @@ _FACTS = (
     "withheld_by_placement",
     "held_elsewhere",
     "outside_root",
+    "left_alone",
     "vocals",
     "vocal",
     "vocal_memberships",

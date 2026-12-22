@@ -4074,7 +4074,13 @@ crate inbox rotate
   playlist its check could not compare. It is rehearsed before every apply:
   `--rehearse` writes the adds on a copy through the job's own engine, inline,
   and an approved plan no equal rehearsal covers is refused before anything is
-  queued (U1138, with the visit's verbs above). `crate adopt move`
+  queued (U1138, with the visit's verbs above). A track whose file is under
+  the tools folder, `library.tools_dir`, or whose genre is punctuation alone,
+  as a separator's row of hyphens is, is filed into no tree by `route resort`,
+  `route inbox` or `rebuild` (U1169), and the resort's gate names each under
+  `left alone`; a track with no genre still lands in Electronica / Other, and
+  one filed before U1169 stays where it is and is counted left behind.
+  `crate adopt move`
   moves a track from the sub it holds to the one its file names, adding
   before removing. After `tag set`, `tag rows` or `tag suggest` (and so `tag
   campaign`) it also takes each row that run gave a new genre out of the genre
@@ -4215,7 +4221,13 @@ adds only. `crate organize`'s adoption still rehearses every write. A row whose 
 such as rekordbox's own sampler presets made readable by a
 `location_prefix_map` rule, is counted `outside-root`, excluded, and named
 under `outside_root` at the gate; adoption, `adopt move` and the genre moves
-leave it alone, and the tag verbs still read it. A row inside the root that
+leave it alone, and the tag verbs still read it. A row the genre tree leaves
+alone (U1169), its file under the tools folder (`library.tools_dir`,
+`Music/Tools` under the root unless set) or its genre punctuation alone, as a
+separator's row of hyphens is, is counted `left-alone`, excluded, and named
+under `left_alone` at the gate, so neither `adopt apply` nor the filing after a
+landing files it, and the landing's screen shows it placed nowhere, left alone;
+a plan with none digests as it did before. A row inside the root that
 cannot be placed still fails the whole pass.
 
 **The genre moves recorded before U1117.** Until U1117 only `tag set`
@@ -5645,6 +5657,7 @@ wins over the profile's preset), `[taxonomy]`, `[naming]`, `[acquisition]`,
 | `library.state_dirname` | `".cratekit"` |
 | `library.location_prefix_map` | `[]` (setup offers a rule when rekordbox records paths under another base) |
 | `library.keep_folders` | `["WIP", "GIG READY", "ARCHIVE", "Bandcamp Purchases"]` (the root folders whose playlists keep a disliked or removed track; at least one) |
+| `library.tools_dir` | `"Music/Tools"` (a folder under the root, relative to it; the genre tree leaves the separators and other tools in it alone) |
 | `paths.download_staging` | required, where downloads land first |
 | `profile.name` | required, `slim`, `full` or `custom` |
 | `modules.<module>` | unset (the profile decides; `true` or `false` overrides it) |

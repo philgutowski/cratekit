@@ -371,7 +371,7 @@ def test_a_rebuild_of_a_tree_with_a_non_derivable_source_refuses(rig):
 def test_the_derivation_routes_a_file_through_the_declared_rules(declared):
     """The rules are CALLED rather than restated, so there is one answer."""
     truth = [rebuild.Truth(location="/x/one.flac", genre=None, energy=None)]
-    placements, gaps = rebuild.derive_from_taxonomy(declared, truth, vocal_threshold=None)
+    placements, gaps = rebuild.derive_from_taxonomy(declared, truth, vocal_threshold=None, tools=None)
     expected_bucket = routing.resolve_bucket(declared, None).bucket_id
     assert [entry.bucket for entry in placements] == [expected_bucket]
     assert rebuild.VOCAL_DIMENSION in gaps
@@ -380,7 +380,7 @@ def test_the_derivation_routes_a_file_through_the_declared_rules(declared):
 def test_a_vocal_track_lands_in_its_energy_sub_AND_the_additive_one(declared):
     """Additive means two placements, so "missing from one of its two" stays expressible."""
     truth = [rebuild.Truth(location="/x/one.flac", genre=None, energy=9, voxlevel=90)]
-    placements, gaps = rebuild.derive_from_taxonomy(declared, truth, vocal_threshold=5.0)
+    placements, gaps = rebuild.derive_from_taxonomy(declared, truth, vocal_threshold=5.0, tools=None)
     subs = {entry.sub for entry in placements}
     assert trees.VOX_SUB_CLASS in subs
     assert len(subs) == 2
@@ -399,7 +399,7 @@ def test_an_additive_sub_playlist_with_no_signal_refuses_rather_than_being_skipp
     )
     widened = replace(declared, sub_classes=(*declared.sub_classes, invented))
     with pytest.raises(CratekitError) as excinfo:
-        rebuild.derive_from_taxonomy(widened, [], vocal_threshold=5.0)
+        rebuild.derive_from_taxonomy(widened, [], vocal_threshold=5.0, tools=None)
     assert excinfo.value.cause.reason == "rebuild-derivation-incomplete"
     assert excinfo.value.cause.code is ExitCode.LIBRARY_PREREQUISITE
 
@@ -714,7 +714,7 @@ def test_the_derivation_files_the_vocal_sub_by_the_tag_when_one_is_read(declared
 
     def subs(truth, threshold, carries):
         placed, _gaps = rebuild.derive_from_taxonomy(
-            declared, truth, vocal_threshold=threshold, carries_vox=carries
+            declared, truth, vocal_threshold=threshold, tools=None, carries_vox=carries
         )
         return trees.VOX_SUB_CLASS in {entry.sub for entry in placed}
 

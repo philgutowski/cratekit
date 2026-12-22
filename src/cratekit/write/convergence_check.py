@@ -405,6 +405,10 @@ class ConvergenceReport:
     #: restored tree's flag must stay clearable; ``crate converge`` names it and
     #: never says matching over it.
     unidentified: tuple[str, ...] = ()
+    #: Every file read whose track routing leaves alone (U1169), as
+    #: ``(location, why)``: NOT A DIFFERENCE, since the declaration places it
+    #: nowhere, and set only by the read only report a gate shows.
+    left_alone: tuple[tuple[str, Any], ...] = ()
 
     @property
     def differences(self) -> tuple[Difference, ...]:

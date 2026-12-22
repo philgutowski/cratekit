@@ -64,6 +64,9 @@ DEFAULT_KEEP_FOLDERS: tuple[str, ...] = ("WIP", "GIG READY", "ARCHIVE", "Bandcam
 
 
 KEEP_FOLDERS_KEY = "library.keep_folders"
+#: U1169. The tools folder as shipped, where the separator tracks live.
+DEFAULT_TOOLS_DIR = "Music/Tools"
+TOOLS_DIR_KEY = "library.tools_dir"
 #: rekordbox's analysis share, the folder beside the configured database that
 #: every stored analysis path is relative to.
 ANALYSIS_SHARE_DIRNAME = "share"
@@ -101,6 +104,15 @@ class LibraryConfig:
     #: disliked or removed track in the collection, by exact name; every other
     #: playlist keeps nothing. Decided by Phillip on 2026-12-02.
     keep_folders: tuple[str, ...] = DEFAULT_KEEP_FOLDERS
+    #: U1169. The folder, relative to ``root``, whose files the genre tree
+    #: leaves alone: silent dividers and other tools, never routed by
+    #: ``route resort``, the landing's filing or ``adopt apply``.
+    tools_dir: str = DEFAULT_TOOLS_DIR
+
+    @property
+    def tools_folder(self) -> str:
+        """The tools folder as the absolute path :func:`cratekit.core.routing.left_alone` reads."""
+        return str(Path(self.root) / self.tools_dir)
 
 
 @dataclass(frozen=True, slots=True)
