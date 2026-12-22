@@ -95,6 +95,16 @@ def _tag(repo: Path, name: str = "v0.1.0") -> None:
     _git(repo, "tag", "-a", name, "-m", name)
 
 
+def _readme(version: str) -> str:
+    """A README in the shipped one's shape: two install lines and the sentence naming the tag."""
+    return (
+        "# Fixture\n\n"
+        f'    pipx install "cratekit @ git+https://github.com/o/r@v{version}"\n\n'
+        f"Use the newest tag in\nplace of `v{version}`, never `main`.\n\n"
+        f'    pipx install --force "cratekit[analysis] @ git+https://github.com/o/r@v{version}"\n'
+    )
+
+
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     """A checkout on main with both version files at 0.1.0 and a bare origin."""
@@ -113,6 +123,7 @@ def repo(tmp_path, monkeypatch):
     (work / "src" / "cratekit" / "__init__.py").write_text(
         '"""Doc."""\n\n__version__ = "0.1.0"\n\n__all__ = ["__version__"]\n'
     )
+    (work / "README.md").write_text(_readme("0.1.0"))
     (work / ".gitignore").write_text(".cloud-battery/\n")
     _git(work, "add", ".")
     _git(work, "commit", "-q", "--no-verify", "-m", "chore: seed")
@@ -239,7 +250,10 @@ def test_cut_writes_commits_tags_pushes_and_publishes(repo, tmp_path):
     code, calls = _cut(repo, pulls=[_pr(7, "U2: a verb", merge, "f" * 40)])
     assert code == 0
     assert release.read_versions(repo) == ("0.2.0", "0.2.0")
+    assert (repo / "README.md").read_text() == _readme("0.2.0")
     assert _git(repo, "log", "-1", "--format=%s") == "release: v0.2.0"
+    changed = _git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert sorted(changed) == ["README.md", "pyproject.toml", "src/cratekit/__init__.py"]
     origin = tmp_path / "origin.git"
     assert _git(origin, "rev-parse", "main") == _git(repo, "rev-parse", "HEAD")
     assert _git(origin, "cat-file", "-t", "v0.2.0") == "tag", "the tag must be annotated"
@@ -263,6 +277,50 @@ def test_cut_refuses_before_writing_anything_on_a_refusal_or_with_nothing_landed
     code, calls = _cut(repo, "patch")
     assert code == 1 and not _published(calls)
     assert release.read_versions(repo) == ("0.1.0", "0.1.0")
+
+
+@pytest.mark.parametrize(
+    "readme",
+    [None, "# Fixture\n\nInstall it from the releases page.\n",
+     "# Fixture\n\nUse the newest tag in\nplace of `v0.1.0`, never `main`.\n"],
+    ids=["no README", "no install line", "the sentence alone"],
+)
+def test_cut_refuses_a_readme_with_no_install_line_before_writing_anything(repo, readme):
+    """U1182: the cut is refused, all three files left as they were and nothing pushed."""
+    if readme is None:
+        _git(repo, "rm", "-q", "README.md")
+    else:
+        (repo / "README.md").write_text(readme)
+        _git(repo, "add", "README.md")
+    _git(repo, "commit", "-q", "--no-verify", "-m", "docs: the README changes")
+    _tag(repo)
+    _merge(repo, "cloud/2-a", "merge(u2): a verb")
+    _git(repo, "push", "-q", "origin", "main")
+    _verdict(repo)
+    before = _git(repo, "rev-parse", "HEAD")
+    assert release.NO_README_LINE in release.refusals(release.run, repo, mac_battery=False)
+    code, calls = _cut(repo)
+    assert code == 1 and not _published(calls)
+    assert release.read_versions(repo) == ("0.1.0", "0.1.0")
+    assert _git(repo, "rev-parse", "HEAD") == before
+    assert _git(repo, "status", "--porcelain") == ""
+    assert "v0.2.0" not in _git(repo, "tag", "--list")
+    with pytest.raises(release.ReleaseError, match="no install line"):
+        release.write_version(repo, "0.2.0")
+    assert release.read_versions(repo) == ("0.1.0", "0.1.0")
+
+
+def test_the_readme_pins_are_read_and_a_mismatch_names_both_versions():
+    assert release.readme_pins(_readme("0.3.1")) == ["0.3.1", "0.3.1", "0.3.1"]
+    assert release.readme_version_problem(_readme("0.3.1"), "0.3.1") is None
+    mixed = _readme("0.3.1").replace("@v0.3.1\"\n\nUse", "@v0.2.0\"\n\nUse")
+    assert mixed != _readme("0.3.1")
+    problem = release.readme_version_problem(mixed, "0.3.1")
+    assert problem == "README.md installs v0.2.0, not v0.3.1"
+    assert release.readme_version_problem(_readme("0.2.0"), "0.3.1") == (
+        "README.md installs v0.2.0, not v0.3.1"
+    )
+    assert release.readme_version_problem("# Fixture\n", "0.3.1") == release.NO_README_LINE
 
 
 def test_a_refused_release_says_the_tag_is_pushed_and_prints_the_publish_command(repo, capsys):

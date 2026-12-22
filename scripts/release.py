@@ -12,8 +12,9 @@ writes nothing.
 
 `cut` refuses unless the checkout is on `main`, clean, equal to `origin/main`,
 and the battery is clean on that commit (the `cloud_battery.py compare`
-verdict, or `--mac-battery` here). It then writes the version into both files,
-commits `release: vX.Y.Z`, tags, pushes both atomically, and publishes a
+verdict, or `--mac-battery` here). It then writes the version into three files,
+`pyproject.toml`, `src/cratekit/__init__.py` and the README's install lines
+(U1182), reads all three back, commits them alone as `release: vX.Y.Z`, tags, pushes both atomically, and publishes a
 GitHub release over REST, since GraphQL is refused on a cloud container.
 """
 
@@ -33,6 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT = Path("pyproject.toml")
 INIT = Path("src") / "cratekit" / "__init__.py"
+README = Path("README.md")
 VERDICT = Path(".cloud-battery") / "last-compare.txt"
 DEFAULT_REPO = "philgutowski/cratekit"
 
@@ -41,6 +43,12 @@ BUMPS = ("patch", "minor", "major")
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 PYPROJECT_VERSION_RE = re.compile(r'^version = "([^"]*)"$', re.MULTILINE)
 INIT_VERSION_RE = re.compile(r'^__version__ = "([^"]*)"$', re.MULTILINE)
+# The README's pins (U1182): each install line's tag, and the sentence naming it.
+NO_README_LINE = "README.md has no install line naming a release tag to write"
+README_PIN_RES = (
+    re.compile(r"(git\+https://github\.com/[\w.-]+/[\w.-]+@v)(\d+\.\d+\.\d+)\b"),
+    re.compile(r"(place of `v)(\d+\.\d+\.\d+)(?=`)"),
+)
 
 # A title's kind of change: `!` before the colon or BREAKING breaks, a residual or
 # fix repairs, a unit is new behaviour, anything else the smallest claim.
@@ -286,8 +294,36 @@ def read_versions(root: Path) -> tuple[str, str]:
     return pyproject[0], init[0]
 
 
+def readme_text(root: Path) -> str:
+    """The README's text, empty when there is none, so a missing file reads as no line."""
+    try:
+        return (root / README).read_text()
+    except FileNotFoundError:
+        return ""
+
+
+def readme_pins(text: str) -> list[str]:
+    """Every version the README's install lines and their sentence name, in order."""
+    return [match.group(2) for pattern in README_PIN_RES for match in pattern.finditer(text)]
+
+
+def readme_version_problem(text: str, version: str) -> str | None:
+    """Why the README does not install ``version``, or None when every pin names it."""
+    if not README_PIN_RES[0].search(text):
+        return NO_README_LINE
+    others = sorted({pin for pin in readme_pins(text) if pin != version})
+    if others:
+        return f"README.md installs v{', v'.join(others)}, not v{version}"
+    return None
+
+
 def write_version(root: Path, version: str) -> None:
-    """Write ``version`` into both files, then read both back and refuse if they differ."""
+    """Write ``version`` into all three files, then read them back and refuse if they differ.
+
+    Every new text is made before any file is written, so a file with no line
+    to write leaves all three as they were.
+    """
+    texts: dict[Path, str] = {}
     for path, pattern, template in (
         (root / PYPROJECT, PYPROJECT_VERSION_RE, 'version = "{}"'),
         (root / INIT, INIT_VERSION_RE, '__version__ = "{}"'),
@@ -295,10 +331,21 @@ def write_version(root: Path, version: str) -> None:
         text, count = pattern.subn(template.format(version), path.read_text(), count=1)
         if count != 1:
             raise ReleaseError(f"no version line to write in {path.relative_to(root)}")
+        texts[path] = text
+    readme = readme_text(root)
+    if not README_PIN_RES[0].search(readme):
+        raise ReleaseError(NO_README_LINE)
+    for pattern in README_PIN_RES:
+        readme = pattern.sub(lambda match: match.group(1) + version, readme)
+    texts[root / README] = readme
+    for path, text in texts.items():
         path.write_text(text)
     written = read_versions(root)
     if written != (version, version):
         raise ReleaseError(f"the version read back as {written}, not {version} in both")
+    problem = readme_version_problem(readme_text(root), version)
+    if problem:
+        raise ReleaseError(f"the README read back wrong: {problem}")
 
 
 def refusals(runner: Runner, root: Path, *, mac_battery: bool) -> list[str]:
@@ -318,6 +365,8 @@ def refusals(runner: Runner, root: Path, *, mac_battery: bool) -> list[str]:
     problem = mac_battery_problem(runner) if mac_battery else verdict_problem(root, head)
     if problem:
         problems.append(problem)
+    if not README_PIN_RES[0].search(readme_text(root)):
+        problems.append(NO_README_LINE)
     return problems
 
 
@@ -477,7 +526,7 @@ def cmd_cut(args, runner: Runner = run, root: Path = ROOT) -> int:
         return 1
     body = notes(tag, repo, prs, direct)
     write_version(root, version)
-    git(runner, "add", str(PYPROJECT), str(INIT))
+    git(runner, "add", str(PYPROJECT), str(INIT), str(README))
     git(runner, "commit", "-m", f"release: {tag}")
     git(runner, "tag", "-a", tag, "-m", f"Cratekit {tag}")
     # One atomic push, so `main` never carries a release commit no tag names.

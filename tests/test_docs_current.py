@@ -372,3 +372,39 @@ def test_the_default_spelling_is_toml() -> None:
     assert [format_default(v) for v in (None, True, 7, 1.5, "x", ("A", "B"), ())] == [
         "unset", "true", "7", "1.5", '"x"', '["A", "B"]', "[]"
     ]
+
+
+# ── The README installs the current release (U1182) ──────────────────────────
+
+
+def _release_script():
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location(
+        "release_for_docs", REPO_ROOT / "scripts" / "release.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_readme_installs_the_version_pyproject_declares() -> None:
+    release = _release_script()
+    version, _init = release.read_versions(REPO_ROOT)
+    text = README.read_text()
+    assert len(release.readme_pins(text)) >= 3
+    assert release.readme_version_problem(text, version) is None
+
+
+def test_a_readme_naming_another_version_or_none_fails() -> None:
+    release = _release_script()
+    version, _init = release.read_versions(REPO_ROOT)
+    text = README.read_text()
+    stale = text.replace(f"@v{version}", "@v0.13.1", 1)
+    assert stale != text
+    problem = release.readme_version_problem(stale, version)
+    assert problem is not None and "v0.13.1" in problem and f"v{version}" in problem
+    bare = re.sub(r"git\+https://\S+@v\d+\.\d+\.\d+", "cratekit", text)
+    assert release.readme_version_problem(bare, version) == release.NO_README_LINE
