@@ -436,6 +436,12 @@ def _say_rekordbox(report: _Pass, listed: Listed, cfg: config.Config) -> None:
     report.say(DOWNLOAD, said)
 
 
+def _new_pass(only: Sequence[str] = ()) -> str:
+    """The command that starts a new pass, keeping every ``--only`` it was given
+    (U1167), so a way on never names a full pass that takes what it left."""
+    return shlex.join(["crate", "sync", "land", *(arg for one in only for arg in (ONLY_FLAG, one))])
+
+
 def _continue_command(pass_run: str, *, pairs: bool = False) -> str:
     """The one command that continues ``pass_run``, as every way on prints it;
     ``pairs`` keeps ``--pairs`` for a pass run with it (U1149), so continuing
@@ -465,7 +471,7 @@ def _land_record(run_id: str) -> gates.RunState | None:
     return state if state.verb == LAND_VERB_NAME else None
 
 
-def _resolve(report: _Pass, cfg: config.Config, given: str) -> str:
+def _resolve(report: _Pass, cfg: config.Config, given: str, only: Sequence[str] = ()) -> str:
     """The pass ``--pass-run`` names: a pass run as given, a land run as the pass it recorded.
 
     A pass run is one an intake job of this library carries, the same test
@@ -486,7 +492,7 @@ def _resolve(report: _Pass, cfg: config.Config, given: str) -> str:
                     f"recorded, run {recorded}",
                 )
                 return recorded
-    raise _unknown_pass(cfg, given, land, recorded)
+    raise _unknown_pass(cfg, given, land, recorded, only)
 
 
 def _recent_passes(cfg: config.Config) -> list[str]:
@@ -524,7 +530,11 @@ def _land_runs_of(passes: Sequence[str], role: str = "") -> dict[str, str]:
 
 
 def _unknown_pass(
-    cfg: config.Config, given: str, land: gates.RunState | None, recorded: str | None
+    cfg: config.Config,
+    given: str,
+    land: gates.RunState | None,
+    recorded: str | None,
+    only: Sequence[str] = (),
 ) -> CratekitError:
     """The refusal for an id that names no pass of this library, with the ids that do."""
     if land is None:
@@ -555,7 +565,7 @@ def _unknown_pass(
     return refuse(
         "job-unknown",
         f"crate sync land cannot continue run {given!r}: {why}{known}",
-        steps=(*steps, "or start a new pass: crate sync land"),
+        steps=(*steps, f"or start a new pass: {_new_pass(only)}"),
         origin=_ORIGIN,
         detail={"run_id": given, "recent_passes": passes, "land_runs": lands},
     )
@@ -1271,7 +1281,7 @@ def _pass_jobs(store: jobs.JobStore, run_id: str, cfg: config.Config) -> list[jo
     ]
 
 
-def _intake(report: _Pass, run_id: str, cfg: config.Config) -> bool:
+def _intake(report: _Pass, run_id: str, cfg: config.Config, only: Sequence[str] = ()) -> bool:
     """Drive every intake job of the pass to settled; any not succeeded ends it.
 
     A cancelled job is named and never driven again (U182); returns whether any
@@ -1301,7 +1311,7 @@ def _intake(report: _Pass, run_id: str, cfg: config.Config) -> bool:
                 INTAKE,
                 "info",
                 said + "; every job of the pass was cancelled, so it has nothing to "
-                "take, and the next pass queues their playlists again: crate sync land",
+                f"take, and the next pass queues their playlists again: {_new_pass(only)}",
             )
             raise _Done(INTAKE)
         report.check(INTAKE, "info", said + "; the rest of the pass goes on without them")
@@ -1316,7 +1326,7 @@ def _intake(report: _Pass, run_id: str, cfg: config.Config) -> bool:
             if job.cause is not None and job.cause.retryable:
                 retry = f"retry the job first: crate job resume {job.job_id}"
                 raise _Stop(INTAKE, tail.with_steps(error, retry))
-            way_on = "the job cannot succeed on resume; start a new pass with: crate sync land"
+            way_on = f"the job cannot succeed on resume; start a new pass with: {_new_pass(only)}"
             raise _Stop(INTAKE, tail.with_steps(error, way_on), continues=False)
     report.check(
         INTAKE,
@@ -1577,7 +1587,7 @@ def _attended(ctx: Context, report: _Pass, stop: _Attend) -> Envelope:
     elif resume:
         after = (f"then continue the pass: {_continue_command(resume)}",)
     else:
-        after = ("then run the pass again: crate sync land",)
+        after = (f"then run the pass again: {_new_pass(getattr(ctx.args, 'only', None) or ())}",)
     said = tail.attended(report, stop, after=after)
     summary = "the pass " + said.summary
     if stop.step == LAND:
@@ -1935,8 +1945,8 @@ def _sync_land(ctx: Context) -> Envelope:
     pairs = bool(getattr(ctx.args, "pairs", False))
     report = _report(ctx.progress, pairs=pairs, run_id=ctx.run.run_id)
     report.summary[LEFTOVERS_LOG] = str(leftovers.path_of(cfg))
-    taken = _resolve(report, cfg, ctx.args.pass_run) if ctx.args.pass_run else None
     only = tuple(getattr(ctx.args, "only", None) or ())
+    taken = _resolve(report, cfg, ctx.args.pass_run, only) if ctx.args.pass_run else None
     if taken and only:
         _only_continues(report, cfg, taken, only)
     try:
@@ -1944,7 +1954,7 @@ def _sync_land(ctx: Context) -> Envelope:
             preflight(report, cfg)
     except CratekitError as exc:
         # Names the way back (U183).
-        again = _continue_command(taken) if taken else "crate sync land"
+        again = _continue_command(taken) if taken else _new_pass(only)
         raise tail.with_steps(exc, f"then run it again: {again}") from None
     run_id = taken
     try:
@@ -1973,7 +1983,7 @@ def _sync_land(ctx: Context) -> Envelope:
                 _owned(report, cfg)
                 raise _Done(SYNC)
         with report.timed(INTAKE):
-            without = _intake(report, run_id, cfg)
+            without = _intake(report, run_id, cfg, only)
             _owned(report, cfg)
         with report.timed(MISSING):
             listed = _missing(report, run_id, without_cancelled=without)

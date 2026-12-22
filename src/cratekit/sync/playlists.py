@@ -560,37 +560,55 @@ def plan(
     return sweep
 
 
-def _holders(found: Iterable[jobs.Job]) -> dict[str, jobs.Job]:
-    """The newest playlist intake job of each playlist, the one an ``--only`` refusal names."""
-    held: dict[str, jobs.Job] = {}
+def _holders(found: Iterable[jobs.Job]) -> dict[str, tuple[jobs.Job, ...]]:
+    """Every playlist intake job of each playlist, newest first, which an ``--only``
+    refusal reads for the job that holds it."""
+    held: dict[str, list[jobs.Job]] = {}
     for job in found:
         identity = recorded_as(job)
-        if identity and identity not in held:
-            held[identity] = job
-    return held
+        if identity:
+            held.setdefault(identity, []).append(job)
+    return {identity: tuple(found_) for identity, found_ in held.items()}
 
 
-def _way_on(job: jobs.Job | None) -> str | None:
-    """How to carry on the pass that already holds a named playlist (U1167).
+def _holding_step(named: str, reason: Excluded, found: Sequence[jobs.Job]) -> str | None:
+    """The way on for a named playlist an earlier job took or holds (U1167), or None.
 
-    A playlist an earlier pass took, or an open job holds, is that pass's to
-    land, so the refusal names the command that continues it, never a full
-    pass, which would take every playlist ``--only`` left.
+    READ BY THE REASON, so the job named is the one that holds it: the newest
+    succeeded job for a playlist already taken, the newest open one for one
+    held. A pass's job names that pass's ``--pass-run``, which lands it as the
+    pass it is, never a pass without ``--only``. A job queued by hand is said
+    to be one: an open one is cancelled, so ``--only`` can take the playlist
+    as a pass; a succeeded one took it by the hand route, and no pass takes it
+    again, so no command is offered.
     """
-    if job is None:
+    if reason is Excluded.RECORDED:
+        holder = next((job for job in found if job.state is jobs.JobState.SUCCEEDED), None)
+    elif reason is Excluded.IN_FLIGHT:
+        holder = next((job for job in found if job.is_open()), None)
+    else:
         return None
-    run_id = str((job.payload or {}).get("run_id") or "")
+    if holder is None:
+        return None
+    run_id = str((holder.payload or {}).get("run_id") or "")
     if run_id:
-        return f"crate sync land --pass-run {run_id}"
-    if job.is_open():
-        return f"crate job resume {job.job_id}"
-    return None
+        return f"{named} is held by the pass under run {run_id}; land it by continuing that pass: crate sync land --pass-run {run_id}"
+    if holder.is_open():
+        return (
+            f"{named} is held by intake job {holder.job_id}, queued by hand under no pass; "
+            f"cancel it with crate job cancel {holder.job_id}, then run this --only again, "
+            f"which takes it as a pass"
+        )
+    return (
+        f"{named} was taken by intake job {holder.job_id}, queued by hand under no pass, "
+        f"so no pass takes it again"
+    )
 
 
 def _all_taken(
     sweep: Sweep,
     reasons: Mapping[str, Excluded | None],
-    holders: Mapping[str, jobs.Job] | None = None,
+    holders: Mapping[str, Sequence[jobs.Job]] | None = None,
 ) -> None:
     """Refuse, naming each, every playlist ``--only`` names that this pass would not take."""
     names = sweep.names()
@@ -609,19 +627,22 @@ def _all_taken(
             why += f" ({sweep.unreadable[playlist_id]})"
         named = names.get(playlist_id) or playlist_id
         said.append(f"{named} ({playlist_id}): {why}")
-        way = (
-            _way_on((holders or {}).get(playlist_id))
-            if reason in (Excluded.RECORDED, Excluded.IN_FLIGHT)
-            else None
-        )
-        if way:
-            steps.append(f"{named} is held by an earlier pass; land it by carrying that on: {way}")
+        step = _holding_step(named, reason, (holders or {}).get(playlist_id, ()))
+        if step:
+            steps.append(step)
+    rest = [typed for identity, typed in (sweep.named or {}).items() if identity not in refused]
+    steps.append(
+        "or run this --only again for the rest alone: " + ", ".join(repr(one) for one in rest)
+        if rest
+        else "no playlist --only named is one this pass would take, so there is nothing "
+        "to run again with these"
+    )
     raise refuse(
         ONLY_REFUSED,
         f"--only names {len(refused)} playlist(s) this pass would not take: "
         + "; ".join(said)
         + "; nothing was queued",
-        steps=(*dict.fromkeys(steps), "drop from --only each playlist named here, and run it again"),
+        steps=tuple(steps),
         origin=("sync.playlists",),
         detail={
             "refused": {

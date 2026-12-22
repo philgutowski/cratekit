@@ -1081,9 +1081,13 @@ them under `pair_downloads_taken`.
   playlist the account does not list, a name two of its playlists share, and
   one the pass would not take (already marked, taken by an earlier pass, held
   by an open intake job, empty, or a label, set, paired or mirrored playlist)
-  refuse `sync-only-refused` by name before any job is queued; one an
-  earlier pass took or an open job holds names that pass's `--pass-run`, the
-  way it lands. As every pass does, its listing also takes the tracks earlier
+  refuse `sync-only-refused` by name before any job is queued. One an
+  earlier pass took or still holds names that pass's `crate sync land
+  --pass-run RUN`, the way it lands; one an intake job queued by hand holds
+  says so and names `crate job cancel JOB`, after which `--only` takes it as
+  a pass; one a hand job already took is said to be so, with no command. The
+  last step names the rest to run again, or says none is left. Every way on
+  a stopped `--only` pass prints keeps its `--only`, never a full pass. As every pass does, its listing also takes the tracks earlier
   taken playlists still owe (U1113), which land in those playlists' own INBOX
   playlists. `data.summary.only` names the playlists it took under `taken` and those it
   left under `left`, as its `sync.land.sync` row does. Such a pass plans no other source, and leaves

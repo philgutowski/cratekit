@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from cratekit.cli import sync_land
-from cratekit.core import jobs
+from cratekit.core import jobs, rb_writer
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import cli as intake_cli
 from cratekit.intake import missing_cli
@@ -363,7 +363,7 @@ def test_running_an_only_pass_again_names_its_own_continuation_never_a_full_pass
     code, again = drive(["sync", "land", "--only", "Sunrise Edits"])
     assert code == int(ExitCode.PRECONDITION), again
     steps = again["cause"]["remediation"]["steps"]
-    assert f"land it by carrying that on: crate sync land --pass-run {run_id}" in steps[0]
+    assert f"land it by continuing that pass: crate sync land --pass-run {run_id}" in steps[0]
     assert not any("without it" in step for step in steps), "the step sends it to a full pass"
     assert [playlists.playlist_of(job) for job in _playlist_jobs()] == ["pl-1"]
 
@@ -400,3 +400,57 @@ def test_a_shared_name_says_which_playlist_is_new(slim, monkeypatch):
     code, envelope = drive(["sync", "all", "--only", "Twin Name"])
     assert code == int(ExitCode.PRECONDITION), envelope
     assert "(pl-6, it is already marked as taken; pl-7, new)" in envelope["cause"]["message"]
+
+
+# ---------------------------------------------------------------------------
+# Round two's fixes: no way on names a full pass, and a hand job is said to be one
+# ---------------------------------------------------------------------------
+
+
+def test_a_preflight_stop_names_the_same_only_pass_to_run_again(machine, monkeypatch, tail):
+    cfg, script = machine
+    _account(monkeypatch, *FIVE, script=script)
+    monkeypatch.setattr(rb_writer, "rekordbox_running", lambda: True)
+    envelope = exited(
+        drive(["sync", "land", "--only", "Sunrise Edits", "--only", "pl-4"]),
+        ExitCode.REKORDBOX_OPEN,
+    )
+    steps = envelope["cause"]["remediation"]["steps"]
+    assert "then run it again: crate sync land --only 'Sunrise Edits' --only pl-4" in steps
+    assert tail.calls == []
+
+
+def _hand_job(cfg, playlist_id: str) -> jobs.Job:
+    """One intake job for ``playlist_id`` as a person queues it by hand, under no pass."""
+    with jobs.open_store() as store:
+        return intake_cli.queue_playlist(
+            store, cfg, handler_key="intake.playlist", reference=playlist_id,
+            tracks={"tid-1": {"artist": "Probe", "title": "One", "ref": "tid-1"}},
+        )
+
+
+def test_a_playlist_a_hand_queued_job_holds_is_said_to_be_one_and_cancelled(slim, monkeypatch):
+    _account(monkeypatch, *FIVE)
+    hand = _hand_job(slim, "pl-1")
+    code, envelope = drive(["sync", "all", "--only", "pl-1", "--only", "pl-2"])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    first, rest = envelope["cause"]["remediation"]["steps"]
+    assert f"intake job {hand.job_id}, queued by hand under no pass" in first
+    assert f"crate job cancel {hand.job_id}" in first
+    assert "pass under run" not in first and "job resume" not in first
+    assert rest == "or run this --only again for the rest alone: 'pl-2'"
+
+
+def test_a_playlist_taken_by_a_pass_under_a_later_hand_job_names_that_pass(slim, monkeypatch):
+    _account(monkeypatch, *FIVE)
+    queued = exited(drive(["sync", "all", "--only", "pl-1"]))
+    run_id = queued["data"]["summary"]["run_id"]
+    _drive_intake()
+    hand = _hand_job(slim, "pl-1")
+    with jobs.open_store() as store:
+        jobs.cancel(store, hand.job_id)
+    code, envelope = drive(["sync", "all", "--only", "pl-1"])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    first, last = envelope["cause"]["remediation"]["steps"]
+    assert first.endswith(f"crate sync land --pass-run {run_id}")
+    assert last.startswith("no playlist --only named is one this pass would take")

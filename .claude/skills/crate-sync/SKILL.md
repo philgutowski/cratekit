@@ -116,9 +116,12 @@ queued for the next full pass. Never build the route by
 hand (`intake playlist`, `intake missing`, `acquire download`, `intake land`),
 which lands one batch with no INBOX playlist per account playlist, no twin
 and no mark. A refusal `sync-only-refused` names each playlist it cannot take
-and has queued nothing; where an earlier pass already holds a named playlist
-its first step is that pass's `crate sync land --pass-run`, which is the way
-on, never a pass without `--only`. Carry the refusal into the report.
+and has queued nothing. Where an earlier pass holds a named playlist, a step
+names that pass's `crate sync land --pass-run`, the way it lands; where a job
+queued by hand holds it, a step names `crate job cancel` for it, after which
+the same `--only` takes it as a pass. Every way on a stopped `--only` pass
+prints keeps its `--only`; never run a pass without it in its place. Carry
+the refusal into the report.
 `data.summary.only.left` of the run that started the pass names the new
 playlists left for the next pass, which the report lists; keep it, since a
 pass continued with `--pass-run` alone, as any pass is, does not list the
