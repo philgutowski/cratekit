@@ -17,7 +17,8 @@ track and carries its row's picture.
 
 ONE QUESTION PER FILE (U289): every source is asked the title past the naming
 verb's ``KEY - BPM - `` head (:func:`titles.question`), and its rows are
-matched against the file's own text.
+matched against the file's own text. Discogs alone asks a miss once more, by
+the first credited artist (U1197).
 
 ``no-hit`` NEEDS EVERY SOURCE ASKED TO HAVE SAID MISS: one beside an unread
 source is no absence, so the hit names the unread and the file stays askable.

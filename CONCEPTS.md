@@ -112,17 +112,17 @@ The injected component that asks the record catalogues for a track's genre,
 shops in `tagging/shops.py` (U306): Discogs through its API with a person's token, then
 Beatport when Discogs gives no genre (U282; U244 asked Beatport first). A
 Discogs decline gives way to Beatport, and a file Discogs tagged with no
-picture asks Beatport for its cover only. Every source is asked one question
-per file, the artist and the title read past the naming verb's head and marker
+picture asks Beatport for its cover only. Every source is asked the same
+question about a file, the artist and the title read past the naming verb's head and marker
 (`titles.question`, U289), and matches its rows against the file's own text,
 for a file with no title tag its name past the older naming's `_PN` tail
 (`titles.name_title`, R-1724); Discogs also takes a release only when it
 writes a mix the file's title names by its maker (`titles.named_versions`,
-U318), and asks a file it missed once more by its first credited artist with a
-feature credit left out (`titles.first_credited`, `titles.without_feature_credit`,
-U1197), a maker being the mix's words that are neither version words nor
+U318), a maker being the mix's words that are neither version words nor
 `titles.MIX_DESCRIPTIONS`, folded as a name is, accents off and "ø", "æ",
-"œ", "ß", "đ", "ł" and "þ" spelled plain (U324).
+"œ", "ß", "đ", "ł" and "þ" spelled plain (U324). Discogs alone is asked a second
+question, after a miss: the first credited artist, with a feature credit left
+out (`titles.first_credited`, `titles.without_feature_credit`, U1197).
 Traxsource and Bandcamp, which answered a bot check, are no longer searched
 (their searchers removed, U1072) and are still counted in old records. Each source answers one of
 `matched`, `miss`, `unreachable`, `blocked` (bot check, block page, spent rate

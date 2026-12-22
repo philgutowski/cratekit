@@ -1782,7 +1782,9 @@ crate route pending
   alone with the featured artist left out, so "Aurora Bloom, Tide" is asked
   again as "Aurora Bloom"; the answer must still match the file's own title
   and mix, and a release found that way must carry one of the file's artists
-  by their whole name. Each answer in the record says which question it
+  by their whole name. One act whose own name holds an "&" or a comma, "Salt &
+  Harbor", is read as several artists here, so after a miss it is asked again
+  as "Salt". Each answer in the record says which question it
   answers under `question`, `first` or `second` for Discogs and empty for
   every other source, and the second's note says what was asked. The second
   question adds at most four requests to a file. A Discogs style no folder holds is written nowhere and is

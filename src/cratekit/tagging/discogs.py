@@ -17,7 +17,7 @@ track. Any other answer ends the file, and so does a second question that would
 be the first again. THE BOUND: a question is one search and at most
 ``DISCOGS_RELEASES_READ`` releases, so the second adds at most four requests to
 a file and a file spends at most eight; no release is read twice. The match
-still reads the file's own text, and asked under a shorter artist a release must
+still reads the file's own text, and on the second question a release must
 also carry one of the file's artists as a whole name. The outcome's ``question``
 says which one it answers.
 
@@ -281,8 +281,9 @@ def _release_carries(
     before.
 
     With ``whole_name`` the credit must also hold one of the file's artists
-    whole (U1197): the shared matcher reads part of a name, and "Above" asked
-    alone finds releases "Above & Tide" never did, "Above The Rest"'s among them.
+    whole (U1197): the shared matcher reads part of a name, and a shorter
+    question finds releases the first never did, those of "Above The Rest" for
+    "Above & Tide" among them.
     """
 
     def by_the_artist(credited: str) -> bool:
@@ -468,7 +469,7 @@ class DiscogsAsker:
         # No artist matches no release, so there is nothing to ask again.
         if not alone or (alone, shed) == (by, bare):
             return first
-        second = self._search(artist, title, alone, shed, read, whole_name=alone != by)
+        second = self._search(artist, title, alone, shed, read, whole_name=True)
         asked = f"asked again as {alone}, {shed}"
         note = "; ".join(part for part in (first.note, asked, second.note) if part)
         return replace(second, question=SECOND_QUESTION, note=self._scrub(note))

@@ -151,7 +151,7 @@ def test_the_second_question_asks_the_title_read_past_its_head():
     ("Aurora Bloom vs. Tide", "Aurora Bloom"), ("Aurora Bloom feat. Tide", "Aurora Bloom"),
     ("Aurora Bloom (ft Tide)", "Aurora Bloom"), ("Aurora Bloom; Tide", "Aurora Bloom"),
     ("Aurora Bloom / Tide", "Aurora Bloom"), ("Marsh X, Tide", "Marsh X"),
-    (", Tide", ", Tide"), ("", ""),
+    ("Aurora Bloom\x00Tide", "Aurora Bloom"), (", Tide", ", Tide"), ("", ""),
 ])
 def test_the_first_artist_of_a_credit_is_read_as_written(credit, first):
     assert titles.first_credited(credit) == first
@@ -160,6 +160,7 @@ def test_the_first_artist_of_a_credit_is_read_as_written(credit, first):
 @pytest.mark.parametrize(("title", "left"), [
     ("Sunrise (Sun ft. Tide Remix) (Live)", "Sunrise"), ("Sunrise - FT Tide", "Sunrise"),
     ("feat. Tide", "feat. Tide"), ("() feat. Tide", "() feat. Tide"), ("(Intro) feat. Tide", "(Intro)"),
+    ("(Sunrise feat. Tide)", "(Sunrise feat. Tide)"),
 ])
 def test_a_credit_leaves_a_title_whole_or_not_at_all(title, left):
     assert titles.without_feature_credit(title) == left
@@ -187,6 +188,20 @@ def test_the_second_question_takes_only_a_release_by_an_artist_of_the_file(credi
     """The shared matcher reads part of a name, so "Aurora Bloom Orchestra" passes it."""
     catalogue = Catalogue({(ALONE, TITLE): found(5)}, {5: page(5, TITLE, artist=credited)})
     assert asker(catalogue).ask(BOTH, TITLE).answer.value == answer
+
+
+def test_a_title_shortened_alone_is_held_to_the_whole_name_too():
+    catalogue = Catalogue({(ALONE, TITLE): found(5)}, {5: page(5, TITLE, artist="Aurora Bloom Orchestra")})
+    said = asker(catalogue).ask(ALONE, f"{TITLE} feat. Tide Marsh")
+    assert (said.answer, said.question) == (searchers.Answer.MISS, "second")
+
+
+def test_a_miss_keeps_what_the_first_question_refused_a_release_for():
+    catalogue = Catalogue({(BOTH, TITLE): found(5)}, {5: page(5, f"{TITLE} (Dune Remix)")})
+    assert asker(catalogue).ask(BOTH, f"{TITLE} (Marsh Remix)").note == (
+        "Discogs release 5 holds no track with this version (marsh); "
+        "asked again as Aurora Bloom, Sunrise Mood"
+    )
 
 
 def test_the_first_question_still_takes_part_of_a_name_as_before():

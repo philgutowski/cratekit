@@ -40,7 +40,7 @@ description = "a second question takes a release by part of an artist's name"
 file = "src/cratekit/tagging/discogs.py"
 surface = "user"
 tests = ["tests/test_discogs_second_question.py", "tests/test_discogs_question.py", "tests/test_discogs_searcher.py", "tests/test_discogs_version.py", "tests/test_title_matcher.py"]
-old = '''shed, read, whole_name=alone != by)'''
+old = '''shed, read, whole_name=True)'''
 new = '''shed, read, whole_name=False)'''
 
 [[rows]]

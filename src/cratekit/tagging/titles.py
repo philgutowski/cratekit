@@ -685,9 +685,11 @@ def _credit_words(part: str) -> set[Words]:
 #: What joins a second artist to the first where a credit is split to be asked.
 #: Stricter than :data:`_CREDIT_JOIN`, which only compares names: a mark or a
 #: word counts only as it is written between names, so "AC/DC", "R&B Allstars"
-#: and "10,000 Maniacs" are one artist, and so is "Malcolm X".
+#: and "10,000 Maniacs" are one artist, and so is "Malcolm X". A NUL is what an
+#: ID3 tag of several artists is read back with. One act named with a spaced
+#: "&", "Salt & Harbor", cannot be told from two artists and is split.
 _SECOND_ARTIST = re.compile(
-    rf";|,\s|\s[&/+]\s|\s[(\[]?(?:{'|'.join(sorted(_CREDIT_WORDS))})(?:\.\s*|\s+)(?=\S)", re.IGNORECASE
+    rf"[;\x00]|,\s|\s[&/+]\s|\s[(\[]?(?:{'|'.join(sorted(_CREDIT_WORDS))})(?:\.\s*|\s+)(?=\S)", re.IGNORECASE
 )
 
 
