@@ -36,6 +36,12 @@ public enum RehearsalVerdict: Equatable, Sendable {
 
     /// `land_native.APP_MAY_APPLY`: the verdicts the engine lets the app apply over.
     public var appMayApply: Bool { self == .equal || self == .differsInPaths || self == .skipped }
+
+    /// The verdicts the rekordbox pair gate is approved over (U1186):
+    /// `rehearsal_verbs.assert_may_apply` refuses every actor unless the
+    /// rehearsal is equal or none was required, and it writes no
+    /// `differs-in-paths`, so that word allows nothing here.
+    public var pairMayApply: Bool { self == .equal || self == .skipped }
 }
 
 /// One fact a gate showed, read generically: a scalar as a line, a list as a
@@ -70,7 +76,8 @@ public struct GateScreen: Equatable, Sendable {
     public let cut: [String]
     /// Why no screen can be shown, and the command that shows it again.
     public let missing: MissingScreen?
-    /// The landing's verdict, nil for any other gate.
+    /// The rehearsal's verdict on the landing's gate and the rekordbox pair
+    /// gate (U1186), nil for any other gate.
     public let verdict: RehearsalVerdict?
     /// The differing lines the verdict carries, as the screen kept them.
     public let verdictLines: [String]
@@ -96,6 +103,15 @@ public struct GateScreen: Equatable, Sendable {
     /// The paired playlists' two gates (U1089), `pair_model.REKORDBOX_GATE` and `ACCOUNT_GATE`.
     public static let pairRekordboxGate = "sync.pair.rekordbox"
     public static let pairAccountGate = "sync.pair.account"
+    /// The gates the app never applies (U1186): each verb refuses an answer
+    /// the app records, so the window offers only the no answer and says who
+    /// answers it, `what` naming the approval. A Python test reads this
+    /// declaration and holds it to the gates whose verbs refuse the app.
+    public static let appNeverApplies: [(gate: String, what: String)] = [
+        (gate: "intake.unland.confirm", what: "A false match removal"),
+    ]
+    /// The gates whose screen carries a rehearsal verdict the app reads (U964, U1186).
+    public static let verdictGates: Set<String> = [landingGate, pairRekordboxGate]
     /// `pair_screen.CALLS_FACT`: the call ceiling the verb continued from this screen needs.
     public static let callsFact = "calls to continue"
     /// Each count the swipe apply gate leads with, the phone's five (U1010, U1024),
@@ -146,8 +162,8 @@ public struct GateScreen: Equatable, Sendable {
         let shown = gate["shown"]?.objectValue ?? [:]
         var verdict: RehearsalVerdict?
         var verdictLines: [String] = []
-        if name == landingGate {
-            // A landing whose screen lost its verdict reads as an unknown one,
+        if verdictGates.contains(name) {
+            // A screen that lost its verdict reads as an unknown one,
             // so apply stays unavailable; never as equal.
             let word = shown[verdictFact]?["verdict"]?.stringValue
             verdict = word.map(RehearsalVerdict.init(word:)) ?? .unrecognised("not shown")
@@ -162,7 +178,7 @@ public struct GateScreen: Equatable, Sendable {
             kind: gate["kind"]?.stringValue, prompt: gate["prompt"]?.stringValue,
             options: options, explicit: gate["explicit"]?.boolValue,
             writesDatabase: writes, digest: gate["digest"]?.stringValue,
-            facts: facts(shown, leaving: name == landingGate ? [verdictFact] : []),
+            facts: facts(shown, leaving: verdictGates.contains(name) ? [verdictFact] : []),
             cut: cutLines(gate["cut"]), missing: missing,
             verdict: verdict, verdictLines: verdictLines,
             counts: counts,
@@ -292,21 +308,45 @@ public struct GateScreen: Equatable, Sendable {
             return "No screen of this gate can be shown (\(missing.reason)); show it again with \(missing.command)"
         }
         guard options.contains(option) else { return "\(option) is not one of this gate's options" }
+        if let what = neverApplied, !isNoAnswer(option) {
+            return "\(what) is answered only by a person at the terminal: \(terminalCommand(option))"
+        }
         if writesDatabase, !isNoAnswer(option), let held = backupHold?.holdsApproval {
             return held
         }
-        if let verdict, !isNoAnswer(option), !verdict.appMayApply {
+        if let verdict, !isNoAnswer(option), !mayApply(verdict) {
+            if name == Self.pairRekordboxGate {
+                return "\(option) is unavailable: \(verdict.words.lowercasedFirst), and the app approves"
+                    + " rekordbox playlist changes only over a rehearsal equal to this plan, or a plan that needs none"
+            }
             return "\(option) is unavailable: \(verdict.words.lowercasedFirst), and the app"
                 + " applies a landing only over a rehearsal that is equal or differs only in paths"
         }
         return nil
     }
 
+    /// Whether the app may answer yes over `verdict` at this gate.
+    func mayApply(_ verdict: RehearsalVerdict) -> Bool {
+        name == Self.pairRekordboxGate ? verdict.pairMayApply : verdict.appMayApply
+    }
+
+    /// The approval's name when the app never applies this gate, else nil.
+    public var neverApplied: String? {
+        Self.appNeverApplies.first { $0.gate == name }?.what
+    }
+
+    /// The command a person at the terminal answers `option` with.
+    public func terminalCommand(_ option: String) -> String {
+        "crate run decide \(runId) \(name) \(option) --continue"
+    }
+
     /// The buttons the window offers (U1064), the no answers first. On a
     /// summarised gate an option that cannot be answered is left out, since
-    /// the summary says why; on any other it stays, shown disabled.
+    /// the summary says why; on any other it stays, shown disabled, but for
+    /// a gate the app never applies, which offers its no answers alone (U1186).
     public var offeredOptions: [String] {
-        let shown = summary == nil ? options : options.filter { unavailable($0) == nil }
+        var shown = summary == nil ? options : options.filter { unavailable($0) == nil }
+        if neverApplied != nil { shown = shown.filter(isNoAnswer) }
         return shown.filter(isNoAnswer) + shown.filter { !isNoAnswer($0) }
     }
 

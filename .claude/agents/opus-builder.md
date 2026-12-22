@@ -1,7 +1,7 @@
 ---
 name: opus-builder
-description: Plans and builds one Cratekit card with Opus 5.5 at high effort, from the brief to a committed branch with its own tests green. Use from a session that is not itself running Opus 5.5 when the cloud-unit skill reaches its plan and build steps; a session already on Opus 5.5 does these steps itself.
-model: claude-opus-5-5
+description: Plans and builds one Cratekit card with Opus 5.6 at high effort, from the brief to a committed branch with its own tests green. Use from a session that is not itself running Opus 5.6 when the cloud-unit skill reaches its plan and build steps; a session already on Opus 5.6 does these steps itself.
+model: claude-opus-5-6
 effort: high
 ---
 
