@@ -4420,3 +4420,54 @@ the owed rows out of a filtered pass, a second seam. Ledger only.
 **Measured cost.** Not driven. A local session reading the old note may land hand taken playlists as one batch until it is corrected, which `inbox split` then puts right.
 
 **Closes when:** a local session points the note at GUIDE's two U1171 paragraphs. Ledger only.
+
+---
+
+## R-2866. A pair plan whose rehearsal was of older write code, and which no longer needs one, is never approvable from the app
+
+**Found:** at the review of #1675, U1186, 2026-12-22.
+
+**The mechanism.** The app approves the rekordbox pair gate only over an
+`equal` or `skipped` verdict (`RehearsalVerdict.pairMayApply`, U1186). When a
+plan's digest was rehearsed under older write code and the verb has since been
+proven under today's, `rehearsal_verbs.verdict` reads `differs-in-writes`,
+yet the rule requires no rehearsal, so `assert_may_apply` lets any actor apply.
+The pass's `sync pair --rehearse --if-required` answers `skipped` and does not
+show the gate again (`sync_pair_step.rehearse`), so the screen keeps
+`differs-in-writes` and the app withholds Approve. The window's advice now
+names a terminal `crate --run RUN sync pair --rehearse`, which does clear it.
+
+**Measured cost.** Read from the code, not driven: it needs a release while
+the pair waits and then a proof of the new write code. A person sees no
+Approve on a gate the engine would apply, and answers it at the terminal or
+rehearses again. Nothing is written wrong; the app is only more conservative
+than the engine.
+
+**Closes when:** the pair gate's screen says whether its rehearsal is
+required, and the app reads that beside the verdict, as the engine does.
+Ledger only: an answer withheld, never one offered that the engine refuses.
+
+---
+
+## R-2867. The check that holds the app's never applies set to the engine finds a refusal only through answered_by_app
+
+**Found:** at the review of #1675, U1186, 2026-12-22.
+
+**The mechanism.** `tests/test_app_never_applies.py` finds the verbs that
+refuse an answer the menu bar app records by the modules under `src/cratekit`
+that call `answered_by_app(`, and classifies each against one gate. A verb that
+refuses the app by another route, such as comparing `approving_actor(ctx,
+spec)` (`cli/output.py`) with `session.APP_ACTOR`, is not seen, and neither is
+a second refusing gate in a module already classified. The reviewer planted such a
+module in a copy of `src/` and the check still passed.
+
+**Measured cost.** None today: each of the eight callers of `approving_actor`
+passes the actor to `rehearsal_verbs.assert_may_apply` or into a payload, and
+none refuses the app, so no producer exists. A later verb that refuses the
+app by that route would leave the app offering an Apply the engine refuses
+after the tap, which the engine still refuses with nothing written.
+
+**Closes when:** the refusal of an app answer goes through one named helper
+(or a gate declaration carries it), and the check reads that rather than a
+call site's text. Ledger only: a maintainer facing gap in a test, with
+nothing to produce it yet.

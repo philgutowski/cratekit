@@ -492,7 +492,11 @@ what it sent.
 
 The window's Sync and night pass section shows the schedule as `crate schedule
 show` reads it: installed or off, the time, whether launchd holds it, the next
-run and the `crate` it runs. Pick a slot (03:17, 06:00, 12:00, 13:30, 18:00)
+run and the `crate` it runs, and `Night retry pending:` with the retry's
+number, hour and tries left when a night refused for no internet scheduled one
+(U1186); nothing when none is pending, the verb's own words as a problem when
+it could not read the retry, and `Night retry: not shown by this crate` when
+`show` carries no retry at all. Pick a slot (03:17, 06:00, 12:00, 13:30, 18:00)
 or type any HH:MM on the 24 hour clock, then Save: a time `--at` would refuse
 (25:00, 7.30, nothing) is refused there and runs nothing; otherwise it runs
 `crate schedule install --at HH:MM`, then reads `show` back and says what
@@ -620,7 +624,14 @@ phone's word, any other option its own word with a capital, and what is sent
 stays the option itself. Approve is the default only when it can be answered,
 and on a landing whose verdict is not equal or differs only in paths it is
 not offered at all, the summary saying why, and the engine refuses the app's
-answer there in any case (U964). Every option but the no answer (`abort`,
+answer there in any case (U964). The paired playlists' rekordbox gate reads
+its rehearsal's verdict the same way (U1186): Approve is offered only when the
+rehearsal is equal to the plan or the plan only adds and needed none, a
+verdict the screen lost reading as unknown, never as equal, and the summary
+saying why. A gate whose verb refuses any answer the app records, the false
+match removal (`intake.unland.confirm`), offers Dismiss alone and says in view
+that it is answered only by a person at the terminal, naming the command,
+`crate run decide RUN intake.unland.confirm apply --continue`. Every option but the no answer (`abort`,
 `stop` or `skip`), and every option of an explicit gate, asks one
 confirmation that names the act (`Approve this landing?`, `Approve these
 swipes?`, or the approval's plain name), says what happens in the summary's
@@ -2287,7 +2298,8 @@ first.
 The removal is rehearsed on a scratch copy before the gate, and the gate,
 `intake.unland.confirm`, is explicit: answer it with `crate run decide` as a
 person. An answer the menu bar app or a phone records refuses, since only
-`crate swipe apply` writes the database with no person at its gate. rekordbox
+`crate swipe apply` writes the database with no person at its gate, so the
+app's approval window offers only Dismiss there and names that command (U1186). rekordbox
 and its agent must be quit and both backups under five days old, as for every
 live write. On `apply` the plan is made again; anything changed since refuses
 `decision-stale` with nothing written. The rows leave the way `crate swipe
@@ -2909,8 +2921,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   the same step. A night pass and the menu bar app's Sync plan it too
   (`crate sync land --pairs`) and stop at its gates answering neither; the
   app's approval window shows each twin and Tidal playlist with the tracks it
-  adds, takes off and queues, and finishes it on your Approve, once the
-  pass has rehearsed its rekordbox half where the rule requires it. A sync with
+  adds, takes off and queues, and on the rekordbox side the rows it keeps,
+  counted under `kept, relinked to a new release` and `kept, withdrawn by the
+  service` and listed under their playlist (U1186), and finishes it on your
+  Approve, once the pass has rehearsed its rekordbox half where the rule
+  requires it; until the rehearsal reads equal, or none was required, the
+  window offers no Approve and says why. A sync with
   nothing to write asks no gate: no marked pair, or every pair already the
   same list as its last sync recorded. A pair whose two sides changed alike
   since (a track added on both) still asks, since its record must take the
