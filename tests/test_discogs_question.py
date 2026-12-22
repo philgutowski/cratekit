@@ -278,6 +278,9 @@ def test_an_untagged_name_with_no_head_is_asked_as_before(tmp_path, silence):
 #: The shared matcher's corpus, both ways round and headed (``test_title_matcher``).
 CORPUS = [*SAME, *DIFFERENT, *HEADED, *HEADED_NOT]
 
+#: The corpus titles whose last group holds a group, asked without all of it (U1200).
+NESTED_ASKED = {"Sunrise Mood (Mike's (Dub) Mix)": "Sunrise Mood"}
+
 
 @pytest.mark.parametrize(("searched", "found"), CORPUS)
 def test_every_matcher_corpus_case_keeps_its_verdict_when_asked_past_its_head(searched, found):
@@ -307,7 +310,8 @@ def test_every_matcher_corpus_case_keeps_its_verdict_when_asked_past_its_head(se
         assert hit.asked.title == searched
     # Discogs sets a trailing round group aside and asks a title that is only one whole.
     asked = hit.asked.title.strip()
-    assert question["track"] == (re.sub(r"\s*\([^()]*\)\s*$", "", asked).strip() or asked)
+    flat = re.sub(r"\s*\([^()]*\)\s*$", "", asked).strip() or asked
+    assert question["track"] == NESTED_ASKED.get(asked, flat)
 
 
 def test_the_headed_cases_are_asked_past_their_head():
