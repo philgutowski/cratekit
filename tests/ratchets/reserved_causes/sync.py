@@ -22,6 +22,8 @@ KEBAB_LITERALS = {
         'changed-since-plan',
         'internal-error',
         'job-unfinished',
+        # 2026-12-22, U1168: a job's tracks are not read with the music folder gone.
+        'library-volume-unmounted',
         'not-listed',
         'reports-unreadable',
         'rows-outstanding',
@@ -250,7 +252,8 @@ LITERAL_HOLDERS = {
     'sync/artifacts.py': ['sync-artifacts-unusable'],
     'sync/leftovers.py': ['sync-leftovers-unusable'],  # 2026-12-09, U1088.
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
-    'sync/mark_cli.py': ['internal-error', 'sync-mark-record-unusable'],
+    # 2026-12-22, U1168: the music folder refusal of a job's reading.
+    'sync/mark_cli.py': ['internal-error', 'library-volume-unmounted', 'sync-mark-record-unusable'],
     'sync/mark_record.py': ['sync-mark-record-unusable'],
     'sync/marks.py': ['sync-marks-blocked'],
     # 2026-11-22, U304: sync pair's verb split into its modules.

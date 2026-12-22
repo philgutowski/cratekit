@@ -2290,7 +2290,10 @@ intake-JOB_ID` lets it go. A track the download of the job's own list
 job a sync pass queued is refused, naming its pass, unless every track it
 asked for was already owned, and so is one `sync pair` or the account mirror
 queued, which asked for part of its playlist only; a playlist with a track
-still outstanding is refused by name. A pass's run id given in place of a job
+still outstanding is refused by name, with the commands that land it
+(`crate intake missing --job`, `crate acquire download`, `crate intake land
+FOLDER`). The job's tracks are read against the library as it stands, so one
+landed since the job ran is owned (U1168). A pass's run id given in place of a job
 is refused naming the playlist jobs that run queued.
 
 **A playlist whose every track is already owned** lands nothing, so no
@@ -2736,7 +2739,7 @@ proven.
 
 ```bash
 crate sync twins
-crate sync twins --job JOB_ID    # a playlist taken with every track already owned
+crate sync twins --job JOB_ID    # a playlist taken owned whole, or by hand once what it lacked landed
 crate sync pair
 crate sync release ACCOUNT_ID    # or --all
 crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID
@@ -2749,8 +2752,15 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist already in a year folder on the account. `sync twins --job`
   (repeatable) makes the twin of the playlist one intake job took, by hand or
   in a pass, when every track it asked for was already owned, filed or not,
-  into its home (below), else the year filing reads (its mark's in local time, else this year); a job one track
+  into its home (below), else the year filing reads (its mark's in local time, else this year); a pass's job one track
   short is refused, and a playlist already paired is counted, never planned.
+  A job by hand is read against the library as it stands (U1168): once the
+  tracks it lacked have landed (`crate intake land FOLDER`, with no pass) it
+  gets its twin, each track owned now or settled for good. A track refused
+  for good by the download of its list, a version question still open, or one
+  you answered rejected is left off the twin and named under its missing
+  tracks; a track still missing refuses, naming it and the commands that
+  land it, then `sync twins --job` again.
 - **A twin lands in the rekordbox folder its Tidal folder names (U1133).** A
   Tidal playlist directly in a Tidal root folder named as one rekordbox top
   level folder, matched as `library.keep_folders` are (case and inner spaces
