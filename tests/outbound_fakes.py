@@ -62,6 +62,8 @@ PROTOCOL_METHODS = frozenset(
         "remove_legacy_folder",
         # U226. Reads nothing: the record of the readings writes were judged by.
         "read_backs",
+        # U1201. Reads nothing: what the account's own writes left on a playlist.
+        "writes_left",
         # U231. One judged reading of a playlist an order was sent to.
         "settled_order",
     }
@@ -368,6 +370,7 @@ class FakeAccount:
         expect: tuple[str, ...] | None = None,
         begun: Callable[[tuple[str, ...], tuple[str, ...]], Any] | None = None,
         agreed: tuple[str, ...] | None = None,
+        left: tuple[str, ...] | None = None,
     ) -> tuple[str, ...]:
         """Put the asked tracks it holds once in the asked order, by the adapter's rule. One write.
 
@@ -376,8 +379,10 @@ class FakeAccount:
         ``expect`` is recorded in :attr:`expected`. ``begun`` is called (U231) with
         the order moved from and the order the moves leave, before the first move and
         only when something moves, and its recorder before each move (R-1394).
+        ``left`` (U1201) is taken and not read, since nothing here declares a count.
         ``agreed`` is recorded in :attr:`agreed` (R-1411). Returns the order left.
         """
+        del left
         self.expected.append((playlist_id, None if expect is None else tuple(expect)))
         if agreed is not None:
             self.agreed.append((playlist_id, tuple(agreed)))
@@ -430,6 +435,11 @@ class FakeAccount:
         self.titles.pop(playlist_id, None)
         self.placed.pop(playlist_id, None)
         self.root_removed.append((playlist_id, kind))
+
+    def writes_left(self, playlist_id: str) -> tuple[str, ...] | None:
+        """Nothing said: this account declares no count a write could leave stale (U1201)."""
+        del playlist_id
+        return None
 
     def read_backs(self) -> tuple[dict, ...]:
         """What :attr:`judged` holds, as the adapter's record of its read backs (U226)."""

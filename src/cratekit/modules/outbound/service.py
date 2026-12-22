@@ -101,6 +101,14 @@ class RemoteAccount(Protocol):
         """
         ...
 
+    def writes_left(self, playlist_id: str) -> tuple[str, ...] | None:
+        """The tracks this account's own additions and removals left the playlist, or None (U1201).
+
+        Asks the provider nothing. None when it wrote nothing there since its
+        last order, or began from a reading the declared count did not match.
+        """
+        ...
+
     def match_track(
         self, *, identity: str, isrc: str = "", title: str = "", artist: str = "",
         agree: bool = False, album: str = "", any_agreeing: bool = False,
@@ -264,6 +272,7 @@ class RemoteAccount(Protocol):
         begun: Callable[[tuple[str, ...], tuple[str, ...]], Callable[[int, int], None] | None]
         | None = None,
         agreed: tuple[str, ...] | None = None,
+        left: tuple[str, ...] | None = None,
     ) -> tuple[str, ...]:
         """Put one playlist's tracks in this order, and change nothing else (U130).
 
@@ -283,6 +292,11 @@ class RemoteAccount(Protocol):
         may have reached the provider and how many it accepted, and told again
         with the first brought down after a 412 that changed nothing (R-1394);
         whatever the recorder raises sends no further move.
+
+        A playlist declaring FEWER tracks than are read (U1201) is ordered only
+        when every reading agrees and holds what this run's own writes left:
+        ``left``, recorded by an earlier command of the run from
+        :meth:`writes_left`, else this account's own.
         """
 
     def settled_order(self, playlist_id: str, *, wait: float = 0.0) -> tuple[str, ...] | None:
