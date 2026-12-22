@@ -772,6 +772,100 @@ def ledger_entries(text: str) -> list[tuple[int, str]]:
 #: How many headings a ledger search prints before it counts the rest.
 SEARCH_CAP = 25
 
+#: An identifier more open entries name than this is too common to point at one
+#: place (a module every guard finding cites), so it is never warned on (U1191).
+OVERLAP_CAP = 5
+
+#: A backtick span is an identifier only whole: a test path, optionally with its
+#: test, a test function, a path under src or scripts, a dotted name or a name
+#: with an underscore, each optionally called. A span with a space, a bare word
+#: and a dotted file name are never one.
+_SPAN = re.compile(r"`([^`\n]+)`")
+_IDENTIFIER = re.compile(
+    r"(?:tests/[\w./-]+\.py(?:::\w+)?"
+    r"|(?:src|scripts)/[\w./-]+(?:::\w+)?"
+    r"|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+"
+    r"|\w*[A-Za-z]\w*_\w*|_\w*[A-Za-z]\w*)"
+    r"(?:\(\))?"
+)
+_FILE_SUFFIXES = frozenset(
+    "md toml json txt py yml yaml sh db xml csv html swift plist log cfg ini lock".split()
+)
+_CLOSED = re.compile(r"^\*\*Closed", re.MULTILINE)
+
+
+def identifiers(text: str) -> set[str]:
+    """The tests and symbols a text names in backticks, as U1191 reads them."""
+    found = set()
+    for span in _SPAN.findall(text):
+        span = span.strip()
+        if not _IDENTIFIER.fullmatch(span):
+            continue
+        name = span.removesuffix("()")
+        if "/" not in name and "." in name and name.rsplit(".", 1)[1] in _FILE_SUFFIXES:
+            continue
+        found.add(name)
+    return found
+
+
+def ledger_texts(ledger: Path | None = None) -> list[str]:
+    """Every ledger file's text, or OSError naming the one that cannot be read."""
+    source = LEDGER if ledger is None else ledger
+    if not source.is_file():
+        # A missing ledger is not an empty one, or an overlap reads as none.
+        raise FileNotFoundError(f"no residual ledger at {source}")
+    texts = []
+    for path in ledger_files(source):
+        try:
+            texts.append(path.read_text())
+        except (OSError, UnicodeDecodeError) as exc:
+            raise OSError(f"cannot read {path}: {exc}") from exc
+    return texts
+
+
+def shared_identifiers(
+    new_bodies: list[tuple[object, str]], ledger_texts: list[str], cap: int = OVERLAP_CAP
+) -> list[tuple[object, str, object, str]]:
+    """``(new, identifier, other, other's title)`` per identifier a new body shares.
+
+    ``new_bodies`` is ``(key, text)`` in landing order. The other is an open
+    ledger entry's number, or an earlier new body's key with its title read
+    from its own heading or frontmatter; an identifier on more than ``cap``
+    open entries is skipped, and a closed entry is never read.
+    """
+    open_entries = []
+    for text in ledger_texts:
+        for number, entry in ledger_entries(text):
+            if _CLOSED.search(entry):
+                continue
+            match = _HEADING.match(entry.split("\n", 1)[0])
+            open_entries.append((number, match[2] if match else "", identifiers(entry)))
+    counts: dict[str, int] = {}
+    for _, _, names in open_entries:
+        for name in names:
+            counts[name] = counts.get(name, 0) + 1
+    common = {name for name, count in counts.items() if count > cap}
+    rows = []
+    earlier: list[tuple[object, str, set[str]]] = []
+    for key, text in new_bodies:
+        names = identifiers(text) - common
+        for number, title, theirs in open_entries:
+            rows += [(key, name, number, title) for name in sorted(names & theirs)]
+        for other, title, theirs in earlier:
+            rows += [(key, name, other, title) for name in sorted(names & theirs)]
+        title = re.search(r"^(?:title:|## R-\d+\.)\s*(.+?)\s*$", text, re.MULTILINE)
+        earlier.append((key, title[1] if title else "", names))
+    return rows
+
+
+def overlap_lines(rows: list[tuple[object, str, object, str]], label) -> list[str]:
+    """One line per new and other pair, every identifier they share named once."""
+    pairs: dict[tuple[object, object], tuple[list[str], str]] = {}
+    for new, name, other, title in rows:
+        pairs.setdefault((new, other), ([], title))[0].append(f"`{name}`")
+    return [f"{label(new)} names {', '.join(names)}, as {label(other)} does: {title}"
+            for (new, other), (names, title) in pairs.items()]
+
 
 def search_residuals(
     words: list[str], ledger: Path | None = None, cap: int = SEARCH_CAP
@@ -848,7 +942,7 @@ def residual_file_problems(folder: Path | None = None) -> list[str]:
 
 
 def land_residuals(
-    ledger: Path | None = None, folder: Path | None = None
+    ledger: Path | None = None, folder: Path | None = None, overlaps: list | None = None
 ) -> list[tuple[int, str, bool]]:
     """Number every waiting residual, append it to the ledger, delete its file.
 
@@ -869,6 +963,7 @@ def land_residuals(
         raise ValueError("; ".join(problems))
     if not parsed:
         return []
+    before = ledger_texts(ledger)
     text = ledger.read_text()
     titles = residual_titles(ledger)
     # A landed file can come back through a conflict; never number it twice.
@@ -882,11 +977,15 @@ def land_residuals(
         raise ValueError("; ".join(again))
     number = max(titles, default=0)
     landed = []
+    entries = []
     for path, meta, body in parsed:
         number += 1
-        text = text.rstrip("\n") + "\n\n---\n\n"
-        text += f"## R-{number}. {meta['title']}\n\n**Found:** {meta['found']}\n\n{body}\n"
+        entry = f"## R-{number}. {meta['title']}\n\n**Found:** {meta['found']}\n\n{body}\n"
+        text = text.rstrip("\n") + "\n\n---\n\n" + entry
+        entries.append((number, entry))
         landed.append((number, meta["title"], meta.get("issue") == "yes"))
+    if overlaps is not None:
+        overlaps.extend(shared_identifiers(entries, before))
     ledger.write_text(text)
     archive_ledger(ledger)
     for path, _, _ in parsed:
@@ -1159,6 +1258,17 @@ def _refuse(message: str, code: int) -> int:
     return code
 
 
+def _print_overlaps(rows: list, advice: str) -> None:
+    """The warnings U1191 adds; a warning never refuses."""
+    if not rows:
+        return
+    lines = overlap_lines(rows, lambda key: f"R-{key}" if isinstance(key, int)
+                          else f"docs/residuals/{key}")
+    print("\nA NEW ENTRY NAMES what another already names:")
+    _print_all(lines)
+    print(f"Read them: {advice}.")
+
+
 def cmd_residuals(args) -> int:
     """List the residuals waiting for a number, number them on main, or search."""
     if getattr(args, "archive", False):
@@ -1196,10 +1306,16 @@ def cmd_residuals(args) -> int:
         return 2
     waiting = residual_files()
     if not args.land:
+        try:
+            texts = ledger_texts()
+        except OSError as exc:
+            return _refuse(f"cannot read the ledger, {exc}", 2)
         highest = max(residual_titles(), default=0)
         print(f"The ledger's highest is R-{highest}. {len(waiting)} file(s) wait:")
         for path in waiting:
             print(f"  docs/residuals/{path.name}")
+        rows = shared_identifiers([(p.name, p.read_text()) for p in waiting], texts)
+        _print_overlaps(rows, "amend the open entry or cite it in the file before the merge")
         return 0
     # On main only: a number given on a branch races every other branch.
     branch = git("rev-parse", "--abbrev-ref", "HEAD", cwd=LEDGER.parent).stdout.strip()
@@ -1218,9 +1334,10 @@ def cmd_residuals(args) -> int:
             f"last fetched; pull first, or a number given here may be taken there",
             1,
         )
+    overlaps: list = []
     try:
-        landed = land_residuals()
-    except ValueError as exc:
+        landed = land_residuals(overlaps=overlaps)
+    except (ValueError, OSError) as exc:
         return _refuse(f"nothing numbered, {exc}", 2)
     if not landed:
         print("No residual file waits for a number.")
@@ -1229,6 +1346,7 @@ def cmd_residuals(args) -> int:
         print(f"R-{number}. {title}")
         if board_bar:
             print(f"    meets the board bar: file the issue titled R-{number}: {title}")
+    _print_overlaps(overlaps, "read those entries before filing a card for the new one")
     print("\nCommit the ledger and the deleted files together:")
     print("    git add docs/residual-findings.md docs/ledger docs/residuals")
     print('    git commit -m "docs(residuals): number what landed"')
@@ -1543,7 +1661,8 @@ def main() -> int:
     closing("--pull-request-head", help="a pull request's head branch; a `cloud/N-slug` head is "
             "judged as closing card N, the trailer its merge will write")
     residuals = command("residuals",
-                        "list the residual files waiting for a number, or number them", cmd_residuals)
+                        "list the residual files waiting for a number, or number them, warning on a test "
+                        "or symbol an open entry already names", cmd_residuals)
     residuals("--land", action="store_true",
               help="on main, give each file the next R number and append it to the ledger")
     residuals("--search", nargs="+", metavar="WORD",
