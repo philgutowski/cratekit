@@ -261,7 +261,7 @@ def state_listing(cfg: config.Config) -> tuple[tuple[str, int, int], ...]:
     return tuple(found)
 
 
-def _assert_state_untouched(cfg: config.Config, before: tuple[tuple[str, int, int], ...]) -> None:
+def assert_state_untouched(cfg: config.Config, before: tuple[tuple[str, int, int], ...]) -> None:
     after = state_listing(cfg)
     if after == before:
         return
@@ -273,6 +273,10 @@ def _assert_state_untouched(cfg: config.Config, before: tuple[tuple[str, int, in
         origin=_ORIGIN,
         detail={"changed": moved},
     )
+
+
+#: The name the witness had before ``rehearsal_verbs`` read it too (U1178).
+_assert_state_untouched = assert_state_untouched
 
 
 # The analysis folders an adopt reads
@@ -390,7 +394,7 @@ def rehearse(
         ) from exc
     gone = _removed(area)
     rehearsal.assert_untouched(before)
-    _assert_state_untouched(cfg, state_before)
+    assert_state_untouched(cfg, state_before)
     kept: dict[str, Any] = {"run": area.run_id, **done, "copied": sizes, **gone, **needed.facts()}
     recorded = rehearsal.record(
         run_id, verb=verb.name, key=key, digest=digest, plan=list(plan), facts=kept,
@@ -415,7 +419,7 @@ def _removed_after_failure(
     """Remove the area a rehearsal failed in, prove the live library unmoved, say what is left."""
     gone = _removed(area)
     rehearsal.assert_untouched(before)
-    _assert_state_untouched(cfg, state_before)
+    assert_state_untouched(cfg, state_before)
     return gone
 
 
@@ -433,6 +437,6 @@ def area_removed(area: rehearsal.Area) -> bool:
 
 __all__ = [
     "COPY_INCOMPLETE", "LINES_SHOWN", "VERDICT_EQUAL", "VERDICT_NONE", "VERDICT_WRITES",
-    "area_removed", "assert_may_apply", "removal_said", "carry_analysis", "copied", "copied_sentence",
+    "area_removed", "assert_may_apply", "assert_state_untouched", "removal_said", "carry_analysis", "copied", "copied_sentence",
     "facts", "megabytes", "rehearse", "state_listing", "verdict",
 ]
