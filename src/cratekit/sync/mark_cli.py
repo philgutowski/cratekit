@@ -89,6 +89,7 @@ from cratekit.acquire import listdoc, match, match_cli
 from cratekit.cli.output import Envelope, digest_of, timestamp
 from cratekit.core import config, jobs, locations, review
 from cratekit.core.cause import CratekitError, Outcome, Scope, refuse
+from cratekit.core.exit_codes import Remedy
 from cratekit.intake import beside, ingest, land_cli, landing, missing_cli, native
 from cratekit.intake import cli as intake_cli
 from cratekit.sync import cli as sync_cli
@@ -137,6 +138,9 @@ SUPPRESSED = "suppressed"
 REFUSED = leftovers.REFUSED
 ASKED = leftovers.ASKED
 SETTLED_KINDS = (LANDED, OWNED, SUPPRESSED, REFUSED, ASKED)
+#: A track a person answered the library's version of will not do, which a
+#: job's twin leaves off and names (U1168); a mark still owes it.
+REJECTED = "rejected"
 
 #: The gate screen's line naming what a mark settles without the track.
 LEFT_SAID = "settled without the track"
@@ -207,6 +211,8 @@ class _Playlist:
     outstanding: list[dict[str, str]] = field(default_factory=list)
     #: The tracks settled as refused or asked, which the leftovers log keeps (U1088).
     left: list[leftovers.Leftover] = field(default_factory=list)
+    #: The tracks a job's twin leaves off, a rejected answer's (U1168).
+    rejected: list[dict[str, str]] = field(default_factory=list)
     reason: str | None = None
     why: str = ""
 
@@ -712,6 +718,7 @@ def _settle(
     name: str = "",
     refusals: dict[str, Any] | None = None,
     logged: tuple[leftovers.Leftover, ...] = (),
+    rejected_settles: bool = False,
 ) -> frozenset[str]:
     """Resolve every track the pass did not find, against the library as it is now,
     and return the track ids of every leftovers entry the library now settles.
@@ -723,6 +730,10 @@ def _settle(
     exact track is asked about only when the review queue holds its question
     open (U1088); with none it is OUTSTANDING, a person's to judge, as is a
     missing track no download of the pass refused for good.
+
+    ``rejected_settles`` IS THE TWIN'S READING ALONE (U1168): a question a
+    person answered rejected leaves the track off a job's twin, named, where
+    a mark still owes it, so the next pass lists the other version.
     """
     asking = [entry for entry in decided if entry.planned and entry.wanted]
     if not asking and not logged:
@@ -767,6 +778,18 @@ def _settle(
                             f"one will do",
                             item_id=held.item_id,
                         )
+                    )
+                elif (
+                    rejected_settles
+                    and found.state is match.MatchState.MISSING
+                    and found.why == match.Why.VERDICT_REJECTED
+                ):
+                    entry.rejected.append(
+                        {
+                            "id": wanted.ref,
+                            "track": _spelled(wanted),
+                            "why": "a person answered the library's version will not do",
+                        }
                     )
                 elif wanted.ref and wanted.ref in refused:
                     cause = refused[wanted.ref]
@@ -1287,8 +1310,13 @@ def plan_job(cfg: config.Config, job_id: str, *, listing=None) -> PassPlan:
     with jobs.open_store() as store:
         decided = _decided(store, sweep, [job])
         refusals = _refusals(store, cfg, name, frozenset({identity}))
+    if any(entry.planned and entry.wanted for entry in decided):
+        _music_or_refuse(cfg, job.job_id, nothing="nothing was marked")
     gone = _settle(decided, frozenset(), cfg, name=name, refusals=refusals, logged=logged)
-    _refuse_unfinished((identity,), decided, name, what=f"intake job {job.job_id}")
+    _refuse_unfinished(
+        (identity,), decided, name, what=f"intake job {job.job_id}",
+        steps=(*lands(job.job_id), f"then run crate sync mark --job {job.job_id} again"),
+    )
     payload = _payload(decided, proof=proof, seen=None)
     _say_put_back(cfg, name, payload)
     return PassPlan(
@@ -1308,16 +1336,88 @@ def blocked_twin(message: str, *steps: str, **detail: Any) -> CratekitError:
     return _blocked_job(message, *steps, nothing=NO_TWIN, **detail)
 
 
-def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
-    """The playlist job ``sync twins --job`` names, every track owned, or the refusal (U1116).
+def lands(job_id: str) -> tuple[str, ...]:
+    """The commands that land what one intake job by hand did not find (U1168)."""
+    return (
+        f"list what it lacks with crate intake missing --job {job_id}, download that list "
+        f"with crate acquire download LIST, and land the download with crate intake land FOLDER",
+    )
 
-    The job ``sync mark --job`` would take, by hand or of a pass, and only one
-    whose every track the library already owned: a playlist one track short
-    gets its twin when that track lands, beside its INBOX playlist.
+
+def _music_or_refuse(cfg: config.Config, job_id: str, *, nothing: str) -> None:
+    """Refuse when the music folder is not there (U1168): AN ABSENT LIBRARY IS NOT
+    AN EMPTY ONE, so no track reads as missing for want of the volume."""
+    music = Path(cfg.library.root) / cfg.library.music_dir
+    if not music.is_dir():
+        raise refuse(
+            "library-volume-unmounted",
+            f"this library's music folder {str(music)!r} is not there, so whether the "
+            f"tracks job {job_id} did not find have landed since cannot be read; {nothing}",
+            remedy=Remedy.MOUNT_LIBRARY_VOLUME,
+            origin=_ORIGIN,
+            detail={"music": str(music), "job_id": job_id},
+        )
+
+
+def _read_now(store, cfg: config.Config, job: jobs.Job) -> _Playlist:
+    """A hand job's tracks it did not find, read against the library as it stands (U1168).
+
+    ``sync mark --job``'s reading (:func:`_settle`): landed or owned since,
+    deleted on purpose, refused for good by the download of its own list, or
+    a question still open settles a track; so does a question a person
+    answered rejected, which the twin leaves off and names. The rest are
+    ``outstanding``. A report that cannot be read refuses, as it does for the job.
+    """
+    entry = _Playlist(identity=playlists.recorded_as(job), name=_named(job), job=job)
+    reports = missing_cli.job_reports(store, job)
+    entry.wanted = tuple(
+        intake_cli.thawed(report["track"]) for report in reports if report["state"] in _NOT_FOUND
+    )
+    name = f"{JOB_PREFIX}{job.job_id}"
+    if entry.wanted:
+        _music_or_refuse(cfg, job.job_id, nothing=NO_TWIN)
+    refusals = _refusals(store, cfg, name, frozenset({entry.identity}))
+    _settle([entry], frozenset(), cfg, name=name, refusals=refusals, rejected_settles=True)
+    return entry
+
+
+def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
+    """The playlist job ``sync twins --job`` names, every track settled, or the refusal.
+
+    The job ``sync mark --job`` would take, by hand or of a pass. A pass's
+    job only when every track it asked for was already owned (U1116), since
+    any other gets its twin with its pass's landing. A job by hand is read
+    against the library as it stands (U1168, :func:`_read_now`), so the
+    tracks it lacked, landed since, are owned: a track still missing refuses,
+    named with the commands that land it.
     """
     spec = next(one for one in sources.SPECS if one.source_id == playlists.SOURCE_ID)
     job = _lone_job(store, cfg, job_id, str(spec.handler_key), nothing=NO_TWIN)
+    run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
+    if job.state is not jobs.JobState.SUCCEEDED:
+        raise _blocked_job(
+            f"job {job.job_id} is {job.state}, not succeeded, so its tracks were never all "
+            f"resolved",
+            f"finish the job, then run crate sync twins --job {job.job_id} again",
+            job_id=job.job_id,
+            nothing=NO_TWIN,
+        )
     count = owned_count(store, job)
+    if not count and not run:
+        entry = _read_now(store, cfg, job)
+        if entry.outstanding:
+            raise _blocked_job(
+                f"job {job.job_id} took {entry.name or entry.identity}, and "
+                f"{len(entry.outstanding)} track(s) it did not find are still not in the "
+                f"library: "
+                + "; ".join(f"{row['track']} ({row['why']})" for row in entry.outstanding),
+                *lands(job.job_id),
+                f"then run crate sync twins --job {job.job_id} again",
+                job_id=job.job_id,
+                nothing=NO_TWIN,
+                missing=[row["id"] for row in entry.outstanding],
+            )
+        count = len(missing_cli.job_reports(store, job))
     if not count:
         raise _blocked_job(
             f"job {job.job_id} did not find every track it asked for already owned, so "
@@ -1326,7 +1426,6 @@ def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
             job_id=job.job_id,
             nothing=NO_TWIN,
         )
-    run = str((job.payload or {}).get(missing_cli.RUN_ID) or "")
     return Whole(
         identity=playlists.recorded_as(job),
         job=job,
@@ -1355,7 +1454,8 @@ def _refuse_strangers(named: tuple[str, ...], found: list[jobs.Job], name: str) 
 
 
 def _refuse_unfinished(
-    named: tuple[str, ...], decided: list[_Playlist], name: str, *, what: str = ""
+    named: tuple[str, ...], decided: list[_Playlist], name: str, *, what: str = "",
+    steps: tuple[str, ...] = (),
 ) -> None:
     """Refuse a named playlist the pass did not complete, naming it and why."""
     if not named:
@@ -1366,7 +1466,7 @@ def _refuse_unfinished(
             f"{what or f'pass {name}'} did not complete "
             + "; ".join(f"{entry.name or entry.identity} ({entry.why})" for entry in unfinished)
             + ", so it is not marked; nothing was marked",
-            "finish the playlist first, the remedy its reason names, then mark it again",
+            *(steps or ("finish the playlist first, the remedy its reason names, then mark it again",)),
             not_complete=[entry.identity for entry in unfinished],
             reasons={entry.identity: entry.reason for entry in unfinished},
             pass_name=name,

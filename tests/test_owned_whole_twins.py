@@ -1,16 +1,19 @@
 """U1116: ``crate sync twins --job``, the twin of a playlist taken owned whole, on a disposable database.
 
 Its twin goes into the year filing reads, whether or not the playlist is filed
-yet; a job one track short plans none, and a twinned playlist is counted. The
-pass and the mark are in tests/test_owned_whole.py.
+yet; a pass's job one track short plans none, and a twinned playlist is
+counted. A job by hand is read against the library as it stands (U1168), so
+the tracks it lacked, landed since, are owned and its twin is made. The pass
+and the mark are in tests/test_owned_whole.py.
 """
 
 from __future__ import annotations
 
 import pytest
 
+from cratekit.acquire import match, match_cli
 from cratekit.cli import registry
-from cratekit.core import jobs
+from cratekit.core import jobs, review
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import batch_name, missing_cli
 from cratekit.intake import cli as intake_cli
@@ -42,12 +45,23 @@ def _warned(envelope: dict, code: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+#: Each account track's words, the library's file and the job's report spelled alike,
+#: one word each so no two titles read as close (U1168).
+WORDS = {"t1": "Amber", "t2": "Basalt", "t3": "Cobalt", "t20": "Fjord", "t21": "Garnet"}
+
+
+def _wanted(ref: str) -> match.Wanted:
+    word = WORDS.get(ref, ref)
+    return match.Wanted(artist=f"The {word}s", title=word, ref=ref, origin=match.TIDAL)
+
+
 def _job(
     cfg, playlist_id: str, states: dict[str, str], monkeypatch, *, run: str | None = PASS_RUN,
     done: bool = True,
 ):
     """A pass job over ``playlist_id`` whose reports say ``states`` by track; by hand
-    with ``run=None``, and left queued with ``done=False``."""
+    with ``run=None``, and left queued with ``done=False``. Each report carries
+    its track as a real one does."""
     key = registry.entry("intake.playlist").handler_key
     with jobs.open_store() as store:
         job = intake_cli.queue_playlist(
@@ -62,7 +76,10 @@ def _job(
     def reports(store, found):
         if found.job_id != job.job_id:
             return real(store, found)
-        return tuple({"item_id": ref, "state": state} for ref, state in states.items())
+        return tuple(
+            {"item_id": ref, "state": state, "track": intake_cli.frozen(_wanted(ref))}
+            for ref, state in states.items()
+        )
 
     monkeypatch.setattr(missing_cli, "job_reports", reports)
     return job
@@ -159,8 +176,115 @@ def test_a_hand_job_one_track_short_plans_no_twin(world, cfg, monkeypatch):
     _instrumental(world)
     job = _job(cfg, "acc-inst", {"t3": "owned", "t1": "missing"}, monkeypatch, run=None)
     refused = exited(_by_twin_job(job.job_id), ExitCode.PRECONDITION)
-    assert "did not find every track it asked for already owned" in refused["cause"]["message"]
+    message = refused["cause"]["message"]
+    assert "1 track(s) it did not find are still not in the library: The Ambers - Amber" in message
+    assert "no twin was planned" in message
     assert world.folder(_year()) == []
+
+
+# U1168: a job by hand read against the library as it stands
+
+
+def _land(cfg, *refs: str, version: str = "") -> None:
+    """``refs`` landed into the library's music folder since the job ran."""
+    for ref in refs:
+        word = WORDS[ref]
+        said = f" ({version})" if version else ""
+        (cfg.library.root / cfg.library.music_dir / f"The {word}s - {word}{said}.flac").write_bytes(b"")
+
+
+def _two_lacked(world, cfg, monkeypatch):
+    _instrumental(world)
+    return _job(
+        cfg, "acc-inst", {"t3": "owned", "t1": "missing", "t2": "missing"}, monkeypatch, run=None
+    )
+
+
+def test_a_hand_job_whose_two_missing_tracks_landed_since_gets_its_twin(world, cfg, monkeypatch):
+    job = _two_lacked(world, cfg, monkeypatch)
+    _land(cfg, "t1", "t2")
+    code, asked = drive(["sync", "twins", "--job", job.job_id])
+    assert code == int(ExitCode.DECISION_REQUIRED), asked
+    shown = asked["cause"]["detail"]["shown"]
+    # The rehearsal rule is as it was: a plan of adds alone goes straight to its gate.
+    assert shown["plan writes"] == {"adds": 5, "changes": 0}
+    assert shown["rehearsal_verdict"]["verdict"] == "skipped"
+    exited(pair_decide([asked["run_id"], twins_cli.APPROVE_GATE, "approve", "--actor", "a-person"]))
+    done = exited(drive(["--run", asked["run_id"], "sync", "twins", "--job", job.job_id]))
+    assert done["data"]["totals"]["made"] == 1
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1", "2"]
+    assert pairs.PairStore(cfg).all().get("acc-inst") is not None
+
+
+def test_a_hand_job_with_one_track_still_missing_refuses_naming_it_and_how_to_land_it(
+    world, cfg, monkeypatch
+):
+    job = _two_lacked(world, cfg, monkeypatch)
+    _land(cfg, "t1")
+    refused = exited(_by_twin_job(job.job_id), ExitCode.PRECONDITION)
+    message = refused["cause"]["message"]
+    assert "1 track(s) it did not find are still not in the library: The Basalts - Basalt" in message
+    assert "The Ambers" not in message, "a landed track named as missing"
+    assert "lacks lands" not in message, "a landing that never comes promised"
+    steps = " ".join(refused["cause"]["remediation"]["steps"])
+    assert f"crate intake missing --job {job.job_id}" in steps
+    assert "crate intake land FOLDER" in steps
+    assert f"crate sync twins --job {job.job_id} again" in steps
+    assert refused["cause"]["detail"]["missing"] == ["t2"]
+    assert world.folder(_year()) == []
+
+
+def _asked(cfg, ref: str) -> str:
+    """The version question the library raises for ``ref``, put to the queue: its item."""
+    index, suppresses, identify = match_cli.library_view(cfg)
+    found = match.resolve_one(_wanted(ref), index, suppresses=suppresses, suppression_id=identify)
+    assert found.state is match.MatchState.NEEDS_REVIEW, found
+    with review.open_store(cfg) as items:
+        match_cli.adjudicate(
+            items, match.MatchResult(matches=(found,)),
+            handler_key=registry.entry("intake.playlist").handler_key,
+            suppresses=suppresses, suppression_id=identify,
+        )
+    return review.item_id_for(match_cli.QUEUE, match.QUESTION_KIND, found.question_identity)
+
+
+def test_a_rejected_version_question_leaves_its_track_off_the_twin_and_names_it(
+    world, cfg, monkeypatch
+):
+    world.names["t20"], world.artists["t20"] = WORDS["t20"], f"The {WORDS['t20']}s"
+    world.playlist("acc-inst", INSTRUMENTAL, ["t3", "t1", "t20"], folder="")
+    job = _job(
+        cfg, "acc-inst", {"t3": "owned", "t1": "missing", "t20": "missing"}, monkeypatch, run=None
+    )
+    _land(cfg, "t1")
+    _land(cfg, "t20", version="Someone Remix")
+    item = _asked(cfg, "t20")
+    # Open, the question waits and settles the track as it does for a pass.
+    code, waiting = drive(["sync", "twins", "--job", job.job_id])
+    assert code == int(ExitCode.DECISION_REQUIRED), waiting
+    exited(drive(["review", "resolve", item, "--verdict", "rejected", "--actor", "a-person"]))
+    done = exited(_by_twin_job(job.job_id))
+    assert done["data"]["totals"]["made"] == 1
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1"], "the rejected one held"
+    assert "The Fjords - Fjord" in " ".join(_warned(done, twins_cli.MISSING))
+
+
+def test_a_hand_job_not_succeeded_plans_no_twin(world, cfg, monkeypatch):
+    _instrumental(world)
+    job = _job(cfg, "acc-inst", {"t3": "owned"}, monkeypatch, run=None, done=False)
+    refused = exited(_by_twin_job(job.job_id), ExitCode.PRECONDITION)
+    assert "not succeeded" in refused["cause"]["message"]
+    assert world.folder(_year()) == []
+
+
+def test_a_hand_job_read_with_the_music_folder_gone_refuses_rather_than_reads_it_missing(
+    world, cfg, monkeypatch
+):
+    job = _two_lacked(world, cfg, monkeypatch)
+    (cfg.library.root / cfg.library.music_dir).rmdir()
+    refused = exited(_by_twin_job(job.job_id), ExitCode.LIBRARY_UNAVAILABLE)
+    assert refused["cause"]["reason"] == "library-volume-unmounted"
+    assert "still not in the library" not in refused["cause"]["message"]
 
 
 def test_a_hand_job_owned_whole_gets_its_twin(world, cfg, monkeypatch):

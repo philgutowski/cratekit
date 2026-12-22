@@ -338,6 +338,33 @@ def test_a_lone_intake_run_s_playlist_with_a_track_missing_is_refused_by_name(sl
     assert mark_record.MarkRecord(slim).taken_ids() == frozenset()
 
 
+def test_a_lone_job_s_two_missing_tracks_landed_since_are_read_owned_and_it_is_marked(
+    slim, monkeypatch
+):
+    """U1168: the job's tracks are read against the library as it stands now."""
+    job_id = _lone(slim, monkeypatch, "701", "702", owned=())
+    _owned(slim, "701", "702")
+    done = exited(_answered_job(job_id))
+    item = _by_id(done)["pl-z"]
+    assert (item["action"], item["owned"]) == ("marked", 2), item.get("why")
+    assert "pl-z" in mark_record.MarkRecord(slim).taken_ids()
+
+
+def test_a_lone_job_s_refusal_for_a_track_still_missing_names_the_commands_that_land_it(
+    slim, monkeypatch
+):
+    job_id = _lone(slim, monkeypatch, "701", "702", owned=())
+    _owned(slim, "701")
+    refused = exited(_by_job(job_id), ExitCode.PRECONDITION)
+    assert "The Garnets - Garnet" in refused["cause"]["message"]
+    assert "The Fjords - Fjord" not in refused["cause"]["message"]
+    steps = " ".join(refused["cause"]["remediation"]["steps"])
+    assert f"crate intake missing --job {job_id}" in steps
+    assert "crate intake land FOLDER" in steps
+    assert f"crate sync mark --job {job_id} again" in steps
+    assert mark_record.MarkRecord(slim).taken_ids() == frozenset()
+
+
 def test_a_job_of_a_sync_pass_is_refused_naming_its_pass(slim, monkeypatch):
     _held(slim, monkeypatch, "101", "102", landed=("101", "102"))
     (job,) = _playlist_jobs()
