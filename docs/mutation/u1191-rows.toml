@@ -1,0 +1,107 @@
+name = "u1191"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_closed_entries_read"
+description = "shared_identifiers: read a closed entry as open, so a closed finding warns"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''            if _CLOSED.search(entry):
+                continue'''
+new = '''            if False:
+                continue'''
+
+[[rows]]
+id = "M2_cap_off"
+description = "shared_identifiers: drop the cap, so an identifier on six open entries warns"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''    common = {name for name, count in counts.items() if count > cap}'''
+new = '''    common = set()'''
+
+[[rows]]
+id = "M3_cap_off_by_one"
+description = "shared_identifiers: skip an identifier at the cap itself, five open entries"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''count > cap}'''
+new = '''count >= cap}'''
+
+[[rows]]
+id = "M4_waiting_pairs_off"
+description = "shared_identifiers: never read a waiting file against an earlier one"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''        earlier.append((key, title[1] if title else "", names))'''
+new = '''        pass'''
+
+[[rows]]
+id = "M5_spaced_span"
+description = "identifiers: read a span by its first word, so a verb with a space is one"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''        if not _IDENTIFIER.fullmatch(span):'''
+new = '''        if not _IDENTIFIER.match(span):'''
+
+[[rows]]
+id = "M6_file_suffix"
+description = "identifiers: count a dotted file name such as README.md as a symbol"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''        if "/" not in name and "." in name and name.rsplit(".", 1)[1] in _FILE_SUFFIXES:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M7_missing_ledger"
+description = "ledger_texts: read a missing ledger as empty, so it reads as no overlap"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''    if not source.is_file():
+        # A missing ledger is not an empty one, or an overlap reads as none.
+        raise FileNotFoundError(f"no residual ledger at {source}")'''
+new = '''    if not source.is_file():
+        return []'''
+
+[[rows]]
+id = "M8_ledger_after_append"
+description = "land_residuals: read the ledger after the append, so a new entry is read as open"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''        overlaps.extend(shared_identifiers(entries, before))'''
+new = '''        overlaps.extend(shared_identifiers(entries, [text]))'''
+
+[[rows]]
+id = "M9_listing_unwarned"
+description = "cmd_residuals: the listing prints no warning"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''        _print_overlaps(rows, "amend the open entry or cite it in the file before the merge")'''
+new = '''        pass'''
+[[rows]]
+id = "M10_archives_unread"
+description = "land_residuals: read the working file only, so an open entry in an archive is never warned on (the review's survivor)"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''    before = ledger_texts(ledger)'''
+new = '''    before = [ledger.read_text()]'''
+
+[[rows]]
+id = "M11_land_oserror"
+description = "cmd_residuals: let a missing ledger on --land escape as a traceback rather than refuse with its cause (the review's survivor)"
+file = "scripts/board.py"
+surface = "maintainer"
+tests = ["tests/test_board_residual_search.py", "tests/test_restart_and_residual_files.py"]
+old = '''    except (ValueError, OSError) as exc:
+        return _refuse(f"nothing numbered, {exc}", 2)'''
+new = '''    except ValueError as exc:
+        return _refuse(f"nothing numbered, {exc}", 2)'''
