@@ -63,6 +63,46 @@ def _declared_python_bound() -> str | None:
         return None
 
 
+#: The dependencies bounded to the one release line every battery measures
+#: (U1174), as ``pyproject.toml`` names them: SQLAlchemy's minor decides when a
+#: textual read flushes the session, rapidfuzz's major where its scorers split
+#: words. Doctor names an installed version outside the declared range.
+PROVEN_DEPENDENCIES: tuple[str, ...] = ("SQLAlchemy", "rapidfuzz")
+
+
+def _declared_dependency_ranges() -> Mapping[str, str] | None:
+    """Each core dependency's range as the installed Cratekit declares it, by canonical name.
+
+    Read from packaging metadata, as :func:`_declared_python_bound` reads
+    Requires-Python, so ``pyproject.toml`` stays the one copy. Extras are left
+    out. None when the distribution is not installed, which the check reports
+    as its own answer rather than as a pass.
+    """
+    try:
+        required = metadata.requires(registry.DISTRIBUTION)
+    except metadata.PackageNotFoundError:
+        return None
+    ranges: dict[str, str] = {}
+    for requirement in required or ():
+        spec, _, marker = requirement.partition(";")
+        name = _REQUIREMENT_NAME_RE.match(spec)
+        if name is None or "extra" in marker:
+            continue
+        rest = spec[name.end() :].strip()
+        if rest.startswith("["):
+            rest = rest[rest.find("]") + 1 :].strip()
+        ranges[_canonical(name.group(1))] = rest.strip("()").strip()
+    return ranges
+
+
+def _installed_version(name: str) -> str | None:
+    """The installed version of the distribution ``name``, or None when it is absent."""
+    try:
+        return metadata.version(name)
+    except metadata.PackageNotFoundError:
+        return None
+
+
 def _binding_pin_problem(cfg: config.Config | None) -> str | None:
     """The pyrekordbox pin's complaint, or None when it is satisfied.
 
@@ -457,6 +497,10 @@ class Probes:
         lambda cfg: rb_writer.read_installed_app_version(cfg=cfg)
     )
     binding_pin_problem: Callable[[config.Config | None], str | None] = _binding_pin_problem
+    #: The core dependencies' declared ranges and an installed version, read
+    #: from packaging metadata (U1174); a test describes another venv with them.
+    dependency_ranges: Callable[[], Mapping[str, str] | None] = _declared_dependency_ranges
+    installed_version: Callable[[str], str | None] = _installed_version
     rclone_remotes: Callable[[str], Mapping[str, Mapping[str, Any]] | None] = _rclone_remotes
     #: Runs one rclone command of the backup's, the listing that says whose a
     #: backup destination is (U977); a test replaces it.

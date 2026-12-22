@@ -1061,9 +1061,18 @@ def _not_before(at: str, moment: datetime) -> bool:
     return stamped >= moment.replace(microsecond=moment.microsecond // 1000 * 1000)
 
 
-def _apply(*, ok: bool = True) -> tuple[dict, dict]:
-    """R34's two acts answered apply, then the acting drive held to OK or not: (acted, refused)."""
+def _apply(*, ok: bool = True, fault=None) -> tuple[dict, dict]:
+    """R34's two acts answered apply, then the acting drive held to OK or not: (acted, refused).
+
+    The run's plan is rehearsed under it first, as the rehearsal rule requires
+    of every removal (U1178); the rehearsal asks the account nothing. ``fault``
+    is installed after the rehearsal, so it meets the live apply alone.
+    """
     code, refused = drive(VERB)
+    if code == int(ExitCode.DECISION_REQUIRED):
+        exited(drive(["--run", refused["run_id"], *VERB, "--rehearse"]))
+    if fault is not None:
+        fault()
     result = _decided(code, refused, "apply")
     return (exited(result) if ok else failed(result)), refused
 
@@ -1520,9 +1529,10 @@ def test_commit_proves_the_removal_confined_before_it_commits(one_offered):
 
 
 def test_a_read_back_that_disagrees_refuses_as_unverified(one_offered, monkeypatch):
-    monkeypatch.setattr(rb_writer.CollectionRemoval, "read_back", lambda self: ["a row moved"])
+    def fault() -> None:
+        monkeypatch.setattr(rb_writer.CollectionRemoval, "read_back", lambda self: ["a row moved"])
 
-    acted, _ = _apply(ok=False)
+    acted, _ = _apply(ok=False, fault=fault)
 
     assert acted["cause"]["reason"] == "session-committed-unverified", acted
     assert "a row moved" in acted["cause"]["message"]
@@ -1537,9 +1547,7 @@ def test_a_commit_that_lands_and_then_raises_still_records_every_row(one_offered
         real(db, **kwargs)
         raise RuntimeError("the binding's legacy playlist file could not be saved")
 
-    monkeypatch.setattr(rb_writer, "commit_guarded", landed_then_raised)
-
-    _apply(ok=False)
+    _apply(ok=False, fault=lambda: monkeypatch.setattr(rb_writer, "commit_guarded", landed_then_raised))
 
     record = _removal_record(cfg)
     rows = record.detail[rb_writer.RECORDED_REMOVALS_KEY]["rows"]
@@ -1613,9 +1621,7 @@ def test_a_refused_removal_gives_the_deletion_pass_no_position(one_offered, monk
             rb_writer.refuse("whitelist-violation", "refused, as a test says", origin=("tests",)).cause
         )
 
-    monkeypatch.setattr(rb_writer.CollectionRemoval, "commit", refused)
-
-    _apply(ok=False)
+    _apply(ok=False, fault=lambda: monkeypatch.setattr(rb_writer.CollectionRemoval, "commit", refused))
 
     assert watermark.WatermarkStore(one_offered).read() is None
 

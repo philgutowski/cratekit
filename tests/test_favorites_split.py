@@ -437,3 +437,62 @@ def test_a_track_taken_out_of_a_quarter_by_hand_goes_to_no_month(staged):
     acted, shown = _approved()
     assert shown["quarters to retire"] == ["2026-Q4 (1)"]
     assert _favorites(cfg, folder_id) == {SOURCE: [], "2026-11": ["Stays"]}
+
+
+def _elsewhere(cfg) -> str:
+    """A playlist at the root that no split plans, for a change left pending on the handle."""
+    with _db(cfg) as handle:
+        return str(handle.create_playlist("Elsewhere").ID)
+
+
+def _names_by_id(cfg) -> dict[str, str]:
+    return {str(key): str(name) for key, name in _query(cfg, "SELECT ID, Name FROM djmdPlaylist")}
+
+
+def test_a_change_pending_before_the_additions_is_refused_by_their_own_check(staged, monkeypatch):
+    """U1174: the plan taken again flushes on SQLAlchemy 2.1, forced here on every version.
+
+    A reading before taken after it held the pending rename, so the split's own
+    check saw no change; it is taken first, without the flush.
+    """
+    cfg, folder_id, (q4,), _fake = staged({"One": NOV}, ("2026-Q4", "One"))
+    away = _elsewhere(cfg)
+    approved = split_cli.planned(cfg, source=SOURCE)
+    names = _names_by_id(cfg)
+    real_replan, real_apply = split.replan, split.apply
+
+    def flushing(db, *args, **kwargs):
+        db.session.flush()
+        return real_replan(db, *args, **kwargs)
+
+    def pending(cfg, db, *args, **kwargs):
+        db.get_playlist(ID=away).Name = "Renamed Pending"
+        return real_apply(cfg, db, *args, **kwargs)
+
+    monkeypatch.setattr(split, "replan", flushing)
+    monkeypatch.setattr(split, "apply", pending)
+    refused = _written_refused(cfg, approved)
+    assert refused.cause.reason == "whitelist-violation", refused.cause
+    assert "the split's additions reached rows the plan did not name" in refused.cause.message
+    assert _names_by_id(cfg) == names and not _removed(cfg, q4)
+
+
+def test_a_change_pending_before_the_retirements_is_refused_by_their_own_check(
+    staged, monkeypatch
+):
+    """U1174: the retirements' reading before is taken ahead of the read of the months."""
+    cfg, folder_id, (q4,), _fake = staged({"One": NOV}, ("2026-Q4", "One"))
+    away = _elsewhere(cfg)
+    approved = split_cli.planned(cfg, source=SOURCE)
+    real = split._unemptied
+
+    def flushing(db, *args, **kwargs):
+        db.get_playlist(ID=away).Name = "Renamed Pending"
+        db.session.flush()
+        return real(db, *args, **kwargs)
+
+    monkeypatch.setattr(split, "_unemptied", flushing)
+    refused = _written_refused(cfg, approved)
+    assert refused.cause.reason == "whitelist-violation", refused.cause
+    assert away in refused.cause.message, refused.cause.message
+    assert _names_by_id(cfg)[away] == "Elsewhere" and not _removed(cfg, q4)

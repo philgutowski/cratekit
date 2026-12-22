@@ -42,11 +42,21 @@ dependencies = [
     "keyring>=25.0",       # OS keychain (R4); 25 builds the macOS queries U1013 reuses
     "psutil>=5.9",         # process liveness for lock holders, memory probe for worker sizing (KTD10)
     "mutagen>=1.47,<2",    # container-correct audio tag read/write (R18); also vendored-tree
-    "rapidfuzz>=3.0",      # three-state match scoring (R11)
+    # Three-state match scoring (R11). Bounded to the one major every battery
+    # measures (U1174): rapidfuzz 4 splits a token on exactly Python's
+    # whitespace at every string width, where 3 kept U+0085 and U+00A0 in a
+    # narrow string, and `match_identity._sorted_words` copies 4's split.
+    "rapidfuzz>=4.0.1,<5",
     "requests>=2.32.5",    # service HTTP; floor raised by the vendored tree, see below
     "Pillow>=10.0",        # album art normalization for tagging (Core, feature 8)
     "tidalapi>=0.8.10,<0.9",  # Tidal playlist read + search (Core, feature 3); see below
     "pyrekordbox==0.4.4",  # guarded rekordbox database access; pinned because it is schema-coupled
+    # Declared rather than left to pyrekordbox's `sqlalchemy>=2.0.0`, and bounded
+    # to the one minor every battery measures (U1174, R-2624): 2.1 flushes the
+    # session on a textual read where 2.0 does not, so a writer's refusal read
+    # differently on a Mac on 2.0 and a container on 2.1. `crate doctor` names
+    # an installed version outside this range.
+    "SQLAlchemy>=2.1.10,<2.2",
     # Bandcamp purchases (U176). Bandcamp answers a plain HTTP client with a bot
     # check, and curl_cffi presents a browser's TLS fingerprint. A compiled
     # extension with wheels for CPython 3.12 and 3.13 on macOS, Linux and
