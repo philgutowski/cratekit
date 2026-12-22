@@ -1,0 +1,86 @@
+# U1186's Swift guards, measured on a fenced Linux copy of app/ with a Swift
+# 6.0.3 toolchain (CrateEngine and its tests; the views cannot build there),
+# since scripts/mutate.py drives pytest and no Python source changed. Row M1
+# also reads tests/test_app_never_applies.py's check over the mutated source.
+name = "u1186-swift"
+
+[[rows]]
+id = "NULL_CONTROL"
+description = "a comment added, a semantically empty change"
+file = "app/Sources/CrateEngine/GateScreen.swift"
+old = '''    /// The gates whose screen carries a rehearsal verdict the app reads (U964, U1186).'''
+new = '''    /// The gates whose screen carries a rehearsal verdict the app reads (U964, U1186). (null control)'''
+
+[[rows]]
+id = "M1_unland_not_in_set"
+description = "appNeverApplies: the false match removal left out, so the app offers Apply there again (R-2793)"
+file = "app/Sources/CrateEngine/GateScreen.swift"
+old = '''        (gate: "intake.unland.confirm", what: "A false match removal"),
+'''
+new = '''        (gate: "intake.unland.confirmed", what: "A false match removal"),
+'''
+
+[[rows]]
+id = "M2_never_applied_answerable"
+description = "unavailable: a gate the app never applies lets every option be answered"
+file = "app/Sources/CrateEngine/GateScreen.swift"
+old = '''        if let what = neverApplied, !isNoAnswer(option) {'''
+new = '''        if let what = neverApplied, !isNoAnswer(option), false {'''
+
+[[rows]]
+id = "M3_never_applied_offers_all"
+description = "offeredOptions: a gate the app never applies still shows Apply, disabled"
+file = "app/Sources/CrateEngine/GateScreen.swift"
+old = '''        if neverApplied != nil { shown = shown.filter(isNoAnswer) }'''
+new = '''        if neverApplied != nil, false { shown = shown.filter(isNoAnswer) }'''
+
+[[rows]]
+id = "M4_pair_reads_no_verdict"
+description = "read: the rekordbox pair gate's verdict is not read, so Approve is offered over no rehearsal (R-2595)"
+file = "app/Sources/CrateEngine/GateScreen.swift"
+old = '''    public static let verdictGates: Set<String> = [landingGate, pairRekordboxGate]'''
+new = '''    public static let verdictGates: Set<String> = [landingGate]'''
+
+[[rows]]
+id = "M5_pair_takes_paths"
+description = "mayApply: the pair gate takes the landing's verdicts, differs-in-paths among them, which its verb refuses"
+file = "app/Sources/CrateEngine/GateScreen.swift"
+old = '''        name == Self.pairRekordboxGate ? verdict.pairMayApply : verdict.appMayApply'''
+new = '''        verdict.appMayApply'''
+
+[[rows]]
+id = "M6_pair_takes_none"
+description = "pairMayApply: no rehearsal kept allows Approve"
+file = "app/Sources/CrateEngine/GateScreen.swift"
+old = '''    public var pairMayApply: Bool { self == .equal || self == .skipped }'''
+new = '''    public var pairMayApply: Bool { self == .equal || self == .skipped || self == .noRehearsal }'''
+
+[[rows]]
+id = "M7_kept_not_counted"
+description = "pairs: the headline says no kept rows whatever the items hold (R-2651)"
+file = "app/Sources/CrateEngine/GateSummary.swift"
+old = '''                } else if count > 0 {'''
+new = '''                } else if count > 0, false {'''
+
+[[rows]]
+id = "M8_kept_cut_read_as_none"
+description = "pairs: a kept count off a cut items list is said as it reads, never as not shown"
+file = "app/Sources/CrateEngine/GateSummary.swift"
+old = '''                if itemsCut, count > 0 || shown[heading] != nil {'''
+new = '''                if itemsCut, false {'''
+
+[[rows]]
+id = "M9_kept_not_listed"
+description = "pairs: the kept tracks are not listed under their playlist"
+file = "app/Sources/CrateEngine/GateSummary.swift"
+old = '''                    for item in mine where item["side"]?.stringValue == "rekordbox" && item["action"]?.stringValue == action {
+                        said.append'''
+new = '''                    for item in mine where item["side"]?.stringValue == "rekordbox" && item["action"]?.stringValue == action && false {
+                        said.append'''
+
+[[rows]]
+id = "M10_retry_unread_as_none"
+description = "NightRetry: a missing retry key reads as none pending, never as not shown (R-2741)"
+file = "app/Sources/CrateEngine/ScheduleReading.swift"
+old = '''        default: self = .notShown'''
+new = '''        default: self = .none'''
