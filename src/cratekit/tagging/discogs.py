@@ -10,6 +10,17 @@ title for a single, matches the file's title and artist through the shared
 matcher. A wrong release is worse than a miss: its style would be written for
 good. A file naming a mix takes only a release that writes that mix (U318).
 
+A MISS IS ASKED ONCE MORE UNDER THE FIRST CREDITED ARTIST (U1197). Discogs often
+answers nothing for every credited artist in its one ``artist`` field, so a
+plain miss is asked again by the first alone, a feature credit left out of the
+track. Any other answer ends the file, and so does a second question that would
+be the first again. THE BOUND: a question is one search and at most
+``DISCOGS_RELEASES_READ`` releases, so the second adds at most four requests to
+a file and a file spends at most eight; no release is read twice. The match
+still reads the file's own text, and on the second question a release must
+also carry one of the file's artists as a whole name. The outcome's ``question``
+says which one it answers.
+
 The styles ride the outcome in Discogs' order, for the walk to choose among;
 the coarse genres ride the note as context.
 
@@ -27,7 +38,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from typing import Any
 from urllib.parse import urlencode
@@ -56,6 +67,17 @@ _LAST_GROUP = re.compile(r"\s*\([^()]*\)\s*$")
 
 def _last_group_stripped(value: str) -> str:
     return _LAST_GROUP.sub("", value).strip()
+
+
+def _track_asked(track: str) -> str:
+    """``track`` with its last bracketed group, the mix, left out, or whole when
+    that leaves nothing: an empty track field asks for every release by the artist."""
+    return _last_group_stripped(track.strip()) or track.strip()
+
+
+#: Which of a file's two questions an outcome answers, as its record keeps it.
+FIRST_QUESTION = "first"
+SECOND_QUESTION = "second"
 
 
 DISCOGS_API = "https://api.discogs.com"
@@ -244,7 +266,7 @@ class _Carries(Enum):
 
 
 def _release_carries(
-    release: _Release, artist: str, title: str, named: frozenset[titles.Words]
+    release: _Release, artist: str, title: str, named: frozenset[titles.Words], *, whole_name: bool = False
 ) -> _Carries:
     """Whether a release carries the searched recording, in its own version.
 
@@ -257,19 +279,30 @@ def _release_carries(
     its title does or a track is the mix alone, or a remix takes a release of
     four other mixes. A version naming no one, "Extended Mix", is matched as
     before.
+
+    With ``whole_name`` the credit must also hold one of the file's artists
+    whole (U1197): the shared matcher reads part of a name, and a shorter
+    question finds releases the first never did, those of "Above The Rest" for
+    "Above & Tide" among them.
     """
+
+    def by_the_artist(credited: str) -> bool:
+        return _artist_matches(artist, credited) and (
+            not whole_name or titles.share_a_whole_name(artist, credited)
+        )
+
     found = False
     for track_title, track_artists in release.tracks:
         credited = track_artists or release.artists
         if credited and _title_matches(title, track_title, artist=artist):
-            if _artist_matches(artist, credited):
+            if by_the_artist(credited):
                 if not named or titles.writes_version(track_title, named, titled=True):
                     return _Carries.YES
                 found = True
     if (
         release.artists
         and _title_matches(title, release.title, artist=artist)
-        and _artist_matches(artist, release.artists)
+        and by_the_artist(release.artists)
     ):
         if (
             not named
@@ -323,6 +356,7 @@ class DiscogsAsker:
 
         Asked for ``track``, the question (U289), and matched against
         ``title``, the file's own text; with no ``track`` the title is both.
+        A miss is asked once more, :meth:`_questions` (U1197).
         """
         if self.token is None:
             return NotAsked(DISCOGS, self.unasked)
@@ -340,7 +374,7 @@ class DiscogsAsker:
                     f"is not asked again in it. Then, {self.refused.note}"
                 ),
             )
-        said = self._search(artist, title, title if track is None else track)
+        said = self._questions(artist, title, title if track is None else track)
         if said.answer is Answer.BLOCKED:
             self.refused = said
         return said
@@ -419,16 +453,38 @@ class DiscogsAsker:
             )
         return payload
 
-    def _search(self, artist: str, title: str, track: str) -> SourceOutcome:
-        # The question is ``track`` with its last bracketed group, the mix,
-        # left out, or asked whole when that leaves nothing: an empty track
-        # field asks for every release by the artist.
-        bare = _last_group_stripped(track.strip()) or track.strip()
+    def _questions(self, artist: str, title: str, track: str) -> SourceOutcome:
+        """The question as written, and after a plain miss the one more (U1197).
+
+        Only a miss is asked again: a block, an outage or an unread release
+        leaves the first question open, and a second miss would close it.
+        """
+        read: set[int] = set()
+        by, bare = artist.strip(), _track_asked(track)
+        first = replace(self._search(artist, title, by, bare, read), question=FIRST_QUESTION)
+        if first.answer is not Answer.MISS:
+            return first
+        alone = titles.first_credited(by)
+        shed = _track_asked(titles.without_feature_credit(track.strip()))
+        # No artist matches no release, so there is nothing to ask again.
+        if not alone or (alone, shed) == (by, bare):
+            return first
+        second = self._search(artist, title, alone, shed, read, whole_name=True)
+        asked = f"asked again as {alone}, {shed}"
+        note = "; ".join(part for part in (first.note, asked, second.note) if part)
+        return replace(second, question=SECOND_QUESTION, note=self._scrub(note))
+
+    def _search(
+        self, artist: str, title: str, by: str, track: str, seen: set[int], *, whole_name: bool = False
+    ) -> SourceOutcome:
+        """One question, ``track`` by ``by``, matched against the file's own
+        ``artist`` and ``title``. A release in ``seen`` was read and refused
+        by an earlier question, and is passed over; each one read joins it."""
         query = urlencode(
             {
                 "type": "release",
-                "artist": artist.strip(),
-                "track": bare,
+                "artist": by,
+                "track": track,
                 "per_page": DISCOGS_RESULTS_PER_PAGE,
             }
         )
@@ -458,7 +514,8 @@ class DiscogsAsker:
         styleless: SourceOutcome | None = None
         named = titles.named_versions(titles.read_file(title, artist))
         refused_version: list[int] = []
-        for number in numbers[:DISCOGS_RELEASES_READ]:
+        for number in [each for each in numbers if each not in seen][:DISCOGS_RELEASES_READ]:
+            seen.add(number)
             read = self._read(f"{DISCOGS_RELEASE}{number}", release=True)
             if read is _GONE:
                 continue
@@ -477,7 +534,7 @@ class DiscogsAsker:
                     f"release {number} answered without a tracklist this reader knows",
                 )
                 continue
-            carries = _release_carries(release, artist, title, named)
+            carries = _release_carries(release, artist, title, named, whole_name=whole_name)
             if carries is _Carries.ANOTHER_VERSION:
                 refused_version.append(number)
             if carries is not _Carries.YES:

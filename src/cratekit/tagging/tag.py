@@ -129,13 +129,15 @@ class SourceAnswer:
     """What one catalogue said about one track, as the item's record keeps it.
 
     ``answer`` is a word, ``searchers.Answer``'s or ``not-asked``: this module
-    sits below the searcher.
+    sits below the searcher. ``question`` is which of Discogs' two questions
+    it answers, and empty for every other source (U1197).
     """
 
     source: str
     answer: str
     source_genre: str = ""
     note: str = ""
+    question: str = ""
 
 
 @dataclass(frozen=True, slots=True)
