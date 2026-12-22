@@ -769,3 +769,99 @@ def test_a_baseline_header_names_its_place_and_lists_its_tests_on_disk(placed, c
     lines = baseline.read_text(encoding="utf-8").splitlines()
     assert " temp disk " in lines[0]
     assert not any(line.startswith("# on disk") for line in lines)
+
+
+# `guards`, the guard files alone before the full battery, U1183
+_RELEASE_SPEC = importlib.util.spec_from_file_location(
+    "cratekit_release_for_guards", REPO_ROOT / "scripts" / "release.py")
+release = importlib.util.module_from_spec(_RELEASE_SPEC)
+sys.modules[_RELEASE_SPEC.name] = release
+_RELEASE_SPEC.loader.exec_module(release)
+
+
+def test_every_named_guard_file_exists_in_the_checkout():
+    assert len(set(battery.GUARD_FILES)) == len(battery.GUARD_FILES) > 0
+    assert battery.missing_guard_files(REPO_ROOT) == []
+    assert "tests/test_behaviour_compare.py" not in battery.GUARD_FILES
+
+
+def test_a_missing_guard_file_is_red_naming_it_before_the_suite(tmp_path, monkeypatch, capsys):
+    _point(monkeypatch, tmp_path)
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_here.py").write_text("", encoding="utf-8")
+    names = ("tests/test_here.py", "tests/test_renamed_away.py")
+    monkeypatch.setattr(battery, "GUARD_FILES", names)
+    _refuse_runs(monkeypatch, "_run_suite")
+    assert battery.missing_guard_files() == ["tests/test_renamed_away.py"]
+    assert battery.cmd_guards(None) == 1
+    assert "guards red: guard file(s) missing, tests/test_renamed_away.py" in (
+        capsys.readouterr().out)
+
+
+def test_a_red_ruff_or_scan_ends_guards_before_the_suite(tmp_path, monkeypatch, capsys):
+    state = _point(monkeypatch, tmp_path)
+    monkeypatch.setattr(battery, "static_checks", lambda: False)
+    _refuse_runs(monkeypatch, "_run_suite", "read_baseline")
+    assert battery.cmd_guards(None) == 1
+    assert capsys.readouterr().out.splitlines()[-1] == "guards red: ruff or the scan"
+    assert not state.exists()
+
+
+@pytest.fixture
+def guarded(judged_repo, monkeypatch) -> Path:
+    """The judged repository with its spaced suite as the one guard file."""
+    monkeypatch.setattr(battery, "GUARD_FILES", ("tests/test_spaced.py",))
+    return judged_repo
+
+
+def test_a_failing_guard_with_no_baseline_is_red_naming_it(guarded, capsys):
+    assert battery.cmd_guards(None) == 1
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == f"guards red, no baseline was read: {SPACED}[one two]"
+
+
+def test_a_failure_the_baseline_holds_is_the_machines_and_leaves_guards_clean(
+        guarded, tmp_path, monkeypatch, capsys):
+    _baseline_file(tmp_path, monkeypatch, ids=(f"{SPACED}[one two]",))
+    assert battery.cmd_guards(None) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[-3:] == [
+        "failing, the machine's: 1", f"  {SPACED}[one two]",
+        "guards clean, read against the baseline at abc123"]
+    monkeypatch.setenv(FAILING_VARIABLE, "one two|x - y")
+    assert battery.cmd_guards(None) == 1
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        f"guards red, read against the baseline at abc123: {SPACED}[x - y]")
+
+
+def test_guards_records_no_verdict_so_a_release_cut_is_still_refused(guarded, monkeypatch):
+    monkeypatch.setenv(FAILING_VARIABLE, "")
+    assert battery.cmd_guards(None) == 0
+    state = guarded / ".cloud-battery"
+    assert not (state / "last-compare.txt").exists()
+    assert not (state / "verdict.json").exists()
+    problem = release.verdict_problem(guarded, _head(guarded))
+    assert problem is not None and problem.startswith("no battery verdict")
+
+
+def test_guards_unshallows_a_shallow_clone_first(origin, tmp_path, monkeypatch, places):
+    clone, _ = _shallow_clone(origin, tmp_path, monkeypatch)
+    (clone / "tests").mkdir()
+    (clone / "tests" / "test_g.py").write_text("", encoding="utf-8")
+    monkeypatch.setattr(battery, "GUARD_FILES", ("tests/test_g.py",))
+    runs = []
+
+    def fake_run(place, extra=()):
+        runs.append((place, tuple(extra), _is_shallow(clone)))
+        return _report(), "3 passed", 0
+    monkeypatch.setattr(battery, "_run_suite", fake_run)
+    assert battery.cmd_guards(None) == 0
+    # Unshallowed before the run, and the run is of the guard files alone.
+    assert runs == [("disk", ("tests/test_g.py",), "false")]
+
+
+def test_the_guards_verb_is_on_the_command_line(monkeypatch):
+    seen = []
+    monkeypatch.setattr(battery, "cmd_guards", lambda args: seen.append(args.cmd) or 0)
+    assert battery.main(["guards"]) == 0
+    assert seen == ["guards"]
