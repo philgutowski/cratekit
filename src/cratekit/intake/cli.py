@@ -445,8 +445,13 @@ def build_identify(parser, entry) -> None:
 
 
 def build_playlist(parser, entry) -> None:
+    # Optional so ``--job`` alone continues a job from the source it froze (U1170).
     parser.add_argument(
-        "source", help="streaming playlist URL, or favorites for the account's hearts"
+        "source", nargs="?", default=None,
+        help=(
+            "streaming playlist URL, or favorites for the account's hearts; "
+            "with --job, leave it out to continue from the source the job froze"
+        ),
     )
     parser.add_argument(
         "--job",
@@ -867,6 +872,31 @@ def queue_playlist(
     )
 
 
+def _same_source_or_refuse(named: str | None, job, handler_key: str) -> None:
+    """Refuse a resume that names a playlist other than the one the job froze (U1170).
+
+    No source, or an empty one, continues from the frozen source; the same one is
+    accepted so the saved resume command line still drives. Favorites is compared
+    by its canonical spelling, as it is frozen. Only this verb's own jobs are read,
+    since another verb's payload may use the key differently.
+    """
+    if named is None or not str(named).strip() or job.handler_key != handler_key:
+        return
+    frozen = str((job.payload or {}).get(SOURCE) or "").strip()
+    if not frozen:
+        return
+    given = FAVORITES if is_favorites(str(named)) else str(named).strip()
+    if given == frozen:
+        return
+    raise _unusable(
+        f"job {job.job_id} lists the playlist it froze, {frozen}, and this command "
+        f"names {given}, so continuing the job would not queue the playlist named here",
+        f"drop the playlist and run it with --job {job.job_id} alone",
+        "or queue the other playlist as a job of its own by naming it without --job",
+        job_id=job.job_id, frozen=frozen, named=given,
+    )
+
+
 def intake_playlist(ctx) -> Envelope:
     """List the playlist through the catalogue seam and queue one item per track.
 
@@ -877,11 +907,20 @@ def intake_playlist(ctx) -> Envelope:
     """
     from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
 
+    given = ctx.args.source
+    if not ctx.args.job and (given is None or not str(given).strip()):
+        raise _unusable(
+            "no playlist was named and no job was given, so there is nothing to queue",
+            "name the streaming playlist URL, or favorites for the account's hearts",
+            "or continue a playlist job already queued with --job JOB_ID",
+        )
     cfg = _load()
     with jobs.open_store() as store:
         if ctx.args.job:
+            # Before the resume, so a refused command drives nothing.
+            _same_source_or_refuse(given, jobs.get(store, ctx.args.job), ctx.entry.handler_key)
             return _resume(ctx, store, ctx.args.job)
-        reference = str(ctx.args.source)
+        reference = str(given)
         hearts = is_favorites(reference)
         if hearts:
             reference = FAVORITES

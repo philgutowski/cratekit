@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from cratekit.acquire import cli as acquire_cli
 from cratekit.acquire import match
 from cratekit.cli import jobs as cli_jobs
 from cratekit.cli import land_set, registry
@@ -443,6 +444,34 @@ def test_a_download_into_a_folder_outside_staging_is_refused_and_queues_nothing(
         )
         assert refused["cause"]["reason"] == "intake-list-unusable", wrong
     assert _download_jobs() == []
+
+
+def test_a_bare_folder_name_lands_inside_staging_and_a_relative_path_or_dot_name_refuses(
+    machine, tmp_path, monkeypatch
+):
+    """U1170: a name with no separator is a folder inside download staging, whatever
+    the working directory; a relative path with a separator and a dot name still refuse."""
+    cfg, script = machine
+    job_id = set_job(cfg, script, "One")
+    folder = _folder(cfg, job_id)
+    listed = exited(drive(["intake", "missing", "--job", job_id, "--staging", str(folder)]))
+    path = listed["data"]["summary"]["list"]
+    root = cfg.paths.download_staging.expanduser().absolute()
+    root.mkdir(parents=True, exist_ok=True)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    for wrong in ("a/b", f"./{folder.name}", ".", "..", ".hidden", "", " "):
+        refused = exited(
+            drive(["acquire", "download", path, "--into", wrong]), ExitCode.PRECONDITION
+        )
+        assert refused["cause"]["reason"] == "intake-list-unusable", wrong
+    assert _download_jobs() == []
+    queued = exited(drive(["acquire", "download", path, "--into", folder.name]))
+    with jobs.open_store() as store:
+        frozen = jobs.get(store, queued["data"]["job_id"]).payload
+    assert Path(frozen[acquire_cli.INTO]) == root / folder.name
+    assert not (elsewhere / folder.name).exists()
 
 
 def test_a_continued_download_refuses_a_folder_since_its_job_froze_one(machine):
