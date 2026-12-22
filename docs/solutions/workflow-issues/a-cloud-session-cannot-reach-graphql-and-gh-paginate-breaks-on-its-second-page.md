@@ -42,7 +42,7 @@ container that were the machine's: the session runs as root, which read a
 directory whose mode says it cannot, so every "unreadable directory" test in
 `tests/test_doctor.py`, the backup and restore suites and `tests/test_adoption.py`
 failed, until U1006 held each test's thread to an ordinary account's mode bits;
-there is no `hdiutil` and, until U1176's hook fetched one, no `rclone`; the timing calibration is pinned to one Mac.
+there is no `hdiutil` and, until U1176's hook fetched one, no `rclone`. The timing calibration's own numbers are one Mac's, though since U1175 its tests prove the file there and fail nowhere.
 
 ## The resolution
 
