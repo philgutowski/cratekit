@@ -4283,3 +4283,68 @@ beside none other. Ledger only.
 **Measured cost.** Not driven. The only cost of a regression is a refusal on a command that mixes two verbs, which already drives the wrong verb's job; no person was found typing it.
 
 **Closes when:** a test drives `intake playlist URL --job` on a set job and reads that the source is not compared, or the verb refuses another intake verb's job by name. Ledger only.
+
+---
+
+## R-2858. A continued --only pass carries no data.summary.only, so its left list is in the first envelope alone
+
+**Found:** at the review of #1660, U1167, 2026-12-22.
+
+**The mechanism.** `crate sync land --pass-run RUN` continues a pass from its
+own jobs and does not list the account again, so an `--only` pass continued
+that way (after the backup acknowledgment, or any stop) reports no
+`data.summary.only`; `--only` given again beside `--pass-run` is checked
+against the pass's jobs and says so in a row, but rebuilds no block either.
+The playlists the pass left are named only by the run that started it.
+
+**Measured cost.** Driven by the review: the continued pass's summary holds
+`only` of None. A session that reports from the last envelope alone would
+leave the left playlists out of its report; the crate-sync skill now says to
+keep the first run's list. Nothing is queued or landed wrongly.
+
+**Closes when:** a continued pass rebuilds `only.taken` from its jobs and
+records the left names on its land run, or the account is listed again for
+them. Ledger only.
+
+---
+
+## R-2859. A named playlist whose pass already landed is told to land it by continuing that pass
+
+**Found:** at the review of #1660, U1167, 2026-12-22.
+
+**The mechanism.** `sync all --only` refuses a playlist an earlier pass took
+(its intake job succeeded) and names that pass's `crate sync land --pass-run
+RUN` as the way it lands. It reads the job alone, not the pass's land run, so a
+pass that already landed and waits only for its mark is told the same.
+
+**Measured cost.** Driven by the round two review with a stand in landing:
+following the step ends on "the pass listed nothing to download", nothing
+written. The words are false, the step harmless. A real landing was not
+driven, so the reachability on a real library is unmeasured.
+
+**Closes when:** the refusal reads the holding pass's land run and, when it
+landed, says it landed and waits for its mark (`crate sync mark`). Ledger only.
+
+---
+
+## R-2860. An --only pass still lists and lands what earlier taken playlists owe
+
+**Found:** at the review of #1660, U1167, 2026-12-22.
+
+**The mechanism.** `crate sync land --only` filters the account playlists
+`sync all` queues and nothing after it, so its `intake missing --run` listing
+joins, as every pass's does (U1113, R-2577), the tracks earlier taken
+playlists still owe and the leftovers log's answered questions. Asked to land
+just the named playlists, the pass also downloads and lands those tracks,
+into their own playlists' INBOX playlists. The review drove it: a held back
+earlier playlist owing one track had that track listed beside the named
+playlist's.
+
+**Measured cost.** No wrong write: a full pass lands the same tracks, and
+they finish an earlier playlist's mark. A person who expected only the named
+playlists sees a few more tracks land; the guide and the crate-sync skill now
+say so.
+
+**Closes when:** Phillip chooses between keeping it (the recommended reading,
+the one seam the card asks for) and an `intake missing --run` flag that leaves
+the owed rows out of a filtered pass, a second seam. Ledger only.
