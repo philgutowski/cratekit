@@ -87,7 +87,8 @@ def build(parser, entry) -> None:
         help=(
             "put every downloaded track in this folder of its own, directly inside "
             "download staging, rather than in download staging itself, so a landing "
-            "of that folder takes this download alone (U1135); frozen on the job"
+            "of that folder takes this download alone (U1135); an absolute path, or "
+            "a bare name read inside download staging (U1170); frozen on the job"
         ),
     )
     parser.set_defaults(_handler=acquire_download)
@@ -269,10 +270,21 @@ def own_folder(cfg: config.Config, given: str) -> Path:
 
     ONE PLAIN FOLDER DIRECTLY INSIDE DOWNLOAD STAGING (U1135), so the tracks
     stay where staging is swept and read, never the staging folder itself,
-    a dot folder the walks skip, or anywhere else on the disk.
+    a dot folder the walks skip, or anywhere else on the disk. A BARE NAME,
+    one with no separator and no leading tilde, names a folder inside staging
+    (U1170), as a person types it; it is joined to staging before the same
+    checks, so a dot name, ``.`` and ``..`` still refuse.
     """
     root = Path(cfg.paths.download_staging).expanduser().absolute()
-    folder = Path(given).expanduser().absolute()
+    bare = not _has_separator(given) and not given.startswith("~")
+    if bare:
+        folder = root / given
+    else:
+        try:
+            folder = Path(given).expanduser().absolute()
+        except RuntimeError:
+            # A tilde naming no user, refused below as a folder outside staging.
+            folder = Path(given).absolute()
     # RESOLVED TOO, so a link inside staging to a folder outside it is refused.
     inside = folder.parent == root and folder.resolve().parent == root.resolve()
     if not inside or folder.name.startswith(".") or not folder.name.strip():
@@ -280,10 +292,15 @@ def own_folder(cfg: config.Config, given: str) -> Path:
             f"{INTO_FLAG} {given} is not a folder of its own directly inside download "
             f"staging {root}, so the download would land where no landing of its own "
             f"reads it; nothing was queued",
-            f"name a folder such as {root / 'set-JOB'}",
+            f"name a folder such as {root / 'set-JOB'}, or its bare name, set-JOB",
             into=str(folder), staging=str(root),
         )
     return folder
+
+
+def _has_separator(given: str) -> bool:
+    """True when ``given`` holds a path separator, so it is a path rather than a bare name."""
+    return any(sep in given for sep in (os.sep, os.altsep) if sep)
 
 
 def queue_list(

@@ -903,6 +903,63 @@ def test_a_playlist_job_runs_pending_to_done_through_the_resume_path(cfg, librar
     assert envelope["data"]["progress"]["acquired"] == 0
 
 
+def test_job_alone_continues_a_playlist_from_its_frozen_source_and_a_different_one_refuses(
+    cfg, library, monkeypatch
+):
+    """U1170: --job without the URL reads the job's source; a URL that differs is
+    refused by name before anything is driven, and the same URL still drives."""
+    fake = bind_playlist(
+        monkeypatch, "pl-1", [Track("101", "Aurora Bloom", "Sun Path"), Track("102", "Nova Reef", "Tide")]
+    )
+    owned(library, "Aurora Bloom - Sun Path.flac")
+    job_id = ok(drive(["intake", "playlist", "pl-1"]))["data"]["job_id"]
+    code, refused = drive(["intake", "playlist", "pl-other", "--job", job_id])
+    assert code == int(ExitCode.PRECONDITION), refused
+    assert refused["cause"]["reason"] == "intake-list-unusable"
+    assert "pl-1" in refused["cause"]["message"] and "pl-other" in refused["cause"]["message"]
+    assert states(job_id) == {"101": jobs.ItemState.PENDING, "102": jobs.ItemState.PENDING}
+    assert job_of(job_id).state is jobs.JobState.QUEUED
+    envelope = ok(drive(["intake", "playlist", "--job", job_id]))
+    assert envelope["data"]["state"] == "succeeded"
+    assert states(job_id) == {"101": jobs.ItemState.DONE, "102": jobs.ItemState.DONE}
+    assert ok(drive(["intake", "playlist", " pl-1 ", "--job", job_id]))["data"]["state"] == "succeeded"
+    assert fake.playlists_asked_for == ["pl-1"]
+
+
+def test_a_job_frozen_as_a_bare_id_continues_by_its_url_or_share_link(cfg, library, monkeypatch):
+    """A sync pass freezes the bare identifier; the person types the URL (U1170 review)."""
+    pid = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+    other = "1a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+    bind_playlist(monkeypatch, pid, [Track("101", "Aurora Bloom", "Sun Path")])
+    with jobs.open_store() as store:
+        job = intake_cli.queue_playlist(
+            store, cfg, handler_key="intake.playlist", reference=pid,
+            tracks={"101": {"artist": "Aurora Bloom", "title": "Sun Path", "ref": "101"}},
+        )
+    url = f"https://tidal.com/playlist/{pid.upper()}"
+    code, refused = drive(["intake", "playlist", f"https://tidal.com/playlist/{other}", "--job", job.job_id])
+    assert code == int(ExitCode.PRECONDITION), refused
+    for typed in (url, f"{url}?u", f"https://listen.tidal.com/playlist/{pid}"):
+        assert ok(drive(["intake", "playlist", typed, "--job", job.job_id]))["data"]["state"] == "succeeded"
+
+
+def test_favorites_continues_by_any_spelling_of_its_frozen_source(cfg, library, monkeypatch):
+    bind_hearts(monkeypatch, [Track("201", "Aurora Bloom", "Sun Path")])
+    job_id = ok(drive(["intake", "playlist", "favorites"]))["data"]["job_id"]
+    assert ok(drive(["intake", "playlist", "Favorites", "--job", job_id]))["data"]["state"] == "succeeded"
+    code, refused = drive(["intake", "playlist", "pl-1", "--job", job_id])
+    assert code == int(ExitCode.PRECONDITION), refused
+    assert "favorites" in refused["cause"]["message"]
+
+
+@pytest.mark.parametrize("argv", [[], [""], ["  "]], ids=["none", "empty", "blank"])
+def test_a_new_playlist_job_with_no_source_refuses_and_queues_nothing(cfg, argv):
+    code, refused = drive(["intake", "playlist", *argv])
+    assert code == int(ExitCode.PRECONDITION), refused
+    assert refused["cause"]["reason"] == "intake-list-unusable"
+    assert no_jobs()
+
+
 def test_no_provider_session_and_a_playlist_the_catalogue_cannot_list_refuse_and_queue_nothing(
     cfg, monkeypatch
 ):
