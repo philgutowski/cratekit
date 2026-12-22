@@ -133,7 +133,7 @@ def test_a_member_no_job_dates_takes_the_accounts_date_and_one_dated_nowhere_goe
     assert shown["undated"] == [f"Probe - Nowhere (row {_rows(cfg)['Nowhere']}, from 2026-Q3)"]
     totals = acted["data"]["totals"]
     assert (totals["dates from the account"], totals["dates from jobs"], totals["undated"]) == (1, 0, 1)
-    assert fake.heart_listings == 2, "listed once per plan, and the two acts are two plans"
+    assert fake.heart_listings == 3, "listed ""once per plan: the two acts and the rehearsal are three"
     found = _favorites(cfg, folder_id)
     assert found["2026-08"] == ["Summer"] and found["Undated"] == ["Nowhere"]
     assert _removed(cfg, q3)
@@ -388,7 +388,7 @@ def test_a_heart_every_sync_froze_again_is_resolved_once_with_its_first_dated_me
     monkeypatch.setattr(split.match, "resolve_one", counted)
     acted, _shown = _approved()
     assert _favorites(cfg, folder_id)["2026-10"] == ["Often"]
-    assert asked == ["tid-Often", "tid-Often"], "once per plan, and the two acts are two plans"
+    assert asked == ["tid-Often"] * 3, "once per plan: the two acts and the rehearsal are three"
 
 
 def test_the_one_removal_the_favourites_package_makes_is_the_splits_quarter_retirement():
