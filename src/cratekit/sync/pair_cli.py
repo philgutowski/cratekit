@@ -542,9 +542,10 @@ def _unordered(
         )
     )
     if command and any(
-        (one.order_refused.detail or {}).get("problem") == "count-stale" for one in unordered
+        (one.order_refused.detail or {}).get("problem") in ("count-stale", "read-stale")
+        for one in unordered
     ):
-        # U1201. Only the provider's own recount is waited on, so the retry is a step.
+        # U1201, R-2926. Only the provider is waited on, so the retry is a step.
         steps_said = (*steps_said, f"continue the run: {command}")
     return dataclasses.replace(
         first,
@@ -796,7 +797,7 @@ def sync_pair(ctx) -> Envelope:
                 # THE REST, so the run stops on its park, never a clean no_op.
                 raise jobs.Parked(_unread_stop(planned))
             if not planned.pairs and not planned.unpaired and not (
-                planned.listed or planned.listed_back
+                planned.listed or planned.listed_back or planned.left_out
             ):
                 warnings.append(
                     {
@@ -813,7 +814,8 @@ def sync_pair(ctx) -> Envelope:
                     {
                         "code": NOTHING,
                         "message": (
-                            f"every pair is already the same list on both sides "
+                            f"every {'other ' if planned.left_out else ''}pair is already "
+                            f"the same list on both sides "
                             f"({len(planned.pairs)} pair(s) read), so no gate was asked "
                             f"and nothing was written"
                         ),

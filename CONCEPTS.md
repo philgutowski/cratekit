@@ -667,7 +667,10 @@ dislike takes out of the collection, whose heart `swipe unheart` takes off
 ### Withheld
 A track the provider counts in a collection but leaves off every page (usually
 unplayable). Listings report "N declared, M listed, K withheld by the provider"
-and carry the shortfall beside the rows; which tracks is never known.
+and carry the shortfall beside the rows; which tracks is never known. A listing
+short because its read is **stale** is not withheld: `sync pair` asks again from
+where it ended, and tracks it had not listed mean the read is from before a recent
+change (R-2926).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).

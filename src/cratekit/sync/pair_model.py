@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -72,7 +73,8 @@ PLAN_STOPPED = "sync-pair-plan-stopped"
 
 
 #: U226. The refusal of a pair whose account window read disagrees with its
-#: partial unpaged read, so neither is the playlist as it stands.
+#: partial unpaged read, so neither is the playlist as it stands. R-2926. Of one
+#: whose reads agree on tracks from before a recent change as well.
 LAGGING = "sync-pair-account-lagging"
 
 
@@ -277,6 +279,42 @@ def _lagging(account_id: str, name: str) -> CratekitError:
         ),
         origin=_ORIGIN,
         detail={"account_id": account_id, "problem": "window-lags"},
+    )
+
+
+
+def _served_stale(target: Target, name: str, short: Any) -> CratekitError:
+    """The pair held whole for this run, its account side served stale and short of its count (R-2926).
+
+    NEVER CALLED WITHHELD: a read from where the listing ended served tracks it
+    does not hold. Held as :func:`_lagging` holds a pair, so an order still owed
+    stays owed. The message names the retry, since a sync of every pair shows
+    the message alone.
+    """
+    retry = ["crate", "sync", "pair"]
+    if target.rekordbox_id:
+        retry.append(target.account_id)
+        if not target.marked:
+            retry += ["--rekordbox", target.rekordbox_id]
+    command = shlex.join(retry)
+    return refuse(
+        LAGGING,
+        f"the account playlist {name or target.account_id} declares {short.declared} "
+        f"track(s) and served {short.listed}, and a read from further on served tracks "
+        f"that are not among them, so what it served is from before a recent change; the "
+        f"pair was not synced this run and nothing was recorded for it, and {command} "
+        f"tries it again in a few minutes",
+        steps=(
+            f"wait a few minutes for the provider to serve the playlist as it stands, "
+            f"then run {command}",
+        ),
+        origin=_ORIGIN,
+        detail={
+            "account_id": target.account_id,
+            "problem": "read-stale",
+            "declared": short.declared,
+            "listed": short.listed,
+        },
     )
 
 

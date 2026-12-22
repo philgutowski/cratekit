@@ -217,6 +217,10 @@ def check(pairs: Iterable[Any], *, create: str) -> int:
         if not one.target.new:
             # Listed with its unpaged read beside the window (U226).
             calls += judged_calls(len(one.account_now))
+            if one.withheld:
+                # R-2926. Asked again past where its listing ended short, and
+                # from its start when that serves only what it listed.
+                calls += 2
             continue
         place = one.place
         if place is None:

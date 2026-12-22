@@ -141,6 +141,7 @@ def paginate(
     declared_total: Callable[[], int | None] | None = None,
     shape: str | None = None,
     key: Callable[[Any], Any] | None = None,
+    pages_read: list[tuple[int, int]] | None = None,
     **retry: Any,
 ) -> list[Any]:
     """Every item across every server page, in listing order.
@@ -151,8 +152,9 @@ def paginate(
     may hold a track twice on purpose. ``declared_total`` returns the provider's
     count for :attr:`StopRule.DECLARED_TOTAL`, called once before the walk, and
     ``None`` degrades to the empty page rule. ``shape`` names the listing in
-    refusals. A :attr:`StopRule.CURSOR` shape is refused, its endpoint ignoring
-    ``offset``.
+    refusals. ``pages_read``, when given, gains each page's offset and length, for
+    :func:`read_is_stale`. A :attr:`StopRule.CURSOR` shape is refused, its endpoint
+    ignoring ``offset``.
     """
     if stop is StopRule.CURSOR:
         raise ValueError(
@@ -188,6 +190,8 @@ def paginate(
         page = fetch_with_retry(fetch_page, limit=page_size, offset=offset, **retry)
         page = list(page or [])
         pages += 1
+        if pages_read is not None:
+            pages_read.append((offset, len(page)))
         for item in page:
             _take(items, seen, item, key)
         if total is not None and len(items) > total:
@@ -666,6 +670,9 @@ WINDOW_AGREES = "agrees"
 WINDOW_UNPAGED = "unpaged"
 #: U226. They differ and the unpaged read is not whole: a lag, read again or held.
 WINDOW_LAGS = "lags"
+#: R-2926. They agree, short of the count, and a later offset serves tracks they
+#: do not hold: both were served stale, and nothing says any track is withheld.
+WINDOW_STALE = "stale"
 
 
 def row_id(row: Any) -> str:
@@ -680,7 +687,9 @@ def _is_count(declared: Any) -> bool:
     return isinstance(declared, int) and not isinstance(declared, bool) and declared >= 0
 
 
-def playlist_tracks_unpaged(playlist: Any, *, beside: int = 0, **retry: Any) -> list[Any]:
+def playlist_tracks_unpaged(
+    playlist: Any, *, beside: int = 0, pages_read: Sequence[tuple[int, int]] = (), **retry: Any
+) -> list[Any]:
     """The client's own read of a playlist with no window, as served now (U226).
 
     The window read can lag a move for minutes while this read is current. The
@@ -696,6 +705,11 @@ def playlist_tracks_unpaged(playlist: Any, *, beside: int = 0, **retry: Any) -> 
     ``beside`` is how many tracks the window read. Above the declared count it says
     the count is stale and ends nothing (U1201), so the walk goes on past it to a
     short page: otherwise a first page alone could read as the whole playlist.
+
+    ``pages_read`` is the window's pages. When its first ended short inside the count
+    where this read's first answer ends, neither was cut by a page size, so walking
+    on could join tracks from before a change to the ones after it. The first answer
+    is returned alone, for :func:`read_is_stale` to tell what is missing (R-2926).
     """
     def call(offset: int) -> Callable[[int, int], Any]:
         def ask(_limit: int, _offset: int) -> Any:
@@ -716,6 +730,9 @@ def playlist_tracks_unpaged(playlist: Any, *, beside: int = 0, **retry: Any) -> 
     if not _is_count(declared) or len(rows) < 2:
         return rows
     step = len(rows)
+    first = pages_read[0][1] if pages_read else 0
+    if step == first < min(declared, PAGE_SIZES["playlist_tracks"]):
+        return rows
     tag = getattr(playlist, "_etag", None)
     for _ask in range(max(declared, PAGE_CAPS["playlist_tracks"])):
         if len(rows) >= declared and beside <= declared:
@@ -759,6 +776,51 @@ def judge_window(paged: Sequence[str], unpaged: Sequence[str], declared: Any) ->
     return WINDOW_LAGS
 
 
+def read_is_stale(
+    playlist: Any, paged: Sequence[str], pages_read: Sequence[tuple[int, int]], **retry: Any
+) -> bool:
+    """Whether a listing short of its count was served stale, not short of withheld tracks (R-2926).
+
+    The count and the tracks go stale separately: two hours after a write a read
+    from offset 0 served the 8 tracks from before it, 58 declared, while a read
+    from offset 8 served the other 50. So each page of the window read that ended
+    short inside the count is asked once more from the offset where it ended, one
+    request for a playlist of one page and none for a whole listing.
+
+    TRACKS SERVED THERE ARE STALE ONLY WHEN THE LISTING DOES NOT HOLD THEM: a
+    withheld track keeps its place, so past one the offset serves the listing's own
+    next tracks again, in its own order. Tracks put before the page's own since do
+    the same, so that answer alone is asked again one track past the page's start.
+    One track new at the very start still reads as withheld: no later offset
+    differs. An empty page has no end to ask from but the offset just asked, so it
+    is asked one track to the side.
+
+    A yes or no, never the tracks: the two reads may be of different moments, so
+    no caller may join them into a listing to write from.
+    """
+    declared = getattr(playlist, "num_tracks", None)
+    held = list(paged)
+    if not _is_count(declared) or len(held) >= declared:
+        return False
+    size = PAGE_SIZES["playlist_tracks"]
+    ask = _paged_caller(playlist, "tracks")
+    for offset, served in pages_read:
+        ended = offset + served
+        if served >= size or ended >= declared:
+            continue
+        for start in (ended, offset + 1) if served else (max(offset - 1, 1),):
+            page = fetch_with_retry(ask, limit=size, offset=start, **retry) or []
+            beyond = [row_id(row) for row in page]
+            if not beyond:
+                break
+            if not any(
+                held[at : at + len(beyond)] == beyond
+                for at in range(len(held) - len(beyond) + 1)
+            ):
+                return True
+    return False
+
+
 #: Every listing shape as name to wrapper. The test suite's guard reads it, so a new
 #: wrapper arms the guard for its methods (P3).
 WRAPPERS: dict[str, Callable[..., list[Any]]] = {
@@ -783,9 +845,9 @@ __all__ = [
     "ACCOUNT_PLAYLISTS_ENDPOINT", "DEFAULT_BASE_DELAY_S", "DEFAULT_MAX_DELAY_S",
     "DEFAULT_MAX_RETRIES", "FOLDER_ENDPOINT", "FOLDER_ORDER", "FOLDER_WALK", "GUARDED_METHODS",
     "PAGE_CAPS", "PAGE_SIZES", "PAGINATION_KEYWORDS", "RELEASE_METHODS", "STOP_RULES",
-    "WINDOW_AGREES", "WINDOW_LAGS", "WINDOW_UNPAGED", "WRAPPERS", "HeldReleases",
+    "WINDOW_AGREES", "WINDOW_LAGS", "WINDOW_STALE", "WINDOW_UNPAGED", "WRAPPERS", "HeldReleases",
     "ListingNotPaginated", "ListingTruncated", "StopRule", "account_folders", "account_playlists",
     "artist_releases", "favorite_tracks", "favorite_tracks_declared", "fetch_with_retry",
     "folder_folders", "folder_playlists", "paginate", "paginate_cursor", "judge_window",
-    "playlist_tracks", "playlist_tracks_unpaged", "row_id",
+    "playlist_tracks", "playlist_tracks_unpaged", "read_is_stale", "row_id",
 ]

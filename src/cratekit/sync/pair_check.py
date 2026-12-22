@@ -318,6 +318,19 @@ def check(
                     )
                 )
                 continue
+            if listing.window == provider_listing.WINDOW_STALE:
+                # R-2926. Served from before a recent change, so never read as withheld.
+                moved.append(
+                    Moved(
+                        ACCOUNT_SIDE,
+                        account_id,
+                        one.name,
+                        f"was served stale: it declares {listing.short.declared} track(s) and "
+                        f"served {listing.short.listed}, and a read from further on served "
+                        f"tracks that are not among them, so wait a few minutes first",
+                    )
+                )
+                continue
             now = pair_merge.distinct(listing.tracks)
             withheld = listing.short.block() if listing.short is not None else None
             # AS A SET (R-1264): where an unread track sits decides nothing the merge did.
