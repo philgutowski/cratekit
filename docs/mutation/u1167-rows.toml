@@ -1,0 +1,249 @@
+name = "u1167"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_unknown_refused"
+description = "named_ids: drop the refusal of a reference the account does not list, so it is dropped in silence"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''    if unknown or shared:'''
+new = '''    if shared:'''
+
+[[rows]]
+id = "M2_shared_name_refused"
+description = "named_ids: take the first of two playlists sharing a name instead of refusing the name"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''            if len(same) > 1:'''
+new = '''            if False:'''
+
+[[rows]]
+id = "M3_url_reference"
+description = "named_ids: stop reading the identifier inside a playlist URL, so a URL reads as unknown"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''                found = by_lower.get(typed_playlist_id(text))'''
+new = '''                found = None'''
+
+[[rows]]
+id = "M4_refuse_before_listing"
+description = "plan: drop the refusal of an excluded named playlist before any track is listed, leaving only the one after listing"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''        _all_taken(sweep, reasons, holders)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M5_left_not_queued"
+description = "plan: drop the filter, so every new playlist --only did not name is listed and queued"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''        if sweep.named is not None and playlist.playlist_id not in sweep.named:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "M6_refuse_after_listing"
+description = "plan: drop the refusal of a named playlist listed empty or unreadable, so the others queue without it"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''        _all_taken(sweep, {**reasons, **sweep.excluded}, holders)'''
+new = '''        pass'''
+
+[[rows]]
+id = "M7_all_taken_never_refuses"
+description = "_all_taken: return whatever was refused, so no named playlist the pass would not take is ever refused"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''    if not refused:
+        return
+    said = []'''
+new = '''    if True:
+        return
+    said = []'''
+
+[[rows]]
+id = "M8_left_reported"
+description = "report: say no playlist was left, though the filter left some"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''                "left": [
+                    {"playlist_id": identity, "name": name}
+                    for identity, name in sweep.left.items()
+                ],'''
+new = '''                "left": [],'''
+
+[[rows]]
+id = "M9_other_sources_unplanned"
+description = "sync all _plan: plan every other source under --only too"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''    if getattr(ctx.args, "only", None) and spec.source_id != playlists.SOURCE_ID:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M10_only_handed_to_plan"
+description = "sync all _plan_playlists: hand the planner no --only, so a filtered pass takes every new playlist"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''            only=tuple(getattr(ctx.args, "only", None) or ()),'''
+new = '''            only=(),'''
+
+[[rows]]
+id = "M11_left_said_on_the_check"
+description = "sync all _check: leave the playlists --only did not name out of the check row"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''    if left:
+        # U1167.'''
+new = '''    if False:
+        # U1167.'''
+
+[[rows]]
+id = "M12_only_handed_to_sync_all"
+description = "sync land _sync: run sync all without --only, so the pass takes every new playlist"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_land.py"]
+old = '''        argv += [ONLY_FLAG, reference]'''
+new = '''        pass'''
+
+[[rows]]
+id = "M13_only_summary_left"
+description = "sync land _say_only: name no playlist left in data.summary.only"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_land.py"]
+old = '''    report.summary[ONLY_KEY] = {"taken": queued, "left": left}'''
+new = '''    report.summary[ONLY_KEY] = {"taken": queued, "left": []}'''
+
+[[rows]]
+id = "M14_downloads_left_under_only"
+description = "sync land: take the account's queued downloads into an --only pass as a full pass does"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_land.py"]
+old = '''                if only:
+                    _leave_downloads(report, cfg)
+                elif ('''
+new = '''                if False:
+                    _leave_downloads(report, cfg)
+                elif ('''
+
+[[rows]]
+id = "M15_downloads_left_said"
+description = "_leave_downloads: say nothing of the downloads an --only pass leaves queued"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_land.py"]
+old = '''    if waiting:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M16_pass_run_only_checked"
+description = "sync land: never check --only given beside --pass-run, so another filter is accepted in silence"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_land.py"]
+old = '''    if taken and only:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M17_pass_run_only_must_match"
+description = "_only_continues: accept any --only beside --pass-run of a pass that queued playlists"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_land.py"]
+old = '''    if held and named == set(held):'''
+new = '''    if held:'''
+
+[[rows]]
+id = "M18_unjoined_run_guard"
+description = "_unjoined_downloads (moved from _take_mirror_downloads): take a download another pass already holds"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_land.py", "tests/test_sync_land_mirror_downloads.py", "tests/test_sync_land_pairs.py"]
+old = '''        and job.library_id == cfg.library.volume_id
+        and not _run_of(job)
+    ]'''
+new = '''        and job.library_id == cfg.library.volume_id
+    ]'''
+
+[[rows]]
+id = "M22_short_link_said"
+description = "named_ids: read a short share link as an unknown name, not as the link it is"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''                if (urlsplit(text).hostname or "").lower() == SHORT_LINK_HOST:'''
+new = '''                if False:'''
+
+[[rows]]
+id = "M23_shared_status_said"
+description = "named_ids: say no playlist's status when a name is shared, only its identifier"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''            if reasons is None:
+                return playlist_id'''
+new = '''            if True:
+                return playlist_id'''
+
+[[rows]]
+id = "M19_holder_names_its_pass"
+description = "_holding_step: never name the holding pass's --pass-run, saying every holder is a hand job"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''    if run_id:
+        return f"{named} is held by the pass'''
+new = '''    if False:
+        return f"{named} is held by the pass'''
+
+[[rows]]
+id = "M20_taken_holder_succeeded"
+description = "_holding_step: read the newest job in any state as the holder of a taken playlist, so a cancelled one hides the pass"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''        holder = next((job for job in found if job.state is jobs.JobState.SUCCEEDED), None)'''
+new = '''        holder = next(iter(found), None)'''
+
+[[rows]]
+id = "M21_held_holder_open"
+description = "_holding_step: read the newest job in any state as the holder of a held playlist"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''        holder = next((job for job in found if job.is_open()), None)'''
+new = '''        holder = next(iter(found), None)'''
+
+[[rows]]
+id = "M24_hand_job_cancelled"
+description = "_holding_step: say an open hand job took the playlist, offering no cancel"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_all.py"]
+old = '''    if holder.is_open():
+        return ('''
+new = '''    if False:
+        return ('''
+
+[[rows]]
+id = "M25_new_pass_keeps_only"
+description = "_new_pass: name a bare crate sync land, a full pass, as the way on of a stopped --only pass"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_only.py", "tests/test_sync_land.py"]
+old = '''    return shlex.join(["crate", "sync", "land", *(arg for one in only for arg in (ONLY_FLAG, one))])'''
+new = '''    return shlex.join(["crate", "sync", "land"])'''
