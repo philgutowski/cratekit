@@ -422,6 +422,12 @@ def test_refill_and_rotate_read_the_split_playlists_as_pass_batches(
     assert warm_id in landed.by_id and _playlist_id(cfg, root_id, CUTS) in landed.by_id
     # THE REFILL: the playlist emptied, then refilled by its jobs.
     _sql(cfg, "UPDATE djmdSongPlaylist SET rb_local_deleted = 1 WHERE PlaylistID = ?", warm_id)
+    # Its removed rows are renumbered by the commit, a change, so rehearsed first (U1180),
+    # the jobs named in the command the note gives.
+    code, rehearsed = drive(["inbox", "refill", "--jobs", *ids, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
+    named = " ".join(["crate", "inbox", "refill", "--jobs", *ids])
+    assert f"so run {named} to apply it" in rehearsed["warnings"][-1]["message"]
     code, acted, _refused = _gated(
         ["inbox", "refill", "--jobs", *ids], gate="inbox.refill.approve", answer="apply")
     assert code == int(ExitCode.OK), acted

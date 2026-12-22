@@ -57,14 +57,17 @@ def reading(cfg: config.Config, blocked: str) -> Iterator[Any]:
         rb_writer.close_db(db)
 
 
-def kept(cfg: config.Config, declared) -> suggest.KeptCatalogue:
+def kept(cfg: config.Config, declared, *, ask: bool = True) -> suggest.KeptCatalogue:
     """The catalogue lookup ``tag suggest --catalogue`` asks, answers kept, naming
-    what this run cannot ask (U244)."""
+    what this run cannot ask (U244). ``ask`` is False for a rehearsal, which reads
+    the kept answers and refuses a row that has none (U1179)."""
     return suggest.KeptCatalogue(
         cfg,
         suggest.catalogue_lookup(
             searchers.for_taxonomy(declared), published.for_suggestions(declared)
-        ),
+        )
+        if ask
+        else suggest.kept_only,
         unasked=frozenset({searchers.DISCOGS} if searchers.for_discogs().token is None else ()),
     )
 

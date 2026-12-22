@@ -13,16 +13,17 @@ from pathlib import Path
 
 import pytest
 
+from cratekit.cli.verbs import repair_rows
 from cratekit.core import config, preflight, rb_writer, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
-from cratekit.write import row_defaults, row_defaults_cli
+from cratekit.write import row_defaults
 from tests.cli_drive import drive
 from tests.test_config import valid_data
 from tests.test_rb_writer_db import RECORDED_APP_VERSION, _build_disposable_database
 
 VERB = ["repair", "rows"]
-GATE = row_defaults_cli.CONFIRM_GATE
+GATE = repair_rows.CONFIRM_GATE
 DEFAULTS = rb_writer.CONTENT_ROW_DEFAULTS
 FILE_ID = rb_writer.FILE_ID_COLUMN
 
@@ -243,7 +244,10 @@ def _apply(cfg: config.Config, plan: row_defaults.DefaultsPlan) -> row_defaults.
 
 
 def _two_acts() -> tuple[int, dict, dict]:
-    """R34's two acts against the explicit gate, then the acting drive."""
+    """The plan rehearsed on a copy (U1180), R34's two acts against the explicit gate,
+    then the acting drive."""
+    code, rehearsed = drive([*VERB, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
     code, refused = drive(VERB)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     detail = refused["cause"]["detail"]
@@ -506,7 +510,7 @@ def test_the_two_acts_fill_every_null_default_and_move_no_other_column(acknowled
     for content_id in UNTOUCHED:
         assert after[content_id] == before[content_id], content_id
     codes = [warning["code"] for warning in acted["warnings"]]
-    assert codes == [row_defaults_cli.DEFAULTS_WRITTEN, row_defaults_cli.UNRENUMBERED]
+    assert codes == [repair_rows.DEFAULTS_WRITTEN, repair_rows.UNRENUMBERED]
     assert "601" in acted["warnings"][1]["message"]
     assert acted["data"]["totals"]["unrenumbered"][0]["content_id"] == "601"
     assert acted["data"]["totals"]["bound"] == BOUND
@@ -544,7 +548,7 @@ def test_a_library_with_no_row_missing_a_default_still_asks_and_then_writes_noth
     assert code == int(ExitCode.OK), acted
     assert refused["cause"]["detail"]["shown"]["count"] == 0
     assert acted["outcome"] == "no_op"
-    assert [warning["code"] for warning in acted["warnings"]] == [row_defaults_cli.NOTHING_TO_WRITE]
+    assert [warning["code"] for warning in acted["warnings"]] == [repair_rows.NOTHING_TO_WRITE]
     assert _content(acknowledged) == before
 
 
@@ -553,8 +557,8 @@ def test_a_row_whose_file_is_gone_is_named_on_a_run_that_writes_nothing(acknowle
     code, acted, _refused = _two_acts()
     assert code == int(ExitCode.OK), acted
     assert [warning["code"] for warning in acted["warnings"]] == [
-        row_defaults_cli.NOTHING_TO_WRITE,
-        row_defaults_cli.UNRENUMBERED,
+        repair_rows.NOTHING_TO_WRITE,
+        repair_rows.UNRENUMBERED,
     ]
     assert row_defaults.FILE_MISSING in acted["warnings"][1]["message"]
 
@@ -579,8 +583,8 @@ def test_past_the_bindings_range_the_gate_says_why_no_id_is_renumbered(acknowled
         "renumbered": 0,
     }
     assert [warning["code"] for warning in acted["warnings"]] == [
-        row_defaults_cli.DEFAULTS_WRITTEN,
-        row_defaults_cli.BOUND_UNDECIDABLE,
+        repair_rows.DEFAULTS_WRITTEN,
+        repair_rows.BOUND_UNDECIDABLE,
     ]
     after = _content(acknowledged)
     for content_id in ("101", "102"):
@@ -696,6 +700,8 @@ def test_a_row_changed_since_the_plan_refuses_stale_and_writes_nothing(acknowled
 def test_rekordbox_running_refuses_at_the_apply_and_writes_nothing(acknowledged, monkeypatch):
     build(acknowledged)
     before = _content(acknowledged)
+    code, rehearsed = drive([*VERB, "--rehearse"])
+    assert code == int(ExitCode.OK), rehearsed
     _code, refused = drive(VERB)
     run_id = refused["run_id"]
     drive(["run", "decide", run_id, GATE, "apply", "--actor", "a-person"])

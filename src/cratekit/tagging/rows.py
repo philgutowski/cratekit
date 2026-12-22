@@ -55,7 +55,7 @@ from cratekit.core import (
 )
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.tagging import retag
+from cratekit.tagging import file_half, retag
 from cratekit.write import hand_marks, metadata, row_baseline, row_defaults, trees
 
 #: The name a session record carries for this write.
@@ -533,7 +533,9 @@ def copy_files(
     """Copy each hand row's word to its file with the hand mark for ``on``, then
     read both back: (copied, not copied with why). EACH ROW AND FILE IS READ
     AGAIN FIRST, and one no longer as the plan read it is named and left, so a
-    word a person changed again is never copied stale. Nothing raises for one."""
+    word a person changed again is never copied stale. Nothing raises for one.
+    REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1179)."""
+    file_half.assert_free(len(copies))
     copied: list[str] = []
     missed: list[str] = []
     for item in copies:
@@ -594,6 +596,7 @@ def apply_rows(
     analysis_roots: Iterable[Path | str],
     workflow: str = WORKFLOW,
     narrow: Callable[[RowsPlan], RowsPlan] | None = None,
+    files: bool = True,
 ) -> Written:
     """Write the plan's genres, commit behind the guard, and read them back.
 
@@ -602,6 +605,10 @@ def apply_rows(
     The caller judges the read back once the session closed, so a refusal leaves
     the capture as the undo. ``narrow`` runs inside the session before the first
     set and answers the part to write; ``tag suggest`` writes its files there.
+
+    ``files`` is False only for A REHEARSAL ON A COPY OF THE DATABASE (U1179),
+    whose rows name the library's own files: no hand row's word is copied to its
+    file, and the copies are reported neither made nor missed.
     """
     watched = [Path(root) for root in analysis_roots]
     if not watched:
@@ -637,7 +644,9 @@ def apply_rows(
             writes = plan.writes
             content_ids = [item.content_id for item in writes]
         names = _genre_names(db)
-        copied, not_copied = copy_files(db, plan.copies, names, on=date.today())
+        copied, not_copied = (
+            copy_files(db, plan.copies, names, on=date.today()) if files else ((), ())
+        )
         before = row_defaults.read_columns(db, content_ids)
         written = 0
         try:

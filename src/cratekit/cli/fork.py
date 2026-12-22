@@ -146,7 +146,8 @@ def fork_excludes(cfg: config.Config) -> tuple[str, ...]:
     ``backup.exclude`` names, which a fork still copies (U1124), this library's
     state folder, its run
     sentinel and set workspaces, which the state half decides entry by entry, and
-    the download staging, which holds the first person's unfiled downloads."""
+    the download staging, which holds the first person's unfiled downloads, with
+    the folder beside it for copies a pass set aside (U1198)."""
     from cratekit.modules.tools import backup
 
     root = Path(cfg.library.root)
@@ -156,8 +157,10 @@ def fork_excludes(cfg: config.Config) -> tuple[str, ...]:
         (config.state_path("active_run_sentinel", cfg), False),
         (config.state_path("set_workspaces", cfg), True),
         (Path(cfg.paths.download_staging), True),
+        (cfg.paths.set_aside, True),
     ):
-        anchored = _under(path, root)
+        # The folder copies are set aside in is spelled resolved, as the root may not be.
+        anchored = _under(path, root) or _under(path, root.resolve())
         if anchored is not None:
             patterns.append(anchored + "/**" if folder else anchored)
     return tuple(patterns)

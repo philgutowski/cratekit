@@ -11,6 +11,13 @@ and keeps their answers a week so the applying run reads the same ones.
 resolved as ``playlist add`` resolves its playlist, before any lookup; the
 scope is digested and kept on the run, so a continue plans the same scope.
 
+ON THE REHEARSAL RULE, EVERY WRITE (U1179, :mod:`cratekit.tagging.rehearsed`):
+``crate --run RUN tag suggest --rehearse``, with the run's own flags, writes the
+rows of the plan its gate showed on a copy, no file touched and NO CATALOGUE
+ASKED, the kept answers read; an apply no equal rehearsal covers is refused for
+every actor. The refusal is :func:`tag_suggest`'s, not :func:`apply_plan`'s,
+which ``tag campaign`` calls.
+
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
 """
@@ -23,7 +30,8 @@ from cratekit.adopt import placements
 from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, taxonomy
 from cratekit.core.cause import CratekitError, Outcome, refuse
-from cratekit.tagging import plan_verbs, rows, searchers, suggest
+from cratekit.intake import rehearsal_verbs
+from cratekit.tagging import plan_verbs, rehearsed, rows, searchers, suggest
 from cratekit.tagging.plan_verbs import counted, named, warning
 from cratekit.write import playlist_add
 
@@ -32,8 +40,8 @@ CONFIRM_GATE = "tag.suggest.confirm"
 
 #: The warnings: nothing to write, what was written and read back, candidates
 #: left, rows whose file has a genre ``tag rows`` writes, files not read,
-#: candidates the catalogue could not be read for, and an identifier given to
-#: ``--leave`` or ``--set`` naming no candidate.
+#: candidates the catalogue could not be read for, an identifier given to
+#: ``--leave`` or ``--set`` naming no candidate, and a plan rehearsed.
 NOTHING_TO_WRITE = "suggest-nothing-to-write"
 GENRES_WRITTEN = "suggest-genre-written"
 ROWS_LEFT = "suggest-left"
@@ -41,6 +49,13 @@ FILE_AHEAD = "suggest-file-has-genre"
 FILES_NOT_READ = "suggest-file-not-read"
 CATALOGUE_UNREAD = "suggest-catalogue-unread"
 UNMATCHED = "suggest-unmatched"
+REHEARSED = "suggest-rehearsed"
+
+#: The verb as the rehearsal rule records it (U1179).
+VERB = rehearsal_verbs.Verb(
+    name="tag suggest", rehearse="crate --run RUN tag suggest, the run's flags, with --rehearse",
+    sources=rehearsed.SOURCES,
+)
 
 #: What the majority refusal says cannot be done until a prefix rule exists.
 _BLOCKED = "no row's genre can be suggested"
@@ -89,6 +104,9 @@ def build(parser, entry) -> None:
         help="offer only the rows this playlist holds, by its row id or its path "
         "from the top of the tree; a folder takes every playlist under it; repeat "
         "it for more, and the run continues on the same scope without it",
+    )
+    rehearsed.add_flag(
+        parser, more="; the catalogues are not asked, their kept answers are read"
     )
     parser.set_defaults(_handler=tag_suggest)
 
@@ -359,10 +377,12 @@ def read_plan(
     catalogue: bool,
     progress,
     scope: list[str] | None = None,
+    ask: bool = True,
 ) -> suggest.SuggestPlan:
     """The plan over the library as it stands, through a handle opened to read.
     The one plan, the verb's and ``tag campaign``'s (U294); ``scope`` is the
-    verb's ``--playlist``, resolved BEFORE THE TREE OR ANY CATALOGUE IS READ."""
+    verb's ``--playlist``, resolved BEFORE THE TREE OR ANY CATALOGUE IS READ.
+    ``ask`` is False for a rehearsal, which reads the kept answers alone (U1179)."""
     with plan_verbs.reading(cfg, _BLOCKED) as db:
         within = scope_of(db, scope) if scope else None
         # THE TREE, through its own read handle: the folder each row leaves (U1117).
@@ -373,14 +393,16 @@ def read_plan(
         }
         if not catalogue:
             return suggest.plan_suggestions(cfg, db, declared, **options)
-        with plan_verbs.kept(cfg, declared) as kept:
+        with plan_verbs.kept(cfg, declared, ask=ask) as kept:
             return suggest.plan_suggestions(cfg, db, declared, catalogue=kept, **options)
 
 
-def _write(cfg: config.Config, plan: suggest.SuggestPlan):
+def _write(cfg: config.Config, plan: suggest.SuggestPlan, *, files: bool = True):
     """Check the rows, then inside one session write the files and their rows:
     one handle opened to write before any file, so a running rekordbox refuses
-    first, and the files written in the engine's ``narrow`` step."""
+    first, and the files written in the engine's ``narrow`` step. With ``files``
+    False, a rehearsal on a copy (U1179), no file is written and every planned
+    row is, as its file would take."""
     held: dict[str, suggest.FilesWritten] = {}
 
     def files_first(_whole: rows.RowsPlan) -> rows.RowsPlan:
@@ -395,7 +417,8 @@ def _write(cfg: config.Config, plan: suggest.SuggestPlan):
             suggest.rows_plan(plan, (item.content_id for item in plan.writes)),
             analysis_roots=analysis_store.watch_roots(cfg),
             workflow=suggest.WORKFLOW,
-            narrow=files_first,
+            narrow=files_first if files else None,
+            files=files,
         )
     finally:
         rb_writer.close_db(db)
@@ -458,15 +481,58 @@ def _read_back(files: suggest.FilesWritten, written: rows.Written) -> None:
         ) from exc
 
 
-def apply_plan(cfg: config.Config, plan: suggest.SuggestPlan) -> rows.Written:
+def apply_plan(
+    cfg: config.Config, plan: suggest.SuggestPlan, *, files: bool = True
+) -> rows.Written:
     """Write the files and then their rows, and refuse over what did not take:
     the read back first, then the files' own refusal. The one apply path, the
-    verb's and ``tag campaign``'s (U294)."""
-    files, written = _write(cfg, plan)
-    _read_back(files, written)
-    if not files.clean:
-        raise _files_refusal(files, written)
+    verb's and ``tag campaign``'s (U294); ``files`` is False for a rehearsal
+    alone (U1179)."""
+    took, written = _write(cfg, plan, files=files)
+    _read_back(took, written)
+    if not took.clean:
+        raise _files_refusal(took, written)
     return written
+
+
+def _words(args, scope: list[str]) -> list[str]:
+    """The verb with this run's own flags, which rehearse the plan they made."""
+    return [
+        "tag", "suggest", "--band", args.band,
+        *rehearsed.flags("--leave", args.leave or ()),
+        *rehearsed.flags("--set", args.pick or ()),
+        *(["--catalogue"] if args.catalogue else []),
+        *rehearsed.flags("--playlist", scope),
+    ]
+
+
+def _rehearse(
+    ctx, cfg: config.Config, plan: suggest.SuggestPlan, data: dict[str, Any],
+    stands: rehearsed.Standing,
+) -> Envelope:
+    """``--rehearse``: the rows written on a copy, no file given its genre."""
+
+    def write(area_cfg: config.Config) -> dict[str, Any]:
+        done = apply_plan(area_cfg, plan, files=False)
+        return {
+            "rows written": done.written, "rows read back": done.read_back,
+            "files not written there": len(plan.writes),
+        }
+
+    return rehearsed.rehearse(
+        ctx, cfg, stands, data, plan.writes, write=write, code=REHEARSED,
+        said=lambda facts: f"{facts['rows written']} row(s) took their suggested genre there",
+        nothing=_nothing(plan), advisories=_advisories(plan),
+    )
+
+
+def _approved(
+    ctx, spec, cfg: config.Config, plan: suggest.SuggestPlan, stands: rehearsed.Standing
+) -> rows.Written:
+    """The approved plan written live once the rule lets it, and recorded as the verb's proof."""
+    stands.assert_may_apply(ctx, spec)
+    # A FILE THAT DOES NOT TAKE REFUSES inside the apply, so an answer is a whole plan.
+    return stands.proven(ctx, apply_plan(cfg, plan), whole=True)
 
 
 def tag_suggest(ctx) -> Envelope:
@@ -479,6 +545,7 @@ def tag_suggest(ctx) -> Envelope:
     session.assert_backup_acknowledged(cfg)
 
     args = ctx.args
+    rehearsing = bool(getattr(args, "rehearse", False))
     scope = _scoped(ctx, [str(one) for one in getattr(args, "playlist", None) or ()])
     if scope and not getattr(args, "run", None):
         # KEPT ON THE RUN AT ITS FIRST PLAN, so a continue with no --playlist plans
@@ -493,23 +560,34 @@ def tag_suggest(ctx) -> Envelope:
         catalogue=bool(args.catalogue),
         progress=getattr(ctx, "progress", None),
         scope=scope,
+        ask=not rehearsing,
     )
     data = _payload(plan)
-    if ctx.gate.require(spec, plan=data, context=_facts(plan)) != "apply":
+    stands = rehearsed.standing(
+        ctx, cfg, VERB, CONFIRM_GATE, _words(args, scope), digest=plan.digest,
+        said=[
+            f"{one.title or one.content_id}: no genre to {one.genre!r} on the file and the row"
+            for one in plan.writes
+        ],
+    )
+    if rehearsing:
+        return _rehearse(ctx, cfg, plan, data, stands)
+    if not stands.approved(ctx, spec, data, _facts(plan)):
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=_advisories(plan))
+
     return plan_verbs.applied(
         ctx,
         plan,
         data,
         _advisories,
         nothing=_nothing,
-        apply=lambda: apply_plan(cfg, plan),
+        apply=lambda: _approved(ctx, spec, cfg, plan, stands),
         said=_written,
     )
 
 
 __all__ = [
     "CATALOGUE_UNREAD", "CONFIRM_GATE", "FILES_NOT_READ", "FILE_AHEAD", "GENRES_WRITTEN",
-    "NOTHING_TO_WRITE", "ROWS_LEFT", "UNMATCHED", "apply_plan", "build", "picks", "read_plan",
+    "NOTHING_TO_WRITE", "REHEARSED", "ROWS_LEFT", "UNMATCHED", "VERB", "apply_plan", "build", "picks", "read_plan",
     "scope_of", "tag_suggest",
 ]

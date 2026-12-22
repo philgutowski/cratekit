@@ -99,7 +99,7 @@ STATE_VERBS: tuple[Entry, ...] = (
             "column is empty, and its file's inode where the file id is random, so "
             "it loads to a deck; writes no file"
         ),
-        module="cratekit.write.row_defaults_cli", builder="build", handler_key="repair.rows",
+        module="cratekit.cli.verbs.repair_rows", builder="build", handler_key="repair.rows",
         # No feature row or source script: the source never created a row.
         # Gated by ``repair``, a corrective pass over rows the library holds.
         module_id="repair", emits=frozenset({"plan"}), output_schema="plan/1",
@@ -125,7 +125,7 @@ STATE_VERBS: tuple[Entry, ...] = (
             "and ISRC, of chosen live library rows, the experiment that asks which "
             "column keeps a landed row off a deck; writes no file"
         ),
-        module="cratekit.write.row_link_cli", builder="build", handler_key="repair.link",
+        module="cratekit.cli.verbs.repair_link", builder="build", handler_key="repair.link",
         # No feature row or source script; gated by ``repair`` as ``repair.rows`` is.
         module_id="repair", emits=frozenset({"plan"}), output_schema="plan/1",
         #: The named rows only, and only the ``rb_writer.ROW_PROBE_COLUMNS`` named.
@@ -149,7 +149,7 @@ STATE_VERBS: tuple[Entry, ...] = (
             "any named, 1 to N in the order rekordbox shows them, so a removal by "
             "hand takes out the track it was asked to"
         ),
-        module="cratekit.write.numbers_cli", builder="build", handler_key="repair.numbers",
+        module="cratekit.cli.verbs.repair_numbers", builder="build", handler_key="repair.numbers",
         # No feature row or source script: the source never removed a membership.
         # Core, not the ``repair`` module: the gaps it closes were left by core writes.
         emits=frozenset({"plan"}), output_schema="plan/1",

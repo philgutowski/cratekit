@@ -3,6 +3,9 @@
 The actor is typed on the command line, never read from the process owner,
 never from a shell variable, and never defaulted, since an actor nobody typed
 is the product answering for the user.
+No rehearsal is asked for either, on purpose (U1196): a rebuild is the only way
+to clear a tree a restore marked, and every other write to that tree refuses
+until it runs. ``ON_PURPOSE`` in tests/test_rehearsal_coverage.py holds it.
 Only the engine clears the unconverged flag. The work is queued with one item
 per native tree (U53); a library with no native tree files no job, since an
 itemless job would report a rebuild over a library nothing read.
@@ -34,7 +37,10 @@ def build(parser, entry: registry.Entry) -> None:
     parser.add_argument(
         "--actor",
         default=None,
-        help="the named person taking responsibility for this rebuild",
+        help=(
+            "the named person taking responsibility for this rebuild, which the code "
+            "runs with no rehearsal because it is recovery"
+        ),
     )
     parser.add_argument(
         "--job",
