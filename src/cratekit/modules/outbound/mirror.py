@@ -49,6 +49,7 @@ from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.modules.outbound import folders, ledger
 from cratekit.modules.outbound.mirror_edits import Hold
 from cratekit.modules.outbound.service import (
+    ABSENT,
     AGREEING_RELEASES,
     UNREADABLE_CANDIDATE,
     PlaylistListing,
@@ -752,29 +753,28 @@ def untaken(entry: ledger.MirrorPlaylist, listing: PlaylistListing) -> str:
 
 
 def left_behind(
-    name: str, folder: str, entry: ledger.MirrorPlaylist, read: Callable[[str], PlaylistListing], *,
-    placed: bool = True,
+    name: str, folder: str, entry: ledger.MirrorPlaylist, read: Callable[[str], PlaylistListing]
 ) -> str:
     """The line naming a playlist whose batch left and that is not to be removed, else ``""`` (R-2917).
 
-    ``placed`` is whether the account folder holds it. One that is not there and holds
-    nothing, or cannot be read, was removed on the account, so its record goes as before;
-    any other that cannot be read may hold an edit, and is left.
+    One the provider ANSWERED it does not have was removed on the account, so its record
+    goes as before. Any other that cannot be read may hold an edit, and is left.
     """
     try:
         listing = read(entry.remote_id)
     except CratekitError as exc:
-        if not placed and exc.cause.reason == "unavailable-transient":
+        if exc.cause.detail.get("problem") == ABSENT:
             return ""
         why = f"it could not be read, so whether it holds an edit is not known ({exc.cause.message})"
     else:
-        why = "" if not placed and not listing.names and not listing.declared else untaken(entry, listing)
+        why = untaken(entry, listing)
     if not why:
         return ""
     return (
-        f"{name} ({entry.remote_id}): its batch left {folder} and {why}; no organize takes an edit "
-        f"to a batch that left, so it is left on the account as it is. Make the change to the batch "
-        f"in rekordbox if you want it, then delete this playlist on the account"
+        f"{name} ({entry.remote_id}): {folder} holds no batch of its name any more and {why}; no "
+        f"organize takes an edit from it now, so it is left on the account as it is. Make the change "
+        f"in rekordbox if you want it and the batch does not hold it, then delete this playlist on "
+        f"the account"
     )
 
 
@@ -893,8 +893,7 @@ def plan(
                 f"longer read as one to mirror, so it is left on the account as it is"
             )
         elif line := left_behind(
-            name, folder.name, entry, lambda one: listings.get(one) or account.playlist_listing(one),
-            placed=entry.remote_id in inside,
+            name, folder.name, entry, lambda one: listings.get(one) or account.playlist_listing(one)
         ):
             # AN EDIT IS NEVER REMOVED WITH THE PLAYLIST THAT HOLDS IT (R-2917).
             behind.append(line)

@@ -572,7 +572,7 @@ def _detail(planned: mirror.FolderPlan, folder: mirror.Folder) -> str:
         )
     if planned.untaken:
         said += (
-            f"; {len(planned.untaken)} playlist(s) whose batch left {folder.name} not removed: "
+            f"; {len(planned.untaken)} playlist(s) with no batch in {folder.name} any more not removed: "
             + "; ".join(planned.untaken)
         )
     if folder.unmirrored:
@@ -877,7 +877,7 @@ def _edits_fact(reading: Reading) -> str:
         return reading.unread
     decisions = reading.decided.decisions
     behind = (
-        f"{len(reading.left_behind)} playlist(s) whose batch left INBOX may hold an edit not "
+        f"{len(reading.left_behind)} playlist(s) with no batch in INBOX any more may hold an edit not "
         f"taken, each named on its folder's step and not removed"
         if reading.left_behind
         else ""

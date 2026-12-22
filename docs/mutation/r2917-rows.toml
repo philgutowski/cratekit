@@ -51,15 +51,13 @@ new = '''            if True:
 '''
 
 [[rows]]
-id = "M06_yours"
-description = "a rotation planned for the listing alone takes the edits step's place"
+id = "M06_owed"
+description = "a batch is filed away while the refused edits step holds an edit to it"
 file = "src/cratekit/organize/rekordbox.py"
-surface = "maintainer"
+surface = "user"
 tests = ["tests/test_organize_edits_before_rotation.py"]
-old = '''                rotating is not None and area.wants(ROTATE)
-'''
-new = '''                rotating is not None
-'''
+old = '''    if due := [batch.name for batch in plan.moves if batch.name in edited.owed]:'''
+new = '''    if due := []:'''
 
 [[rows]]
 id = "M07_live_wait"
@@ -158,8 +156,7 @@ file = "src/cratekit/modules/outbound/mirror.py"
 surface = "user"
 tests = ["tests/test_organize_edits_before_rotation.py"]
 old = '''        elif line := left_behind(
-            name, folder.name, entry, lambda one: listings.get(one) or account.playlist_listing(one),
-            placed=entry.remote_id in inside,
+            name, folder.name, entry, lambda one: listings.get(one) or account.playlist_listing(one)
         ):'''
 new = '''        elif line := "":'''
 
@@ -184,13 +181,16 @@ old = '''    elif lacking > unlisted:'''
 new = '''    elif False:'''
 
 [[rows]]
-id = "M20_unlisted"
-description = "a listing that leaves out more than the snapshot explains reads as whole"
-file = "src/cratekit/modules/outbound/mirror.py"
+id = "M20_removed_rows"
+description = "a membership rekordbox marks removed is counted in a batch"
+file = "src/cratekit/organize/mirror_edits.py"
 surface = "user"
 tests = ["tests/test_organize_edits_before_rotation.py"]
-old = '''    if unlisted is None or unlisted > lacking:'''
-new = '''    if unlisted is None:'''
+old = '''                    if not rb_writer.membership_removed(song)
+                ]
+        for pid, _folder, _playlist in change.leave:'''
+new = '''                ]
+        for pid, _folder, _playlist in change.leave:'''
 
 [[rows]]
 id = "M21_never_agreed"
@@ -205,23 +205,21 @@ new = '''    if entry.agreed is None:
 
 [[rows]]
 id = "M22_unread"
-description = "a playlist in its folder that cannot be read is removed"
+description = "a playlist an outage kept from being read is removed as one deleted on the account"
 file = "src/cratekit/modules/outbound/mirror.py"
 surface = "user"
 tests = ["tests/test_organize_edits_before_rotation.py"]
-old = '''        if not placed and exc.cause.reason == "unavailable-transient":
-            return ""'''
-new = '''        if exc.cause.reason == "unavailable-transient":
-            return ""'''
+old = '''        if exc.cause.detail.get("problem") == ABSENT:'''
+new = '''        if exc.cause.reason == "unavailable-transient":'''
 
 [[rows]]
-id = "M23_gone"
-description = "a playlist gone from the account is kept for ever"
-file = "src/cratekit/modules/outbound/mirror.py"
+id = "M23_marked"
+description = "the adapter marks every failure to open a playlist as the provider having none"
+file = "src/cratekit/modules/outbound/tidal_account.py"
 surface = "user"
 tests = ["tests/test_organize_edits_before_rotation.py"]
-old = '''        if not placed and exc.cause.reason == "unavailable-transient":'''
-new = '''        if False:'''
+old = '''                gone = type(exc).__name__ in NOT_FOUND_NAMES or answered_not_found(exc)'''
+new = '''                gone = True'''
 
 [[rows]]
 id = "M24_named_edits"

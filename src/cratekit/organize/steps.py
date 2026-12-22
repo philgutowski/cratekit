@@ -69,6 +69,9 @@ class Step:
     #: How many rows each playlist this step joins or leaves holds once it wrote, by
     #: id, for a step planned to run after it (R-2917).
     rows_after: dict[str, int] = field(default_factory=dict)
+    #: The playlists a step that REFUSED holds a change to, by name, so a step that
+    #: would move one of them out of its reach is not planned (R-2917).
+    owed: frozenset[str] = frozenset()
     #: The step this one was planned to run after, and never without (R-2917).
     waits_on: Step | None = None
 

@@ -4182,7 +4182,9 @@ alone on the copy, as it is live. A run of account kinds alone needs no rehearsa
 
 An edit on Tidal to an INBOX batch the same run files into Archive is taken
 first (R-2917): `mirror-edits` then runs just before `rotate`, there and in the
-rehearsal, and if the edits do not land the batch stays in INBOX for the next run.
+rehearsal, and if their write fails, or the step that takes them is refused before
+it, the batch stays in INBOX for the next run. An edit Tidal could not be read for
+does not hold the batch: it is filed, and its playlist kept and named after.
 
 | Side | Kind | Does |
 |---|---|---|
@@ -4250,7 +4252,8 @@ rehearsal, and if the edits do not land the batch stays in INBOX for the next ru
   takes a name of its own, and a new folder given the old name of a folder
   whose rename has not reached Tidal yet waits for it. INBOX's batches are not
   renamed: a batch `playlist redate` renames is retired and made again as
-  before.
+  before, but for the old name's playlist when it may hold an edit no organize
+  took, which is left and named as below.
 - A track downloaded for your edit is filed where you put it, though its
   landing first filed it by its tags ("landed for the account's edit"), even
   when the mirror has no snapshot of the playlist you put it in yet; a
@@ -4260,7 +4263,7 @@ rehearsal, and if the edits do not land the batch stays in INBOX for the next ru
   organize. Taking it off `All Favorites` again, even before that organize,
   unfavourites it; a month you add it to in rekordbox yourself still keeps it.
 - A batch that leaves INBOX has its Tidal playlist removed, unless that
-  playlist holds an edit no organize took (R-2917): the batch was filed away by
+  playlist could not be read or holds an edit no organize took (R-2917): the batch was filed away by
   `inbox rotate` or `--only rotate` first, or the edit could not be taken, a track
   the library lacks, say. It is then left and named, with the tracks put in it, on
   the INBOX mirror step and by `mirror-edits`, as is one Tidal does not list whole

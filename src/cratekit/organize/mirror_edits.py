@@ -1622,6 +1622,14 @@ def add_step(
     # EVERY READ THIS STEP MAKES REFUSES THIS STEP ALONE. The calibration is read
     # only for a genre edit, the one that derives a with vox place.
     genre = any(one.tree == edits.GENRE for one in decided.carried)
+
+    def refusing(exc: CratekitError) -> Step:
+        step = refused(KIND, TITLE, exc.cause)
+        step.owed = frozenset(
+            one.to.playlist for one in decided.carried if one.tree == edits.INBOX and one.to is not None
+        )
+        return step
+
     try:
         threshold = metadata_cli.load_vocal_threshold(cfg) if genre else None
         db = (
@@ -1632,11 +1640,11 @@ def add_step(
             )
         )
     except CratekitError as exc:
-        return refused(KIND, TITLE, exc.cause)
+        return refusing(exc)
     try:
         planned = plan(cfg, db, declared, registry, decided, threshold)
     except CratekitError as exc:
-        return refused(KIND, TITLE, exc.cause)
+        return refusing(exc)
     finally:
         rb_writer.done_reading(db, one_read)
     # AN EDIT LEFT BEHIND BY A BATCH THAT WENT IS NAMED HERE TOO (R-2917), or this

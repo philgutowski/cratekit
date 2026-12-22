@@ -247,13 +247,22 @@ def _edits_first(cfg: config.Config, declared, area: Area, plan: rotate.Rotation
 
     THE ROTATION IS PLANNED OVER THE BATCHES AS THE EDITS LEAVE THEM, so the plan its write
     takes again after them is the one approved. With no such edit nothing here changes.
+    AN EDITS STEP THAT REFUSED over an edit to such a batch leaves INBOX as it is, since
+    a batch filed away is out of the next run's reach.
     """
+    (at,) = [index for index, step in enumerate(area.steps) if step.key == ROTATE]
+    if due := [batch.name for batch in plan.moves if batch.name in edited.owed]:
+        area.steps[at] = Step(
+            ROTATE, area.steps[at].title, LISTED,
+            f"nothing moved on this run: {', '.join(due)} would be filed away with an edit made on "
+            f"the account not taken, since {edited.title!r} was refused; run organize again once it is not",
+        )
+        return False
     if not edited.writes or not any(batch.playlist_id in edited.rows_after for batch in plan.moves):
         return False
     waiting = _rotation_step(cfg, declared, rotate.holding(plan, edited.rows_after))
     waiting.waits_on = edited
     waiting.detail += ", once the edits made on the account to a batch it moves are taken"
-    (at,) = [index for index, step in enumerate(area.steps) if step.key == ROTATE]
     area.steps[at : at + 1] = [edited, waiting]
     return True
 

@@ -3,6 +3,7 @@ playlist whose batch left with an edit not taken is named and never removed. D1 
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -12,11 +13,11 @@ from cratekit.core import active_taxonomy, rb_writer, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import rotate, rotate_cli
-from cratekit.modules.outbound import ledger, mirror
-from cratekit.modules.outbound.service import PlaylistListing
+from cratekit.modules.outbound import account, ledger, mirror, tidal_account
+from cratekit.modules.outbound.service import ABSENT, PlaylistListing
 from cratekit.organize import account_mirror, mirror_edits, rehearsed, rekordbox
 from cratekit.organize import cli as organize_cli
-from cratekit.organize.steps import NOTHING, PLANNED, Area, planned_step
+from cratekit.organize.steps import LISTED, NOTHING, PLANNED, REFUSED, Area, planned_step
 from tests import _rehearse_witness as witness
 from tests.cli_drive import drive
 from tests.test_organize_mirror_edits_u204 import BATCH_A, BATCH_B
@@ -27,6 +28,7 @@ from tests.test_organize_mirror_edits_u204 import acknowledged as acknowledged  
 from tests.test_organize_mirror_edits_u204 import configured as configured  # noqa: PLC0414
 from tests.test_organize_mirror_edits_u204 import library as library  # noqa: PLC0414
 from tests.test_organize_mirror_edits_u204 import world as world  # noqa: PLC0414
+from tests.test_outbound_tidal_account import FakeClient, HTTPFailure, ObjectNotFound, no_sleep
 from tests.test_outbound_workers import bind
 
 OK = int(ExitCode.OK)
@@ -217,6 +219,21 @@ def test_an_edit_that_writes_a_file_beside_a_join_is_named_and_the_join_is_rehea
     assert world.places("1") == {("Tech House", "Med")}
 
 
+def test_a_membership_rekordbox_marks_removed_is_not_counted(world):
+    handle = rb_writer.open_db(world.db, unlock=False, cfg=world.cfg)
+    try:
+        batch = handle.get_playlist(ID=world.batch_a)
+        handle.add_to_playlist(batch, "2").rb_local_deleted = 1
+        handle.session.commit()
+    finally:
+        rb_writer.close_db(handle)
+    world.take_off(A, "r1")
+    edited, rotation = _planned(world).steps
+    assert edited.rows_after == {str(world.batch_a): 0}
+    edited.applied = edited.apply()
+    assert rotation.apply()["moved"] == 1
+
+
 def test_a_track_the_batch_holds_twice_is_counted_as_the_rotation_counts_it(world):
     handle = rb_writer.open_db(world.db, unlock=False, cfg=world.cfg)
     try:
@@ -278,7 +295,7 @@ def test_a_playlist_holding_an_edit_not_taken_is_named_and_not_removed(world, pu
         (named,) = step.items
         assert step.state == NOTHING and named["playlist"] == A and said in named["why"]
         assert "1 edit(s) named and not taken" in step.detail
-        assert area.facts[account_mirror.EDITS_FACT].startswith("1 playlist(s) whose batch left INBOX")
+        assert area.facts[account_mirror.EDITS_FACT].startswith("1 playlist(s) with no batch in INBOX any more")
         world.run_all()
         assert world.held(A) == now and world.members(world.batch_a) == {"1"}
     # UNDONE ON THE ACCOUNT, it goes as any other.
@@ -303,30 +320,97 @@ def test_a_filed_batch_with_no_edit_is_removed_as_before_and_read_once(world, mo
     assert gone not in ledger.mirror_playlist_ids(world.cfg)
 
 
-def _unread(world, monkeypatch, reason: str = "unavailable-transient") -> None:
+@pytest.mark.parametrize("placed", [True, False], ids=["in-its-folder", "moved-out"])
+def test_a_playlist_that_could_not_be_read_is_kept_wherever_it_is(world, monkeypatch, placed):
+    """An outage and a timeout carry the reason a deleted playlist does, and are no evidence of one."""
+    world.put_in(A, "r2")
+    world.into_old(world.batch_a)
     gone, real = world.remote(A), world.account.playlist_listing
+    if not placed:
+        world.account.placed.pop(gone)
 
     def listing(one):
         if one == gone:
-            raise refuse(reason, "no answer", origin=("test",))
+            raise account.provider_failure(TimeoutError("no answer"), "open the playlist")
         return real(one)
 
     monkeypatch.setattr(world.account, "playlist_listing", listing)
+    area, inbox, step, _shared = _mirror_step(world)
+    assert inbox.counts["remove playlist"] == 0 and area.deletes == []
+    assert "whether it holds an edit is not known" in inbox.detail and "no answer" in inbox.detail
+    assert [one["playlist"] for one in step.items] == [A]
+
+
+@pytest.mark.parametrize("placed", [True, False], ids=["in-its-folder", "out-of-it"])
+def test_a_playlist_the_account_answers_it_does_not_have_is_forgotten(world, placed):
+    world.into_old(world.batch_a)
+    gone = world.remote(A)
+    world.account.playlists.pop(gone)
+    if not placed:
+        world.account.placed.pop(gone)
+    _area, inbox, step, _shared = _mirror_step(world)
+    assert inbox.counts["remove playlist"] == 1 and step.items == []
+
+
+def test_a_playlist_moved_out_of_its_folder_and_emptied_is_kept(world):
+    world.take_off(A, "r1")
+    world.into_old(world.batch_a)
+    world.account.placed.pop(world.remote(A))
+    _area, inbox, _step, _shared = _mirror_step(world)
+    assert inbox.counts["remove playlist"] == 0 and "1 track(s) were taken off it" in inbox.detail
 
 
 @pytest.mark.parametrize(
-    ("placed", "reason", "kept"),
-    [(True, "unavailable-transient", True), (False, "tree-unconverged", True), (False, "unavailable-transient", False)],
-    ids=["in-its-folder", "refused-otherwise", "gone-from-the-account"],
+    ("failure", "marked"),
+    [
+        (ObjectNotFound("p"), True), (HTTPFailure(404), True), (HTTPFailure(503), False),
+        (TimeoutError("timed out"), False), (ConnectionError("no route to /playlists/a404b"), False),
+    ],
+    ids=["not-found", "404", "503", "timeout", "digits-in-the-address"],
 )
-def test_a_playlist_that_cannot_be_read_is_kept_unless_it_is_gone(world, monkeypatch, placed, reason, kept):
-    world.into_old(world.batch_a)
-    if not placed:
-        world.account.placed.pop(world.remote(A))
-    _unread(world, monkeypatch, reason)
-    _area, inbox, _step, _shared = _mirror_step(world)
-    assert inbox.counts["remove playlist"] == (0 if kept else 1)
-    assert ("whether it holds an edit is not known (no answer)" in inbox.detail) is kept
+def test_the_adapter_marks_a_playlist_absent_only_on_the_providers_answer(
+        failure, marked):
+    client = FakeClient()
+
+    def playlist(_playlist_id):
+        raise failure
+
+    client.playlist = playlist
+    with pytest.raises(CratekitError) as caught:
+        tidal_account.TidalAccount(client, sleep=no_sleep).playlist_listing("p")
+    cause = caught.value.cause
+    assert cause.reason == "unavailable-transient"
+    assert (cause.detail.get("problem") == ABSENT) is marked
+
+
+def test_a_playlist_still_in_inbox_or_in_a_folder_that_keeps_its_own_is_not_left_behind():
+    entry = _entry("a")
+    recorded = ledger.MirrorFolder(name="f", folder_id="f", playlists={"one": entry, "two": entry})
+    folder = mirror.Folder(name="f", playlists=(), retire=True, present=frozenset({"one"}))
+    assert mirror.departed(folder, recorded) == (("two", entry),)
+    assert mirror.departed(replace(folder, retire=False), recorded) == ()
+    assert mirror.departed(folder, None) == ()
+
+
+def test_a_batch_is_held_while_the_step_that_would_take_its_edit_is_refused(world, monkeypatch):
+    """A genre edit's calibration refuses the whole edits step, an INBOX edit's with it."""
+    from cratekit.write import metadata_cli
+
+    def broken(_cfg):
+        raise refuse("tree-unconverged", "the calibration cannot be read", origin=("test",))
+
+    monkeypatch.setattr(metadata_cli, "load_vocal_threshold", broken)
+    world.take_off("Deep House Low", "r1")
+    world.put_in("Tech House Med", "r1")
+    # AN EDIT TO A BATCH IT KEEPS HOLDS NOTHING.
+    world.take_off(B, "r2")
+    rotation, edited = _planned(world).steps
+    assert (rotation.key, rotation.state) == (ROTATE, PLANNED) and edited.state == REFUSED
+    world.put_in(A, "r2")
+    rotation, edited = _planned(world).steps
+    assert (rotation.key, rotation.state) == (ROTATE, LISTED) and rotation.apply is None
+    assert f"{BATCH_A} would be filed away with an edit" in rotation.detail
+    assert edited.key == EDITS and edited.state == REFUSED
 
 
 def test_a_playlist_moved_out_of_its_folder_with_an_edit_is_kept(world):
