@@ -3,6 +3,8 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-22, U1193: the four verbs' rehearsal's note, and the refusal of a plan that moved.
+    'favorites/rehearsed.py': ['decision-stale', 'favorites-rehearsed'],
     # 2026-12-01, U989: favorites add, its plan's kind and its two refusals.
     'favorites/add.py': [
         'favorites-add',
@@ -95,6 +97,8 @@ LITERAL_HOLDERS = {
     'favorites/cli.py': ['outbound-item-absent'],
     'favorites/colour.py': ['favorites-pink-colour-missing'],
     'favorites/placement.py': ['decision-stale'],
+    # 2026-12-22, U1193: a plan that moved between its verdict and its write.
+    'favorites/rehearsed.py': ['decision-stale'],
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     'favorites/refresh_cli.py': ['internal-error'],
     # 2026-11-22, U308: the literal left with the helper it moved to.

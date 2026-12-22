@@ -55,21 +55,50 @@ def handles(engine: Any, plan: Callable[..., Any] | None = None) -> tuple[Callab
     ``plan(cfg, db, source)`` stands in for ``engine.plan`` when its signature differs.
     """
 
-    def planned(cfg: config.Config, *, source: str) -> Any:
-        """The plan over the library as it stands, through a handle opened to read and closed."""
-        with handle(cfg) as db:
-            return plan(cfg, db, source) if plan else engine.plan(cfg, db, source=source)
+    def planned(
+        cfg: config.Config, *, source: str, seen: Callable[[Any, Any], None] | None = None
+    ) -> Any:
+        """The plan over the library as it stands, through a handle opened to read and closed.
 
-    def written(cfg: config.Config, approved: Any, *, source: str, adds_only: bool = False) -> Any:
+        ``seen(db, plan)`` reads what a caller needs beside the plan, on its handle (U1193).
+        """
+        with handle(cfg) as db:
+            found = plan(cfg, db, source) if plan else engine.plan(cfg, db, source=source)
+            if seen is not None:
+                seen(db, found)
+            return found
+
+    def written(
+        cfg: config.Config,
+        approved: Any,
+        *,
+        source: str,
+        adds_only: bool = False,
+        settle: Callable[[config.Config, Any, Any], None] | None = None,
+    ) -> Any:
         """Apply the plan through a handle of this function's own, opened to write.
 
-        MARKED ADDS ONLY when the caller's plan is (U1094), the guarded writer's backstop.
+        MARKED ADDS ONLY when the caller's plan is (U1094), the guarded writer's
+        backstop. ``settle(cfg, db, approved)`` refuses on this handle, before
+        anything is written, a plan that would write other than was judged (U1193).
         """
         with handle(cfg, write=True) as db, rb_writer.adds_only(db, adds_only):
+            if settle is not None:
+                settle(cfg, db, approved)
             roots = analysis_store.watch_roots(cfg)
             return engine.apply(cfg, db, approved, source=source, analysis_roots=roots)
 
     return planned, written
+
+
+def copied(engine: Any, *, source: str) -> Callable[[config.Config, Any, Any], Any]:
+    """``engine``'s apply on a handle the caller holds, a rehearsal's copy (U1193)."""
+
+    def write(cfg: config.Config, db: Any, approved: Any) -> Any:
+        roots = analysis_store.watch_roots(cfg)
+        return engine.apply(cfg, db, approved, source=source, analysis_roots=roots)
+
+    return write
 
 
 def notes(*said: tuple[Any, str, str]) -> list[dict[str, str]]:

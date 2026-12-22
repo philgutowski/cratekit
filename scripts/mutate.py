@@ -1034,9 +1034,9 @@ KNOWN_FAILURES_WHOLE_IDS = "ids whole"
 class KnownFailures(frozenset):
     """A baseline's failing ids, the place of its temporary files and its tests on disk."""
 
-    def __new__(cls, ids=(), *, place: str = "", on_disk=()):
+    def __new__(cls, ids=(), *, place: str = "", on_disk=(), rclone: str = ""):
         made = super().__new__(cls, ids)
-        made.place, made.on_disk = place, tuple(on_disk)
+        made.place, made.on_disk, made.rclone = place, tuple(on_disk), rclone
         return made
 
 
@@ -1067,11 +1067,33 @@ def read_known_failures(path: Path) -> KnownFailures:
             f"unknown; measure it again with `scripts/cloud_battery.py baseline`, never "
             f"write one by hand"
         )
+    # `# commit C host H rclone V temp P`: the rclone field follows the host (U1176).
+    rclone = fields[6] if len(fields) >= 9 and fields[5] == BATTERY.RCLONE_FIELD else ""
+    if not rclone:
+        raise DriverRefusal(
+            f"{path} does not say whether rclone resolved: it was measured before U1176, "
+            f"so whether its backup and restore failures are the machine's is unknown; "
+            f"measure it again with `scripts/cloud_battery.py baseline`, never write one "
+            f"by hand"
+        )
     prefix = BATTERY.ON_DISK_PREFIX
     on_disk = [line[len(prefix) :] for line in text if line.startswith(prefix)]
     lines = (line.strip() for line in text)
     ids = (line for line in lines if line and not line.startswith("#"))
-    return KnownFailures(ids, place=place, on_disk=on_disk)
+    return KnownFailures(ids, place=place, on_disk=on_disk, rclone=rclone)
+
+
+def refuse_another_rclone(known: KnownFailures) -> None:
+    """Before anything runs: the rclone this machine resolves is the baseline's (U1176),
+    or the backup and restore tests would be subtracted, or counted, for the wrong reason."""
+    now = BATTERY.rclone_reading()
+    if now != known.rclone:
+        raise DriverRefusal(
+            f"the known failures were measured with rclone {known.rclone} and this run "
+            f"would have rclone {now}; put the same rclone on PATH (scripts/cloud_session.sh "
+            f"fetches it), or measure the baseline again with `scripts/cloud_battery.py "
+            f"baseline`"
+        )
 
 
 def refuse_a_shallow_clone(repo_root: Path) -> None:
@@ -1137,6 +1159,7 @@ def main(argv: list[str]) -> int:
             known_digest = file_digest(args.known_failures)
             refuse_a_shallow_clone(args.repo_root)
             refuse_a_place_this_machine_cannot_give(known)
+            refuse_another_rclone(known)
         except DriverRefusal as refusal:
             print(f"refused: {refusal}", file=sys.stderr)
             return 2
