@@ -138,7 +138,9 @@ hunt what a green suite cannot see, as METHOD lists.
   only with certainty, so they rehearse every write, `analyze adopt`, `inbox
   analyzed`, `inbox split` and `route resort` by their own `--rehearse` (U1138),
   and `adopt move` and `sync removed` by theirs, each refusing an unrehearsed
-  apply (U1178); every other verb rehearses
+  apply (U1178), as `repair numbers`, `repair rows` and `repair link` do, while
+  `metadata mytags-vocals`, `inbox refill` and `intake inspiration` classify
+  their plans on the rule (U1180); every other verb rehearses
   every write, and `crate swipe apply` always. `tests/test_rehearsal_coverage.py`
   fails the build on a verb the registry says writes the database that is
   neither on the rule in code nor on its named exemption list (U1178). Never relaxed: `rekordbox`

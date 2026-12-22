@@ -452,7 +452,7 @@ the collection lacks is left. A native landing files there from the start
 `rb_file_id`, the inode of the file when rekordbox imported it. A row with a
 random id never loads to a deck. The native landing sets the real inode;
 `crate repair rows` replaces a random one, told from a stale one by the volume's
-inode bound (APFS only).
+inode bound (APFS only), rehearsed on a copy first (U1180).
 
 ### Account playlist
 A playlist made on the streaming account (not hearts, a set or a label year). A
@@ -1495,7 +1495,7 @@ and time (a row the same commit also added or marked keeps the count the
 binding gives it), proven from SQL before the commit. rekordbox's Remove from
 Playlist takes the row whose number equals the shown position, so a gap makes
 a removal by hand take the wrong track. `crate repair numbers` closes up the
-playlists older versions left gapped.
+playlists older versions left gapped, rehearsed on a copy first (U1180).
 
 ### Account mirror
 The `mirror` step of `crate organize`: an account root folder copying one
