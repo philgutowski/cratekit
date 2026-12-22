@@ -23,6 +23,10 @@ on:
     # Nightly, at an odd minute so the run is not queued behind the hour.
     - cron: "37 6 * * *"
   workflow_dispatch:
+  # release.yml calls this run as its battery (U1181), so a release is judged by
+  # these steps and no copy of them. It takes no input: a called run and a
+  # nightly one do the same thing on the commit they were started on.
+  workflow_call:
 
 permissions:
   contents: read

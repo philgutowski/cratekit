@@ -551,7 +551,8 @@ grooming includes a check for retired features whose code remains.
 
 `docs/METHOD-local.md` holds the local board commands, the queue's order, the
 retired Relay, attended cards and releases, which are cut only when Phillip
-asks and on his Mac, since a cloud session's proxy refuses tag pushes.
+asks, on his Mac or by the hand dispatched release workflow (U1181), never in
+a cloud container, whose proxy refuses tag pushes.
 
 ## Do not touch
 
