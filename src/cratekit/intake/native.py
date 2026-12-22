@@ -282,6 +282,9 @@ class PlaylistPlan:
     account_name: str = ""
     #: The account playlist's rows it does not hold, each with why (U128).
     left: tuple[Left, ...] = ()
+    #: The job named outright it mirrors (U1171), recorded beside the account;
+    #: ``""`` for a pass's, whose record names the pass.
+    job_id: str = ""
 
     @property
     def targets(self) -> tuple[Path, ...]:
@@ -393,6 +396,8 @@ class WrittenPlaylist:
     playlist_id: str
     account: str
     tracks: int
+    #: The job named outright it mirrors (U1171), ``""`` for a pass's.
+    job_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -608,6 +613,8 @@ def _playlist_identity(one: PlaylistPlan) -> dict[str, Any]:
         identity["members"] = [member.identity() for member in one.members]
     if one.left:
         identity["left"] = [row.identity() for row in one.left]
+    if one.job_id:
+        identity["job"] = one.job_id
     return identity
 
 
@@ -935,7 +942,9 @@ def apply_rows(
                 created = db.create_playlist(one.name, parent=anchor)
                 count = len(rb_writer.add_memberships(db, created, ids))
                 memberships += count
-                written.append(WrittenPlaylist(one.name, str(created.ID), one.account, count))
+                written.append(
+                    WrittenPlaylist(one.name, str(created.ID), one.account, count, one.job_id)
+                )
             # EACH ACCOUNT PLAYLIST'S TWIN (U149), the copy that stays when the
             # INBOX one rotates out.
             if plan.twins:
@@ -1126,12 +1135,15 @@ def _record_landing_commit(
     # EACH ACCOUNT PLAYLIST BY ID (U113), aged from this record and never by
     # its name, whose date (U175) is a label.
     if written:
+        # A JOB NAMED OUTRIGHT IS RECORDED BESIDE THE ACCOUNT (U1171), the pass
+        # left empty, so a refill and a rerun of the jobs find the playlist.
         record.detail[INBOX_PLAYLISTS_KEY] = [
             {
                 "id": one.playlist_id,
                 "name": one.name,
                 ingest.INBOX_ACCOUNT_KEY: one.account,
                 ingest.INBOX_PASS_KEY: plan.pass_name or "",
+                **({INBOX_JOB_KEY: one.job_id} if one.job_id else {}),
             }
             for one in written
         ]
