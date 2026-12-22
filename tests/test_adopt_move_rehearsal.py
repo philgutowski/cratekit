@@ -276,3 +276,17 @@ def test_a_keyed_job_resumed_under_a_new_run_shows_the_rules_facts_on_its_gate(m
     assert shown["plan writes"]["changes"] >= 1
     assert "rehearsal requirement" in shown
     assert shown["rehearsal_verdict"]["verdict"] == rehearsal_verbs.VERDICT_EQUAL
+
+
+def test_a_rehearsal_with_no_backup_acknowledgment_is_refused_before_any_copy(moved):
+    from cratekit.core import session
+
+    session.ack_path(moved).unlink()
+    root = rehearsal.local_root()
+    before = sorted(root.glob("*")) if root.exists() else []
+
+    code, out = drive([*VERB, "--rehearse"])
+
+    assert code != OK, out
+    assert out["cause"]["reason"] == "backup-acknowledgment-missing", out
+    assert (sorted(root.glob("*")) if root.exists() else []) == before

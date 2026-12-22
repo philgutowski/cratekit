@@ -15,8 +15,8 @@ registry entry whose ``writes`` meets ``DB_WRITE_SURFACES`` and whose
 
 A verb in none fails, naming the verb, its module and the three tables; so
 does a verb in two, a table entry the registry no longer has, a verb on the
-rule whose module holds no ``VERB`` or never calls
-``rehearsal_verbs.assert_may_apply``, the refusal that makes the ``VERB``
+rule whose module holds no ``VERB`` or never calls an
+``assert_may_apply``, the refusal that makes the ``VERB``
 bind, and a verb exempt or on its own path whose
 module now holds one. So THE EXEMPTION LIST ONLY SHRINKS: each later card
 takes its verbs off it as it puts them on the rule.
@@ -24,6 +24,7 @@ takes its verbs off it as it puts them on the rule.
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import importlib
 import inspect
@@ -134,12 +135,22 @@ def holds_verb(module: str) -> bool:
 
 
 def refuses_unrehearsed(module: str) -> bool:
-    """Whether ``module``'s source calls ``assert_may_apply``, the refusal a ``VERB`` needs.
+    """Whether ``module`` calls an ``assert_may_apply``, the refusal a ``VERB`` needs.
 
     A ``VERB`` alone binds nothing: the verb is on the rule only where its
-    apply is refused without a matching rehearsal (U1178 review).
+    apply is refused without a matching rehearsal (U1178 review). Read as a
+    call in the parsed source, so a comment or a docstring naming it is not one;
+    ``rehearsal_verbs`` and ``rehearsal_scoped`` each hold one.
     """
-    return "assert_may_apply(" in inspect.getsource(importlib.import_module(module))
+    tree = ast.parse(inspect.getsource(importlib.import_module(module)))
+    return any(
+        isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id == "assert_may_apply")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "assert_may_apply")
+        )
+        for node in ast.walk(tree)
+    )
 
 
 def resolves(target: str) -> bool:
@@ -190,7 +201,7 @@ def problems(
         if within == ["ON_THE_RULE"] and has_verb and not refuses(module):
             out.append(
                 f"{name} ({module}) is on the rule and its module never calls "
-                f"rehearsal_verbs.assert_may_apply, so nothing refuses an unrehearsed apply"
+                f"an assert_may_apply, so nothing refuses an unrehearsed apply"
             )
         if within == ["EXEMPT"] and has_verb:
             out.append(
@@ -297,7 +308,23 @@ def test_a_verb_on_the_rule_whose_module_holds_none_fails():
 
 def test_a_verb_on_the_rule_whose_module_never_refuses_an_unrehearsed_apply_fails():
     (said,) = _check(_stand_in(), on_rule={"stand.in"}, verbs={"m.x"}, refusing=())
-    assert "stand.in" in said and "never calls rehearsal_verbs.assert_may_apply" in said
+    assert "stand.in" in said and "never calls an assert_may_apply" in said
+
+
+def test_a_refusal_only_named_in_a_comment_or_a_docstring_is_not_a_call(tmp_path, monkeypatch):
+    (tmp_path / "named_only.py").write_text(
+        '"""It would call assert_may_apply(verb) here."""\n'
+        "# rehearsal_verbs.assert_may_apply(VERB, gate, found, needed, actor=actor)\n"
+        "VALUE = 1\n"
+    )
+    (tmp_path / "calls_it.py").write_text(
+        "from cratekit.intake import rehearsal_verbs\n"
+        "def apply():\n"
+        "    rehearsal_verbs.assert_may_apply(None, 'g', {}, None, actor='session')\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    assert not refuses_unrehearsed("named_only")
+    assert refuses_unrehearsed("calls_it")
 
 
 def test_every_module_on_the_rule_calls_the_refusal():
