@@ -251,6 +251,8 @@ def _scenarios() -> list[str]:
 def test_the_scenarios_cover_the_brief() -> None:
     assert set(_scenarios()) >= {
         "four_swipes", "spring_back", "no_request_at_swipe", "slow_network", "vocals_and_genre",
+        # U1187: a landing approved from the phone.
+        "phone_landing",
         "undo_unsent", "pairing", "layout_narrow", "empty_deck", "source_chooser",
         "refills_ahead", "refuses_other_addresses",
         # U996: the pack offline and the read back.

@@ -3581,6 +3581,7 @@ crate swipe pair --cap mark --person phil
 crate swipe phones
 crate swipe phones --cap phone-1a2b3c4d5e6f remove
 crate swipe phones --person phone-1a2b3c4d5e6f lisa
+crate swipe phones --landing-on phone-1a2b3c4d5e6f
 crate swipe phones --revoke phone-1a2b3c4d5e6f
 ```
 
@@ -3656,7 +3657,8 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   they are and a fork pairs its own. `swipe phones` lists every phone paired
   by its id, its label, its cap, when it was paired or revoked, when it
   last synced, its latest answer recorded or card dealt, and `held`, the
-  tracks dealt to it that it has not answered (U1058), and its `person`, never a token; `--person PHONE phil|lisa|general`
+  tracks dealt to it that it has not answered (U1058), its `person`, and
+  `landing`, whether it may approve a waiting landing (U1187, below), never a token; `--person PHONE phil|lisa|general`
   assigns it: every favourite of it applied after, those still waiting
   included, counts as that person's, and one applied before stays recorded as
   whose it was then; `--cap PHONE remove|mark` changes a cap, which governs every answer
@@ -3788,6 +3790,38 @@ crate swipe phones --revoke phone-1a2b3c4d5e6f
   approved (U1058). The gate, the acknowledgment and History
   name the phone's id (`applied by phone-...`), so an audit tells a phone's
   Approve, tapped or automatic, from a session or the app.
+- **Approving a landing from the phone** (U1187), decided by Phillip on
+  2026-12-22, "Yes with app rules". A landing waiting at its gate,
+  `intake.land.native`, can be approved from a paired phone once landing
+  approval is turned on for that phone at the Mac, `crate swipe phones
+  --landing-on PHONE` (`--landing-off PHONE` turns it off again); it is off
+  for every phone, paired before or after, until then, and no route of the
+  service changes it. With it on, the phone's Approvals card shows the
+  waiting landing's counts, `Landing waits: 12 tracks to land, 1 set aside, 2
+  already in the library; into 2026-12-01_fixture under INBOX (row 7)`, the
+  playlists in the gate's own words, and one Approve landing, never sent
+  automatically, and nothing else of the plan. A phone with it off is shown nothing of a landing.
+  Only the landing's own gate is ever shown: a pass waiting at a pair gate or
+  the vocals gate shows nothing, since those stay at the Mac, and with two
+  landings waiting at once, or a run record the Mac cannot read, the phone
+  is shown neither, said so, and they are answered at the Mac (or the one
+  given up retired with `crate run retire`). Approve landing sends the run and the digest those
+  counts were read from, and the Mac, holding the one apply lock: refuses a
+  phone revoked or turned off since; refuses a run that no longer waits at
+  the landing's gate or no longer offers that digest; refuses, recording
+  nothing, while rekordbox or its agent runs, a backup is five days old or of
+  unknown age, or the volume is away; mints the backup acknowledgment by the
+  ages rule as the phone; and answers with `crate run decide RUN
+  intake.land.native apply --actor PHONE --expect-digest DIGEST --continue`,
+  the menu bar app's own command. The landing then plans again, refusing a
+  plan that moved, and takes the app's verdict rule: it lands only over a
+  rehearsal whose verdict is `equal`, `differs-in-paths` or `skipped`, and
+  otherwise refuses with nothing moved or written, saying a person decides at
+  the Mac. Every such refusal comes back in the Approvals card in the Mac's
+  words. A landing adds rows and removes none, so a phone paired as never
+  removes may approve one. A second phone approving the same landing is told
+  which phone already approved it. The pass goes on as it does after the
+  app's Approve, and the rekordbox visit still waits for a sitting.
 - **Several phones on one library** (U1058). Each person sorting the
   library pairs a phone of their own, and a partner's phone may be paired as
   never removes (`swipe pair --cap mark`), so their Deletes only mark. The
@@ -5460,7 +5494,9 @@ Without `--actor` the answer is recorded as `cli` at a terminal and `session`
 without one; the menu bar app answers as `app`, from its gate window, over the
 digest the window showed and with `--continue` (see The menu bar app), and a
 paired phone's Approve (U1010) as the phone's own id, `phone-` and twelve hex
-digits. With `--continue` the answer is the continued verb's envelope with
+digits, on the swipe apply gate and, with landing approval on for it, on a
+landing's (U1187). An answer recorded as a phone's id on a landing takes the
+app's verdict rule, whatever route recorded it. With `--continue` the answer is the continued verb's envelope with
 `decision-recorded` first, and each of that verb's lines is said once: its
 `provider-spend` line counts its own calls, and a keychain line or a call
 ceiling stop it met is named once (U1131).
