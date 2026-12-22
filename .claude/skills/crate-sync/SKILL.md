@@ -519,12 +519,13 @@ rule says) and stops at its explicit gate, `sync.removed.confirm`, whose
 screen lists each offered track by artist, title, the playlists it left and
 its file, and counts the playlist memberships after them the removal
 renumbers. `apply` takes them out of the rekordbox collection as rekordbox's
-Remove from Collection does, so the gate is answered by CLAUDE.md's
-rehearsal rule: the same verb driven on a disposable copy with library state
-redirected, as `docs/solutions/workflow-issues/a-disposable-database-copy-does-not-make-library-state-disposable.md`
-sets out, its offered rows read against the live plan's, then the live gate
-answered as the session:
+Remove from Collection does, so the verb rehearses it itself (U1178): rehearse
+the plan that run's gate showed, which asks the account nothing and writes
+nothing live and reports `rehearsed`, then answer the live gate as the
+session, and the apply lands only when its plan's digest equals the
+rehearsal's:
 
+    crate --output json --run RUN_ID sync removed --rehearse
     crate run decide RUN_ID sync.removed.confirm apply --actor session --continue
 
 A track a table rekordbox's removal was never measured on names (a sampler
@@ -534,15 +535,12 @@ catalogue could not tell, is kept and named in the warnings
 `sync-removed-relinked` and `sync-removed-withdrawn` (R-2650); report each
 by name and do not chase it. One kept so on an earlier run is kept again
 unasked and named as kept since that run (R-2653); report it the same way. A `vox` or
-`dyn` track is offered like any other, its My Tag links leaving with it. A plan the copy offers differently, or
-any refusal on the copy, stops this step: report it and answer nothing. A run
+`dyn` track is offered like any other, its My Tag links leaving with it. A refusal of the rehearsal, or
+an apply refused `rehearsal-required`, stops this step: report it and answer nothing. A run
 that stops at the call ceiling or the hour's line holds each synced playlist it
 read whole for six hours, so run `crate --output json sync removed` again,
 once the hour's calls have left the window when the stop was the hour's, and
-it reads only what is left; report the calls each run spent. The copy's state
-directory, copied from the volume's, carries those held reads, so the
-rehearsal reads only what the account shows written since and what is
-never held (a playlist changed lately or holding a track twice, the hearts). The files are not touched:
+it reads only what is left; report the calls each run spent. The files are not touched:
 `crate delete review`, which only Phillip runs, offers them to the Trash.
 
 **Then the disliked tracks the swipe app took out of the collection**, once
@@ -664,7 +662,7 @@ the clear, the rotation answered, a resort), plan the waiting run again in
 place first, so it reads the tree those writes left
 (`docs/solutions/integration-issues/an-account-step-that-reads-the-tree-lags-the-database-areas-writes-of-the-same-organize.md`):
 
-    crate --calls 1500 --output json --run RUN_ID organize --only mirror --if-writes
+    crate --output json --run RUN_ID organize --only mirror --if-writes
 
 It shows its gate afresh, or ends with no question and withdraws the run when
 there is nothing to write. Then read its plan and answer as the session:
@@ -691,7 +689,7 @@ ceiling or remainder below the last whole plan's calls plans nothing,
 `organize` waiting at the account gate, which is answered or cleared first
 with the command the row gives. Plan again in place the run the row names;
 only when the row names none (or the pass stopped at its landing), run it
-yourself the same way without `--run`: `crate --calls 1500 --output json
+yourself the same way without `--run`: `crate --output json
 organize --only mirror --if-writes`. A plan is a full listing of the account
 and a match for every row not yet linked, about 700 calls; run it under
 `nohup` and wait on its pid. Report what it created,

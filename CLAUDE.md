@@ -136,8 +136,12 @@ hunt what a green suite cannot see, as METHOD lists.
   and `restore`, `route resort`, `adopt move`, `organize` and `tree cutover`
   replace, remove or move what is there with no plan that can be read as adds
   only with certainty, so they rehearse every write, `analyze adopt`, `inbox
-  analyzed`, `inbox split` and `route resort` by their own `--rehearse` (U1138); every other verb rehearses
-  every write, and `crate swipe apply` always. Never relaxed: `rekordbox`
+  analyzed`, `inbox split` and `route resort` by their own `--rehearse` (U1138),
+  and `adopt move` and `sync removed` by theirs, each refusing an unrehearsed
+  apply (U1178); every other verb rehearses
+  every write, and `crate swipe apply` always. `tests/test_rehearsal_coverage.py`
+  fails the build on a verb the registry says writes the database that is
+  neither on the rule in code nor on its named exemption list (U1178). Never relaxed: `rekordbox`
   and `rekordboxAgent` confirmed gone before any write, the guarded writer and its integrity check after commit,
   both backups under five days old before a live write, the beat grid suites
   and the keep folders.
