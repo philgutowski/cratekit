@@ -70,10 +70,13 @@ Phillip on 2026-12-17): its plan that only adds, at or under
 and after its write code changes, so a small add by hand is answered with no
 copy. `sync removed` and `adopt move` read the same lines and are always
 rehearsed (U1178): run `crate --run RUN sync removed --rehearse` under the run
-its gate showed, or `crate adopt move --rehearse`, before answering. So are
-`repair numbers`, `repair rows` and `repair link`, by their own `--rehearse`
-with the same words, and `metadata mytags-vocals`, `inbox refill` and `intake
-inspiration` read `skipped` or are rehearsed by theirs (U1180). A verb not
+its gate showed, or `crate adopt move --rehearse`, before answering. `favorites
+refresh` and `backfill` read the same lines, `--rehearse --if-required`
+rehearsing only when the rule asks, and `favorites split` and `order` are
+always rehearsed (U1193), each by its own `--rehearse`. So are `repair
+numbers`, `repair rows` and `repair link`, by theirs with the same words, and
+`metadata mytags-vocals`, `inbox refill` and `intake inspiration` read
+`skipped` or are rehearsed by theirs (U1180). A verb not
 yet on the rule is rehearsed every time, as CLAUDE.md says.
 
 **What the phone app applied on its own** (U994): with `swipe.auto_apply` on,

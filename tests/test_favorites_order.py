@@ -12,6 +12,7 @@ from cratekit.core import rb_writer, session
 from cratekit.core.cause import CratekitError, Outcome
 from cratekit.core.exit_codes import ExitCode
 from cratekit.favorites import order, order_cli, placement, spine
+from tests import _rehearsed_acts
 from tests.cli_drive import drive
 from tests.test_favorites_backfill import _account, _db, _landed_hearts, _note, _sql
 from tests.test_favorites_backfill import _acts as _backfill_acts
@@ -382,6 +383,7 @@ def test_the_verb_refuses_an_answer_the_read_back_does_not_hold(home, monkeypatc
     """The verb's own refusal of a disagreeing read back, driven through the gate (M25)."""
     cfg, folder_id, _source_id = home
     _make(cfg, folder_id, "2026-08", "2026-10")
+    _rehearsed_acts.rehearsed(VERB)
     monkeypatch.setattr(order, "_read_back", lambda _db, _planned: ("the folder reads otherwise",))
     code, acted, _refused = _acts()
     assert code != int(ExitCode.OK), acted
