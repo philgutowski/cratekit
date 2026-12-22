@@ -1,9 +1,9 @@
-"""U1140: a night pass refused for no internet retries later in its own window.
+"""U1140 and U1199: a night pass refused for no internet or a drive away retries later.
 
-A firing of the schedule refused offline writes one retry agent, ``crate sync
+A firing of the schedule refused offline, or for a drive not mounted, writes one retry agent, ``crate sync
 night --retry`` at hourly slots inside its budget window, and its retry state;
 each retry is a firing of its own, through the same checks, with its own line.
-Three offline retries spend it; any other refusal takes no try; nothing runs
+Three such retries spend it, in any mix; any other refusal takes no try; nothing runs
 past the window's last hour. launchd and the pass stand in, as the night's and
 the schedule's suites stand them in.
 """
@@ -11,14 +11,17 @@ the schedule's suites stand them in.
 from __future__ import annotations
 
 import plistlib
+import shutil
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from cratekit.cli import night_retry, schedule, sync_night
-from cratekit.core import night_budget, rb_writer, staging_lock
-from cratekit.core.exit_codes import ExitCode
+from cratekit.core import config, night_budget, preflight, rb_writer, staging_lock
+from cratekit.core.exit_codes import ExitCode, Remedy
+from tests import _mounts
 from tests._sync_builders import exited
 from tests.cli_drive import drive
 from tests.test_schedule import RETRY_SERVICE, agents, crate, mac  # noqa: F401 - fixtures
@@ -209,7 +212,7 @@ def test_offline_at_every_retry_three_refused_lines_and_no_fourth(
     state = night_retry.read()
     assert state["status"] == night_retry.SPENT and state["left"] == 0
     assert [a["retry"] for a in state["attempts"]] == [1, 2, 3]
-    assert all(a["offline"] for a in state["attempts"])
+    assert all(a["waits_for"] == night_retry.OFFLINE for a in state["attempts"])
 
     _at(monkeypatch, slots[3])
     before = sync_night.status_path().read_bytes()
@@ -548,3 +551,324 @@ def test_a_retry_another_firing_ran_while_it_probed_runs_no_second_pass(
         envelope["data"]["checks"][0]["detail"]
     )
     assert one_pass.calls == []
+
+
+# U1199: a drive that is away
+
+
+#: The identity ``valid_data`` records for the library's volume, and another's.
+OWN = "F1E2-D3C4"
+OTHER = "0A1B-2C3D"
+
+
+class Shelf:
+    """A library on a drive of its own, under a pretend ``/Volumes``."""
+
+    def __init__(self, monkeypatch, volumes: Path) -> None:
+        self.monkeypatch = monkeypatch
+        self.volumes = volumes
+        self.slot = volumes / "SHELF"
+        self.root = self.slot / "library"
+
+    def _mounted(self, held: dict[Path, str | None]) -> None:
+        _mounts.stand_in(self.monkeypatch, held, otherwise=None, slots_under=self.volumes)
+
+    def away(self) -> None:
+        shutil.rmtree(self.slot, ignore_errors=True)
+        self._mounted({})
+
+    def attach(self, identity: str | None = OWN, *, library: bool = True) -> None:
+        (self.root if library else self.slot).mkdir(parents=True)
+        self._mounted({self.slot: identity})
+
+    def made(self) -> list[Path]:
+        return sorted(self.volumes.rglob("*"))
+
+
+@pytest.fixture
+def shelf(scheduled, tmp_path, monkeypatch) -> Shelf:
+    """The night's agent installed, and the library's drive attached."""
+    from tests.test_config import valid_data
+
+    volumes = (tmp_path / "Volumes").resolve()
+    volumes.mkdir()
+    held = Shelf(monkeypatch, volumes)
+    held.attach()
+    monkeypatch.setenv(config.ENV_LIBRARY_ROOT, str(held.root))
+    config.save(config.from_dict(valid_data(held.root, profile={"name": "slim"})))
+    config.reset_cache()
+    return held
+
+
+def _night_refused_away(*argv: str) -> dict[str, Any]:
+    envelope = exited(drive(["sync", "night", *argv]), ExitCode.LIBRARY_UNAVAILABLE)
+    assert envelope["cause"]["reason"] == config.VOLUME_NOT_MOUNTED
+    return envelope
+
+
+def _pending_words(monkeypatch, moment: datetime) -> tuple[str, str]:
+    """What ``--last`` and ``schedule show`` say of the retry still to come."""
+    _at(monkeypatch, moment)
+    monkeypatch.setattr(schedule, "now", lambda: moment.astimezone())
+    last = exited(drive(["sync", "night", "--last"]))["data"]["checks"]
+    shown = exited(drive(["schedule", "show"]))["data"]["checks"]
+    return (
+        next(r["detail"] for r in last if r["key"] == "sync.night.retry.pending"),
+        next(r["detail"] for r in shown if r["key"] == "schedule.retry"),
+    )
+
+
+def test_a_drive_away_then_mounted_at_the_first_retry_one_refused_line_and_one_pass(
+    shelf, scheduled, agents, one_pass, net, monkeypatch  # noqa: F811
+):
+    assert night_retry.DRIVE_AWAY == config.VOLUME_NOT_MOUNTED
+    net(set())
+    shelf.away()
+    _night_refused_away()
+
+    slots = night_retry.slots(NIGHT_AT)
+    assert _status()["line"].endswith(f"; retry 1 of 3 at {slots[0].strftime('%H:%M')}")
+    assert len(_retry_plist(agents)["StartCalendarInterval"]) == len(slots)
+    assert schedule.RETRY_LABEL in scheduled.loaded
+    assert shelf.made() == [] and one_pass.calls == []
+
+    shelf.attach()
+    _at(monkeypatch, slots[0])
+    exited(drive(["sync", "night", "--retry"]))
+
+    assert one_pass.calls == [list(sync_night.LAND_ARGV)]
+    assert _status()["retry"] == 1 and night_retry.read()["status"] == night_retry.RAN
+    rows = exited(drive(["sync", "night", "--last"]))["data"]["checks"]
+    said = [r["detail"] for r in rows if r["key"].startswith("sync.night.retry.")]
+    assert len(said) == 2 and "no drive was mounted there" in said[0]
+    assert said[1].startswith("found the drive mounted and ran the pass")
+
+
+def test_a_drive_away_at_every_retry_spends_the_tries_and_makes_nothing(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    probed = net(set())
+    shelf.away()
+    _night_refused_away()
+    slots = night_retry.slots(NIGHT_AT)
+
+    for left, slot in zip((2, 1, 0), slots):
+        _at(monkeypatch, slot)
+        _night_refused_away("--retry")
+        line = _status()["line"]
+        assert "no drive was mounted there" in line
+        said = f"{left} {'try' if left == 1 else 'tries'} left, the next at " if left else "no try left"
+        assert said in line
+
+    assert night_retry.read()["status"] == night_retry.SPENT
+    _at(monkeypatch, slots[3])
+    assert exited(drive(["sync", "night", "--retry"]))["outcome"] == "no_op"
+    assert one_pass.calls == [] and probed.probed == []
+    assert not night_budget.ledger_path().exists(), "a retry was charged with the drive away"
+    assert shelf.made() == [], "something was made where the drive mounts"
+
+
+def test_a_drive_away_and_then_offline_share_one_count(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    offline = net()
+    shelf.away()
+    _night_refused_away()
+    slots = night_retry.slots(NIGHT_AT)
+    for words in _pending_words(monkeypatch, NIGHT_AT):
+        assert "retry 1 of 3" in words and "3 tries left" in words
+        assert words.endswith("waiting for the drive to be mounted")
+
+    _at(monkeypatch, slots[0])
+    _night_refused_away("--retry")
+    shelf.attach()
+    _at(monkeypatch, slots[1])
+    exited(drive(["sync", "night", "--retry"]), ExitCode.REFUSED_BY_POLICY)
+
+    assert night_retry.read()["left"] == 1
+    for words in _pending_words(monkeypatch, slots[1]):
+        assert "retry 3 of 3" in words and "1 try left" in words
+        assert words.endswith("waiting for the internet")
+
+    offline.down = set()
+    _at(monkeypatch, slots[2])
+    exited(drive(["sync", "night", "--retry"]))
+    assert len(one_pass.calls) == 1
+
+
+@pytest.mark.parametrize("library", [True, False], ids=["a-folder-of-the-name", "no-folder"])
+def test_another_drive_at_the_mount_point_schedules_no_retry_and_is_not_written(
+    shelf, agents, one_pass, net, library  # noqa: F811
+):
+    net(set())
+    shelf.away()
+    shelf.attach(OTHER, library=library)
+    before = shelf.made()
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    assert envelope["cause"]["reason"] == "library-volume-mismatch"
+    remediation = envelope["cause"]["remediation"]
+    assert remediation["remedy"] == Remedy.MOUNT_LIBRARY_VOLUME.value
+    assert remediation["steps"][0].startswith(f"eject the drive at {shelf.slot}")
+    assert not (agents / schedule.RETRY_PLIST_NAME).exists() and night_retry.read() is None
+    assert "retry" not in _status()["line"]
+    assert one_pass.calls == [] and shelf.made() == before
+
+
+def test_another_drive_in_the_slot_while_the_librarys_is_mounted_elsewhere_refuses(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    net(set())
+    elsewhere = shelf.volumes / "SHELF 1"
+    elsewhere.mkdir()
+    _mounts.stand_in(monkeypatch, {shelf.slot: OTHER, elsewhere: OWN}, otherwise=None,
+                     slots_under=shelf.volumes)
+
+    envelope = exited(drive(["sync", "night"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    assert envelope["cause"]["reason"] == "library-volume-mismatch"
+    assert night_retry.read() is None and one_pass.calls == []
+
+
+def test_a_retry_meeting_another_drive_takes_no_try(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    net(set())
+    shelf.away()
+    _night_refused_away()
+    shelf.attach(OTHER)
+    slot = night_retry.slots(NIGHT_AT)[0]
+    _at(monkeypatch, slot)
+
+    exited(drive(["sync", "night", "--retry"]), ExitCode.LIBRARY_UNAVAILABLE)
+
+    state = night_retry.read()
+    assert state["left"] == night_retry.TRIES and state["status"] == night_retry.PENDING
+    assert "took no try: 3 tries left" in _status()["line"]
+    # It still waits for its own drive.
+    assert _pending_words(monkeypatch, slot)[0].endswith("waiting for the drive to be mounted")
+    assert one_pass.calls == []
+
+
+def test_a_drive_this_account_may_not_enter_is_refused_and_recorded(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    """Its refusal is this firing's record, never an earlier night's line left standing."""
+    net(set())
+    shelf.away()
+    _night_refused_away()
+    shelf.attach()
+    # The root sits a folder below the slot, so the slot reads mounted and the root does not.
+    shelf.slot.chmod(0)
+    _at(monkeypatch, night_retry.slots(NIGHT_AT)[0])
+    try:
+        envelope = exited(drive(["sync", "night", "--retry"]), ExitCode.PRECONDITION)
+    finally:
+        shelf.slot.chmod(0o755)
+
+    assert envelope["cause"]["reason"] == "path-permission-denied"
+    record = _status()
+    assert record["reason"] == "path-permission-denied"
+    assert "took no try: 3 tries left" in record["line"]
+    assert one_pass.calls == []
+
+
+def test_a_drive_that_leaves_between_the_two_checks_is_away_not_anothers(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    net(set())
+    real = preflight.resolve_mount_state
+
+    def left_meanwhile(*args, **kwargs):
+        shelf.away()
+        monkeypatch.setattr(preflight, "default_identity_provider", lambda: lambda _path: OTHER)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(preflight, "resolve_mount_state", left_meanwhile)
+    cause = _night_refused_away()["cause"]
+    assert cause["remediation"]["remedy"] == Remedy.MOUNT_LIBRARY_VOLUME.value
+    assert "; retry 1 of 3 at " in _status()["line"] and one_pass.calls == []
+
+
+def test_the_librarys_own_drive_without_its_folder_is_not_called_anothers(
+    shelf, one_pass, net  # noqa: F811
+):
+    net(set())
+    shelf.away()
+    shelf.attach(library=False)
+    exited(drive(["sync", "night"]))
+    assert len(one_pass.calls) == 1
+
+
+def test_staging_on_a_drive_of_its_own_is_never_held_to_the_librarys_identity(
+    shelf, one_pass, net, monkeypatch  # noqa: F811
+):
+    net(set())
+    spare = shelf.volumes / "SPARE"
+    spare.mkdir()
+    monkeypatch.setenv(config.ENV_DOWNLOAD_STAGING, str(spare / "staging"))
+    config.reset_cache()
+    _mounts.stand_in(monkeypatch, {shelf.slot: OWN, spare: OTHER}, otherwise=None,
+                     slots_under=shelf.volumes)
+    exited(drive(["sync", "night"]))
+    assert len(one_pass.calls) == 1
+
+
+def test_a_mounted_drive_whose_identity_cannot_be_read_runs_as_before(
+    shelf, one_pass, net  # noqa: F811
+):
+    net(set())
+    shelf.away()
+    shelf.attach(None)
+    exited(drive(["sync", "night"]))
+    assert len(one_pass.calls) == 1
+
+
+def test_a_drive_away_past_the_windows_last_hour_says_no_retry(
+    shelf, agents, one_pass, net, monkeypatch  # noqa: F811
+):
+    net(set())
+    shelf.away()
+    _at(monkeypatch, night_budget.frees_at(NIGHT_AT) - timedelta(minutes=90))
+    _night_refused_away()
+
+    assert "no retry, since none could start before" in _status()["line"]
+    assert not (agents / schedule.RETRY_PLIST_NAME).exists() and night_retry.read() is None
+
+
+@pytest.mark.parametrize("why", ["rekordbox", "lock"])
+def test_a_retry_with_the_drive_back_is_refused_beside_a_holder_as_today(
+    shelf, one_pass, net, foreign, monkeypatch, why  # noqa: F811
+):
+    net(set())
+    shelf.away()
+    _night_refused_away()
+    shelf.attach()
+    if why == "rekordbox":
+        monkeypatch.setattr(rb_writer, "rekordbox_processes_running", lambda: ("rekordbox",))
+    else:
+        foreign()
+    _at(monkeypatch, night_retry.slots(NIGHT_AT)[0])
+
+    exited(drive(["sync", "night", "--retry"]),
+           ExitCode.REKORDBOX_OPEN if why == "rekordbox" else ExitCode.LIBRARY_BUSY)
+
+    assert "took no try: 3 tries left" in _status()["line"]
+    assert one_pass.calls == []
+
+
+def test_a_retry_kept_before_it_named_its_reason_waits_for_the_internet(plain):  # noqa: F811
+    state = night_retry.new("2026-11-21", NIGHT_AT, night_retry.slots(NIGHT_AT), "line")
+    del state["waits_for"]
+    night_retry.write(state)
+    assert night_retry.pending_words(night_retry.read(), NIGHT_AT).endswith(
+        "waiting for the internet"
+    )
+
+
+def test_a_retry_naming_a_reason_this_build_does_not_know_is_not_read(plain):  # noqa: F811
+    state = night_retry.new("2026-11-21", NIGHT_AT, night_retry.slots(NIGHT_AT), "line")
+    night_retry.write({**state, "waits_for": "the moon"})
+    with pytest.raises(ValueError, match="not a night retry this build reads"):
+        night_retry.read()
