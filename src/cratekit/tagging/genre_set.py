@@ -51,7 +51,7 @@ from cratekit.core import (
 )
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.tagging import rows, suggest
+from cratekit.tagging import file_half, rows, suggest
 from cratekit.write import hand_marks, metadata, row_baseline, row_defaults, trees
 
 _ORIGIN = ("tagging", "genre_set")
@@ -481,7 +481,8 @@ def write_files(genre: str, items: Sequence[Item], *, on: date) -> FilesWritten:
     """Write the genre and its hand mark for ``on`` onto each item's file where
     the plan writes it, then read both back. EACH FILE IS READ AGAIN FIRST, and
     one no longer carrying the word the plan read is named and left. Nothing
-    raises for one file."""
+    raises for one file. REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1179)."""
+    file_half.assert_free(len(items))
     read_back: list[str] = []
     moved: list[str] = []
     failed: list[str] = []
@@ -551,6 +552,7 @@ def apply_set(
     *,
     declared: taxonomy.Taxonomy,
     analysis_roots: Iterable[Path | str],
+    files: bool = True,
 ) -> Written:
     """Write the plan inside one guarded session: every file's old genre into the
     record, the files, then the rows whose file read back, linked to the genre's
@@ -561,6 +563,10 @@ def apply_set(
     THE CALLER TOOK THE PLAN AGAIN ON THIS HANDLE (:func:`assert_plan_unchanged`).
     A plan that mints is refused here, before any file, when the handle finds an
     active row for the genre: two rows of one name would split the folder.
+
+    ``files`` is False only for A REHEARSAL ON A COPY OF THE DATABASE (U1179),
+    whose rows name the library's own files: no file is written, every planned
+    row is linked as its file would take, and ``Written.files`` names none.
     """
     if plan.mint:
         _assert_none_active(db, plan.genre)
@@ -584,8 +590,8 @@ def apply_set(
             item.before(_mark_before(item)) for item in writes if item.file_writes
         ]
         record, _capture = trees.attached_capture(gates, cfg, db)
-        files = write_files(plan.genre, writes, on=date.today())
-        landed = frozenset(files.read_back)
+        took = write_files(plan.genre, writes, on=date.today()) if files else FilesWritten()
+        landed = frozenset(took.read_back if files else (item.content_id for item in writes))
         rowed = [item for item in writes if item.content_id in landed and item.row_writes]
         ids = [item.content_id for item in rowed]
         before = row_defaults.read_columns(db, ids)
@@ -619,7 +625,7 @@ def apply_set(
         read_back=len(rowed) - len(wrong),
         wrong=wrong,
         moved=moved,
-        files=files,
+        files=took,
         minted=str(done["minted"]),
     )
 

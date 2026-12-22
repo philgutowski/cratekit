@@ -1,8 +1,9 @@
-"""The night pass's retries after a firing refused for no internet (U1140).
+"""The night pass's retries after a firing refused for no internet or a drive away.
 
-A firing that finds no connection (:data:`cratekit.cli.sync_night.OFFLINE`)
-refuses holding nothing, and before U1140 the next run was the next night. Now
-a scheduled firing refused that way writes one retry agent through
+A firing that finds no connection (U1140) or a drive it needs not mounted
+(U1199), the two of :data:`WAITS`, refuses holding nothing, and mends itself
+when the Wi-Fi or the drive comes back. A scheduled firing refused that way
+writes one retry agent through
 :mod:`cratekit.cli.schedule` and keeps this module's state: the night, the end
 of its budget window, the calendar slots the agent fires at, how many tries are
 left, and each attempt's line.
@@ -12,11 +13,12 @@ refusal and the last starts at least :data:`MARGIN` before the window's end
 (``budget_window.until``); none is written past it, and a firing of the agent
 after it, a Mac that slept through its slots, runs nothing.
 
-ONLY NO INTERNET TAKES A TRY. :data:`TRIES` offline refusals spend the retry; a
-retry refused for anything else (rekordbox, a held lock, a live job, staging
-that holds a pass) is refused as the firing is and takes none, which is why the
-agent carries more slots than tries (:data:`MAX_SLOTS`). A retry that finds the
-internet is a firing like any other, and the retry is done.
+ONLY THOSE TWO TAKE A TRY, FROM ONE COUNT. :data:`TRIES` of them, in any mix,
+spend the retry; a retry refused for anything else (rekordbox, a held lock, a
+live job, staging that holds a pass, another drive where the library's mounts)
+is refused as the firing is and takes none, which is why the agent carries more
+slots than tries (:data:`MAX_SLOTS`). A retry past every check is a firing like
+any other, and the retry is done.
 
 A FIRING OF THE AGENT WITH NOTHING PENDING RUNS NOTHING AND WRITES NOTHING, so
 a slot left after the retry ran or was spent costs one start of ``crate``.
@@ -30,16 +32,37 @@ import json
 from collections.abc import Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from cratekit.core import config, night_budget
-from cratekit.core.cause import CratekitError
+from cratekit.core.cause import Cause, CratekitError
 
 #: The declared state entry the retry is kept in, and its schema.
 STATE_KEY = "night_retry"
 SCHEMA = 1
 
-#: How many offline refusals of its retries a night takes before it gives up.
+#: The detail key the night's own policy refusals are told apart by, and its
+#: value for no connection to the provider when the firing checked (U1069).
+REFUSAL_KEY = "night_refusal"
+OFFLINE = "offline"
+
+#: ``config.VOLUME_NOT_MOUNTED``, spelled here since a module reads no config
+#: name at import; the suite holds the two equal.
+DRIVE_AWAY = "library-volume-not-mounted"
+
+#: The refusals worth a retry, each with what a retry waits for and what one
+#: that ran had found, in words. Every other refusal schedules none.
+WAITS: Mapping[str, tuple[str, str]] = MappingProxyType(
+    {
+        OFFLINE: ("waiting for the internet", "found the internet"),
+        DRIVE_AWAY: (
+            "waiting for the drive to be mounted", "found the drive mounted",
+        ),
+    }
+)
+
+#: How many refusals in :data:`WAITS` its retries take before a night gives up.
 TRIES = 3
 
 #: The time between one slot and the next.
@@ -50,7 +73,7 @@ EVERY = timedelta(hours=1)
 MARGIN = timedelta(hours=1)
 
 #: The most slots one agent carries: the tries, and as many again for retries
-#: refused for anything but no internet, which take no try.
+#: refused for anything not in :data:`WAITS`, which take no try.
 MAX_SLOTS = 2 * TRIES
 
 #: Where a retry stands.
@@ -59,6 +82,18 @@ RAN = "ran"
 SPENT = "spent"
 SUPERSEDED = "superseded"
 STATUSES: tuple[str, ...] = (PENDING, RAN, SPENT, SUPERSEDED)
+
+
+def waits_for(cause: Cause) -> str | None:
+    """The key in :data:`WAITS` of a refusal a retry may mend, None for any other."""
+    if (cause.detail or {}).get(REFUSAL_KEY) == OFFLINE:
+        return OFFLINE
+    return cause.reason if cause.reason in WAITS else None
+
+
+def _kept_wait(state: Mapping[str, Any]) -> tuple[str, str]:
+    """What ``state`` waits for, in words. One written before U1199 was offline."""
+    return WAITS[str(state.get("waits_for", OFFLINE))]
 
 
 def state_path() -> Path:
@@ -125,6 +160,7 @@ def read(path: Path | None = None) -> dict[str, Any] | None:
         or not isinstance(state.get("until"), str)
         or not isinstance(state.get("slots"), list)
         or not isinstance(state.get("attempts"), list)
+        or str(state.get("waits_for", OFFLINE)) not in WAITS
     ):
         raise ValueError(f"{target} is not a night retry this build reads")
     try:
@@ -141,8 +177,10 @@ def write(state: Mapping[str, Any]) -> str | None:
     return save_json(state_path(), state, "the night pass's retry")
 
 
-def new(night: str, refused_at: datetime, at: list[datetime], line: str) -> dict[str, Any]:
-    """A retry, pending, for the firing refused at ``refused_at``."""
+def new(
+    night: str, refused_at: datetime, at: list[datetime], line: str, *, waits: str = OFFLINE
+) -> dict[str, Any]:
+    """A retry, pending, for the firing refused at ``refused_at`` over ``waits``."""
     return {
         "schema": SCHEMA,
         "night": night,
@@ -151,6 +189,7 @@ def new(night: str, refused_at: datetime, at: list[datetime], line: str) -> dict
         "tries": TRIES,
         "left": TRIES,
         "status": PENDING,
+        "waits_for": waits,
         "refused": {"at": refused_at.isoformat(timespec="seconds"), "line": line},
         "attempts": [],
     }
@@ -215,7 +254,8 @@ def pending_words(state: Mapping[str, Any] | None, now: datetime) -> str | None:
     left = int(state["left"])
     return (
         f"retry {number(state)} of {state.get('tries', TRIES)} of the night of "
-        f"{state.get('night')} at {_clock_words(coming)}, {left} {_tries(left)} left"
+        f"{state.get('night')} at {_clock_words(coming)}, {left} {_tries(left)} left, "
+        f"{_kept_wait(state)[0]}"
     )
 
 
@@ -224,19 +264,20 @@ def _tries(count: int) -> str:
 
 
 def after_refusal(
-    state: dict[str, Any], now: datetime, *, offline: bool, reason: str, line: str
+    state: dict[str, Any], now: datetime, *, waits: str | None, reason: str, line: str
 ) -> tuple[dict[str, Any], str]:
     """The retry after a retry firing was refused, and the line's clause saying it.
 
-    No internet takes a try; anything else is refused as the firing is and
-    takes none.
+    One in :data:`WAITS`, ``waits``, takes a try and is what the next retry waits
+    for; anything else, None, is refused as the firing is and takes none.
     """
     kept = dict(state)
     attempt = {"retry": number(state), "at": now.isoformat(timespec="seconds"),
-               "outcome": "refused", "reason": reason, "offline": offline, "line": line}
+               "outcome": "refused", "reason": reason, "waits_for": waits, "line": line}
     kept["attempts"] = [*state.get("attempts", ()), attempt]
-    if offline:
+    if waits is not None:
         kept["left"] = int(state["left"]) - 1
+        kept["waits_for"] = waits
     left = int(kept["left"])
     coming = next_slot(kept, now)
     if left <= 0:
@@ -249,24 +290,24 @@ def after_refusal(
             f"{_clock_words(latest_start(kept))}, so the night's pass waits for the next "
             f"night or the Mac"
         )
-    elif offline:
+    elif waits is not None:
         words = f"{left} {_tries(left)} left, the next at {_clock_words(coming)}"
     else:
         words = (
-            f"not for no internet, so it took no try: {left} {_tries(left)} left, "
+            f"not for no internet or a drive away, so it took no try: {left} {_tries(left)} left, "
             f"the next at {_clock_words(coming)}"
         )
     return kept, words
 
 
 def ran(state: dict[str, Any], now: datetime) -> dict[str, Any]:
-    """The retry once its firing found the internet and starts the pass."""
+    """The retry once its firing is past every check and starts the pass."""
     kept = dict(state)
     kept["status"] = RAN
     kept["attempts"] = [
         *state.get("attempts", ()),
         {"retry": number(state), "at": now.isoformat(timespec="seconds"),
-         "outcome": "ran", "reason": None, "offline": False, "line": None},
+         "outcome": "ran", "reason": None, "waits_for": None, "line": None},
     ]
     return kept
 
@@ -287,8 +328,8 @@ def superseded(state: dict[str, Any]) -> dict[str, Any]:
     return kept
 
 
-def schedule(night: str, refused_at: datetime, line: str, *, run_id: str) -> str:
-    """Write the retry agent and the retry for a firing refused offline; the line's clause.
+def schedule(night: str, refused_at: datetime, line: str, *, waits: str, run_id: str) -> str:
+    """Write the retry agent and the retry for a firing refused over ``waits``; the line's clause.
 
     Only on macOS with the night's agent installed as install writes it, and
     under the staging lock (:func:`cratekit.cli.schedule.install_retry`).
@@ -312,7 +353,7 @@ def schedule(night: str, refused_at: datetime, line: str, *, run_id: str) -> str
         agents.install_retry(at, run_id=run_id)
     except CratekitError as exc:
         return f"no retry, since {exc.cause.message}"
-    trouble = write(new(night, refused_at, at, line))
+    trouble = write(new(night, refused_at, at, line, waits=waits))
     if trouble:
         return f"no retry, since {trouble}"
     return f"retry 1 of {TRIES} at {_clock_words(at[0])}"
@@ -356,7 +397,10 @@ def attempt_rows(state: Mapping[str, Any] | None) -> list[dict[str, Any]]:
         if not isinstance(entry, Mapping):
             continue
         if entry.get("outcome") == "ran":
-            said = f"found the internet and ran the pass: {entry.get('pass_outcome') or 'unread'}"
+            said = (
+                f"{_kept_wait(state)[1]} and ran the pass: "
+                f"{entry.get('pass_outcome') or 'unread'}"
+            )
             if entry.get("line"):
                 said += f"; {entry['line']}"
         else:
@@ -370,15 +414,19 @@ def _row(key: str, title: str, detail: str) -> dict[str, Any]:
 
 
 __all__ = [
+    "DRIVE_AWAY",
     "EVERY",
     "MARGIN",
     "MAX_SLOTS",
+    "OFFLINE",
     "PENDING",
     "RAN",
+    "REFUSAL_KEY",
     "SPENT",
     "STATE_KEY",
     "SUPERSEDED",
     "TRIES",
+    "WAITS",
     "after_refusal",
     "attempt_rows",
     "clear",
@@ -395,5 +443,6 @@ __all__ = [
     "slots",
     "supersede",
     "superseded",
+    "waits_for",
     "write",
 ]

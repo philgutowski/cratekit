@@ -1,0 +1,192 @@
+name = "u1179"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_rows_refusal"
+description = "tag rows: drop the refusal of an unrehearsed apply"
+file = "src/cratekit/tagging/rows_cli.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''        stands.assert_may_apply(ctx, spec)'''
+new = '''        pass'''
+
+[[rows]]
+id = "G1_suggest_refusal"
+description = "tag suggest: drop the refusal of an unrehearsed apply"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''    stands.assert_may_apply(ctx, spec)'''
+new = '''    pass'''
+
+[[rows]]
+id = "S1_set_refusal"
+description = "tag set: drop the refusal of an unrehearsed apply"
+file = "src/cratekit/tagging/genre_set_cli.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''    stands.assert_may_apply(ctx, spec)'''
+new = '''    pass'''
+
+[[rows]]
+id = "H1_read_as_adds"
+description = "standing: read every item as an add, so the rule reads a small plan skipped"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''rehearsal_rule.Classified(adds=0, changes=len(changed), changed=changed), cfg'''
+new = '''rehearsal_rule.Classified(adds=len(changed), changes=0, changed=()), cfg'''
+
+[[rows]]
+id = "H2_sources"
+description = "SOURCES: leave the tagging package out of the write code's fingerprint"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''(*rehearsal_verbs.WRITE_SOURCES, "tagging")'''
+new = '''(*rehearsal_verbs.WRITE_SOURCES,)'''
+
+[[rows]]
+id = "H3_pin"
+description = "pinned: pin the gate's answer to no database file"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''        return {DATABASE_PIN: self.database}'''
+new = '''        return {}'''
+
+[[rows]]
+id = "H4_gates_plan"
+description = "_assert_the_gates_plan: rehearse a plan the run's gate never showed"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''    if offered is None or offered == stands.digest:'''
+new = '''    if True:'''
+
+[[rows]]
+id = "H5_proof_of_part"
+description = "proven: record a proof for an apply that left a file unwritten"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''        if whole:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "H6_no_proof"
+description = "proven: record no proof after a whole apply"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''        if whole:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "H7_run_named"
+description = "standing: name the rehearsal without the run it rehearses for"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''["crate", "--run", ctx.run.run_id, *words, FLAG]'''
+new = '''["crate", *words, FLAG]'''
+
+[[rows]]
+id = "H8_not_held"
+description = "rehearse: write the copy with the file half not held"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''        with file_half.held():
+            return write(area_cfg)'''
+new = '''        return write(area_cfg)'''
+
+[[rows]]
+id = "F1_assert_free"
+description = "assert_free: let a held file half write"
+file = "src/cratekit/tagging/file_half.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''    if not _HELD.get():'''
+new = '''    if True:'''
+
+[[rows]]
+id = "F2_hold_kept"
+description = "held: keep the hold after the rehearsal ends"
+file = "src/cratekit/tagging/file_half.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''        _HELD.reset(token)'''
+new = '''        pass'''
+
+[[rows]]
+id = "R2_rows_files"
+description = "apply_rows: copy hand rows' words to their files on a rehearsal too"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = ''' if files else ((), ())'''
+new = ''' if True else ((), ())'''
+
+[[rows]]
+id = "S2_set_files"
+description = "apply_set: write the files on a rehearsal too"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''on=date.today()) if files else FilesWritten()'''
+new = '''on=date.today()) if True else FilesWritten()'''
+
+[[rows]]
+id = "R3_baseline"
+description = "tag rows --rehearse: write the live row baseline"
+file = "src/cratekit/tagging/rows_cli.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''record=not rehearsing)'''
+new = '''record=True)'''
+
+[[rows]]
+id = "G2_catalogue"
+description = "tag suggest --rehearse: ask the catalogue for an answer not kept"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''        ask=not rehearsing,'''
+new = '''        ask=True,'''
+
+[[rows]]
+id = "G3_suggest_files"
+description = "_write: write the suggested genres onto the files on a rehearsal too"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''            narrow=files_first if files else None,'''
+new = '''            narrow=files_first,'''
+
+[[rows]]
+id = "H9_state_witness"
+description = "rehearse: leave the live state folder unwitnessed"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''            witness_state=True,'''
+new = '''            witness_state=False,'''
+
+[[rows]]
+id = "H10_way_past"
+description = "_naming_the_way_past_a_kept_area: pass the engine's own refusal on, with no step"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''        if exc.cause.reason != "output-exists" or "area" not in exc.cause.detail:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "H11_hyphen"
+description = "flags: print a value that starts with a hyphen as a word of its own"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_rehearsals.py"]
+old = '''((f"{name}={value}",) if value.startswith("-") else (name, value))'''
+new = '''(name, value)'''

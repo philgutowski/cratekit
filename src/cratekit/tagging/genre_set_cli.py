@@ -12,6 +12,13 @@ on the commit that links it. A run that wrote names
 ``adopt apply``, which files the rows under the new genre's folder, and
 ``adopt move`` where a row leaves the genre folder its old genre filed it in.
 
+ON THE REHEARSAL RULE, EVERY WRITE (U1179, :mod:`cratekit.tagging.rehearsed`):
+each writing row's genre was there on its file or its row, and a lookup row made
+beside it does not make the plan one that only adds. ``--rehearse`` takes the
+plan again on a copy and writes its rows there with no file touched, and an
+apply no equal rehearsal covers is refused for every actor. The refusal is
+:func:`tag_set`'s: ``swipe apply`` calls the engine under its own rehearsal.
+
 Layer: modules. It names :mod:`cratekit.cli.output` and nothing else from the
 command-line layer, for the reason ``adopt.apply_cli`` gives.
 """
@@ -28,22 +35,30 @@ from cratekit.cli import output
 from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session
 from cratekit.core.cause import Outcome, refuse
+from cratekit.intake import rehearsal_verbs
 from cratekit.tagging import genre_set as gs
-from cratekit.tagging import plan_verbs
+from cratekit.tagging import plan_verbs, rehearsed
 from cratekit.tagging.plan_verbs import counted, named, warning
 
 #: The explicit gate a write is asked behind.
 CONFIRM_GATE = "tag.set.confirm"
 
 #: The warnings: nothing to write, what was written and read back, rows left,
-#: a ``--leave`` naming no row in scope, a genre row the apply would make, and
-#: the step that files the rows.
+#: a ``--leave`` naming no row in scope, a genre row the apply would make, the
+#: step that files the rows, and a plan rehearsed.
 NOTHING_TO_WRITE = "set-nothing-to-write"
 GENRE_WRITTEN = "set-genre-written"
 ROWS_LEFT = "set-rows-left"
 LEAVE_UNMATCHED = "set-leave-unmatched"
 GENRE_ROW_TO_MAKE = "set-genre-row-to-make"
 FILE_NEXT = "set-file-next"
+REHEARSED = "set-rehearsed"
+
+#: The verb as the rehearsal rule records it (U1179).
+VERB = rehearsal_verbs.Verb(
+    name="tag set", rehearse="crate tag set, the same rows and flags, with --rehearse",
+    sources=rehearsed.SOURCES,
+)
 
 #: The refusal over the files that did not take, after the rest landed.
 UNWRITTEN = "tag-set-unwritten"
@@ -89,6 +104,7 @@ def build(parser, entry) -> None:
         help="leave this row's genre as it is; repeat it for each row, and give "
         "the same rows again on the run that applies",
     )
+    rehearsed.add_flag(parser)
     parser.set_defaults(_handler=tag_set)
 
 
@@ -334,9 +350,12 @@ def read_plan(cfg: config.Config, declared, genre: str, args) -> gs.SetPlan:
         return plan_on(cfg, db, declared, genre, args, held)
 
 
-def apply_plan(cfg: config.Config, approved: gs.SetPlan, declared, args) -> gs.Written:
+def apply_plan(
+    cfg: config.Config, approved: gs.SetPlan, declared, args, *, files: bool = True
+) -> gs.Written:
     """Open the database to write, take the plan again on that handle, refuse if it
-    moved, then write the files and the rows and read them back."""
+    moved, then write the files and the rows and read them back. ``files`` is
+    False for a rehearsal alone, which writes the rows of its copy (U1179)."""
     # THE TREE IS READ BEFORE THE WRITE HANDLE OPENS, through its own read handle.
     held = placements.read_placements(cfg, declared)
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)
@@ -344,13 +363,64 @@ def apply_plan(cfg: config.Config, approved: gs.SetPlan, declared, args) -> gs.W
         again = plan_on(cfg, db, declared, approved.genre, args, held)
         gs.assert_plan_unchanged(approved, again)
         written = gs.apply_set(
-            cfg, db, again, declared=declared, analysis_roots=analysis_store.watch_roots(cfg)
+            cfg, db, again, declared=declared,
+            analysis_roots=analysis_store.watch_roots(cfg), files=files,
         )
     finally:
         rb_writer.close_db(db)
     # THE READ BACK OUTRANKS THE FILES: a row wrong in the database is the worse news.
     gs.assert_read_back(written)
     return written
+
+
+def _words(genre: str, args) -> list[str]:
+    """The verb with this run's own rows and flags, which rehearse the plan they made."""
+    source, playlist = getattr(args, "rows_from", None), getattr(args, "playlist", None)
+    return [
+        "tag", "set", genre,
+        *rehearsed.flags("--row", getattr(args, "rows", None) or ()),
+        *rehearsed.flags("--rows-from", [source] if source else ()),
+        *rehearsed.flags("--playlist", [playlist] if playlist else ()),
+        *rehearsed.flags("--leave", getattr(args, "leave", None) or ()),
+    ]
+
+
+def _changes(plan: gs.SetPlan) -> list[str]:
+    """What each written item changes, as the rule names it; a lookup row to make
+    is an add beside them and is no item (R-1967)."""
+    return [
+        f"{_title(one)}: "
+        + " and ".join(
+            [
+                *(("its file's genre and hand mark",) if one.file_writes else ()),
+                *((f"its row's genre {one.row!r}",) if one.row_writes else ()),
+            ]
+        )
+        + f" to {plan.genre!r}"
+        for one in plan.writes
+    ]
+
+
+def _rehearse(
+    ctx, cfg: config.Config, plan: gs.SetPlan, declared, data: dict[str, Any],
+    stands: rehearsed.Standing,
+) -> Envelope:
+    """``--rehearse``: the plan taken again on a copy and its rows written there, no
+    file given the genre."""
+
+    def write(area_cfg: config.Config) -> dict[str, Any]:
+        done = apply_plan(area_cfg, plan, declared, ctx.args, files=False)
+        return {
+            "rows written": done.written, "rows read back": done.read_back,
+            "genre row made": bool(done.minted),
+            "files not written there": sum(1 for one in plan.writes if one.file_writes),
+        }
+
+    return rehearsed.rehearse(
+        ctx, cfg, stands, data, plan.writes, write=write, code=REHEARSED,
+        said=lambda facts: f"{facts['rows written']} row(s) took the genre {plan.genre!r} there",
+        nothing=_nothing(plan), advisories=[*_to_make(plan), *_advisories(plan)],
+    )
 
 
 def tag_set(ctx) -> Envelope:
@@ -366,7 +436,13 @@ def tag_set(ctx) -> Envelope:
 
     plan = read_plan(cfg, declared, genre, ctx.args)
     data = _payload(plan)
-    if ctx.gate.require(spec, plan=data, context=_facts(plan)) != "apply":
+    stands = rehearsed.standing(
+        ctx, cfg, VERB, CONFIRM_GATE, _words(genre, ctx.args), digest=plan.digest,
+        said=_changes(plan),
+    )
+    if getattr(ctx.args, "rehearse", False):
+        return _rehearse(ctx, cfg, plan, declared, data, stands)
+    if not stands.approved(ctx, spec, data, _facts(plan)):
         return ctx.envelope(
             data=data, outcome=Outcome.NO_OP, warnings=[*_to_make(plan), *_advisories(plan)]
         )
@@ -374,7 +450,9 @@ def tag_set(ctx) -> Envelope:
         return ctx.envelope(
             data=data, outcome=Outcome.NO_OP, warnings=[_nothing(plan), *_advisories(plan)]
         )
+    stands.assert_may_apply(ctx, spec)
     written = apply_plan(cfg, plan, declared, ctx.args)
+    stands.proven(ctx, written, whole=written.files.clean)
     data["totals"] = {**data["totals"], "written": written.written, "read_back": written.read_back}
     answered = ctx.envelope(data=data, warnings=[*_written(plan, written, cfg.library.root), *_advisories(plan)])
     if written.files.clean:
@@ -394,5 +472,5 @@ def tag_set(ctx) -> Envelope:
 
 __all__ = [
     "CONFIRM_GATE", "FILE_NEXT", "GENRE_ROW_TO_MAKE", "GENRE_WRITTEN", "LEAVE_UNMATCHED", "NOTHING_TO_WRITE",
-    "ROWS_LEFT", "UNWRITTEN", "apply_plan", "build", "named_rows", "read_plan", "tag_set",
+    "REHEARSED", "ROWS_LEFT", "UNWRITTEN", "VERB", "apply_plan", "build", "named_rows", "read_plan", "tag_set",
 ]
