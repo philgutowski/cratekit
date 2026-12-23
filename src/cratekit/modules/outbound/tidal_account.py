@@ -53,8 +53,8 @@ from typing import Any
 import tidalapi  # noqa: F401
 
 from cratekit.acquire import isrc_cache, listing, provider_session
-from cratekit.core.cause import CratekitError, Scope, refuse
-from cratekit.modules.outbound import account, kinds, ledger, pairs
+from cratekit.core.cause import CratekitError, Scope, answered_not_found, refuse
+from cratekit.modules.outbound import account, kinds, ledger, pairs, service
 
 # The reads' names the suite and other modules read off this module stay here.
 from cratekit.modules.outbound.tidal_reads import (  # noqa: F401
@@ -360,13 +360,28 @@ class TidalAccount(Reads):
         would carry a tag the provider refuses; every open comes through here,
         so dropping it here covers every such member. Only :meth:`_membership`
         and :meth:`_held` hold what they open, after it.
+
+        MARKED ``service.ABSENT`` ONLY ON THE PROVIDER'S OWN ANSWER (R-2917), its not
+        found or a 404. A failure read as not found by its words alone, where a
+        playlist's own identifier may hold the digits, is not marked.
         """
         self._opened.pop(playlist_id, None)
         doing = f"open the playlist {playlist_id}"
-        found = self._call(doing, lambda: self._session.playlist(playlist_id))
+        gone = False
+
+        def opened() -> Any:
+            nonlocal gone
+            try:
+                return self._session.playlist(playlist_id)
+            except Exception as exc:
+                gone = type(exc).__name__ in NOT_FOUND_NAMES or answered_not_found(exc)
+                raise
+
+        found = self._call(doing, opened)
         if found is _ABSENT or found is None:
             raise account.provider_failure(
-                LookupError(f"the provider has no playlist {playlist_id!r}"), doing
+                LookupError(f"the provider has no playlist {playlist_id!r}"), doing,
+                detail={"problem": service.ABSENT} if gone else None,
             )
         return found
 

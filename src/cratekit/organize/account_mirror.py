@@ -8,7 +8,8 @@ playlist per plain playlist, ``Deep House Low``; the Favorites folder, where
 directly under it, every other node there named with its reason (U214). A batch
 that leaves INBOX has its mirrored playlist removed, the one mirrored playlist
 the product removes, and only when its title no longer sits directly under INBOX
-at all. And WIP (U959), the top level folder found by its name stripped, as one
+at all and it holds no edit an organize did not take (R-2917), which leaves it and
+names it. And WIP (U959), the top level folder found by its name stripped, as one
 root folder ``WIP`` holding every plain playlist directly under it, titled
 ``WIP <Playlist>``, and in one level of subfolder, titled ``<Subfolder>
 <Playlist>``; a playlist a ``sync pair`` keeps (a custom playlist twin is one),
@@ -569,6 +570,11 @@ def _detail(planned: mirror.FolderPlan, folder: mirror.Folder) -> str:
                 else ""
             )
         )
+    if planned.untaken:
+        said += (
+            f"; {len(planned.untaken)} playlist(s) with no batch in {folder.name} any more not removed: "
+            + "; ".join(planned.untaken)
+        )
     if folder.unmirrored:
         said += (
             f"; {len(folder.unmirrored)} node(s) in {folder.name} not mirrored: "
@@ -622,6 +628,9 @@ class Reading:
     places: dict[str, Any] = field(default_factory=dict)
     #: Why edits made on the account were not read, ``""`` when they were.
     unread: str = ""
+    #: Each playlist whose batch left INBOX and which may hold an edit no organize
+    #: took (R-2917), as the rekordbox area's step names it.
+    left_behind: tuple[dict[str, Any], ...] = ()
     #: Each library folder tied to its ledger record (U1160); ``recorded`` is
     #: keyed by the names it gives.
     tied: Any = None
@@ -677,7 +686,25 @@ def read(
         tied=tied,
     )
     _read_edits(cfg, reading, links)
+    _read_left_behind(reading)
     return reading
+
+
+def _read_left_behind(reading: Reading) -> None:
+    """Read each playlist whose batch left its folder, once, and name what may hold an edit (R-2917)."""
+    from cratekit.modules.outbound import mirror
+
+    def read_once(remote_id: str) -> Any:
+        if remote_id not in reading.listings:
+            reading.listings[remote_id] = reading.account.playlist_listing(remote_id)
+        return reading.listings[remote_id]
+
+    reading.left_behind = tuple(
+        {"playlist": name, "outcome": "not taken", "why": line}
+        for folder in reading.library.folders
+        for name, entry in mirror.departed(folder, reading.recorded.get(folder.name))
+        if (line := mirror.left_behind(name, folder.name, entry, read_once))
+    )
 
 
 def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str, str]]) -> None:
@@ -852,8 +879,14 @@ def _edits_fact(reading: Reading) -> str:
     if reading.unread:
         return reading.unread
     decisions = reading.decided.decisions
+    behind = (
+        f"{len(reading.left_behind)} playlist(s) with no batch in INBOX any more may hold an edit not "
+        f"taken, each named on its folder's step and not removed"
+        if reading.left_behind
+        else ""
+    )
     if not decisions:
-        return "no mirrored playlist was changed on the account since the mirror last finished it"
+        return behind or "no mirrored playlist was changed on the account since the mirror last finished it"
     count = Counter(one.outcome for one in decisions)
     carried = sum(count[kind] for kind in edits.CARRIED)
     return (
@@ -862,6 +895,7 @@ def _edits_fact(reading: Reading) -> str:
         f"the account has them ({len(reading.decided.wanted)} of them for the "
         f"mirror-downloads step to queue), {count[edits.REKORDBOX]} where rekordbox's "
         f"change stands, {count[edits.AGREED]} where both sides agree"
+        + (f"; {behind}" if behind else "")
     )
 
 

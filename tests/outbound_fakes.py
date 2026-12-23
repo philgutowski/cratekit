@@ -332,10 +332,17 @@ class FakeAccount:
         """``track_names`` with ``added_at``'s times and a declared count (U201).
 
         ``hidden`` names tracks counted but not listed, by playlist; ``undeclared``
-        names playlists that declare no count.
+        names playlists that declare no count. One this account does not hold is
+        refused as the adapter refuses it, marked absent (R-2917).
         """
-        from cratekit.modules.outbound.service import PlaylistListing
+        from cratekit.modules.outbound import account
+        from cratekit.modules.outbound.service import ABSENT, PlaylistListing
 
+        if playlist_id not in self.playlists:
+            raise account.provider_failure(
+                LookupError(f"the provider has no playlist {playlist_id!r}"),
+                f"open the playlist {playlist_id}", detail={"problem": ABSENT},
+            )
         held = list(self.playlists.get(playlist_id, ()))
         names = self.track_names(playlist_id)
         hidden = self.hidden.get(playlist_id, ())

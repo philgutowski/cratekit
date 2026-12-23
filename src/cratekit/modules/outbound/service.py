@@ -63,6 +63,12 @@ UNREADABLE_CANDIDATE = "could not be read"
 AGREEING_RELEASES = "of them agree with this row's artist, title and version"
 
 
+#: The detail mark on the refusal of a playlist the provider ANSWERED it does not have,
+#: under ``problem``. An outage and a timeout carry the same reason and never the mark,
+#: so a reader that acts on a playlist being gone reads this alone (R-2917).
+ABSENT = "absent"
+
+
 @dataclass(frozen=True, slots=True)
 class PlaylistListing:
     """One playlist's tracks as one read gives them, with when each was added (U201).
