@@ -9,7 +9,7 @@ surface = "user"
 tests = ["tests/test_label_heard.py"]
 old = '''    if action == REMOVE and unlisted != 0:
 '''
-new = '''    if action == REMOVE and unlisted == -1:
+new = '''    if action == REMOVE and unlisted == 0.5:
 '''
 
 [[rows]]
@@ -35,24 +35,26 @@ new = '''    if unlisted != 0:
 '''
 
 [[rows]]
-id = "R1_short_reads_whole"
-description = "_read: a short listing hands back no count"
+id = "R1_low_count_trusted"
+description = "_read: a count below what is listed is held to"
 file = "src/cratekit/label/heard.py"
 surface = "user"
 tests = ["tests/test_label_heard.py"]
-old = '''    if served.short:
+old = '''    counted = served.declared is not None and served.declared >= served.listed
 '''
-new = '''    if served.stale:
+new = '''    counted = served.declared is not None
 '''
 
 [[rows]]
 id = "R2_no_count_reads_whole"
-description = "_read: no declared count reads as none left out"
+description = "_read: no usable count reads as none left out"
 file = "src/cratekit/label/heard.py"
 surface = "user"
 tests = ["tests/test_label_heard.py"]
-old = '''        unlisted = None if served.declared is None else'''
-new = '''        unlisted = 0 if served.declared is None else'''
+old = '''served.listed if counted else None
+'''
+new = '''served.listed if counted else 0
+'''
 
 [[rows]]
 id = "R3_count_is_declared"
@@ -60,10 +62,18 @@ description = "_read: the whole declared count is said as not listed"
 file = "src/cratekit/label/heard.py"
 surface = "user"
 tests = ["tests/test_label_heard.py"]
-old = '''else served.declared - served.listed
+old = '''    unlisted = served.declared - served.listed if counted'''
+new = '''    unlisted = served.declared if counted'''
+
+[[rows]]
+id = "D1_digest_without_count"
+description = "identity: the count a person approved is not in the digest"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''            **({"not listed": self.unlisted} if self.unlisted != 0 else {}),
 '''
-new = '''else served.declared
-'''
+new = ''''''
 
 [[rows]]
 id = "H1_held_with_unheard"

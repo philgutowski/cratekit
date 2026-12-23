@@ -119,7 +119,8 @@ class HeardPlan:
     #: Every track the dated playlist lists.
     tracks: tuple[str, ...] = ()
     #: How many tracks the provider counts on the dated playlist and does not list,
-    #: None when it gives no count, so the listing cannot be called whole (R-2967).
+    #: None when it gives no count, or one below what it lists, so the listing
+    #: cannot be called whole (R-2967).
     unlisted: int | None = 0
     #: The tracks this run puts in the year, all of them when none is left unheard.
     merging: tuple[str, ...] = ()
@@ -148,8 +149,8 @@ class HeardPlan:
             return ""
         if self.unlisted is None:
             return (
-                f"the provider gives no track count for {self.name!r}, and whether the "
-                f"{len(self.tracks)} it lists are all of them is not known"
+                f"the provider gives no track count for {self.name!r}, or one below the "
+                f"{len(self.tracks)} it lists, and whether those are all of them is not known"
             )
         return (
             f"the provider counts {self.unlisted} track(s) on {self.name!r} that it "
@@ -166,6 +167,8 @@ class HeardPlan:
             "heard": list(self.newly),
             "add": list(self.add),
             "merging": list(self.merging),
+            # THE COUNT A PERSON APPROVED (R-2967), absent from a whole listing's.
+            **({"not listed": self.unlisted} if self.unlisted != 0 else {}),
         }
 
     def items(self) -> list[dict[str, Any]]:
@@ -242,7 +245,7 @@ def _why(planned: HeardPlan) -> str:
     if planned.action == KEEP:
         return (
             f"{len(planned.unheard)} release(s) of it are still unheard and none of "
-            f"its tracks belongs to the releases named"
+            f"the tracks it lists belongs to the releases named"
         )
     if planned.action == TAKE_OFF:
         return (
@@ -266,12 +269,13 @@ def _refused(reason: str, message: str, *steps: str, **detail: Any) -> CratekitE
 
 
 def _read(account, playlist_id: str, name: str) -> tuple[tuple[str, ...], int | None]:
-    """The playlist's tracks and how many more the provider counts, None for no count.
+    """The playlist's tracks and how many more the provider counts, None for no usable count.
 
     Refused when it was served stale (R-2939): THE DATED PLAYLIST IS REMOVED ONCE
     ITS TRACKS ARE IN THE YEAR, so a track a stale read left out would be lost. The
     tracks are read from what the listing remembered, so a whole playlist asks
-    nothing more.
+    nothing more. A COUNT BELOW WHAT IS LISTED IS STALE (U1201) and could hide a
+    track not listed, so it is no count.
     """
     served = account.playlist_listing(playlist_id)
     if served.stale:
@@ -285,9 +289,8 @@ def _read(account, playlist_id: str, name: str) -> tuple[tuple[str, ...], int | 
             playlist=playlist_id, problem=listing.READ_STALE,
             declared=served.declared, listed=served.listed,
         )
-    unlisted = 0
-    if served.short:
-        unlisted = None if served.declared is None else served.declared - served.listed
+    counted = served.declared is not None and served.declared >= served.listed
+    unlisted = served.declared - served.listed if counted else None
     return tuple(account.playlist_tracks(playlist_id)), unlisted
 
 
