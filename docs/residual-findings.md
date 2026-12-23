@@ -2222,6 +2222,8 @@ measured pass pays.
 
 ## R-3004. A mirror removal that landed before a later write of the same folder failed is read next as a person's
 
+**Closed 2026-12-23, #1822.** What came off leaves the playlist's snapshot as the removal lands, and each track is named before its removal is sent, so one whose own call raised is read as the mirror's once a whole listing lacks it (`mirror.apply`, `docs/restart/r3004.md`).
+
 **Found:** while building R-2992, #1810, 2026-12-23.
 
 **The mechanism.** The mirror's removals run after its adds and before the folder's
