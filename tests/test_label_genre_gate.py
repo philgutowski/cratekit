@@ -26,7 +26,7 @@ from tests.test_label_approved import listed_ids
 from tests.test_label_genre import registry
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
-from tests.test_label_workers import queued_sweep
+from tests.test_label_workers import queued_sweep, sweep_argv
 
 LABEL = "Tide Works"
 SLUG = "tide-works"
@@ -146,7 +146,7 @@ def standing_gate(store) -> genre_gate.SweepGate:
 
 def sweep_once() -> str:
     job_id = queued_sweep()
-    code, resumed = drive(["sync", "labels", "--job", job_id])
+    code, resumed = drive(sweep_argv(job_id))
     assert code == int(ExitCode.OK), resumed
     return job_id
 
@@ -747,7 +747,8 @@ def test_a_held_release_returned_to_review_is_filed_and_not_held_again(installed
     assert item.payload["genre_gate"] == "returned"
     assert (item.payload["title"], item.payload["label_id"]) == ("Release r-christian", SLUG)
     assert item.payload[sweep.SWEEP_RUN] == first
-    assert item.handler_key == sweep.HANDLER_KEY
+    # Spelled out: items already in a person's queue carry this word (U1073).
+    assert item.handler_key == "sync.labels"
     assert held_ids(installed) == []
     assert held_ids(installed, states=(review.HOLD_RETURNED,)) == ["r-christian"]
     asked, verified = list(lookup.asked), list(fake.verified)
@@ -923,7 +924,7 @@ def test_a_taxonomy_that_cannot_be_read_refuses_the_sweep_before_the_provider_is
         raise AssertionError("the provider was resolved")
     monkeypatch.setattr(catalogue, "resolve", never)
     job_id = queued_sweep()
-    code, resumed = drive(["sync", "labels", "--job", job_id])
+    code, resumed = drive(sweep_argv(job_id))
     assert code != int(ExitCode.OK), resumed
     assert filed(installed) == {}
 
@@ -936,7 +937,7 @@ def test_a_dead_verifier_over_a_window_of_standing_holds_refuses(installed, monk
     assert sorted(held_ids(installed)) == ["r-1", "r-2"]
     bind(monkeypatch, {"r-3": ("2026", isrc(3)), **releases}, confirmed=set())
     job_id = queued_sweep()
-    code, resumed = drive(["sync", "labels", "--job", job_id])
+    code, resumed = drive(sweep_argv(job_id))
     assert code != int(ExitCode.OK), resumed
     with jobs.open_store() as store:
         [item] = jobs.items(store, job_id)

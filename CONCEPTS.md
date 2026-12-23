@@ -122,7 +122,8 @@ U318), a maker being the mix's words that are neither version words nor
 `titles.MIX_DESCRIPTIONS`, folded as a name is, accents off and "ø", "æ",
 "œ", "ß", "đ", "ł" and "þ" spelled plain (U324). Discogs alone is asked a second
 question, after a miss: the first credited artist, with a feature credit left
-out (`titles.first_credited`, `titles.without_feature_credit`, U1197).
+out (`titles.first_credited`, `titles.without_feature_credit`, U1197). Its word
+is a style, or, for a release with none, a lone genre Hip Hop or Jazz (U1210).
 Traxsource and Bandcamp, which answered a bot check, are no longer searched
 (their searchers removed, U1072) and are still counted in old records. Each source answers one of
 `matched`, `miss`, `unreachable`, `blocked` (bot check, block page, spent rate
@@ -349,8 +350,8 @@ shipped template `taxonomy.template` names is only its starting point and the
 fallback when no copy exists. `taxonomy.origin.toml` records the template
 name and the hash of what setup copied, so doctor tells a copy that fell behind
 (INFO) from one a person edited (OK). `crate taxonomy upgrade` adds the shipped
-buckets and sub classes the copy lacks and raises `schema_version`, gated, with
-a dated backup; an entry it cannot add cleanly is **held** and names the edit.
+buckets and sub classes the copy lacks, and the vocabulary rows shipped after a
+table it holds, and raises `schema_version`, gated, with a dated backup; an entry it cannot add cleanly is **held** and names the edit.
 
 ### Genre Favorites
 The `Favorites` playlist inside each genre folder: the folder's tracks that are
@@ -1514,7 +1515,8 @@ rekordbox routing folder, the Favorites folder, INBOX or the top level WIP folde
 one private playlist per rekordbox playlist (`<Folder> <Playlist>`, a WIP
 subfolder's as `<Subfolder> <Playlist>`), kept equal each run. Unmatched rows
 are named, never substituted. A batch leaving INBOX has its mirrored playlist
-removed. An edit on the account to a WIP playlist is held, never carried. An ISRC tie is matched to the lowest provider id after narrowing.
+removed, unless it may hold an edit no organize took, when it is left and named
+(R-2917). An edit on the account to a WIP playlist is held, never carried. An ISRC tie is matched to the lowest provider id after narrowing.
 A `--pairs` sync pass leaves it planned at its gate, last (U1159).
 
 *Avoid:* an export (one way, add only) or a pair (both ways).
@@ -1542,7 +1544,9 @@ twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
 unless a landing of the same pass claims it and makes its twin (U1139). A
 playlist taken by hand gets its twin by its job too, once the tracks it lacked
-have landed, read against the library as it stands (U1168).
+have landed, read against the library as it stands (U1168). Its rows are found
+by the job's own reading of the music files when the database names none
+(U1206, `sync/track_rows.py`), since a landing leaves a row's ISRC empty.
 
 *Avoid:* the INBOX playlist, or a mirror.
 

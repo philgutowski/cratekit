@@ -132,6 +132,8 @@ class JobsRead:
     sources: tuple[account_playlists.Source, ...]
     #: The account playlists an earlier landing or split of these jobs recorded.
     mirrored: frozenset[str] = frozenset()
+    #: Each job whose name was read from the account, and the name (U1205).
+    asked: tuple[tuple[str, str], ...] = ()
 
 
 def read_jobs(cfg: config.Config, job_ids: Sequence[str]) -> JobsRead:
@@ -142,6 +144,7 @@ def read_jobs(cfg: config.Config, job_ids: Sequence[str]) -> JobsRead:
         jobs=ids,
         sources=account_playlists.job_sources(cfg, named),
         mirrored=account_playlists.mirrored_jobs(cfg, ids),
+        asked=account_playlists.asked_names(named),
     )
 
 

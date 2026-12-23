@@ -1,0 +1,122 @@
+name = "u1208"
+pass_kind = "light"
+
+[[rows]]
+id = "L1_answered_word"
+description = "a word the copy already files by its own row, alias or rule is given a row that overrides it"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''        (take if unanswered and same_folder else leave).append(row)'''
+new = '''        (take if same_folder else leave).append(row)'''
+
+[[rows]]
+id = "L2_same_folder"
+description = "a row is added whose tag names another folder in the copy, or none"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''        (take if unanswered and same_folder else leave).append(row)'''
+new = '''        (take if unanswered else leave).append(row)'''
+
+[[rows]]
+id = "L3_later_only"
+description = "a first row a person took out of the table is put back"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''        if row.word not in later:
+            continue
+'''
+new = ''''''
+
+[[rows]]
+id = "L4_empty_table"
+description = "rows are added to a table the person emptied"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''                if take and copy.vocabulary(source)
+'''
+new = '''                if take
+'''
+
+[[rows]]
+id = "L5_whole_table_block"
+description = "a table added whole carries the rows the copy cannot take in its text"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''        block = "".join(line for line in lines if line not in out)
+'''
+new = '''        block = "".join(lines)
+'''
+
+[[rows]]
+id = "L6_rows_not_behind"
+description = "a copy lacking only later rows is reported current by doctor"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''            or bool(self.rows)
+'''
+new = ''''''
+
+[[rows]]
+id = "L7_held_not_behind"
+description = "a copy whose rows are held for a hand edit is reported current by doctor"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''            or any(h.kind == VOCABULARY_ROW for h in self.held)
+'''
+new = ''''''
+
+[[rows]]
+id = "L9_bound_and_parse_composite"
+description = "both layers off, the end of the table and the parse compared with what was wanted, so the rows land in the next source's table; either alone is covered by the other"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''        for index in range(header + 1, end):
+            if _ROWS_OPEN.match(lines[index].rstrip("\n")) is None:
+                continue
+            piece = [f"  {marker}\n", *(_row_line(row) for row in rows)]
+            joined = "".join([*lines[: index + 1], *piece, *lines[index + 1 :]])
+            wanted = tomllib.loads(text)
+            table = wanted[VOCABULARY][source]
+            table["words"] = [*({"word": r.word, "tag": r.tag} for r in rows), *table["words"]]
+            try:
+                return joined if tomllib.loads(joined) == wanted else None
+'''
+new = '''        for index in range(header + 1, len(lines)):
+            if _ROWS_OPEN.match(lines[index].rstrip("\n")) is None:
+                continue
+            piece = [f"  {marker}\n", *(_row_line(row) for row in rows)]
+            joined = "".join([*lines[: index + 1], *piece, *lines[index + 1 :]])
+            wanted = tomllib.loads(text)
+            table = wanted[VOCABULARY][source]
+            table["words"] = [*({"word": r.word, "tag": r.tag} for r in rows), *table["words"]]
+            try:
+                return joined if tomllib.loads(joined) else None
+'''
+
+[[rows]]
+id = "L10_mistyped_rule"
+description = "a mistyped rule of the copy's own is said to be the shipped template's fault"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''            unanswered = False
+'''
+new = '''            raise
+'''
+
+[[rows]]
+id = "L8_word_to_folder"
+description = "Soul-Jazz is written as Soul"
+file = "src/cratekit/templates/taxonomy.default.toml"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''  { word = "Soul-Jazz", tag = "Jazz" },'''
+new = '''  { word = "Soul-Jazz", tag = "Soul" },'''

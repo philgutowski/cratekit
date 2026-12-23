@@ -303,3 +303,26 @@ def test_the_record_says_which_question_each_file_was_answered_by(cfg, tmp_path,
     assert kept["b.flac", searchers.DISCOGS] == ("matched", "first")
     assert kept["c.flac", searchers.DISCOGS] == ("miss", "second")
     assert kept["c.flac", searchers.BEATPORT] == ("miss", "")
+
+
+def test_the_record_says_whether_discogs_word_was_a_style_or_a_genre(cfg, tmp_path, silence, monkeypatch):  # noqa: F811
+    """U1210. The genre reaches the file and the kept record names it as one."""
+    folder = tmp_path / "staging"
+    folder.mkdir()
+    for name, title in (("a.flac", TITLE), ("b.flac", "Moonset")):
+        shutil.copy2(silence, folder / name)
+        assert tags.write_tags(folder / name, {"artist": ALONE, "title": title})
+    catalogue = Catalogue(
+        {(ALONE, TITLE): found(5), (ALONE, "Moonset"): found(6)},
+        {5: page(5, TITLE, styles=(), genres=("Hip Hop",)), 6: page(6, "Moonset", styles=("Deep House",))})
+    bound(monkeypatch, searcher(catalogue))
+    code, job, resumed = sweep(str(folder))
+    assert code == int(ExitCode.OK), resumed
+    kept = {
+        (report["item"], one["source"]): (one["source_genre"], one["word_kind"])
+        for report in artifacts.committed(cfg, job.job_id) for one in report["answers"]
+    }
+    assert kept["a.flac", searchers.DISCOGS] == ("Hip Hop", "genre")
+    assert kept["b.flac", searchers.DISCOGS] == ("Deep House", "style")
+    assert kept["a.flac", searchers.BEATPORT][1] == ""
+    assert tags.read_tag(folder / "a.flac", "genre") == "Hip-Hop"

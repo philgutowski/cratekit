@@ -217,6 +217,7 @@ KEBAB_LITERALS = {
         'refill-playlist-outside-inbox',
         'refused-by-policy',
         'rehearsal-copy-incomplete',  # 2026-12-17, U1138
+        'rehearsal-library-moved',  # 2026-12-23, U1209
         'rehearsal-required',  # 2026-12-09, U1092
         'rehearsal-verdict-refused',  # 2026-12-01, U964
         'rekordbox-absence-unconfirmed',  # 2026-11-05, U211.
@@ -355,7 +356,6 @@ KEBAB_LITERALS = {
         'unavailable-transient',
         'unland-row-refused',  # 2026-12-19, U1156
         'unland-rows-invalid',  # 2026-12-19, U1156
-        'verb-retired',
         'vocal-calibration-unreadable',
         'vocal-cut-out-of-range',
         'whitelist-violation',
@@ -401,6 +401,7 @@ KEBAB_LITERALS = {
         'install-module-extra',
         'mount-library-volume',
         'pause-and-check-account',
+        'plan-again',  # 2026-12-23, U1209
         'prepare-library-in-rekordbox',
         'quit-rekordbox',
         'reauthenticate-provider',

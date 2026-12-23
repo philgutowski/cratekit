@@ -1,0 +1,96 @@
+name = "u1073"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_resume_rearms_first"
+description = "job resume: re-arm the closed job before its handler is looked up, so a refused resume of a failed old sweep leaves it queued"
+file = "src/cratekit/cli/jobs.py"
+surface = "user"
+tests = ["tests/test_label_workers.py", "tests/test_jobs.py"]
+old = '''        argv = argv_for(job)
+        if not job.is_open():
+            # ``retry`` refuses a cause that is not retryable (R-390), in the
+            # engine so every caller gets the check.
+            job = jobs.retry(store, job.job_id)
+'''
+new = '''        if not job.is_open():
+            # ``retry`` refuses a cause that is not retryable (R-390), in the
+            # engine so every caller gets the check.
+            job = jobs.retry(store, job.job_id)
+        argv = argv_for(job)
+'''
+
+[[rows]]
+id = "R2_handler_bound_again"
+description = "handlers: bind sync.labels to the label worker again, so job show reports a worker for a sweep no verb can resume"
+file = "src/cratekit/cli/handlers.py"
+surface = "user"
+tests = ["tests/test_label_workers.py", "tests/test_handlers.py"]
+old = '''    "sync.favorites": "cratekit.favorites.cli:handle",
+'''
+new = '''    "sync.favorites": "cratekit.favorites.cli:handle",
+    "sync.labels": "cratekit.label.cli:handle",
+'''
+
+[[rows]]
+id = "R3_import_drives_an_old_sweep"
+description = "LABEL_KEYS: hold sync.labels again, so label import --job drives a dropped sweep"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_label_workers.py"]
+old = '''frozenset({"label.import"})'''
+new = '''frozenset({"label.import", "sync.labels"})'''
+
+[[rows]]
+id = "R4_import_key_check_gone"
+description = "_resume: drop the check on the job's key, so label import --job drives any verb's job"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_label_workers.py"]
+old = '''        if job.handler_key not in LABEL_KEYS:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "R5_verb_back"
+description = "registry: register a sync labels verb again under the retired key"
+file = "src/cratekit/cli/registry_sync.py"
+surface = "user"
+tests = ["tests/test_label_workers.py", "tests/test_cli_contract.py"]
+old = '''    Entry(
+        name="sync.favorites",'''
+new = '''    Entry(
+        name="sync.labels", summary="resume a labels sweep",
+        module="cratekit.label.cli", builder="build_import", handler_key="sync.labels",
+        feature_rows=(21,), module_id="labels", argv_builder="label_import_argv",
+        long_running=True, emits=frozenset({"job_state"}), output_schema="job_state/1",
+    ),
+    Entry(
+        name="sync.favorites",'''
+
+[[rows]]
+id = "R6_review_source_renamed"
+description = "sweep.HANDLER_KEY: rename the source word review items filed by a label release carry"
+file = "src/cratekit/label/sweep.py"
+surface = "maintainer"
+tests = ["tests/test_label_genre_gate.py", "tests/test_label_workers.py"]
+old = '''HANDLER_KEY = "sync.labels"'''
+new = '''HANDLER_KEY = "label.import"'''
+
+[[rows]]
+id = "R7_itemless_way_back"
+description = "_refuse_an_itemless_job: the last step sends a person to label sync, not to queue the import again"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_label_workers.py"]
+old = '''"then queue the import again, which records its items"'''
+new = '''"then take label releases with: crate label sync"'''
+
+[[rows]]
+id = "R8_cause_declared_again"
+description = "cause: declare verb-retired again with nothing raising it"
+file = "src/cratekit/core/cause.py"
+surface = "maintainer"
+tests = ["tests/test_reserved_causes.py", "tests/test_label_workers.py"]
+old = '''        "energy-calibration-missing": ExitCode.PRECONDITION,'''
+new = '''        "energy-calibration-missing": ExitCode.PRECONDITION,
+        "verb-retired": ExitCode.PRECONDITION,'''

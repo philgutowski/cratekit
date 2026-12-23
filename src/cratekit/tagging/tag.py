@@ -130,7 +130,9 @@ class SourceAnswer:
 
     ``answer`` is a word, ``searchers.Answer``'s or ``not-asked``: this module
     sits below the searcher. ``question`` is which of Discogs' two questions
-    it answers, and empty for every other source (U1197).
+    it answers, and ``word_kind`` whether its ``source_genre`` was the
+    release's ``style`` or its ``genre``; both are empty for every other
+    source (U1197, U1210).
     """
 
     source: str
@@ -138,6 +140,7 @@ class SourceAnswer:
     source_genre: str = ""
     note: str = ""
     question: str = ""
+    word_kind: str = ""
 
 
 @dataclass(frozen=True, slots=True)
