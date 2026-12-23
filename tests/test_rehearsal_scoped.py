@@ -8,10 +8,13 @@ disposable library, expected values written out from the brief.
 from __future__ import annotations
 
 import json
+import shutil
+import sqlite3
+from contextlib import closing
 
 import pytest
 
-from cratekit.core import config
+from cratekit.core import config, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_scoped, rehearsal_verbs
@@ -359,20 +362,24 @@ def test_an_answer_beside_a_rehearsal_that_failed_is_still_said(answered, rehear
     _said_moved(_refused(rehearse, cfg, during), path)
 
 
-def test_the_area_a_moved_store_leaves_behind_is_named_only_where_one_is_left(answered):
+def test_the_area_a_moved_store_leaves_behind_is_named_only_where_one_is_left(
+        answered, monkeypatch):
     cfg, path = answered
-    numbers = iter((2, 3))
+    numbers = iter((2, 3, 4))
 
     def during():
         with store.open_store(path=path) as held:
             _send(held, next(numbers))
 
     assert "the rehearsal area is kept" not in _refused(_scoped, cfg, during).message
-    cause = _refused(_verbs, cfg, during)
-    left = [str(rehearsal.volume_root(cfg) / "run-made-up"),
-            str(rehearsal.local_root() / "run-made-up")]
-    assert sorted(cause.detail["kept"]) == sorted(left)
-    assert f"; the rehearsal area is kept at {', '.join(cause.detail['kept'])}" in cause.message
+    left = [rehearsal.volume_root(cfg) / "run-made-up", rehearsal.local_root() / "run-made-up"]
+    monkeypatch.setattr(rehearsal, "remove", lambda area: None)
+    for home in (_verbs, _scoped):
+        cause = _refused(home, cfg, during)
+        assert sorted(cause.detail["kept"]) == sorted(map(str, left)), cause.message
+        assert f"; the rehearsal area is kept at {', '.join(cause.detail['kept'])}" in cause.message
+        for one in left:
+            shutil.rmtree(one)
 
 
 @BOTH
@@ -404,6 +411,82 @@ def test_another_state_file_beside_an_answer_is_the_defect_and_the_answer_is_not
     assert "a rehearsal changed the live library state (written.json)" in cause.message
     assert f"; the phones' answers store {path} moved while the rehearsal ran too" in cause.message
     assert cause.detail["changed"] == ["local/swipe/answers.db", "written.json"]
+
+
+def test_the_area_a_moved_database_leaves_behind_is_named_too(answered, monkeypatch):
+    cfg, _path = answered
+    monkeypatch.setattr(rehearsal, "remove", lambda area: None)
+
+    def during():
+        with closing(sqlite3.connect(cfg.library.db_path)) as conn, conn:
+            conn.execute("CREATE TABLE made_up (id INTEGER)")
+
+    cause = _refused(_scoped, cfg, during)
+    assert f"the live database {cfg.library.db_path} moved" in cause.message
+    assert "; the rehearsal area is kept at " in cause.message
+    assert str(rehearsal.local_root() / "run-made-up") in cause.detail["kept"]
+
+
+def _minted(cfg) -> None:
+    """What the swipe service mints before it applies an answer, written as another process does."""
+    session.ack_path(cfg).write_text('{"decided_by": "app"}')
+
+
+@BOTH
+def test_the_acknowledgment_the_service_mints_after_an_answer_is_said_to_have_moved_with_it(
+        answered, rehearse):
+    cfg, path = answered
+
+    def during():
+        with store.open_store(path=path) as held:
+            _send(held, 2)
+        _minted(cfg)
+
+    cause = _refused(rehearse, cfg, during)
+    assert cause.reason == "rehearsal-library-moved"
+    assert cause.remediation.remedy is Remedy.PLAN_AGAIN
+    assert (f"the phones' answers store {path} and the backup acknowledgment the swipe service "
+            f"writes after an answer moved while the rehearsal ran") in cause.message
+    assert "a rehearsal changed" not in cause.message
+    assert cause.detail["changed"] == ["local/backup_ack.json", "local/swipe/answers.db"]
+
+
+@BOTH
+def test_an_acknowledgment_written_with_no_answer_beside_it_is_still_the_defect(
+        answered, rehearse):
+    cfg, _path = answered
+    cause = _refused(rehearse, cfg, lambda: _minted(cfg))
+    assert cause.reason == "internal-error"
+    assert "a rehearsal changed the live library state (local/backup_ack.json)" in cause.message
+    assert "answers store" not in cause.message
+
+
+@BOTH
+def test_a_store_removed_during_a_rehearsal_is_still_the_defect(answered, rehearse):
+    cfg, path = answered
+    cause = _refused(rehearse, cfg, path.unlink)
+    assert cause.reason == "internal-error"
+    assert "a rehearsal changed the live library state (local/swipe/answers.db)" in cause.message
+
+
+def test_a_store_being_made_is_never_said_to_be_the_rehearsals_write(native_library):
+    """The journal SQLite keeps while it first makes the store, met by the second listing."""
+    cfg, _root = native_library
+    path = store.store_path(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    before = rehearsal_scoped.state_listing(cfg)
+    making = sqlite3.connect(path, isolation_level=None)
+    try:
+        making.execute("BEGIN IMMEDIATE")
+        making.execute("CREATE TABLE made_up (id INTEGER)")
+        assert path.with_name("answers.db-journal").exists()
+        with pytest.raises(CratekitError) as refused:
+            rehearsal_scoped.assert_state_untouched(cfg, before)
+    finally:
+        making.close()
+    cause = refused.value.cause
+    assert cause.reason == "rehearsal-library-moved"
+    assert cause.detail["changed"] == ["local/swipe/answers.db", "local/swipe/answers.db-journal"]
 
 
 def test_a_store_that_cannot_be_read_is_listed_as_any_other_file(answered, monkeypatch):

@@ -263,7 +263,8 @@ def state_listing(cfg: config.Config) -> StateListing:
 
     THE PHONES' ANSWERS STORE IS LISTED BY WHAT IT HOLDS (R-2961), its log laid
     over it, since the swipe service opens it for each request: opening and
-    closing it moves nothing here, and an answer moves it wherever it is held.
+    closing it moves nothing here, and what a request writes, an answer or a
+    deal, moves it wherever it is held.
     A store that is not there or cannot be read is listed as any other file is,
     and so are the two beside it, never passed over.
     """
@@ -303,33 +304,54 @@ def state_listing(cfg: config.Config) -> StateListing:
     return tuple(found)
 
 
+def _by_a_request(cfg: config.Config, moved: Iterable[str]) -> list[str]:
+    """Of the names that moved, those a request to the swipe service writes.
+
+    The store's own files, the journal SQLite keeps while it first makes the
+    store among them, and, ONLY BESIDE THOSE, the backup acknowledgment the
+    service mints before it applies an answer (``swipe.auto_apply``). None
+    where the store is gone, which no request does.
+    """
+    root, files = config.library_state_dir(cfg), _answers_files(cfg)
+    if not files[0].is_file():
+        return []
+    files += (files[0].with_name(files[0].name + "-journal"),)
+    found = [name for name in moved if root / name in files]
+    return found + [name for name in moved if found and root / name == session.ack_path(cfg)]
+
+
 def assert_state_untouched(
     cfg: config.Config, before: StateListing, *, kept: Iterable[Path] = ()
 ) -> None:
     """Refuse when the live library state moved under a rehearsal.
 
-    THE PHONES' ANSWERS STORE ALONE is refused as having moved, never as the
-    rehearsal's write (R-2961): a phone sends an answer at any time, and who
-    wrote one cannot be read here. An answer the rehearsal wrote itself moves
-    it the same, so it is refused too. Any other file is the defect it would
-    be. ``kept`` is the area a caller leaves, named with either.
+    WHAT A PHONE'S REQUEST WRITES (:func:`_by_a_request`) is refused as having
+    moved, never as the rehearsal's write (R-2961): a request comes at any
+    time, and who wrote the store cannot be read here. An answer the rehearsal
+    wrote itself moves it the same, so it is refused too. Any other file is the
+    defect it would be. ``kept`` is the area a caller leaves, named with either.
     """
     after = state_listing(cfg)
     if after == before:
         return
     moved = sorted({str(one[0]) for one in set(before) ^ set(after)})
-    root, by_content = config.library_state_dir(cfg), _answers_files(cfg)
-    wrote = [name for name in moved if root / name not in by_content]
-    answers = f"the phones' answers store {by_content[0]} moved while the rehearsal ran"
+    requested = _by_a_request(cfg, moved)
+    wrote = [name for name in moved if name not in requested]
+    root, minted = config.library_state_dir(cfg), session.ack_path(cfg)
+    beside = (
+        " and the backup acknowledgment the swipe service writes after an answer"
+        if any(root / name == minted for name in requested) else ""
+    )
+    answers = f"the phones' answers store {_answers_files(cfg)[0]}{beside} moved while the rehearsal ran"
     kept = [str(path) for path in kept]
     area = f"; the rehearsal area is kept at {', '.join(kept)}" if kept else ""
     detail = {"changed": moved, "kept": kept}
     if wrote:
-        beside = f"; {answers} too" if len(wrote) < len(moved) else ""
+        too = f"; {answers} too" if requested else ""
         raise refuse(
             "internal-error",
             f"a rehearsal changed the live library state ({', '.join(wrote[:5])}), which "
-            f"rehearsal code must never touch; this is a defect, report it{beside}{area}",
+            f"rehearsal code must never touch; this is a defect, report it{too}{area}",
             origin=_ORIGIN,
             detail=detail,
         )
@@ -439,7 +461,7 @@ def rehearse(
             digest, plan, done = body(area)
         sizes = copied(area)
     except CratekitError as exc:
-        left = _removed_after_failure(cfg, area, before, state_before)
+        left = _removed_unmoved(cfg, area, before, state_before)
         inner = exc.cause
         raise refuse(
             inner.reason,
@@ -451,7 +473,7 @@ def rehearse(
             inner=inner,
         ) from exc
     except Exception as exc:
-        left = _removed_after_failure(cfg, area, before, state_before)
+        left = _removed_unmoved(cfg, area, before, state_before)
         raise refuse(
             "internal-error",
             f"the rehearsal failed ({type(exc).__name__}: {exc}); {removal_said(left)} and "
@@ -460,9 +482,7 @@ def rehearse(
             origin=_ORIGIN,
             detail={"rehearsal_area_removed": left["area removed"]},
         ) from exc
-    gone = _removed(area)
-    rehearsal.assert_untouched(before)
-    assert_state_untouched(cfg, state_before)
+    gone = _removed_unmoved(cfg, area, before, state_before)
     kept: dict[str, Any] = {"run": area.run_id, **done, "copied": sizes, **gone, **needed.facts()}
     recorded = rehearsal.record(
         run_id, verb=verb.name, key=key, digest=digest, plan=list(plan), facts=kept,
@@ -480,14 +500,16 @@ def _removed(area: rehearsal.Area) -> dict[str, Any]:
     return {"area removed": False, "area left": [str(path) for path in area.paths]}
 
 
-def _removed_after_failure(
+def _removed_unmoved(
     cfg: config.Config, area: rehearsal.Area, before: rehearsal.Witness,
     state_before: StateListing,
 ) -> dict[str, Any]:
-    """Remove the area a rehearsal failed in, prove the live library unmoved, say what is left."""
+    """Remove the area a rehearsal ran in, passed or failed, prove the live library
+    unmoved, any area the removal left named by the refusal, and say what is left."""
     gone = _removed(area)
-    rehearsal.assert_untouched(before)
-    assert_state_untouched(cfg, state_before)
+    left = [Path(one) for one in gone.get("area left", ())]
+    rehearsal.assert_untouched(before, kept=left)
+    assert_state_untouched(cfg, state_before, kept=left)
     return gone
 
 
