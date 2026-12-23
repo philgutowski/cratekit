@@ -31,6 +31,23 @@ from cratekit.sync.pair_model import (
 from cratekit.write import playlist_pair
 
 
+def since_snapshot(held: Any, began: datetime) -> bool:
+    """Whether a write begun then is this pair's own and later than its last snapshot (U225).
+
+    A snapshot that cannot be read as a moment places no write after it. A write
+    begun before the pair was marked is another pair's (R-1372).
+    """
+    from cratekit.favorites import placeholders
+
+    marked = placeholders.parse_hearted(held.marked) if held.marked else None
+    if marked is not None and began < marked:
+        return False
+    if held.synced:
+        synced = placeholders.parse_hearted(held.synced)
+        return synced is not None and began > synced
+    return True
+
+
 @dataclass
 class _Reader:
     """What one plan reads once and every pair shares."""
@@ -172,19 +189,11 @@ class _Reader:
         another pair's, since a carried record outlives a pair marked again
         (R-1372).
         """
-        from cratekit.favorites import placeholders
         if not account_id or held is None:
             return None
         began, write = self.stopped[0].get(account_id, (None, None))
-        if write is None or began is None:
+        if write is None or began is None or not since_snapshot(held, began):
             return None
-        marked = placeholders.parse_hearted(held.marked) if held.marked else None
-        if marked is not None and began < marked:
-            return None
-        if held.synced:
-            synced = placeholders.parse_hearted(held.synced)
-            if synced is None or not began > synced:
-                return None
         return write
 
     def first_stop(self, account_id: str) -> Any:

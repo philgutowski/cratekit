@@ -44,7 +44,7 @@ Pure: it reads and writes nothing. Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -219,6 +219,43 @@ def began_from(step: Any) -> tuple[datetime | None, tuple[str, ...]] | None:
 
     start = _ids(step.get(START)) if isinstance(step, Mapping) else None
     return None if start is None else (placeholders.parse_hearted(step.get(AT)), start)
+
+
+def asked_lately(
+    records: Iterable[Any],
+    *,
+    account_id: str,
+    since: Callable[[datetime], bool],
+    lately: Callable[[datetime], bool],
+    new: str,
+    account: str,
+    made: str,
+    asked: str,
+) -> frozenset[str]:
+    """The tracks a failed add on this account playlist may have landed all the same (R-3021).
+
+    ``since`` says whether a write begun then is after the pair's snapshot, and
+    ``lately`` whether an add that failed then is still doubted. EVERY RECORD IS READ,
+    not the latest alone, since a later sync that asked again and learned nothing says
+    nothing of these. A moment that does not read doubts nothing, or the pair would
+    be held for good.
+    """
+    from cratekit.favorites import placeholders
+
+    found: set[str] = set()
+    for record in records:
+        for key, steps in record.done.items():
+            if not isinstance(steps, Mapping) or _account_of(key, steps, new=new, made=made) != account_id:
+                continue
+            began = placeholders.parse_hearted(steps.get(account))
+            tracks = steps.get(asked)
+            if began is None or not since(began) or not isinstance(tracks, Mapping):
+                continue
+            for track, at in tracks.items():
+                moment = placeholders.parse_hearted(at)
+                if moment is not None and lately(moment):
+                    found.add(str(track))
+    return frozenset(found)
 
 
 def _read(
@@ -489,6 +526,6 @@ def reordered(kept: Sequence[str], now: Sequence[str]) -> bool:
 
 
 __all__ = [
-    "StoppedWrite", "finished", "front_moves", "moving_step", "shows", "ordering_step", "passed",
+    "StoppedWrite", "asked_lately", "finished", "front_moves", "moving_step", "shows", "ordering_step", "passed",
     "passed_by", "positions", "reached", "reordered", "stopped_writes"
 ]
