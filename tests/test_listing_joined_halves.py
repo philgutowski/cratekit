@@ -244,12 +244,12 @@ def test_no_random_history_joins_two_halves(withheld):
 
 
 class UnpagedBehind(Opened):
-    """The client's unpaged read alone serves two tracks as they stood before they were swapped."""
+    """The client's unpaged read alone starts as the playlist stood before its last change."""
 
     def tracks(self, limit: int | None = None, offset: int = 0):
         page = super().tracks(limit, offset)
         if limit is None and not offset:
-            page[3], page[7] = page[7], page[3]
+            return [SimpleNamespace(id=one) for one in _names(0, 100)]
         return page
 
 
@@ -258,11 +258,15 @@ class UnpagedBehindClient(Client):
         return UnpagedBehind(self.provider, playlist_id)
 
 
-def test_a_removal_by_position_never_uses_a_joined_reading(installed):
-    """Joined, t3 read at t7's place, so the removal took t7 off and left t3 on."""
-    provider = Behind(_names(0, 150))
+@pytest.mark.parametrize(
+    ("now", "track"),
+    [(_swapped(150, 3, 7), "t3"), (["new", *_names(1, 149)], "t0")],
+    ids=["two-swapped", "first-replaced"],
+)
+def test_a_removal_by_position_never_uses_a_joined_reading(installed, now, track):
+    """Joined, the track reads where another now stands, so the removal took that one off."""
+    provider = Behind(now)
     account = _adapter(installed, provider, client=UnpagedBehindClient)
-    before = list(provider.members)
-    cause = _refused(lambda: account.remove_tracks("mine", ("t3",)))
+    cause = _refused(lambda: account.remove_tracks("mine", (track,)))
     assert cause.detail["problem"] != "positions-unknown"
-    assert provider.removals == [] and provider.members == before
+    assert provider.removals == [] and provider.members == now
