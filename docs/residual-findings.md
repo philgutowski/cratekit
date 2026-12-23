@@ -1092,3 +1092,39 @@ the row to edit. Ledger only.
 **Measured cost.** Driven at the review with a spy on both calls: a read handle, never one opened to write, since the apply takes the names the plan read. A slow account holds that handle longer.
 
 **Closes when:** the refill reads its names before it opens the database. Ledger only.
+
+---
+
+## R-2955. A twin planned from a listing the account served short leaves out a track its job owns, without naming it
+
+**Found:** at the review of #1752, U1206, 2026-12-23.
+
+**The mechanism.** `twins_cli.refuse_unplaced` reads the misses of the planned twin, and a track the account withheld from the listing is in no miss, so the plan and the job are never compared on it.
+
+**Measured cost.** Driven on the fake account alone: a job owning two tracks, the account serving one and saying it withheld one, reaches the gate as a twin of 1 track. The gate's note says the account withheld tracks and the first `crate sync pair` adds what it lists then. A withheld track and one taken off the playlist read alike here, so refusing would stop a twin a person asked for. Whether the real service does it for such a playlist was not driven. Older than U1206.
+
+**Closes when:** the note names each track the job owns that the short listing does not hold. Ledger only: nothing is lost and the note says the listing was short.
+
+---
+
+## R-2956. With the library volume away, one track to look for in the files refuses the whole twins backfill, its moves included
+
+**Found:** at the review of #1752, U1206, 2026-12-23.
+
+**The mechanism.** `track_rows.TrackRows` refuses `library-volume-unmounted` for the first track the database names nowhere, and the refusal ends the run, so a twin that only moves to its home, which reads no file, is not offered either. `sync twins --moves` (U1204) plans the moves alone and opens no file, so it still offers them.
+
+**Measured cost.** Driven on a fixture with the music folder removed: a move planned beside a playlist of one unfound track is not shown. Mounting the volume and running again shows both. The same walk is made twice for one job by hand, once by the job's check and once by the plan, the second served from what the process remembers of each unchanged file; its time on a large volume was not measured.
+
+**Closes when:** a playlist whose tracks could not be looked for is left by name and the rest of the plan stands. Ledger only: the cure is to mount the drive, and nothing is written meanwhile.
+
+---
+
+## R-2957. crate sync mark --job planned again under a waiting run and refused leaves the run's earlier offer waiting
+
+**Found:** hunting the class of a finding at the review of #1752, U1206, 2026-12-23.
+
+**The mechanism.** What R-2669 left, beside R-2675's fresh run that plans nothing: `mark_cli.sync_mark` withdraws its offer when it plans nothing, but a refusal of the job it names is raised first, so a run that waited at `sync.mark.confirm` keeps the offer its earlier reading made. U1206 closed the same shape in `sync twins --job`, whose dispatcher now saves an offer withdrawn before a refusal.
+
+**Measured cost.** Driven at round two: a job by hand waits at `sync.mark.confirm`, its landed file is removed and the run is planned again; it refuses `sync-marks-blocked` and still waits. Its Approve is accepted and the continue refused, nothing marked, so what a person pays is an offer that cannot be taken. Older than U1206.
+
+**Closes when:** the refusal of a named job withdraws the mark's offer as the twin's does. Ledger only.
