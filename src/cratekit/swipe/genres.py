@@ -34,6 +34,7 @@ pass its write handle, which :func:`apply_genres` writes through ``tag set``.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -42,7 +43,7 @@ from typing import Any
 from cratekit.adopt import placements
 from cratekit.adopt.plan import UNREAD, Placements
 from cratekit.core import config, convergence, taxonomy, tree_registry
-from cratekit.swipe import answers, plan
+from cratekit.swipe import answers, file_steps, plan
 from cratekit.tagging import genre_set, suggest
 from cratekit.write import rebuild, trees
 
@@ -216,7 +217,8 @@ def apply_genres(
     THE CALLER TOOK THE PLAN AGAIN ON THIS HANDLE and refused a moved digest,
     which covers every ``tag set`` plan's. ``tag set``'s own refusals stand: a
     row that does not read back refuses, naming the session that undoes it. A
-    file that did not take leaves its answer waiting, and the pass says so.
+    file that did not take leaves its answer waiting, and the pass says so. Each
+    file written is noted in its session's record (:mod:`cratekit.swipe.file_steps`).
     """
     roots = list(analysis_roots)
     written: list[genre_set.Written] = []
@@ -225,7 +227,10 @@ def apply_genres(
     for one in planned.sets:
         if not one.writes:
             continue
-        done = genre_set.apply_set(cfg, db, one, declared=declared, analysis_roots=roots)
+        done = genre_set.apply_set(
+            cfg, db, one, declared=declared, analysis_roots=roots,
+            noting=functools.partial(file_steps.noted, cfg),
+        )
         genre_set.assert_read_back(done)
         written.append(done)
         landed.update(f"{one.genre}\0{content_id}" for content_id in done.files.read_back)

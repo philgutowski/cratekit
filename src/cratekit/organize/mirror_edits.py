@@ -31,6 +31,7 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -1295,6 +1296,7 @@ def _month_rows(placed: Any) -> dict[str, str]:
 def write(
     cfg: config.Config, db: Any, approved: Planned, *, tree_id: str, registry: Any, intake_id: str = "",
     workflow: str = WORKFLOW, files: bool = True,
+    noting: Callable[[Any, Path], AbstractContextManager[None]] | None = None,
 ) -> Applied:
     """Write every change in one guarded session on the write handle ``db``, and read it back.
 
@@ -1306,6 +1308,9 @@ def write(
     every change is taken as its file would be, and only peak moves and INBOX
     joins and leaves (R-2917) are admitted, so a caller cannot leave a genre
     edit's file behind its row.
+
+    ``noting`` is ``swipe apply``'s alone (R-2987): what notes each file written
+    in this session's record, for a rehearsal that watches the folder beside it.
 
     THE TREE'S OWN LATCH FIRST: the routing tree's for a genre edit, the intake
     tree's for an INBOX edit; the Favorites folder is nobody's tree, so for it alone
@@ -1359,7 +1364,10 @@ def write(
         for change in approved.changes:
             if change.tree != edits.GENRE or not files:
                 taken.append(change)
-            elif _write_tags(change):
+                continue
+            with nullcontext() if noting is None else noting(record, Path(change.path)):
+                took = _write_tags(change)
+            if took:
                 taken.append(change)
                 done.tagged.append(change.content_id)
             else:

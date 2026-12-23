@@ -1255,9 +1255,14 @@ closes the library beside it changes nothing, and one that writes it, even
 where the write is still in the database's log, ends the rehearsal
 `rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
 to plan again. A rehearsal that watches the music folders says the same of a
-folder a disliked track's file left meanwhile (R-2971), since the removal the
-swipe service records names that file; a watched folder that moved in any other
-way, or alone, is refused as a defect to report. A rehearsal that lists the library state reads the phones'
+folder whose only change is what a `crate swipe apply` pass did to its files
+meanwhile, run by the swipe service or at the terminal: a disliked track's file
+gone to the Trash (R-2971), in the pass that took its row out or a later one that
+finished it, and a file given a genre, an energy band or a Peak mark chosen on the
+phone (R-2987). The pass's own record notes each file as it was and as it left it,
+so a watched folder that moved in any other way, a file another verb wrote or a
+person moved, or the same file written by anything else too, is refused as a
+defect to report. A rehearsal that lists the library state reads the phones'
 answers store the same way (R-2961): a phone's request that only reads changes
 nothing, and one that writes it, an answer, a deal or a pairing, ends the
 rehearsal with the same refusal, saying the phones' answers store moved, with
