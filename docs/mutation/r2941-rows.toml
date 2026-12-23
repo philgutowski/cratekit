@@ -1,0 +1,198 @@
+name = "r2941"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_stale_read_back_taken"
+description = "add_tracks: a read back short of its count and stale is taken as the playlist"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py", "tests/test_sync_pair_unconfirmed_add.py"]
+old = '''        if said <= held and not self._read(
+            f"read the playlist {playlist_id} past where its listing ended",
+            lambda: listing.read_is_stale(reading, shown, pages),
+        ):
+'''
+new = '''        if said <= held:
+'''
+
+[[rows]]
+id = "R2_named_and_not_shown"
+description = "add_tracks: a read back lacking a track the answer named is taken as right when its count is whole"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py"]
+old = '''        if said <= held and not self._read('''
+new = '''        if held and not self._read('''
+
+[[rows]]
+id = "R3_named_dropped"
+description = "add_tracks: a stale read back answers for the tracks the answer named"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py", "tests/test_sync_pair_unconfirmed_add.py"]
+old = '''        members.extend(one for one in lacking if one in held and one not in said)
+        self._counted'''
+new = '''        members[:] = shown
+        self._counted'''
+
+[[rows]]
+id = "R4_shown_unnamed_dropped"
+description = "add_tracks: a track a stale read back does show is left unconfirmed"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py"]
+old = '''        unknown = tuple(one for one in lacking if one not in held and one not in said)
+'''
+new = '''        unknown = tuple(one for one in lacking if one not in said)
+'''
+
+[[rows]]
+id = "R5_unconfirmed_unsaid"
+description = "add_tracks: what a stale read back leaves is said by nobody"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py", "tests/test_sync_pair_unconfirmed_add.py"]
+old = '''        if unknown:
+            self._unconfirmed[playlist_id] = unknown
+'''
+new = '''        if not unknown:
+            self._unconfirmed[playlist_id] = unknown
+'''
+
+[[rows]]
+id = "R6_kept_for_the_next_add"
+description = "add_tracks: a later add answers with an earlier one's unconfirmed tracks"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py"]
+old = '''        self._unconfirmed.pop(playlist_id, None)
+'''
+new = '''        self._unconfirmed.get(playlist_id, None)
+'''
+
+[[rows]]
+id = "R7_proves_an_order"
+description = "add_tracks: a write not known whole proves a low count to an order"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py"]
+old = '''        if base is not None and playlist_id not in self._unconfirmed:
+'''
+new = '''        if base is not None:
+'''
+
+[[rows]]
+id = "R8_adds_calls_it_refused"
+description = "adds.add: an unconfirmed track is refused"
+file = "src/cratekit/modules/outbound/adds.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py", "tests/test_label_playlists.py", "tests/test_organize_mirror.py"]
+old = '''        refused=tuple(one for one in left if one not in unknown),
+'''
+new = '''        refused=tuple(left),
+'''
+
+[[rows]]
+id = "R9_export_outcome"
+description = "export.apply: an unconfirmed row reads as refused"
+file = "src/cratekit/modules/outbound/export.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py"]
+old = '''ADDED if remote in answered else UNCONFIRMED if remote in unknown else REFUSED'''
+new = '''ADDED if remote in answered else REFUSED'''
+
+[[rows]]
+id = "R10_export_item_passes"
+description = "run_export_items: an unconfirmed track's item is said done"
+file = "src/cratekit/export/cli.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py"]
+old = '''        if unknown := said[outbound_export.UNCONFIRMED]:
+'''
+new = '''        if unknown := said[outbound_export.REFUSED]:
+'''
+
+[[rows]]
+id = "R11_not_retryable"
+description = "adds.not_known: the item cannot be resumed"
+file = "src/cratekit/modules/outbound/adds.py"
+surface = "user"
+tests = ["tests/test_outbound_unconfirmed_adds.py"]
+old = '''        retryable=True,
+'''
+new = '''        retryable=False,
+'''
+
+[[rows]]
+id = "R12_pair_recorded"
+description = "_write_account: a pair with an unconfirmed add records the account as remembered"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unconfirmed_add.py"]
+old = '''    elif done.unconfirmed:
+'''
+new = '''    elif done.unconfirmed and one.account_removes:
+'''
+
+[[rows]]
+id = "R13_pair_not_asked"
+description = "_write_account: what the add left unconfirmed is not asked"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unconfirmed_add.py"]
+old = '''        done.unconfirmed = tuple(remote.unconfirmed(playlist_id))
+'''
+new = '''        done.unconfirmed = tuple(remote.unconfirmed(playlist_id)[:0])
+'''
+
+[[rows]]
+id = "R14_links_lost"
+description = "apply_pair: a pair left pending keeps no link"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unconfirmed_add.py"]
+old = '''            if done.pending:
+'''
+new = '''            if done.pending and done.settle is not None:
+'''
+
+[[rows]]
+id = "R15_older_proof"
+description = "_write_account: an earlier command's proof stands beside an unconfirmed add"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unconfirmed_add.py", "tests/test_sync_pair_stale_count.py"]
+old = '''            left = None if done.unconfirmed else written if written is not None else left
+'''
+new = '''            left = written if written is not None else left
+'''
+
+[[rows]]
+id = "R16_said_as_an_order"
+description = "sync_pair: the pending pair is said as an order sent"
+file = "src/cratekit/sync/pair_cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unconfirmed_add.py"]
+old = '''one.pending and one.unconfirmed and not one.account_ordered]'''
+new = '''one.pending and one.unconfirmed and one.account_ordered]'''
+
+[[rows]]
+id = "R17_no_op"
+description = "Done.wrote: a run whose only add is unconfirmed says it wrote nothing"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unconfirmed_add.py"]
+old = '''            or self.unconfirmed
+'''
+new = ''''''
+
+[[rows]]
+id = "R18_heard_said_refused"
+description = "label heard: an unconfirmed track is said as one the provider would not add"
+file = "src/cratekit/label/heard_cli.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if refused := len(done.missing) - len(done.unconfirmed):
+'''
+new = '''    if refused := len(done.missing):
+'''
