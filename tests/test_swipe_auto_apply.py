@@ -14,8 +14,10 @@ from __future__ import annotations
 import ast
 import dataclasses
 import os
+import sqlite3
 import subprocess
 import threading
+from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
 
@@ -24,12 +26,13 @@ import pytest
 from cratekit.cli import gates, swipe_serve
 from cratekit.core import backup_facts, config, preflight, rb_writer, session
 from cratekit.core.cause import refuse
-from cratekit.core.exit_codes import ExitCode
+from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.deletion import run as deletion_run
 from cratekit.swipe import answers, apply_cli, auto_apply, service, store
 from cratekit.swipe import apply as engine
 from tests.cli_drive import drive
 from tests.test_genre_favorites import DEEP, FAVORITES, SOURCE, _closed
+from tests.test_intake_land_native import silence as silence  # noqa: PLC0414
 from tests.test_session_ack_by_session import _backed_up
 from tests.test_swipe_apply import _database, _file, _rows, _sized, _states, _trashed
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
@@ -82,14 +85,14 @@ def _pair(app) -> tuple[str, str]:
     return found["phone"], found["token"]
 
 
-def _send(app, cfg, phone: str, token: str, *rows: tuple, start: int = 0):
+def _send(app, cfg, phone: str, token: str, *rows: tuple, start: int = 0, folder: str = "Music"):
     import json
 
     made = [
         {
             "phone": phone, "id": f"a{start + index}", "content_id": row[0], "artist": "",
             "title": f"track {row[0]}",
-            "location": f"{cfg.library.root}/Music/track {row[0]}.flac", "kind": row[1],
+            "location": f"{cfg.library.root}/{folder}/track {row[0]}.flac", "kind": row[1],
             **({"value": row[2]} if len(row) > 2 else {}),
             "phone_time": f"2026-12-01T10:00:{start + index:02d}Z",
         }
@@ -624,3 +627,520 @@ def test_an_answer_the_service_applies_beside_a_rehearsal_is_never_said_to_be_it
     cause = refused.value.cause
     assert sent and cause.reason == "rehearsal-library-moved", cause.message
     assert "a rehearsal changed" not in cause.message
+
+
+# Beside a rehearsal that watches the music folders (R-2971)
+
+
+def _phone(tree, db, cfg):
+    """The library ready and a phone paired: what sends one answer and waits for the service to apply it."""
+    _ready(tree, db, cfg)
+    app = _app(cfg)
+    phone, token = _pair(app)
+    session.record_acknowledgment(cfg, decided_by="app")
+    sent = []
+
+    def sending(*rows: tuple, folder: str = "Music") -> None:
+        _send(app, cfg, phone, token, *rows, start=len(sent), folder=folder)
+        sent.extend(rows)
+        app.runner.join()
+
+    return sending
+
+
+def _watched(cfg):
+    from cratekit.intake import rehearsal, rehearsal_ask
+
+    return rehearsal.witness(cfg, rehearsal_ask.music_folders(cfg))
+
+
+def _judged(before):
+    """What the check says of the live library now: its cause, or None where it passes."""
+    from cratekit.core.cause import CratekitError
+    from cratekit.intake import rehearsal
+
+    try:
+        rehearsal.assert_untouched(before)
+    except CratekitError as refused:
+        return refused.cause
+    return None
+
+
+def _commit(cfg) -> None:
+    """Another process writes the live database, and names no file."""
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET Title = 'a made up title' WHERE ID = '4'")
+        conn.commit()
+
+
+def _said_as_moved(cause, cfg, *folders: Path) -> None:
+    assert cause.reason == "rehearsal-library-moved", cause.message
+    assert cause.code is ExitCode.EXTERNAL_WRITER and cause.remediation.remedy is Remedy.PLAN_AGAIN
+    named = [f"the live database {cfg.library.db_path}", *(f"the live folder {one}" for one in folders)]
+    assert cause.detail["changed"] == named
+    said = " and ".join(one for one in (", ".join(named[:-1]), named[-1]) if one)
+    assert f"{said} moved while the rehearsal ran, so" in cause.message
+    assert "plan again" in cause.message and "a rehearsal changed" not in cause.message
+
+
+def _said_as_the_defect(cause, cfg, folder: Path, *, beside: bool = True) -> None:
+    assert cause.reason == "internal-error", cause.message
+    assert f"a rehearsal changed the live folder {folder}, which" in cause.message
+    assert (f"; the live database {cfg.library.db_path}" in cause.message) is beside
+    assert ("moved while the rehearsal ran too" in cause.message) is beside
+
+
+def _numbers_out(cfg) -> None:
+    """Row 1's genre playlist numbered with a gap, so ``repair numbers`` has a plan."""
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdSongPlaylist SET TrackNo = TrackNo + 5 WHERE ContentID = '4'")
+        conn.commit()
+
+
+@pytest.mark.parametrize("stray", [False, True], ids=["the service alone", "its own body too"])
+def test_a_dislike_applied_beside_a_shipped_rehearsal_is_said_as_a_library_that_moved(
+        tree, db, switched, tmp_path, offline, monkeypatch, stray):
+    """R-2971, through ``crate repair numbers --rehearse``: a file its own body moved is still the defect."""
+    from cratekit.intake import rehearsal
+    from cratekit.write import numbers
+
+    cfg, verb = switched, ["repair", "numbers", "--rehearse"]
+    sending = _phone(tree, db, cfg)
+    _numbers_out(cfg)
+    opened, written, sent = rehearsal.open_area, numbers.apply, []
+
+    def beside(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        if not sent:
+            sent.append(1)
+            # The service is another process: it acts outside the rehearsal's redirection.
+            sending(("1", "dislike"))
+        return area
+
+    def stepping_out(*args, **kwargs):
+        if stray:
+            _file(cfg, "3").rename(tmp_path / "taken.flac")
+        return written(*args, **kwargs)
+
+    monkeypatch.setattr(rehearsal, "open_area", beside)
+    monkeypatch.setattr(numbers, "apply", stepping_out)
+    code, out = drive(verb)
+    assert _last(cfg).outcome == auto_apply.APPLIED and len(_trashed(tmp_path, cfg, "1")) == 1
+    assert code != int(ExitCode.OK) and not list(rehearsal.local_root().glob("*.json"))
+    message, music = out["cause"]["message"], _file(cfg, "1").parent
+    if stray:
+        assert out["cause"]["reason"] == "internal-error"
+        assert f"a rehearsal changed the live folder {music}, which" in message
+        return
+    assert out["cause"]["reason"] == "rehearsal-library-moved" and code == int(ExitCode.EXTERNAL_WRITER)
+    assert f"{cfg.library.db_path} and the live folder {music} moved while the rehearsal ran" in message
+    assert "a rehearsal changed" not in message and "the rehearsal area is kept at" in message
+    # Planned again, as it says, it rehearses.
+    code, out = drive(verb)
+    assert code == int(ExitCode.OK), out
+    assert out["data"]["totals"]["rehearsal"]["verdict"] == "rehearsed"
+
+
+@pytest.mark.parametrize("stray", ["none", "added", "gone", "rewritten"])
+def test_only_the_files_a_dislike_took_out_are_said_as_moved(
+        tree, db, switched, tmp_path, offline, stray):
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    before, other = _watched(cfg), _file(cfg, "2")
+    sending(("1", "dislike"))
+    assert not _file(cfg, "1").exists()
+    if stray == "added":
+        other.with_name("new.flac").write_bytes(b"audio")
+    elif stray == "gone":
+        other.unlink()
+    elif stray == "rewritten":
+        os.utime(other, ns=(1, 1))
+    if stray == "none":
+        _said_as_moved(_judged(before), cfg, other.parent)
+    else:
+        _said_as_the_defect(_judged(before), cfg, other.parent)
+
+
+def test_a_dislike_that_removed_no_file_leaves_a_folder_that_moved_the_defect(
+        tree, db, switched, tmp_path, offline):
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    before = _watched(cfg)
+    sending(("4", "favorite"))
+    _file(cfg, "2").unlink()
+    _said_as_the_defect(_judged(before), cfg, _file(cfg, "2").parent)
+
+
+@pytest.mark.parametrize("beside", ["another process", "another dislike"])
+def test_a_dislike_applied_before_the_rehearsal_vouches_for_nothing_in_it(
+        tree, db, switched, tmp_path, offline, beside):
+    """Its record names the path, and the same name landed again is another file."""
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    sending(("1", "dislike"))
+    _file(cfg, "1").write_bytes(b"landed again")
+    before = _watched(cfg)
+    if beside == "another dislike":
+        sending(("4", "dislike"))
+        assert not _file(cfg, "4").exists(), _last(cfg)
+    else:
+        _commit(cfg)
+    _file(cfg, "1").unlink()
+    _said_as_the_defect(_judged(before), cfg, _file(cfg, "1").parent)
+
+
+def test_a_file_gone_with_the_database_unmoved_is_the_defect_whatever_the_log_names(
+        tree, db, switched, tmp_path, offline):
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    before = _watched(cfg)
+    sending(("1", "dislike"))
+    now = dataclasses.replace(before, content=_watched(cfg).content)
+    _said_as_the_defect(_judged(now), cfg, _file(cfg, "1").parent, beside=False)
+
+
+@pytest.mark.parametrize("when", ["before", "after", "{", "[]", "null", '{"detail": 1}'])
+def test_a_session_log_that_cannot_be_read_vouches_for_nothing(
+        tree, db, switched, tmp_path, offline, when):
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    log = session.log_dir(cfg)
+    log.mkdir(parents=True, exist_ok=True)
+    held = log.stat().st_mode
+    try:
+        if when == "before":
+            log.chmod(0)
+        before = _watched(cfg)
+        log.chmod(held)
+        sending(("1", "dislike"))
+        if when == "after":
+            log.chmod(0)
+        elif when != "before":
+            for one in log.glob("*.json"):
+                one.write_text(when)
+        cause = _judged(before)
+    finally:
+        log.chmod(held)
+    _said_as_the_defect(cause, cfg, _file(cfg, "1").parent)
+
+
+@pytest.mark.parametrize("stray", ["none", "in it", "remade", "gone"])
+def test_a_file_in_a_subfolder_is_said_with_the_folder_above_it(
+        tree, db, switched, tmp_path, offline, stray):
+    """The folder above lists the subfolder's own time, which the file's leaving moves."""
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    held = _file(cfg, "1").parent / "Made Up"
+    held.mkdir()
+    _file(cfg, "1").rename(held / "track 1.flac")
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'", (str(held / "track 1.flac"),))
+        conn.commit()
+    os.utime(held, ns=(1, 1))
+    before = _watched(cfg)
+    sending(("1", "dislike"), folder="Music/Made Up")
+    assert not (held / "track 1.flac").exists(), _last(cfg)
+    if stray == "in it":
+        (held / "new.flac").write_bytes(b"audio")
+    elif stray == "remade":
+        held.rename(tmp_path / "aside")
+        held.mkdir()
+    elif stray == "gone":
+        held.rmdir()
+    cause = _judged(before)
+    if stray == "none":
+        _said_as_moved(cause, cfg, held.parent, held)
+    elif stray == "in it":
+        # Both, since what was added moved the time the folder above lists too.
+        assert f"changed the live folder {held.parent}, the live folder {held}, which" in cause.message
+    elif stray == "remade":
+        _said_as_the_defect(cause, cfg, held.parent)
+    else:
+        assert f"changed the live folder {held.parent}, the live folder {held}, which" in cause.message
+
+
+@pytest.mark.parametrize("stray", ["none", "in it", "in another", "remade in it", "rewritten in it", "gone from it", "below it"])
+def test_a_folder_nobody_watches_is_judged_by_what_left_it(
+        tree, db, switched, tmp_path, offline, stray):
+    """The folder above alone is watched, as a landing watches the year and never a batch in it."""
+    from cratekit.intake import rehearsal
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    music = _file(cfg, "1").parent
+    held, another = music / "Made Up", music / "Made Up 2"
+    at = held / "Deeper" if stray == "below it" else held
+    for one in (at, another):
+        one.mkdir(parents=True)
+    (held / "kept.flac").write_bytes(b"kept")
+    _file(cfg, "1").rename(at / "track 1.flac")
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'", (str(at / "track 1.flac"),))
+        conn.commit()
+    for one in (held, another):
+        os.utime(one, ns=(1, 1))
+    before = rehearsal.witness(cfg, (music,))
+    sending(("1", "dislike"), folder=str(at.relative_to(cfg.library.root)))
+    assert not (at / "track 1.flac").exists(), _last(cfg)
+    if stray in ("in it", "below it"):
+        (held / "new.flac").write_bytes(b"audio")
+    elif stray == "in another":
+        (another / "new.flac").write_bytes(b"audio")
+    elif stray == "remade in it":
+        (held / "other.flac").write_bytes(b"kept")
+        (held / "other.flac").replace(held / "kept.flac")
+    elif stray == "rewritten in it":
+        (held / "kept.flac").write_bytes(b"rewritten")
+    elif stray == "gone from it":
+        (held / "kept.flac").unlink()
+    if stray == "none":
+        _said_as_moved(_judged(before), cfg, music)
+    else:
+        _said_as_the_defect(_judged(before), cfg, music)
+
+
+def test_a_folder_that_cannot_be_read_stops_no_rehearsal_and_vouches_for_nothing(
+        tree, db, switched, tmp_path, offline):
+    """A folder nobody asked to be watched, as a volume's own Trash is, at a shipped rehearsal."""
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    _numbers_out(cfg)
+    shut = _file(cfg, "1").parent / "shut"
+    shut.mkdir()
+    shut.chmod(0)
+    try:
+        with pytest.raises(PermissionError):
+            list(shut.iterdir())
+        code, out = drive(["repair", "numbers", "--rehearse"])
+        assert code == int(ExitCode.OK), out
+        before = _watched(cfg)
+        sending(("1", "dislike"))
+        _said_as_moved(_judged(before), cfg, shut.parent)
+        os.utime(shut, ns=(1, 1))
+        _said_as_the_defect(_judged(before), cfg, shut.parent)
+    finally:
+        shut.chmod(0o755)
+
+
+def test_a_folder_that_cannot_be_read_hides_none_listed_after_it(
+        tree, db, switched, tmp_path, offline):
+    """Eight beside the one the file left, so whatever order the disk lists them in, one comes first."""
+    from cratekit.intake import rehearsal
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    music = _file(cfg, "1").parent
+    shut, held = [music / f"shut {one}" for one in range(8)], music / "Made Up"
+    for one in (*shut, held):
+        one.mkdir()
+    _file(cfg, "1").rename(held / "track 1.flac")
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'", (str(held / "track 1.flac"),))
+        conn.commit()
+    try:
+        for one in shut:
+            one.chmod(0)
+        before = rehearsal.witness(cfg, (music,))
+        sending(("1", "dislike"), folder="Music/Made Up")
+        assert not (held / "track 1.flac").exists(), _last(cfg)
+        _said_as_moved(_judged(before), cfg, music)
+    finally:
+        for one in shut:
+            one.chmod(0o755)
+
+
+@pytest.mark.parametrize("watched", ["all", "the folder above"])
+def test_a_dislike_that_lands_between_two_listings_of_the_witness_is_said_as_moved(
+        tree, db, switched, tmp_path, offline, monkeypatch, watched):
+    """The folder it left is listed before the folder above it, so what it held is known."""
+    from cratekit.intake import rehearsal, rehearsal_ask
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    music = _file(cfg, "1").parent
+    held = music / "Made Up"
+    held.mkdir()
+    _file(cfg, "1").rename(held / "track 1.flac")
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'", (str(held / "track 1.flac"),))
+        conn.commit()
+    os.utime(held, ns=(1, 1))
+    listed, read = rehearsal._listed, []
+
+    def between(folder):
+        found = listed(folder)
+        read.append(Path(folder))
+        if len(read) == 1:
+            sending(("1", "dislike"), folder="Music/Made Up")
+        return found
+
+    folders = rehearsal_ask.music_folders(cfg) if watched == "all" else (music,)
+    monkeypatch.setattr(rehearsal, "_listed", between)
+    before = rehearsal.witness(cfg, folders)
+    assert not (held / "track 1.flac").exists() and read == [held, music]
+    cause = _judged(before)
+    assert cause.reason == "rehearsal-library-moved", cause.message
+
+
+@pytest.mark.parametrize("stray", [False, True], ids=["the service alone", "its own apply too"])
+def test_a_dislike_in_an_earlier_batch_beside_a_landing_rehearsal_is_said_as_moved(
+        tree, db, switched, silence, offline, monkeypatch, stray):
+    """``crate intake land --rehearse`` watches the year's folder, not the batches in it."""
+    from cratekit.core import tree_registry
+    from cratekit.intake import landing, rehearsal
+    from tests import cutover_fixtures
+    from tests import test_intake_land_native as land
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    land._staging(cfg).mkdir(exist_ok=True)
+    root = cutover_fixtures.add_folder(cfg, land.DECLARED.intake.display)
+    tree_registry.write(cfg, tree.registry.with_record(tree_registry.TreeRecord(
+        tree_id=land.INTAKE, mode=tree_registry.Mode.DATABASE, cutover_on=land.TODAY, root_id=root,
+        source=tree_registry.DerivationSource.TAXONOMY)))
+    land._seed_binding_rows(cfg)
+    batch = land._music(cfg).parent / "01_02_26 older batch"
+    batch.mkdir(parents=True)
+    _file(cfg, "1").rename(batch / "track 1.flac")
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET ContentLink = ?", (land.LIBRARY_LINK,))
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'", (str(batch / "track 1.flac"),))
+        conn.commit()
+    land._stage(cfg, silence, "One.flac")
+    opened, applied, sent = rehearsal.open_area, landing.apply_native, []
+
+    def beside(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        if not sent:
+            sent.append(1)
+            sending(("1", "dislike"), folder=str(batch.relative_to(cfg.library.root)))
+        return area
+
+    def stepping_out(*args, **kwargs):
+        done = applied(*args, **kwargs)
+        if stray:
+            (batch / "stray.flac").write_bytes(b"audio")
+        return done
+
+    monkeypatch.setattr(rehearsal, "open_area", beside)
+    monkeypatch.setattr(landing, "apply_native", stepping_out)
+    _code, out = drive(land._land("--rehearse"))
+    assert sent and not (batch / "track 1.flac").exists(), _last(cfg)
+    message = out["cause"]["message"]
+    if stray:
+        assert (batch / "stray.flac").exists(), message
+        assert out["cause"]["reason"] == "internal-error", message
+        assert f"a rehearsal changed the live folder {batch.parent}, which" in message
+    else:
+        assert out["cause"]["reason"] == "rehearsal-library-moved", message
+        assert f"and the live folder {batch.parent} moved while the rehearsal ran, so" in message
+
+
+def test_a_name_a_disk_lists_decomposed_is_the_name_recorded():
+    """macOS may list an accent as two characters where rekordbox records one."""
+    from cratekit.intake import rehearsal
+
+    listed = (("Caf\u0065\u0301.flac", 1, 1, 1, False),)
+    assert rehearsal._by_a_dislike(
+        "/made up", listed, (), frozenset({"/made up/Caf\u00e9.flac"}), {}, {})
+
+
+def test_a_record_renamed_away_as_the_log_is_read_hides_none_of_the_rest(cfg, monkeypatch):
+    """The atomic writer's temporary file: an empty reading would let every old record vouch."""
+    from cratekit.intake import rehearsal
+
+    log = session.log_dir(cfg)
+    log.mkdir(parents=True, exist_ok=True)
+    for name in ("a.json", "b.json.tmp"):
+        (log / name).write_text("{}")
+    read = Path.lstat
+
+    def vanishing(self):
+        if self.name == "b.json.tmp":
+            raise FileNotFoundError(self)
+        return read(self)
+
+    monkeypatch.setattr(Path, "lstat", vanishing)
+    assert {one[0] for one in rehearsal._logged(cfg)} == {"a.json"}
+
+
+def test_another_verbs_removal_vouches_for_nothing(tree, db, switched, tmp_path, offline):
+    """A rehearsal of ``sync removed`` that wrote the live library would leave such a record."""
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    before = _watched(cfg)
+    sending(("1", "dislike"))
+    for one in session.log_dir(cfg).glob("*.json"):
+        one.write_text(one.read_text().replace(f'"workflow": "{engine.WORKFLOW}"', '"workflow": "sync-removed"'))
+    _said_as_the_defect(_judged(before), cfg, _file(cfg, "1").parent)
+
+
+def test_a_file_removed_is_named_as_this_machine_spells_it(cfg):
+    """A path recorded on another volume is read through the prefix map, and an accent in one form."""
+    root = Path(cfg.library.root)
+    rule = config.PrefixMapping(from_prefix="/Old Volume", to_prefix=str(root))
+    mapped = dataclasses.replace(
+        cfg, library=dataclasses.replace(cfg.library, location_prefix_map=(rule,)))
+    rows = [{"columns": {"FolderPath": path}}
+            for path in ("/Old Volume/Music/Caf\u0065\u0301.flac", "/Nowhere/Music/two.flac", "")]
+    record = session.SessionRecord(
+        session_id="made-up", workflow=engine.WORKFLOW, started="", detail={engine.RECORDED_REMOVALS_KEY: {"rows": rows}})
+    assert engine.files_removed(mapped, [record]) == {f"{root}/Music/Caf\u00e9.flac"}
+
+
+def test_the_file_macos_keeps_beside_a_track_leaves_with_it(tree, db, switched, tmp_path, offline):
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    mine, other = (_file(cfg, row).with_name(f"._track {row}.flac") for row in ("1", "2"))
+    for one in (mine, other):
+        one.write_bytes(b"attributes")
+    before = _watched(cfg)
+    sending(("1", "dislike"))
+    mine.unlink()
+    _said_as_moved(_judged(before), cfg, mine.parent)
+    other.unlink()
+    _said_as_the_defect(_judged(before), cfg, mine.parent)
+
+
+def test_a_dislike_that_lands_as_the_check_reads_is_refused_as_moved(
+        tree, db, switched, tmp_path, offline, monkeypatch):
+    """Applied once the database was read and before the folders were: it is read again after them."""
+    from cratekit.intake import rehearsal
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    before, read, sent = _watched(cfg), rehearsal.committed_content, []
+
+    def then_a_dislike(path):
+        found = read(path)
+        if not sent:
+            sent.append(1)
+            sending(("1", "dislike"))
+        return found
+
+    monkeypatch.setattr(rehearsal, "committed_content", then_a_dislike)
+    _said_as_moved(_judged(before), cfg, _file(cfg, "1").parent)
+    assert not _file(cfg, "1").exists()
+
+
+def test_a_dislike_recorded_as_the_witness_reads_is_one_of_the_rehearsals_own_time(
+        tree, db, switched, tmp_path, offline, monkeypatch):
+    """Its row left after the database was read, its file after the folders were."""
+    from cratekit.intake import rehearsal
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    file, listed, sent = _file(cfg, "1"), rehearsal._listed, []
+    audio = file.read_bytes()
+
+    def after_a_dislike(folder):
+        if not sent:
+            sent.append(1)
+            sending(("1", "dislike"))
+            file.write_bytes(audio)
+        return listed(folder)
+
+    monkeypatch.setattr(rehearsal, "_listed", after_a_dislike)
+    before = _watched(cfg)
+    file.unlink()
+    _said_as_moved(_judged(before), cfg, file.parent)
