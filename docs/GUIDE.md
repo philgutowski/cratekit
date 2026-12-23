@@ -3344,7 +3344,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   from what that sync left, no second read tells an old list from a change made on
   Tidal, so the pair waits either way (R-2964): the message says it `served
   another first track`, and names the command that tries it again. An old list
-  passes in minutes; if you swapped the first track on Tidal yourself, or Tidal
+  passes once Tidal serves the new one, minutes later or as long as two hours; if
+  you swapped the first track on Tidal yourself, or Tidal
   relinked it to a new release, it syncs once six hours have passed since the
   pair's last sync. An order still owed stays owed until then. If the read
   turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal

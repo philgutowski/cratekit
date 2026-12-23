@@ -106,11 +106,17 @@ class Left:
 
 
 def first_difference(ids: Sequence[str], expected: Sequence[str]) -> int | None:
-    """The first place two lists differ, one ending counted, or None when they are the same."""
+    """Where two lists differ, one ending counted, or None when they are the same.
+
+    The first place past the first track, since a read from there tells an old list
+    and none tells a first track (R-2964); 0 when only that one differs.
+    """
     if list(ids) == list(expected):
         return None
     pairs = enumerate(zip(ids, expected, strict=False))
-    return next((at for at, (one, other) in pairs if one != other), min(len(ids), len(expected)))
+    past = (at for at, (one, other) in pairs if at and one != other)
+    ends = min(len(ids), len(expected))
+    return next(past, ends if len(ids) != len(expected) else 0)
 
 
 def opening_alone(
@@ -125,10 +131,10 @@ def opening_alone(
     rest = list(ids[1:])
     if not ids or doubt(ids) is None or doubt(rest) is None:
         return False
-    # The one left out is the opening track, or the first where it is listed twice.
+    # NEVER ONE LISTED FURTHER ON: a new first track beside the old one moved down
+    # is a person's change, which a read from the second track tells.
     there = set(rest)
-    absent = [one for one in members if one not in there]
-    return any(doubt([one, *rest]) is None for one in (absent or members[:1]))
+    return any(doubt([one, *rest]) is None for one in members if one not in there)
 
 
 def lately(at: datetime | None, now: datetime | None = None) -> bool:

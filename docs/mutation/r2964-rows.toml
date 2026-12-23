@@ -7,7 +7,7 @@ description = "opening_alone: no list differs in its first track alone"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
-old = '''    return any(doubt([one, *rest]) is None for one in (absent or members[:1]))
+old = '''    return any(doubt([one, *rest]) is None for one in members if one not in there)
 '''
 new = '''    return False
 '''
@@ -22,13 +22,13 @@ old = '''doubt(ids) is None or doubt(rest) is None:'''
 new = '''doubt(ids) is None:'''
 
 [[rows]]
-id = "H3_listed_twice_missed"
-description = "opening_alone: a first track listed again further on is not looked for"
+id = "H3_moved_down_held"
+description = "opening_alone: a new first track beside the old one moved further down is held"
 file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
-old = '''(absent or members[:1])'''
-new = '''absent'''
+old = '''for one in members if one not in there)'''
+new = '''for one in members)'''
 
 [[rows]]
 id = "H4_same_length_enough"
@@ -37,7 +37,7 @@ file = "src/cratekit/sync/pair_held.py"
 surface = "user"
 tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
 old = '''doubt([one, *rest]) is None for one'''
-new = '''len(absent) == 1 for one'''
+new = '''len(rest) == len(members) - 1 for one'''
 
 [[rows]]
 id = "H5_stopped_write_ignored"
@@ -87,3 +87,12 @@ old = '''doubt is not None and pair_held.opening_alone(
                     listing.order, doubt, one.account_now
                 )'''
 new = '''doubt is not None'''
+
+[[rows]]
+id = "D1_first_track_asked_about"
+description = "first_difference: a differing first track hides a later one from the read asked"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''if at and one != other)'''
+new = '''if one != other)'''

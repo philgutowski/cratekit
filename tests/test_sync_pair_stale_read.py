@@ -503,6 +503,21 @@ def test_a_change_past_the_first_page_is_asked_about_where_the_list_differs(worl
     assert world.held(rekordbox) == ["1", "2", "3", "5", "6"]
 
 
+def test_a_change_past_the_first_page_is_asked_about_though_the_first_track_differs_too(
+    world, monkeypatch
+):
+    monkeypatch.setitem(listing.PAGE_SIZES, "playlist_tracks", 2)
+    rekordbox, account_id = _pair(world, "Opener", "1", "2", "3", "4", "5")
+    old = list(world.account.playlists[account_id])
+    world.rekordbox_remove(rekordbox, "1", "5")
+    world.rekordbox_add(rekordbox, "6", "7")
+    _reordered(world, rekordbox, "6", "2", "3", "4", "7")
+    exited(sync())
+    asked = _served_from_before(world, monkeypatch, {account_id: old})
+    assert _codes(exited(sync())) == {pair_cli.LEFT_OUT} and asked[-1] == (2, 4)
+    assert world.held(rekordbox) == ["6", "2", "3", "4", "7"]
+
+
 # ── what the record says the last write left ────────────────────────────────
 
 NOW = datetime(2026, 1, 2, tzinfo=UTC)
@@ -647,8 +662,14 @@ def test_a_first_track_swapped_by_hand_waits_and_syncs_once_the_six_hours_are_ov
 
 @pytest.mark.parametrize(
     "now",
-    [["t1", "t5", "t3"], ["t1", "t2", "t5"], ["t5", "t1", "t2", "t3"], ["t5", "t6", "t3"], ["t2", "t3"]],
-    ids=["second", "last", "new-at-the-front", "first-two", "first-taken-off"],
+    [
+        ["t1", "t5", "t3"], ["t1", "t2", "t5"], ["t5", "t1", "t2", "t3"], ["t5", "t6", "t3"],
+        ["t2", "t3"], ["t5", "t2", "t1", "t3"], ["t5", "t2", "t3", "t1"],
+    ],
+    ids=[
+        "second", "last", "new-at-the-front", "first-two", "first-taken-off",
+        "first-moved-down", "first-moved-to-the-end",
+    ],
 )
 def test_any_other_change_by_hand_still_syncs(world, monkeypatch, now):
     rekordbox, account_id = _pair(world, "Opener", "1", "2", "3")
@@ -734,8 +755,11 @@ def test_a_first_track_alone_is_told_from_every_other_difference(monkeypatch):
     left = _left(monkeypatch, synced=_ago(1).isoformat())
     assert left.opening_alone(["z", "b", "c"])
     assert left.opening_alone(["b", "b", "c"]), "the old first track is listed further on too"
-    assert left.opening_alone(["z", "b", "c", "a"]), "the new first track is listed further on too"
-    for other in (["a", "b", "c"], ["z", "a", "b", "c"], ["z", "c", "b"], ["z", "b"], ["b", "c"], []):
+    others = (
+        ["a", "b", "c"], ["z", "a", "b", "c"], ["z", "b", "c", "a"], ["z", "c", "b"], ["z", "b"],
+        ["b", "c"], [],
+    )
+    for other in others:
         assert not left.opening_alone(other), other
 
 
