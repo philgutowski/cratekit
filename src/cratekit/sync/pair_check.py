@@ -680,8 +680,9 @@ def _stale(
     When the store cannot be written that is said, and the remedy names the
     file to delete, since a plan made from the old read would refuse again.
 
-    LISTS THE PROVIDER ONLY SERVED OUT OF STEP HAVE NOT MOVED (R-2926), so when
-    nothing else refused, the remedy is a wait and a continue: a new run would
+    LISTS THE PROVIDER SERVED OUT OF STEP ARE NOT KNOWN TO HAVE MOVED (R-2926), so
+    when nothing else refused, the remedy is a wait and a continue, which refuses
+    by the list's name and asks for a new run if one did. A new run now would
     leave behind what this one recorded its own writes left, which an order over
     a stale count needs (U1201).
     """

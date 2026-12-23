@@ -234,6 +234,35 @@ def test_the_continue_a_stale_check_names_writes_the_plan_once_the_read_is_right
     assert world.held(rekordbox) == ["1", "2", "6", "4"]
 
 
+def test_the_continue_a_stale_check_names_leaves_out_the_runs_rehearsal_words():
+    """A run begun with ``--rehearse`` keeps it, and continued with it writes nothing."""
+    begun = ("sync", "pair", "pl-1", "--rehearse", "--if-required")
+    assert pair_cli._writing(begun) == ("sync", "pair", "pl-1")
+    assert pair_cli._writing(None) == ("sync", "pair")
+
+
+def test_a_run_begun_as_a_rehearsal_names_the_continue_that_writes(world, monkeypatch):
+    rekordbox, account_id = _pair(world)
+    world.rekordbox_add(rekordbox, "6")
+    world.account.playlists[account_id] = ["t1", "t2", "t4"]
+    run_id = exited(drive([*VERB, "--rehearse"]))["run_id"]
+    old: dict[str, list[str]] = {}
+    _served_from_before(world, monkeypatch, old)
+    real = pair_cli.check
+
+    def check(*args, **kwargs):
+        old[account_id] = ["t1", "t2"]
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pair_cli, "check", check)
+    go = ["--run", run_id, "sync", "pair"]
+    for gate in (pair_cli.REKORDBOX_GATE, pair_cli.ACCOUNT_GATE):
+        exited(drive(go), ExitCode.DECISION_REQUIRED)
+        exited(drive(["run", "decide", run_id, gate, "apply", "--actor", "session"]))
+    stopped = failed(drive(go))
+    assert stopped["cause"]["remediation"]["steps"][0].endswith(f": crate --run {run_id} sync pair")
+
+
 def test_a_list_that_moved_beside_one_served_stale_asks_for_a_new_run(cfg):
     moved = [
         pair_check.Moved("account", "one", "One", "was served stale", lags=True),

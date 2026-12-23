@@ -365,10 +365,12 @@ take it as any provider stop, after the hour.
   (U1144); where it says they could not be, take the first of its
   `remediation.steps`, deleting the store it names. Then plan once more as a
   new run (`crate --output json sync pair`, never `--run` the refused run,
-  which refuses again), rehearse and answer as above. Lists only served stale
-  or lagging have not moved: its step then names `crate --run RUN sync pair`,
-  run a few minutes later and never as a new run (R-2926). Report each refusal with its calls; a second refusal in a pass
-  stops this step, reported, so the hour is left for the steps after.
+  which refuses again), rehearse and answer as above. When every
+  list was only served stale or lagging, its step names `crate --run RUN sync
+  pair` instead: run that a few minutes later, and plan a new run only if it
+  then says a list moved (R-2926). Report each refusal with its calls; a second
+  refusal in a pass stops this step, reported, so the hour is left for the
+  steps after.
 - **Holds stay held.** A twin's missing tracks held for Phillip's choice
   (U221) are never queued here, and this step never runs `crate sync
   release`. Name each twin with a hold and its count in the report.
