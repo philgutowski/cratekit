@@ -10,6 +10,7 @@ from dataclasses import replace
 
 import pytest
 
+from cratekit.core.cause import refuse
 from cratekit.modules.outbound import ledger, mirror
 from cratekit.organize.steps import NOTHING
 from tests.test_organize_edits_before_rotation import A, _account, _mirror_step  # noqa: F401
@@ -119,3 +120,19 @@ def test_a_batch_no_snapshot_agreed_is_asked_what_it_was_asked(world, monkeypatc
     provider = _served(world, monkeypatch, ["r1"])
     _mirror_step(world)
     assert (provider.opened, provider.reads) == (1, 1)
+
+
+def test_a_batch_read_again_after_a_failed_read_is_asked_too(left, monkeypatch):
+    """The first read fails and the second serves the agreed list from before a swap (R-3008)."""
+    _served(left, monkeypatch, ["r1", "by-hand"], ["r1", "r2"])
+    real, failed = left.account.playlist_listing, []
+
+    def once(one, **asked):
+        if one == left.remote(A) and not failed:
+            failed.append(one)
+            raise refuse("label-playlist-unreadable", "down", origin=("test",))
+        return real(one, **asked)
+
+    monkeypatch.setattr(left.account, "playlist_listing", once)
+    area, inbox, _step, _shared = _mirror_step(left)
+    assert failed and inbox.counts["remove playlist"] == 0 and area.deletes == []

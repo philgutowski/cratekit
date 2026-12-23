@@ -2811,7 +2811,7 @@ not been measured.
   one that holds a track twice (its count then differs from the tracks
   read), the hearts, and a playlist gone, unreadable, short or empty are read
   on every run. Runs that need more than the hour's line of 1,125 calls go on in the
-  next hour, and the one after, with nothing read twice, as long as the whole
+  next hour, and the ones after, with no held read made again but to ask about it, as long as the whole
   read and your answer at the gate come within the six hours. The plan, and
   the gate when it asks, say how many playlists were taken from held reads.
   `crate swipe unlist` reads and holds the same reads, each held with its

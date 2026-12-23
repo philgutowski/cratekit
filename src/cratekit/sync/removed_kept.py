@@ -87,7 +87,8 @@ STATE_KEY = "sync_removed_reads"
 
 #: How long a read stays usable, counted from when it was made: three hours of
 #: reading at the hour's line on the measured account (717 playlists, about
-#: 2,300 calls), then time to rehearse and answer the gate.
+#: 2,300 calls), five where a row is offered and each is asked about (R-3008, about
+#: 5,250), then time to rehearse and answer the gate.
 HELD_FOR = timedelta(hours=6)
 
 #: How long ``swipe unlist`` uses a held read whose mark is unchanged (U1037), and
@@ -344,7 +345,7 @@ class SyncedReads:
         beside these; ``at`` is when the read was made, now unless given. A
         read under the mark an entry was held under KEEPS THAT ENTRY'S OTHER
         FIELDS, since the account says the playlist is the one they were read
-        from. Whether it was asked about past its start goes with the read (R-3008).
+        from, unless it holds other tracks, which proves that read old (R-3008). Whether it was asked about past its start goes with the read (R-3008).
         """
         # READ NOW, so not one this run took from the store, though it may have first.
         self.used.pop(account, None)
@@ -369,6 +370,7 @@ class SyncedReads:
             if before is not None
             and before.get("mark") == mark.stored()
             and before.get("reader") == READER
+            and _strings(before.get("refs")) == listing.refs
             else {}
         )
         self.entries[account] = {

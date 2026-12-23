@@ -7,8 +7,8 @@ description = "_read_through: a row about to be offered asks no synced playlist"
 file = "src/cratekit/sync/removed_cli.py"
 surface = "user"
 tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
-old = '''if offers_a_row is not None and offers_a_row(reads):'''
-new = '''if offers_a_row is not None and offers_a_row(reads) and False:'''
+old = '''        if offers_a_row(reads):'''
+new = '''        if offers_a_row(reads) and False:'''
 
 [[rows]]
 id = "A2_always_asked"
@@ -16,8 +16,8 @@ description = "_read_through: a run that offers nothing asks every synced playli
 file = "src/cratekit/sync/removed_cli.py"
 surface = "user"
 tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
-old = '''if offers_a_row is not None and offers_a_row(reads):'''
-new = '''if offers_a_row is not None and (offers_a_row(reads) or True):'''
+old = '''        if offers_a_row(reads):'''
+new = '''        if offers_a_row(reads) or every is False:'''
 
 [[rows]]
 id = "A3_asked_ones_again"
@@ -146,6 +146,56 @@ surface = "user"
 tests = ["tests/test_old_list_set_proof.py"]
 old = '''if not proof.proven or recorded.added'''
 new = '''if recorded.added'''
+
+[[rows]]
+id = "A9_sighting_lost"
+description = "_read_synced: what the reads saw is not recorded before the plan"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_sync_removed_gone.py"]
+old = '''        if record_now:
+            record.update(removed.noted(reads))
+        return'''
+new = '''        if False:
+            record.update(removed.noted(reads))
+        return'''
+
+[[rows]]
+id = "K5_old_fields_kept"
+description = "keep: another verb's fields stay beside a read that found other tracks"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''
+            and _strings(before.get("refs")) == listing.refs'''
+new = ''''''
+
+[[rows]]
+id = "K6_said_from_the_store"
+description = "keep: a playlist read again is still said to be from the store"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''self.used.pop(account, None)'''
+new = '''self.used.pop(None, None)'''
+
+[[rows]]
+id = "S5_first_hundred_alone"
+description = "_owned: only the first hundred of a set is asked about"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_old_list_set_proof.py"]
+old = '''provider_listing.every_page(len(ids))'''
+new = '''provider_listing.every_page(1)'''
+
+[[rows]]
+id = "B3_failed_read_unasked"
+description = "plan: a batch read again after a failed read is not asked"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_old_list_left_behind.py"]
+old = '''removes=lambda _listed: entry.agreed is not None'''
+new = '''removes=lambda _listed: False'''
 
 [[rows]]
 id = "B1_put_in_unasked"

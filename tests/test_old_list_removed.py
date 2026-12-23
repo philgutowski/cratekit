@@ -251,3 +251,42 @@ def test_an_earlier_build_s_list_of_tracks_asked_about_reads_as_not_asked(
     store.entries["acc-x"][removed_kept.ASKED] = ["off-1"]
     assert store.get("acc-x", shown, {"off-1"}) is None
     assert store.get("acc-x", shown).asked is False
+
+
+def test_a_gone_playlist_is_not_opened_again_to_ask(land, monkeypatch):
+    """Read as what its pass recorded, it has no list to ask about."""
+    land(also={"pl-b": ("Deep Cuts", ("New3", "New4"))})
+    account = removed_of.sunset(monkeypatch, "Held1", "Held2", "Held3", "New2")
+    opened: list[str] = []
+    reader = account.fake.playlist_for
+    monkeypatch.setattr(
+        account.fake, "playlist_for", lambda one: (opened.append(one), reader(one))[1]
+    )
+    code, out = drive(removed_of.VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    assert opened.count("pl-b") == 1
+
+
+def test_a_playlist_taken_from_the_store_then_asked_is_not_said_to_be_from_it(land, monkeypatch):
+    cfg = land()
+    account, _served = _moved_to_deep_cuts(monkeypatch, None)
+    account.written("pl-deep", _tracks(*DEEP_BEFORE), updated=kept_of.STAMP)
+    _held_undoubted(cfg, account, "pl-deep")
+    code, out = drive(removed_of.VERB)
+    assert code == int(ExitCode.DECISION_REQUIRED), out
+    assert "were taken from a read made whole" not in str(out)
+
+
+def test_a_read_that_finds_other_tracks_under_the_same_mark_drops_the_other_verbs_fields(
+    native_library, monkeypatch
+):
+    cfg, _root = native_library
+    kept_of.Clock(monkeypatch)
+    store = removed_kept.SyncedReads(cfg)
+    listing, shown = kept_of._listing(), kept_of._shown()
+    store.keep("acc-x", shown, listing, extra={"pair": "in the old order"})
+    store.keep("acc-x", shown, listing)
+    assert store.held("acc-x", shown, "pair") == "in the old order"
+    swapped = frozenset({"put-on", *sorted(listing.refs)[1:]})
+    store.keep("acc-x", shown, replace(listing, refs=swapped, asked=True))
+    assert store.held("acc-x", shown, "pair") is None

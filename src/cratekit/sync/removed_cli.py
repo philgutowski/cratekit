@@ -431,7 +431,7 @@ def _read_synced(
 
     The downloaded playlists first; the rest and the hearts only once a removal
     is found, or with ``every``. The record is read before any call, so an
-    unreadable one costs none, and written once after, unless ``record_now`` is
+    unreadable one costs none, and written after them, before any plan, unless ``record_now`` is
     false, so that ``--retire``'s abort writes nothing to it. Each playlist read
     whole is kept as it goes (R-1716), and the store is written on the way out
     whatever stops the run. ``offers_a_row`` says whether a plan over the reads would
@@ -447,10 +447,17 @@ def _read_synced(
 
     account = catalogue.resolve(cfg)
     kept = removed_kept.SyncedReads(cfg, moment)
+
+    def offers(reads: dict[str, removed.Listing]) -> bool:
+        # RECORDED BEFORE THE PLAN, which can refuse, as what a run saw stands whatever it plans.
+        if record_now:
+            record.update(removed.noted(reads))
+        return offers_a_row is not None and offers_a_row(reads)
+
     try:
         reads = _read_through(
             cfg, account, found, every=every, kept=kept, sightings=sightings, moment=moment,
-            offers_a_row=offers_a_row,
+            offers_a_row=offers,
         )
     except jobs.Parked as exc:
         kept.flush()
@@ -464,7 +471,7 @@ def _read_synced(
 
 def _read_through(
     cfg, account, found, *, every: bool, kept: removed_kept.SyncedReads, sightings, moment,
-    offers_a_row: Callable[[dict[str, removed.Listing]], bool] | None = None,
+    offers_a_row: Callable[[dict[str, removed.Listing]], bool],
 ) -> dict[str, removed.Listing]:
     """:func:`_read_synced`'s reads, each playlist through ``kept``."""
     from cratekit.modules.outbound import pairs
@@ -503,7 +510,7 @@ def _read_through(
         reads.update(removed.read_account(account, others, **asked))
         if not every:
             reads[removed.HEARTS] = removed.read_hearts(account)
-        if offers_a_row is not None and offers_a_row(reads):
+        if offers_a_row(reads):
             # "ON NO OTHER SYNCED PLAYLIST" IS READ OFF EVERY ONE, and an old list as long
             # as its count lacks a track put on since with nothing to say so (R-3008).
             unasked = [

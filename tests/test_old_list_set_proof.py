@@ -87,3 +87,17 @@ def test_a_set_still_waiting_asks_what_it_asked(typed):
     (item,) = typed.items()
     assert item["action"] == "waiting", item
     assert served.asked == [0]
+
+
+def test_a_set_past_a_hundred_is_asked_at_each_hundred(typed):
+    """The swap is past the first page, which a read from the second track does not reach."""
+    typed.holds(*proof_of.IDS)
+    first = [Hit(f"tid-{100 + n}", *proof_of.ROWS[0]) for n in range(110)]
+    four = [Hit(ref, *proof_of.ROWS[int(ref[4:]) - 1]) for ref in proof_of.IDS]
+    by_hand = Hit("tid-5", *proof_of.ROWS[4])
+    last = Hit("tid-900", *proof_of.ROWS[0])
+    served = OldList([*first, *four, by_hand], [*first, *four, last])
+    typed.fake.playlists[typed.remote] = served
+    (item,) = typed.items()
+    assert item["action"] == "waiting" and "served stale" in item["why"], item
+    assert served.asked[-1] == 101
