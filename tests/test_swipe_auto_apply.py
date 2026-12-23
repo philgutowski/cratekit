@@ -1069,9 +1069,13 @@ def test_a_record_renamed_away_as_the_log_is_read_hides_none_of_the_rest(cfg, mo
     assert {one[0] for one in rehearsal._logged(cfg)} == {"a.json"}
 
 
-def test_another_verbs_removal_vouches_for_nothing(tree, db, switched, tmp_path, offline):
-    """A rehearsal of ``sync removed`` that wrote the live library would leave such a record."""
+def test_another_verbs_removal_vouches_for_nothing(tree, db, switched, tmp_path, offline, monkeypatch):
+    """A rehearsal of ``sync removed`` that wrote the live library would leave such a record,
+    and no step in it, which no rehearsal's body notes (R-3000)."""
+    from cratekit.intake import file_steps
+
     cfg = switched
+    monkeypatch.setattr(file_steps, "leaving", lambda *_args: None)
     sending = _phone(tree, db, cfg)
     before = _watched(cfg)
     sending(("1", "dislike"))
