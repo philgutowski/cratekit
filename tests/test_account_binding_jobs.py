@@ -115,7 +115,6 @@ def _states(store, job) -> dict[str, jobs.ItemState]:
         ("sync.favorites", _stub_hearts),
         ("export.playlist", _stub_exports),
         ("label.import", _stub_label_sweep),
-        ("sync.labels", _stub_label_sweep),
     ],
 )
 def test_a_job_under_another_account_parks_and_the_right_login_resumes_it(
@@ -221,7 +220,6 @@ JOBS = [
     ("sync.favorites", _stub_hearts),
     ("export.playlist", _stub_exports),
     ("label.import", _stub_label_sweep),
-    ("sync.labels", _stub_label_sweep),
 ]
 TWO = ("one", "two")
 

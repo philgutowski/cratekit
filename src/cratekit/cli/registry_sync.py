@@ -126,20 +126,6 @@ SYNC_VERBS: tuple[Entry, ...] = (
         doctor_checks=("library.mounted", "rekordbox.closed", "keychain.reachable"),
     ),
     Entry(
-        name="sync.labels",
-        # Retired (U109), kept so a sweep queued earlier can resume with
-        # ``--job``; otherwise it refuses ``verb-retired``.
-        summary=(
-            "resume a labels sweep queued before crate label sync replaced it; "
-            "retired, it queues nothing new"
-        ),
-        module="cratekit.label.cli", builder="build_sync", handler_key="sync.labels",
-        feature_rows=(21,), source_scripts=("dj-label-batch",), module_id="labels",
-        argv_builder="sync_labels_argv", long_running=True, emits=frozenset({"job_state"}),
-        output_schema="job_state/1", writes=frozenset({"xml", "files"}), adjudicates=True,
-        destructive=True, doctor_checks=("library.mounted", "credential.provider"),
-    ),
-    Entry(
         name="sync.favorites",
         summary="heart the library's favourites on the streaming service; add-only, never un-hearts",
         module="cratekit.favorites.cli", builder="build_sync", handler_key="sync.favorites",

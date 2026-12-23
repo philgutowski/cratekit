@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import json
 from dataclasses import replace
 
 import pytest
@@ -31,7 +32,8 @@ from tests.label_fakes import (
 )
 from tests.test_config import valid_data
 
-SWEEP_KEY = "sync.labels"
+#: The key of the retired ``crate sync labels``, which no build registers since U1073.
+RETIRED_KEY = "sync.labels"
 IMPORT_KEY = "label.import"
 
 #: Display names whose slugs differ from them, so an item keyed on a name fails (R19, D5).
@@ -141,15 +143,20 @@ def sweep_job(monkeypatch, fake: FakeCatalogue, *names: str) -> str:
     return queued_sweep()
 
 
-def queued_sweep(run_id: str | None = None) -> str:
-    """File a labels sweep the way a build before U109 did, and return its id."""
+def sweep_argv(job_id: str) -> list[str]:
+    """The command that drives a queued sweep; ``--job`` names the work, the name is not read."""
+    return ["label", "import", LABELS[0], "--job", job_id]
+
+
+def queued_sweep(run_id: str | None = None, *, key: str = IMPORT_KEY) -> str:
+    """File one job over every registered label, and return its id."""
     cfg = config.load()
     held = label_registry.RegistryStore().load()
     items = tuple(entry.label_id for entry in held.labels.values())
-    assert items, "register a label before filing a sweep, as the old verb refused"
+    assert items, "register a label before filing a sweep"
     with jobs.open_store() as store:
         job = jobs.enqueue(
-            store, handler_key=SWEEP_KEY,
+            store, handler_key=key,
             payload={"source_id": "labels", "run_id": run_id or output.new_run_id()},
             item_ids=items, cfg=cfg,
         )
@@ -157,15 +164,15 @@ def queued_sweep(run_id: str | None = None) -> str:
 
 
 def swept(job_id: str) -> dict:
-    """Drive a queued sweep through ``sync labels --job``, which must succeed."""
-    code, resumed = drive(["sync", "labels", "--job", job_id])
+    """Drive a queued sweep through ``label import --job``, which must succeed."""
+    code, resumed = drive(sweep_argv(job_id))
     assert code == int(ExitCode.OK), resumed
     return resumed
 
 
 def unswept(job_id: str) -> dict:
-    """Drive a queued sweep through ``sync labels --job``, which must not succeed."""
-    code, failed = drive(["sync", "labels", "--job", job_id])
+    """Drive a queued sweep through ``label import --job``, which must not succeed."""
+    code, failed = drive(sweep_argv(job_id))
     assert code != int(ExitCode.OK), failed
     return failed
 
@@ -214,35 +221,45 @@ def offers(cfg: config.Config) -> dict[str, str]:
     }
 
 
-# ── 1. The sweep's queueing half is retired (U109) ───────────────────────────
+# ── 1. The retired verb is gone (U1073) ──────────────────────────────────────
 
 
-def test_sync_labels_refuses_to_queue_and_names_the_guided_verb(installed):
-    """Labels registered, so the old verb would have queued, and it queues nothing."""
-    register(*LABELS)
-    refused = refused_by(["sync", "labels"])
-    assert refused["cause"]["reason"] == "verb-retired"
-    assert "crate label sync" in refused["cause"]["message"]
-    steps = refused["cause"]["remediation"]["steps"]
-    assert any(step.endswith(": crate label sync") for step in steps), steps
-    assert any("--job" in step for step in steps), steps
+@pytest.mark.parametrize("extra", [(), ("--job", "a-job")], ids=["bare", "resume"])
+def test_sync_labels_is_an_unknown_verb(installed, capsys, extra):
+    code = cli.run(["sync", "labels", *extra], stdout=io.StringIO(), stderr=io.StringIO())
+    assert code == int(ExitCode.USAGE)
+    assert "invalid choice: 'labels'" in capsys.readouterr().err
     assert queue_is_empty()
 
 
-def test_the_retired_refusal_reads_nothing_so_a_fresh_install_gets_it_too():
-    """No ``installed`` fixture: a machine that was never set up."""
-    refused = refused_by(["sync", "labels"])
-    assert refused["cause"]["reason"] == "verb-retired"
-    assert queue_is_empty()
+@pytest.mark.parametrize("state", [jobs.JobState.QUEUED, jobs.JobState.FAILED], ids=str)
+def test_an_old_sweep_left_in_the_store_refuses_to_resume_and_is_left_as_it_stands(
+    installed, monkeypatch, state
+):
+    """The two jobs a sitting found resumable and Phillip dropped, one of each state."""
+    register(*LABELS[:2])
+    job_id = queued_sweep(key=RETIRED_KEY)
+    if state is jobs.JobState.FAILED:
+        cause = refuse("unavailable-transient", "rate limited", retryable=True).cause
+        with jobs.open_store() as store:
+            jobs.transition(store, job_id, state, cause=cause)
+    monkeypatch.setattr(jobs, "spawn", lambda *_a, **_kw: pytest.fail("a worker was spawned"))
+    code, refused = drive(["job", "resume", job_id])
+    assert code == int(ExitCode.INTERNAL), refused
+    assert "which this build does not register" in refused["cause"]["message"]
+    assert refused["cause"]["detail"]["handler"] == RETIRED_KEY
+    assert job_state(job_id) == str(state), "the refusal re-armed a job nothing can run"
+    code, shown = drive(["job", "show", job_id])
+    assert code == int(ExitCode.OK), shown
+    assert "a verb that has since been removed" in json.dumps(shown)
 
 
-def test_a_sweep_queued_before_u109_still_resumes_to_done(installed, monkeypatch):
-    """The other half of retiring by reduction: an old job is never dropped."""
-    job_id = sweep_job(monkeypatch, readable(*SLUGS[:2]), *LABELS[:2])
-    assert queued_items(job_id) == list(SLUGS[:2])
-    swept(job_id)
-    assert set(item_states(job_id).values()) == {str(jobs.ItemState.DONE)}
-    assert set(offers(config.load()).values()) == set(SLUGS[:2])
+def test_the_import_will_not_drive_an_old_sweep(installed):
+    register(LABELS[0])
+    job_id = queued_sweep(key=RETIRED_KEY)
+    refused = drive(sweep_argv(job_id))[1]
+    assert refused["cause"]["reason"] == "job-unknown"
+    assert set(item_states(job_id).values()) == {str(jobs.ItemState.PENDING)}
 
 
 # ── 2. The import's one item ─────────────────────────────────────────────────
@@ -297,14 +314,6 @@ def test_the_unbound_warning_says_the_job_will_fail_at_the_provider_seam(install
     assert queued_items(queued["data"]["job_id"])
 
 
-def test_a_refused_sweep_carries_no_warning_because_nothing_was_queued(installed, monkeypatch):
-    """The warning belongs to a queued job, so a refusal must not carry one."""
-    monkeypatch.setattr(catalogue, "bound", lambda: False)
-    register(*LABELS)
-    refused = refused_by(["sync", "labels"])
-    assert not (refused.get("warnings") or ())
-
-
 def test_the_warning_rides_the_envelope_rather_than_the_job_state_payload(installed, monkeypatch):
     """KTD7: the payload stays exactly the four ``job_state/1`` keys."""
     monkeypatch.setattr(catalogue, "bound", lambda: False)
@@ -317,35 +326,18 @@ def test_the_warning_rides_the_envelope_rather_than_the_job_state_payload(instal
 # ── 4. The bindings themselves ───────────────────────────────────────────────
 
 
-def test_both_label_keys_report_a_bound_worker_rather_than_a_reason_they_have_none():
+def test_the_import_key_is_bound_to_the_label_worker_and_the_registry_declares_it():
     """``crate job show``'s worker field, at the source it is derived from."""
-    for key in (SWEEP_KEY, IMPORT_KEY):
-        assert handlers.is_known(key), key
-        assert handlers.unbound_reason(key) is None, key
-        assert callable(handlers.resolve(key)), key
+    assert handlers.unbound_reason(IMPORT_KEY) is None
+    assert handlers.resolve(IMPORT_KEY) is label_cli.handle
+    entry = registry.by_handler_key(IMPORT_KEY)
+    assert entry.landed and entry.long_running
 
 
-def test_neither_label_key_is_recorded_as_unbound_now_that_both_are_bound():
-    """Deleting the exemption is the other half of adding the binding."""
-    for key in (SWEEP_KEY, IMPORT_KEY):
-        assert key not in handlers.HANDLERS_NOT_YET_BOUND, key
-        assert key in handlers.HANDLERS, key
-
-
-def test_the_two_bound_keys_are_the_ones_the_registry_declares():
-    """Derived, so a renamed handler key fails here rather than at a queue."""
-    declared = {
-        entry.handler_key
-        for entry in registry.ENTRIES
-        if entry.landed and entry.long_running
-    }
-    assert {SWEEP_KEY, IMPORT_KEY} <= declared
-
-
-def test_one_worker_serves_both_label_keys():
-    """The sweep and the import differ in how many items they queue, not in work."""
-    assert handlers.resolve(SWEEP_KEY) is handlers.resolve(IMPORT_KEY)
-    assert handlers.resolve(SWEEP_KEY) is label_cli.handle
+def test_the_retired_key_is_bound_to_nothing_and_no_verb_declares_it():
+    assert not handlers.is_known(RETIRED_KEY)
+    assert RETIRED_KEY not in handlers.HANDLERS_NOT_YET_BOUND
+    assert RETIRED_KEY not in {entry.handler_key for entry in registry.ENTRIES}
 
 
 # ── 5. A queued sweep runs ───────────────────────────────────────────────────
@@ -470,7 +462,7 @@ def test_the_unconfirmed_refusal_says_how_many_were_read_and_that_the_provider_a
 ):
     """Two different problems, two different remedies, so the sentence separates them."""
     job_id = sweep_job(monkeypatch, unconfirming(SLUGS[0]), LABELS[0])
-    drive(["sync", "labels", "--job", job_id])
+    drive(sweep_argv(job_id))
     said = item_cause_message(job_id, SLUGS[0])
     assert str(len(RELEASES[SLUGS[0]])) in said, said
     assert "confirm" in said, said
@@ -572,7 +564,7 @@ def test_an_unreadable_tombstone_store_still_refuses_a_label_with_a_confirmed_re
 # ── 7. The resume branch ─────────────────────────────────────────────────────
 
 
-def itemless(cfg: config.Config, key: str = SWEEP_KEY, **payload: str) -> jobs.Job:
+def itemless(cfg: config.Config, key: str = IMPORT_KEY, **payload: str) -> jobs.Job:
     """A job frozen with no items, as a build before U52 left one."""
     with jobs.open_store() as store:
         return jobs.enqueue(
@@ -584,7 +576,7 @@ def itemless(cfg: config.Config, key: str = SWEEP_KEY, **payload: str) -> jobs.J
 def test_a_job_carrying_no_items_refuses_on_resume_and_is_left_open(installed):
     """A job frozen by a build before U52, met by the build that can drive it."""
     job = itemless(installed)
-    code, refused = drive(["sync", "labels", "--job", job.job_id])
+    code, refused = drive(sweep_argv(job.job_id))
     assert code == int(ExitCode.INTERNAL), refused
     assert refused["cause"]["reason"] == "internal-error"
     assert job.job_id in refused["cause"]["message"]
@@ -596,7 +588,7 @@ def test_a_job_carrying_no_items_refuses_on_resume_and_is_left_open(installed):
 
 def test_a_second_resume_of_a_failed_sweep_still_does_not_exit_ok(installed, monkeypatch):
     job_id = sweep_job(monkeypatch, UnreadableCatalogue(), LABELS[0])
-    assert drive(["sync", "labels", "--job", job_id])[0] != int(ExitCode.OK)
+    assert drive(sweep_argv(job_id))[0] != int(ExitCode.OK)
     again = unswept(job_id)
     assert again["cause"]["reason"] == "sync-source-lookups-failed"
     assert again["cause"]["retryable"] is False
@@ -894,7 +886,7 @@ def test_a_refusal_the_harvest_verifier_raises_in_kind_keeps_its_own_reason(inst
 
 
 def test_the_keys_this_verb_will_drive_are_the_keys_bound_to_its_worker():
-    """LABEL_KEYS is two spelled strings, so this is what keeps them true."""
+    """LABEL_KEYS is spelled by hand, so this is what keeps it true."""
     bound_here = {
         key for key, target in handlers.HANDLERS.items() if target == "cratekit.label.cli:handle"
     }
@@ -908,7 +900,7 @@ def test_a_label_verb_will_not_drive_a_job_queued_for_another_verb(installed):
             store, handler_key="export.playlist", payload={"playlist": "x"}, cfg=installed,
             item_ids=("track-1",),
         )
-    code, refused = drive(["sync", "labels", "--job", foreign.job_id])
+    code, refused = drive(sweep_argv(foreign.job_id))
     assert code != int(ExitCode.OK), refused
     assert refused["cause"]["reason"] == "job-unknown"
     assert "export.playlist" in refused["cause"]["message"]
@@ -924,18 +916,9 @@ def test_an_import_on_an_unconfigured_machine_says_so_rather_than_naming_the_lab
 def test_the_itemless_refusal_names_the_cancel_that_gets_a_person_out(installed):
     """The job stays open on purpose, so the way out has to be in the steps."""
     job = itemless(installed)
-    _, refused = drive(["sync", "labels", "--job", job.job_id])
+    _, refused = drive(sweep_argv(job.job_id))
     steps = refused["cause"]["remediation"]["steps"]
     assert any(f"crate job cancel {job.job_id}" in step for step in steps), steps
-    # A sweep cannot be queued again (U109), so the way back is the guided verb.
-    assert steps[-1] == "then take label releases with: crate label sync", steps
-
-
-def test_the_itemless_refusal_of_an_import_still_says_queue_it_again(installed):
-    """The other branch of the same step: an import can still be queued."""
-    job = itemless(installed, IMPORT_KEY, name="Kompakt", label_id="kompakt")
-    _, refused = drive(["label", "import", "Kompakt", "--job", job.job_id])
-    steps = refused["cause"]["remediation"]["steps"]
     assert steps[-1] == "then queue the import again, which records its items", steps
 
 
@@ -977,7 +960,7 @@ def test_a_sweep_that_read_releases_and_confirmed_none_of_them_still_refuses(
 ):
     """The composite for the test above: the refusal it keeps is the one that was true."""
     job_id = sweep_job(monkeypatch, counting(SLUGS[0], confirmed=frozenset()), LABELS[0])
-    drive(["sync", "labels", "--job", job_id])
+    drive(sweep_argv(job_id))
     assert item_causes(job_id) == {SLUGS[0]: "label-sweep-incomplete"}
 
 
@@ -1003,7 +986,7 @@ def test_one_item_opens_the_review_store_once_however_many_releases_it_offers(
         opened.append(cfg)
         return real_open(cfg)
     monkeypatch.setattr(review, "open_store", counted_open)
-    code, resumed = drive(["sync", "labels", "--job", job_id])
+    code, resumed = drive(sweep_argv(job_id))
     monkeypatch.setattr(review, "open_store", real_open)
     assert code == int(ExitCode.OK), resumed
     assert len(opened) == 1, len(opened)
@@ -1313,7 +1296,7 @@ def test_a_resumed_job_rearms_the_rate_limited_label_and_not_the_settled_one(
     _ladder_without_waiting(monkeypatch)
     fake, limit = _one_label_rate_limited(monkeypatch)
     job_id = queued_sweep()
-    assert drive(["sync", "labels", "--job", job_id])[0] != int(ExitCode.OK)
+    assert drive(sweep_argv(job_id))[0] != int(ExitCode.OK)
     assert fake.asked_for == [SLUGS[0], SLUGS[1]]
     spawned: list[list[str]] = []
     def recorded(store, job, argv, **kwargs):
@@ -1326,7 +1309,8 @@ def test_a_resumed_job_rearms_the_rate_limited_label_and_not_the_settled_one(
     assert item_states(job_id) == {
         SLUGS[0]: str(jobs.ItemState.DONE), SLUGS[1]: str(jobs.ItemState.PENDING),
     }
-    assert len(spawned) == 1 and spawned[0][:4] == ["sync", "labels", "--job", job_id]
+    assert len(spawned) == 1 and spawned[0][:2] == ["label", "import"]
+    assert spawned[0][-2:] == ["--job", job_id]
     limit.on = False
     code, finished = drive(spawned[0])
     assert code == int(ExitCode.OK), finished
@@ -1353,7 +1337,7 @@ def test_a_rate_limited_verification_is_retryable_too(installed, monkeypatch):
 def test_a_listing_failure_that_is_not_a_rate_limit_stays_permanent(installed, monkeypatch):
     """The split is a rate limit against everything else, not a blanket retry."""
     job_id = sweep_job(monkeypatch, UnreadableCatalogue(), LABELS[0])
-    drive(["sync", "labels", "--job", job_id])
+    drive(sweep_argv(job_id))
     cause = item_cause(job_id, SLUGS[0])
     assert cause.reason == "sync-source-lookups-failed"
     assert cause.retryable is False
