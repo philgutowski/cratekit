@@ -399,7 +399,9 @@ def _catalogue_listing(cfg: config.Config) -> Any:
     def listed(playlist_id: str) -> Any:
         if not found:
             found.append(catalogue.resolve(cfg))
-        return intake_cli.list_playlist_readable(found[0], playlist_id)
+        return intake_cli.list_playlist_readable(
+            found[0], playlist_id, again="run crate organize again"
+        )
 
     return listed
 

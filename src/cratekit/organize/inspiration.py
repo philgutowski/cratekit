@@ -306,7 +306,9 @@ def _read(found: Any, playlist_id: str) -> _Listed:
     from cratekit.intake import cli as intake_cli
     from cratekit.label import cli as label_cli
 
-    rows, short = label_cli.playlist_listing_or_refuse(found, playlist_id)
+    rows, short = label_cli.playlist_listing_or_refuse(
+        found, playlist_id, again="run crate organize again"
+    )
     wanted: list[tuple[int, match.Wanted]] = []
     unread: list[tuple[int, Any]] = []
     for position, row in enumerate(rows, start=1):

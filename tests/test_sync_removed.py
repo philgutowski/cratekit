@@ -34,7 +34,7 @@ from cratekit.modules.outbound import account as outbound_account
 from cratekit.sync import playlists, removed, removed_cli, twins
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
-from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, catalogue_factory
+from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, StalePlaylist, catalogue_factory
 from tests.outbound_fakes import FakeAccount
 from tests.test_intake_land_account_playlists_native import RUN, _land, _landed, _owned, _stage
 from tests.test_intake_land_account_playlists_native import (
@@ -2031,3 +2031,23 @@ def test_the_confinement_reads_the_count_again_through_the_writer(one_offered, m
     before = _every_table(cfg)
     _refused_with_nothing_written(cfg, before, "New1", "the commit would leave localUpdateCount")
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("listed", [True, False], ids=["listed", "no-longer-listed"])
+def test_a_synced_playlist_served_stale_offers_nothing_and_is_never_read_as_gone(
+    land, monkeypatch, listed
+):
+    """R-2939. Its id opened, so one the account no longer lists is not gone either."""
+    land(also={"pl-b": (DEEP, ("New3",))})
+    account = sunset(monkeypatch, "Held1", "New2")
+    if listed:
+        account.names_only("pl-b", DEEP)
+    account.fake.playlists["pl-b"] = StalePlaylist([track(f"Other{one}") for one in range(58)])
+    out = _run()
+    assert _by_title(out)["New1"]["why"] == removed.PARTIAL_READ
+    assert out["data"]["totals"][removed.OFFERED] == 0
+    stopped = _stopped(out)
+    assert stopped["state"] == removed.UNREADABLE
+    (warned,) = [one for one in out["warnings"] if one["code"] == removed_cli.PARTIAL]
+    assert "served 8" in warned["message"] and "run crate sync removed again" in warned["message"]
+    assert removed_cli.GONE not in {one["code"] for one in out["warnings"]}

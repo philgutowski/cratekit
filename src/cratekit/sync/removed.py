@@ -71,6 +71,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from cratekit.acquire import listing as provider_listing
 from cratekit.acquire import match
 from cratekit.cli.output import digest_of
 from cratekit.core import (
@@ -474,11 +475,18 @@ def read_one(
         else (names or {}).get(account) or (prior.name if prior is not None else "")
     )
     try:
-        readable = intake_cli.list_playlist_readable(found, account)
+        readable = intake_cli.list_playlist_readable(
+            found, account, again="run crate sync removed again"
+        )
     except CratekitError as exc:
         if exc.cause.reason not in playlists.PER_PLAYLIST_REASONS:
             raise
-        if shown is None and exc.cause.reason != SERVED_UNREADABLE:
+        # ONE SERVED STALE OPENED (R-2939), so it is not gone either.
+        opened = (
+            exc.cause.reason == SERVED_UNREADABLE
+            or exc.cause.detail.get("problem") == provider_listing.READ_STALE
+        )
+        if shown is None and not opened:
             # GONE ONLY WHEN TWO READS AGREE, and even then not read as empty
             # (R-385). ONLY A NOT FOUND IS A SIGHTING (U320, R-1713), so an
             # outage never retires. AND ONLY THIS READ'S NOT FOUND READS IT

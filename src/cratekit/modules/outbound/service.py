@@ -77,13 +77,15 @@ class PlaylistListing:
     first listed; ``added`` each track's added time as ISO 8601 UTC text, absent
     when the provider gave none; ``listed`` how many track items the read
     returned, a repeat counted twice; ``declared`` the count the provider
-    declares, ``None`` when it declares none.
+    declares, ``None`` when it declares none; ``stale`` whether a read short of it
+    was served from before a recent change, so nothing may be written from it (R-2939).
     """
 
     names: dict[str, tuple[str, str]] = field(default_factory=dict)
     added: dict[str, str] = field(default_factory=dict)
     listed: int = 0
     declared: int | None = None
+    stale: bool = False
 
     @property
     def short(self) -> bool:

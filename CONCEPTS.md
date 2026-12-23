@@ -670,10 +670,11 @@ dislike takes out of the collection, whose heart `swipe unheart` takes off
 A track the provider counts in a collection but leaves off every page (usually
 unplayable). Listings report "N declared, M listed, K withheld by the provider"
 and carry the shortfall beside the rows; which tracks is never known. A listing
-short because its read is **stale** is not withheld: `sync pair` asks again from
-where it ended, and from inside each full page (R-2943), and tracks it had not
-listed, or listed in another place, mean the read is from before a recent change
-(R-2926). A stale read can also be as long as the count, after a change that
+short because its read is **stale** is not withheld: every reader of an account
+playlist that names a shortfall asks again from where it ended, and from inside each
+full page (R-2943), and tracks it had not listed, or listed in another place, mean
+the read is from before a recent change, so nothing is taken from it (R-2926,
+R-2939). A stale read can also be as long as the count, after a change that
 adds as many as it removes: `sync pair` asks once more where
 the pair was synced in the last six hours and the list is not the one that sync
 left (R-2942).

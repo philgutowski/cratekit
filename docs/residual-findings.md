@@ -783,6 +783,8 @@ length, a different finding.
 
 ## R-2939. The other readers of an account playlist still call a stale, short read withheld, so an intake or a harvest right after a change can take part of the list and say the provider withholds the rest
 
+**Closed 2026-12-23, #1770.** Every reader named here asks `listing.read_is_stale`, refuses or leaves out a playlist served stale, and names its own retry; the account mirror does too (`docs/restart/r2939.md`).
+
 **Found:** while building R-2926, #1749, 2026-12-22.
 
 **The mechanism.** R-2926 asks again past where a short listing ended, for the
@@ -963,6 +965,11 @@ the account and names it.
 
 **Measured cost.** One edit made again by hand per failed read, and one untrue line. Read in the
 code and by the reviewer's drive; how often one listing alone fails is not measured.
+
+**Since R-2939** (#1770, 2026-12-23) a playlist served stale is read the same way, and its mirror row
+says so beside the same untrue line. A track taken off another genre playlist waits while either kind
+is unread, so it is not unfiled, and a playlist whose listing failed is not written that run. A Favorites month whose listing fails, unlike a stale one, still lets
+an unfavourite through, so a track moved into that month in the same moment loses its favourite.
 
 **Closes when:** the step names each playlist it could not read, and a rotation that would move
 such a batch waits for the next run. Ledger only: the edit is kept and named on the next run.
@@ -1284,3 +1291,58 @@ the first closes by holding a pair whose list differs from what its last sync le
 in the first track alone, for the same six hours, which also holds a person's own
 swap of that one track on the account until then. Earns an issue: a playlist loses
 a track nobody removed.
+
+---
+
+## R-2965. A set79 row whose mix name holds a spaced dash is split inside its bracket, so its artist and title are both garbled
+
+**Found:** at sitting 136's run of A277, #1603, 2026-12-23.
+
+**The mechanism.** `setbuilder/set79.py` `named` hands a row's name to `tracklists.played`, which divides it at the first spaced dash. In `Chase the Sun (Makebo Remix - Extended Mix) - Planet Funk & Makebo` that dash sits inside the open bracket, so the row reads as the artist `Extended Mix) - Planet Funk & Makebo` and the title `Chase the Sun (Makebo Remix`.
+
+**Measured cost.** Read live: 2 of 96 neighbours of one anchor, the other being Three 'N One, Reflect (Three 'N One Re - Edit). Neither was found on the account, so each was named on the gate as left out and no wrong track was picked. Driven again on the two names alone, with the same answer.
+
+**Closes when:** a dash inside an open bracket is never the divider, `acquire/brackets.py` telling which are open. Ledger only.
+
+---
+
+## R-2966. export set, the set builder and label playlists read a playlist's tracks without asking whether the read is stale, so right after a change export set says a person took off tracks that are still there
+
+**Found:** at the review of R-2939, #1770, 2026-12-23.
+
+**The mechanism.** The adapter's `playlist_tracks` compares nothing with the declared count, so a
+playlist served from before a recent change reads as holding fewer tracks. `export set`
+(`src/cratekit/modules/outbound/sets.py`) and the set builder
+(`src/cratekit/setbuilder/from_sets.py`) call a track they added and do not see there one a person
+took off. `label playlists` (a year or a dated playlist), a collection export and an INBOX batch
+plan their adds from the same read. `label heard` read the same way and removed a dated playlist
+with tracks it had not seen; R-2939 fixed that one, since it lost tracks. `organize`'s root step
+checks a debris playlist against the declared count when it plans, and its recheck before the
+removal (`_still_planned` in `src/cratekit/organize/root.py`) does not, so a track put on it between
+the gate and the removal is missed when that read is stale.
+
+**Measured cost.** `export set` driven by the reviewer over a stale read: it reported tracks taken
+off that were on the playlist, and wrote nothing wrong. The others are read in the code: a track
+not served can be sent again, and the client asks the provider to skip one it holds.
+
+**Closes when:** each reads through a listing that says it is stale, as `label heard` does
+(`_whole` in `src/cratekit/label/heard.py`), and refuses naming its own retry.
+
+---
+
+## R-2967. label heard removes a dated playlist that holds a track the provider withholds, and names no track it left behind
+
+**Found:** at the second review of R-2939, #1770, 2026-12-23.
+
+**The mechanism.** `label heard` (`src/cratekit/label/heard.py`) merges the tracks the dated playlist
+lists into the year and removes the playlist. A track the provider counts and does not list is in
+neither, and nothing says so. It read this way before R-2939, whose card leaves a playlist with
+tracks truly withheld as it was. A different finding from the one filed beside it on `export set`,
+which is about a stale read.
+
+**Measured cost.** Driven over the adapter's listing: a playlist that counts 5 and lists 4 was
+removed, the verb ended ok, and the fifth track was not named. How often a dated playlist holds a
+withheld track is not measured.
+
+**Closes when:** a dated playlist listed short is kept, or the short count is said at the gate and
+in the report (`PlaylistListing.short` is already in hand in `_whole`).

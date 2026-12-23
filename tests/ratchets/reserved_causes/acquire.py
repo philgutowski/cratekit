@@ -94,6 +94,7 @@ KEBAB_LITERALS = {
     # 2026-11-05, U206: the ISRC cache joined, reading and writing its file as text.
     'acquire/isrc_cache.py': ['utf-8'],
     'acquire/listdoc.py': ['utf-8'],
+    'acquire/listing.py': ['read-stale'],  # 2026-12-23, R-2939.
     # 2026-11-22, U305: match.py split; these literals stand here now.
     'acquire/match_identity.py': [
         'candidate-gone',

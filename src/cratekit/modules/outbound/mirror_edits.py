@@ -137,6 +137,9 @@ class Mirrored:
     #: The library's own placements here not yet on the account (U236), each
     #: still held by the membership its write made. Favorites filing only.
     placed: frozenset[str] = frozenset()
+    #: Why the account side is the snapshot's and not a reading: :data:`SERVED_STALE`
+    #: or :data:`NOT_READ`, else ``""`` (R-2939).
+    silent: str = ""
 
     @property
     def base(self) -> frozenset[str]:
@@ -420,6 +423,23 @@ _UNREAD = (
 )
 
 
+#: Why a playlist's account side is its snapshot (R-2939), said after its title.
+SERVED_STALE = "was served stale"
+NOT_READ = "could not be read"
+_MAYBE_THERE = "so whether it was put there instead is not known until the next run reads it"
+
+
+def _silent(playlists: Sequence[Mirrored], *kinds: str) -> str:
+    """The playlists of a tree the account said nothing of, named, or ``""`` (R-2939).
+
+    A TRACK MISSING FROM ONE MAY HAVE BEEN PUT THERE, so where a track taken off
+    another playlist went is not known until each is read.
+    """
+    return ", ".join(
+        f"{one.place.title} {one.silent}" for one in playlists if one.silent in kinds
+    )
+
+
 def _carry(
     track: str,
     kind: str,
@@ -475,6 +495,7 @@ def _decide_genre(
     to the titles of every playlist, of any tree, whose base holds it (U230).
     """
     unread = _unread(playlists)
+    silent = _silent(playlists, SERVED_STALE, NOT_READ)
 
     def decided(track: str) -> Decision | None:
         # AS IT STOOD WHEN THE DOWNLOAD WAS QUEUED (U230), :func:`_as_queued`.
@@ -490,6 +511,8 @@ def _decide_genre(
         kind, to, why = intent
         if kind == HELD:
             return Decision(track, HELD, why, **shown)
+        if silent and not now - was:
+            return Decision(track, HELD, f"{why}, and {silent}, {_MAYBE_THERE}", **shown)
         extra: dict[str, Any] = {}
         if there != was:
             if _agrees(kind, to, there):
@@ -592,6 +615,8 @@ def _decide_favorites(
     a FAVOURITE is placed as a heart is, an UNFAVOURITE leaves the whole folder.
     """
     unread = _unread(playlists)
+    # A MONTH THAT COULD NOT BE LISTED reads as its snapshot, placement and all (U236).
+    silent = _silent(playlists, SERVED_STALE)
     source = next((one.place for one in playlists if one.place.primary), None)
     favourites = source.title if source else "the favourites"
 
@@ -624,6 +649,8 @@ def _decide_favorites(
         if removed_s:
             kind, to = UNFAVOURITE, None
             why = f"taken off {favourites} on the account"
+            if silent:
+                return say(HELD, f"{why}, and {silent}, {_MAYBE_THERE}")
         elif len(added_m) > 1:
             return say(HELD, (
                 f"added on the account to {len(added_m)} month playlists at once "
@@ -837,6 +864,6 @@ def agreed_after(
 
 __all__ = [
     "ADDITIONS", "AGREED", "CARRIED", "FAVORITES", "FAVOURITE", "FOLDER", "GENRE", "HELD",
-    "INBOX", "JOIN", "LEAVE", "MOVE", "REKORDBOX", "TREES", "UNFAVOURITE", "UNFILE", "WIP", "Decided",
-    "Decision", "Hold", "Mirrored", "Place", "agreed_after", "decide", "moment", "placed_after",
+    "INBOX", "JOIN", "LEAVE", "MOVE", "NOT_READ", "REKORDBOX", "SERVED_STALE", "TREES", "UNFAVOURITE",
+    "UNFILE", "WIP", "Decided", "Decision", "Hold", "Mirrored", "Place", "agreed_after", "decide", "moment", "placed_after",
 ]
