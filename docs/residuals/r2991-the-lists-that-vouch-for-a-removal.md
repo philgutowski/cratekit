@@ -32,3 +32,5 @@ and `removes` where every track listed is agreed, from `account_mirror.py` alone
 a recorded track is missing, for which `list_playlist_readable` must read `doubt` without `current`,
 which it does not today. It earns an issue because a playlist can leave the account with a track nobody
 was shown.
+
+R-2944 names the same reader, for a listing that failed and then answered, and is another finding.
