@@ -1703,8 +1703,9 @@ crate match run /path/to/tracklist.txt
   Tracks Tidal truly withholds are said as before. The old list can also be as
   long as the count, after a change that added as many as it took off: `label
   prune` and `export prune` ask once more before they call a track already off,
-  and so does any verb taking tracks off a playlist when one of them is not on
-  it, refusing with nothing taken off that playlist or recorded for it. `label heard`
+  and every verb taking tracks off a playlist asks once more before it takes
+  any, refusing with nothing more taken off that playlist or recorded for it: what
+  an earlier part of the same run took off stays off and recorded. `label heard`
   asks once more before it removes a dated playlist, and of the year where the year
   is what says a track is kept, and `organize` before it removes a `LIBRARY` debris
   playlist, when it plans and again as it removes. `export set` and the set builder

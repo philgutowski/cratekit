@@ -294,9 +294,9 @@ class RemoteAccount(Protocol):
         REFUSED BEFORE ANY PROVIDER CALL for any other playlist (U130). Every
         occurrence of an asked track comes off; nothing else moves. Returns every
         asked identifier the playlist no longer holds, so a resume asking again
-        records one that came off before and takes nothing. One missing from the
-        reading before anything was sent is said only once a read from further on
-        agrees with that reading, which refuses otherwise (R-2979).
+        records one that came off before and takes nothing. Nothing is sent, and
+        none missing is said to be off, until a read from further on agrees with the
+        first reading, which refuses otherwise (R-2979, R-2990).
         """
 
     def order_tracks(

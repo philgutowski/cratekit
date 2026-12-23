@@ -11,7 +11,8 @@ is said before the write rather than found part way.
 * MAKING one is three calls (create, private, into its folder), a root folder one;
 * ADDING goes :data:`ADD_CHUNK` a request, the membership read first unless held;
 * TAKING OFF goes :data:`REMOVE_CHUNK` a request by position, each followed by
-  a read back the next request reuses;
+  a read back the next request reuses, the first reading asked about once from
+  past its start before anything is sent (R-2990), :func:`start_calls`;
 * a JUDGED reading (positions, an order's first reading, every read back)
   adds the client's unpaged read (U226), :data:`UNPAGED_READ`, and more past
   a page (R-1360), :func:`unpaged_calls`;
@@ -94,6 +95,14 @@ def judged_calls(count: int) -> int:
     return listing_calls(count) + unpaged_calls(count)
 
 
+def start_calls(count: int) -> int:
+    """The requests asking a removal's first reading of ``count`` tracks from past its start (R-2990).
+
+    One, and one more for each further hundred tracks, the adapter's own walk.
+    """
+    return max(1, math.ceil((count - 1) / PLAYLIST_PAGE))
+
+
 def _moves(before: Sequence[str], order: Sequence[str]) -> int:
     """How many tracks the adapter's order moves, by its own rule (U220).
 
@@ -138,8 +147,8 @@ def account_write(
     held_before = set(now)
     taking = [one for one in dict.fromkeys(str(one) for one in removes) if one in held_before]
     if removes:
-        # The positions are read once; each request is a send and a read back.
-        calls += judged_calls(len(now))
+        # The positions are read once and asked about once; each request is a send and a read back.
+        calls += judged_calls(len(now)) + start_calls(len(now))
         if taking:
             # Each request takes a chunk off, then reads back at the new length.
             length = len(now)
@@ -258,5 +267,5 @@ __all__ = [
     "ADD_CHUNK", "MAKE_FOLDER", "MAKE_PLAYLIST", "MARGIN", "PLAYLIST_PAGE", "READ_FOLDER",
     "REMOVE_CHUNK", "REPARSE", "ROUND_TO", "UNPAGED_READ", "account_write", "check",
     "folders_made", "judged_calls", "listing_calls", "named", "pages", "pair_write",
-    "unpaged_calls", "unread_pairs"
+    "start_calls", "unpaged_calls", "unread_pairs"
 ]

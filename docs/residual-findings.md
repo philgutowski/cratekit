@@ -1880,6 +1880,8 @@ Ledger only.
 
 ## R-2990. A removal planned on an old list that holds every asked track at other places takes the wrong tracks off, where the old list carries the playlist's current version tag
 
+**Closed 2026-12-23, #1806.** Every removal asks for the playlist from its second track on before it sends a place, whether or not an asked track is missing, of the unpaged read its places come from; a stale answer refuses as `read-stale` with nothing sent or recorded (`docs/restart/r2990.md`). A swap of the first track alone still shows on no later read.
+
 **Found:** at the review of #1801, R-2979, 2026-12-23.
 
 **The mechanism.** `remove_tracks` in `src/cratekit/modules/outbound/tidal_account.py` sends places,
