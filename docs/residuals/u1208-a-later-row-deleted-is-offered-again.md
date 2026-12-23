@@ -7,7 +7,8 @@ issue: no
 **The mechanism.** `crate taxonomy upgrade` adds the rows named in
 `LATER_ROWS` to a `[vocabulary.discogs]` table a copy already holds. A copy
 that never had such a row and a copy whose person deleted it read alike, so
-the deleted row is planned again, and doctor's `taxonomy.schema` note names it.
+the deleted row is planned again, and doctor names it. R-980 is the same cost for
+a whole class or bucket.
 
 **Measured cost.** Driven by the planner: a row deleted after the upgrade is
 back in the next plan. Nothing is written without the gate's answer, and

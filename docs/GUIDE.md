@@ -1917,8 +1917,8 @@ crate route pending
   common dance styles, Nu-Disco and Techno among them, are declined. A library
   that has the table gets the six R&B, soul, jazz and drum and bass styles added
   to it later (Contemporary R&B, Rhythm & Blues, RnB/Swing, Neo Soul, Soul-Jazz
-  and Drum n Bass) the same way: each row is added unless your copy already files
-  the word or lacks its folder, no row you hold is changed, and a later row you
+  and Drum n Bass) the same way: each row is added unless a row, an alias or a
+  tagging rule of your copy already answers for the word, or it lacks the folder, no row you hold is changed, and a later row you
   delete is offered again, so edit its tag instead. Tribal House, Broken Beat,
   Dub and Alt-Pop name no folder until you give them one. Traxsource and Bandcamp, which answer every search
   with a bot check, are no longer asked. A catalogue that refuses this
@@ -4565,7 +4565,7 @@ Electronica / Other.
 | `tag peak ROW... [--from-playlist PATH] [--clear] [--leave ID] [--rehearse]` | Marks chosen tracks Peak by hand, or clears the mark, on each file, and moves each track between its energy band and its genre's Peak playlist; writes file and tree, never an energy level. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
-| `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. A table you hold gains only the rows shipped after it, and only for a word your copy files nowhere and a folder it has. |
+| `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. A table you hold gains only the rows shipped after it, and only for a word no row, alias or tagging rule of your copy answers and a folder it has. |
 
 **Three genre writers are rehearsed first (U1179).** `tag rows`, `tag suggest`
 and `tag set` rewrite a genre in every item, so each gate shows `plan writes`,

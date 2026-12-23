@@ -73,6 +73,46 @@ old = '''            or any(h.kind == VOCABULARY_ROW for h in self.held)
 new = ''''''
 
 [[rows]]
+id = "L9_bound_and_parse_composite"
+description = "both layers off, the end of the table and the parse compared with what was wanted, so the rows land in the next source's table; either alone is covered by the other"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''        for index in range(header + 1, end):
+            if _ROWS_OPEN.match(lines[index].rstrip("\n")) is None:
+                continue
+            piece = [f"  {marker}\n", *(_row_line(row) for row in rows)]
+            joined = "".join([*lines[: index + 1], *piece, *lines[index + 1 :]])
+            wanted = tomllib.loads(text)
+            table = wanted[VOCABULARY][source]
+            table["words"] = [*({"word": r.word, "tag": r.tag} for r in rows), *table["words"]]
+            try:
+                return joined if tomllib.loads(joined) == wanted else None
+'''
+new = '''        for index in range(header + 1, len(lines)):
+            if _ROWS_OPEN.match(lines[index].rstrip("\n")) is None:
+                continue
+            piece = [f"  {marker}\n", *(_row_line(row) for row in rows)]
+            joined = "".join([*lines[: index + 1], *piece, *lines[index + 1 :]])
+            wanted = tomllib.loads(text)
+            table = wanted[VOCABULARY][source]
+            table["words"] = [*({"word": r.word, "tag": r.tag} for r in rows), *table["words"]]
+            try:
+                return joined if tomllib.loads(joined) else None
+'''
+
+[[rows]]
+id = "L10_mistyped_rule"
+description = "a mistyped rule of the copy's own is said to be the shipped template's fault"
+file = "src/cratekit/core/taxonomy_upgrade.py"
+surface = "user"
+tests = ["tests/test_taxonomy_upgrade.py", "tests/test_discogs_searcher.py", "tests/test_vocabulary.py"]
+old = '''            unanswered = False
+'''
+new = '''            raise
+'''
+
+[[rows]]
 id = "L8_word_to_folder"
 description = "Soul-Jazz is written as Soul"
 file = "src/cratekit/templates/taxonomy.default.toml"
