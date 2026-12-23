@@ -1,4 +1,4 @@
-"""R-2998: an INBOX batch that left is neither retired nor called edited on an old list as long as its count.
+"""R-2998, R-3008: an INBOX batch that left is neither retired nor called edited on an old list as long as its count.
 
 Through organize's plan, the batch's playlist served by the real adapter over a stand in for
 the provider. D1 applies.
@@ -77,11 +77,24 @@ def test_a_right_batch_goes_for_one_more_request(left, monkeypatch):
     assert (provider.opened, provider.reads) == (1, 2)
 
 
-def test_a_batch_with_a_track_put_in_stays_and_is_asked_what_it_was_asked(left, monkeypatch):
+def test_a_batch_with_a_track_put_in_stays_and_names_it_for_one_more_request(left, monkeypatch):
     provider = _served(left, monkeypatch, ["r1", "r2", "by-hand"])
     _area, inbox, _step, _shared = _mirror_step(left)
     assert inbox.counts["remove playlist"] == 0 and "were put in it" in inbox.detail
-    assert (provider.opened, provider.reads) == (1, 1)
+    assert (provider.opened, provider.reads) == (1, 2)
+
+
+def test_a_track_put_in_and_swapped_since_is_not_named_from_the_old_list(left, monkeypatch):
+    """Every agreed track is on the old list, and one more that is no longer there (R-3008)."""
+    provider = _served(left, monkeypatch, ["r1", "r2", "put-now"], ["r1", "r2", "put-before"])
+    _area, inbox, step, _shared = _mirror_step(left)
+    assert inbox.counts["remove playlist"] == 0
+    assert "served stale: it declares 3 track(s) and served 3" in inbox.detail
+    for said in ("were put in it", "put-before", "delete this playlist"):
+        assert said not in inbox.detail and said not in step.items[0]["why"]
+    provider.old = None
+    _area, inbox, _step, _shared = _mirror_step(left)
+    assert "1 track(s) were put in it" in inbox.detail
 
 
 def test_an_unconfirmed_add_of_the_mirrors_own_retires_nothing_on_an_old_list(world, monkeypatch):

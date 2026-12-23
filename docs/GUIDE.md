@@ -1717,10 +1717,11 @@ crate match run /path/to/tracklist.txt
   downloaded playlist that says one of its tracks is filed. `export set` and the set builder
   ask once more before they say you took a track off, and the account mirror before
   it reads one as your edit, or removes a batch that left INBOX or says you took a
-  track off it, though not yet before it says you put one in.
+  track off it or put one in.
   `sync removed` asks once more where a track a pass downloaded from the playlist is
-  missing, and `organize` and `export archive` where one `export set` added is, before
-  either calls it taken off. A track you moved off
+  missing, and of every synced playlist before it offers a row, and `organize` and
+  `export archive` where a track `export set` added is missing, and before either files
+  a set as taken because the library holds its tracks. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
@@ -2793,7 +2794,12 @@ not been measured.
   with the track count and the last updated stamp the account listed just
   before the read, so running `crate sync removed` again, with or without a
   higher ceiling, reads only what is left, and the stop says how many are
-  held. A held read is used for six hours after it was made, and only while
+  held. **A run about to offer a row reads each synced playlist once more** and asks
+  Tidal whether that list is from before a change (R-3008), since an old one can lack a
+  track you put on it since: on an account of 717 synced playlists about 5,250 calls in
+  all, five hours at the default line, where a run that offers nothing makes about 2,270.
+  That is held as well, so a stop there goes on with the playlists still to ask, and the
+  stop says how many. A held read is used for six hours after it was made, and only while
   the account still lists the playlist with that count and stamp, so a
   playlist you or Cratekit wrote since is read again. `crate sync pair` keeps
   its own reads in the same file (U1115), and a read either makes keeps the
@@ -2801,7 +2807,7 @@ not been measured.
   when it holds as many tracks as the account counts and the stamp is at
   least half an hour old, since the service serves a playlist's old tracks for
   minutes after a change; a playlist changed lately is read on every run until
-  then. A playlist the account lists with no stamp, one it does not list,
+  then, twice where a row would be offered. A playlist the account lists with no stamp, one it does not list,
   one that holds a track twice (its count then differs from the tracks
   read), the hearts, and a playlist gone, unreadable, short or empty are read
   on every run. Runs that need more than the hour's line of 1,125 calls go on in the

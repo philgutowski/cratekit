@@ -14,6 +14,9 @@ The rules are :mod:`cratekit.sync.removed`'s; this is the order a person meets t
   so a run the call ceiling or the hour's line stops is continued by running
   it again, which reads only what is left and any playlist the account's
   listing shows written since;
+* once a row would be offered, each is read once more and asked about past its
+  start, since an old list lacks a track put on it since (R-3008), and the plan is
+  taken again where that changed what one holds;
 * a row every other answer offers is asked last whether the service took it
   off, not a person (R-2650): the account is opened at the first question,
   each release asked once, and every row kept so is named in the warnings
@@ -53,7 +56,7 @@ from __future__ import annotations
 
 import dataclasses
 import shlex
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -410,13 +413,19 @@ def _stopped(cause: Cause, kept: removed_kept.SyncedReads) -> Cause:
             f"removed again, with or without a higher ceiling, reads only the rest; "
             f"nothing is offered from a run stopped part way"
         )
+    if kept.asking:
+        said += (
+            f"; a row would be offered, so each is read once more to ask whether its list "
+            f"is from before a change, {len(kept.asking)} of them still to ask"
+        )
     return dataclasses.replace(
         cause, message=f"{cause.message}{said}", detail={**dict(cause.detail or {}), "kept": standing}
     )
 
 
 def _read_synced(
-    cfg, found, *, every: bool, record_now: bool = True
+    cfg, found, *, every: bool, record_now: bool = True,
+    offers_a_row: Callable[[dict[str, removed.Listing]], bool] | None = None,
 ) -> tuple[dict[str, removed.Listing], removed_kept.SyncedReads | None]:
     """The account's reads, recorded in the not found record (U320), and the held reads.
 
@@ -425,7 +434,8 @@ def _read_synced(
     unreadable one costs none, and written once after, unless ``record_now`` is
     false, so that ``--retire``'s abort writes nothing to it. Each playlist read
     whole is kept as it goes (R-1716), and the store is written on the way out
-    whatever stops the run.
+    whatever stops the run. ``offers_a_row`` says whether a plan over the reads would
+    offer one, and only then is each asked about past its start (R-3008).
     """
     record = unavailable.UnavailableRecord(cfg)
     sightings = record.read()
@@ -439,7 +449,8 @@ def _read_synced(
     kept = removed_kept.SyncedReads(cfg, moment)
     try:
         reads = _read_through(
-            cfg, account, found, every=every, kept=kept, sightings=sightings, moment=moment
+            cfg, account, found, every=every, kept=kept, sightings=sightings, moment=moment,
+            offers_a_row=offers_a_row,
         )
     except jobs.Parked as exc:
         kept.flush()
@@ -452,7 +463,8 @@ def _read_synced(
 
 
 def _read_through(
-    cfg, account, found, *, every: bool, kept: removed_kept.SyncedReads, sightings, moment
+    cfg, account, found, *, every: bool, kept: removed_kept.SyncedReads, sightings, moment,
+    offers_a_row: Callable[[dict[str, removed.Listing]], bool] | None = None,
 ) -> dict[str, removed.Listing]:
     """:func:`_read_synced`'s reads, each playlist through ``kept``."""
     from cratekit.modules.outbound import pairs
@@ -491,6 +503,15 @@ def _read_through(
         reads.update(removed.read_account(account, others, **asked))
         if not every:
             reads[removed.HEARTS] = removed.read_hearts(account)
+        if offers_a_row is not None and offers_a_row(reads):
+            # "ON NO OTHER SYNCED PLAYLIST" IS READ OFF EVERY ONE, and an old list as long
+            # as its count lacks a track put on since with nothing to say so (R-3008).
+            unasked = [
+                one for one, listing in reads.items()
+                if one != removed.HEARTS and listing.state == removed.READ and not listing.asked
+            ]
+            kept.asking.update(unasked)
+            reads.update(removed.read_account(account, unasked, **asked, ask=True))
     return reads
 
 
@@ -783,18 +804,29 @@ def sync_removed(ctx) -> Envelope:
     recorded = record.read()
     offers = _offers(cfg)
     with rb_writer.read_only_copy(rb_writer.live_db_path(cfg), cfg=cfg) as db:
-        reads, kept = _read_synced(cfg, found, every=False)
-        before = removed.held_withdrawn(recorded, reads)
-        plan = removed.plan_removed(
-            cfg,
-            db,
-            records=records,
-            found=found,
-            reads=reads,
-            offers=offers,
-            unreadable=len(unreadable),
-            before=before,
-        )
+
+        def planned(reads):
+            before = removed.held_withdrawn(recorded, reads)
+            return dict(reads), before, removed.plan_removed(
+                cfg,
+                db,
+                records=records,
+                found=found,
+                reads=reads,
+                offers=offers,
+                unreadable=len(unreadable),
+                before=before,
+            )
+
+        first: list[Any] = []
+
+        def offers_a_row(reads) -> bool:
+            first[:] = planned(reads)
+            return bool(first[-1].offered)
+
+        reads, kept = _read_synced(cfg, found, every=False, offers_a_row=offers_a_row)
+        # TAKEN AGAIN ONLY WHERE ASKING CHANGED WHAT A PLAYLIST HOLDS (R-3008).
+        _over, before, plan = first if first and first[0] == reads else planned(reads)
     _record_withdrawn(record, recorded, before, plan)
     data = payload(plan)
     warnings = warnings_of(plan, offers) + _kept_warnings(kept, reads)

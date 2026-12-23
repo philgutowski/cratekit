@@ -48,10 +48,11 @@ CHECK PROVED MOVED IS LET GO WHOLE (U1144, :meth:`SyncedReads.drop`): a track
 the service relinks to a new release keeps the count and the stamp, so the mark
 alone would vouch for the old read, and every verb reads that playlist again.
 
-A READ THAT LACKS A TRACK A DOWNLOAD RECORDED is trusted by ``sync removed`` only
-where that track was asked about when the read was made (R-2998): the other two
-verbs keep a list nobody doubted, which can be from before a change though it is
-as long as the count and the stamp is settled.
+A READ ASKED ABOUT PAST ITS START SAYS SO (:data:`ASKED`, R-3008). One that lacks a
+track a download recorded is trusted by ``sync removed`` only where it was (R-2998),
+and so is every one before a row is offered: the other two verbs keep a list nobody
+doubted, which can be from before a change though it is as long as the count and the
+stamp is settled.
 
 Written as it goes, every :data:`FLUSH_EVERY` changes and on the way out, the
 call ceiling's park and the hour's included, so a stopped run keeps what it
@@ -132,7 +133,8 @@ class Mark:
         return stamped is not None and moment - stamped >= SETTLED
 
 
-#: The field naming each recorded track a held read lacks and was asked about (R-2998).
+#: The field saying a held read was asked about past its start, at each hundred, and stood
+#: (R-3008). A list of tracks there is an earlier build's, and reads as not asked.
 ASKED = "asked"
 
 #: The fields this module writes of a held read; any other is another verb's (U1115).
@@ -232,6 +234,8 @@ class SyncedReads:
         #: The playlists this run took from the store, and read and held.
         self.used: dict[str, None] = {}
         self.kept: dict[str, None] = {}
+        #: The playlists this run set out to ask about past their start and has not yet (R-3008).
+        self.asking: set[str] = set()
         #: The playlists this run dropped, each with when it read it not whole.
         self.dropped: dict[str, datetime] = {}
         self._unwritten = 0
@@ -248,8 +252,8 @@ class SyncedReads:
     ) -> removed.Listing | None:
         """The held read of ``account`` when the listing says it stands, else ``None``.
 
-        One that lacks a track of ``expected`` stands only where that track was
-        asked about when it was made (:data:`ASKED`, R-2998).
+        One that lacks a track of ``expected`` stands only where it was asked
+        about when it was made (:data:`ASKED`, R-2998).
         """
         mark = mark_of(shown)
         entry = self.entries.get(account)
@@ -266,7 +270,8 @@ class SyncedReads:
         )
         if refs is None or isrcs is None or recordings is None:
             return None
-        if set(expected) - refs - (_strings(entry.get(ASKED)) or frozenset()):
+        asked = entry.get(ASKED) is True
+        if set(expected) - refs and not asked:
             return None
         self.used[account] = None
         return removed.Listing(
@@ -277,6 +282,7 @@ class SyncedReads:
             isrcs=isrcs,
             recordings=recordings,
             tracks=_tracks(entry.get("tracks")) or {},
+            asked=asked,
         )
 
     def tracks(
@@ -331,7 +337,6 @@ class SyncedReads:
         *,
         extra: Mapping[str, Any] | None = None,
         at: datetime | None = None,
-        asked: Collection[str] = (),
     ) -> None:
         """Hold a read made now, read whole and agreeing with a settled mark; else drop an older one.
 
@@ -339,9 +344,11 @@ class SyncedReads:
         beside these; ``at`` is when the read was made, now unless given. A
         read under the mark an entry was held under KEEPS THAT ENTRY'S OTHER
         FIELDS, since the account says the playlist is the one they were read
-        from. ``asked`` is each track it lacks that it was asked about past its
-        start (R-2998), and goes with the read it was asked of.
+        from. Whether it was asked about past its start goes with the read (R-3008).
         """
+        # READ NOW, so not one this run took from the store, though it may have first.
+        self.used.pop(account, None)
+        self.asking.discard(account)
         mark = mark_of(shown)
         moment = at or unavailable.now()
         if (
@@ -372,7 +379,7 @@ class SyncedReads:
             "refs": sorted(listing.refs),
             "isrcs": sorted(listing.isrcs),
             "recordings": sorted(listing.recordings),
-            **({ASKED: sorted(asked)} if asked else {}),
+            **({ASKED: True} if listing.asked else {}),
         }
         if set(listing.tracks) == set(listing.refs):
             # EVERY TRACK NAMED, or ``swipe unlist`` would read a missing one as off it.
