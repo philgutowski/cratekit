@@ -723,10 +723,9 @@ def _asked_or_refuse(cfg: config.Config, unnamed: Sequence[jobs.Job]) -> dict[st
             raise _job_refused(
                 job.job_id,
                 f"recorded no account playlist name for {identity}, and the account {held}, "
-                f"so no INBOX playlist is its",
+                f"so its playlist cannot be named",
                 steps=(
-                    f"leave {job.job_id} out: its tracks land in, or stay in, the batch's own "
-                    f"playlist",
+                    f"leave {job.job_id} out: its tracks land, or stay, where they do without it",
                     "or, when the account holds the playlist under another identifier, queue "
                     "that one with crate intake playlist, run its job and name it instead",
                 ),
@@ -755,8 +754,8 @@ def named_jobs(
     THE SECOND SOURCE OF CLAIMS beside a pass's jobs: the same jobs a pass would
     have queued, named by hand. EACH REFUSES BY NAME unless it is a SUCCEEDED
     account playlist job of this library, queued by hand and so carrying no
-    run (a pass's job is its pass's claim), so a landing or a split never
-    guesses which playlist its files came from. In the order the jobs were
+    run (a pass's job is its pass's claim) and no source (a verb's job is part
+    of a playlist that verb keeps), so a landing or a split never guesses which playlist its files came from. In the order the jobs were
     queued, as a pass's are, so the order typed is never another plan.
 
     A RECORDED NAME IS NEVER ASKED FOR AGAIN. A job that recorded none, queued
@@ -789,6 +788,16 @@ def named_jobs(
                     job_id,
                     f"a pass queued, so its landing and refill take --pass "
                     f"{missing_cli.synced_name(run)}",
+                )
+            queued_by = str((job.payload or {}).get("source_id") or "")
+            if queued_by:
+                # A VERB'S JOB UNDER NO PASS (U1205 review), ``sync pair``'s or the
+                # account mirror's: the tracks its playlist lacked, never the whole
+                # playlist, which that verb keeps, ``sync mark --job``'s rule.
+                raise _job_refused(
+                    job_id,
+                    f"{queued_by} queued, not crate intake playlist run by hand, so it "
+                    f"holds part of its playlist only",
                 )
             if job.state is not jobs.JobState.SUCCEEDED:
                 raise _job_refused(job_id, f"is {job.state}, not succeeded")

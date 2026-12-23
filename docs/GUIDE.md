@@ -2076,10 +2076,11 @@ library owns in the account playlist's order, the rows a job left named with
 why, and each recorded with its job beside the account, so `inbox refill`,
 `inbox rotate`, the account mirror and a rerun of the jobs read it as a pass's.
 Each job must be a succeeded intake playlist job on this library, queued by
-hand, as `crate job list` names it; any other, a hearts job among them,
+hand, as `crate job list` names it; any other, a hearts job, a pass's and
+one `sync pair` or `organize` queued among them,
 refuses by name and nothing moves. The playlist's name is the one the job
-recorded when it was queued, never read again. A job queued before jobs
-recorded it (U1205) has its name read from the account by the playlist it
+recorded when it was queued, never read again. A job that recorded none, one
+queued before U1205 or with that warning, has its name read from the account by the playlist it
 froze, and the gate shows it under `names read from the account`; when the
 account does not answer, or no longer lists the playlist as its own, the job
 is refused `intake-jobs-unusable`, saying which and what to do. `inbox split`

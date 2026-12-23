@@ -18,7 +18,8 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import account_playlists, batch_name
 from cratekit.intake import cli as intake_cli
 from cratekit.label import catalogue
-from cratekit.sync import pair_read, playlists, removed
+from cratekit.organize import mirror_downloads
+from cratekit.sync import pair_model, pair_read, playlists, removed
 from tests.cli_drive import drive
 from tests.intake.test_workers import Track
 from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, catalogue_factory
@@ -324,6 +325,30 @@ def test_a_job_that_can_never_be_named_refuses_before_the_account_is_asked(taken
     _unnamed(*ids)
     _refused(_land([*ids, "no-such-job-1"]), account_playlists.JOBS_UNUSABLE)
     assert fake.account_listings == 0
+
+
+@pytest.mark.parametrize("queued_by", ["account-mirror", "playlist-pair"])
+def test_a_job_a_verb_queued_is_never_a_hand_job_and_the_account_is_not_asked(
+        taken, queued_by):
+    """Round one: the account lists what the mirror keeps, so its job took a name here."""
+    cfg, root_id, ids, fake = taken
+    tracks = {"tid-New1": {"artist": "Probe", "title": "New1", "ref": "tid-New1"}}
+    if queued_by == mirror_downloads.SOURCE_ID:
+        (job_id,) = mirror_downloads.write(
+            cfg, mirror_downloads.Planned(queue={WARM_ID: ("Sunset Warmup", tracks)}))
+    else:
+        assert queued_by == pair_model.PAIR_SOURCE
+        with jobs.open_store() as store:
+            job_id = intake_cli.queue_playlist(
+                store, cfg, handler_key="intake.playlist", reference=WARM_ID, tracks=tracks,
+                source_id=queued_by, name="Sunset Warmup").job_id
+    code, ran = drive(["intake", "playlist", "--job", job_id])
+    assert code == int(ExitCode.OK) and ran["data"]["state"] == "succeeded", ran
+    before = _inbox(cfg, root_id)
+    cause = _refused(_land([ids[1], job_id]), account_playlists.JOBS_UNUSABLE)["cause"]
+    assert repr(job_id) in cause["message"] and queued_by in cause["message"]
+    assert fake.account_listings == 0
+    assert _inbox(cfg, root_id) == before
 
 
 # ── every other reader of the name ─────────────────────────────────────────

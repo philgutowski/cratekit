@@ -273,7 +273,7 @@ answered as above. A batch they already landed as one is split with `crate
 same without `--rehearse` to answer `inbox.split.approve` as `session` over
 the equal rehearsal; it adopts an INBOX playlist of a planned name Phillip
 made by hand, and a landing with `--jobs` refuses one, saying to split. A job
-that recorded no account name, queued before U1205, has it read from the
+that recorded no account name, an older one, has it read from the
 account and shown on the gate, so the account must answer. A job
 it refuses by name is named in the report and nothing moves.
 

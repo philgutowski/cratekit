@@ -85,3 +85,14 @@ surface = "user"
 tests = ["tests/test_hand_jobs_named_u1205.py"]
 old = '''records=records, asked_already=plan.asked,'''
 new = '''records=records, asked_already=(),'''
+
+[[rows]]
+id = "A6_a_verbs_job_is_no_hand_job"
+description = "named_jobs: a job sync pair or the account mirror queued is taken as a hand job"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py", "tests/test_inbox_split.py"]
+old = '''            if queued_by:
+                # A VERB'''
+new = '''            if False:
+                # A VERB'''
