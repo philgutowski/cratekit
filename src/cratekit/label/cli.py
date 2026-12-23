@@ -11,7 +11,7 @@ releases, and ``crate label import`` runs the sweep worker over one label.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Container
+from collections.abc import Callable, Container, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -713,7 +713,10 @@ def playlist_listing_or_refuse(
 
 
 def playlist_listing_judged(
-    found: catalogue.Catalogue, reference: str
+    found: catalogue.Catalogue,
+    reference: str,
+    *,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
 ) -> tuple[list, catalogue.ListingShortfall | None, str]:
     """:func:`playlist_listing_or_refuse`, with the client's unpaged read beside the window (U226).
 
@@ -725,12 +728,22 @@ def playlist_listing_judged(
     agree short of the count, :func:`cratekit.acquire.listing.read_is_stale`
     asks past where they ended, and ``WINDOW_STALE`` rows must not be planned
     from either, nor their shortfall called withheld (R-2926).
+
+    ``doubt`` is given by a caller that knows the playlist was written lately: where
+    a listing's track ids first are not what it expects, None when they are. One
+    that is not short and is doubted may be the list from before that write, so
+    :func:`cratekit.acquire.listing.start_is_stale` asks once more, and it is
+    ``WINDOW_STALE`` too (R-2942). Not given, nothing more is asked.
     """
-    return _listed(found, reference, current=True)
+    return _listed(found, reference, current=True, doubt=doubt)
 
 
 def _listed(
-    found: catalogue.Catalogue, reference: str, *, current: bool
+    found: catalogue.Catalogue,
+    reference: str,
+    *,
+    current: bool,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
 ) -> tuple[list, catalogue.ListingShortfall | None, str]:
     """The two listings' one body and one boundary, see :func:`playlist_listing_or_refuse`."""
     with catalogue.translated(lambda exc: _refused(
@@ -758,7 +771,13 @@ def _listed(
                 rows = unpaged
             elif window == listing.WINDOW_AGREES and listing.read_is_stale(playlist, paged, pages):
                 window = listing.WINDOW_STALE
-        return rows, catalogue.ListingShortfall.of(rows, declared), window
+        short = catalogue.ListingShortfall.of(rows, declared)
+        if doubt is not None and short is None and window != listing.WINDOW_LAGS:
+            ids = [listing.row_id(row) for row in rows]
+            differs = doubt(ids)
+            if differs is not None and listing.start_is_stale(playlist, ids, differs):
+                window = listing.WINDOW_STALE
+        return rows, short, window
 
 
 #: The warning code a harvest carries when its playlist listed short (R-515).

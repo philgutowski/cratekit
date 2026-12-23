@@ -298,7 +298,10 @@ def check(
             account_id = one.target.account_id or ours[one.target.key]
             try:
                 # READ AS THE PLAN READ IT (R-1264), with its unpaged read beside (U226).
-                listing = intake_cli.list_playlist_readable(found, account_id, current=True)
+                listing = intake_cli.list_playlist_readable(
+                    found, account_id, current=True,
+                    doubt=_as_planned(one, of(one), document.pairs.get(account_id)),
+                )
             except CratekitError as exc:
                 if exc.cause.reason not in BROUGHT_REASONS:
                     raise
@@ -326,13 +329,19 @@ def check(
                 continue
             if listing.window == provider_listing.WINDOW_STALE:
                 # R-2926. Served from before a recent change, so never read as withheld.
+                short = listing.short
+                served = (
+                    f"it declares {short.declared} track(s) and served {short.listed}"
+                    if short is not None
+                    else f"it was synced lately and served {len(listing.order)} track(s) "
+                    f"other than the plan's"
+                )
                 moved.append(
                     Moved(
                         ACCOUNT_SIDE,
                         account_id,
                         one.name,
-                        f"was served stale: it declares {listing.short.declared} track(s) and "
-                        f"served {listing.short.listed}, and a read from further on does "
+                        f"was served stale: {served}, and a read from further on does "
                         f"not agree with them, so they are from before a recent change",
                         lags=True,
                     )
@@ -801,6 +810,36 @@ def _beyond(one: PairPlan, now: Sequence[str], *, ordering: bool = False) -> str
         ):
             parts.append("was reordered")
     return " and ".join(parts) + (" since the plan" if parts else "")
+
+
+
+def _as_planned(one: PairPlan, steps: PairSteps, held: Any) -> Any:
+    """What tells where the check's listing is not one it would write over, None for a pair not written lately (R-2942).
+
+    A LISTING THE CHECK WOULD REFUSE is asked about once more, since one served from
+    before the pair's last write, as long as its count, would be said to have moved
+    and send the person to a new run, leaving behind what this one still owes. One
+    the check takes asks nothing, so a write costs no more than it did.
+    """
+    from cratekit.sync import pair_held, pair_read
+
+    if steps.has(STEP_ACCOUNT):
+        written = steps.get(STEP_ACCOUNT)
+    elif held is not None and held.synced:
+        written = held.synced
+    else:
+        return None
+    if not pair_held.lately(pair_read.moment(written)):
+        return None
+    unread = {named.remote_id for named in one.unread}
+
+    def doubt(ids: Sequence[str]) -> int | None:
+        now = tuple(track for track in dict.fromkeys(ids) if track not in unread)
+        if one.target.new or steps.has(STEP_ACCOUNT):
+            return 0 if _beyond(one, now, ordering=_ordered_by_this_run(one, steps)) else None
+        return pair_held.first_difference(now, one.account_now)
+
+    return doubt
 
 
 

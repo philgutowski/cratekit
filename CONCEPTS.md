@@ -676,7 +676,10 @@ unplayable). Listings report "N declared, M listed, K withheld by the provider"
 and carry the shortfall beside the rows; which tracks is never known. A listing
 short because its read is **stale** is not withheld: `sync pair` asks again from
 where it ended, and tracks it had not listed mean the read is from before a recent
-change (R-2926).
+change (R-2926). A stale read can also be as long as the count, after a change that
+adds as many as it removes: `sync pair` asks once more where
+the pair was synced in the last six hours and the list is not the one that sync
+left (R-2942).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).

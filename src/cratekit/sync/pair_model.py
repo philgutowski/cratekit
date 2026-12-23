@@ -283,8 +283,11 @@ def _lagging(account_id: str, name: str) -> CratekitError:
 
 
 
-def _served_stale(target: Target, name: str, short: Any) -> CratekitError:
-    """The pair held whole for this run, its account side served stale and short of its count (R-2926).
+def _served_stale(target: Target, name: str, short: Any, listed: int = 0) -> CratekitError:
+    """The pair held whole for this run, its account side served from before a change (R-2926).
+
+    ``short`` is its shortfall, or None for a listing of ``listed`` tracks that is
+    as long as its count or longer (R-2942).
 
     NEVER CALLED WITHHELD: a read from further on does not agree with the listing. Held as :func:`_lagging` holds a pair, so an order still owed
     stays owed. The message names the retry, since a sync of every pair shows
@@ -296,11 +299,15 @@ def _served_stale(target: Target, name: str, short: Any) -> CratekitError:
         if not target.marked:
             retry += ["--rekordbox", target.rekordbox_id]
     command = shlex.join(retry)
+    served = (
+        f"declares {short.declared} track(s) and served {short.listed}"
+        if short is not None
+        else f"was synced lately and served {listed} track(s) other than that sync left"
+    )
     return refuse(
         LAGGING,
-        f"the account playlist {name or target.account_id} declares {short.declared} "
-        f"track(s) and served {short.listed}, and a read from further on does not agree "
-        f"with them, so what it served is from before a recent change; the "
+        f"the account playlist {name or target.account_id} {served}, and a read from "
+        f"further on does not agree with them, so what it served is from before a recent change; the "
         f"pair was not synced this run and nothing was recorded for it, and {command} "
         f"tries it again in a few minutes",
         steps=(
@@ -311,8 +318,8 @@ def _served_stale(target: Target, name: str, short: Any) -> CratekitError:
         detail={
             "account_id": target.account_id,
             "problem": "read-stale",
-            "declared": short.declared,
-            "listed": short.listed,
+            **({"declared": short.declared} if short is not None else {}),
+            "listed": short.listed if short is not None else listed,
         },
     )
 

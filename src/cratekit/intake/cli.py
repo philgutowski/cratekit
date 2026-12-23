@@ -13,7 +13,7 @@ nobody recognised is a report; a set nobody answered is a failure.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -244,7 +244,11 @@ def set_aside(row: object) -> Unreadable:
 
 
 def list_playlist_readable(
-    found: catalogue.Catalogue, reference: str, *, current: bool = False
+    found: catalogue.Catalogue,
+    reference: str,
+    *,
+    current: bool = False,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
 ) -> Readable:
     """:func:`list_playlist_declared`, with a row the reader refuses set aside, not fatal (U213).
 
@@ -252,7 +256,8 @@ def list_playlist_readable(
     with no title must not stop every other playlist. A single playlist verb
     keeps :func:`list_playlist_declared`, whose refusal is the answer there.
     ``current`` also reads the client's unpaged read beside the window (U226)
-    for a caller that plans a write from the order it reads.
+    for a caller that plans a write from the order it reads, and ``doubt``,
+    read only with it, doubts a listing as long as its count (R-2942).
 
     The listing as a whole still refuses where the declared reader does,
     since a track with no id cannot be named, set aside or asked about.
@@ -261,7 +266,9 @@ def list_playlist_readable(
 
     window = listing.WINDOW_AGREES
     if current:
-        rows, short, window = label_cli.playlist_listing_judged(found, reference)
+        rows, short, window = label_cli.playlist_listing_judged(
+            found, reference, doubt=doubt
+        )
     else:
         rows, short = label_cli.playlist_listing_or_refuse(found, reference)
     read: list[Wanted] = []
