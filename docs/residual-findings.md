@@ -595,3 +595,60 @@ its playlist is named there by its identifier alone.
 taken off the playlist by hand. Not driven on the live account.
 
 **Closes when:** the listing can name what it withholds. Ledger only.
+
+---
+
+## R-2930. An artist or label written where crate tag measure cannot tell a name from other words is kept on both sides, or shared too widely
+
+**Found:** at the review of #1736, U1203, 2026-12-22.
+
+**The mechanism.** `measure.keys_of` reads names from the artist tag, the title and
+its version. A guest in brackets ahead of a title, `(Cy) Low Tide`, does not
+take that title apart, and a remixer with no credit anywhere cannot be known.
+The other way, a label or a mood in a version's brackets, `[Kept Records]` or
+`(Sunset Mix)`, reads as a maker, so tracks sharing it are taken out of training.
+
+**Measured cost.** The first is a missed key, driven on `keys_of` alone. The second
+costs training tracks and never a fair score: on 1,200 made up tracks with a
+label and a mix word on 171 each, every part still learned from over 660. The
+report's table of what each part was taught on shows a library where it costs more.
+
+**Closes when:** the attended measurement shows a part taught on few tracks.
+Ledger only.
+
+---
+
+## R-2931. A guess the tag write log does not hold, or on a file whose name said nothing, reads as a genre of no known source
+
+**Found:** at the build and review of #1736, U1203, 2026-12-22.
+
+**The mechanism.** `crate tag measure` knows a guess by this machine's tag write
+log, whose lines are kept 90 days, and follows its file through a rename by the
+recording or the words of its name. A guess older than the log, one written on
+another machine, and one on a file named by a number and then renamed leave
+nothing to tie, so the file counts as a track with no known source.
+
+**Measured cost.** None in the figures that decide, which use only tracks whose
+genre is on record. The second figures, with the tracks of no known source, may
+learn from such a guess. The report says the day the log begins and how many
+logged guesses no track answers to.
+
+**Closes when:** a genre's writer is kept on the file or in a record that does not
+expire. Ledger only.
+
+---
+
+## R-2932. The rule crate tag measure scores beside the model has no playlist votes, where a sync pass gives tag guess some
+
+**Found:** at the review of #1736, U1203, 2026-12-22.
+
+**The mechanism.** `tag guess` weighs an artist's other tracks and, in a sync pass,
+the genres of the playlists a track came in with. A landed track keeps no record
+of those playlists, so `measure.Rule` gives the planner the artist's tracks alone.
+
+**Measured cost.** On one made up playlist of five tracks of one genre the planner
+answers and the measured rule does not, so the rule's share right is a floor.
+The report and the guide both say so.
+
+**Closes when:** the attended measurement is read with it in mind, or a pass keeps
+which playlists each track came in with. Ledger only.
