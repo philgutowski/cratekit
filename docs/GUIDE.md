@@ -4503,7 +4503,8 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
-- A track the mirror added whose landing Tidal did not confirm is still the
+- A track the mirror added whose landing Tidal did not confirm, or whose folder
+  stopped on an error before the mirror finished it (R-2992), is still the
   mirror's own (R-2986). While rekordbox still files it there, the next organize
   agrees it when the playlist lists it and asks for it again when it does not, so a
   track you take off in between is put back once; once rekordbox does not, it is
