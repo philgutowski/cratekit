@@ -50,6 +50,13 @@ SIGNALS = frozenset({SIGNAL_VOX, SIGNAL_PLAYLIST})
 # The tagging package owns these names; a test pins the two equal.
 VOCABULARY_SOURCES: tuple[str, ...] = ("deezer", "discogs")
 
+# The source genres a match with no finer word may be filed by (U1210), each one
+# folder's own word. By name, never by what the aliases say of a word, which
+# would file Pop as Dance / Pop. Left out on purpose: Electronic, too coarse;
+# Funk / Soul, two folders; Pop and Rock, each wider than one folder, Rock taking
+# in new wave and synth pop. Which folder a word files in stays the taxonomy's.
+SOURCE_GENRES_WRITTEN: Mapping[str, tuple[str, ...]] = {"discogs": ("Hip Hop", "Jazz")}
+
 # Sources Phillip retired whose table a copy may still declare: skipped at
 # load, so the copy keeps working, and read by nothing (U1070, Cyanite).
 RETIRED_VOCABULARY_SOURCES: frozenset[str] = frozenset({"cyanite"})

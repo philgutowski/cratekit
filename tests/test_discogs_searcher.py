@@ -906,6 +906,73 @@ def test_a_pressing_with_no_style_gives_way_to_one_with_styles():
     assert hit.source_genre == "Deep House" and hit.genre is not None
 
 
+def _one(number: int, **words) -> dict:
+    return {"search": results(number), "releases": {number: release(number, **words)}}
+
+
+@pytest.mark.parametrize(
+    "genre, tag_written, bucket", [("Hip Hop", "Hip-Hop", "hip_hop"), ("Jazz", "Jazz", "jazz")])
+def test_a_release_with_no_style_files_by_a_genre_that_is_a_folders_word(genre, tag_written, bucket):
+    """U1210. The record says the word was the release's genre."""
+    seen: list[str] = []
+    hit = searcher(routed(**_one(71, styles=(), genres=(genre,)), seen=seen))(ARTIST, TITLE)
+    assert (hit.genre, hit.source, hit.source_genre) == (tag_written, searchers.DISCOGS, genre)
+    assert routing.resolve_bucket(TAXONOMY, tag_written).bucket_id == bucket
+    answered = discogs_answer(hit)
+    assert (answered.source_genre, answered.word_kind) == (genre, "genre")
+    assert not any(url.startswith(searchers.BEATPORT_SEARCH) for url in seen)
+
+
+def test_a_style_is_recorded_as_a_style_and_beatports_word_as_neither():
+    hit = searcher(routed(**_one(72, styles=("Deep House",), genres=("Jazz",))))(ARTIST, TITLE)
+    assert (hit.source_genre, discogs_answer(hit).word_kind) == ("Deep House", "style")
+    assert [one.word_kind for one in hit.answers if one.source != searchers.DISCOGS] == [""]
+
+
+def test_a_style_no_folder_holds_is_never_covered_by_the_genre():
+    hit = searcher(routed(**_one(73, styles=("Hauntological Hymnals",), genres=("Hip Hop",))))(
+        ARTIST, TITLE)
+    assert (hit.genre, hit.source_genre) == (None, "Hauntological Hymnals")
+    assert discogs_answer(hit).word_kind == "style"
+
+
+@pytest.mark.parametrize("genres", [
+    ("Electronic",), ("Funk / Soul",), ("Pop",), ("Rock",), ("Reggae",), ("Classical",), (),
+    ("Electronic", "Hip Hop"), ("Hip Hop", "Electronic"), ("Hip Hop", "Jazz"),
+], ids=" and ".join)
+def test_a_genre_that_is_not_one_folder_stays_a_decline_and_beatport_is_asked(genres):
+    """Rock, Pop, Reggae and Classical name a folder by alias and are still not taken."""
+    beatport = _beatport_page([_beatport_track(ARTIST, TITLE, BUCKET_GENRE)])
+    one = _one(74, styles=(), genres=genres)
+    alone = searcher(routed(**one))(ARTIST, TITLE)
+    assert (alone.genre, alone.source_genre) == (None, "")
+    assert discogs_answer(alone).word_kind == ""
+    assert searcher(routed(**one, beatport=beatport))(ARTIST, TITLE).source == searchers.BEATPORT
+
+
+@pytest.mark.parametrize("style, genre", [("Deep House", "Deep House"), ("Hauntological Hymnals", None)])
+def test_a_later_pressing_with_a_style_wins_over_one_with_a_genre_alone(style, genre):
+    fetch = routed(search=results(75, 76), releases={
+        75: release(75, styles=(), genres=("Hip Hop",)), 76: release(76, styles=(style,))})
+    hit = searcher(fetch)(ARTIST, TITLE)
+    assert (hit.genre, hit.source_genre) == (genre, style)
+
+
+def test_an_unread_pressing_outranks_one_with_a_genre_alone():
+    fetch = routed(search=results(77, 78), releases={
+        77: release(77, styles=(), genres=("Jazz",)), 78: searchers.Fetched(note="down", status=500)})
+    hit = searcher(fetch)(ARTIST, TITLE)
+    assert hit.genre is None and searchers.DISCOGS in hit.unread
+
+
+def test_a_genre_is_filed_by_the_librarys_own_taxonomy_and_declines_with_no_folder(monkeypatch):
+    """A copy naming no folder for the word declines, naming it as the unmapped word."""
+    monkeypatch.setattr(searchers, "choose_word", lambda *_a, **_k: None)
+    hit = searcher(routed(**_one(79, styles=(), genres=("Jazz",))))(ARTIST, TITLE)
+    assert (hit.genre, hit.source_genre) == (None, "Jazz")
+    assert discogs_answer(hit).word_kind == "genre"
+
+
 def test_a_file_searched_only_for_its_picture_is_not_counted_as_owed_discogs(monkeypatch):
     """R6. It already has a genre, so Discogs was owed it nothing."""
     summary = _summarised(

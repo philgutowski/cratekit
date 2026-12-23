@@ -1339,7 +1339,8 @@ words = [
 # finer style, tagged mostly by DJs and collectors, and the styles are what a
 # folder is chosen by: the first of a release's styles, in Discogs' order, that
 # names a folder by the rule above is the one written. Its genres, Electronic
-# or Funk / Soul, are too coarse to choose by and are not read here.
+# or Funk / Soul, are too coarse to choose by and are not read here, save that a
+# release with no style and the one genre Hip Hop or Jazz files by it (U1210).
 #
 # MEASURED on 2026-11-12 against this template: Disco, Deep House, House, Tech
 # House, Afro House, Funk, Balearic, Downtempo, Minimal, Progressive House and

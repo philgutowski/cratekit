@@ -1,7 +1,8 @@
 """Ask the record catalogues what a track's genre is, or say why nobody answered.
 
 DISCOGS, THEN BEATPORT (U282). Discogs, :mod:`cratekit.tagging.discogs`, is
-asked first: it answers per release with styles collectors tagged, and in the
+asked first: it answers per release with styles collectors tagged, or with a
+genre when a release has none (U1210), and in the
 live trial of 2026-11-13 matched nine of ten files while Beatport refused every
 lookup. Beatport is asked when Discogs gives no genre, and for the cover, which
 Discogs never names, :mod:`cratekit.tagging.shops`. Traxsource and Bandcamp,
@@ -415,6 +416,7 @@ def _answers(
             source_genre=said[source].source_genre,
             note=said[source].note,
             question=said[source].question,
+            word_kind=said[source].word_kind,
         )
         if source in said
         else SourceAnswer(source=source, answer=NOT_ASKED, note=why.get(source, ""))
