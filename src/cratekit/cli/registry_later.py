@@ -1006,6 +1006,20 @@ LATER_VERBS: tuple[Entry, ...] = (
         writes=frozenset({"files"}), destructive=True, taxonomy_terms=("genre_energy",),
         doctor_checks=("library.mounted",),
     ),
+    # ── How well a model of the library's own names a genre (U1203) ──────────
+    Entry(
+        name="tag.measure",
+        summary=(
+            "measure how well a small model trained on the library's own tracks names a "
+            "genre, against tag guess's rule; writes a report and no genre"
+        ),
+        module="cratekit.cli.verbs.tag_measure", builder="build", handler_key="tag.measure",
+        # No feature row or source script. The ``vocals`` extra's network listens.
+        module_id="vocals", extras="vocals", extras_modules=("torch", "panns_inference"),
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Library scoped state files need the library, but are not ``writes``.
+        doctor_checks=("library.mounted", "binary.ffmpeg"),
+    ),
     # ── Tracks taken off a downloaded playlist (U287) ───────────────────────
     Entry(
         name="sync.removed",

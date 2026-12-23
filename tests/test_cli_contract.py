@@ -1138,6 +1138,7 @@ def _sample_arguments(entry: registry.Entry, monkeypatch=None) -> list[str]:
         "tag.peak": ["999999"],  # U1125. A row gone: left, gated, a no op.
         "tag.backlog": [],  # U292. It reads the collection and writes nothing.
         "tag.campaign": [],  # U294. An empty backlog: NO_OP after the acknowledgment and gate.
+        "tag.measure": [],  # U1203. The library root holds no audio, so NO_OP.
         "tag.guess": [str(library)],  # U172. The library root holds no audio, so NO_OP.
         "inbox.rotate": _intake_cut_over,  # U111. The intake tree native: an empty plan, asked.
         # U134. Lazy: the tree cut over, one account pass run, no INBOX playlist, so NO_OP.
