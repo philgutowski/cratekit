@@ -1,0 +1,157 @@
+name = "r3021"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_refusal_not_doubted"
+description = "_write_account: a refused track is never held against an earlier failed add"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            maybe = doubted()
+'''
+new = '''
+            maybe = frozenset()
+'''
+
+[[rows]]
+id = "R2_every_refusal_doubted"
+description = "_write_account: every refused track is left not known, no earlier failed add asked for"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            before = tuple(track for track in what.refused if track in maybe)
+'''
+new = '''
+            before = tuple(what.refused)
+'''
+
+[[rows]]
+id = "R3_asked_not_recorded"
+description = "_write_account: an add that failed records nothing of what it asked for"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            steps.mark(STEP_ASKED, {**_asked(steps), **dict.fromkeys(unknown, at)})
+'''
+new = '''
+            pass
+'''
+
+[[rows]]
+id = "R4_asked_not_carried"
+description = "_write_account: what a failed add asked for is not carried past its run"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+dict.fromkeys(unknown, at)})
+            steps.carry()
+'''
+new = '''
+dict.fromkeys(unknown, at)})
+'''
+
+[[rows]]
+id = "R5_later_request_not_recorded"
+description = "_write_account: only a first request that failed records what it asked for"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            unknown = came[0].unconfirmed if came else one.account_adds
+'''
+new = '''
+            unknown = () if came else one.account_adds
+'''
+
+[[rows]]
+id = "R6_landed_recorded_as_asked"
+description = "_write_account: a track an earlier request's answer named is recorded as not known"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            unknown = came[0].unconfirmed if came else one.account_adds
+'''
+new = '''
+            unknown = one.account_adds
+'''
+
+[[rows]]
+id = "R7_time_not_renewed"
+description = "_write_account: an add that fails again keeps the first failure's time"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+{**_asked(steps), **dict.fromkeys(unknown, at)}'''
+new = '''
+{**dict.fromkeys(unknown, at), **_asked(steps)}'''
+
+[[rows]]
+id = "R8_never_past"
+description = "asked_lately: a failed add is doubted however long ago it was"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if moment is not None and lately(moment):
+'''
+new = '''
+                if moment is not None:
+'''
+
+[[rows]]
+id = "R9_past_a_snapshot"
+description = "asked_lately: a failed add from before the pair's last snapshot is doubted"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            if began is None or not since(began) or not isinstance(tracks, Mapping):
+'''
+new = '''
+            if began is None or not isinstance(tracks, Mapping):
+'''
+
+[[rows]]
+id = "R10_unread_moment"
+description = "asked_lately: an add whose moment does not read is doubted for good"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if moment is not None and lately(moment):
+'''
+new = '''
+                if moment is None or lately(moment):
+'''
+
+[[rows]]
+id = "R11_another_pairs"
+description = "asked_lately: another pair's failed add is read as this one's"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            if not isinstance(steps, Mapping) or _account_of(key, steps, new=new, made=made) != account_id:
+'''
+new = '''
+            if not isinstance(steps, Mapping):
+'''
+
+[[rows]]
+id = "R12_marked_since"
+description = "since_snapshot: a write begun before the pair was marked is read as its own"
+file = "src/cratekit/sync/pair_read.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    if marked is not None and began < marked:
+'''
+new = '''
+    if False:
+'''
