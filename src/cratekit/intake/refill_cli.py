@@ -28,6 +28,7 @@ from cratekit.cli.output import Envelope, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, tree_registry
 from cratekit.core.cause import Outcome
 from cratekit.intake import (
+    account_playlists,
     land_cli,
     land_native,
     refill,
@@ -138,6 +139,7 @@ def facts(plan: refill.RefillPlan) -> dict[str, Any]:
             for one in plan.targets
         ],
         "writes": "memberships only: no content row, no playlist row, no file",
+        **account_playlists.asked_facts(plan.asked),
     }
 
 

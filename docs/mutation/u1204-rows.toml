@@ -1,0 +1,245 @@
+name = "u1204"
+pass_kind = "light"
+
+[[rows]]
+id = "M01_mapping_wins"
+description = "home_of: ignore the mapped entry, so the same name rule places every twin"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''    if mapped is not None:
+        return _mapped_home('''
+new = '''    if False:
+        return _mapped_home('''
+
+[[rows]]
+id = "M02_top_shut_by_name"
+description = "_mapped_home: drop the refusal of a tree, year, foreign or keep folder as a top"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''why = _shut_why(folder.top_id, top, shut) or _marked_why(name, top, shut) or folder.why'''
+new = '''why = _marked_why(name, top, shut) or folder.why'''
+
+[[rows]]
+id = "M03_inner_tree"
+description = "_mapped_home: accept an inner folder the registry records as a tree"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''if not why and folder.folder_id and folder.folder_id in shut.roots:'''
+new = '''if False:'''
+
+[[rows]]
+id = "M04_favourites_inner"
+description = "_mapped_home: accept an inner folder that holds the favourites"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''elif shut.favorites in folder.held:'''
+new = '''elif False:'''
+
+[[rows]]
+id = "M05_two_inner"
+description = "_find_mapped: take a home though the top holds two folders of its name"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''at=f"in {top!r}"
+    )
+    if why or not inner:
+        return replace(folder, why=why)'''
+new = '''at=f"in {top!r}"
+    )
+    if why or not inner:
+        return folder'''
+
+[[rows]]
+id = "M06_two_tops"
+description = "_find_mapped: take a home to be made though rekordbox holds two tops of its name"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''at="at the root"
+    )
+    if why or not node:
+        return replace(folder, why=why)'''
+new = '''at="at the root"
+    )
+    if why or not node:
+        return folder'''
+
+[[rows]]
+id = "M07_mapped_to_unmapped"
+description = "plan_moves: a mapped twin whose playlist left for an unmapped folder is not left alone"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''if sits.above and entry is None and not twice:'''
+new = '''if False:'''
+
+[[rows]]
+id = "M08_seat_mapped"
+description = "_seat: a twin in a mapped home is never read, so it never follows its playlist"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''found = playlist_pair.read_playlist(db, playlist_id) if mapped else None'''
+new = '''found = None'''
+
+[[rows]]
+id = "M09_seat_by_hand"
+description = "_seat: a twin under any two folders of the mapped names is taken, whatever top holds it"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''if not name or not removed.same_name(mapped[name], top):'''
+new = '''if not name:'''
+
+[[rows]]
+id = "M10_seat_why"
+description = "plan_moves: a twin in one of two folders of one name is moved"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''if folder is None or sits.why:'''
+new = '''if folder is None:'''
+
+[[rows]]
+id = "M11_seat_twin_only_plain"
+description = "_stands: only the folder row is read again, so a second or new top is not stale"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''return (now.folder_id, now.top_id, now.why) == (planned.folder_id, planned.top_id, planned.why)'''
+new = '''return now.folder_id == planned.folder_id'''
+
+[[rows]]
+id = "M12_still_seated"
+description = "_still_seated: a mapped twin moved after the plan is written still"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''or not found.plain or found.ancestors != one.above:'''
+new = '''or not found.plain:'''
+
+[[rows]]
+id = "M13_mark"
+description = "_mapped_home: a top one invisible mark from a keep folder is made"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''or _marked_why(name, top, shut) or'''
+new = '''or'''
+
+[[rows]]
+id = "M14_inside_checked"
+description = "addition_violations: a folder made in a top is not checked to be in it"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''parent == within[key] if key in within else parent in rb_writer.ROOT_PARENT_SENTINELS'''
+new = '''key in within or parent in rb_writer.ROOT_PARENT_SENTINELS'''
+
+[[rows]]
+id = "M15_beside_top"
+description = "addition_violations: a folder made in a standing top admits a change at the root"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''beside_top = any(key not in within for key in folders)'''
+new = '''beside_top = bool(folders)'''
+
+[[rows]]
+id = "M16_absent"
+description = "places: a mapped folder the account does not hold is not named"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''absent=tuple(one for one in homes if one not in there),'''
+new = '''absent=(),'''
+
+[[rows]]
+id = "M17_mapped_read"
+description = "places: a mapped folder rekordbox does not name at its root is never read"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py"]
+old = '''if not named and removed.shadow_key(text) not in held:'''
+new = '''if removed.shadow_key(text) not in held:'''
+
+[[rows]]
+id = "M18_digest_unmapped"
+description = "Folder: an unmapped folder digests a top too, so every plan digest changes"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py", "tests/test_twin_homes_mapped_landing.py", "tests/test_twin_homes_landing.py"]
+old = '''        if self.top:
+            shown["top"]'''
+new = '''        if True:
+            shown["top"]'''
+
+[[rows]]
+id = "M19_moves_makes_no_twin"
+description = "sync twins --moves plans the twins to make too"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py"]
+old = '''plan = _planned_moves(cfg) if moves_only else planned(cfg, job_ids)'''
+new = '''plan = planned(cfg, job_ids)'''
+
+[[rows]]
+id = "M20_held"
+description = "sync_owned_step: a move is planned beside an owned twin waiting"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_twin_moves.py"]
+old = '''    if twins_waiting:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "M21_left_warns"
+description = "sync_owned_step: a move the verb left is no warn row"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_twin_moves.py"]
+old = '''if failed or unread or record.get("left") else "info"'''
+new = '''if failed or unread else "info"'''
+
+[[rows]]
+id = "M22_pair_listed"
+description = "discover: an unpaired playlist under a mapped top is made on the account"
+file = "src/cratekit/sync/pair_discover.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py"]
+old = '''elif _attribute(top) == FOLDER and _is_named(top_name, mapped):'''
+new = '''elif False:'''
+
+[[rows]]
+id = "M23_mapping_wins_back"
+description = "pair home_of: the new playlist of a mapped folder is made as a pair in the root folder of its name"
+file = "src/cratekit/sync/pair_discover.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped.py"]
+old = '''if _is_named(folder, twin_homes or ()):'''
+new = '''if False:'''
+
+[[rows]]
+id = "M24_landing_note"
+description = "land: a mapped folder the account does not hold is not said"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped_landing.py"]
+old = '''    if absent:
+        notes.append(_note(TWINS_FOLDER_ABSENT'''
+new = '''    if False:
+        notes.append(_note(TWINS_FOLDER_ABSENT'''
+
+[[rows]]
+id = "M25_twin_planned"
+description = "land: a mapped twin on the landing screen is not read as planned"
+file = "src/cratekit/intake/land_native.py"
+surface = "user"
+tests = ["tests/test_twin_homes_mapped_landing.py", "tests/test_sync_land_twin_moves.py"]
+old = '''for folder, top in (homes or {}).items():'''
+new = '''for folder, top in ():'''

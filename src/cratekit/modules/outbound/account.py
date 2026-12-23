@@ -155,7 +155,9 @@ def _session_refused(exc: BaseException) -> bool:
     return False
 
 
-def provider_failure(exc: BaseException, doing: str) -> CratekitError:
+def provider_failure(
+    exc: BaseException, doing: str, *, detail: dict[str, str] | None = None
+) -> CratekitError:
     """One provider call's failure, as the cause of the ITEM that made it.
 
     ITEM SCOPE ON PURPOSE: the job engine fails that item and claims the next,
@@ -167,7 +169,8 @@ def provider_failure(exc: BaseException, doing: str) -> CratekitError:
     session (a 401, or the client's authentication error) with the item queued
     rather than failing it (R-2191); a 403 alone may be about the one item, so
     it is marked ``refused`` and fails the item, or a heart the account may not
-    add would park every resume on it (R-2236). Everything else is a wait.
+    add would park every resume on it (R-2236). Everything else is a wait, which
+    carries ``detail``.
     """
     if isinstance(exc, CratekitError):
         return exc
@@ -188,6 +191,7 @@ def provider_failure(exc: BaseException, doing: str) -> CratekitError:
         remedy=Remedy.RETRY_LATER,
         scope=Scope.ITEM,
         origin=("outbound", "account"),
+        detail=detail,
     )
 
 

@@ -44,6 +44,13 @@ left waiting from an earlier pass is withdrawn so. Whoever answers the pass's
 gates answers it; nothing here makes it answerable by the app on rekordbox
 quit. ``summary["rotate"]`` says what came of it, under the note ``rotate``.
 
+A TWIN'S MOVE IS PLANNED THE SAME WAY (U1204), just before the rotation and
+only while ``outbound.twin_homes`` maps a folder: ``sync twins --moves`` under
+its own run, rehearsed under it and left waiting at ``sync.twins.approve``, or
+no gate when no twin's home changed. Beside a landing waiting at its gate none
+is planned, since that landing may make the same folders. ``summary["twin_moves"]``
+says what came of it, under the note ``twin_moves``.
+
 THE SETS ARE ARCHIVED THE SAME WAY (U1202): after the rotation, ``organize
 --only sets --if-writes`` is dispatched under its own run with no answer and
 left waiting at ``organize.account.apply``, so a set playlist whose tracks the
@@ -111,15 +118,18 @@ TWIN = "twins"
 ROTATE = "rotate"
 #: U1159. The account mirror, for no job: its own note and summary key.
 MIRROR = "mirror"
+#: U1204. The twins whose home changed, for no job: its own note and summary key.
+MOVES = "twin_moves"
 #: U1202. The set archive, for no job: its own note and summary key.
 SETS = "sets"
 VERBS = {
-    MARK: "sync.mark", TWIN: "sync.twins", ROTATE: "inbox.rotate", MIRROR: "organize",
-    SETS: "organize",
+    MARK: "sync.mark", TWIN: "sync.twins", MOVES: "sync.twins", ROTATE: "inbox.rotate",
+    MIRROR: "organize", SETS: "organize",
 }
 #: Each verb's one gate and the option that answers it writing nothing.
 GATES = {
-    MARK: "sync.mark.confirm", TWIN: "sync.twins.approve", ROTATE: "inbox.rotate.approve",
+    MARK: "sync.mark.confirm", TWIN: "sync.twins.approve", MOVES: "sync.twins.approve",
+    ROTATE: "inbox.rotate.approve",
     # ``organize_cli.ACCOUNT_GATE``, named here so this layer imports no module's verb.
     MIRROR: "organize.account.apply", SETS: "organize.account.apply",
 }
@@ -127,6 +137,13 @@ ABORT = "abort"
 #: U1172. The warning ``sync twins`` names each twin it leaves unmade by, why
 #: beside it (``twins_cli.LEFT``, named here so this layer imports no module's verb).
 TWINS_LEFT = "sync-twins-left"
+#: U1204. The warnings ``sync twins --moves`` names what it did not move by: a
+#: twin it left, and a mapped folder the account does not hold.
+MOVES_LEFT = ("sync-twins-not-moved", "sync-twins-folder-absent")
+#: The moves' command line, as a run's record keeps it.
+MOVES_ARGV = ("sync", "twins", "--moves")
+MOVES_NOTE = "twin_moves"
+MOVES_KEY = "twin_moves"
 #: The rotation's command line, as a run's record keeps it: no empty gate is left.
 ROTATE_ARGV = ("inbox", "rotate", "--if-writes")
 ROTATE_NOTE = "rotate"
@@ -163,8 +180,11 @@ INBOX_UNREAD = "inbox-unread"
 #: Each verb rehearsed under its waiting run, the words that rehearse it, and
 #: what its messages call what it writes: the twin when the rule requires,
 #: the rotation always, since every write of it is a change.
-REHEARSED_WITH = {TWIN: ("--rehearse", "--if-required"), ROTATE: ("--rehearse",)}
-CALLED = {TWIN: "the twin", ROTATE: "the rotation"}
+REHEARSED_WITH = {
+    TWIN: ("--rehearse", "--if-required"), MOVES: ("--rehearse", "--if-required"),
+    ROTATE: ("--rehearse",),
+}
+CALLED = {TWIN: "the twin", MOVES: "the move", ROTATE: "the rotation"}
 
 #: ``summary["owned_gates"][n]["state"]``: its gate waits under ``run``; there
 #: was nothing to plan, the playlist already marked or twinned; the run left
@@ -174,6 +194,8 @@ WAITING = "waiting"
 SAME = "same"
 WITHDRAWN = "withdrawn"
 UNPLANNED = sync_pair_step.PAIRS_UNPLANNED
+#: U1204. The twins' moves alone: put off while an owned playlist's twin waits.
+HELD = "held"
 
 #: ``rehearsal["verdict"]``, as the pair step spells them (U1095).
 REHEARSED = "rehearsed"
@@ -200,6 +222,8 @@ def argv_of(verb: str, job_id: str) -> tuple[str, ...]:
     """The command line of ``verb`` for one job, as a run's record keeps it; the rotation's has none."""
     if verb == ROTATE:
         return ROTATE_ARGV
+    if verb == MOVES:
+        return MOVES_ARGV
     if verb == MIRROR:
         return MIRROR_ARGV
     if verb == SETS:
@@ -352,6 +376,32 @@ def plan_rotate(chain: tail.Chain) -> dict[str, Any]:
     return _plan_alone(chain, ROTATE, ROTATE_NOTE, ROTATE_KEY, "a rotation")
 
 
+def plan_twin_moves(chain: tail.Chain) -> dict[str, Any]:
+    """The twins whose home changed planned to their gate, as :func:`plan_rotate` plans INBOX's rotation (U1204).
+
+    A warn row too while a twin could not move or a mapped folder is not on
+    the account, which the row names. None is planned while a twin of an owned
+    whole playlist waits, as beside a landing: it may make the same folders, so
+    the second of the two answered would refuse as stale. The next pass plans it.
+    """
+    twins_waiting = [
+        str(one.get("run")) for one in chain.summary.get(SUMMARY_KEY) or ()
+        if one.get("verb") == TWIN and one.get("state") == WAITING
+    ]
+    if twins_waiting:
+        record = _record(
+            MOVES, "", HELD, message=(
+                f"no move of twins is planned while {len(twins_waiting)} twin(s) wait to be "
+                f"made under run {', '.join(twins_waiting)}, which may make the same folders; "
+                f"the next pass plans it once they are answered"
+            ),
+        )
+        chain.summary[MOVES_KEY] = record
+        chain.note(MOVES_NOTE, "info", record["message"])
+        return record
+    return _plan_alone(chain, MOVES, MOVES_NOTE, MOVES_KEY, "a move of twins")
+
+
 def plan_sets(chain: tail.Chain) -> dict[str, Any]:
     """The set archive planned to its gate, in place when a run of it waits unanswered (U1202).
 
@@ -380,7 +430,9 @@ def _plan_alone(
         )
         record = {**record, "unread_runs": list(unread)}
     chain.summary[key] = record
-    chain.note(note, "warn" if failed or unread or record.get("refused") else "info", said)
+    # A TWIN LEFT IS A WARNING; a set left is one still waiting for its tracks.
+    left = record.get("refused") or (verb == MOVES and record.get("left"))
+    chain.note(note, "warn" if failed or unread or left else "info", said)
     return record
 
 
@@ -824,11 +876,12 @@ def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict
     command = _command(verb, job_id)
     if cause is None:
         if code == int(ExitCode.OK) and envelope.get("outcome") in ("ok", "no_op"):
-            left = _left_said(envelope) if verb == TWIN else ""
+            left = _left_said(envelope, _LEFT_CODES.get(verb, ()))
             if left:
+                did = "moved" if verb == MOVES else "made"
                 return _record(
                     verb, job_id, SAME, left=left,
-                    message=f"{command} made no twin, so no gate waits: {left}",
+                    message=f"{command} {did} no twin, so no gate waits: {left}",
                 )
             return _record(
                 verb, job_id, SAME, message=f"{command} had nothing to plan, so no gate waits",
@@ -855,8 +908,12 @@ def read(verb: str, job_id: str, code: int, envelope: Mapping[str, Any]) -> dict
     )
 
 
-def _left_said(envelope: Mapping[str, Any]) -> str:
-    """Why ``sync twins`` left a twin unmade, as its warning says it, or empty (U1172).
+#: The warnings that say why each verb left a twin as it was.
+_LEFT_CODES = {TWIN: (TWINS_LEFT,), MOVES: MOVES_LEFT}
+
+
+def _left_said(envelope: Mapping[str, Any], codes: Collection[str]) -> str:
+    """Why ``sync twins`` left a twin unmade or unmoved, as its warnings say it, or empty (U1172).
 
     Two folders of the year's name at the top leave it no folder to make it in,
     which the pass's line says rather than that there was nothing to plan.
@@ -864,7 +921,7 @@ def _left_said(envelope: Mapping[str, Any]) -> str:
     said = [
         str(one.get("message") or "")
         for one in envelope.get("warnings") or ()
-        if isinstance(one, Mapping) and one.get("code") == TWINS_LEFT
+        if isinstance(one, Mapping) and one.get("code") in codes
     ]
     return "; ".join(one for one in said if one)
 
@@ -970,10 +1027,10 @@ def _said(chain: tail.Chain, planned: list[dict[str, Any]], unread: list[str]) -
 
 
 __all__ = [
-    "ABORT", "FAILED", "GATES", "MARK", "MIRROR", "MIRROR_ARGV", "MIRROR_HELD", "MIRROR_KEY",
-    "MIRROR_NOTE", "NOTE", "REHEARSED", "ROTATE", "ROTATE_ARGV", "ROTATE_KEY",
+    "ABORT", "FAILED", "GATES", "HELD", "MARK", "MIRROR", "MIRROR_ARGV", "MIRROR_HELD", "MIRROR_KEY",
+    "MIRROR_NOTE", "MOVES", "MOVES_ARGV", "MOVES_KEY", "MOVES_NOTE", "NOTE", "REHEARSED", "ROTATE", "ROTATE_ARGV", "ROTATE_KEY",
     "ROTATE_NOTE", "SAME", "SETS", "SETS_ARGV", "SETS_KEY", "SETS_NOTE", "SKIPPED", "SUMMARY_KEY",
     "TWIN", "UNPLANNED", "VERBS", "WAITING", "WITHDRAWN", "Waiting", "argv_of", "left_waiting",
-    "mirror_held", "plan_mirror", "plan_owned", "plan_rotate", "plan_sets", "read", "read_mirror", "read_sets",
+    "mirror_held", "plan_mirror", "plan_owned", "plan_rotate", "plan_sets", "plan_twin_moves", "read", "read_mirror", "read_sets",
     "rehearse", "waiting_runs",
 ]
