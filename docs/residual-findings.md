@@ -1781,6 +1781,8 @@ run, or a process is found that writes one playlist twice. Ledger only.
 
 ## R-2986. The account mirror records what a playlist agreed on without a track its add left unconfirmed, so the product's own add later reads as a person's
 
+**Closed 2026-12-23, #1803.** The ledger keeps an unconfirmed add beside `agreed`, with when it was asked for; one the account lists is read as agreed and one it does not is asked for again (`mirror_edits.agreed_with`, `docs/restart/r2986.md`).
+
 **Found:** round one's review of R-2941, #1794, 2026-12-23.
 
 **The mechanism.** `mirror.apply` hands `ledger.record_mirror_agreed` the tracks known
