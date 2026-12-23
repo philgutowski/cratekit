@@ -45,8 +45,9 @@ stands, a never agreed queuing playlist's base is read without the track, as it
 stood at the queue (U230); an agreed snapshot is never lifted.
 
 AN ADD LEFT UNCONFIRMED IS THE PRODUCT'S (R-2986): a track the mirror asked for on a
-playlist and could not say had landed, or stopped before agreeing (R-2992), is read as agreed there once the account lists
-it (:func:`agreed_with`), and one it does not list is in no snapshot.
+playlist and could not say had landed, or stopped before agreeing (R-2992), is read
+as agreed there once the account lists it (:func:`agreed_with`), and one it does not
+list is in no snapshot.
 
 HELD IS NEITHER CARRIED NOR UNDONE: the library and the account are left as
 they are and the gate names it. A playlist never agreed reads its account side

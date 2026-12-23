@@ -1917,6 +1917,8 @@ reader that says a track was taken off does the same before it says so (`playlis
 
 ## R-2992. A mirror add that landed before a later write of the same folder failed is read next as a person's
 
+**Closed 2026-12-23, #1810.** Each track is recorded as asked for before its add is sent, by that ask's own time, and read as the unconfirmed ones are (`mirror.apply`, `docs/restart/r2992.md`).
+
 **Found:** at round one of the review of R-2986, #1803, 2026-12-23.
 
 **The mechanism.** `mirror.apply` records what each playlist agreed on once every
@@ -1972,7 +1974,9 @@ there within an hour of an ask that never landed is read as the mirror.
 **Measured cost.** Driven by the reviewer on the stand in: asked for thirty days before,
 rekordbox no longer files it, one other track hidden, and a person's add of it with no
 added time is taken off again with nothing said. With a time, the hour's rule tells it
-apart. No provider was driven that gives no time.
+apart. No provider was driven that gives no time. Amended by R-2992, #1810: an add that
+raised with nothing sent leaves the word too, so the hour's case above no longer needs
+an unconfirmed add, only one that failed.
 
 **Closes when:** an ask older than the window needs a known added time to be read as the
 mirror's. Ledger only.

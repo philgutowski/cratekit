@@ -15,6 +15,11 @@ playlist's track comes off, the second removal raises, and the first row is then
 filed back where it was. The next `crate organize` plans "taken off on the account"
 and unfiles the row, an edit nobody made. The code is the same without R-2992.
 
+The opposite cost, driven by the reviewer with and without R-2992: a row moved from Low
+to High of one genre in rekordbox, its add and its removal both landed, the removal's
+own call then raised or the next one did, and the row was then unfiled. The next
+organize plans "taken off Low on the account, left in High" and files it back.
+
 **Closes when:** a track the mirror took off leaves the playlist's snapshot as the
 removal lands, or is recorded before it is sent, driven through organize with a raise
 on the folder's next removal and with one after a landed removal. It earns an issue,
