@@ -228,15 +228,15 @@ def test_a_file_another_verb_rewrote_is_named_by_no_step(phone, offline):
 # A dislike whose row left before the rehearsal began
 
 
-def _stopped(monkeypatch, sending) -> None:
-    """A pass that took the row out and stopped before its file."""
+def _stopped(monkeypatch, sending, *rows: str) -> None:
+    """A pass that took each row out and stopped before its file."""
     real = deletion_run.finish_removed
 
     def stops(*_args, **_kwargs):
         raise RuntimeError("stopped part way")
 
     monkeypatch.setattr(deletion_run, "finish_removed", stops)
-    sending(("1", "dislike"), status=409)
+    sending(*((row, "dislike") for row in rows or ("1",)), status=409)
     monkeypatch.setattr(deletion_run, "finish_removed", real)
 
 
@@ -307,9 +307,9 @@ def test_the_file_macos_keeps_beside_a_finished_track_leaves_with_it(phone, offl
     _said_as_the_defect(_judged(before), cfg, _music(cfg), beside=False)
 
 
-@pytest.mark.parametrize("stray", ["none", "another file", "a new file"])
+@pytest.mark.parametrize("stray", ["none", "another file", "a new file", "a folder in it remade"])
 def test_a_folder_nobody_watches_is_judged_by_what_left_and_what_was_rewritten_in_it(
-        phone, offline, stray):
+        phone, tmp_path, offline, stray):
     """As a landing watches the year: one file of a batch disliked and the genre of another chosen."""
     cfg, sending = phone
     music = _music(cfg)
@@ -321,6 +321,7 @@ def test_a_folder_nobody_watches_is_judged_by_what_left_and_what_was_rewritten_i
             _file(cfg, row).rename(at)
             conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = ?", (str(at), row))
         conn.commit()
+    (held / "Deeper").mkdir()
     os.utime(held, ns=(1, 1))
     before = rehearsal.witness(cfg, (music,))
     sending(("1", "dislike"), ("2", "genre", AFRO.display), folder="Music/Made Up")
@@ -330,10 +331,59 @@ def test_a_folder_nobody_watches_is_judged_by_what_left_and_what_was_rewritten_i
         assert tags.write_tags(held / "track 3.flac", {"energylevel": 9})
     elif stray == "a new file":
         (held / "new.flac").write_bytes(b"audio")
+    elif stray == "a folder in it remade":
+        (held / "Deeper").rename(tmp_path / "aside")
+        (held / "Deeper").mkdir()
     if stray == "none":
         _said_as_moved(_judged(before), cfg, music)
     else:
         _said_as_the_defect(_judged(before), cfg, music)
+
+
+def _unfinished(monkeypatch, cfg, row: str) -> None:
+    """The Trash refuses the file of ``row`` and takes any other."""
+    real = deletion_run._moved_to_trash
+
+    def refuses(resolved, *, home):
+        return "a made up refusal" if Path(resolved) == _file(cfg, row) else real(resolved, home=home)
+
+    monkeypatch.setattr(deletion_run, "_moved_to_trash", refuses)
+
+
+def test_a_removal_a_later_pass_adds_to_names_its_rows_files_no_more(phone, offline, monkeypatch):
+    """Two rows left before the rehearsal; the pass finishes one file and the Trash refuses the
+    other, which stays, and the database moves by a genre. That other file, gone, is nobody's."""
+    cfg, sending = phone
+    _stopped(monkeypatch, sending, "1", "2")
+    before = _watched(cfg)
+    _unfinished(monkeypatch, cfg, "2")
+    sending(("3", "genre", AFRO.display))
+    assert not _file(cfg, "1").exists() and _file(cfg, "2").exists()
+    _said_as_moved(_judged(before), cfg, _music(cfg))
+    _file(cfg, "2").unlink()
+    _said_as_the_defect(_judged(before), cfg, _music(cfg))
+
+
+def test_a_file_landed_where_a_finished_one_was_is_not_the_removals(phone, offline, monkeypatch):
+    """Nor is the file macOS keeps beside it, with a pass adding to the same record meanwhile."""
+    cfg, sending = phone
+    _stopped(monkeypatch, sending, "1", "2")
+    _unfinished(monkeypatch, cfg, "2")
+    sending.again()
+    assert not _file(cfg, "1").exists()
+    beside = _file(cfg, "1").with_name("._track 1.flac")
+    for one in (_file(cfg, "1"), beside):
+        one.write_bytes(b"landed again")
+    before = _watched(cfg)
+    (record,) = [one for one in session.records(cfg) if one.workflow == engine.WORKFLOW]
+    with file_steps.noted(cfg, record, _file(cfg, "2")):
+        _file(cfg, "2").unlink()
+    _alone_moved(_judged(before), _music(cfg))
+    beside.unlink()
+    _said_as_the_defect(_judged(before), cfg, _music(cfg), beside=False)
+    _commit(cfg)
+    _file(cfg, "1").unlink()
+    _said_as_the_defect(_judged(before), cfg, _music(cfg))
 
 
 # The notes
@@ -400,6 +450,24 @@ def test_a_rehearsals_own_body_notes_nothing(phone, offline):
     assert file_steps.KEY not in record.detail
     sending(("2", "genre", AFRO.display))
     _said_as_the_defect(_judged(before), cfg, _music(cfg))
+
+
+def test_a_file_that_cannot_be_read_is_noted_as_one_no_listing_holds(cfg, tmp_path, monkeypatch):
+    record = session.SessionRecord(session_id="made-up", workflow=engine.WORKFLOW, started="")
+    session.log_dir(cfg).mkdir(parents=True, exist_ok=True)
+    file = tmp_path / "one.flac"
+    file.write_bytes(b"one")
+    was = file.lstat()
+
+    def refuses(path):
+        raise PermissionError(path)
+
+    with file_steps.noted(cfg, record, file):
+        monkeypatch.setattr(file_steps.os, "lstat", refuses)
+    monkeypatch.undo()
+    entry = ("one.flac", was.st_size, was.st_mtime_ns, was.st_ino, False)
+    swiped = rehearsal._Swiped(steps=file_steps.taken([record]))
+    assert swiped.steps and not swiped.led(str(file), entry, None)
 
 
 def test_the_database_that_moved_beside_a_rewritten_file_is_named_too(phone, offline):

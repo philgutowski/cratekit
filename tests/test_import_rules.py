@@ -187,7 +187,7 @@ TOGGLE_HOMES = {
 #: trade was open: it replaces no name a feature package used, and the alternatives were
 #: a copy of the rule in adopt or a wrapper on Config that hides it from this count.
 #:
-#: 2026-12-23, R-2987, asked of the orchestrator for #1805, raised by one for
+#: 2026-12-23, R-2987, approved by the orchestrator for #1805, raised by one for
 #: session.write_record, the one atomic writer of a session record, by which a swipe
 #: pass notes each music file it rewrites or trashes as it goes, so a rehearsal beside
 #: it follows the file. No trade was open: record_commit would say a commit landed that
