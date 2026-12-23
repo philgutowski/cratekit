@@ -792,6 +792,17 @@ def plan(
                 )
                 steps.append(PlaylistPlan(source.name, UNREADABLE, mine.remote_id, why=why))
                 continue
+            if listing.stale:
+                # R-2939. Written from it, a track already there is added again
+                # and one put on since is never seen.
+                why = (
+                    f"served stale: it declares {listing.declared} track(s) and served "
+                    f"{listing.listed}, and a read from further on does not agree with them, so "
+                    f"they are from before a recent change and it is left as it is; wait a few "
+                    f"minutes, then run crate organize again"
+                )
+                steps.append(PlaylistPlan(source.name, UNREADABLE, mine.remote_id, why=why))
+                continue
             hold = holds.get(source.name, Hold())
             steps.append(_reused(source, mine, listing, placed, hold, matcher))
             continue

@@ -1037,7 +1037,9 @@ def plan_backfill(
         # ONE PLAYLIST'S LISTING NEVER STOPS THE OTHERS (U213): a per playlist
         # refusal leaves that twin, named.
         try:
-            listing = intake_cli.list_playlist_readable(found, account_id)
+            listing = intake_cli.list_playlist_readable(
+                found, account_id, again="run crate sync twins again"
+            )
         except CratekitError as exc:
             if exc.cause.reason not in PER_PLAYLIST_REASONS:
                 raise

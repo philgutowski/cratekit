@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import shutil
@@ -719,3 +720,65 @@ def test_a_mirror_made_before_u201_is_agreed_by_its_first_run_and_an_edit_after_
     _area, step = machine.run()
     assert step.state == PLANNED
     assert machine.places("1") == {("Tech House", "Med")}
+
+
+# R-2939: a mirrored playlist served stale is left as it is
+
+
+def test_the_adapter_says_a_stale_listing_is_stale_and_keeps_nothing_of_it(installed):
+    from tests.test_outbound_order import _adapter
+    from tests.test_outbound_stale_count import Behind, BehindClient, SwappedClient, _names
+
+    provider = Behind(_names(0, 58))
+    provider.served_first = 8
+    account = _adapter(installed, provider, client=SwappedClient)
+    listing = account.playlist_listing("mine")
+    assert (listing.listed, listing.declared, listing.short, listing.stale) == (8, 58, True, True)
+    assert provider.reads == 2
+    provider.served_first = None
+    assert account.playlist_tracks("mine") == tuple(provider.members)
+    hidden = Behind(_names(0, 58))
+    hidden.hidden = {"t4"}
+    listing = _adapter(installed, hidden, client=BehindClient).playlist_listing("mine")
+    assert (listing.listed, listing.short, listing.stale) == (57, True, False)
+    # TWO MORE FOR A SHORT PAGE AND NONE FOR A WHOLE ONE, spent before organize's
+    # estimate reads what its plan spent.
+    assert hidden.reads == 3
+    whole = Behind(_names(0, 58))
+    assert not _adapter(installed, whole, client=BehindClient).playlist_listing("mine").stale
+    assert whole.reads == 1
+
+
+def test_a_mirrored_playlist_served_stale_is_left_and_the_next_run_carries_its_edit(
+    machine, monkeypatch
+):
+    low = machine.remote("Deep House Low")
+    machine.move_on_account()
+    real, stale = machine.account.playlist_listing, {low}
+
+    def listing(playlist_id):
+        read = real(playlist_id)
+        if playlist_id not in stale:
+            return read
+        # Served from before the change: a track since taken off, the others not there.
+        return dataclasses.replace(
+            read, names={"old": ("Probe", "Old")}, added={}, listed=1, declared=2, stale=True
+        )
+
+    monkeypatch.setattr(machine.account, "playlist_listing", listing)
+    before = ledger.mirror_folders(machine.cfg)["Deep House"].playlists["Deep House Low"].agreed
+    held = machine.held("Deep House Low")
+    area, _step = machine.run()
+    assert machine.held("Deep House Low") == held, "written from a stale listing"
+    after = ledger.mirror_folders(machine.cfg)["Deep House"].playlists["Deep House Low"].agreed
+    assert after == before, "a stale listing moved the snapshot"
+    (left,) = [
+        item for one in area.steps for item in one.items
+        if item.get("playlist") == "Deep House Low" and item.get("why")
+    ]
+    assert left["action"] == mirror.UNREADABLE
+    assert "declares 2 track(s) and served 1" in left["why"]
+    assert "run crate organize again" in left["why"]
+    stale.clear()
+    machine.run()
+    machine.plans_nothing()

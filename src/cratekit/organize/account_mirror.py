@@ -763,6 +763,9 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
                 listing = None
             else:
                 reading.listings[mine.remote_id] = listing
+                if listing.stale:
+                    # R-2939. NO EDIT IS READ OFF A STALE LISTING, as off a failed one.
+                    listing = None
             read.append(edits.Mirrored(
                 place=place,
                 account=(mine.agreed or frozenset()) if listing is None else frozenset(listing.names),

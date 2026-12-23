@@ -24,6 +24,7 @@ from tests.label_fakes import (
     FakePagedPlaylist,
     FakeRelease,
     FakeTrack,
+    StalePlaylist,
     UnlistablePlaylist,
     UnreadableCatalogue,
     VerificationOutage,
@@ -1441,3 +1442,19 @@ def test_an_ownership_answer_is_kept_after_the_shared_reader_forgets_its_reads(i
     reader.forget()
     assert "hf-1" not in owned
     assert fake.releases_asked_for == ["hf-1"]
+
+
+def test_a_harvest_of_a_playlist_served_stale_refuses_and_offers_no_label(installed, monkeypatch):
+    """R-2939."""
+    fake = FakeCatalogue(
+        playlists={PLAYLIST: StalePlaylist([anjuna() for _ in range(58)])}, known_labels={CONFIRMED}
+    )
+    for number, one in enumerate(fake.playlists[PLAYLIST]._tracks):
+        one.id = f"t{number}"
+    bind(monkeypatch, fake)
+    code, refused = run_harvest()
+    assert code == int(ExitCode.UPSTREAM_UNAVAILABLE), refused
+    assert refused["cause"]["detail"]["problem"] == "read-stale"
+    assert f"run crate label harvest {PLAYLIST} again" in refused["cause"]["message"]
+    assert "withh" not in str(refused)
+    assert harvested(installed) == []

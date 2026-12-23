@@ -25,7 +25,12 @@ from cratekit.label import registry as labels
 from cratekit.label.catalogue import AccountPlaylist
 from cratekit.sync import run, watermarks
 from tests.cli_drive import drive
-from tests.label_fakes import FakeArtistLookup, FakeCatalogue, FakePagedPlaylist
+from tests.label_fakes import (
+    FakeArtistLookup,
+    FakeCatalogue,
+    FakePagedPlaylist,
+    StalePlaylist,
+)
 from tests.test_label_registry_verbs import install
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
 from tests.test_label_workers import queued_sweep
@@ -1784,3 +1789,45 @@ def test_a_refreshed_naive_expiry_is_written_back_as_utc_west_of_utc(monkeypatch
         provider_session.client_session()
     held = secrets.get_json(secrets.Credential.PROVIDER_SESSION)
     assert held["expiry_time"] == datetime(2031, 1, 1, tzinfo=timezone.utc).timestamp()
+
+
+# R-2939: every reader of a playlist tells a stale, short read from withheld tracks
+
+
+def _row(number: int) -> SimpleNamespace:
+    return SimpleNamespace(id=f"t{number}")
+
+
+def test_a_stale_short_read_of_a_playlist_refuses_and_takes_nothing():
+    playlist = StalePlaylist([_row(one) for one in range(58)])
+    with pytest.raises(CratekitError) as refused:
+        label_cli.playlist_listing_or_refuse(
+            FakeCatalogue(playlists={"p": playlist}), "p", again="run crate it again"
+        )
+    cause = refused.value.cause
+    assert cause.reason == "label-playlist-unreadable"
+    assert cause.detail == {"playlist": "p", "problem": "read-stale", "declared": 58, "listed": 8}
+    assert "declares 58 track(s) and served 8" in cause.message
+    assert "wait a few minutes, then run crate it again" in cause.message
+    assert "withh" not in cause.message
+    assert playlist.asked == [0, 8]
+
+
+@pytest.mark.parametrize("count", [1, 58, 100])
+def test_a_whole_playlist_is_asked_nothing_more(count):
+    playlist = StalePlaylist([_row(one) for one in range(count)], served=count)
+    listed, short = label_cli.playlist_listing_or_refuse(FakeCatalogue(playlists={"p": playlist}), "p")
+    assert (len(listed), short) == (count, None)
+    # A full page is asked for the next one by the walk itself, as it always was.
+    assert playlist.asked == ([0, 100] if count == 100 else [0])
+
+
+def test_a_playlist_with_a_track_truly_withheld_reads_as_before_for_two_requests():
+    class Withheld(StalePlaylist):
+        def tracks(self, limit=None, offset=0):
+            return [one for one in super().tracks(limit, offset) if one.id != "t3"]
+
+    playlist = Withheld([_row(one) for one in range(10)], served=10)
+    listed, short = label_cli.playlist_listing_or_refuse(FakeCatalogue(playlists={"p": playlist}), "p")
+    assert len(listed) == 9 and short.block() == {"declared": 10, "listed": 9, "withheld": 1}
+    assert playlist.asked == [0, 9, 1]

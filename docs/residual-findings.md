@@ -781,6 +781,8 @@ length, a different finding.
 
 ## R-2939. The other readers of an account playlist still call a stale, short read withheld, so an intake or a harvest right after a change can take part of the list and say the provider withholds the rest
 
+**Closed 2026-12-23, #1770.** Every reader named here asks `listing.read_is_stale`, refuses or leaves out a playlist served stale, and names its own retry; the account mirror does too (`docs/restart/r2939.md`).
+
 **Found:** while building R-2926, #1749, 2026-12-22.
 
 **The mechanism.** R-2926 asks again past where a short listing ended, for the

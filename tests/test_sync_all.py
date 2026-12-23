@@ -34,7 +34,7 @@ from tests import outbound_fakes
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
 from tests.intake.test_workers import Track
-from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, catalogue_factory
+from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, StalePlaylist, catalogue_factory
 from tests.test_cli_contract import _enqueue_calls
 from tests.test_config import valid_data
 from tests.test_label_workers import LABELS, register
@@ -1885,3 +1885,22 @@ def test_a_short_listing_with_an_unread_track_carries_both(slim, monkeypatch):
         "declared": 4, "listed": 2, "withheld": 2, "name": "Warmup"
     }
     assert set(block["unread"]["pl-a"]["tracks"]) == {"103"}
+
+
+def test_a_new_playlist_served_stale_is_not_queued_and_is_offered_again(slim, monkeypatch):
+    """R-2939. Its job would have recorded it taken with eight of its tracks."""
+    stale = StalePlaylist(_tracks(*(str(one) for one in range(100, 158))))
+    fake = FakeCatalogue(
+        playlists={"pl-a": stale, "pl-b": FakePagedPlaylist(_tracks("201"), declared=1)},
+        account=[_playlist("pl-a", "Warmup"), _playlist("pl-b", "Peak")],
+    )
+    bind_hearts(monkeypatch, fake)
+    passed = exited(drive(["sync", "all"]))
+    assert [job.payload[intake_cli.SOURCE] for job in _playlist_jobs()] == ["pl-b"]
+    assert _block(passed)["withheld"] == {}
+    (warning,) = [w for w in passed["warnings"] if w["code"] == "sync-playlists-unreadable"]
+    assert "Warmup" in warning["message"] and "served 8" in warning["message"]
+    assert "the next sync offers" in warning["message"]
+    stale.served = 58
+    exited(drive(["sync", "all"]))
+    assert "pl-a" in [job.payload[intake_cli.SOURCE] for job in _playlist_jobs()]

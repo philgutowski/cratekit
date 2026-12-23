@@ -1666,6 +1666,13 @@ crate intake identify /path/to/recording.wav
 crate match run /path/to/tracklist.txt
 ```
 
+- Right after a playlist changes, Tidal can serve only the tracks from before
+  the change. Every verb that reads an account playlist asks again when one
+  lists short of its count, and takes nothing from a stale read: `intake
+  playlist` and `label harvest` refuse, and a sync's new playlists, `sync
+  removed`, `sync twins`, `swipe unlist`, the inspiration playlists and the
+  account mirror leave that playlist out, each naming the command to run again
+  a few minutes later. Tracks Tidal truly withholds are said as before.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
@@ -2635,8 +2642,8 @@ not been measured.
   playlist's id, as does a playlist whose parents do not reach the root (a
   parent row missing, or marked removed). The plan's digest covers the folders, so changing the
   setting moves it.
-- A synced playlist or the hearts not read whole (unreadable, short of the
-  count declared, or empty with nothing saying they hold none) stop every
+- A synced playlist or the hearts not read whole (unreadable, served stale,
+  short of the count declared, or empty with nothing saying they hold none) stop every
   offer, and are named, save the hearts short only by what the provider
   withholds and a retired playlist, both below. A synced playlist neither the account's list nor its
   id finds is named as gone: it offers none of its own tracks, and is read as
