@@ -9,7 +9,8 @@ before either area writes.
 ``--rehearse`` WRITES THE PLAN ONCE MADE, STEP BY STEP, on a copy of the
 database and the library state, each step by its own write: the adoption with
 no job queued, the rotation, the INSPIRATION playlists, and an account edit
-that is a peak move alone with no file touched. It asks no provider anything
+that writes no file, an INBOX batch joined or left among them, in the plan's
+own order (R-2917). It asks no provider anything
 and never plans the account area. A step it does not write whole says why, on
 the screen, in the record and at the live gate; one that says neither how nor
 why refuses as the defect it is. A STEP THE STEPS BEFORE IT LEAVE STALE is
@@ -29,7 +30,7 @@ from cratekit.cli.output import digest_of
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Remedy, refuse
 from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_scoped, rehearsal_verbs
-from cratekit.organize.steps import Area, Step
+from cratekit.organize.steps import Area, Step, held_back
 
 #: The verb on the rehearsal rule. Its write is this package's too, beside
 #: every package the rule's verbs share.
@@ -47,9 +48,9 @@ NOT_REHEARSED = "not written by a rehearsal"
 
 #: What a rehearsal says of a step whose plan the steps before it moved from under it.
 LEFT_STALE = (
-    "the steps before it change what it was planned on, so the copy refused it alone and "
-    "wrote nothing of it, as a live run does; an edit to an INBOX batch the rotation files "
-    "away is not taken once it has, so take the edits first with --only mirror-edits"
+    "a step before it changed what it was planned on or did not land, so the copy refused it "
+    "alone and wrote nothing of it, as a live run does; organize plans it again once the "
+    "others are written"
 )
 
 _ORIGIN = ("organize", "rehearsed")
@@ -141,10 +142,13 @@ def _written(area: Area, area_cfg: config.Config) -> tuple[dict[str, Any], list[
     """Each step written on the copy in turn, and each the steps before it left stale."""
     done: dict[str, Any] = {}
     stale: list[str] = []
+    refused: set[str] = set()
     wrote = False
     for step in _writing(area):
         if step.rehearse is not None:
             try:
+                if step.waits_on is not None and step.waits_on.key in refused:
+                    raise held_back(step)
                 done[step.key] = step.rehearse(area_cfg)
             except CratekitError as exc:
                 # ONLY WHERE A STEP BEFORE IT WROTE: over an untouched copy the same
@@ -152,6 +156,7 @@ def _written(area: Area, area_cfg: config.Config) -> tuple[dict[str, Any], list[
                 if not (wrote and exc.cause.reason == "decision-stale"):
                     raise
                 done[step.key] = {"written": 0}
+                refused.add(step.key)
                 stale.append(f"{step.title}: {LEFT_STALE}")
             else:
                 wrote = wrote or not step.unrehearsed

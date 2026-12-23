@@ -1511,7 +1511,8 @@ rekordbox routing folder, the Favorites folder, INBOX or the top level WIP folde
 one private playlist per rekordbox playlist (`<Folder> <Playlist>`, a WIP
 subfolder's as `<Subfolder> <Playlist>`), kept equal each run. Unmatched rows
 are named, never substituted. A batch leaving INBOX has its mirrored playlist
-removed. An edit on the account to a WIP playlist is held, never carried. An ISRC tie is matched to the lowest provider id after narrowing.
+removed, unless it may hold an edit no organize took, when it is left and named
+(R-2917). An edit on the account to a WIP playlist is held, never carried. An ISRC tie is matched to the lowest provider id after narrowing.
 A `--pairs` sync pass leaves it planned at its gate, last (U1159).
 
 *Avoid:* an export (one way, add only) or a pair (both ways).

@@ -4270,13 +4270,16 @@ equal rehearsal is refused `rehearsal-required` before either side is written.
 `crate organize --rehearse`, with the same `--only` and `--as-of`, plans that
 side once and writes it step by step on a copy of the database and the library
 state. It never writes the account, queues no download and touches no file, so
-a queued download and any account edit but a peak move are named under `not
-written by a rehearsal`, there and on the gate. A step that another step of the
-same plan moves the ground from under (a rotation filing away the INBOX batch
-an account edit joined) is refused alone on the copy, as it is live. An edit to
-a batch the rotation has filed away is not taken by a later `organize`, so take
-the edits first with `--only mirror-edits`. A run of account kinds alone needs no
-rehearsal.
+a queued download and any account edit but a peak move or an INBOX batch joined
+or left are named under `not written by a rehearsal`, there and on the gate. A
+step that another step of the same plan moves the ground from under is refused
+alone on the copy, as it is live. A run of account kinds alone needs no rehearsal.
+
+An edit on Tidal to an INBOX batch the same run files into Archive is taken
+first (R-2917): `mirror-edits` then runs just before `rotate`, there and in the
+rehearsal, and if their write fails, or the step that takes them is refused before
+it, the batch stays in INBOX for the next run. An edit Tidal could not be read for
+does not hold the batch: it is filed, and its playlist kept and named after.
 
 | Side | Kind | Does |
 |---|---|---|
@@ -4344,7 +4347,8 @@ rehearsal.
   takes a name of its own, and a new folder given the old name of a folder
   whose rename has not reached Tidal yet waits for it. INBOX's batches are not
   renamed: a batch `playlist redate` renames is retired and made again as
-  before.
+  before, but for the old name's playlist when it may hold an edit no organize
+  took, which is left and named as below.
 - A track downloaded for your edit is filed where you put it, though its
   landing first filed it by its tags ("landed for the account's edit"), even
   when the mirror has no snapshot of the playlist you put it in yet; a
@@ -4353,6 +4357,14 @@ rehearsal.
   the month of its added time, and the account's month takes it at the next
   organize. Taking it off `All Favorites` again, even before that organize,
   unfavourites it; a month you add it to in rekordbox yourself still keeps it.
+- A batch that leaves INBOX has its Tidal playlist removed, unless that
+  playlist could not be read or holds an edit no organize took (R-2917): the batch was filed away by
+  `inbox rotate` or `--only rotate` first, or the edit could not be taken, a track
+  the library lacks, say. It is then left and named, with the tracks put in it, on
+  the INBOX mirror step and by `mirror-edits`, as is one Tidal does not list whole
+  or that the mirror holds no snapshot of. No organize writes a batch in Archive,
+  so make the change to the batch in rekordbox if you want it, then delete the
+  playlist on Tidal.
 - An answer given on a later run applies the plan you were shown; a change
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
