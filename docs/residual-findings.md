@@ -1912,3 +1912,67 @@ this state was set on the stand in, never seen live.
 **Closes when:** `label heard` asks from past the start before it removes a dated playlist, and each
 reader that says a track was taken off does the same before it says so (`playlist_listing`'s
 `leaving`). It earns an issue because a playlist leaves the account with a track nobody was shown.
+
+---
+
+## R-2992. A mirror add that landed before a later write of the same folder failed is read next as a person's
+
+**Found:** at round one of the review of R-2986, #1803, 2026-12-23.
+
+**The mechanism.** `mirror.apply` records what each playlist agreed on once every
+write of the folder landed. An add that landed on one playlist, followed by a
+write to the next that raises, is in no snapshot; and an add whose request landed
+and whose call then raised is recorded nowhere. R-2986 records only the adds that
+answered and were left unconfirmed.
+
+**Measured cost.** Driven by the reviewer on the stand in, the same on `main`: the
+row is then unfiled in rekordbox, and the next `crate organize` plans "put in on the
+account", writes the genre back and refiles the track, an edit nobody made. The
+raise came from a patched fake, not from the shipped adapter. A track asked for hours
+ago and lost, then asked again and landed before such a stop, keeps the older ask's
+time and reads the same.
+
+**Closes when:** each track the mirror asks for is recorded as asked for before its
+add is sent, or as it lands, and read as the unconfirmed ones are, driven through
+organize with a raise on the folder's next playlist and with one after a landed add.
+It earns an issue, since the product then writes the library for an edit it made itself.
+
+---
+
+## R-2993. A whole listing from before the mirror took a track off reads that track as a person's add, and files it back
+
+**Found:** at round two of the review of R-2986, #1803, 2026-12-23.
+
+**The mechanism.** The mirror's removal leaves the track out of the snapshot. A later
+listing from before that removal, as long as its count, is not told stale by
+`listing.read_is_stale`, so the track it still shows is on the account and in no
+snapshot. The pairs hold a listing to what their last write left (R-2942); the mirror
+does not.
+
+**Measured cost.** Driven by the reviewer on the stand in with the old listing
+simulated: the next organize plans "put in on the account" and files the row back. A
+confirmed add the mirror removed does the same on `main` before this. The provider
+serving such a list after a mirror removal was not driven.
+
+**Closes when:** a removal by the mirror is remembered with its time, and a track
+listed again with an added time before it is not read as an edit. Ledger only.
+
+---
+
+## R-2994. On a mirrored playlist that always lists short, an unconfirmed add is never forgotten, so a person's later add with no time is read as the mirror's
+
+**Found:** at round one of the review of R-2986, #1803, 2026-12-23.
+
+**The mechanism.** `PlaylistPlan.unlisted` holds an unconfirmed add while the listing
+is short, since a short listing may be leaving it out, and a track the provider counts
+and never lists keeps the playlist short for good. The six hours after which a whole
+listing forgets it never apply. Near it: on any playlist, a person who puts the track
+there within an hour of an ask that never landed is read as the mirror.
+
+**Measured cost.** Driven by the reviewer on the stand in: asked for thirty days before,
+rekordbox no longer files it, one other track hidden, and a person's add of it with no
+added time is taken off again with nothing said. With a time, the hour's rule tells it
+apart. No provider was driven that gives no time.
+
+**Closes when:** an ask older than the window needs a known added time to be read as the
+mirror's. Ledger only.
