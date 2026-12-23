@@ -90,7 +90,7 @@ file = "src/cratekit/modules/outbound/tidal_account.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-    if spent.calls == spent.rate_limited and (spent.calls or isinstance(exc, CratekitError)):
+    if calls == limited and (calls or isinstance(exc, CratekitError)):
 '''
 new = '''
     if False:
@@ -103,7 +103,7 @@ file = "src/cratekit/modules/outbound/tidal_account.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-    if spent.calls == spent.rate_limited and (spent.calls or isinstance(exc, CratekitError)):
+    if calls == limited and (calls or isinstance(exc, CratekitError)):
 '''
 new = '''
     if isinstance(exc, CratekitError):

@@ -129,15 +129,16 @@ def _stale_tag(exc: BaseException) -> bool:
     return False
 
 
-def _landed_nothing(exc: BaseException, spent: provider_gate.Spend) -> bool:
+def _landed_nothing(exc: BaseException, calls: int, limited: int) -> bool:
     """Whether an add's failure says for certain that it put no track there (R-3021).
 
     Our own gate let no call through, or none but one answered 429, the add being the
-    first; ``spent`` is what those calls came to. Or the provider answered the add itself
-    with a refusal. THE CLIENT READS THE PLAYLIST AGAIN INSIDE THE SAME CALL, so a refusal
-    of that read follows an add that landed, and a server error may follow one as well.
+    first; ``calls`` were let through and ``limited`` of them answered 429. Or the provider
+    answered the add itself with a refusal. THE CLIENT READS THE PLAYLIST AGAIN INSIDE THE
+    SAME CALL, so a refusal of that read follows an add that landed, and a server error may
+    follow one as well.
     """
-    if spent.calls == spent.rate_limited and (spent.calls or isinstance(exc, CratekitError)):
+    if calls == limited and (calls or isinstance(exc, CratekitError)):
         return True
     answers = (getattr(link, "response", None) for link, _declared in failure_links(exc))
     answer = next((one for one in answers if one is not None), None)
@@ -633,7 +634,8 @@ class TidalAccount(Reads):
                 except Exception as exc:
                     opened[0] = None
                     # R-3021. What an earlier attempt of these left in doubt stays so.
-                    if not _landed_nothing(exc, provider_gate.process_spend().since(before)):
+                    spent = provider_gate.process_spend().since(before)
+                    if not _landed_nothing(exc, spent.calls, spent.rate_limited):
                         self._unanswered[playlist_id] = tuple(chunk)
                     raise
 
