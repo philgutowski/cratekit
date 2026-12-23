@@ -95,8 +95,8 @@ description = "LeftThere.opening_alone: any first track, not only one the write 
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
-old = '''bool(ids) and ids[0] in self.off and pair_held'''
-new = '''bool(ids) and pair_held'''
+old = '''        if not ids or ids[0] not in self.off or not set(rest)'''
+new = '''        if not ids or not set(rest)'''
 
 [[rows]]
 id = "R9b_unknown_alone"
@@ -104,10 +104,8 @@ description = "LeftThere.opening_alone: an addition not known to have landed is 
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
-old = '''        members = (*self.tracks, *self.beside) if len(ids) == 1 else self.tracks
-'''
-new = '''        members = self.tracks
-'''
+old = '''(self.tracks if self.moved else self.tracks[:1]) or tuple(self.beside)'''
+new = '''(self.tracks if self.moved else self.tracks[:1])'''
 
 [[rows]]
 id = "R10_pair_record_unread"
@@ -127,10 +125,10 @@ file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
 old = '''    if ordering is not None:
-        kept.append(ordering)
+        kept.append((*ordering, moved))
 '''
-new = '''    if ordering is not None and not kept and False:
-        kept.append(ordering)
+new = '''    if ordering is not None and not steps:
+        kept.append((*ordering, moved))
 '''
 
 [[rows]]
@@ -139,8 +137,10 @@ description = "_left_there: the order's carried record is not read when the step
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
-old = '''pair_stopped.began_from(steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING))'''
-new = '''pair_stopped.began_from(steps.get(STEP_ORDERING))'''
+old = '''        return steps.get(name) or steps.carried(name)
+'''
+new = '''        return steps.get(name)
+'''
 
 [[rows]]
 id = "R13_earlier_record"
@@ -148,8 +148,8 @@ description = "_left_there: the earlier of the two records is what was left"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
-old = '''    _at, tracks = max(lately,'''
-new = '''    _at, tracks = min(lately,'''
+old = '''    _at, tracks, moved = max(lately,'''
+new = '''    _at, tracks, moved = min(lately,'''
 
 [[rows]]
 id = "R14_past_six_hours"
@@ -160,4 +160,90 @@ tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_r
 old = '''    lately = [each for each in kept if pair_held.lately(each[0])]
 '''
 new = '''    lately = list(kept)
+'''
+
+[[rows]]
+id = "R15_later_sync_unread"
+description = "_left_there: the snapshot of a later sync that finished the pair is not read"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
+old = '''        if removes.difference(account):
+'''
+new = '''        if removes.difference(account) and False:
+'''
+
+[[rows]]
+id = "R16_every_snapshot"
+description = "_left_there: any snapshot is taken for a later sync's"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
+old = '''        if removes.difference(account):
+'''
+new = '''        if True:
+'''
+
+[[rows]]
+id = "R17_kept_off_listed"
+description = "_left_there: a track the snapshot kept off is one that must be listed"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
+old = '''for track in held.account if track not in kept_off)'''
+new = '''for track in held.account)'''
+
+[[rows]]
+id = "R18_order_never_read"
+description = "LeftThere.opening_alone: a person's own order is taken for an old list with no move sent"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
+old = '''        return (self.moved or rest == order) and pair_held'''
+new = '''        return pair_held'''
+
+[[rows]]
+id = "R19_moves_unread"
+description = "_left_there: moves this run sent are not read, so a first track they brought there is not thought of"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
+old = '''    moved = step(STEP_MOVING) is not None
+'''
+new = '''    moved = False
+'''
+
+[[rows]]
+id = "R20_old_sync_ends_it"
+description = "_as_planned: a pair last synced over six hours ago is held to nothing its stopped write left"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
+old = '''    if written is None or not pair_held.lately(pair_read.moment(written)):
+        return None if there is None else there.doubt
+'''
+new = '''    if written is None or not pair_held.lately(pair_read.moment(written)):
+        return None
+'''
+
+[[rows]]
+id = "R21_plan_over_nothing_left"
+description = "Left.opening_alone: a plan takes a lone track where nothing is known left"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
+old = '''            return ids[0] in self.before
+'''
+new = '''            return False
+'''
+
+[[rows]]
+id = "R22_any_lone_track"
+description = "Left.opening_alone: a new lone track on an emptied playlist is held as an old list"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
+old = '''            return ids[0] in self.before
+'''
+new = '''            return True
 '''

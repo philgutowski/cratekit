@@ -3398,8 +3398,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   lost or the call ceiling met, the pair keeps the same and the whole run stops
   there, saying what failed and how many tracks are not known. Continuing that run,
   or one the call ceiling stopped among its order's moves, holds the list Tidal
-  serves to what the stopped write left there for six hours after it, as a new sync
-  does (R-2995): one from before that write is asked about once more, and the
+  serves to what the stopped write left there, or a later sync if one finished the
+  pair, for six hours after it (R-2995): one from before that write is asked about once more, and the
   continue stops with nothing more written and names itself to run again a few
   minutes later. Where only the first track differs, no second read tells an old
   list from a change of your own, so it stops too and names a new `crate sync pair`,
