@@ -23,8 +23,7 @@ import pytest
 from cratekit.core import config, restore_retention, session, tag_write_log, tags
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode, Remedy
-from cratekit.intake import rehearsal, rehearsal_scoped
-from cratekit.swipe import file_steps
+from cratekit.intake import file_steps, rehearsal, rehearsal_scoped
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DEEP
 from tests.test_rehearsal_scoped import _elsewhere
@@ -43,6 +42,7 @@ from tests.test_swipe_plan import library as library  # noqa: PLC0414
 from tests.test_swipe_plan import offline as offline  # noqa: PLC0414
 from tests.test_swipe_plan import titled as titled  # noqa: PLC0414
 from tests.test_swipe_plan import tree as tree  # noqa: PLC0414
+from tests.test_tag_rows import SET_GATE, acts
 
 BASELINE, CONVERGENCE = "coupled/row_baseline.json", "coupled/tree_convergence.json"
 HAND_MARK = ("1", "genre", DEEP.display)
@@ -88,10 +88,12 @@ def _judged(cfg, before):
 def _moved(cause) -> None:
     assert cause.reason == "rehearsal-library-moved", cause.message
     assert cause.code is ExitCode.EXTERNAL_WRITER and cause.remediation.remedy is Remedy.PLAN_AGAIN
-    assert "the library state a swipe pass wrote (" in cause.message
+    assert "the library state another verb wrote (" in cause.message
     assert " moved while the rehearsal ran, so what was rehearsed may no longer be what the " \
-        "library holds; plan again, and report it if no phone and no swipe command was using it" \
-        in cause.message
+        "library holds; plan again, and report it if " in cause.message
+    by_a_phone = "the phones' answers store" in cause.message
+    assert ("no phone and no swipe command was using it" in cause.message) is by_a_phone
+    assert ("nothing else was writing the library" in cause.message) is not by_a_phone
     assert "a rehearsal changed" not in cause.message and "defect" not in cause.message
 
 
@@ -146,7 +148,7 @@ def test_a_hand_mark_in_a_folder_a_shipped_rehearsal_does_not_watch_is_a_library
         assert out["cause"]["reason"] == "internal-error", message
         named = "written.json" if stray == "a file of its own" else BASELINE
         assert f"a rehearsal changed the live library state ({named}), which" in message
-        assert "the library state a swipe pass wrote (" in message
+        assert "the library state another verb wrote (" in message
         assert "moved while the rehearsal ran too" in message
         return
     assert code == int(ExitCode.EXTERNAL_WRITER), out
@@ -174,7 +176,7 @@ def test_a_hand_marks_state_is_said_to_have_moved_each_file_named(swiping):
         BASELINE, CONVERGENCE, _record_name(cfg), "local/backup_ack.json", "local/swipe/answers.db",
         *(one.relative_to(_state(cfg)).as_posix() for one in took.rglob("*") if one.is_file()),
     }
-    assert "and the library state a swipe pass wrote" in cause.message
+    assert "and the library state another verb wrote" in cause.message
     assert f"({BASELINE}, {CONVERGENCE}, {_record_name(cfg)}, " in cause.message
     assert f" and {len(cause.detail['changed']) - 7} more)" in cause.message
 
@@ -203,6 +205,16 @@ def test_the_state_files_a_pass_that_moved_the_database_wrote_are_noted_too(swip
         _defect(_judged(cfg, before), "coupled/genre_moves.json")
     else:
         _moved(_judged(cfg, before))
+
+
+def test_a_mark_tag_set_wrote_at_a_terminal_is_said_the_same(swiping):
+    """The same writer with no phone, on a thread of its own as another process has."""
+    cfg, _sending = swiping
+    before, held = rehearsal_scoped.state_listing(cfg), rehearsal.witness(cfg, ()).content
+    _elsewhere(lambda: acts(["tag", "set", DEEP.display, "--row", "1"], SET_GATE))
+    assert tags.read_tag(_file(cfg, "1"), "genrehand")
+    assert rehearsal.witness(cfg, ()).content == held
+    _moved(_judged(cfg, before))
 
 
 def test_two_passes_are_followed_one_after_the_other(swiping):
@@ -287,12 +299,11 @@ def _rewritten(cfg, change) -> None:
     lambda body: body["detail"].update({file_steps.KEY: 7}),
     lambda body: body["detail"].update({file_steps.PRUNED_KEY: 7}),
     lambda body: body.update(snapshot_path=7),
-    lambda body: body.update(workflow="tag-peak"),
     lambda body: body.update(state="abandoned"),
     lambda body: body.update(session_id="another-id"),
     lambda body: body.update(schema_version=99),
 ], ids=["no step", "a step cut short", "no list", "no list of captures", "no path",
-        "another workflow", "abandoned", "another's id",
+        "abandoned", "another's id",
         "another build's"])
 def test_a_record_that_is_no_evidence_vouches_for_nothing(swiping, change):
     cfg, sending = swiping
@@ -301,7 +312,7 @@ def test_a_record_that_is_no_evidence_vouches_for_nothing(swiping, change):
     _rewritten(cfg, change)
     cause = _judged(cfg, before)
     assert cause.reason == "internal-error", cause.message
-    assert BASELINE in cause.message and "a swipe pass wrote" not in cause.message
+    assert BASELINE in cause.message and "another verb wrote" not in cause.message
 
 
 def test_a_record_with_no_word_of_its_snapshot_leaves_the_snapshot_the_defect(swiping):
@@ -337,7 +348,7 @@ def test_a_rehearsals_own_body_that_wrote_the_live_library_is_the_defect(swiping
     rehearsal.remove(area)
     assert tags.read_tag(_file(cfg, "1"), "genrehand"), "the live file was written"
     cause = _judged(cfg, before)
-    assert cause.reason == "internal-error" and "a swipe pass wrote" not in cause.message
+    assert cause.reason == "internal-error" and "another verb wrote" not in cause.message
     assert BASELINE in cause.message and _record_name(cfg) in cause.message
 
 
@@ -350,7 +361,7 @@ def test_a_record_the_rehearsals_own_body_wrote_too_vouches_for_nothing(swiping)
     session.write_record(_newest(cfg), cfg)
     assert _newest(cfg).written_here()
     cause = _judged(cfg, before)
-    assert cause.reason == "internal-error" and "a swipe pass wrote" not in cause.message
+    assert cause.reason == "internal-error" and "another verb wrote" not in cause.message
     assert _record_name(cfg) in cause.message
 
 

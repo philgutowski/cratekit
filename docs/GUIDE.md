@@ -1255,14 +1255,19 @@ closes the library beside it changes nothing, and one that writes it, even
 where the write is still in the database's log, ends the rehearsal
 `rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
 to plan again. A rehearsal that watches the music folders says the same of a
-folder whose only change is what a `crate swipe apply` pass did to its files
-meanwhile, run by the swipe service or at the terminal: a disliked track's file
-gone to the Trash (R-2971), in the pass that took its row out or a later one that
-finished it, and a file given a genre, an energy band or a Peak mark chosen on the
-phone (R-2987). The pass's own record notes each file as it was and as it left it,
-so a watched folder that moved in any other way, a file another verb wrote or a
-person moved, or the same file written by anything else too, is refused as a
-defect to report. A rehearsal that lists the library state reads the phones'
+folder whose only change is what another command did to its files meanwhile and
+noted. A `crate swipe apply` pass, run by the swipe service or at the terminal,
+notes a disliked track's file gone to the Trash (R-2971), in the pass that took
+its row out or a later one that finished it, and a file given a genre, an energy
+band or a Peak mark chosen on the phone (R-2987). `crate tag set`, `tag rows`,
+`tag suggest`, `tag peak`, `analyze adopt`, the account's edits taken into
+rekordbox by a sync pass, and `intake unland` note theirs too (R-3000), and so do
+the rows and suggest steps of `tag campaign`, its words step not.
+The command's own session record notes each file as it was and as it left it, so a
+watched folder that moved in any other way is refused as a defect to report: a
+file written by a command that keeps no session record, `crate delete review` or
+`crate tag second` for two, a file added or renamed, one a person moved, or the
+same file written by anything else too. A rehearsal that lists the library state reads the phones'
 answers store the same way (R-2961): a phone's request that only reads changes
 nothing, and one that writes it, an answer, a deal or a pairing, ends the
 rehearsal with the same refusal, saying the phones' answers store moved, with
@@ -1271,10 +1276,10 @@ one before it applies answers. A backup acknowledgment minted by something else
 while the rehearsal ran, the menu bar app, a phone's landing approval or a
 session, ends it with the same refusal too (R-2973), saying the acknowledgment
 moved, to plan again, and to report it if nothing else was minting one. So does
-what a `crate swipe apply` pass wrote there while the database stayed as it was, a
-genre marked by hand, or an energy level written, on a file alone (R-3001): its session
-record, the snapshot it took, an old snapshot its close pruned, and the state files
-it rewrote, each only where the pass's own record accounts for it to the last write.
+what a `crate swipe apply` pass or `crate tag set` wrote there while the database
+stayed as it was, a genre marked by hand, or an energy level written, on a file alone
+(R-3001): its session record, the snapshot it took, an old snapshot its close pruned,
+and the state files it rewrote, each only where that record accounts for it.
 Any other library state file that changed, one of those written by anything else
 too, or an acknowledgment the rehearsal minted itself, is still refused as a
 defect to report. An adopt whose copy is
@@ -1718,14 +1723,19 @@ crate match run /path/to/tracklist.txt
   an earlier part of the same run took off stays off and recorded. `label heard`
   asks once more before it removes a dated playlist, and of the year where the year
   is what says a track is kept, and `organize` before it removes a `LIBRARY` debris
-  playlist, when it plans and again as it removes. `export set` and the set builder
+  playlist, when it plans and again as it removes, and, when it plans, of each
+  downloaded playlist that says one of its tracks is filed. `export set` and the set builder
   ask once more before they say you took a track off, and the account mirror before
-  it reads one as your edit, though not yet for a batch that left INBOX. A track you moved off
+  it reads one as your edit, or removes a batch that left INBOX or says you took a
+  track off it, though not yet before it says you put one in.
+  `sync removed` asks once more where a track a pass downloaded from the playlist is
+  missing, and `organize` and `export archive` where one `export set` added is, before
+  either calls it taken off. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
   it lists short of its count, and is left, said as served stale, when it was,
-  or when a playlist of its label's folder was served short of its count.
+  or when a downloaded playlist of its label's folder was served stale.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
@@ -3412,9 +3422,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   then serves the list from before that write, that new sync leaves the pair out
   rather than write it again. Where the playlist cannot be read back at all, the connection
   lost or the call ceiling met, the pair keeps the same and the whole run stops
-  there, saying what failed and how many tracks are not known. Continuing that run
-  does not check for a list from before its own write, so a few minutes later is
-  safer than at once.
+  there, saying what failed and how many tracks are not known. Where one
+  request of a write fails after an earlier one landed, a removal or part of a long
+  add, the run stops the same way, saying that request's failure, and the pair keeps
+  what landed (R-2996). Continuing that run,
+  or one the call ceiling stopped among its order's moves, holds the list Tidal
+  serves to what the stopped write left there, or a later sync if one finished the
+  pair, for six hours after it (R-2995): one from before that write is asked about once more, and the
+  continue stops with nothing more written and names itself to run again a few
+  minutes later. Where only the first track differs, no second read tells an old
+  list from a change of your own, so it stops too and names a new `crate sync pair`,
+  which waits as below.
 - Tidal can also keep declaring an old, lower track count for an hour or more
   after a sync takes tracks off a playlist and puts others on. `sync pair`
   asks for the count again on up to four readings. If it stays low, the order
@@ -4525,14 +4543,25 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
-- A track the mirror added whose landing Tidal did not confirm is still the
+- A track the mirror added whose landing Tidal did not confirm, or whose folder
+  stopped on an error before the mirror finished it (R-2992), is still the
   mirror's own (R-2986). While rekordbox still files it there, the next organize
   agrees it when the playlist lists it and asks for it again when it does not, so a
   track you take off in between is put back once; once rekordbox does not, it is
   taken off, and one you put back after that is your edit. Until then it is never
   read as one you added, so nothing is filed or retagged for it, unless Tidal dates it more than an hour after the mirror asked: then you put it
   there, and it is taken as your edit. One you put there yourself within that hour,
-  where the mirror's own add never landed, cannot be told from the mirror's.
+  where the mirror's own add never landed, or where you had moved that add away and
+  put it back, cannot be told from the mirror's.
+- A track the mirror took off a playlist is its own removal too, though a later write of
+  the same folder failed or the removal's own call raised after it landed (R-3004): a row
+  you file back is mirrored there again, and one you unfile is not filed back. Where the
+  removal raised and had not landed, a track you take off there yourself before the next
+  organize cannot be told from the mirror's, so if rekordbox files it there it is put back
+  once. If the removal's own call raised after it landed, a track you put back on Tidal before
+  the next organize is taken off again unless rekordbox files it there. And if Tidal still
+  serves the list from before the removal to the next organize, the one after can read the
+  removal as yours, so read its `mirror-edits` lines.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:

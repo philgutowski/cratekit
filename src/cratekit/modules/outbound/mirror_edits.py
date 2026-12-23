@@ -45,8 +45,13 @@ stands, a never agreed queuing playlist's base is read without the track, as it
 stood at the queue (U230); an agreed snapshot is never lifted.
 
 AN ADD LEFT UNCONFIRMED IS THE PRODUCT'S (R-2986): a track the mirror asked for on a
-playlist and could not say had landed is read as agreed there once the account lists
-it (:func:`agreed_with`), and one it does not list is in no snapshot.
+playlist and could not say had landed, or stopped before agreeing (R-2992), is read
+as agreed there once the account lists it (:func:`agreed_with`), and one it does not
+list is in no snapshot.
+
+A REMOVAL OF THE MIRROR'S OWN IS THE PRODUCT'S TOO (R-3004): a track it was taking off
+a playlist when its call raised is read as out of the snapshot there once a whole
+listing lacks it, and as never taken off while it is listed.
 
 HELD IS NEITHER CARRIED NOR UNDONE: the library and the account are left as
 they are and the gate names it. A playlist never agreed reads its account side
@@ -269,9 +274,12 @@ UNCONFIRMED_FOR = timedelta(hours=6)
 
 def agreed_with(
     agreed: frozenset[str] | None, unconfirmed: Mapping[str, str], listed: Iterable[str],
-    added: Mapping[str, str],
+    added: Mapping[str, str], *, removing: Iterable[str] = (), short: bool = False,
 ) -> frozenset[str] | None:
     """The snapshot, with each unconfirmed add the account lists now (R-2986).
+
+    And without each track the mirror was ``removing`` that it does not list (R-3004),
+    unless the listing is ``short``, which says nothing of what it leaves out.
 
     ``unconfirmed`` is each track to when it was asked for, ``added`` the account's
     own added times. One added there later than that ask can have landed is a
@@ -279,12 +287,14 @@ def agreed_with(
     """
     if agreed is None:
         return None
+    on = frozenset(listed)
     landed = set()
-    for track in set(unconfirmed) & set(listed):
+    for track in set(unconfirmed) & on:
         asked, at = moment(unconfirmed[track]), moment(added.get(track, ""))
         if asked is None or at is None or at <= asked + ASKED_WITHIN:
             landed.add(track)
-    return agreed | landed
+    off = frozenset() if short else frozenset(removing) - on
+    return (agreed - off) | landed
 
 
 def _titles(places: Iterable[Place]) -> tuple[str, ...]:

@@ -530,9 +530,12 @@ first sync, which only adds.
 
 ### Mirror snapshot
 The account tracks a mirrored playlist held when `crate organize`'s account
-mirror last finished it, in the outbound ledger under `agreed`, beside
-`unconfirmed`, the adds of its own it could not say had landed (R-2986), each
-read as in the snapshot once the account lists it. It tells an
+mirror last finished it, less what the mirror has taken off since (R-3004), in the
+outbound ledger under `agreed`, beside `unconfirmed`, each track it asked for and has not agreed yet, written before the
+add is sent (R-2992) and left by one it could not say had landed (R-2986), each
+read as in the snapshot once the account lists it, and `removing`, each track it was
+taking off when the removal's call raised (R-3004), read as out of the snapshot once a
+whole listing lacks it. It tells an
 account edit (taken into rekordbox by the `mirror-edits` step) from a rekordbox
 change; a new account track the library lacks goes to `mirror-downloads`, whose
 job the next new sync pass takes. An edit to a WIP playlist is held as the
@@ -684,10 +687,13 @@ R-2939). A stale read can also be as long as the count, after a change that
 adds as many as it removes: `sync pair` asks once more where
 the pair was synced in the last six hours and the list is not the one that sync
 left (R-2942), and leaves the pair out for those hours where only the first track
-differs, which no second read tells from a change made by hand (R-2964). A prune
+differs, which no second read tells from a change made by hand (R-2964). A run
+continued after its own stopped write asks the same of what that write left
+(R-2995). A prune
 about to call a track already off, and every removal before it takes its first track,
 ask once more and refuse (R-2979, R-2990). So does a reader about to remove a
-playlist on the list, or to say a person took a track off it (R-2991).
+playlist on the list or on another's word for its tracks, or to say a person took a
+track off it (R-2991, R-2998).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).

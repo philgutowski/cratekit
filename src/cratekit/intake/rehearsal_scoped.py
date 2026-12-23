@@ -22,8 +22,8 @@ beside it moves nothing), and the live library state folder listed to the file,
 before and after, leaving out the
 area's own root, the locks, and the backup facts another process writes
 (:data:`STATE_NOT_WITNESSED`) with its writer's temporary file. The phones'
-answers store in that folder is read by its content too (R-2961), and what a swipe
-pass wrote there meanwhile is told apart by the pass's own record (R-3001).
+answers store in that folder is read by its content too (R-2961), and what another
+verb wrote there meanwhile is told apart by its own session record (R-3001).
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from typing import Any
 from cratekit.core import analysis_store, config, locations, session
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.intake import rehearsal, rehearsal_rule, rehearsal_verbs
+from cratekit.intake import file_steps, rehearsal, rehearsal_rule, rehearsal_verbs
 from cratekit.intake.rehearsal_content import LOG_SUFFIX, committed_content
 
 _ORIGIN = ("intake", "rehearsal_scoped")
@@ -336,23 +336,21 @@ def _minted_elsewhere(cfg: config.Config, moved: Iterable[str]) -> list[str]:
     return found if held is not None and not held.minted_here() else []
 
 
-def _by_a_swipe_pass(
+def _by_another_verb(
     cfg: config.Config, before: StateListing, after: StateListing, moved: Iterable[str]
 ) -> list[str]:
-    """Of the names that moved, those the record of a ``swipe apply`` write accounts for (R-3001).
+    """Of the names that moved, those the session record of another verb accounts for (R-3001).
 
-    A hand mark leaves the database as it was, so its state files alone say a pass
-    ran. ONLY A RECORD MADE SINCE ``before`` AND HOLDING A STEP VOUCHES, under its
-    own id: nothing notes one while a rehearsal's body runs in the process
-    (:mod:`cratekit.swipe.file_steps`), so none is the rehearsal's. One this thread
+    A hand mark leaves the database as it was, so its state files alone say a swipe
+    pass, or ``tag set``, ran. ONLY A RECORD MADE SINCE ``before`` AND HOLDING A STEP
+    VOUCHES, under its own id: nothing notes one while a rehearsal's body runs in the
+    process (:mod:`cratekit.intake.file_steps`), so none is the rehearsal's. One this thread
     wrote too does not (``SessionRecord.written_here``), nor one abandoned, since any
     process may abandon a dead one's. It vouches for itself; for the snapshot it took,
     a folder no capture is made over, where it holds what it held at the first step;
     for a capture its close pruned, where it is gone; and for a state file its
     steps lead from what ``before`` lists to what is there now.
     """
-    from cratekit.swipe import apply, file_steps  # noqa: PLC0415 - a toggle owns the package
-
     root, log = config.library_state_dir(cfg), config.state_path("session_log", cfg)
     was, now = ({str(one[0]): one[1:] for one in rows} for rows in (before, after))
     paths = {name: root / name for name in moved}
@@ -366,11 +364,10 @@ def _by_a_swipe_pass(
                 f"{rehearsal.slug(record.session_id)}.json" != file
                 or record.written_here()
                 or record.state is session.SessionState.ABANDONED
-                or not apply.stepping([record])
+                or not (stepped := file_steps.taken([record]))
             ):
                 continue
             # ALL OF IT READ BEFORE ANY OF IT VOUCHES.
-            stepped = apply.files_stepped([record])
             held, took = record.detail.get(file_steps.CAPTURE_KEY), Path(record.snapshot_path or "")
             inside = {name for name, path in paths.items() if path.is_relative_to(took)}
             pruned = [Path(one) for one in record.detail.get(file_steps.PRUNED_KEY) or ()]
@@ -404,8 +401,8 @@ def assert_state_untouched(
     wrote itself moves it the same, so it is refused too. So is a backup
     acknowledgment this thread did not mint (:func:`_minted_elsewhere`, R-2973):
     STILL REFUSED, since it lets a live write through, and never said to be the
-    rehearsal's. So is what a swipe pass's own record accounts for
-    (:func:`_by_a_swipe_pass`, R-3001). Any other file, and one the rehearsal
+    rehearsal's. So is what another verb's own record accounts for
+    (:func:`_by_another_verb`, R-3001). Any other file, and one the rehearsal
     minted, is the defect it would be. ``kept`` is the area a caller leaves, named with either.
     """
     after = state_listing(cfg)
@@ -414,17 +411,20 @@ def assert_state_untouched(
     moved = sorted({str(one[0]) for one in set(before) ^ set(after)})
     requested, minted = _by_a_request(cfg, moved), _minted_elsewhere(cfg, moved)
     left = [name for name in moved if name not in requested and name not in minted]
-    passed = _by_a_swipe_pass(cfg, before, after, left)
+    passed = _by_another_verb(cfg, before, after, left)
     wrote = [name for name in left if name not in passed]
     named = [f"the phones' answers store {_answers_files(cfg)[0]}"] if requested else []
     if minted:
         named.append("the backup acknowledgment" + ("" if requested else f" {session.ack_path(cfg)}"))
     if passed:
         more = f" and {len(passed) - 5} more" if len(passed) > 5 else ""
-        named.append(f"the library state a swipe pass wrote ({', '.join(passed[:5])}{more})")
+        named.append(f"the library state another verb wrote ({', '.join(passed[:5])}{more})")
     if requested or passed:
         so = "what was rehearsed may no longer be what the library holds"
-        unless = "no phone and no swipe command was using it"
+        unless = (
+            "no phone and no swipe command was using it" if requested
+            else "nothing else was writing the library"
+        )
     else:
         so, unless = "this rehearsal was not recorded", "nothing else was minting one"
     elsewhere = f"{rehearsal._and(named)} moved while the rehearsal ran" if named else ""

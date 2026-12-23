@@ -58,7 +58,7 @@ from typing import Any
 from cratekit.cli.output import digest_of
 from cratekit.core import config, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
-from cratekit.intake import native, rehearsal
+from cratekit.intake import file_steps, native, rehearsal
 from cratekit.sync import removed
 from cratekit.write import trees
 
@@ -451,7 +451,10 @@ def apply(
     deletion_run.assert_files_answerable(cfg, db, content_ids=ids, home=home)
     removal = _remove(cfg, db, again, declared=declared, registry=registry, analysis_roots=analysis_roots)
     try:
-        files = deletion_run.finish_removed(cfg, db, ids, actor=ACTOR, home=home)
+        files = deletion_run.finish_removed(
+            cfg, db, ids, actor=ACTOR, home=home,
+            noting=file_steps.leaving(cfg, dict.fromkeys(ids, removal.session_id)),
+        )
     except CratekitError as exc:
         inner = exc.cause
         raise refuse(

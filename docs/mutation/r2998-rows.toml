@@ -1,0 +1,175 @@
+name = "r2998"
+pass_kind = "full"
+
+[[rows]]
+id = "D1_folder_never_asked"
+description = "_debris: the year playlists are taken at their first read"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py", "tests/test_organize_root.py"]
+old = '''held = folders.vouched(folder_id, tracks)'''
+new = '''held = folders.downloaded(folder_id)[1]'''
+
+[[rows]]
+id = "D2_second_read_not_doubted"
+description = "vouched: a year playlist is read again and not asked past its start"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py", "tests/test_organize_root.py"]
+old = '''removes=lambda _listed: True'''
+new = '''removes=lambda _listed: False'''
+
+[[rows]]
+id = "D3_second_read_dropped"
+description = "vouched: what the second read says is not kept"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py"]
+old = '''read[pid] = (name, frozenset(str(one) for one in now))'''
+new = '''read[pid] = (name, held)'''
+
+[[rows]]
+id = "D4_every_year_asked"
+description = "vouched: a downloaded playlist holding none of the tracks is asked too"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py"]
+old = '''pid in self._asked or held.isdisjoint(tracks)'''
+new = '''pid in self._asked'''
+
+[[rows]]
+id = "D5_asked_for_every_copy"
+description = "vouched: each copy asks the same year again"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py"]
+old = '''pid in self._asked or held.isdisjoint(tracks)'''
+new = '''held.isdisjoint(tracks)'''
+
+[[rows]]
+id = "B1_agreed_not_leaving"
+description = "_read_left_behind: an agreed track an old list lacks is called taken off"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_old_list_left_behind.py"]
+old = '''remote_id, leaving=agreed,'''
+new = '''remote_id, leaving=(),'''
+
+[[rows]]
+id = "B2_retired_on_old_list"
+description = "_read_left_behind: a batch is retired on an old list of the agreed tracks"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_old_list_left_behind.py"]
+old = '''and {one for one in listed if one} <= ours,'''
+new = '''and False,'''
+
+[[rows]]
+id = "B3_unconfirmed_not_agreed"
+description = "_read_left_behind: the mirror's own unconfirmed add hides the doubt"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_old_list_left_behind.py"]
+old = '''ours = agreed.union(entry.unconfirmed)'''
+new = '''ours = agreed'''
+
+[[rows]]
+id = "B4_every_batch_asked"
+description = "_read_left_behind: a batch that stays is asked for more"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_old_list_left_behind.py"]
+old = '''and {one for one in listed if one} <= ours,'''
+new = '''and True,'''
+
+[[rows]]
+id = "L1_doubt_dropped"
+description = "list_playlist_readable: doubt is read only with current"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py", "tests/test_old_list_removed.py", "tests/test_old_list_set_proof.py"]
+old = '''found, reference, again=again, doubt=doubt
+'''
+new = '''found, reference, again=again
+'''
+
+[[rows]]
+id = "L2_first_hundred_alone"
+description = "every_page: only the first hundred is asked"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py", "tests/test_prune_stale_start.py"]
+old = '''return range(1, max(count, 2), PAGE_SIZES["playlist_tracks"])'''
+new = '''return range(1, 2)'''
+
+[[rows]]
+id = "L3_every_list_doubted"
+description = "lacking: a list that lacks nothing is asked for more"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py", "tests/test_old_list_removed.py", "tests/test_old_list_set_proof.py"]
+old = '''if wanted - set(ids) else None'''
+new = '''if wanted else None'''
+
+[[rows]]
+id = "L4_one_place_of_several"
+description = "_listed: only the first place a doubt names is asked"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py", "tests/test_sync_pair_hold.py"]
+old = '''for place in places)'''
+new = '''for place in tuple(places)[:1])'''
+
+[[rows]]
+id = "R1_removed_not_doubted"
+description = "read_one: a recorded track an old list lacks is offered"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py"]
+old = '''doubt=provider_listing.lacking(expected),'''
+new = '''doubt=None,'''
+
+[[rows]]
+id = "R2_expected_not_passed"
+description = "_read_through: the recorded tracks are not passed"
+file = "src/cratekit/sync/removed_cli.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py"]
+old = '''"expected": removed.recorded_refs(found),'''
+new = '''"expected": {},'''
+
+[[rows]]
+id = "K1_held_read_trusted"
+description = "SyncedReads.get: a held read nobody doubted offers a track"
+file = "src/cratekit/sync/removed_kept.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''if set(expected) - refs - (_strings(entry.get(ASKED)) or frozenset()):'''
+new = '''if False:'''
+
+[[rows]]
+id = "K2_asked_not_kept"
+description = "read_account: a held read asked about its missing track is asked again on every run"
+file = "src/cratekit/sync/removed.py"
+surface = "user"
+tests = ["tests/test_old_list_removed.py", "tests/test_sync_removed_kept.py"]
+old = '''asked=due - reads[account].refs)'''
+new = '''asked=())'''
+
+[[rows]]
+id = "S1_set_not_doubted"
+description = "_owned: an added track an old list lacks is called taken off"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_old_list_set_proof.py"]
+old = '''doubt=provider_listing.lacking(recorded.added),'''
+new = '''doubt=None,'''
+
+[[rows]]
+id = "M1_refusal_says_no_count"
+description = "playlist_listing_or_refuse: a list as long as its count is refused with no count said"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_old_list_vouchers.py", "tests/test_old_list_removed.py", "tests/test_old_list_set_proof.py"]
+old = '''it declares {declared} "'''
+new = '''it declares {None} "'''

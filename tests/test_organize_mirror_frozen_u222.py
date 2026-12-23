@@ -288,9 +288,10 @@ def test_an_older_record_or_an_unreadable_snapshot_or_step_is_planned_afresh(wor
     _gate(world)
     path = config.state_path("mirror_plans", world.cfg) / f"{GATE}.json"
     document = json.loads(path.read_text(encoding="utf-8"))
-    assert document["version"] == mirror_frozen.VERSION == 8
+    assert document["version"] == mirror_frozen.VERSION == 9
     for changed in (
-        {"version": 6}, {"version": 7}, {"unconfirmed": {"INBOX": {INBOX_A: ["r1"]}}},
+        {"version": 6}, {"version": 7}, {"version": 8}, {"removing": {"INBOX": {INBOX_A: "r1"}}},
+        {"unconfirmed": {"INBOX": {INBOX_A: ["r1"]}}},
         {"placed": {"Favorites": {"Favorites 2026-10": "r1"}}},
         {"placed": {"Favorites": {"Favorites 2026-10": ["r1"]}}},
         {"placed": {"Favorites": {"Favorites 2026-10": {"r1": 7}}}},

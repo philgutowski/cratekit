@@ -1504,6 +1504,13 @@ written or lost.
 **Closes when:** the refusal for a library that moved names the failure it
 stands in front of. Ledger only: it costs one more rehearsal.
 
+**Amended 2026-12-23, at the review of #1818, R-3000.** The same order stands in
+front of a state file the rehearsal's own body wrote: driven with such a write
+planted in `repair numbers --rehearse` and a `tag set` beside it, the refusal
+is `rehearsal-library-moved` and names no state file, where before R-3000 the
+music folder was called the defect. No shipped body writes one, and a move of
+the live database already hid it.
+
 ---
 
 ## R-2973. A backup acknowledgment another process mints beside a rehearsal, with no answer from a phone, is still said to be the rehearsal's own write
@@ -1931,6 +1938,8 @@ reader that says a track was taken off does the same before it says so (`playlis
 
 ## R-2992. A mirror add that landed before a later write of the same folder failed is read next as a person's
 
+**Closed 2026-12-23, #1810.** Each track is recorded as asked for before its add is sent, by that ask's own time, and read as the unconfirmed ones are (`mirror.apply`, `docs/restart/r2992.md`).
+
 **Found:** at round one of the review of R-2986, #1803, 2026-12-23.
 
 **The mechanism.** `mirror.apply` records what each playlist agreed on once every
@@ -1971,6 +1980,14 @@ serving such a list after a mirror removal was not driven.
 **Closes when:** a removal by the mirror is remembered with its time, and a track
 listed again with an added time before it is not read as an edit. Ledger only.
 
+**Amended 2026-12-23, #1822 (R-3004).** The same old list also drops the mirror's word on
+a removal whose own call raised after it landed. Driven by the reviewer over the shipped
+adapter's reads and removal on a stand in provider: the next organize meets the list from
+before, its removal is refused with nothing sent, and the folder's snapshot takes the
+track as still there. Once the provider catches up, a row filed back is read as taken off
+by a person. After a stop on a later write, what came off is out of the snapshot at once,
+so the old list can read it as put there one run sooner than before; not driven.
+
 ---
 
 ## R-2994. On a mirrored playlist that always lists short, an unconfirmed add is never forgotten, so a person's later add with no time is read as the mirror's
@@ -1986,7 +2003,9 @@ there within an hour of an ask that never landed is read as the mirror.
 **Measured cost.** Driven by the reviewer on the stand in: asked for thirty days before,
 rekordbox no longer files it, one other track hidden, and a person's add of it with no
 added time is taken off again with nothing said. With a time, the hour's rule tells it
-apart. No provider was driven that gives no time.
+apart. No provider was driven that gives no time. Amended by R-2992, #1810: an add that
+raised with nothing sent leaves the word too, so the hour's case above no longer needs
+an unconfirmed add, only one that failed.
 
 **Closes when:** an ask older than the window needs a known added time to be read as the
 mirror's. Ledger only.
@@ -2014,9 +2033,13 @@ was set on the fake; R-2942 and R-2979 say that state was not seen live.
 again or refuses, as a new plan does, driven through `sync pair`. An issue: a right track
 can leave both sides.
 
+**Closed 2026-12-23, #1811.** The check before the write holds a listing to what the pair's stopped write left, or its order began from, by its tracks and for six hours: an old one is asked about once more and stops on a wait and a continue, and one whose first track alone differs refuses naming a new run (`_left_there` in `src/cratekit/sync/pair_check.py`, `docs/restart/r2995.md`).
+
 ---
 
 ## R-2996. An account write whose add request fails after a removal or an earlier request landed keeps nothing of it, so a sync pair can take a right track off both sides
+
+**Closed 2026-12-23, #1812.** What a write of several requests landed before one raised, a removal, part of a removal or part of an add, is left on the pair with the rest not known and no snapshot, and the request's own failure is raised, so a new plan and a continue (R-2995) both hold a list to it (`docs/restart/r2996.md`).
 
 **Found:** at the build of R-2982, #1802, 2026-12-23, and widened by its review.
 
@@ -2060,6 +2083,8 @@ an unnamed track, a withheld one and a failure on the last request together.
 ---
 
 ## R-2998. An old list as long as its count still vouches for a debris playlist's tracks, lets the mirror retire or misname an INBOX batch, and has `sync removed` and the set proof say a person took a track off
+
+**Closed 2026-12-23, #1817.** Each asks once more as written below, and a read `sync removed` holds that lacks a recorded track is used only where that one was asked about (`docs/restart/r2998.md`). An old list that lacks nothing recorded, and one ending in a withheld track, are residuals of that card.
 
 **Found:** while building R-2991, #1807, 2026-12-23, and at its review.
 
@@ -2119,6 +2144,8 @@ that tells one. Ledger only: it closes at an attended sitting alone.
 ---
 
 ## R-3000. A music file another verb writes, or a person moves by hand, beside a rehearsal that watches its folder is still said to be the rehearsal's own write
+
+**Closed 2026-12-23, #1818.** `tag set`, `mirror-edits`, `tag peak`, `intake unland`, `tag rows`, `tag suggest` and `analyze adopt` note each music file they write in their own session record, and a watched folder those notes account for in full is refused as `rehearsal-library-moved`, saying to plan again (`docs/restart/r3000.md`). The verbs left are R-3013. A file a person moves by hand has no note and stays the defect.
 
 **Found:** building #1805, R-2987, 2026-12-23.
 
@@ -2213,3 +2240,245 @@ each file's own checks and its move to the Trash are the larger part.
 **Closes when:** a pass of many hundred dislikes is slow enough to notice and the
 notes are kept apart from the removal's rows. Ledger only: a cost in time no
 measured pass pays.
+
+**Amended 2026-12-23, building #1818, R-3000.** `tag set`, `tag rows`, `tag suggest`,
+`mirror-edits` and `analyze adopt` note their files in their own records now, each
+of which holds every file's old value, so they pay it too. The notes alone, on this
+container with the test suite running beside them: 300 files 1.3 seconds, 1000
+files 10.6, 3000 files 77. No run of that size was driven.
+
+---
+
+## R-3004. A mirror removal that landed before a later write of the same folder failed is read next as a person's
+
+**Closed 2026-12-23, #1822.** What came off leaves the playlist's snapshot as the removal lands, and each track is named before its removal is sent, so one whose own call raised is read as the mirror's once a whole listing lacks it (`mirror.apply`, `docs/restart/r3004.md`).
+
+**Found:** while building R-2992, #1810, 2026-12-23.
+
+**The mechanism.** The mirror's removals run after its adds and before the folder's
+snapshot. One that landed on a playlist, followed by a removal on the next that
+raises, leaves the track in the first playlist's `agreed` though the account no
+longer lists it. R-2992 records what the mirror asks to add, never what it takes off.
+
+**Measured cost.** Driven through organize on the disposable library and the strict
+fake, the raise a patched fake's: two rows are unfiled in rekordbox, the first
+playlist's track comes off, the second removal raises, and the first row is then
+filed back where it was. The next `crate organize` plans "taken off on the account"
+and unfiles the row, an edit nobody made. The code is the same without R-2992.
+
+The opposite cost, driven by the reviewer with and without R-2992: a row moved from Low
+to High of one genre in rekordbox, its add and its removal both landed, the removal's
+own call then raised or the next one did, and the row was then unfiled. The next
+organize plans "taken off Low on the account, left in High" and files it back.
+
+**Closes when:** a track the mirror took off leaves the playlist's snapshot as the
+removal lands, or is recorded before it is sent, driven through organize with a raise
+on the folder's next removal and with one after a landed removal. It earns an issue,
+since the product then takes a row out of a playlist a person filed it in.
+
+---
+
+## R-3005. The mirror's word on an add outlives a person's move of it that organize carried, so moving it back within the hour is undone
+
+**Found:** at round one of the review of R-2992, #1810, 2026-12-23.
+
+**The mechanism.** A settled edit drops the word on the playlist a track was put on and
+keeps it on the one it left, since a listing from before the add would lack it too. The
+word stays for six hours, so a track put back there within an hour of the ask is read as
+the mirror's.
+
+**Measured cost.** Driven by the reviewer on the stand in: an add landed before a stop,
+a person moved it to another playlist on the account and organize took that, then moved
+it back within the hour. Nothing is taken and the track goes to the other playlist
+again. Past the hour it is taken. An add left unconfirmed did the same before R-2992,
+which widens it to any stop.
+
+**Closes when:** a carried edit that takes a listed track off a playlist drops the word
+there, and one a stale listing lacks keeps it. Ledger only: it needs a stop, an organize
+and two moves in one hour, and the person's second move can be made again.
+
+---
+
+## R-3006. A pair whose stopped write left nothing known on the account is left out for six hours where the one track there now is right
+
+**Found:** round two's review of R-2995, #1811, 2026-12-23.
+
+**The mechanism.** Where a stopped write is known to have left nothing on the
+account and the playlist now lists one track the last sync recorded there, that
+track is either an old read or right: put back by a person, or added by the pair
+and never named by the provider. No later read tells them apart, so a new
+`crate sync pair` leaves the pair out, as it does for the shapes R-2975 records.
+
+**Measured cost.** Driven on fakes through `sync pair`. A playlist emptied by a
+stopped write, its first row put back in rekordbox, the add landed unnamed and its
+read back lost: two new syncs left the pair out, where before R-2995 the next one
+finished it. The other pairs sync, the message says why, and the pair syncs once six
+hours have passed.
+
+**Closes when:** the version tag A297 (#1748) reads tells an old list from the
+current one, as R-2975 says. Ledger only: a wait on one pair, said, and nothing lost.
+
+---
+
+## R-3007. An old list one short of its count because the playlist's last track is withheld is not asked about, so it still retires a playlist, vouches for a debris copy and proves a set
+
+**Found:** at the review of R-2998, #1817, 2026-12-23.
+
+**The mechanism.** Every reader that doubts a list asks past its start only where the list is not short
+of its count: `_listed` in `src/cratekit/label/cli.py` where there is no shortfall, `playlist_listing` in
+`src/cratekit/modules/outbound/tidal_reads.py` where the ids are as many as the count. A list short by a
+withheld track is asked by `read_is_stale` alone, from where its page ended. Where the withheld track
+is the last on the playlist that place is empty, which reads as withheld, so an old list ending there
+is taken as the playlist. A withheld track elsewhere moves every later place, which is why the
+question from past the start is not asked of a short list today.
+
+**Measured cost.** Driven at the review over a stand in for the provider, on three readers. The year
+playlist had lost a track and its old list was served, a withheld track last on both: the debris copy
+holding that track was removed. A batch that left INBOX with one track swapped by hand was retired with
+the track put on by hand. A set was planned as taken though the library lacks a track still on it.
+`sync removed` reads any short list as not whole and offers nothing, by reading. The readers of R-2979
+and R-2991 ask by the same rule and were not driven. The provider serving this state was never seen
+live, and it needs a withheld track in the last place as well.
+
+**Closes when:** a doubted list short of its count is asked past its start too, by an answer that
+allows for the places withheld tracks hold. It earns an issue because a playlist can leave the
+account with a track nobody was shown.
+
+---
+
+## R-3008. `sync removed` takes another synced playlist's old list as lacking a track that is on it, and the set proof and a batch that left INBOX an old list that lacks nothing recorded
+
+**Found:** while building R-2998, #1817, and at its review, 2026-12-23.
+
+**The mechanism.** R-2998 asks once more where a recorded track is missing. Three claims rest on a
+list where none is, and ask nothing:
+
+- "On no other synced playlist" is read off every other one. A track taken off its downloaded
+  playlist and put on another, one taken off that other in the same while, is missing from the
+  other's old list, which is as long as its count, and nothing recorded says it should be there.
+- A set whose recorded tracks are all on the old list is filed as taken though a track put on it by
+  hand since, one taken off for it, is on neither that list nor in the library.
+- A batch that left INBOX whose old list holds every agreed track and one more is said to have had that
+  one put in it (`_read_left_behind` in `src/cratekit/organize/account_mirror.py`).
+
+**Measured cost.** Each driven on the branch over a stand in for the provider. New1 taken off its
+playlist and put on Deep Cuts, Deep Cuts' old list served: `sync removed` offered its row for removal,
+and kept it, naming Deep Cuts, once the list caught up. A set of four with its last track swapped by
+hand for one the library lacks, the old four served: `organize` planned to file it as taken, and
+listed it as waiting for that track once caught up. A batch agreed on two, holding a third put on by
+hand and swapped since for another, was said to hold the one no longer there, and the person told to
+make that change in rekordbox and delete the playlist, which holds the other. Asking costs a request for each other synced
+playlist on every run that finds a removal, hundreds on a large account, and one for each set proven or batch edited.
+The provider serving this state was never seen live.
+
+**Closes when:** each is asked where the claim is about to be used: the other playlists only once a row
+would be offered, the set only once it is proven, and the batch wherever a snapshot says what was agreed on it. It earns an issue because a
+collection row can go at a gate that says no other synced playlist holds it.
+
+---
+
+## R-3009. A sync pair emptied by a stopped removal whose last request landed is left out for six hours when one other track is alone there
+
+**Found:** round two's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** Where a removal of every track stopped part way, the pair keeps the ones
+not known to be off (`PairStore.leave`). If that is one track and it did come off, any other
+single track on the playlist reads as that list but for its first track
+(`pair_held.opening_alone`), so a new sync leaves the pair out while the write is under six
+hours old.
+
+**Measured cost.** Driven on fakes through `sync pair`, a request size of one: two tracks
+taken off, the second removal landed and raised, then a person added one track on the
+account. Each new sync left that pair out with `sync-pair-left-out` and exit 0, and finished
+it once six hours had passed. Before R-2996 it finished at once. Nothing is lost.
+
+**Closes when:** what is known to be off is kept on the pair apart from what is only asked
+for. Ledger only: at the shipped size it takes 51 or 101 tracks all removed, a last request
+that landed and raised, and a second change after.
+
+---
+
+## R-3010. A track a stopped sync pair write added, taken off by a person before the next sync, is put back
+
+**Found:** round one's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** A stopped write moves no snapshot, and `PairStore.leave` is read only to
+doubt a list, never to merge from. A track that write landed and a person then takes off one
+side reads as an addition on the other.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2996: 3 and 4 added,
+the second request failed, 3 taken off in rekordbox, and the next sync put it back. Taking it
+off again after a whole sync holds.
+
+**Closes when:** the merge reads what a stopped write is known to have landed. Ledger only:
+it needs a stop and a person's own change to the same track before the next sync, and nothing
+is lost.
+
+---
+
+## R-3011. A sync pair whose only add request landed and raised loses the order a person gave its rekordbox playlist
+
+**Found:** round one's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** Where the first request of a write raises, `_write_account` keeps nothing,
+so the order it owed is not recorded as begun either. The add may have landed all the same,
+and the next new sync then reads its track as placed last on the account.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2996. Three tracks
+put in the order 1, 3, 2 in rekordbox, 3 newly added; the add landed and raised. The next
+sync put the rekordbox playlist back to 1, 2, 3. A continue of the stopped run keeps the
+order. No track is lost.
+
+**Closes when:** an order owed beside an add whose request failed is recorded as begun with
+no move sent, as one beside an add not known is, driven through `sync pair`. An issue: the
+order a person made in rekordbox is undone.
+
+---
+
+## R-3012. After a mirror removal whose own call raised, what a person does to that track on the account before the next organize can be read as the mirror's
+
+**Found:** while building R-3004, #1822, 2026-12-23.
+
+**The mechanism.** A removal that raised leaves its tracks named on the playlist. The
+account dates no removal, so a named track gone from the listing is read as the mirror's
+whether the mirror or a person took it off, and one listed again is read as never taken
+off, though its added time could say it was put back since.
+
+**Measured cost.** Driven through organize on the disposable library and the strict fake.
+The removal raised and never landed, the row was filed back in rekordbox, and a person took
+the track off on the account: the mirror puts it back once, and a second removal is read as
+theirs. A track put back after one that landed is taken off again, as it was before R-3004.
+
+**Closes when:** a named track listed with an added time later than the removal was sent is
+read as put there by a person. The removal half cannot be told from the account. Ledger only.
+
+---
+
+## R-3013. A music file written by a verb that keeps no session record, or brought to a new name by any verb, beside a rehearsal that watches its folder is still said to be the rehearsal's own write
+
+**Found:** building #1818, R-3000, 2026-12-23.
+
+**The mechanism.** What R-3000 left. A verb notes a music file in the session
+record its write already keeps, and these keep none: `crate delete review`,
+`tag second`, `tag remap`, `tag retag`, `tag folder`, `tag guess`, `analyze run`,
+`analyze vocals`, `adopt apply` with its revert, `name apply`, and
+`taxonomy alias`, the words step of `tag campaign` with it. `acquire bandcamp-fetch`
+and `acquire fallback` tag files in staging, which `intake land --rehearse` watches. A restore's file half keeps one and is
+core's, which may not reach the notes. A record opened for the note alone would
+stand in `crate restore`'s list with nothing to restore. And a file that arrives
+at a name the witness did not list is nobody's, whoever brought it: `intake
+land`, `intake shelve`, `name apply`, `repair paths` and the keeping of one
+recording of two.
+`tests/test_music_file_writers.py` names each writer of a tag, of cover art or of a Trash move,
+as one that notes or one left; it reads no rename.
+
+**Measured cost.** Driven with `tag second`'s writer beside a witness of the
+music folder, with `tag campaign` retagging a word's files, and with a tag
+written in a staging folder a landing's rehearsal watches: `internal-error`, "a
+rehearsal changed the live folder". The others were read and not driven. Nothing is lost; the person is told something
+false and rehearses again. How often it happens on the Mac is unmeasured.
+
+**Closes when:** a verb with no record has somewhere to note a file that
+`crate restore` does not list, and a file's arrival is noted as its leaving is.
+It meets the board bar by (b), something false is said of what happened; the
+tag writers a sitting runs most are the ones taken.

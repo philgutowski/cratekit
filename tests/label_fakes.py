@@ -142,6 +142,21 @@ class StalePlaylist(FakePagedPlaylist):
         return page if offset else page[: self.served]
 
 
+class OldList(FakePagedPlaylist):
+    """Its count right, and a read from the start of a page served from before a change."""
+
+    def __init__(self, now: list, old: list | None = None) -> None:
+        super().__init__(now, declared=len(now))
+        self.old = old
+        self.asked: list[int] = []
+
+    def tracks(self, limit: int | None = None, offset: int = 0) -> list:
+        self.asked.append(offset)
+        if self.old is None or offset % self.page_size:
+            return super().tracks(limit, offset)
+        return self.old[offset : offset + (limit or self.page_size)]
+
+
 class UnlistablePlaylist:
     """No ``tracks``, so ``listing._paged_caller`` raises ``ListingNotPaginated`` before
     the retry ladder and the test never sleeps through five real retries."""

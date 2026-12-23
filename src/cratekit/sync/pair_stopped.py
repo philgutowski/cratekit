@@ -201,6 +201,14 @@ def left_by(step: Any) -> tuple[str, ...] | None:
     return _ids(step.get(LEFT)) if isinstance(step, Mapping) else None
 
 
+def began_from(step: Any) -> tuple[datetime | None, tuple[str, ...]] | None:
+    """When an ordering step began and the playlist its writes had left there by then, or None (R-2995)."""
+    from cratekit.favorites import placeholders
+
+    start = _ids(step.get(START)) if isinstance(step, Mapping) else None
+    return None if start is None else (placeholders.parse_hearted(step.get(AT)), start)
+
+
 def _read(
     run_id: str,
     account_id: str,
