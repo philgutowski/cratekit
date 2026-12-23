@@ -707,12 +707,14 @@ def _write_account(
             if removed:
                 # R-2996. AN EARLIER REQUEST LANDED. Not one of the rest is said to be
                 # there, or a list from between two requests would read as the playlist
-                # as this write left it.
-                done.pending, done.name = True, one.name
-                done.account_removed = len(removed)
+                # as this write left it. WHERE NOTHING ELSE WAS THERE the rest are said:
+                # an old list has no right track to lose, and one left alone would read
+                # as a list from before this write.
+                done.pending = True
+                before = one.account_before or one.account_now
                 done.left = pair_merge.appended(
-                    one.account_before or one.account_now, one.account_removes, ()
-                )
+                    before, one.account_removes, ()
+                ) or pair_merge.appended(before, removed, ())
             raise
         done.account_removed = len(removed)
     if held is not None and held.issuperset(one.account_adds):

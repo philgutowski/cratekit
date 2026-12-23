@@ -236,6 +236,22 @@ def test_an_order_owed_beside_it_is_sent_once_the_rest_is_there(dropped, fault, 
     assert dropped.held == ["4", "3", "2"]
 
 
+@FAULTS
+@LANDS
+@WAYS
+def test_every_track_taken_off_and_one_left_at_the_stop_is_finished(dropped, monkeypatch, fault, lands, way):
+    """That one track was never known to come off, so it is no list from before the write."""
+    monkeypatch.setattr(tidal_account, "REMOVE_CHUNK", 1)
+    dropped.world.rekordbox_remove(dropped.rekordbox, "1", "2")
+    dropped.add("3")
+    dropped.provider.fails(fault, lands=lands, remove=2)
+    run_id = dropped.stops(fault)
+    assert dropped.provider.members == ([] if lands else ["t2"]) and dropped.pair().left == ("t2",)
+    dropped.right()
+    exited(dropped.again(way, run_id))
+    assert dropped.provider.members == ["t3"] == list(dropped.base()) and dropped.held == ["3"]
+
+
 @pytest.mark.parametrize("lands", (True, False), ids=("landed", "not-landed"))
 def test_an_order_owed_beside_a_removal_part_done_is_sent_by_the_next_sync(dropped, monkeypatch, lands):
     dropped.add("3", "4")

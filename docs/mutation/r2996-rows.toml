@@ -137,10 +137,10 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-one.account_before or one.account_now, one.account_removes, ()
+before, one.account_removes, ()
 '''
 new = '''
-one.account_before or one.account_now, removed, ()
+before, removed, ()
 '''
 
 [[rows]]
@@ -196,3 +196,16 @@ old = '''
 new = '''
             if False:
                 # R-2982, R-2996.'''
+
+[[rows]]
+id = "R21_nothing_else_there"
+description = "_write_account: a removal of every track that failed part way leaves an empty list on the pair"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                ) or pair_merge.appended(before, removed, ())
+'''
+new = '''
+                )
+'''
