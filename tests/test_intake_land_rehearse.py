@@ -252,7 +252,8 @@ def test_a_failed_rehearsal_keeps_its_area_and_names_it(cfg, monkeypatch, failur
 
 
 # The helper's own guards
-def test_the_witness_refuses_a_live_change(cfg, tmp_path):
+def test_the_witness_refuses_a_live_change(cfg):
+    area = Path("/a made up area")
     staged = land._staging(cfg) / "One.flac"
     before = rehearsal.witness(cfg, (land._staging(cfg), land._music(cfg)))
     rehearsal.assert_untouched(before)
@@ -265,9 +266,10 @@ def test_the_witness_refuses_a_live_change(cfg, tmp_path):
     with Path(cfg.library.db_path).open("ab") as handle:
         handle.write(b"\0")
     with pytest.raises(CratekitError) as caught:
-        rehearsal.assert_untouched(before, kept=(tmp_path,))
+        rehearsal.assert_untouched(before, kept=(area,))
     assert caught.value.cause.reason == "rehearsal-library-moved"
-    assert str(tmp_path) in caught.value.cause.message
+    # A path of its own: the database's is under ``tmp_path``, so that one proved nothing.
+    assert f"the rehearsal area is kept at {area}" in caught.value.cause.message
 
 
 def test_a_clone_is_never_a_hard_link_and_the_plan_lines_name_every_leaf(tmp_path):
