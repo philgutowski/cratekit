@@ -84,7 +84,8 @@ def _planned(stamped) -> tuple[list[str], dict]:
 def two(stamped, later, pinned):
     """Two pairs synced and held; the first gains a track, so a plan has a write to gate."""
     made = _made(stamped, 2)
-    later()
+    # Past the hours an only track swapped on the account is held for (R-2964).
+    later(7)
     exited(drive(VERB))
     (first_rb, first), (second_rb, second) = made.items()
     stamped.account.playlists[first].append("t3")
