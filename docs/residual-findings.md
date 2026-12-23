@@ -2213,3 +2213,9 @@ each file's own checks and its move to the Trash are the larger part.
 **Closes when:** a pass of many hundred dislikes is slow enough to notice and the
 notes are kept apart from the removal's rows. Ledger only: a cost in time no
 measured pass pays.
+
+**Amended 2026-12-23, building #1818, R-3000.** `tag set`, `tag rows`, `tag suggest`,
+`mirror-edits` and `analyze adopt` note their files in their own records now, each
+of which holds every file's old value, so they pay it too. The notes alone, on this
+container with the test suite running beside them: 300 files 1.3 seconds, 1000
+files 10.6, 3000 files 77. No run of that size was driven.
