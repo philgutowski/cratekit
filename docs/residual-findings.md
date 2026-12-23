@@ -251,6 +251,8 @@ does not trip it. Running the command again succeeds. No real phone was driven.
 another writer may have made the change and to run the rehearsal again. Ledger
 only: it fails safe and a second run clears it.
 
+**Closed 2026-12-23, #1780.** The answers store is read by its content, and an answer that arrives during a rehearsal ends it `rehearsal-library-moved`, saying the store moved and to plan again (`docs/restart/r2961.md`).
+
 ---
 
 ## R-2912. An approval given over a plan that only adds still applies after a rehearsal of the same digest that moves held rows
@@ -1221,6 +1223,8 @@ another process writes, without letting a rehearsal that wrote an answer pass
 unseen, and the refusal for state another process wrote does not name the
 rehearsal as its writer. It meets the board bar by (b), something false is
 said.
+
+**Closed 2026-12-23, #1780.** A request that only opens and reads the store moves nothing; one that writes it ends the rehearsal as the store having moved, with plan again (`docs/restart/r2961.md`). What is left is in the residuals that record names.
 
 ---
 
