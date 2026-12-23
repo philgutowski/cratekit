@@ -1,24 +1,27 @@
-"""Each step ``crate swipe apply`` takes on a music file, noted as it takes it (R-2987).
+"""Each step a verb takes on a music file, noted as it takes it (R-2987, R-3000).
 
-A genre or an energy band chosen on the phone rewrites the row's file, and a
-disliked row's file goes to its volume's Trash. A rehearsal that watches the
-music folders beside the pass sees them move, and asks these notes whether the
-pass is what moved them (:func:`cratekit.intake.rehearsal.assert_untouched`).
+A rehearsal that watches the music folders sees a file move when another verb
+writes its tags or takes it away beside it, and asks these notes whether that
+verb is what moved it (:func:`cratekit.intake.rehearsal.assert_untouched`).
 
 A step is the file's path and its size, time and inode JUST BEFORE AND JUST
 AFTER, so whoever reads it can follow the file from what it saw to what it sees,
 and a write of anybody else's, to the same file too, breaks the chain.
 
-Each is kept in the session record the write already belongs to: a genre's and
-an energy band's own, and for a disliked file the record of the removal that
-took its row out, which a pass finishing a stopped one's files adds to. NO
-SESSION OF ITS OWN, which ``crate restore`` would list after every pass with
-nothing to restore. Only this pass hands the writers it borrows a way to note,
-so no other verb's record carries a step, and NOTHING IS NOTED WHILE A
-REHEARSAL'S OWN BODY RUNS in this process, so no rehearsal can vouch for itself.
+Each is kept in the session record the write already belongs to: a tag write's
+own, and for a file whose row a removal took out the record of that removal,
+which a later pass finishing a stopped one's files adds to. NO SESSION OF ITS
+OWN, which ``crate restore`` would list with nothing to restore, so a verb that
+keeps no record notes nothing, and its write stays the defect.
+``tests/test_music_file_writers.py`` names every writer of a music
+file, those that note and those that do not.
+
+NOTHING IS NOTED WHILE A REHEARSAL'S OWN BODY RUNS in this process, and a
+rehearsal's own records go to its area, so no rehearsal can vouch for itself:
+which verb wrote a note is never asked.
 
 A NOTE IS EVIDENCE AND NEVER A GATE: one that cannot be written is logged and
-the pass goes on, and a rehearsal beside it reads the folder as it always did.
+the write goes on, and a rehearsal beside it reads the folder as it always did.
 """
 
 from __future__ import annotations
@@ -35,12 +38,16 @@ from cratekit.intake import rehearsal
 
 logger = logging.getLogger(__name__)
 
-#: Where a session record's detail keeps the steps.
+#: Where a session record's detail keeps the steps. Named when ``swipe apply`` alone took
+#: them, and kept, so a service still running that build is read.
 KEY = "swipe_files"
 
 #: A file's size, time and inode; empty where it could not be read, which no
 #: listing holds.
 Stamp = tuple[int, ...]
+
+#: What a writer runs each file's write inside, given the file.
+Noting = Callable[[Path], AbstractContextManager[None]]
 
 
 def _stamp(path: Path | str) -> Stamp | None:
@@ -59,7 +66,7 @@ def noted(cfg: config.Config, record: session.SessionRecord, path: Path | str) -
     """Run the body, which may rewrite ``path`` or take it away, and note what it did in ``record``.
 
     PERSISTED AT ONCE, before the next file, so a rehearsal that ends part way
-    through the pass can read it. A body that changed nothing notes nothing, and
+    through the verb can read it. A body that changed nothing notes nothing, and
     neither does one a rehearsal runs.
     """
     if rehearsal.running():
@@ -76,8 +83,13 @@ def noted(cfg: config.Config, record: session.SessionRecord, path: Path | str) -
             )
             try:
                 session.write_record(record, cfg)
-            except Exception:  # noqa: BLE001 - evidence for a rehearsal, never the pass's own error
+            except Exception:  # noqa: BLE001 - evidence for a rehearsal, never the write's own error
                 logger.warning("the step on %s could not be noted", path, exc_info=True)
+
+
+def noting(cfg: config.Config, record: session.SessionRecord) -> Noting:
+    """What notes each file one session writes, in its own record."""
+    return functools.partial(noted, cfg, record)
 
 
 def leaving(
@@ -85,7 +97,7 @@ def leaving(
 ) -> Callable[[str, str], AbstractContextManager[None]]:
     """What notes each removed row's file leaving, given the row and the file.
 
-    ``sessions`` is each row's removal, by its session: this pass's, or the
+    ``sessions`` is each row's removal, by its session: the caller's own, or the
     stopped one's whose files it finishes. A record that cannot be read again
     takes no note.
     """
@@ -115,4 +127,4 @@ def taken(records: Iterable[session.SessionRecord]) -> dict[str, dict[Stamp | No
     return found
 
 
-__all__ = ["KEY", "Stamp", "leaving", "noted", "taken"]
+__all__ = ["KEY", "Noting", "Stamp", "leaving", "noted", "noting", "taken"]

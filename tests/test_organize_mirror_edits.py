@@ -21,6 +21,7 @@ from cratekit.organize import account_mirror, mirror_edits, rekordbox
 from cratekit.organize.steps import LISTED, NOTHING, PLANNED, REFUSED, Area
 from cratekit.write import routing_cli
 from tests import outbound_fakes
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests._containers import synth_container
 from tests.test_active_taxonomy import write_active
 from tests.test_label_workers import installed as installed  # noqa: PLC0414
@@ -895,3 +896,12 @@ def test_a_playlist_deleted_on_the_account_holds_no_edit(machine):
     _area, step = machine.run()
     assert [one.get("edit") or one["outcome"] for one in step.items] == [edits.UNFILE]
     assert machine.places("1") == set()
+
+
+def test_a_genre_the_account_names_written_beside_a_rehearsal_is_said_to_have_moved_its_folder(machine):
+    """R-3000: the mirror's edit writes the file, noted in its own session's record."""
+    before = watched(machine.cfg)
+    machine.take_off("Deep House Low", "r1")
+    machine.put_in("Deep House High", "r1")
+    machine.run()
+    assert_said_to_have_moved(before, machine.files["1"])

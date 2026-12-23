@@ -792,7 +792,7 @@ def test_a_dislike_applied_before_the_rehearsal_vouches_for_nothing_in_it(
 def test_a_file_gone_with_the_database_unmoved_is_the_defect_whatever_removal_the_log_names(
         tree, db, switched, tmp_path, offline, monkeypatch):
     """The removal's record alone, with no step noted on the file (R-2987)."""
-    from cratekit.swipe import file_steps
+    from cratekit.intake import file_steps
 
     cfg = switched
     monkeypatch.setattr(file_steps, "leaving", lambda *_args: None)

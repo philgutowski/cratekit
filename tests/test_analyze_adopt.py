@@ -28,6 +28,7 @@ from cratekit.core.naming import NameTemplate, parse_head, stamp_head
 from cratekit.intake import check_cli, native, rehearsal_scoped
 from cratekit.intake import rekordbox_check as rc
 from cratekit.write import metadata
+from tests import _beside_a_rehearsal as beside
 from tests import _rehearse_witness as witness
 from tests.cli_drive import drive
 from tests.test_analyze_check import CONSTANT_GRID, PATH_TAG, _key_id, anlz
@@ -1481,3 +1482,12 @@ def test_an_apply_with_no_rehearsal_is_refused_and_writes_nothing(visited):
     assert code != int(ExitCode.OK), acted
     assert acted["cause"]["reason"] == "rehearsal-required", acted
     assert _untouched(cfg) == before
+
+
+def test_a_head_adopted_beside_a_rehearsal_is_said_to_have_moved_its_folder(visited):
+    """R-3000: each file's title and key tag, noted in the session that keeps its old head."""
+    _rehearsed()
+    before = beside.watched(visited)
+    _applied()
+    changed = [stem for stem in LANDED if stem not in ("Hotel",)]
+    beside.assert_said_to_have_moved(before, _file(visited, changed[0]))

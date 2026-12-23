@@ -1,9 +1,10 @@
-"""R-2987: a genre, an energy band or an earlier dislike the swipe service finishes beside a
+"""R-2987, R-3000: a genre, an energy band or an earlier dislike the swipe service finishes beside a
 rehearsal that watches the music folders is never said to be the rehearsal's own write.
 
 Driven through the real service, a phone's answers and its Approve, on U1024's banded library,
 beside ``crate repair numbers --rehearse``. A file the rehearsal's own body wrote, the very file
-the service wrote included, stays the defect. D1 applies: every name is synthesized.
+the service wrote included, stays the defect. ``crate tag set`` beside it is read the same way;
+every other verb's own suite drives it through ``tests/_beside_a_rehearsal.py``. D1 applies: every name is synthesized.
 """
 
 from __future__ import annotations
@@ -21,8 +22,8 @@ from cratekit.core import session, tags
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.deletion import run as deletion_run
 from cratekit.deletion import stores
-from cratekit.intake import rehearsal
-from cratekit.swipe import answers, file_steps
+from cratekit.intake import file_steps, rehearsal
+from cratekit.swipe import answers
 from cratekit.swipe import apply as engine
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DEEP
@@ -206,23 +207,109 @@ def test_a_file_no_record_names_a_step_on_stays_the_defect(phone, offline, answe
         _said_as_the_defect(_judged(before), cfg, _music(cfg), beside=answer[1] != DEEP.display)
 
 
-def test_a_step_another_workflow_records_vouches_for_nothing(phone, offline):
+# Another verb beside the rehearsal (R-3000)
+
+
+def _set(row: str = "1") -> None:
+    code, out, _refused = acts(["tag", "set", AFRO.display, "--row", row], SET_GATE)
+    assert code == int(ExitCode.OK), out
+
+
+@pytest.mark.parametrize("stray", ["none", "another file", "a new file", "the same file before", "the same file after"])
+def test_a_tag_set_beside_a_shipped_rehearsal_is_said_as_a_library_that_moved(
+        phone, offline, monkeypatch, stray):
+    from cratekit.write import numbers
+
+    cfg, _sending = phone
+    verb = ["repair", "numbers", "--rehearse"]
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdSongPlaylist SET TrackNo = TrackNo + 5 WHERE ContentID = '3'")
+        conn.commit()
+    opened, written, sent = rehearsal.open_area, numbers.apply, []
+
+    def beside(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        if not sent:
+            sent.append(1)
+            if stray == "the same file before":
+                _stray(cfg, "the same file")
+            # Another process sets the genre: both its acts, outside the rehearsal's redirection.
+            _set()
+        return area
+
+    def stepping_out(*args, **kwargs):
+        if rehearsal.running():
+            _stray(cfg, stray.removesuffix(" after"))
+        return written(*args, **kwargs)
+
+    monkeypatch.setattr(rehearsal, "open_area", beside)
+    monkeypatch.setattr(numbers, "apply", stepping_out)
+    code, out = drive(verb)
+    message, music = out["cause"]["message"], _music(cfg)
+    assert tags.read_tag(_file(cfg, "1"), "genre") == AFRO.display
+    assert code != int(ExitCode.OK) and out["cause"]["reason"] == (
+        "rehearsal-library-moved" if stray == "none" else "internal-error"), message
+    if stray == "none":
+        assert f"{cfg.library.db_path} and the live folder {music} moved while the rehearsal ran" in message
+        assert "a rehearsal changed" not in message and "plan again" in message
+        code, out = drive(verb)
+        assert code == int(ExitCode.OK), out
+    else:
+        assert f"a rehearsal changed the live folder {music}, which" in message
+
+
+def test_a_tag_set_and_a_pass_over_one_file_are_followed_one_after_the_other(phone, offline):
     cfg, sending = phone
     before = _watched(cfg)
+    _set()
+    between = _watched(cfg)
     sending(("1", "energy", "high"))
-    for one in session.log_dir(cfg).glob("*.json"):
-        one.write_text(one.read_text().replace('"workflow": "swipe-apply-energy"', '"workflow": "tag-peak"'))
-    _said_as_the_defect(_judged(before), cfg, _music(cfg))
+    _said_as_moved(_judged(before), cfg, _music(cfg))
+    _said_as_moved(_judged(between), cfg, _music(cfg))
 
 
-def test_a_file_another_verb_rewrote_is_named_by_no_step(phone, offline):
-    """``crate tag set`` writes through the same writer, and only the swipe pass notes its files."""
+def test_a_tag_set_no_record_names_a_step_on_stays_the_defect(phone, offline):
     cfg, _sending = phone
     before = _watched(cfg)
-    code, out, _refused = acts(["tag", "set", AFRO.display, "--row", "1"], SET_GATE)
-    assert code == int(ExitCode.OK), out
-    assert tags.read_tag(_file(cfg, "1"), "genre") == AFRO.display
+    _set()
+    _notes_taken_out(cfg)
     _said_as_the_defect(_judged(before), cfg, _music(cfg))
+
+
+def test_a_verb_that_keeps_no_record_stays_the_defect(phone, offline):
+    """``crate tag second`` writes the file alone and opens no session, so nothing names its write."""
+    from cratekit.tagging import second
+
+    cfg, _sending = phone
+    before, logged = _watched(cfg), len(session.records(cfg))
+    item = second.Item(content_id="1", path=str(_file(cfg, "1")), genre=DEEP.display, current="",
+                       wanted=AFRO.display, action=second.WRITE)
+    assert second.apply(second.SecondPlan(genre=AFRO.display, items=(item,), counts={})).read_back == 1
+    assert len(session.records(cfg)) == logged
+    _said_as_the_defect(_judged(before), cfg, _music(cfg), beside=False)
+
+
+def test_a_rehearsal_whose_own_body_writes_the_file_half_is_the_defect_and_notes_nothing(
+        phone, offline, monkeypatch):
+    """``crate tag set --rehearse`` made to write the library's own file, its guard taken away."""
+    from cratekit.tagging import file_half, genre_set
+
+    cfg, _sending = phone
+    real, written = genre_set.apply_set, []
+
+    def with_files(area_cfg, *args, **kwargs):
+        assert rehearsal.running()
+        done = real(area_cfg, *args, **{**kwargs, "files": True})
+        written.extend(session.records(area_cfg))
+        return done
+
+    monkeypatch.setattr(file_half, "assert_free", lambda _count: None)
+    monkeypatch.setattr(genre_set, "apply_set", with_files)
+    code, out = drive(["tag", "set", AFRO.display, "--row", "1", "--rehearse"])
+    assert tags.read_tag(_file(cfg, "1"), "genre") == AFRO.display
+    assert code != int(ExitCode.OK) and out["cause"]["reason"] == "internal-error", out["cause"]
+    assert f"a rehearsal changed the live folder {_music(cfg)}, which" in out["cause"]["message"]
+    assert written and file_steps.taken([*written, *session.records(cfg)]) == {}
 
 
 # A dislike whose row left before the rehearsal began
@@ -413,7 +500,7 @@ def test_a_file_put_back_from_the_trash_is_noted_as_going_nowhere(phone, offline
     monkeypatch.setattr(stores, "record_tombstone", refuses)
     sending(("1", "dislike"), status=409)
     assert _file(cfg, "1").exists()
-    assert engine.files_stepped(session.records(cfg)) == {}
+    assert file_steps.taken(session.records(cfg)) == {}
 
 
 def test_a_step_is_noted_as_the_file_was_and_as_it_is(cfg, tmp_path):
