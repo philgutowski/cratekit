@@ -858,6 +858,13 @@ Beside R-2939, the readers that do not ask at all.
 count, by `listing.read_is_stale`, and a stale one leaves the pair pending. Ledger
 only: both faults must fall on the same request.
 
+**Since R-2966** (#1783, 2026-12-23) it is known to need no lost answer. One track the provider will
+not add makes `add_tracks` read the playlist back, and a read back from before the add calls every
+track of that request refused, those the answer named included. Driven on fakes: `export set` asked
+for three, two landed, and it said all three were refused and recorded none as added, so a later
+`--prune` never takes them off. A collection export of 250 failed 99 that had landed. Holding what the answers
+named beside the read back would close both.
+
 ---
 
 ## R-2942. A stale start as long as the declared count, or longer, is still planned from, so a sync pair can take a track off both sides that was only just added
@@ -1345,6 +1352,8 @@ not served can be sent again, and the client asks the provider to skip one it ho
 
 **Closes when:** each reads through a listing that says it is stale, as `label heard` does
 (`_whole` in `src/cratekit/label/heard.py`), and refuses naming its own retry.
+
+**Closed 2026-12-23, #1783.** Each reads through `src/cratekit/modules/outbound/whole.py`, where `_whole` moved, and refuses a playlist served stale naming its own retry; the debris recheck keeps a playlist that lists short. An INBOX batch was already left by R-2939 (`docs/restart/r2966.md`).
 
 ---
 

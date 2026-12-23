@@ -261,6 +261,8 @@ class TidalAccount(Reads):
         self._cache = cache if cache is not None else isrc_cache.Cache.from_config(cfg)
         self._hearts: set[str] | None = None
         self._members: dict[str, list[str]] = {}
+        #: The playlists whose members a listing told not stale gave, see ``remembers``.
+        self._judged: set[str] = set()
         #: U255. The object each playlist's membership was read through, so the
         #: adds after it send no open of their own; see :meth:`_held`.
         self._opened: dict[str, Any] = {}
@@ -410,6 +412,7 @@ class TidalAccount(Reads):
             # its own open read together (U255, see :meth:`_held`).
             tracks = self._listed(playlist_id, copy.copy(opened))
             members = self._members[playlist_id] = [_identifier(track) for track in tracks]
+            self._judged.discard(playlist_id)
             self._opened[playlist_id] = opened
             videos = getattr(opened, "num_videos", None)
             self._counted.pop(playlist_id, None)
@@ -442,6 +445,7 @@ class TidalAccount(Reads):
         identifier = _created(created, "playlist", doing)
         self._make_private(created, identifier)
         self._members[identifier] = []
+        self._judged.add(identifier)
         self._counted[identifier] = []
         return identifier
 
@@ -586,8 +590,13 @@ class TidalAccount(Reads):
                 members.extend(one for one in chunk if one in named)
                 unconfirmed = unconfirmed or any(one not in named for one in chunk)
             if unconfirmed:
+                judged = playlist_id in self._judged
                 del self._members[playlist_id]
                 members = self._membership(playlist_id)
+                if judged:
+                    # R-2966. Judged before this account's own add, which the read just
+                    # made may be from before; asked again, it would refuse a later batch.
+                    self._judged.add(playlist_id)
             held = set(members)
             if base is not None:
                 self._left[playlist_id] = [*base, *(one for one in lacking if one in held)]

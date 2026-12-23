@@ -29,6 +29,7 @@ from tests.cli_drive import drive
 from tests.label_fakes import FakeCatalogue, UnreadableCatalogue, catalogue_factory
 from tests.test_intake_missing_search import Hit
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
+from tests.test_outbound_stale_count import lagged, said_stale
 from tests.test_outbound_workers import _asked
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
 from tests.test_outbound_workers import bind as bind_account
@@ -1826,3 +1827,47 @@ def test_a_row_crediting_its_remixer_is_matched_to_the_catalogues_credit(account
     fifth = _tracks(done)[4]
     assert fifth["action"] == "add", fifth
     assert done["data"]["totals"]["unmatched"] == 0
+
+
+# ── R-2966: a set's playlist served stale is never read as tracks a person took off ──
+
+
+@pytest.mark.parametrize("extra", [(), ("--prune",)], ids=["plain", "prune"])
+def test_a_set_playlist_served_stale_refuses_and_writes_nothing(built, monkeypatch, extra):
+    """Declares 58 and serves the 8 a person put first, the set's own four not among them."""
+    cfg, _fake, held = built
+    provider = lagged(cfg, monkeypatch, held, "pl-1", before=54)
+    before = (list(held.playlists["pl-1"]), list(held.added), ledger.set_playlist(cfg, NAME))
+    argv = ["export", "set", str(_tracklist(cfg)), *extra]
+    code, refused = drive(argv)
+    assert code == int(ExitCode.UPSTREAM_UNAVAILABLE), refused
+    said_stale(refused["cause"], "run crate export set again")
+    assert (held.playlists["pl-1"], held.added, ledger.set_playlist(cfg, NAME)) == before
+    provider.served_first, provider.reads = None, 0
+    _asked(argv)
+    assert provider.reads == 1, "a whole playlist asked for more than its own read"
+    rows = _tracks(_built(_tracklist(cfg), "abort", *extra))
+    assert [row["action"] for row in rows][:5] == [*["already"] * 4, "unmatched"]
+
+
+def test_a_set_playlist_holding_a_withheld_track_reads_as_before(built, monkeypatch):
+    """Counted and never listed is not stale: that one track is said as taken off, as it was."""
+    cfg, _fake, held = built
+    lagged(cfg, monkeypatch, held, "pl-1", before=54, served=None, hidden=("tid-2",))
+    planned = set_cli.plan_from_wanted(cfg, NAME, match.read_text_lines(
+        "".join(f"{a} - {t}\n" for a, t in ROWS)
+    )).planned
+    assert planned.taken_off == {"tid-2"}
+    assert planned.on_playlist == {"tid-1", "tid-3", "tid-4"} and planned.add == ()
+
+
+def test_a_recorded_set_with_no_track_noted_and_served_stale_is_not_filled(account, monkeypatch):
+    """Served as empty from before its tracks were put on, it is named and left (U1105)."""
+    cfg, _fake, held = account
+    argv = _inspiration(monkeypatch, "Set A")
+    held.playlists["pl-9"] = ["tid-9", "tid-8"]
+    ledger.record_found_set_playlist(cfg, "Set A", "pl-9", "2026")
+    lagged(cfg, monkeypatch, held, "pl-9", served=0)
+    (said,) = _asked(argv)["cause"]["detail"]["shown"]["left for a later sitting"]
+    assert "served stale" in said and "run crate export set again with no tracklist" in said
+    assert held.added == []

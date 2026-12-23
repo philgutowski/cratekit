@@ -21,8 +21,7 @@ from tests.test_label_playlists import LABEL, LABEL_ID, _entry, _exits, _years
 from tests.test_label_playlists import kompakt as kompakt  # noqa: PLC0414 - fixture
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
-from tests.test_outbound_order import _adapter
-from tests.test_outbound_stale_count import Behind, SwappedClient
+from tests.test_outbound_stale_count import lagged, said_stale
 
 GATE = "label.heard.confirm"
 DAY = "2026-10-09"
@@ -521,30 +520,18 @@ def test_a_year_known_only_by_the_marks_prefixed_name_is_the_year(kompakt):
 
 @pytest.mark.parametrize("which", [DATED, YEAR])
 def test_a_playlist_served_stale_is_not_merged_and_nothing_is_written(
-    kompakt, installed, monkeypatch, which
+    kompakt, monkeypatch, which
 ):
     """R-2939. The dated playlist is removed after the merge, so a track not served would be lost."""
     cfg, fake, account, folder_id = _on_dated(kompakt, "r3", "r4")
     remote_id = _ids(account, folder_id)[which]
-    members = [*account.playlists[remote_id], "t98", "t99"]
-    account.playlists[remote_id] = members
-    provider = Behind(list(members))
-    provider.served_first = len(members) - 2
-    adapter = _adapter(installed, provider, client=SwappedClient)
-    listing, tracks = account.playlist_listing, account.playlist_tracks
-    monkeypatch.setattr(
-        account, "playlist_listing",
-        lambda one: adapter.playlist_listing("mine") if one == remote_id else listing(one),
-    )
-    monkeypatch.setattr(
-        account, "playlist_tracks",
-        lambda one: adapter.playlist_tracks("mine") if one == remote_id else tracks(one),
-    )
+    account.playlists[remote_id] += ["t98", "t99"]
+    members = len(account.playlists[remote_id])
+    provider = lagged(cfg, monkeypatch, account, remote_id, served=members - 2)
     before = _state(cfg, account)
     refused = _exits(ExitCode.UPSTREAM_UNAVAILABLE, drive(VERB))["cause"]
-    assert refused["reason"] == "label-playlist-unreadable"
-    assert refused["detail"]["problem"] == "read-stale"
-    assert which in refused["message"] and "run crate label heard again" in refused["message"]
+    said_stale(refused, "run crate label heard again", declared=members, served=members - 2)
+    assert which in refused["message"]
     assert _state(cfg, account) == before
     provider.served_first, provider.reads = None, 0
     planned = _exits(ExitCode.DECISION_REQUIRED, drive(VERB))

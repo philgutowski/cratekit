@@ -32,7 +32,7 @@ from typing import Any
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
-from cratekit.modules.outbound import ledger
+from cratekit.modules.outbound import ledger, whole
 from cratekit.modules.outbound.service import RemoteAccount
 
 _ORIGIN = ("outbound", "folders")
@@ -172,8 +172,14 @@ def _ambiguous_folder(name: str, found: Sequence[str]) -> CratekitError:
     )
 
 
-def plan(cfg: config.Config, catalogue: LabelCatalogue, account: RemoteAccount) -> Plan:
-    """Decide the folder and every year against the ledger and the account."""
+def plan(
+    cfg: config.Config, catalogue: LabelCatalogue, account: RemoteAccount, *,
+    again: str = "run crate label playlists again",
+) -> Plan:
+    """Decide the folder and every year against the ledger and the account.
+
+    A year's playlist served stale refuses, naming ``again`` (R-2966).
+    """
     shape = ledger.label_shape(cfg, catalogue.label_id)
     root = account.folders()
     stale = ""
@@ -206,7 +212,9 @@ def plan(cfg: config.Config, catalogue: LabelCatalogue, account: RemoteAccount) 
                 held: set[str] = set()
             else:
                 try:
-                    held = set(account.playlist_tracks(recorded.remote_id))
+                    held = set(whole.whole(
+                        account, recorded.remote_id, recorded.name or name, again, origin=_ORIGIN
+                    ))
                 except CratekitError as exc:
                     if placed or exc.cause.reason != "unavailable-transient":
                         raise
@@ -239,7 +247,7 @@ def plan(cfg: config.Config, catalogue: LabelCatalogue, account: RemoteAccount) 
                 f"so which one is the year's is not something a name decides"
             )))
         elif matching:
-            held = set(account.playlist_tracks(matching[0]))
+            held = set(whole.whole(account, matching[0], name, again, origin=_ORIGIN))
             steps.append(
                 step(name, ADOPT, matching[0], add=tuple(one for one in wanted if one not in held))
             )

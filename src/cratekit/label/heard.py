@@ -21,7 +21,6 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
-from cratekit.acquire import listing
 from cratekit.cli.output import digest_of
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
@@ -32,6 +31,9 @@ if TYPE_CHECKING:
     from cratekit.modules.outbound import folders
 
 _ORIGIN = ("label.heard",)
+
+#: How a run whose playlist was served stale is run again.
+AGAIN = "run crate label heard again"
 
 #: The per label key in ``label_sync.json``, the dated plan's own.
 HEARD = dated.HEARD
@@ -235,28 +237,6 @@ def _refused(reason: str, message: str, *steps: str, **detail: Any) -> CratekitE
     return refuse(reason, message, steps=steps, scope=Scope.RUN, origin=_ORIGIN, detail=detail)
 
 
-def _whole(account, playlist_id: str, name: str) -> tuple[str, ...]:
-    """The playlist's tracks, or a refusal when it was served stale (R-2939).
-
-    THE DATED PLAYLIST IS REMOVED ONCE ITS TRACKS ARE IN THE YEAR, so a track a
-    stale read left out would be lost. The tracks are read from what the listing
-    remembered, so a whole playlist asks nothing more.
-    """
-    served = account.playlist_listing(playlist_id)
-    if served.stale:
-        way_on = "wait a few minutes, then run crate label heard again"
-        raise _refused(
-            "label-playlist-unreadable",
-            f"the playlist {name!r} was served stale: it declares {served.declared} track(s) "
-            f"and served {served.listed}, and a read from further on does not agree with "
-            f"them, so they are from before a recent change and nothing was written; {way_on}",
-            way_on,
-            playlist=playlist_id, problem=listing.READ_STALE,
-            declared=served.declared, listed=served.listed,
-        )
-    return tuple(account.playlist_tracks(playlist_id))
-
-
 def _one_named(inside: Mapping[str, str], name: str, *also: str) -> str:
     """The one playlist in the folder carrying ``name`` or ``also``, empty for none,
     refused for two."""
@@ -283,8 +263,13 @@ def plan(
     day: str,
     named: Sequence[str] = (),
 ) -> HeardPlan:
-    """Decide what hearing one dated playlist writes, or refuse before anything is."""
-    from cratekit.modules.outbound import folders, ledger
+    """Decide what hearing one dated playlist writes, or refuse before anything is.
+
+    A dated or a year playlist served stale refuses (R-2939): the dated one is
+    removed once its tracks are in the year, so a track a stale read left out
+    would be lost.
+    """
+    from cratekit.modules.outbound import folders, ledger, whole
 
     name = dated.dated_name(catalogue.name, year, day)
     releases = releases_of(document, catalogue, year, day)
@@ -325,7 +310,7 @@ def plan(
     if not dated_id:
         # ONE THE LEDGER RECORDS OUTSIDE THE FOLDER is said; the releases are heard.
         return replace(base, stray_id=shape.dated.get(name, ""))
-    tracks = _whole(account, dated_id, name)
+    tracks = whole.whole(account, dated_id, name, AGAIN, origin=_ORIGIN)
     if unheard:
         # A TRACK AN UNHEARD RELEASE ALSO CARRIES STAYS.
         def tracks_of(releases: Sequence[str]) -> set[str]:
@@ -375,7 +360,7 @@ def plan(
             f"label heard again",
             name=year_name,
         )
-    have = set(_whole(account, year_id, year_name))
+    have = set(whole.whole(account, year_id, year_name, AGAIN, origin=_ORIGIN))
     # A TRACK THE LIBRARY REMOVED IS NEVER ADDED (U243), but counted held.
     return replace(
         planned,

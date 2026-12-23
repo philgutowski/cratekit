@@ -456,6 +456,10 @@ class Reads:
     def playlist_tracks(self, playlist_id: str) -> tuple[str, ...]:
         return tuple(self._membership(playlist_id))
 
+    def remembers(self, playlist_id: str) -> bool:
+        """Whether the tracks held for the playlist came from a listing told not stale (R-2966)."""
+        return playlist_id in self._judged and playlist_id in self._members
+
     def track_names(self, playlist_id: str) -> dict[str, tuple[str, str]]:
         """Every track on the playlist, identifier to ``(artist, title)``, read now.
 
@@ -466,6 +470,7 @@ class Reads:
         tracks = self._listed(playlist_id, self._playlist(playlist_id))
         ids = [_identifier(track) for track in tracks]
         self._members[playlist_id] = ids
+        self._judged.discard(playlist_id)
         return {
             identifier: (_shown_artist(track), _title(track))
             for identifier, track in zip(ids, tracks, strict=True)
@@ -492,6 +497,7 @@ class Reads:
         )
         if not stale:
             self._members[playlist_id] = ids
+            self._judged.add(playlist_id)
         names: dict[str, tuple[str, str]] = {}
         added: dict[str, str] = {}
         for identifier, track in zip(ids, tracks, strict=True):

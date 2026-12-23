@@ -1682,15 +1682,18 @@ crate match run /path/to/tracklist.txt
 
 - Right after a playlist changes, Tidal can serve only the tracks from before
   the change. These ask again when a playlist lists short of its count, and
-  take nothing from a stale read: `intake playlist`, `label harvest` and
-  `label heard` refuse, and a sync's new playlists, `sync removed`, `sync
-  twins`, `swipe unlist`, the inspiration playlists and the account mirror
-  leave that playlist out, each naming the command to run again a few minutes
-  later. Tracks Tidal truly withholds are said as before. A track you
-  moved off another genre playlist, or off All Favorites, waits for
-  the next run too. `export set`, the set builder, `label playlists`, a
-  collection export and an INBOX batch do not ask yet, and right after a change
-  the first two can say a track was taken off that is still there.
+  take nothing from a stale read: `intake playlist`, `label harvest`, `label
+  heard`, `label playlists`, `export set` and the set builder refuse, a
+  collection export fails those tracks for its job's resume, and a sync's new
+  playlists, `sync removed`, `sync twins`, `swipe unlist`, the inspiration
+  playlists and the account mirror, its INBOX batches included, leave that
+  playlist out, each naming the command to run again a few minutes later.
+  Tracks Tidal truly withholds are said as before. A track you moved off
+  another genre playlist, or off All Favorites, waits for the next run too.
+  `organize` leaves out the whole label whose playlist it was, its other years
+  and dated playlist with it. A `LIBRARY` debris playlist is not removed while
+  it lists short of its count. `label prune` and `export prune` do not ask
+  yet.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the

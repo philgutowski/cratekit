@@ -404,13 +404,17 @@ def decide(cfg: config.Config, account, anchor: Anchor, which: str, name: str,
     """One playlist against its record: made new, or reused with only what is new added.
 
     ``elsewhere`` is every track the other playlist holds by its record or this
-    plan, so a track is in one of the two, never both, run after run.
+    plan, so a track is in one of the two, never both, run after run. A playlist
+    served stale refuses (R-2966), since a track it left out was not taken off.
     """
+    from cratekit.modules.outbound import whole
+
     ids = tuple(dict.fromkeys(one for one in wanted if one and one not in elsewhere))
     kept = pairing_record.kept(cfg, anchor.key, which)
     if kept is None:
         return Playlist(which, name, CREATE, wanted=ids, add=ids)
-    held = set(account.playlist_tracks(kept.remote_id))
+    again = "run crate setbuild --from-sets again"
+    held = set(whole.whole(account, kept.remote_id, kept.name or name, again, origin=_ORIGIN))
     asked = kept.added | kept.refused
     return Playlist(
         which, kept.name or name, REUSE, kept.remote_id, ids,
