@@ -1587,3 +1587,39 @@ first one. The message says when the wait ends.
 tag than the playlist's current one. If it does, comparing the tags tells both,
 and lets a person's own swap of the first track sync at once. Ledger only until
 then: nothing in the container can settle it.
+
+---
+
+## R-2976. A one word account playlist name that starts with a dash cannot be given to sync land --only
+
+**Found:** at the review of #1686, U1184, 2026-12-23.
+
+**The mechanism.** `crate sync land --only=-Minus` hands its `sync all` step the two words `--only` and `-Minus`, which argparse reads as an option, so the step ends at status 2 and the pass stops saying the step's answer is unknown. A name with a space in it is read as a value and lands. `crate intake playlist --as-pass` runs the same pass, so it stops the same way.
+
+**Measured cost.** Driven by the round two review: nothing is queued, and the playlist's URL or id works.
+
+**Closes when:** the step and every way on a pass prints write `--only=NAME` for a name that starts with a dash. Ledger only.
+
+---
+
+## R-2977. intake set --job drives a job crate intake playlist queued
+
+**Found:** at the build of #1686, U1184, 2026-12-23.
+
+**The mechanism.** The two verbs share one worker. `crate intake playlist --job` now refuses another intake verb's job by name (R-2857), and `intake_set` in `src/cratekit/intake/cli.py` still hands any intake job to `_resume` with no such check, so `crate intake set --job PLAYLISTJOB` drives the playlist's job.
+
+**Measured cost.** Read in the source, not driven. The job is driven as its own source, so its result is the one its own verb gives; only the verb recorded on the run differs. No person was found typing it.
+
+**Closes when:** `intake set --job` takes the same check, `_own_job_or_refuse`, naming the verb it is told to compare. Ledger only.
+
+---
+
+## R-2978. A playlist typed both before and twice after --as-pass, or after --job, ends at the parser's usage error
+
+**Found:** at the review of #1686, U1184, 2026-12-23.
+
+**The mechanism.** `crate intake playlist REF --as-pass SECOND` is refused by name, since the flag reads one word after it. `REF --as-pass SECOND THIRD` and `REF --job JOB SECOND` leave a word no argument takes once the first positional is read, so argparse ends at status 2 with `unrecognized arguments`.
+
+**Measured cost.** Driven by the round two review: nothing is queued. The words say what was not read and not what to run instead.
+
+**Closes when:** the verb parses its positionals after its options (`parse_intermixed_args`), for this verb alone or the whole tree. Ledger only.
