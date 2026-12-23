@@ -312,21 +312,6 @@ new = '''
 '''
 
 [[rows]]
-id = "W2_unreadable_hides"
-description = "_within: a folder nobody watches that cannot be read hides those listed after it"
-file = "src/cratekit/intake/rehearsal.py"
-surface = "user"
-tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
-old = '''
-                with suppress(OSError):
-                    found[one] = _listed(Path(one))
-'''
-new = '''
-                if True:
-                    found[one] = _listed(Path(one))
-'''
-
-[[rows]]
 id = "W3_unreadable_raises"
 description = "_within: a folder nobody watches that cannot be read refuses the rehearsal"
 file = "src/cratekit/intake/rehearsal.py"
@@ -381,3 +366,8 @@ new = '''
         ).path
         for record in records
 '''
+
+[[dropped]]
+id = "W2_unreadable_hides"
+description = "_within: the inner guard alone removed, so a folder that cannot be read hides those listed after it"
+reason = "Over the cap of 25. It reads as the defect and never passes. Seen by hand to redden test_a_folder_that_cannot_be_read_hides_none_listed_after_it."
