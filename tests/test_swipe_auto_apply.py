@@ -854,7 +854,7 @@ def test_a_file_in_a_subfolder_is_said_with_the_folder_above_it(
         assert f"changed the live folder {held.parent}, the live folder {held}, which" in cause.message
 
 
-@pytest.mark.parametrize("stray", ["none", "in it", "in another", "remade in it", "below it"])
+@pytest.mark.parametrize("stray", ["none", "in it", "in another", "remade in it", "rewritten in it", "below it"])
 def test_a_folder_nobody_watches_is_judged_by_what_left_it(
         tree, db, switched, tmp_path, offline, stray):
     """The folder above alone is watched, as a landing watches the year and never a batch in it."""
@@ -884,10 +884,68 @@ def test_a_folder_nobody_watches_is_judged_by_what_left_it(
     elif stray == "remade in it":
         (held / "other.flac").write_bytes(b"kept")
         (held / "other.flac").replace(held / "kept.flac")
+    elif stray == "rewritten in it":
+        (held / "kept.flac").write_bytes(b"rewritten")
     if stray == "none":
         _said_as_moved(_judged(before), cfg, music)
     else:
         _said_as_the_defect(_judged(before), cfg, music)
+
+
+def test_a_folder_that_cannot_be_read_stops_no_rehearsal_and_vouches_for_nothing(
+        tree, db, switched, tmp_path, offline):
+    """A folder nobody asked to be watched, as a volume's own Trash is, at a shipped rehearsal."""
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    _numbers_out(cfg)
+    shut = _file(cfg, "1").parent / "shut"
+    shut.mkdir()
+    shut.chmod(0)
+    try:
+        with pytest.raises(PermissionError):
+            list(shut.iterdir())
+        code, out = drive(["repair", "numbers", "--rehearse"])
+        assert code == int(ExitCode.OK), out
+        before = _watched(cfg)
+        sending(("1", "dislike"))
+        _said_as_moved(_judged(before), cfg, shut.parent)
+        os.utime(shut, ns=(1, 1))
+        _said_as_the_defect(_judged(before), cfg, shut.parent)
+    finally:
+        shut.chmod(0o755)
+
+
+@pytest.mark.parametrize("watched", ["all", "the folder above"])
+def test_a_dislike_that_lands_between_two_listings_of_the_witness_is_said_as_moved(
+        tree, db, switched, tmp_path, offline, monkeypatch, watched):
+    """The folder it left is listed before the folder above it, so what it held is known."""
+    from cratekit.intake import rehearsal, rehearsal_ask
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    music = _file(cfg, "1").parent
+    held = music / "Made Up"
+    held.mkdir()
+    _file(cfg, "1").rename(held / "track 1.flac")
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'", (str(held / "track 1.flac"),))
+        conn.commit()
+    os.utime(held, ns=(1, 1))
+    listed, read = rehearsal._listed, []
+
+    def between(folder):
+        found = listed(folder)
+        read.append(Path(folder))
+        if len(read) == 1:
+            sending(("1", "dislike"), folder="Music/Made Up")
+        return found
+
+    folders = rehearsal_ask.music_folders(cfg) if watched == "all" else (music,)
+    monkeypatch.setattr(rehearsal, "_listed", between)
+    before = rehearsal.witness(cfg, folders)
+    assert not (held / "track 1.flac").exists() and read == [held, music]
+    cause = _judged(before)
+    assert cause.reason == "rehearsal-library-moved", cause.message
 
 
 @pytest.mark.parametrize("stray", [False, True], ids=["the service alone", "its own apply too"])

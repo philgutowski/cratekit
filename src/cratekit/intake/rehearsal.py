@@ -371,12 +371,24 @@ def _listed(folder: Path) -> Listing | None:
     return tuple(rows)
 
 
-def _within(listed: Mapping[str, Listing | None]) -> dict[str, Listing | None]:
-    """The listing of each folder directly in one ``listed``, read only where it is not there itself."""
-    inside = (
-        str(Path(folder, one[0])) for folder, rows in listed.items() for one in rows or () if one[4]
-    )
-    return {path: listed[path] if path in listed else _listed(Path(path)) for path in inside}
+def _within(folder: str, listed: Mapping[str, Listing | None]) -> dict[str, Listing | None]:
+    """The listing of each folder directly in ``folder``, taken from ``listed`` where it is there.
+
+    ONE THAT CANNOT BE READ IS ``None`` AND NEVER A REFUSAL, since nobody asked
+    for it to be watched: it says nothing of what left it.
+    """
+    found: dict[str, Listing | None] = {}
+    with suppress(OSError):
+        for one in [one.path for one in os.scandir(folder) if one.is_dir(follow_symlinks=False)]:
+            found[one] = listed.get(one)
+            if one not in listed:
+                with suppress(OSError):
+                    found[one] = _listed(Path(one))
+    return found
+
+
+def _depth(folder: str) -> int:
+    return len(Path(folder).parts)
 
 
 def _logged(cfg: config.Config) -> frozenset[tuple[str, int, int]] | None:
@@ -400,17 +412,23 @@ def witness(cfg: config.Config, folders: Iterable[Path]) -> Witness:
 
     THE SESSION LOG IS READ FIRST, so a removal recorded as this reads is one
     written while the rehearsal ran. It is read only where a folder is watched.
+    A folder is listed before the one above it, so a file that leaves between
+    the two is one the listings still hold.
     """
-    folders = tuple(folders)
+    folders = tuple(str(folder) for folder in folders)
     log = _logged(cfg) if folders else None
     database = rb_writer.live_db_path(cfg)
     content = committed_content(database)
-    listed = {str(folder): _listed(folder) for folder in folders}
+    listed: dict[str, Listing | None] = {}
+    within: dict[str, Listing | None] = {}
+    for folder in sorted(folders, key=_depth, reverse=True):
+        within |= _within(folder, listed)
+        listed[folder] = _listed(Path(folder))
     return Witness(
         database=database,
         content=content,
-        folders=tuple(listed.items()),
-        within=_within(listed),
+        folders=tuple((folder, listed[folder]) for folder in folders),
+        within=within,
         cfg=cfg,
         log=log,
     )
@@ -448,13 +466,16 @@ def _named(folder: str, name: str, files: frozenset[str]) -> bool:
 def _only_left(
     folder: str, before: Listing | None, after: Listing | None, files: frozenset[str]
 ) -> bool:
-    """Whether ``files`` leaving are what moved ``folder``'s own time: some gone, none other, none added."""
-    was, now = ({one[0]: one[3] for one in rows or ()} for rows in (before, after))
+    """Whether ``files`` leaving are all that moved in ``folder``: some gone, none other, none
+    added, none rewritten. A folder in it is held to being the same one, its time its own."""
+    was, now = (
+        {one[0]: one[3] if one[4] else one for one in rows or ()} for rows in (before, after)
+    )
     gone = was.keys() - now.keys()
     return (
         bool(gone)
         and all(_named(folder, name, files) for name in gone)
-        and all(was.get(name) == inode for name, inode in now.items())
+        and all(was.get(name) == one for name, one in now.items())
     )
 
 
@@ -495,18 +516,19 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
 
     A dislike commits its row, records it, then moves its file, so where a
     folder moved the database is read again after it, and the session log last.
+    A folder is listed before the ones in it, the witness's order turned round.
     """
     moved = committed_content(before.database) != before.content
     changed = {
         folder: (listing, now)
-        for folder, listing in before.folders
+        for folder, listing in sorted(before.folders, key=lambda one: _depth(one[0]))
         if (now := _listed(Path(folder))) != listing
     }
     if changed and not moved:
         moved = committed_content(before.database) != before.content
     if not moved and not changed:
         return
-    now_within = _within({folder: now for folder, (_was, now) in changed.items()})
+    now_within = {path: rows for folder in changed for path, rows in _within(folder, {}).items()}
     files = _disliked_since(before) if moved and changed else frozenset()
     beside = [f"the live database {before.database}"] if moved else []
     wrote = []
