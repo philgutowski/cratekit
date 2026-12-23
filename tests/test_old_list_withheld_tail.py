@@ -144,17 +144,22 @@ def _ids(count: int, *hidden: int) -> list[str]:
     return [f"{HID}-{at}" if at in hidden else f"a{at}" for at in range(count)]
 
 
-def _judged(cfg, reader: str, now: list[str], old: list[str] | None = None, *, doubted: bool = True):
+def _judged(
+    cfg, reader: str, now: list[str], old: list[str] | None = None, *, doubted: bool = True,
+    count: int | None = None,
+):
     """Whether ``reader`` tells the list stale where it doubts it, and where it asked."""
     hidden = {one for one in now if one.startswith(HID)}
     if reader == "account":
         provider = Before(list(now), old)
         provider.hidden = hidden
+        provider.count = count or len(now)
         shown = _over(cfg, provider).playlist_listing("mine", removes=lambda _listed: doubted)
         return shown.stale, provider.reads
     rows = {one: track(one) for one in (*now, *(old or ()))}
     served = OldList([rows[one] for one in now], [rows[one] for one in old] if old else None)
     served.hidden = {f"tid-{one}" for one in hidden}
+    served.num_tracks = count or len(now)
     try:
         intake_cli.list_playlist_readable(
             FakeCatalogue(playlists={"pl": served}), "pl",
@@ -199,6 +204,30 @@ def test_an_old_list_whose_last_track_a_withheld_one_replaced_is_told(installed,
     """Every track served is the list's own, and one of the list's is served nowhere."""
     now, old = ["a", "b", f"{HID}-1", f"{HID}-2"], ["a", "b", "gone", f"{HID}-1"]
     assert _judged(installed, reader, now, old)[0] is True
+
+
+@BOTH
+@pytest.mark.parametrize(
+    ("places", "count", "hidden", "asks"),
+    [(102, 101, (2, 5), 6), (103, 101, (2, 5, 9), 6), (102, 101, (5, 6), 6), (202, 201, (2, 5), 9)],
+)
+def test_a_right_list_with_more_places_than_its_count_is_not_stale(
+    installed, reader, places, count, hidden, asks
+):
+    """A video holds a place the count leaves out, and a count can be behind the playlist."""
+    now = _ids(places, *hidden)
+    assert _judged(installed, reader, now, count=count) == (False, asks)
+
+
+def test_a_doubt_that_cannot_say_where_asks_a_short_list_too():
+    """0 is a doubt of no known place, not no doubt."""
+    a, b, c, d, hid = (track(one) for one in ("a", "b", "c", "d", HID))
+    served = OldList([a, c, d, hid], [a, b, c, hid])
+    served.hidden = {hid.id}
+    read = intake_cli.list_playlist_readable(
+        FakeCatalogue(playlists={"pl": served}), "pl", current=True, doubt=lambda _ids: 0
+    )
+    assert read.window == listing.WINDOW_STALE
 
 
 @BOTH

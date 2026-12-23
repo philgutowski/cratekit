@@ -672,7 +672,7 @@ WINDOW_UNPAGED = "unpaged"
 WINDOW_LAGS = "lags"
 #: R-2926. They agree, short of the count, and a later offset serves tracks they
 #: do not hold: both were served stale, and nothing says any track is withheld.
-#: R-2942. Or not short, and the read from the second track on is not theirs.
+#: R-2942. Or doubted, and the read from the second track on is not theirs.
 WINDOW_STALE = "stale"
 #: How a refusal's ``problem`` names a listing :func:`read_is_stale` found stale (R-2939).
 READ_STALE = "read-stale"
@@ -921,21 +921,29 @@ def short_start_is_stale(playlist: Any, listed: Sequence[str], **retry: Any) -> 
     which of the listing's tracks it should begin on. The playlist is read from its
     second place to its end, one request each hundred places, and the answers joined
     are the listing without its first track, or the whole of it where the first place
-    is the withheld one, whatever places the others hold.
+    is the withheld one, whatever places the others hold. Answers that are only the
+    beginning of either are read on past the count to an empty page, since a video
+    holds a place the count leaves out and a count can be behind the playlist.
 
-    A track put first in place of a withheld one reads the same, as a swap of the
-    first track alone does (R-2988). A yes or no, never the tracks, as
+    A list that is the playlist without its first place reads as right, whatever was
+    put there, as a swap of the first track alone does (R-2988). A yes or no, never the tracks, as
     :func:`read_is_stale`.
     """
     ask, size = _paged_caller(playlist, "tracks"), PAGE_SIZES["playlist_tracks"]
     held, rest = list(listed), list(listed[1:])
     beyond: list[str] = []
-    for start in every_page(playlist.num_tracks):
+    start = 1
+    while True:
         page = fetch_with_retry(ask, limit=size, offset=start, **retry) or []
         beyond.extend(row_id(row) for row in page)
         if beyond not in (rest[: len(beyond)], held[: len(beyond)]):
             return True
-    return beyond not in (rest, held)
+        start += size
+        if start >= playlist.num_tracks:
+            if beyond in (rest, held):
+                return False
+            if not page:
+                return True
 
 
 def lacking(expected: Collection[str]) -> Callable[[Sequence[str]], range | None]:

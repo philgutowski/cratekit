@@ -2,13 +2,15 @@ name = "r3007"
 pass_kind = "full"
 
 [[rows]]
-id = "L1_joined_not_compared_on_the_way"
-description = "short_start_is_stale: an answer that differs is told only by the whole length"
+id = "L1_whole_length_not_compared"
+description = "short_start_is_stale: a list holding a track served nowhere is read as right"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
 tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py"]
-old = '''    return beyond not in (rest, held)'''
-new = '''    return False'''
+old = '''            if not page:
+                return True'''
+new = '''            if not page:
+                return False'''
 
 [[rows]]
 id = "L2_first_place_never_withheld"
@@ -21,21 +23,22 @@ new = '''    held, rest = list(listed[1:]), list(listed[1:])'''
 
 [[rows]]
 id = "L3_first_hundred_alone"
-description = "short_start_is_stale: only the first hundred places are read"
+description = "short_start_is_stale: right as soon as the count is passed, though the answers are only its beginning"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
 tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py"]
-old = '''    for start in every_page(playlist.num_tracks):'''
-new = '''    for start in every_page(2):'''
+old = '''            if beyond in (rest, held):'''
+new = '''            if True:'''
 
 [[rows]]
-id = "L4_pages_by_the_list_not_the_count"
-description = "short_start_is_stale: the places are counted off the short list, so the last can be missed"
+id = "L4_never_read_past_the_count"
+description = "short_start_is_stale: a right list with more places than its count is called stale"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
 tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py"]
-old = '''    for start in every_page(playlist.num_tracks):'''
-new = '''    for start in every_page(len(held)):'''
+old = '''            if not page:
+                return True'''
+new = '''            return True'''
 
 [[rows]]
 id = "C1_label_reader_short_not_asked"
@@ -83,3 +86,12 @@ old = '''        if short:
             return self._read(doing'''
 new = '''        if False:
             return self._read(doing'''
+
+[[rows]]
+id = "C4_zero_read_as_no_doubt"
+description = "_listed: a doubt that cannot say where, 0, is read as none"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_old_list_withheld_tail.py", "tests/test_old_list_vouchers.py", "tests/test_sync_pair_stale_read.py"]
+old = '''old = differs is not None and listing.short_start_is_stale(playlist, ids)'''
+new = '''old = bool(differs) and listing.short_start_is_stale(playlist, ids)'''
