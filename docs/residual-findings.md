@@ -860,6 +860,8 @@ only: both faults must fall on the same request.
 
 **Found:** while building R-2926, #1749, by the review's round one, 2026-12-22.
 
+**Closed 2026-12-23, #1771.** For six hours after a pair's sync, `crate sync pair` asks once more about a list as long as its count that is not the one that sync left, and leaves an old one out with nothing written or recorded (`docs/restart/r2942.md`). What is left is R-2962 to R-2964.
+
 **The mechanism.** R-2926 asks again only where a listing is short of its count.
 After a sync that adds as many tracks as it removes, the start of the list served
 from before the change holds as many tracks as the new count, so the listing
