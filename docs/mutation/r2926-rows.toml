@@ -238,13 +238,13 @@ old = '''planned.listed or planned.listed_back or planned.left_out'''
 new = '''planned.listed or planned.listed_back'''
 
 [[rows]]
-id = "S3_calls_not_expected"
-description = "check: a withheld playlist's extra requests are not counted"
-file = "src/cratekit/sync/pair_calls.py"
+id = "S4_continue_keeps_the_rehearsal_words"
+description = "pair_cli: the continue a stopped run names keeps --rehearse, so it writes nothing"
+file = "src/cratekit/sync/pair_cli.py"
 surface = "user"
 tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_stale_count.py", "tests/test_outbound_window_lag.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_discover.py", "tests/test_sync_pair.py"]
-old = '''calls += 2 * min('''
-new = '''calls += 0 * min('''
+old = '''word not in ("--rehearse", "--if-required")'''
+new = '''word not in ()'''
 
 [[rows]]
 id = "K2_stale_check_asks_for_a_new_run"
