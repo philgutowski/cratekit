@@ -273,6 +273,45 @@ def test_an_order_the_second_stop_read_as_the_persons_is_not_owed_once_tidal_is_
     assert pair.held == ["1", "3", "2", "6", "4"]
 
 
+@pytest.mark.parametrize("side", ("rekordbox", "account"))
+def test_a_track_the_second_stop_brought_in_taken_off_since_stays_off(pair, side):
+    """It wrote rekordbox itself, so only its own record says it put 6 there."""
+    _first_wrote_rekordbox(pair)
+    pair.provider.members.append("t6")
+    pair.puts("1", "4", "3", "2", "5", add=("4",))
+    pair.stopped_by(lands=True, add=1)
+    assert "6" in pair.held
+    pair.takes_off(side, "6")
+    pair.right()
+    exited(sync())
+    _settled_as(pair, "1", "4", "3", "2", "5")
+
+
+def test_a_track_the_first_stop_added_stays_where_a_person_moved_it_with_rekordbox_skipped_twice(pair):
+    """The second stop alone began with 3 on Tidal, so only its record shows 3 was moved."""
+    pair.puts("1", "3", "2", add=("3",))
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    pair.puts("1", "4", "3", "2", add=("4",))
+    pair.stopped_by(lands=True, rekordbox="skip", add=1)
+    pair.provider.members[:] = ["t3", "t1", "t2", "t4"]
+    pair.right()
+    exited(sync())
+    exited(sync())
+    _settled_as(pair, "3", "1", "2", "4")
+
+
+def test_the_side_that_led_the_second_stop_leads(pair):
+    """The account led the first and rekordbox the second, so 6, put last on Tidal, goes before 7."""
+    _first_sent_moves(pair)
+    pair.puts("3", "4", "1", "2", "7", add=("4", "7"))
+    pair.stopped_by(lands=False, add=1)
+    pair.provider.members.append("t6")
+    pair.right()
+    exited(sync())
+    exited(sync())
+    _settled_as(pair, "3", "4", "1", "2", "6", "7")
+
+
 def test_the_second_stop_says_which_it_finishes_and_never_stands_in_its_place(pair):
     _first_wrote_rekordbox(pair)
     pair.puts("1", "4", "3", "2", "5", add=("4",))
