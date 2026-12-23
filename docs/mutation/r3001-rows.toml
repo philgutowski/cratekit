@@ -15,19 +15,6 @@ new = '''
 '''
 
 [[rows]]
-id = "A2_no_state_file_excused"
-description = "assert_state_untouched: no state file is a swipe pass's"
-file = "src/cratekit/intake/rehearsal_scoped.py"
-surface = "user"
-tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
-old = '''
-    passed = _by_a_swipe_pass(cfg, before, after, left)
-'''
-new = '''
-    passed = []
-'''
-
-[[rows]]
 id = "A3_a_pass_hides_the_bodys_write"
 description = "assert_state_untouched: a pass beside a stray hides the stray"
 file = "src/cratekit/intake/rehearsal_scoped.py"
@@ -72,9 +59,9 @@ surface = "user"
 tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
 old = '''
                 f"{rehearsal.slug(record.session_id)}.json" != file
-                or record.state is'''
+                or record.written_here()'''
 new = '''
-                record.state is'''
+                record.written_here()'''
 
 [[rows]]
 id = "A7_an_abandoned_record"
@@ -98,32 +85,6 @@ old = '''
                 or not apply.stepping([record])
 '''
 new = '''
-'''
-
-[[rows]]
-id = "A9_the_snapshot_unread"
-description = "_by_a_swipe_pass: the snapshot is excused whatever it holds now"
-file = "src/cratekit/intake/rehearsal_scoped.py"
-surface = "user"
-tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
-old = '''
-            if held and held == file_steps.held_in(took):
-'''
-new = '''
-            if held:
-'''
-
-[[rows]]
-id = "A10_no_snapshot_excused"
-description = "_by_a_swipe_pass: the snapshot is never the pass's"
-file = "src/cratekit/intake/rehearsal_scoped.py"
-surface = "user"
-tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
-old = '''
-                found |= inside
-'''
-new = '''
-                pass
 '''
 
 [[rows]]
@@ -175,19 +136,6 @@ old = '''
         )
 '''
 new = '''
-'''
-
-[[rows]]
-id = "B1_the_snapshot_not_noted"
-description = "noted: what the snapshot held is never kept"
-file = "src/cratekit/swipe/file_steps.py"
-surface = "user"
-tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
-old = '''
-        record.detail[CAPTURE_KEY] = held_in(record.snapshot_path)
-'''
-new = '''
-        pass
 '''
 
 [[rows]]
@@ -318,3 +266,48 @@ new = '''
         )
         raise
 '''
+
+[[rows]]
+id = "A9_the_snapshot_unread"
+description = "_by_a_swipe_pass: the snapshot is excused whatever it holds now"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+(inside if held and held == file_steps.held_in(took) else set())'''
+new = '''
+(inside if held else set())'''
+
+[[rows]]
+id = "A10_no_snapshot_excused"
+description = "_by_a_swipe_pass: the snapshot is never the pass's"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+(inside if held and held == file_steps.held_in(took) else set())'''
+new = '''
+set()'''
+
+[[rows]]
+id = "A2_a_record_the_body_wrote"
+description = "_by_a_swipe_pass: a record this thread wrote too vouches"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+                or record.written_here()
+'''
+new = '''
+'''
+
+[[rows]]
+id = "A15_any_file_gone_after_a_prune"
+description = "_by_a_swipe_pass: a close that pruned excuses any file gone"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_rehearsal_scoped.py", "tests/test_snapshot_prune.py"]
+old = '''
+if name not in now and any(path.is_relative_to(one) for one in pruned)'''
+new = '''
+if name not in now and pruned'''

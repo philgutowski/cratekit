@@ -15,8 +15,16 @@ process may abandon a dead one's, and a library's very first gated session,
 which also writes `local/volume.json` before its record opens. It is the wider
 form of R-3002, which is the instant between one file and its note.
 
+Two writes of a pass are named by no record, found at the review of #1819: a
+prune that fails part way, which names none of the captures it had taken, and
+the flag a pass raises in `coupled/tree_convergence.json` before its session
+opens, where it finds the database restored outside Cratekit. And a record the
+rehearsal's body rewrote other than through `session.write_record`, as no code
+here does, is still read as the pass's.
+
 **Measured cost.** Driven by asking the check over a record with no step, over
-one the library held before, and over an abandoned one: `internal-error`, the
+one the library held before, over an abandoned one, over a prune made to fail at
+its second capture, and beside a database whose update count was put back: `internal-error`, the
 rehearsal's own write. Nothing is lost, and the refusal is the one given before
 R-3001. How long a pass spends before its first step on the library's volume,
 which is the copy of the database, is unmeasured.

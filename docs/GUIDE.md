@@ -1272,7 +1272,7 @@ while the rehearsal ran, the menu bar app, a phone's landing approval or a
 session, ends it with the same refusal too (R-2973), saying the acknowledgment
 moved, to plan again, and to report it if nothing else was minting one. So does
 what a `crate swipe apply` pass wrote there while the database stayed as it was, a
-genre marked by hand on a file whose row held it already (R-3001): its session
+genre marked by hand, or an energy level written, on a file alone (R-3001): its session
 record, the snapshot it took, an old snapshot its close pruned, and the state files
 it rewrote, each only where the pass's own record accounts for it to the last write.
 Any other library state file that changed, one of those written by anything else
