@@ -6,7 +6,7 @@ roll back. One locked JSON document, each map carried through every write:
 ``playlists`` and ``hearts``; ``labels`` (R-835) with their year playlists and
 ``dated`` ones (U123); ``sets`` and ``set_folders`` (R-837, U142), a root
 folder's NAME to its identifier; ``kind_folders`` (U131); ``mirrors`` (U147)
-with each playlist's ``agreed`` snapshot (U201), ``mirror_links`` and
+with each playlist's ``agreed`` snapshot (U201) and ``unconfirmed`` adds (R-2986), ``mirror_links`` and
 ``mirror_misses`` (R-1031); ``dislikes`` (U1001), each disliked version's
 removal from the synced playlists. :func:`product_made` says which playlists the
 product made (R-836); beside a pair, the only ones that may lose a track, but
@@ -218,6 +218,7 @@ def _mirror_document(value: Mapping[str, Any]) -> dict[str, Any]:
                     if isinstance(record.get("agreed"), list)
                     else {}
                 ),
+                **({"unconfirmed": asked} if (asked := _asked(record)) else {}),
             }
             for title, record in (value.get("playlists") or {}).items()
             if isinstance(record, Mapping) and record.get("remote_id")
@@ -298,6 +299,11 @@ def _placements(value: Any) -> dict[str, dict[str, str]]:
         if listed:
             found[str(title)] = dict(sorted(listed.items()))
     return found
+
+
+def _asked(record: Mapping[str, Any]) -> dict[str, str]:
+    """A mirrored playlist's unconfirmed adds, track to when each was asked for (R-2986)."""
+    return _placements({"asked": record.get("unconfirmed")}).get("asked", {})
 
 
 def _later(candidate: str, recorded: str) -> bool:
@@ -554,6 +560,10 @@ class MirrorPlaylist:
     #: The snapshot (U201): the account tracks both sides held when the mirror
     #: last finished this playlist, or ``None`` for one never agreed.
     agreed: frozenset[str] | None = None
+    #: Tracks the mirror asked for here and could not say had landed, each to when
+    #: (R-2986). Never in ``agreed``: the next plan reads one the account lists as
+    #: agreed, and asks again for one it does not.
+    unconfirmed: Mapping[str, str] = field(default_factory=dict)
     #: The rekordbox playlist it mirrors, by node id, or ``""`` before one is
     #: recorded (U1160); INBOX's batches carry none.
     node_id: str = ""
@@ -598,6 +608,7 @@ def mirror_folders(cfg: config.Config) -> dict[str, MirrorFolder]:
                         if isinstance(entry.get("agreed"), list)
                         else None
                     ),
+                    unconfirmed=_asked(entry),
                     node_id=str(entry.get("node_id") or ""),
                     account_title=str(entry.get("account_title") or ""),
                 )
@@ -742,6 +753,7 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_mirror_links,
     record_mirror_misses,
     record_mirror_refused,
+    record_mirror_unconfirmed,
     record_mirror_withdrawn,
     record_playlist_pruned,
     record_playlist_row,

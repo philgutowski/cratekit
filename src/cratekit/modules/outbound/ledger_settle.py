@@ -9,6 +9,7 @@ that patches them reaches here.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import datetime, timezone
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -302,6 +303,33 @@ def record_mirror_refused(
         entry = _mirrored(document, folder).get(name)
         entry = _found(cfg, entry, f"mirrored playlist {name!r} in {folder!r}")
         _extend(entry, refused=wanted)
+        _ask(entry, {one: at for one, at in _asked(entry).items() if one not in wanted})
+        ledger._write(cfg, document)
+
+
+def _ask(entry: dict[str, Any], tracks: Mapping[str, str]) -> None:
+    """Set one mirrored playlist's unconfirmed adds, none dropping the field (R-2986)."""
+    if tracks:
+        entry["unconfirmed"] = dict(sorted(tracks.items()))
+    else:
+        entry.pop("unconfirmed", None)
+
+
+def record_mirror_unconfirmed(
+    cfg: config.Config, folder: str, name: str, unconfirmed: Iterable[str]
+) -> None:
+    """Remember tracks asked for on one mirrored playlist and not known to have landed (R-2986).
+
+    Written as each add answers, so a stop part way still says they are the product's.
+    """
+    wanted = [str(one) for one in unconfirmed]
+    if not wanted:
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    with _open(cfg) as document:
+        entry = _mirrored(document, folder).get(name)
+        entry = _found(cfg, entry, f"mirrored playlist {name!r} in {folder!r}")
+        _ask(entry, {**_asked(entry), **dict.fromkeys(wanted, now)})
         ledger._write(cfg, document)
 
 
@@ -328,6 +356,9 @@ def record_mirror_agreed(
             base = _listed(entry, "agreed") if isinstance(entry.get("agreed"), list) else None
             tracks = mirror_edits.agreed_after(base, after, held)
             entry["agreed"] = sorted({str(one) for one in tracks if str(one)})
+            _ask(entry, mirror_edits.unconfirmed_after(
+                _asked(entry), after, held, datetime.now(timezone.utc)
+            ))
             # And its placements (U236): one whose track the account now holds
             # here, with no hold on it, is the snapshot's word now, and is dropped.
             record = document["mirrors"][folder]
@@ -383,6 +414,8 @@ def settle_mirror_tracks(
             held = set(_listed(entry, "agreed"))
             held = held | {str(track)} if on else held - {str(track)}
             entry["agreed"] = sorted(held)
+            if on:
+                _ask(entry, {one: at for one, at in _asked(entry).items() if one != str(track)})
             wrote = True
         for folder, name, track, at in placements:
             record = document["mirrors"].get(folder)
@@ -401,4 +434,4 @@ def settle_mirror_tracks(
 # names at its own foot, so whichever of the two is imported first finds the
 # other's names already bound.
 from cratekit.modules.outbound import ledger  # noqa: E402
-from cratekit.modules.outbound.ledger import _listed, _open, _placements, _refused, _rows  # noqa: E402
+from cratekit.modules.outbound.ledger import _asked, _listed, _open, _placements, _refused, _rows  # noqa: E402
