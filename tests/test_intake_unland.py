@@ -20,7 +20,8 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.deletion import run as deletion_run
 from cratekit.deletion import stores, trash
-from cratekit.intake import native, rehearsal, unland, unland_cli
+from cratekit.intake import file_steps, native, rehearsal, unland, unland_cli
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests.cli_drive import drive
 from tests.test_delete_landed_removed import _deletion_on, _land, _row
 from tests.test_intake_land_native import _hold, _query
@@ -481,3 +482,17 @@ def test_a_landed_row_deleted_outright_reads_already_removed_by_its_landing_reco
     (item,) = out["data"]["items"]
     assert (item["action"], item["why"]) == (unland.NO_EFFECT, unland.ALREADY_REMOVED)
     assert _database(cfg) == before and music.exists()
+
+
+def test_a_file_unlanded_beside_a_rehearsal_is_said_to_have_moved_its_folder(landed, tmp_path):
+    """R-3000: the file goes to the Trash, noted in the record of the removal that took its row."""
+    cfg, _folders = landed
+    one, music = _row(cfg, "One")
+    rows = _rows_file(tmp_path, one)
+    refused = _gated(rows)
+    before = watched(cfg)
+    code, out = _apply(rows, refused)
+    assert code == int(ExitCode.OK) and not music.exists(), out
+    (step,) = file_steps.taken(session.records(cfg)).values()
+    assert list(step.values()) == [None]
+    assert_said_to_have_moved(before, music)

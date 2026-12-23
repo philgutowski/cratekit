@@ -25,6 +25,7 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.tagging import published, rows, searchers, suggest, suggest_cli
 from cratekit.tagging.tag import SearchHit, SourceAnswer
 from tests import test_tag_rows as _rows_suite
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests.cli_drive import drive
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
 from tests.test_rb_writer_db import _build_disposable_database, _row
@@ -1088,3 +1089,13 @@ def test_a_scoped_continue_of_a_whole_library_run_keeps_no_scope(acknowledged, s
     code, _ = drive(["--run", run_id, *VERB, "--playlist", "Batch"])
     assert code == int(ExitCode.DECISION_STALE)
     assert GATE not in gates.load(run_id).frozen
+
+
+def test_a_genre_suggested_beside_a_rehearsal_is_said_to_have_moved_its_folder(acknowledged, silence):
+    """R-3000: the file is written in the engine's narrow step, noted in the same record."""
+    paths = _offered(acknowledged, silence)
+    before = watched(acknowledged)
+    code, acted, _refused = acts(VERB, GATE)
+    assert code == int(ExitCode.OK), acted
+    assert tags.read_genre_from_file(paths["10"]) == MELODIC
+    assert_said_to_have_moved(before, paths["10"])

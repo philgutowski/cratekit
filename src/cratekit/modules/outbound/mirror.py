@@ -759,12 +759,15 @@ def untaken(entry: ledger.MirrorPlaylist, listing: PlaylistListing) -> str:
     if entry.agreed is None:
         return "no snapshot says what the mirror last agreed on it, so an edit on it cannot be told"
     said: list[str] = []
-    # AN ADD OF THE MIRROR'S OWN LEFT UNCONFIRMED IS NOBODY'S EDIT (R-2986).
-    agreed = agreed_with(entry.agreed, entry.unconfirmed, listing.names, listing.added) or frozenset()
+    # AN ADD OF THE MIRROR'S OWN LEFT UNCONFIRMED IS NOBODY'S EDIT (R-2986), nor is a
+    # removal of its own nobody answered for (R-3004), which explains no track unlisted.
+    agreed = agreed_with(
+        entry.agreed, entry.unconfirmed, listing.names, listing.added, removing=entry.removing
+    ) or frozenset()
     put = [f"{artist} - {title}" for one, (artist, title) in listing.names.items() if one not in agreed]
     if put:
         said.append(f"{len(put)} track(s) were put in it on the account ({'; '.join(put)})")
-    lacking = len(entry.agreed - set(listing.names))
+    lacking = len(agreed - set(listing.names))
     unlisted = None if listing.declared is None else max(0, listing.declared - listing.listed)
     if unlisted is None or unlisted > lacking:
         said.append("the account does not list every track it holds")
@@ -1118,14 +1121,18 @@ def apply(
     for step in planned.playlists:
         if not step.remove or step.name not in remote_of:
             continue
+        # NAMED BEFORE IT IS SENT (R-3004), so a removal that landed before its own call
+        # raised is still the mirror's own.
+        ledger.record_mirror_removing(cfg, planned.name, step.name, step.remove)
         try:
             gone = account.remove_tracks(remote_of[step.name], step.remove)
         except CratekitError as exc:
             _kept(exc, step.name, done)
+            ledger.settle_mirror_removal(cfg, planned.name, step.name, step.remove, ())
             continue
         done.removed[step.name] = len(gone)
         landed[step.name] = {str(one) for one in gone}
-        ledger.forget_mirror_unconfirmed(cfg, planned.name, step.name, gone)
+        ledger.settle_mirror_removal(cfg, planned.name, step.name, step.remove, gone)
     # THE SNAPSHOT, ONCE EVERY WRITE OF THE FOLDER LANDED (U201): what each
     # playlist held, less what came off, with what went on.
     snapshot = {}

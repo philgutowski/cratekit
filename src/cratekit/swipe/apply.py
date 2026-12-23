@@ -79,12 +79,11 @@ from cratekit.cli.output import digest_of, timestamp
 from cratekit.core import config, locations, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.favorites import add, backfill, placement
-from cratekit.intake import rehearsal
+from cratekit.intake import file_steps, rehearsal
 from cratekit.swipe import (
     answers,
     energies,
     favourites,
-    file_steps,
     genres,
     marks,
     plan,
@@ -93,7 +92,6 @@ from cratekit.swipe import (
     vocals,
 )
 from cratekit.sync import removed
-from cratekit.tagging import genre_set
 from cratekit.write import genre_favorites, trees
 
 _ORIGIN = ("swipe", "apply")
@@ -241,15 +239,6 @@ def files_removed(cfg: config.Config, records: Iterable[session.SessionRecord]) 
         for row in (record.detail.get(RECORDED_REMOVALS_KEY) or {}).get("rows") or ()
     )
     return frozenset(locations.norm_for_compare(path) for path in found if path)
-
-
-def files_stepped(
-    records: Iterable[session.SessionRecord],
-) -> dict[str, dict[file_steps.Stamp | None, file_steps.Stamp | None]]:
-    """Each file this pass rewrote or took away, by the records its own writes keep (R-2987):
-    what it was to what it became."""
-    mine = (WORKFLOW, energies.WORKFLOW, genre_set.WORKFLOW)
-    return file_steps.taken(record for record in records if record.workflow in mine)
 
 
 def _gone(db: Any, content_id: str) -> bool:
@@ -885,7 +874,7 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 
 __all__ = [
-    "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "files_removed", "files_stepped",
+    "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "files_removed",
     "genre_half", "UNATTENDED_KINDS", "identity", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
     "undone_after_removal", "waiting_work",
 ]

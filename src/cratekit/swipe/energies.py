@@ -60,7 +60,6 @@ pass its write handle, which :func:`apply_energies` writes through.
 
 from __future__ import annotations
 
-import functools
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -69,7 +68,7 @@ from typing import Any
 from cratekit.core import config, routing, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError
 from cratekit.organize import account_mirror, mirror_edits
-from cratekit.swipe import answers, deal_cli, file_steps, genres, plan, vocals
+from cratekit.swipe import answers, deal_cli, genres, plan, vocals
 from cratekit.write import hand_marks, metadata_cli, rebuild, trees
 
 #: The answer an energy answer written on this pass gets, as the screen shows it.
@@ -354,14 +353,13 @@ def apply_energies(
 
     THE CALLER TOOK THE PLAN AGAIN ON THIS HANDLE and refused a moved digest. A
     file that did not take keeps its row and memberships, and its answer waits.
-    Each file written is noted in the session's record (:mod:`cratekit.swipe.file_steps`).
     """
     if not planned.writes:
         return EnergiesWritten()
     changes = tuple(planned.moves[one.arrival] for one in planned.placed)
     done = mirror_edits.write(
         cfg, db, mirror_edits.Planned(changes=changes), tree_id=declared.tree.id, registry=registry,
-        workflow=WORKFLOW, noting=functools.partial(file_steps.noted, cfg),
+        workflow=WORKFLOW,
     )
     took = frozenset(done.tagged)
     return EnergiesWritten(

@@ -34,6 +34,7 @@ import logging
 import os
 import re
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
@@ -160,6 +161,9 @@ SNAPSHOT_KEY = "snapshot_path"
 #: The ``detail`` key naming the process that owns an open record.
 HOLDER_KEY = "holder"
 
+#: The ``detail`` key naming the captures the session's close pruned.
+PRUNED_KEY = "pruned_captures"
+
 #: What the writer's snapshot-protection scan reads, derived from the above.
 RUN_STATE_VOCABULARY = rb_writer.RunStateVocabulary(
     state_key=STATE_KEY,
@@ -263,6 +267,11 @@ class ChangeSummary:
 # ---------------------------------------------------------------------------
 
 
+#: The sessions whose record this thread wrote (R-3001), so a rehearsal's own write of one
+#: is told from another process's.
+_WRITTEN: ContextVar[frozenset[str]] = ContextVar("cratekit_session_records_written", default=frozenset())
+
+
 @dataclass
 class SessionRecord:
     """One destructive session, as the log holds it.
@@ -292,6 +301,11 @@ class SessionRecord:
     @property
     def terminal(self) -> bool:
         return self.state in TERMINAL_STATES
+
+    def written_here(self) -> bool:
+        """Whether this thread ever wrote this session's record through :func:`write_record`
+        (R-3001). It words a rehearsal's refusal and never lets a write through."""
+        return self.session_id in _WRITTEN.get()
 
     def committed_sources(self) -> tuple[str, ...]:
         return tuple(
@@ -381,6 +395,7 @@ def write_record(record: SessionRecord, cfg: config.Config) -> Path:
     """Persist one session record atomically, owner-readable only (P1), since a
     torn record is a session nobody can restore from."""
     path = log_path(record.session_id, cfg)
+    _WRITTEN.set(_WRITTEN.get() | {record.session_id})
     config.atomic_write_bytes(
         json.dumps(record.to_json(), indent=2, sort_keys=True).encode("utf-8") + b"\n", path
     )
@@ -711,7 +726,23 @@ def assert_gates(
         ):
             from cratekit.core import restore_retention
 
-            restore_retention.prune_after_write(resolved, now=now)
+            _record_pruned(record, restore_retention.prune_after_write(resolved, now=now), resolved)
+
+
+def _record_pruned(
+    record: SessionRecord, pruned: Sequence[Path], cfg: config.Config
+) -> None:
+    """Say in the record which captures its close pruned (R-3001), so a rehearsal beside it
+    knows who took them. NEVER RAISES: the write has committed and the record is closed."""
+    if not pruned:
+        return
+    record.detail[PRUNED_KEY] = [str(one) for one in pruned]
+    try:
+        write_record(record, cfg)
+    except Exception:  # noqa: BLE001 - the write it follows has committed
+        logger.warning(
+            "session %s could not record the captures it pruned", record.session_id, exc_info=True
+        )
 
 
 # ---------------------------------------------------------------------------

@@ -792,7 +792,7 @@ def test_a_dislike_applied_before_the_rehearsal_vouches_for_nothing_in_it(
 def test_a_file_gone_with_the_database_unmoved_is_the_defect_whatever_removal_the_log_names(
         tree, db, switched, tmp_path, offline, monkeypatch):
     """The removal's record alone, with no step noted on the file (R-2987)."""
-    from cratekit.swipe import file_steps
+    from cratekit.intake import file_steps
 
     cfg = switched
     monkeypatch.setattr(file_steps, "leaving", lambda *_args: None)
@@ -1069,9 +1069,13 @@ def test_a_record_renamed_away_as_the_log_is_read_hides_none_of_the_rest(cfg, mo
     assert {one[0] for one in rehearsal._logged(cfg)} == {"a.json"}
 
 
-def test_another_verbs_removal_vouches_for_nothing(tree, db, switched, tmp_path, offline):
-    """A rehearsal of ``sync removed`` that wrote the live library would leave such a record."""
+def test_another_verbs_removal_vouches_for_nothing(tree, db, switched, tmp_path, offline, monkeypatch):
+    """A rehearsal of ``sync removed`` that wrote the live library would leave such a record,
+    and no step in it, which no rehearsal's body notes (R-3000)."""
+    from cratekit.intake import file_steps
+
     cfg = switched
+    monkeypatch.setattr(file_steps, "leaving", lambda *_args: None)
     sending = _phone(tree, db, cfg)
     before = _watched(cfg)
     sending(("1", "dislike"))

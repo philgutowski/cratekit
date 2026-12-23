@@ -29,9 +29,8 @@ Layer: modules. It opens no database of its own and names no verb.
 
 from __future__ import annotations
 
-import functools
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -53,6 +52,7 @@ from cratekit.core import (
 )
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
+from cratekit.intake import file_steps
 from cratekit.tagging import file_half, rows, suggest
 from cratekit.write import hand_marks, metadata, row_baseline, row_defaults, trees
 
@@ -481,7 +481,7 @@ class Written(row_defaults.RowsWritten):
 
 def write_files(
     genre: str, items: Sequence[Item], *, on: date,
-    noting: Callable[[Path], AbstractContextManager[None]] = nullcontext,
+    noting: file_steps.Noting = nullcontext,
 ) -> FilesWritten:
     """Write the genre and its hand mark for ``on`` onto each item's file where
     the plan writes it, then read both back. EACH FILE IS READ AGAIN FIRST, and
@@ -562,7 +562,6 @@ def apply_set(
     declared: taxonomy.Taxonomy,
     analysis_roots: Iterable[Path | str],
     files: bool = True,
-    noting: Callable[[session.SessionRecord, Path], AbstractContextManager[None]] | None = None,
 ) -> Written:
     """Write the plan inside one guarded session: every file's old genre into the
     record, the files, then the rows whose file read back, linked to the genre's
@@ -578,8 +577,10 @@ def apply_set(
     whose rows name the library's own files: no file is written, every planned
     row is linked as its file would take, and ``Written.files`` names none.
 
-    ``noting`` is ``swipe apply``'s alone (R-2987): what notes each file written
-    in this session's record, for a rehearsal that watches the folder beside it.
+    Each file written is noted in this session's record, for a rehearsal that
+    watches the folder beside it (:mod:`cratekit.intake.file_steps`), and each state
+    file rewritten after the rows,
+    for one that lists the library state (R-3001).
     """
     if plan.mint:
         _assert_none_active(db, plan.genre)
@@ -603,9 +604,9 @@ def apply_set(
             item.before(_mark_before(item)) for item in writes if item.file_writes
         ]
         record, _capture = trees.attached_capture(gates, cfg, db)
-        noted = nullcontext if noting is None else functools.partial(noting, record)
+        noting = file_steps.noting(cfg, record)
         took = (
-            write_files(plan.genre, writes, on=date.today(), noting=noted) if files else FilesWritten()
+            write_files(plan.genre, writes, on=date.today(), noting=noting) if files else FilesWritten()
         )
         landed = frozenset(took.read_back if files else (item.content_id for item in writes))
         rowed = [item for item in writes if item.content_id in landed and item.row_writes]
@@ -625,13 +626,15 @@ def apply_set(
         # RECORDED THE INSTANT THE COMMIT RETURNS.
         row_defaults.record_commit(record, CHANGE_KEY, int(done["written"]), cfg)
         written = int(done["written"])
-        convergence.record_fingerprint(cfg, db)
+        with noting(config.state_path("tree_convergence", cfg)):
+            convergence.record_fingerprint(cfg, db)
         after = row_defaults.read_columns(db, ids)
         names = rows._genre_names(db)
         session_id = record.session_id
         # AFTER THE COMMIT AND THE CAPTURE, so this write is never read as a
         # hand change in rekordbox and a restore takes it back (U1026).
-        row_baseline.record_genres(cfg, db, ids)
+        with noting(row_baseline.path_of(cfg)):
+            row_baseline.record_genres(cfg, db, ids)
     # The process wide collection cache holds the words as they were.
     collection.reset_cache()
     wrong, moved = judge(plan.genre, rowed, before, after, names)
