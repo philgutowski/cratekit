@@ -727,15 +727,25 @@ def plan_label(cfg, entry: labels.LabelEntry, found: catalogue.Catalogue, remote
 
 
 def refused_warnings(done: folders.Applied) -> list[dict[str, str]]:
-    """What an apply says about tracks the provider would not add."""
-    if not done.refused:
-        return []
-    message = (
-        f"the provider would not add {sum(done.refused.values())} track(s) "
-        f"to {len(done.refused)} year playlist(s); they are recorded and "
-        f"not asked for again"
-    )
-    return [{"code": "label-playlists-tracks-refused", "message": message}]
+    """What an apply says about tracks the provider would not add, and any not known to be there."""
+    from cratekit.modules.outbound import adds
+
+    warnings: list[dict[str, str]] = []
+    if done.refused:
+        message = (
+            f"the provider would not add {sum(done.refused.values())} track(s) "
+            f"to {len(done.refused)} year playlist(s); they are recorded and "
+            f"not asked for again"
+        )
+        warnings.append({"code": "label-playlists-tracks-refused", "message": message})
+    if done.unconfirmed:
+        message = adds.said(
+            done.unconfirmed.values(),
+            f"{len(done.unconfirmed)} year playlist(s)",
+            "run the same command again",
+        )
+        warnings.append({"code": "label-playlists-tracks-unconfirmed", "message": message})
+    return warnings
 
 
 def apply_plan(cfg, remote, planned: folders.Plan) -> folders.Applied:

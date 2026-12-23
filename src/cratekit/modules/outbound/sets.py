@@ -42,7 +42,7 @@ from typing import Any
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
-from cratekit.modules.outbound import ledger, prune, whole
+from cratekit.modules.outbound import adds, ledger, prune, whole
 from cratekit.modules.outbound.service import RemoteAccount
 from cratekit.sync.playlists import is_swept_name, taken_ids
 
@@ -183,6 +183,8 @@ class SetApplied:
     created: bool = False
     added: list[str] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
+    #: Tracks that may or may not have landed, recorded as neither (R-2941).
+    unconfirmed: list[str] = field(default_factory=list)
     #: U1151. Taken off by the prune.
     taken: list[str] = field(default_factory=list)
 
@@ -344,12 +346,11 @@ def apply_set(
     )
     for start in range(0, len(planned.add), CHUNK):
         chunk = planned.add[start : start + CHUNK]
-        held = set(account.add_tracks(remote_id, chunk))
-        added = [one for one in chunk if one in held]
-        refused = [one for one in chunk if one not in held]
-        ledger.record_set_tracks(cfg, planned.name, added=added, refused=refused)
-        done.added.extend(added)
-        done.refused.extend(refused)
+        came = adds.add(account, remote_id, chunk)
+        ledger.record_set_tracks(cfg, planned.name, added=came.landed, refused=came.refused)
+        done.added.extend(came.landed)
+        done.refused.extend(came.refused)
+        done.unconfirmed.extend(came.unconfirmed)
     if planned.pruning is not None and planned.prunes:
         if remote_id != planned.remote_id:
             raise prune.unsent(

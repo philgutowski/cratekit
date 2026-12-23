@@ -838,6 +838,8 @@ only: nothing is lost, and no read known today tells the two apart.
 
 ## R-2941. An account add whose answer was lost and whose read back is served stale records the pair as synced without the added track
 
+**Closed 2026-12-23, #1794.** What the add's answers named stands beside the read back, and a read back from before the add leaves the other tracks unconfirmed, recorded neither as added nor as refused; the pair stays pending with no snapshot (`TidalAccount.unconfirmed`, `docs/restart/r2941.md`).
+
 **Found:** while building R-2926, #1749, 2026-12-22.
 
 **The mechanism.** `add_tracks` reads the playlist again when the provider's
@@ -1668,3 +1670,125 @@ does not say why the row was left. Every left row of the step has read this way 
 
 **Closes when:** the text report prints each left row's reason, or stops saying it does. Ledger
 only: nothing is removed, and the gate says it.
+
+---
+
+## R-2981. A track an unconfirmed add did land is found on the playlist by the rerun and never recorded as one the verb added, so a prune leaves it
+
+**Found:** while building R-2941, #1794, 2026-12-23.
+
+**The mechanism.** An unconfirmed track is recorded neither as added nor as refused.
+The rerun reads it on the playlist and has nothing to add, and nothing says who put
+it there, so `export set` and `export playlist` leave it unrecorded, as they leave
+one a person added by hand.
+
+**Measured cost.** Driven through `export set` on the stand in: the rerun writes
+nothing, the set holds all three tracks and its record names two. A later
+`--prune` never takes the third off; it is named as left, to be taken off by hand.
+Before R-2941 the same track was recorded as refused, with the same end.
+
+**Closes when:** the ledger keeps what an add left unconfirmed, and the next read of
+that playlist that shows it records it as the verb's own. Ledger only.
+
+---
+
+## R-2982. An add whose read back fails, rather than being served stale, still drops the tracks the provider's answer named
+
+**Found:** round one's review of R-2941, #1794, 2026-12-23.
+
+**The mechanism.** `TidalAccount.add_tracks` reads the playlist back when an answer
+left a track out. A read back that raises, a connection lost or a budget spent, ends
+the call, and with it what the answers had named, which no caller then records.
+
+**Measured cost.** Driven by the reviewer through `export set` on the stand in: three
+asked, two landed and named, the third not addable, the read back refused by a
+connection error. The verb says no track was added and its ledger holds nothing. The
+rerun records the third refused and never records the other two as added, so a prune
+leaves them. By reading, not driven: `sync pair` stops there with no snapshot moved
+and nothing kept of what the write left, so a new sync would trust a list from before it.
+
+**Closes when:** a read back that fails leaves what the answers named landed and the
+rest unconfirmed, still raising a stop the caller must see, driven through
+`export set` and `sync pair`.
+
+---
+
+## R-2983. A track an unconfirmed add did land, taken off by a person before the next sync of its pair, is put back on both sides
+
+**Found:** round two's review of R-2941, #1794, 2026-12-23.
+
+**The mechanism.** A pair left pending records no snapshot, so the next sync reads an
+unconfirmed track as added since the last one, on whichever side still holds it. A
+person's removal from the other side has no time the merge knows, and an addition
+beside a removal of unknown time is kept (U202).
+
+**Measured cost.** Driven by the reviewer on the stand in, with and without an order
+owed: the track landed with no name, then was taken out of rekordbox, or off the
+account, before the next sync, which put it back. The person takes it off once more.
+It was so before R-2941. A removal made after the next sync is kept.
+
+**Closes when:** the pair keeps its unconfirmed tracks beside what the write left, and
+the next plan reads one missing from a side as taken off there where it is known to
+have landed. Ledger only: it needs a lost answer, a stale read and an edit in minutes.
+
+---
+
+## R-2984. An add the provider lands and does not name is still called refused when both the count and the tracks it reads back are from before the add
+
+**Found:** while building R-2941, #1794, 2026-12-23.
+
+**The mechanism.** A read back is judged by its length against its declared count,
+by whether it holds what the answers named, and by whether it still holds a track
+this run took off just before. When nothing was named, nothing taken off, and the
+count is as old as the tracks, all three say the read back is right, so each asked
+track reads as refused.
+
+**Measured cost.** Driven on the stand in: eight tracks held, one added and landed
+with nothing named, eight declared and the old eight served. The add answers it
+refused, so a set or a label year records it as one never to ask for again, though
+it is on the playlist. Never seen live. It needs a lost answer beside a count that
+has not moved; one named track in the same call is enough to show the staleness.
+
+**Closes when:** a read back after an add that named nothing is asked once more from
+one track past its start, as `listing.start_is_stale` asks for a pair. Ledger only:
+both faults must fall on the same call. Beside R-2964, the same old list as long as
+its count.
+
+---
+
+## R-2985. A second write of one process to a playlist with an unconfirmed track goes on from a list that may lack it
+
+**Found:** round one's review of R-2941, #1794, 2026-12-23.
+
+**The mechanism.** After a stale read back the adapter goes on from what it knows
+landed, so the later requests of one export are not refused over its own adds. A
+track that landed with no name is not in that list, and a later `sync pair` in the
+same process records what the adapter remembers as the account's side.
+
+**Measured cost.** Driven on the stand in, two syncs on one adapter: the pair left
+pending, then a fourth track added. The snapshot lacks the third track, and that
+track taken off on the account is put back. No producer: a command is a process, and
+neither `sync land` nor the phone's service applies the pair write twice in one.
+
+**Closes when:** `sync pair` records its account side from a reading made in its own
+run, or a process is found that writes one playlist twice. Ledger only.
+
+---
+
+## R-2986. The account mirror records what a playlist agreed on without a track its add left unconfirmed, so the product's own add later reads as a person's
+
+**Found:** round one's review of R-2941, #1794, 2026-12-23.
+
+**The mechanism.** `mirror.apply` hands `ledger.record_mirror_agreed` the tracks known
+to have landed and nothing about the rest. The next plan reads the account against
+that record, and a track the product put there which the record lacks is one a person
+put there on the account. It was so before R-2941, which called the track refused.
+
+**Measured cost.** Driven by the reviewer on the stand in: a row moved to another
+genre in rekordbox, its add landed with no name and the read back stale, the row then
+unfiled in rekordbox. The next `crate organize` plans a move, says the person put it
+there on the account, writes the genre back and refiles the track. Filed elsewhere
+instead, rekordbox wins and the step still says so.
+
+**Closes when:** the agreed record keeps an unconfirmed track apart, so the next plan
+that finds it on the account reads it as the product's, driven through organize.

@@ -28,6 +28,7 @@ KEBAB_LITERALS = {
         'label-new-playlists',
         'label-new-playlists-no-folder',
         'label-new-playlists-tracks-refused',
+        'label-new-playlists-tracks-unconfirmed',
     ],
     'label/gate.py': ['label-release'],
     'label/go.py': [
@@ -54,6 +55,7 @@ KEBAB_LITERALS = {
         'label-heard',
         'label-heard-tracks-not-listed',
         'label-heard-tracks-refused',
+        'label-heard-tracks-unconfirmed',
         'label-heard-tree-unchanged',
     ],
     'label/held_cli.py': ['review-item-unknown', 'review-selection-invalid'],
@@ -92,6 +94,7 @@ KEBAB_LITERALS = {
         'label-playlists-nothing-taken',
         'label-playlists-reads-unkept',
         'label-playlists-tracks-refused',
+        'label-playlists-tracks-unconfirmed',
         'refused-by-policy',
     ],
     'label/registry.py': [

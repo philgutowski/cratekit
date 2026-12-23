@@ -827,6 +827,18 @@ def test_a_track_the_provider_refused_is_not_asked_for_again_on_a_rerun(world):
     assert totals["close"]["refused"] + totals["related"]["refused"] == 1
 
 
+def test_a_track_not_known_to_have_landed_is_counted_apart_from_a_refused_one(world):
+    """R-2941."""
+    world.account.unsaid.add("t-linden")
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    applied = [one for one in done["data"]["totals"]["applied"].values() if one.get("unconfirmed")]
+    assert [(one["refused"], one["unconfirmed"]) for one in applied] == [(0, 1)]
+    code, again = two_acts()
+    totals = again["data"]["totals"]["playlists"]
+    assert totals["close"]["refused"] + totals["related"]["refused"] == 0
+
+
 def test_a_music_folder_that_is_not_there_refuses_rather_than_calling_all_missing(world):
     music = Path(world.cfg.library.root) / world.cfg.library.music_dir
     for child in music.iterdir():

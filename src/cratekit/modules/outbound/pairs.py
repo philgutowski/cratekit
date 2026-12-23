@@ -141,6 +141,11 @@ class Pair:
     #: than a person taking them off. Kept, never asked about again, until the
     #: account lists them or their row leaves rekordbox.
     kept_off: tuple[str, ...] = ()
+    #: R-2941. What a write that recorded no snapshot is known to have left on
+    #: the account, and when, so a list from before it is told from that one.
+    #: Cleared once the snapshot moves.
+    left: tuple[str, ...] | None = None
+    left_at: str = ""
 
     @property
     def first(self) -> bool:
@@ -174,6 +179,8 @@ class Pair:
             record["stop_seen"] = self.stop_seen.to_json()
         if self.kept_off:
             record["kept_off"] = list(self.kept_off)
+        if self.left is not None:
+            record["left"] = {"tracks": list(self.left), "at": self.left_at}
         return record
 
 
@@ -383,6 +390,11 @@ class PairStore:
         kept_off = value.get("kept_off") or []
         if not _ids(kept_off):
             raise refused("keeps tracks off the account that are not ids")
+        left = value.get("left")
+        if left is not None and not (
+            isinstance(left, Mapping) and _ids(left.get("tracks")) and _moment(left.get("at"))
+        ):
+            raise refused("says what a write left as something that is not tracks")
         return Pair(
             account_id=account_id,
             rekordbox_id=rekordbox_id,
@@ -401,6 +413,8 @@ class PairStore:
             seen_at="" if seen is None else seen["at"],
             stop_seen=stop_seen,
             kept_off=tuple(kept_off),
+            left=None if left is None else tuple(left["tracks"]),
+            left_at="" if left is None else left["at"],
         )
 
     def _stop_reading(self, account_id: str, value: Any) -> StopReading:
@@ -552,6 +566,8 @@ class PairStore:
                     if account is not None
                     else held.kept_off
                 ),
+                left=None if moved else held.left,
+                left_at="" if moved else held.left_at,
             )
             pairs[str(account_id)] = pair
             self._write(pairs)
@@ -579,6 +595,10 @@ class PairStore:
     def see_stop(self, account_id: str, reading: StopReading) -> Pair | None:
         """Keep the readings of a playlist a stopped order left (U234), as :meth:`see`."""
         return self._replace(account_id, stop_seen=reading)
+
+    def leave(self, account_id: str, tracks: Sequence[str], *, at: str) -> Pair | None:
+        """Keep what a write that recorded no snapshot left on the account, as :meth:`see` (R-2941)."""
+        return self._replace(account_id, left=tuple(str(one) for one in tracks), left_at=str(at))
 
     def unmark(self, account_id: str, rekordbox_id: str) -> Pair | None:
         """Forget one pair, and answer what it was, or None when it is not this pair.

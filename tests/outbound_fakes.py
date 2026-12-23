@@ -41,6 +41,8 @@ PROTOCOL_METHODS = frozenset(
         "rename_playlist",
         # R-835. The folder members, none of which takes anything away.
         "add_tracks",
+        # R-2941. What the last add there may or may not have landed.
+        "unconfirmed",
         "folders",
         "folder_playlists",
         # U216. The same read with when the account says each playlist was made.
@@ -164,6 +166,9 @@ class FakeAccount:
         self.chunks: list[tuple[str, tuple[str, ...]]] = []
         #: Tracks the provider will not add, as the client skips them.
         self.unaddable: set[str] = set()
+        #: R-2941. Tracks an add lands and neither its answer nor the read back says.
+        self.unsaid: set[str] = set()
+        self._unconfirmed: dict[str, tuple[str, ...]] = {}
         #: Every playlist created private, which is what the adapter does.
         self.private: set[str] = set()
         #: R-836. What each remote track is called, ``(artist, title)``, and
@@ -273,7 +278,15 @@ class FakeAccount:
         members.extend(fresh)
         self.chunks.append((playlist_id, fresh))
         self.added.extend((playlist_id, one) for one in fresh)
-        return tuple(one for one in remote_ids if one in members)
+        self._unconfirmed[playlist_id] = tuple(one for one in fresh if one in self.unsaid)
+        return tuple(
+            one for one in remote_ids
+            if one in members and one not in self._unconfirmed[playlist_id]
+        )
+
+    def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
+        """R-2941. The tracks the last add there left unsaid."""
+        return self._unconfirmed.get(playlist_id, ())
 
     def folders(self) -> dict[str, str]:
         return {

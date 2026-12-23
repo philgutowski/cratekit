@@ -366,3 +366,21 @@ def test_organize_refuses_a_label_playlist_served_stale_and_names_itself(built, 
     (step,) = [one for one in _organize(cfg).steps if one.key == f"{which}:{LABEL_ID}"]
     assert step.apply is None
     said_stale(step.cause.to_json(), "run crate organize again")
+
+
+def test_a_dated_track_not_known_to_have_landed_is_said_apart_from_a_refused_one(kompakt):
+    """R-2941. Organize's step names it, and the next plan adds nothing twice."""
+    cfg, _fake, account = kompakt
+    _record(cfg, [_answer(["r3"], "2026-10-09")])
+    account.unsaid = {"t4"}
+    area = _organize(cfg)
+    for one in area.steps:
+        if one.apply is not None and one.key.startswith("label"):
+            one.applied = one.apply()
+    step = _step(area)
+    (said,) = step.warnings
+    assert said["code"] == "label-new-playlists-tracks-unconfirmed"
+    assert "crate organize" in said["message"]
+    assert list(step.applied["unconfirmed"].values()) == [1] and step.applied["refused"] == {}
+    assert _held(account)["Kompakt 2023 new 2026-10-09"] == ["t4", "t5"]
+    assert _step(_organize(cfg)).state == NOTHING

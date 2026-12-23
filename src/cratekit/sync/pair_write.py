@@ -62,6 +62,12 @@ class Done:
     settle: Settle | None = None
     #: U231. Whether its order read short of its moves, so it is pending for a later sync.
     pending: bool = False
+    #: R-2941. Tracks its add may or may not have landed; the pair is pending for them.
+    unconfirmed: tuple[str, ...] = ()
+    #: R-2941. What a write left pending is known to have left on the account.
+    left: tuple[str, ...] = ()
+    #: R-2941. Whether an order was owed beside an add not known whole, and not sent.
+    order_held: bool = False
 
     @property
     def wrote(self) -> bool:
@@ -69,6 +75,7 @@ class Done:
         return bool(
             (written and (written.added or written.removed or written.renumbered))
             or self.account_added
+            or self.unconfirmed
             or self.account_removed
             or self.account_ordered
             or self.queued
@@ -573,10 +580,20 @@ def apply_pair(
                 done.settle.rekordbox_after = (
                     tuple(rekordbox_after) if rekordbox_after is not None else None
                 )
+            if done.pending:
+                # R-2941. THE LINKS AND NO SNAPSHOT, as a side skipped at its gate
+                # leaves them, so a row this write linked still reads as its track.
+                _record(cfg, one, rekordbox_after=rekordbox_after, account_after=None)
+                # AND WHAT IT LEFT THERE, beside the snapshot that did not move, so the
+                # next plan knows a list from before this write for one (R-2942).
+                pairs.PairStore(cfg).leave(playlist_id, done.left, at=timestamp())
             return done
     done.snapshot = _record(
         cfg, one, rekordbox_after=rekordbox_after, account_after=account_after
     )
+    if account_after is not None and not done.snapshot and (done.account_added or done.account_removed):
+        # R-2941. NOR DOES A SIDE SKIPPED AT ITS GATE move the snapshot over this write.
+        pairs.PairStore(cfg).leave(one.target.account_id, account_after, at=timestamp())
     steps.mark(STEP_DONE, done.account_id or one.target.key)
     steps.let_go()
     return done
@@ -671,6 +688,30 @@ def _write_account(
         asked = True
         added = tuple(remote.add_tracks(playlist_id, one.account_adds))
         done.account_added = len(set(added))
+        done.unconfirmed = tuple(remote.unconfirmed(playlist_id))
+    start = pair_merge.appended(one.account_before or one.account_now, removed, added)
+
+    def begin_order(left: Sequence[str] | None) -> None:
+        """Record what this order is doing, in the run's steps and past the run."""
+        steps.mark(
+            STEP_ORDERING,
+            pair_stopped.ordering_step(
+                at=timestamp(),
+                start=start,
+                target=one.account_order,
+                leader=one.merged.leader,
+                rekordbox=(
+                    [(row.content_id, row.row_id) for row in rekordbox_after]
+                    if rekordbox_after is not None
+                    else one.rekordbox_before
+                ),
+                written=rekordbox_after is not None,
+                links=one.links,
+                left=left,
+            ),
+        )
+        steps.carry()
+
     if one.account_order:
         moving = steps.get(STEP_MOVING)
         if not isinstance(moving, Mapping):
@@ -690,6 +731,22 @@ def _write_account(
                 rekordbox_after=None,
             )
             return None
+    if done.unconfirmed:
+        # R-2941. WHETHER THESE LANDED IS NOT KNOWN, so no list is recorded as the
+        # account's side: a base without a track that landed would read it, taken off
+        # there at any time after, as one to put back. The next sync that reads it
+        # there ends that. NOR IS AN ORDER SENT, since
+        # a reading that lags the add agrees with what is remembered, and an order
+        # planned from it is recorded without the track. It is recorded as begun with
+        # no move sent, so the next plan finishes the person's order (U225).
+        done.pending = True
+        done.name = one.name
+        done.left = start
+        done.order_held = bool(one.account_order)
+        if one.account_order and steps.steps is not None:
+            begin_order(None)
+        return None
+    if one.account_order:
         if steps.steps is None:
             # U231, ROUND ONE'S REVIEW. MOVES SENT WITH NO READ BACK MUST BE
             # RECORDED, or a later sync sends them again by position from a
@@ -724,29 +781,10 @@ def _write_account(
         # START IS WHAT THE ADAPTER ANSWERED, not what was asked: a track the
         # provider would not add would otherwise read as taken off the account
         # and be taken out of rekordbox.
-        steps.mark(
-            STEP_ORDERING,
-            pair_stopped.ordering_step(
-                at=timestamp(),
-                start=pair_merge.appended(
-                    one.account_before or one.account_now, removed, added
-                ),
-                target=one.account_order,
-                leader=one.merged.leader,
-                rekordbox=(
-                    [(row.content_id, row.row_id) for row in rekordbox_after]
-                    if rekordbox_after is not None
-                    else one.rekordbox_before
-                ),
-                written=rekordbox_after is not None,
-                links=one.links,
-                left=left,
-            ),
-        )
-        # R-1372. AND KEPT PAST THE RUN, before the first move: the run's steps are
-        # pruned, but a part ordered pair stays so, and a later plan reads this
-        # whatever its age until the pair's snapshot passes it.
-        steps.carry()
+        # R-1372. AND KEPT PAST THE RUN: the run's steps are pruned, but a part
+        # ordered pair stays so, and a later plan reads this whatever its age until
+        # the pair's snapshot passes it.
+        begin_order(left)
         # U220. AN ORDER THIS RUN SAW REFUSED moves nothing until the adapter's
         # reading agrees with the check's listing. R-1420: nor one an earlier
         # command began and stopped before any move, whatever stopped it; a
@@ -873,13 +911,21 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
         finally:
             one.read_backs.extend(remote.read_backs()[first:])
         one.settle = None
-        if reading is not None and tuple(reading) == tuple(settle.end):
+        if (
+            reading is not None
+            and tuple(reading) == tuple(settle.end)
+            # R-2941. A continue's add not known whole, beside moves an earlier command sent.
+            and set(one.unconfirmed) <= set(reading)
+        ):
             one.snapshot = _record(
                 cfg,
                 settle.one,
                 rekordbox_after=settle.rekordbox_after,
                 account_after=reading,
             )
+            if not one.snapshot:
+                # R-2941. A side skipped at its gate, as :func:`apply_pair` keeps it.
+                pairs.PairStore(cfg).leave(settle.one.target.account_id, reading, at=timestamp())
             settle.steps.mark(STEP_DONE, one.account_id or settle.one.target.key)
             settle.steps.let_go()
             continue

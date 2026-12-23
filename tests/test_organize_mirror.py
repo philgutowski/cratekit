@@ -392,6 +392,18 @@ def test_a_track_the_provider_refused_is_not_offered_again_so_a_refresh_plans_no
     assert step.items[1]["add"] == 0
 
 
+def test_a_track_not_known_to_have_landed_is_counted_apart_and_the_refresh_agrees_it(world, installed):
+    """R-2941. Never recorded refused, nor read next as a track a person added on the account."""
+    world.account.unsaid.add("r2")
+    world.mirror(folder("Techno", Low=(1, 2)))
+    (applied,) = world.apply(world.plan())
+    assert (applied["added"], applied["refused"], applied["unconfirmed"]) == (1, 0, 1)
+    assert ledger.mirror_folders(installed)["Techno"].playlists["Techno Low"].refused == frozenset()
+    assert world.held("Techno Low") == ["r1", "r2"]
+    step = world.plan().steps[0]
+    assert step.state == NOTHING and "refused before" not in step.items[1]
+
+
 def test_an_account_that_cannot_be_resolved_refuses_the_kind_with_its_reason(world, installed):
     world.mirror(soul())
     def unbound():

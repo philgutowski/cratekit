@@ -62,7 +62,7 @@ from cratekit.export.set_rename import (  # noqa: F401 - the verbs' public names
     plan_rename,
 )
 from cratekit.intake.cli import TRACKLIST_SUFFIX
-from cratekit.modules.outbound import ledger, prune, sets, shell, whole
+from cratekit.modules.outbound import adds, ledger, prune, sets, shell, whole
 
 #: What a row is in the plan, one word each.
 ADD = "add"
@@ -457,11 +457,17 @@ def apply_planned(cfg, built: SetPlanned) -> tuple[dict[str, Any], list[dict[str
             f"to {planned.name}; they are recorded and not asked for again"
         )
         warnings.append(warning("export-set-tracks-refused", said))
+    if done.unconfirmed:
+        said = adds.said(
+            (len(done.unconfirmed),), planned.name, "run crate export set on the same tracklist again"
+        )
+        warnings.append(warning("export-set-tracks-unconfirmed", said))
     applied = {
         "remote_id": done.remote_id,
         "created": done.created,
         "added": len(done.added),
         "refused": len(done.refused),
+        "unconfirmed": len(done.unconfirmed),
     }
     if planned.pruning is not None:
         applied["taken"] = len(done.taken)
