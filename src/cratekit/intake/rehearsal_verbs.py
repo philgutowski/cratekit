@@ -204,7 +204,7 @@ def _written_on_copy(
 def _untouched(
     cfg: config.Config,
     before: rehearsal.Witness,
-    state_before: tuple[tuple[str, int, int], ...] | None,
+    state_before: tuple[tuple[str | int, ...], ...] | None,
     area: rehearsal.Area,
 ) -> None:
     """The live database's content and folders unmoved, and the live state when it was listed."""
@@ -212,7 +212,7 @@ def _untouched(
 
     rehearsal.assert_untouched(before, kept=area.paths)
     if state_before is not None:
-        rehearsal_scoped.assert_state_untouched(cfg, state_before)
+        rehearsal_scoped.assert_state_untouched(cfg, state_before, kept=area.paths)
 
 
 def rehearse(
@@ -242,7 +242,8 @@ def rehearse(
     rewrote a music file in one is refused as the defect it would be (R-1810,
     R-1927). ``witness_state`` lists the live library state folder to the file
     too, as :func:`cratekit.intake.rehearsal_scoped.state_listing` does, so a
-    rehearsal that wrote a live record is refused. A folder named that is not
+    rehearsal that wrote a live record is refused, and so is one a phone's
+    answer arrived beside, said as that (R-2961). A folder named that is not
     there is witnessed as absent, and the facts name it under ``folders not
     found``, so a witness over nothing is never read as one over the files.
     """
