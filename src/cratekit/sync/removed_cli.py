@@ -469,6 +469,7 @@ def _read_through(
         "recorded": recorded,
         "names": names,
         "kept": kept,
+        "expected": removed.recorded_refs(found),
     }
     reads = removed.read_account(account, [one.account for one in found], **asked)
     if every or removed.removals(found, reads):

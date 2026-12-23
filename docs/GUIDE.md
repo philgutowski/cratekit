@@ -1707,14 +1707,18 @@ crate match run /path/to/tracklist.txt
   it, refusing with nothing taken off that playlist or recorded for it. `label heard`
   asks once more before it removes a dated playlist, and of the year where the year
   is what says a track is kept, and `organize` before it removes a `LIBRARY` debris
-  playlist, when it plans and again as it removes. `export set` and the set builder
+  playlist, when it plans and again as it removes, and of each downloaded playlist
+  that says one of its tracks is filed. `export set` and the set builder
   ask once more before they say you took a track off, and the account mirror before
-  it reads one as your edit, though not yet for a batch that left INBOX. A track you moved off
+  it reads one as your edit, or removes or calls edited a batch that left INBOX.
+  `sync removed` asks once more where a track a pass downloaded from the playlist is
+  missing, and `organize` and `export archive` where one `export set` added is, before
+  either calls it taken off. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
   it lists short of its count, and is left, said as served stale, when it was,
-  or when a playlist of its label's folder was served short of its count.
+  or when a downloaded playlist of its label's folder was served stale.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
