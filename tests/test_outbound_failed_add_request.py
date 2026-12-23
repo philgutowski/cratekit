@@ -74,6 +74,17 @@ def test_a_removal_says_what_its_finished_requests_took_off(provider, remote, fa
     assert remote.taken_off("mine") == ()
 
 
+@FAULTS
+@LANDS
+def test_a_removal_says_what_every_finished_request_took_off(provider, remote, fault, reason, lands):
+    """Two requests landed before the third failed, and the second's tracks join the first's."""
+    provider.fails(fault, lands=lands, remove=3)
+    with pytest.raises(CratekitError) as stopped:
+        remote.remove_tracks("mine", ("other-1", "other-2", "other-3", "other-5", "other-7"))
+    assert stopped.value.cause.reason == reason
+    assert remote.taken_off("mine") == ("other-1", "other-2", "other-3", "other-5")
+
+
 def test_a_track_listed_twice_is_off_once_both_are(provider, remote, monkeypatch):
     monkeypatch.setattr(tidal_account, "REMOVE_CHUNK", 1)
     provider.members.append("other-1")
