@@ -824,8 +824,8 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="taxonomy.upgrade",
         summary=(
-            "add the classes, buckets, vocabulary tables and Peak band the shipped taxonomy "
-            "template declares and this library's copy lacks, and state the shipped "
+            "add the classes, buckets, vocabulary tables and rows and Peak band the shipped "
+            "taxonomy template declares and this library's copy lacks, and state the shipped "
             "schema version"
         ),
         module="cratekit.cli.verbs.taxonomy", builder="build", handler_key="taxonomy.upgrade",
@@ -840,7 +840,7 @@ LATER_VERBS: tuple[Entry, ...] = (
             GateSpec(
                 name="taxonomy.upgrade.apply", options=("approve", "abort"),
                 prompt=(
-                    "Add these classes, buckets, vocabulary tables and the Peak band to this "
+                    "Add these classes, buckets, vocabulary tables and rows and the Peak band to this "
                     "library's taxonomy copy and state the shipped schema version?"
                 ),
                 #: Explicit (R34): every verb routes by the copy.
