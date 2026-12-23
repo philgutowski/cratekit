@@ -91,6 +91,9 @@ class Remedy(StrEnum):
     # Gates.
     ANSWER_DECISION = "answer-decision"
     REPLAN_THEN_DECIDE = "replan-then-decide"
+    #: U1209. The library moved under work that had reached no gate, so there is
+    #: no decision to make over, only the plan.
+    PLAN_AGAIN = "plan-again"
     COMPLETE_PENDING_ACTION = "complete-pending-action"
 
     # Library state.

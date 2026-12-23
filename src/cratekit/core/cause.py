@@ -634,6 +634,10 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         "session-committed-unverified": ExitCode.LIBRARY_UNREADABLE,
         # Sync genuinely on, answered by ``DISABLE_CLOUD_SYNC``; unreadable is above.
         "cloud-sync-active": ExitCode.EXTERNAL_WRITER,
+        # U1209. The live database's content moved while a rehearsal ran. Never
+        # ``decision-stale``: no gate was reached, and a chain reads a gate's code
+        # as one that waits.
+        "rehearsal-library-moved": ExitCode.EXTERNAL_WRITER,
         "mytag-category-template-missing": ExitCode.LIBRARY_PREREQUISITE,
         # U18. A catalog import named a tree the taxonomy does not declare. The
         # fix is a declaration in the template, so it carries the config token.

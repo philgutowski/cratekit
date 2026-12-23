@@ -1244,7 +1244,12 @@ folder beside the copy and stops short of the apply, since an apply would
 write the real files' tags), records the plan's digest under its scope, and
 removes the area on success and on failure, naming where it was left if the
 removal fails; the screen names what it copied and its size, and nothing in
-the library is written. An adopt whose copy is
+the library is written. Every rehearsal, of any verb, reads what the live
+database holds before and after (U1209): another program that only opens or
+closes the library beside it changes nothing, and one that writes it, even
+where the write is still in the database's log, ends the rehearsal
+`rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
+to plan again. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
 shows `rehearsal_verdict`, `equal` or the lines that differ, and an apply over

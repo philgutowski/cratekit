@@ -1,0 +1,277 @@
+name = "u1209"
+pass_kind = "light"
+
+[[rows]]
+id = "C1_log_never_read"
+description = "committed_content: the log is never read, so a commit held in it is missed"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+    found = _committed(log) if log else (0, 0, {})
+'''
+new = '''
+    found = (0, 0, {})
+'''
+
+[[rows]]
+id = "C2_uncommitted_frames"
+description = "_committed: a frame that commits nothing is laid over too"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+        if after:
+            pages = after
+'''
+new = '''
+        if True:
+            pages = after or pages or number
+'''
+
+[[rows]]
+id = "C3_salts"
+description = "_committed: a frame left by an earlier use of the log is read, its salts unasked"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+        if held != salts:
+            break
+'''
+new = '''
+'''
+
+[[rows]]
+id = "C4_frame_checksum"
+description = "_committed: a frame whose checksum does not follow is read"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+        if running != struct.unpack(">2I", log[at + 16 : body]):
+            break
+'''
+new = '''
+'''
+
+[[rows]]
+id = "C5_header_checksum"
+description = "_committed: a header whose checksum is wrong is honoured"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+    if running != struct.unpack(">2I", log[24:_HEADER]):
+        return None
+'''
+new = '''
+'''
+
+[[rows]]
+id = "C6_header_version"
+description = "_committed: a header of another version is honoured"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+order is None or version != _VERSION or size'''
+new = '''
+order is None or size'''
+
+[[rows]]
+id = "C7_header_page_size"
+description = "_committed: a header naming a page size SQLite has not is honoured"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+ or size not in _PAGE_SIZES:'''
+new = '''
+:'''
+
+[[rows]]
+id = "C8_unreadable_is_empty"
+description = "committed_content: a log SQLite would not honour is passed over as empty"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+    if found is None:
+        digest.update(b"a log SQLite cannot read\0" + log)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "C9_pages_not_cut"
+description = "committed_content: the main file's pages past the committed size are read too"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+range(1, pages + 1)'''
+new = '''
+range(1, max(pages, database.stat().st_size // size) + 1)'''
+
+[[rows]]
+id = "C10_order"
+description = "committed_content: the main file is read before the log, not after it"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+    try:
+        log = database.with_name(database.name + LOG_SUFFIX).read_bytes()
+    except FileNotFoundError:
+        log = b""
+    found = _committed(log) if log else (0, 0, {})
+    size, pages, places = found or (0, 0, {})
+    digest = hashlib.sha256()
+    try:
+        with database.open("rb") as handle:
+'''
+new = '''
+    import io
+
+    early = io.BytesIO(database.read_bytes()) if database.is_file() else None
+    try:
+        log = database.with_name(database.name + LOG_SUFFIX).read_bytes()
+    except FileNotFoundError:
+        log = b""
+    found = _committed(log) if log else (0, 0, {})
+    size, pages, places = found or (0, 0, {})
+    digest = hashlib.sha256()
+    try:
+        with early or database.open("rb") as handle:
+'''
+
+[[rows]]
+id = "C11_log_gone"
+description = "committed_content: a log removed as it is opened is raised, not read as absent"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+.read_bytes()
+    except FileNotFoundError:'''
+new = '''
+.read_bytes()
+    except IsADirectoryError:'''
+
+[[rows]]
+id = "C12_database_gone"
+description = "committed_content: a database that is gone reads as one that is empty"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+        return None
+    if found is None:'''
+new = '''
+        return digest.hexdigest()
+    if found is None:'''
+
+[[rows]]
+id = "C13_shared_memory"
+description = "committed_content: the shared memory file is read into the digest"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+    digest = hashlib.sha256()
+'''
+new = '''
+    index = database.with_name(database.name + "-shm")
+    digest = hashlib.sha256(index.read_bytes() if index.is_file() else b"")
+'''
+
+[[rows]]
+id = "C14_log_beside"
+description = "committed_content: the log is hashed beside the main file, not laid over it"
+file = "src/cratekit/intake/rehearsal_content.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+            if places:
+'''
+new = '''
+            digest.update(log if places else b"")
+            if False:
+'''
+
+[[rows]]
+id = "R1_database_never_moved"
+description = "assert_untouched: the database's content is never compared"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+    moved = committed_content(before.database) != before.content
+'''
+new = '''
+    moved = False
+'''
+
+[[rows]]
+id = "R2_folders_never_moved"
+description = "assert_untouched: a live folder that moved is never named"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+        if _listed(Path(folder)) != listing
+'''
+new = '''
+        if False
+'''
+
+[[rows]]
+id = "R3_reason"
+description = "assert_untouched: a live database that moved is refused as the rehearsal's defect"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+        LIBRARY_MOVED,
+        f"{database} moved'''
+new = '''
+        "internal-error",
+        f"{database} moved'''
+
+[[rows]]
+id = "R4_words"
+description = "assert_untouched: the refusal says the rehearsal changed the live database"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+f"{database} moved while the rehearsal ran, so'''
+new = '''
+f"a rehearsal changed {database}, so'''
+
+[[rows]]
+id = "R5_both_moved"
+description = "assert_untouched: a database that moved beside a folder is not said"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+        beside = f"; {database} moved while the rehearsal ran too" if moved else ""
+'''
+new = '''
+        beside = ""
+'''
+
+[[rows]]
+id = "R6_area_kept"
+description = "assert_untouched: the area a refusal kept is not named"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_rehearsal_content.py", "tests/test_intake_land_rehearse.py", "tests/test_sync_land_rehearsal_native.py"]
+old = '''
+    area = f"; the rehearsal area is kept at {', '.join(map(str, kept))}" if kept else ""
+'''
+new = '''
+    area = ""
+'''
