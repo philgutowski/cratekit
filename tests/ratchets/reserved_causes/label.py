@@ -49,8 +49,10 @@ KEBAB_LITERALS = {
         'label-heard-not-product-made',
     ],
     # 2026-11-22, U308: the literal left with the helper it moved to.
+    # 2026-12-23, R-2967: the warning for tracks counted and not listed joined.
     'label/heard_cli.py': [
         'label-heard',
+        'label-heard-tracks-not-listed',
         'label-heard-tracks-refused',
         'label-heard-tree-unchanged',
     ],

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -21,7 +22,8 @@ from tests.test_label_playlists import LABEL, LABEL_ID, _entry, _exits, _years
 from tests.test_label_playlists import kompakt as kompakt  # noqa: PLC0414 - fixture
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
-from tests.test_outbound_stale_count import lagged, said_stale
+from tests.test_outbound_order import _adapter
+from tests.test_outbound_stale_count import Behind, BehindClient, lagged, said_stale
 
 GATE = "label.heard.confirm"
 DAY = "2026-10-09"
@@ -537,3 +539,192 @@ def test_a_playlist_served_stale_is_not_merged_and_nothing_is_written(
     planned = _exits(ExitCode.DECISION_REQUIRED, drive(VERB))
     assert planned["cause"]["detail"]["gate"] == GATE
     assert provider.reads == 1, "a whole playlist asked for more than its own read"
+
+
+def _hides(monkeypatch, account, remote_id: str, *hidden: str) -> list[str]:
+    """The provider counts ``hidden`` on the playlist and lists it nowhere. Returns each read asked."""
+    account.hidden[remote_id] = hidden
+    asked: list[str] = []
+    listing, tracks = account.playlist_listing, account.playlist_tracks
+
+    def listed(one: str):
+        asked.append(one)
+        return listing(one)
+
+    monkeypatch.setattr(account, "playlist_listing", listed)
+    monkeypatch.setattr(
+        account, "playlist_tracks",
+        lambda one: tuple(t for t in tracks(one) if t not in account.hidden.get(one, ())),
+    )
+    return asked
+
+
+def _playlist(items: list[dict]) -> dict:
+    (one,) = [one for one in items if one["kind"] == "playlist" and one["name"] == DATED]
+    return one
+
+
+def _said(envelope: dict) -> str:
+    (one,) = [w for w in envelope["warnings"] if w["code"] == heard_cli.NOT_LISTED]
+    return one["message"]
+
+
+def test_a_dated_playlist_counting_5_and_listing_4_is_merged_kept_and_the_count_said(
+    kompakt, monkeypatch
+):
+    """R-2967. It was removed with the fifth track on it, and nothing named the track."""
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3", "r4")
+    ids = _ids(account, folder_id)
+    account.playlists[ids[DATED]].append("t99")
+    account.playlists[ids[YEAR]].remove("t6")
+    _hides(monkeypatch, account, ids[DATED], "t99")
+    shown = _exits(ExitCode.DECISION_REQUIRED, drive(VERB))["cause"]["detail"]["shown"]
+    planned = _playlist(shown["items"])
+    assert (planned["action"], planned["tracks"], planned["not listed"]) == (heard.KEEP, 4, 1)
+    assert "counts 1 track(s)" in planned["why"] and "it is kept" in planned["why"]
+    assert "counts 1 track(s)" in shown["not listed"]
+    assert "the playlist stays on the account" in shown["not listed"]
+    assert "a later run that lists it whole" in shown["not listed"]
+    envelope = _exits(ExitCode.OK, _two_acts(VERB))
+    assert _years(account, folder_id)[YEAR] == ["t4", "t5", "t7", "t6"]
+    assert account.playlists[ids[DATED]] == ["t4", "t5", "t6", "t7", "t99"]
+    assert account.deleted == [] and account.taken == []
+    assert ledger.product_made(cfg, ids[DATED]), "the kept playlist is no longer vouched for"
+    totals = envelope["data"]["totals"]
+    assert totals["remove"] == 0
+    assert (totals["applied"]["added"], totals["applied"]["removed"], totals["applied"]["kept"]) == (
+        1, False, True)
+    assert _said(envelope) == shown["not listed"]
+    assert _heard(cfg) == ["r3", "r4"]
+    before = _state(cfg, account)
+    again = _exits(ExitCode.OK, _two_acts(VERB))
+    assert again["outcome"] == "no_op" and "counts 1 track(s)" in _said(again)
+    assert _state(cfg, account) == before, "a second run wrote again"
+    account.hidden.clear()
+    _exits(ExitCode.OK, _two_acts(VERB))
+    assert account.deleted == [(ids[DATED], ("t4", "t5", "t6", "t7", "t99"))]
+    assert _years(account, folder_id)[YEAR] == ["t4", "t5", "t7", "t6", "t99"]
+
+
+def test_an_answer_given_over_one_count_is_not_carried_over_to_another(kompakt, monkeypatch):
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3", "r4")
+    dated_id = _ids(account, folder_id)[DATED]
+    account.playlists[dated_id].append("t99")
+    _hides(monkeypatch, account, dated_id, "t99")
+    run_id = _exits(ExitCode.DECISION_REQUIRED, drive(VERB))["run_id"]
+    _exits(ExitCode.OK, drive(["run", "decide", run_id, GATE, "apply", "--actor", "a-person"]))
+    account.playlists[dated_id].append("t98")
+    account.hidden[dated_id] = ("t98", "t99")
+    before = _state(cfg, account)
+    assert drive(["--run", run_id, *VERB])[1]["cause"]["reason"] == "decision-stale"
+    assert _state(cfg, account) == before
+
+
+def test_a_dated_playlist_counting_and_listing_5_is_removed_on_one_listing_of_each(
+    kompakt, monkeypatch
+):
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3", "r4")
+    ids = _ids(account, folder_id)
+    account.playlists[ids[DATED]].append("t99")
+    asked = _hides(monkeypatch, account, ids[DATED])
+    shown = _exits(ExitCode.DECISION_REQUIRED, drive(VERB))["cause"]["detail"]["shown"]
+    assert asked == [ids[DATED], ids[YEAR]]
+    assert "not listed" not in shown and "not listed" not in _playlist(shown["items"])
+    envelope = _exits(ExitCode.OK, _two_acts(VERB))
+    assert account.deleted == [(ids[DATED], ("t4", "t5", "t6", "t7", "t99"))]
+    assert _codes(envelope) == [heard_cli.TREE_UNCHANGED]
+    assert envelope["data"]["totals"]["applied"]["kept"] is False
+
+
+def test_a_year_that_lists_short_does_not_keep_a_dated_playlist_listed_whole(kompakt, monkeypatch):
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3")
+    ids = _ids(account, folder_id)
+    account.playlists[ids[YEAR]].append("t99")
+    _hides(monkeypatch, account, ids[YEAR], "t99")
+    envelope = _exits(ExitCode.OK, _two_acts(VERB))
+    assert account.deleted == [(ids[DATED], ("t4", "t5"))]
+    assert heard_cli.NOT_LISTED not in _codes(envelope)
+
+
+def test_the_last_named_release_keeps_a_dated_playlist_that_lists_short(kompakt, monkeypatch):
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3", "r4")
+    dated_id = _ids(account, folder_id)[DATED]
+    account.playlists[dated_id].append("t99")
+    _hides(monkeypatch, account, dated_id, "t99")
+    first = _exits(ExitCode.OK, _two_acts([*VERB, "--release", "r3"]))
+    assert account.playlists[dated_id] == ["t6", "t7", "t99"]
+    assert "the playlist stays on the account" in _said(first)
+    assert "a later run" not in _said(first), "a release is still unheard"
+    assert first["data"]["totals"]["applied"]["kept"] is False
+    last = _exits(ExitCode.OK, _two_acts([*VERB, "--release", "r4"]))
+    assert last["data"]["totals"]["applied"]["kept"] is True
+    assert account.playlists[dated_id] == ["t6", "t7", "t99"] and account.deleted == []
+
+
+@pytest.mark.parametrize("listed", [True, False])
+def test_a_short_playlist_with_nothing_to_put_in_the_year_is_kept(kompakt, monkeypatch, listed):
+    """Every listed track pruned off the year, or none listed at all."""
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3")
+    ids = _ids(account, folder_id)
+    account.playlists[ids[DATED]].append("t99")
+    _hides(monkeypatch, account, ids[DATED], *(("t99",) if listed else ("t4", "t5", "t99")))
+    if listed:
+        path = config.state_path("outbound_writes", cfg)
+        document = json.loads(path.read_text(encoding="utf-8"))
+        document["labels"][LABEL_ID]["years"]["2023"]["pruned"] = ["t4", "t5"]
+        path.write_text(json.dumps(document), encoding="utf-8")
+        assert set(ledger.label_shape(cfg, LABEL_ID).years["2023"].pruned) == {"t4", "t5"}
+    envelope = _exits(ExitCode.OK, _two_acts(VERB))
+    assert account.deleted == [] and envelope["data"]["totals"]["applied"]["kept"] is True
+    assert f"counts {1 if listed else 3} track(s)" in _said(envelope)
+
+
+@pytest.mark.parametrize("declared", [None, 1])
+def test_a_dated_playlist_whose_count_cannot_be_held_to_is_kept(kompakt, monkeypatch, declared):
+    """No count, or one below what it lists: a stale count could hide a track not listed."""
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3")
+    dated_id, listing = _ids(account, folder_id)[DATED], account.playlist_listing
+    monkeypatch.setattr(
+        account, "playlist_listing",
+        lambda one: replace(listing(one), declared=declared) if one == dated_id else listing(one),
+    )
+    envelope = _exits(ExitCode.OK, _two_acts(VERB))
+    assert account.deleted == []
+    assert "gives no track count" in _said(envelope) and "below the 2 it lists" in _said(envelope)
+    assert "not listed" not in _playlist(envelope["data"]["items"])
+
+
+def test_a_short_playlist_the_ledger_does_not_vouch_for_is_refused(kompakt, monkeypatch):
+    cfg, fake, account = kompakt
+    _built(cfg, fake, account)
+    (folder_id,) = account.folder_names
+    by_hand = account.create_playlist(DATED)
+    account.move_to_folder(by_hand, folder_id)
+    account.playlists[by_hand] = ["t4", "t99"]
+    _hides(monkeypatch, account, by_hand, "t99")
+    _record(cfg, [_answer(["r3"], DAY)])
+    before = _state(cfg, account)
+    assert drive(VERB)[1]["cause"]["reason"] == "label-heard-not-product-made"
+    assert _state(cfg, account) == before
+
+
+def test_the_adapters_own_short_listing_keeps_the_playlist(kompakt, installed, monkeypatch):
+    """The count as the real adapter reads it: a track holding its place and never listed."""
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3", "r4")
+    dated_id = _ids(account, folder_id)[DATED]
+    provider = Behind([*account.playlists[dated_id], "t99"])
+    provider.hidden = {"t99"}
+    adapter = _adapter(installed, provider, client=BehindClient)
+    listing, tracks = account.playlist_listing, account.playlist_tracks
+    monkeypatch.setattr(
+        account, "playlist_listing",
+        lambda one: adapter.playlist_listing("mine") if one == dated_id else listing(one),
+    )
+    monkeypatch.setattr(
+        account, "playlist_tracks",
+        lambda one: adapter.playlist_tracks("mine") if one == dated_id else tracks(one),
+    )
+    envelope = _exits(ExitCode.OK, _two_acts(VERB))
+    planned = _playlist(envelope["data"]["items"])
+    assert (planned["action"], planned["tracks"], planned["not listed"]) == (heard.KEEP, 4, 1)
+    assert account.deleted == []

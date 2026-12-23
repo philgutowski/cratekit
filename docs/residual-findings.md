@@ -1294,6 +1294,8 @@ Ledger only: an edit syncs some minutes later than it could.
 
 ## R-2964. An old account list as long as its count is still planned from where only its first track was swapped, where the read from its second track is old too, or more than six hours after the pair's last sync
 
+**Closed 2026-12-23, #1781.** For six hours after a pair's sync, `crate sync pair` leaves the pair out where the account list is what that sync left but for its first track (`pair_held.Left.opening_alone`), says it cannot tell an old read from a change made by hand, and names the retry (`docs/restart/r2964.md`). What is left is R-2975.
+
 **Found:** while building R-2942, #1771, 2026-12-23.
 
 **The mechanism.** `listing.start_is_stale` asks one read from offset 1, or
@@ -1358,6 +1360,8 @@ not served can be sent again, and the client asks the provider to skip one it ho
 ---
 
 ## R-2967. label heard removes a dated playlist that holds a track the provider withholds, and names no track it left behind
+
+**Closed 2026-12-23, #1784.** A dated playlist the provider does not list whole has its listed tracks merged and is kept, and the gate and the report say how many it counts and does not list (`docs/restart/r2967.md`).
 
 **Found:** at the second review of R-2939, #1770, 2026-12-23.
 
@@ -1551,3 +1555,75 @@ R-2788 is the same line said of a track truly withheld, for `export set --prune`
 **Closes when:** both read through `src/cratekit/modules/outbound/whole.py`, the prune naming its own
 retry and organize leaving that debris row said as served stale. It earns an issue because a gate
 says something false.
+
+---
+
+## R-2975. An old account list is still planned from where the read asked past its first track is as old, where a track is withheld since beside a swapped first one, or more than six hours after the pair's last sync
+
+**Found:** while building R-2964, #1781, 2026-12-23.
+
+**The mechanism.** R-2964 holds a pair for six hours after its sync where the
+listing is what that sync left but for its first track. What still
+passes: where more than the first track differs, `listing.start_is_stale` asks one
+read from offset 1 or later, and one as old as the read from the start agrees with
+it. Where a track that sync left is withheld since, the old list is one short, so it
+is not that sync's list but for its first track. A track the account lists twice is
+recorded once, so an opening track listed again further on is not looked for there,
+and a repeat before a change past the first page is taken for the change. And past `LATELY` nothing is asked or held; the longest
+old read measured was two hours. No version tag is compared, since A297 (#1748)
+closed at Sitting 136 with none recorded.
+
+**Measured cost.** Driven at the review on the stand in: with a track withheld since,
+the old first track came back into rekordbox beside the new one, and the next sync
+put it back on the account. With the opening track, or a track before the change,
+listed twice, the next sync undid the last one on the rekordbox side and the account
+kept it. The other two were not driven and would do the same. The gate shows each change.
+None was seen live.
+
+**What the hold costs instead.** Driven: a person's own swap of the first track
+on the account within six hours of a sync waits until they are over, and so does
+a first track the service relinked, and a pair of one track whose own write to the
+account landed and could not be read back, so was not recorded. Sitting 136 saw one
+track asked for under one id and served under another, though not whether it was a
+first one. The message says when the wait ends.
+
+**Closes when:** a sitting's readings show whether an old read carries another version
+tag than the playlist's current one. If it does, comparing the tags tells both,
+and lets a person's own swap of the first track sync at once. Ledger only until
+then: nothing in the container can settle it.
+
+---
+
+## R-2976. A one word account playlist name that starts with a dash cannot be given to sync land --only
+
+**Found:** at the review of #1686, U1184, 2026-12-23.
+
+**The mechanism.** `crate sync land --only=-Minus` hands its `sync all` step the two words `--only` and `-Minus`, which argparse reads as an option, so the step ends at status 2 and the pass stops saying the step's answer is unknown. A name with a space in it is read as a value and lands. `crate intake playlist --as-pass` runs the same pass, so it stops the same way.
+
+**Measured cost.** Driven by the round two review: nothing is queued, and the playlist's URL or id works.
+
+**Closes when:** the step and every way on a pass prints write `--only=NAME` for a name that starts with a dash. Ledger only.
+
+---
+
+## R-2977. intake set --job drives a job crate intake playlist queued
+
+**Found:** at the build of #1686, U1184, 2026-12-23.
+
+**The mechanism.** The two verbs share one worker. `crate intake playlist --job` now refuses another intake verb's job by name (R-2857), and `intake_set` in `src/cratekit/intake/cli.py` still hands any intake job to `_resume` with no such check, so `crate intake set --job PLAYLISTJOB` drives the playlist's job.
+
+**Measured cost.** Read in the source, not driven. The job is driven as its own source, so its result is the one its own verb gives; only the verb recorded on the run differs. No person was found typing it.
+
+**Closes when:** `intake set --job` takes the same check, `_own_job_or_refuse`, naming the verb it is told to compare. Ledger only.
+
+---
+
+## R-2978. A playlist typed both before and twice after --as-pass, or after --job, ends at the parser's usage error
+
+**Found:** at the review of #1686, U1184, 2026-12-23.
+
+**The mechanism.** `crate intake playlist REF --as-pass SECOND` is refused by name, since the flag reads one word after it. `REF --as-pass SECOND THIRD` and `REF --job JOB SECOND` leave a word no argument takes once the first positional is read, so argparse ends at status 2 with `unrecognized arguments`.
+
+**Measured cost.** Driven by the round two review: nothing is queued. The words say what was not read and not what to run instead.
+
+**Closes when:** the verb parses its positionals after its options (`parse_intermixed_args`), for this verb alone or the whole tree. Ledger only.
