@@ -1532,6 +1532,28 @@ def test_the_pins_go_on_once_at_a_time():
         behaviour.pin(patch)()
 
 
+def test_a_note_reads_the_times_of_its_own_writes_counted_and_then_the_real_ones(tmp_path):
+    from cratekit.intake import file_steps
+
+    song = tmp_path / "Song.flac"
+    song.write_bytes(b"one")
+    settled = int(behaviour.INSTANT.timestamp()) * 1_000_000_000
+    with pytest.MonkeyPatch.context() as patch:
+        unpin = behaviour.pin(patch)
+        try:
+            read = []
+            for written in (settled, settled + 9_000_000_000, settled + 5_000_000_000):
+                os.utime(song, ns=(written, written))
+                read.append(file_steps._stamp(song))
+            assert file_steps._stamp(song) == read[-1]
+            assert file_steps._stamp(tmp_path / "gone.flac") is None
+        finally:
+            unpin()
+        assert file_steps._stamp(song)[1] == settled + 5_000_000_000
+    assert [one[1] - settled for one in read] == [0, 1, 2]
+    assert {(one[0], one[2]) for one in read} == {(3, song.stat().st_ino)}
+
+
 def test_the_binding_stamps_a_row_with_the_pinned_instant_and_then_with_the_real_one():
     from pyrekordbox.db6 import tables
 
