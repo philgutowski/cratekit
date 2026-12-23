@@ -36,6 +36,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from cratekit.acquire import listing as provider_listing
 from cratekit.acquire import match
 from cratekit.cli.output import digest_of
 from cratekit.core import config, secrets
@@ -197,8 +198,11 @@ class Proofs:
         # THE MUSIC FOLDER FIRST, so an unmounted library asks the account nothing.
         _mounted(self._cfg)
         found = self._once("catalogue", lambda: catalogue.resolve(self._cfg))
+        # A TRACK EXPORT SET ADDED AND IT LACKS IS CALLED TAKEN OFF, so an old list as
+        # long as the count is asked about there (R-2998).
         listing = intake_cli.list_playlist_readable(
-            found, recorded.remote_id, again="run crate organize again"
+            found, recorded.remote_id, again="run crate organize again",
+            doubt=provider_listing.lacking(recorded.added),
         )
         if not listing.order:
             said = f"{lead}, and its playlist lists no track, so nothing says it was downloaded"

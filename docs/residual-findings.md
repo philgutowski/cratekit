@@ -2067,6 +2067,8 @@ an unnamed track, a withheld one and a failure on the last request together.
 
 ## R-2998. An old list as long as its count still vouches for a debris playlist's tracks, lets the mirror retire or misname an INBOX batch, and has `sync removed` and the set proof say a person took a track off
 
+**Closed 2026-12-23, #1817.** Each asks once more as written below, and a read `sync removed` holds that lacks a recorded track is used only where that one was asked about (`docs/restart/r2998.md`). An old list that lacks nothing recorded, and one ending in a withheld track, are residuals of that card.
+
 **Found:** while building R-2991, #1807, 2026-12-23, and at its review.
 
 **The mechanism.** After a change that adds as many tracks as it takes off, the provider can serve the

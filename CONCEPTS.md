@@ -690,7 +690,8 @@ continued after its own stopped write asks the same of what that write left
 (R-2995). A prune
 about to call a track already off, and every removal before it takes its first track,
 ask once more and refuse (R-2979, R-2990). So does a reader about to remove a
-playlist on the list, or to say a person took a track off it (R-2991).
+playlist on the list or on another's word for its tracks, or to say a person took a
+track off it (R-2991, R-2998).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).

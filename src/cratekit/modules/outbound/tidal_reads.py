@@ -489,7 +489,7 @@ class Reads:
                 f"read the playlist {playlist_id} from past its start",
                 lambda start=start: listing.start_is_stale(playlist, ids, start),
             )
-            for start in range(1, max(len(ids), 2), listing.PAGE_SIZES["playlist_tracks"])
+            for start in listing.every_page(len(ids))
         )
 
     def playlist_listing(
