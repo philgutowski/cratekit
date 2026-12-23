@@ -82,7 +82,11 @@ rehearsing only when the rule asks, and `favorites split` and `order` are
 always rehearsed (U1193), each by its own `--rehearse`. So are `tag rows`, `tag
 suggest` and `tag set` (U1179): run `crate --run RUN tag set GENRE --row ID
 --rehearse`, the verb with its own flags under the run its gate showed, before
-answering. It writes the rows on a copy and no music file. So are `repair
+answering. It writes the rows on a copy and no music file. `tag campaign`
+(U1195) takes the same step with its own answers and flags, and its rehearsal
+lists the rows that follow a retagged file, and the files of rows changed by
+hand, as planned and not rehearsed: read those rows and files after the apply,
+since its report counts the rows and names only the ones it left. So are `repair
 numbers`, `repair rows` and `repair link`, by their own `--rehearse`, and
 `metadata mytags-vocals`, `inbox refill` and `intake inspiration` read
 `skipped` or are rehearsed by theirs (U1180). So are

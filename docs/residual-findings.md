@@ -652,3 +652,84 @@ The report and the guide both say so.
 
 **Closes when:** the attended measurement is read with it in mind, or a pass keeps
 which playlists each track came in with. Ledger only.
+
+---
+
+## R-2933. A tag verb's plan that writes nothing is still said to need a rehearsal, and a settled word's is refused without one
+
+**Found:** at the review of #1697, U1195, 2026-12-22.
+
+**The mechanism.** The part the four tag verbs share, `rehearsed.standing`,
+asks the rule of every plan, one that writes nothing included. While a verb has
+no proof of today's write code the rule requires a rehearsal of it, so the gate
+over such a plan reads "a rehearsal is required (0 add(s), 0 change(s))". A plan
+of no item stops there: its apply is a no op and is not refused. A campaign
+whose one item is a word already settled, its only file outside the library
+root, holds an item that writes nothing, so its apply is refused
+`rehearsal-required`, and an apply that lands nothing records no proof.
+
+**Measured cost.** Driven on a fixture: one untrue sentence on the gate, and for
+the settled word one rehearsal of nothing on each such campaign until another
+campaign of today's code lands and is recorded.
+
+**Closes when:** a plan of no change shows no requirement at its gate and is not
+refused. Ledger only.
+
+---
+
+## R-2934. The backlog says a settled word's row follows a retag when its file is outside the library root
+
+**Found:** at the review of #1697, U1195, 2026-12-22.
+
+**The mechanism.** `tagging/backlog.py` counts a settled word's rows as reached
+when the file carries the word alone, with no look at whether the file is under
+the library root, and `taxonomy alias` walks only the root. The campaign's gate
+shows those lines beside its own count.
+
+**Measured cost.** Driven on a fixture: the `campaign` line says one row follows
+by `crate tag rows`, over a `plan writes` line that counts no change. The row is
+never written, on this campaign or a later one, until its file is retagged by
+hand.
+
+**Closes when:** the backlog counts a row whose file is outside the root as not
+reached. Ledger only.
+
+---
+
+## R-2935. The campaign's digest does not cover what its last step will do to each row that follows a word
+
+**Found:** at the review of #1697, U1195, 2026-12-22.
+
+**The mechanism.** The campaign's plan names the words, their files and the rows
+that need a genre, and its last step plans the rows that follow once the files
+are retagged. What that step will do to each, read before the gate since U1195,
+is shown and not digested. A genre entry made in the library, or a row's last
+known word recorded, between the rehearsal and the apply changes the outcome and
+leaves the digest equal.
+
+**Measured cost.** Driven on a fixture with the entry added by hand in the
+database, rekordbox not driven: the rehearsal said two rows would be left for
+want of a genre entry, the entry was made, and the same run's apply wrote both,
+with the genre the person had answered.
+
+**Closes when:** each following row's outcome is in the campaign's digest.
+Ledger only.
+
+---
+
+## R-2936. The campaign's report does not name the files of rows changed by hand that it wrote
+
+**Found:** at the review of #1697, U1195, 2026-12-22.
+
+**The mechanism.** The last step of `tag campaign` runs the verb `tag rows`
+plans by, which copies the word of a row changed by hand to its file. The
+step's report carries the rows written and the rows left, and neither the files
+copied nor one that did not take its row's word, which only keeps the apply
+from being recorded as proof.
+
+**Measured cost.** Driven on a fixture: the file is written, the row is as the
+person left it, and the apply says nothing of either. The gate and the
+rehearsal name both before the write, since this unit.
+
+**Closes when:** the campaign's report names the files it copied a hand row's
+word to and those that did not take it, as `tag rows` does. Ledger only.
