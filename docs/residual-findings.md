@@ -2290,3 +2290,60 @@ hours have passed.
 
 **Closes when:** the version tag A297 (#1748) reads tells an old list from the
 current one, as R-2975 says. Ledger only: a wait on one pair, said, and nothing lost.
+
+---
+
+## R-3007. An old list one short of its count because the playlist's last track is withheld is not asked about, so it still retires a playlist, vouches for a debris copy and proves a set
+
+**Found:** at the review of R-2998, #1817, 2026-12-23.
+
+**The mechanism.** Every reader that doubts a list asks past its start only where the list is not short
+of its count: `_listed` in `src/cratekit/label/cli.py` where there is no shortfall, `playlist_listing` in
+`src/cratekit/modules/outbound/tidal_reads.py` where the ids are as many as the count. A list short by a
+withheld track is asked by `read_is_stale` alone, from where its page ended. Where the withheld track
+is the last on the playlist that place is empty, which reads as withheld, so an old list ending there
+is taken as the playlist. A withheld track elsewhere moves every later place, which is why the
+question from past the start is not asked of a short list today.
+
+**Measured cost.** Driven at the review over a stand in for the provider, on three readers. The year
+playlist had lost a track and its old list was served, a withheld track last on both: the debris copy
+holding that track was removed. A batch that left INBOX with one track swapped by hand was retired with
+the track put on by hand. A set was planned as taken though the library lacks a track still on it.
+`sync removed` reads any short list as not whole and offers nothing, by reading. The readers of R-2979
+and R-2991 ask by the same rule and were not driven. The provider serving this state was never seen
+live, and it needs a withheld track in the last place as well.
+
+**Closes when:** a doubted list short of its count is asked past its start too, by an answer that
+allows for the places withheld tracks hold. It earns an issue because a playlist can leave the
+account with a track nobody was shown.
+
+---
+
+## R-3008. `sync removed` takes another synced playlist's old list as lacking a track that is on it, and the set proof and a batch that left INBOX an old list that lacks nothing recorded
+
+**Found:** while building R-2998, #1817, and at its review, 2026-12-23.
+
+**The mechanism.** R-2998 asks once more where a recorded track is missing. Three claims rest on a
+list where none is, and ask nothing:
+
+- "On no other synced playlist" is read off every other one. A track taken off its downloaded
+  playlist and put on another, one taken off that other in the same while, is missing from the
+  other's old list, which is as long as its count, and nothing recorded says it should be there.
+- A set whose recorded tracks are all on the old list is filed as taken though a track put on it by
+  hand since, one taken off for it, is on neither that list nor in the library.
+- A batch that left INBOX whose old list holds every agreed track and one more is said to have had that
+  one put in it (`_read_left_behind` in `src/cratekit/organize/account_mirror.py`).
+
+**Measured cost.** Each driven on the branch over a stand in for the provider. New1 taken off its
+playlist and put on Deep Cuts, Deep Cuts' old list served: `sync removed` offered its row for removal,
+and kept it, naming Deep Cuts, once the list caught up. A set of four with its last track swapped by
+hand for one the library lacks, the old four served: `organize` planned to file it as taken, and
+listed it as waiting for that track once caught up. A batch agreed on two, holding a third put on by
+hand and swapped since for another, was said to hold the one no longer there, and the person told to
+make that change in rekordbox and delete the playlist, which holds the other. Asking costs a request for each other synced
+playlist on every run that finds a removal, hundreds on a large account, and one for each set proven or batch edited.
+The provider serving this state was never seen live.
+
+**Closes when:** each is asked where the claim is about to be used: the other playlists only once a row
+would be offered, the set only once it is proven, and the batch wherever a snapshot says what was agreed on it. It earns an issue because a
+collection row can go at a gate that says no other synced playlist holds it.
