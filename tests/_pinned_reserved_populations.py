@@ -206,6 +206,7 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'refused-by-policy',
     'rehearsal-verdict-refused',  # 2026-12-01, U964: the app's answer over a rehearsal that differs.
     'rehearsal-copy-incomplete',  # 2026-12-17, U1138: a short copy, refused not planned.
+    'rehearsal-library-moved',  # 2026-12-23, U1209: another process wrote it; plan again.
     'rehearsal-required',  # 2026-12-09, U1092: an apply the rule requires a rehearsal for.
     # U134, 2026-10-12: the refill's refusal of a recorded playlist moved out of INBOX.
     'refill-playlist-outside-inbox',
@@ -335,7 +336,6 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'unavailable-transient',
     'unland-row-refused',  # 2026-12-19, U1156: intake unland's refusals.
     'unland-rows-invalid',  # 2026-12-19, U1156: intake unland's refusals.
-    'verb-retired',
     'vocal-calibration-unreadable',
     'vocal-cut-out-of-range',
     'whitelist-violation',

@@ -1,19 +1,18 @@
-"""``crate label`` and ``crate sync labels``: registry, sweep, import, harvest.
+"""``crate label``: registry, sweep worker, import, harvest.
 
 Builders take an untyped ``entry`` so this file does not import the CLI
 registry (KTD23). Long running work queues a job, through the increment engine
 ``cratekit.sync.run.increment``; the job carries its source and run id, so a
 sweep's workers write that run's intake file.
 
-``crate sync labels`` queues nothing since U109: ``crate label sync`` takes
-label releases, and this verb only resumes a sweep queued before it, on the one
-worker the sweep and the import share.
+No verb queues a sweep of every label: ``crate label sync`` takes label
+releases, and ``crate label import`` runs the sweep worker over one label.
 """
 
 from __future__ import annotations
 
 import shlex
-from collections.abc import Callable, Container
+from collections.abc import Callable, Container, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -25,11 +24,11 @@ from cratekit.core.exit_codes import Remedy
 from cratekit.label import catalogue, harvest, sweep
 from cratekit.label import gate as genre_gate
 from cratekit.label import registry as labels
-from cratekit.sync import artifacts, run, sources, watermarks
+from cratekit.sync import artifacts, run, watermarks
 
-#: The two handler keys one label worker serves, and the only jobs a label
-#: verb's ``--job`` will drive; ``cli/handlers.py`` binds both to :func:`handle`.
-LABEL_KEYS: frozenset[str] = frozenset({"sync.labels", "label.import"})
+#: The handler keys the label worker serves, and the only jobs ``label import
+#: --job`` will drive; ``cli/handlers.py`` binds each to :func:`handle`.
+LABEL_KEYS: frozenset[str] = frozenset({"label.import"})
 
 
 def _load() -> config.Config:
@@ -137,26 +136,6 @@ def build_registry(parser, entry) -> None:
     parser.set_defaults(_handler=registry_cmd)
 
 
-def build_sync(parser, entry) -> None:
-    parser.add_argument(
-        "--job",
-        default=None,
-        metavar="JOB_ID",
-        help=(
-            "continue a labels sweep queued before crate label sync replaced it; "
-            "without this the verb queues nothing and names crate label sync"
-        ),
-    )
-    parser.add_argument(
-        "--run-id",
-        help=(
-            "accepted for the argv a resume is spawned with and otherwise "
-            "ignored: a queued sweep keeps the intake run it was filed under"
-        ),
-    )
-    parser.set_defaults(_handler=sync_labels)
-
-
 def build_import(parser, entry) -> None:
     parser.add_argument("name", help="favourite label to import")
     parser.add_argument(
@@ -171,14 +150,6 @@ def build_import(parser, entry) -> None:
 def build_harvest(parser, entry) -> None:
     parser.add_argument("playlist", help="playlist to harvest labels from")
     parser.set_defaults(_handler=harvest_playlist)
-
-
-def sync_labels_argv(job) -> list[str]:
-    argv = ["sync", "labels", "--job", job.job_id]
-    run_id = (job.payload or {}).get("run_id")
-    if run_id:
-        argv.extend(["--run-id", str(run_id)])
-    return argv
 
 
 def label_import_argv(job) -> list[str]:
@@ -655,13 +626,7 @@ def _refuse_an_itemless_job(store, job) -> None:
         f"success over work it never did. It was queued by a build that did not "
         f"record what its items were",
         f"cancel it with: crate job cancel {job.job_id}",
-        # A sweep cannot be queued again since U109, so its way back is the
-        # verb that replaced it.
-        (
-            f"then take label releases with: {GUIDED_VERB}"
-            if job.handler_key == sweep.HANDLER_KEY
-            else "then queue the import again, which records its items"
-        ),
+        "then queue the import again, which records its items",
         remedy=Remedy.REPORT_DEFECT,
         detail={"job_id": job.job_id},
     )
@@ -670,9 +635,8 @@ def _refuse_an_itemless_job(store, job) -> None:
 def _resume(ctx, job_id: str) -> Envelope:
     """Continue the label job named on ``--job``, and report how it ended.
 
-    One owner for both verbs, which differ only in what they queue. Not the
-    outbound shell's resume, which requires a gate and an outbound payload
-    neither label verb carries (KTD8). A claim a dead driver left is reconciled
+    Not the outbound shell's resume, which requires a gate and an outbound
+    payload the import does not carry (KTD8). A claim a dead driver left is reconciled
     first. Neither the live configuration nor the registry is read here: the
     job carries the configuration it was frozen against, and the worker asks
     the registry per item.
@@ -701,33 +665,6 @@ def _resume(ctx, job_id: str) -> Envelope:
         # closed job carrying a cause or a parked one (R-290).
         jobs.raise_for_state(job)
         return ctx.envelope(data=jobs.reported(store, job), warnings=warnings)
-
-
-#: The verb that took the sweep's place (U109), as a person types it, read off
-#: the labels spec.
-GUIDED_VERB = str(
-    next(spec for spec in sources.SPECS if spec.source_id == "labels").command()
-)
-
-
-def sync_labels(ctx) -> Envelope:
-    """Resume a labels sweep queued before U109, and refuse to queue a new one.
-
-    ``crate label sync`` replaced the sweep, which filled review with back
-    catalogue on every run. The resume half stays because a queued sweep is a
-    durable row that ``crate job resume`` rebuilds as ``sync labels --job``. It
-    is answered first, and nothing below reads the configuration or registry.
-    """
-    if ctx.args.job:
-        return _resume(ctx, ctx.args.job)
-    raise _refused(
-        "verb-retired",
-        "sync labels no longer queues a sweep. Label releases are taken label "
-        f"by label with {GUIDED_VERB}, which asks before it downloads anything",
-        f"take label releases with: {GUIDED_VERB}",
-        "a sweep queued before this change still runs with: crate sync labels "
-        "--job JOB_ID",
-    )
 
 
 def import_label(ctx) -> Envelope:
@@ -799,7 +736,10 @@ def playlist_listing_or_refuse(
 
 
 def playlist_listing_judged(
-    found: catalogue.Catalogue, reference: str
+    found: catalogue.Catalogue,
+    reference: str,
+    *,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
 ) -> tuple[list, catalogue.ListingShortfall | None, str]:
     """:func:`playlist_listing_or_refuse`, with the client's unpaged read beside the window (U226).
 
@@ -807,14 +747,26 @@ def playlist_listing_judged(
     can serve a playlist's old order for minutes after a move. The third value
     is :func:`cratekit.acquire.listing.judge_window`'s answer: on
     ``WINDOW_UNPAGED`` the rows are the unpaged read's, on ``WINDOW_LAGS`` they
-    are the window's and must not be planned from, nor on ``WINDOW_STALE``,
-    whose shortfall is not withheld (R-2926). One request more.
+    are the window's and must not be planned from. One request more. When both
+    agree short of the count, :func:`cratekit.acquire.listing.read_is_stale`
+    asks past where they ended, and ``WINDOW_STALE`` rows must not be planned
+    from either, nor their shortfall called withheld (R-2926).
+
+    ``doubt`` is given by a caller that knows the playlist was written lately: where
+    a listing's track ids first are not what it expects, None when they are. One
+    that is not short and is doubted may be the list from before that write, so
+    :func:`cratekit.acquire.listing.start_is_stale` asks once more, and it is
+    ``WINDOW_STALE`` too (R-2942). Not given, nothing more is asked.
     """
-    return _listed(found, reference, current=True)
+    return _listed(found, reference, current=True, doubt=doubt)
 
 
 def _listed(
-    found: catalogue.Catalogue, reference: str, *, current: bool
+    found: catalogue.Catalogue,
+    reference: str,
+    *,
+    current: bool,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
 ) -> tuple[list, catalogue.ListingShortfall | None, str]:
     """The two listings' one body and one boundary, see :func:`playlist_listing_or_refuse`."""
     with catalogue.translated(lambda exc: _refused(
@@ -842,7 +794,13 @@ def _listed(
                 rows = unpaged
         if window == listing.WINDOW_AGREES and listing.read_is_stale(playlist, paged, pages):
             window = listing.WINDOW_STALE
-        return rows, catalogue.ListingShortfall.of(rows, declared), window
+        short = catalogue.ListingShortfall.of(rows, declared)
+        if doubt is not None and short is None and window != listing.WINDOW_LAGS:
+            ids = [listing.row_id(row) for row in rows]
+            differs = doubt(ids)
+            if differs is not None and listing.start_is_stale(playlist, ids, differs):
+                window = listing.WINDOW_STALE
+        return rows, short, window
 
 
 #: The warning code a harvest carries when its playlist listed short (R-515).
@@ -1121,7 +1079,7 @@ def _refuse_unfinished(entry, result: run.IncrementResult, source: sweep.LabelSo
 
 
 def handle(job, item, cfg) -> jobs.Produced | None:
-    """Sweep one queued favourite label. The per item worker behind both keys.
+    """Sweep one queued favourite label. The per item worker of ``label.import``.
 
     The item names the label, never the payload, or every item of a multi item
     job would do the same work. The registry is loaded with a plain
@@ -1188,8 +1146,7 @@ def handle(job, item, cfg) -> jobs.Produced | None:
             source,
             owned=owned,
             limit=labels.effective_limit(entry),
-            # The payload's run id first, so two sources one sync queued share
-            # an intake run (R29), else the job's.
+            # The payload's run id when a job carries one, else the job's own.
             run_id=run_id,
         )
         _refuse_unfinished(entry, result, source)
@@ -1214,7 +1171,6 @@ __all__ = [
     "build_harvest",
     "build_import",
     "build_registry",
-    "build_sync",
     "favourite_tracks_or_refuse",
     "handle",
     "harvest_playlist",
@@ -1228,6 +1184,4 @@ __all__ = [
     "queue_warnings",
     "registry_cmd",
     "run_increment",
-    "sync_labels",
-    "sync_labels_argv",
 ]

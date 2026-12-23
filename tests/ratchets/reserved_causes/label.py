@@ -22,7 +22,6 @@ KEBAB_LITERALS = {
         'label-playlist-unreadable',
         'label-sweep-incomplete',
         'label-unknown',
-        'verb-retired',
     ],
     'label/dated.py': [
         'internal-error',
@@ -144,7 +143,6 @@ LITERAL_HOLDERS = {
         'label-playlist-unreadable',
         'label-sweep-incomplete',
         'label-unknown',
-        'verb-retired',
     ],
     'label/dated.py': ['internal-error', 'label-new-playlists-no-folder'],
     # 2026-11-11, R-1467: a staging folder the go cannot list refuses.

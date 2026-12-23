@@ -77,6 +77,10 @@ NOT_OWNED = "the library holds no row for it"
 AMBIGUOUS = "more than one library row carries it, so none was chosen"
 #: Follows the reader's complaint about a track it would not read (U213).
 UNREAD_NOT_FOUND = "and no recorded link or ISRC finds its row"
+#: U1206. Why a twin that would hold nothing is left, before its first misses.
+EMPTY = "its twin would hold no track"
+#: How many of those misses the reason names, each being an item of the plan too.
+EMPTY_NAMED = 3
 
 _ORIGIN = ("sync", "twins")
 
@@ -618,14 +622,36 @@ class Library:
     """Every way the backfill finds an account track's row, read once.
 
     The first that answers decides: the mirror's recorded link (U147), the
-    database's ISRC, the mirror's recorded ISRC, then the landing's INBOX rows
-    for that playlist (U128). A removed row is never an answer.
+    database's ISRC, the mirror's recorded ISRC, the landing's INBOX rows for
+    that playlist (U128), then the rows on the files the intake job's own check
+    reads the track as (U1206, ``track_rows``), which alone finds a row a hand
+    landing made. A removed row is never an answer.
     """
 
     by_remote: Mapping[str, tuple[str, ...]]
     by_isrc: Mapping[str, tuple[str, ...]]
     by_mirror_isrc: Mapping[str, tuple[str, ...]]
     landed: Mapping[str, Mapping[str, tuple[str, ...]]] = field(default_factory=dict)
+    #: U1206. The music files' answer, a ``track_rows.TrackRows``, asked last.
+    files: Any = None
+
+    def look(
+        self, account_id: str, remote_id: str, said: Mapping[str, Any], *,
+        untitled: bool = False, asked: Mapping[str, Any] | None = None,
+    ) -> tuple[tuple[str, ...], str]:
+        """The rows of one listed track by every way there is, and why the files answer none.
+
+        ``asked`` is the track as the job that owns it froze it
+        (:meth:`track_rows.TrackRows.find`).
+        """
+        found = self.find(account_id, remote_id, str(said.get("isrc") or ""))
+        if found or self.files is None:
+            return found, ""
+        return self.files.find(said, untitled=untitled, asked=asked)
+
+    def close(self) -> None:
+        if self.files is not None:
+            self.files.close()
 
     def find(self, account_id: str, remote_id: str, isrc: str) -> tuple[str, ...]:
         code = match.isrc_token(isrc)
@@ -652,7 +678,7 @@ def _grouped(pairs: Iterable[tuple[str, str]], live: Iterable[str]) -> dict[str,
 def read_library(cfg: config.Config, db: Any, account_ids: Iterable[str]) -> Library:
     """The library's answers for the account playlists named, read on ``db``."""
     from cratekit.modules.outbound import ledger
-    from cratekit.sync import pair_read
+    from cratekit.sync import pair_read, track_rows
 
     # MATERIALIZED ONCE: a generator would be spent by the first account below.
     wanted = set(account_ids)
@@ -673,6 +699,7 @@ def read_library(cfg: config.Config, db: Any, account_ids: Iterable[str]) -> Lib
             ((match.isrc_token(code), row) for row, (_remote, code) in links.items()), live
         ),
         landed=landed,
+        files=track_rows.TrackRows(cfg, db),
     )
 
 
@@ -681,19 +708,23 @@ def matched(
     tracks: Mapping[str, Mapping[str, Any]],
     library: Library,
     unread: Mapping[str, str] | None = None,
+    asked: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...], tuple[Miss, ...]]:
     """The account playlist's tracks as rows in its order, the links, and the misses.
 
     ``tracks`` is the folded listing, so a miss's position counts each track
     once. ``unread`` maps an unread track's id to the reader's complaint
     (U213); such a track is still found by link or ISRC, and its miss says why.
+    ``asked`` is each track a named job owns, as it froze it (:meth:`Library.look`).
     """
-    unread = unread or {}
+    unread, asked = unread or {}, asked or {}
     rows: list[str] = []
     links: list[tuple[str, str]] = []
     misses: list[Miss] = []
     for position, (remote_id, said) in enumerate(tracks.items(), start=1):
-        found = library.find(account_id, remote_id, str(said.get("isrc") or ""))
+        found, why = library.look(
+            account_id, remote_id, said, untitled=remote_id in unread, asked=asked.get(remote_id)
+        )
         if len(found) == 1:
             links.append((remote_id, found[0]))
             if found[0] not in rows:
@@ -708,6 +739,8 @@ def matched(
                 why=(
                     AMBIGUOUS
                     if found
+                    else why
+                    if why
                     else f"{unread[remote_id]}, {UNREAD_NOT_FOUND}"
                     if remote_id in unread
                     else NOT_OWNED
@@ -990,6 +1023,7 @@ def plan_backfill(
     named: Sequence[tuple[str, str, str]] | None = None,
     places: Places | None = None,
     shut: Shut | None = None,
+    asked: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
 ) -> Backfill:
     """Decide a twin for every downloaded custom playlist that has none, writing nothing.
 
@@ -998,9 +1032,8 @@ def plan_backfill(
     :func:`candidates`, for a playlist taken owned whole that no year folder
     holds yet (U1116); ``remote`` is not read then. ``places`` names the
     account folder of each, and a twin goes to its home (U1133) when it has one.
+    ``asked`` is what each playlist's jobs own, by account id (U1206).
     """
-    from cratekit.intake import cli as intake_cli
-    from cratekit.sync import pair_merge
     from cratekit.sync.playlists import taken_ids
 
     held = set(paired)
@@ -1011,6 +1044,47 @@ def plan_backfill(
     if not wanted:
         return Backfill(paired=len(listed))
     library = read_library(cfg, db, (one[1] for one in wanted))
+    try:
+        twins = _planned_twins(
+            db, wanted, found, library, places=places, shut=shut or Shut(), asked=asked or {}
+        )
+    finally:
+        library.close()
+    return Backfill(
+        twins=twins, paired=len(listed) - len(wanted), absent=(places or Places()).absent
+    )
+
+
+def _empty(misses: Sequence[Miss], *, short: bool) -> str:
+    """Why a twin of no track is left: its first misses with their reasons, or none
+    listed, a listing the account served short never read as an empty playlist."""
+    if not misses:
+        return f"{EMPTY}, since the account " + (
+            "withheld the playlist's tracks this time" if short else "lists none on the playlist"
+        )
+    named = "; ".join(one.said() for one in misses[:EMPTY_NAMED])
+    more = len(misses) - EMPTY_NAMED
+    return f"{EMPTY}: {named}" + (f"; and {more} more" if more > 0 else "")
+
+
+def _planned_twins(
+    db: Any,
+    wanted: Sequence[tuple[str, str, str]],
+    found: Any,
+    library: Library,
+    *,
+    places: Places | None,
+    shut: Shut,
+    asked: Mapping[str, Mapping[str, Mapping[str, Any]]],
+) -> tuple[Twin, ...]:
+    """Each playlist of ``wanted`` listed, found in the library and given its folder.
+
+    A TWIN THAT WOULD HOLD NOTHING IS LEFT (U1206), its tracks named with
+    their reasons, so no gate offers one and its name stays free.
+    """
+    from cratekit.intake import cli as intake_cli
+    from cratekit.sync import pair_merge
+
     folders: dict[str, Folder] = {}
     homes: dict[tuple[str, str], Folder | None] = {}
     where = places or Places()
@@ -1020,7 +1094,7 @@ def plan_backfill(
         title = where.by_account.get(account_id, "")
         if (title, year) not in homes:
             homes[(title, year)] = home_of(
-                db, title, shut=shut or Shut(), year=year, mapped=where.entry(title)
+                db, title, shut=shut, year=year, mapped=where.entry(title)
             )
         home, home_why = homes[(title, year)]
         if account_id in where.twice:
@@ -1055,7 +1129,6 @@ def plan_backfill(
                 )
             )
             continue
-        folder, why, home_why = settle(name, home, home_why, the_year, taken)
         tracks = {
             ref: listing.tracks[ref] if ref in listing.tracks else listing.unread[ref].said()
             for ref in listing.order
@@ -1065,7 +1138,12 @@ def plan_backfill(
             tracks,
             library,
             {ref: one.why for ref, one in listing.unread.items()},
+            asked.get(account_id),
         )
+        if rows:
+            folder, why, home_why = settle(name, home, home_why, the_year, taken)
+        else:
+            folder, why = home or the_year(), _empty(misses, short=listing.short is not None)
         twins.append(
             Twin(
                 account_id=account_id,
@@ -1082,9 +1160,7 @@ def plan_backfill(
                 home_why=home_why,
             )
         )
-    return Backfill(
-        twins=tuple(twins), paired=len(listed) - len(wanted), absent=where.absent
-    )
+    return tuple(twins)
 
 
 def payload(planned: Backfill) -> dict[str, Any]:

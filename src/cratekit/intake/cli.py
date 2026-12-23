@@ -14,7 +14,7 @@ nobody recognised is a report; a set nobody answered is a failure.
 from __future__ import annotations
 
 import shlex
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -247,7 +247,11 @@ def set_aside(row: object) -> Unreadable:
 
 
 def list_playlist_readable(
-    found: catalogue.Catalogue, reference: str, *, current: bool = False,
+    found: catalogue.Catalogue,
+    reference: str,
+    *,
+    current: bool = False,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
     again: str = "read it again",
 ) -> Readable:
     """:func:`list_playlist_declared`, with a row the reader refuses set aside, not fatal (U213).
@@ -258,6 +262,8 @@ def list_playlist_readable(
     ``current`` also reads the client's unpaged read beside the window (U226)
     for a caller that plans a write from the order it reads, and answers a stale
     one in ``window``; any other caller has it refused, naming ``again`` (R-2939).
+    ``doubt``, read only with ``current``, doubts a listing as long as its count
+    (R-2942).
 
     The listing as a whole still refuses where the declared reader does,
     since a track with no id cannot be named, set aside or asked about.
@@ -266,7 +272,9 @@ def list_playlist_readable(
 
     window = listing.WINDOW_AGREES
     if current:
-        rows, short, window = label_cli.playlist_listing_judged(found, reference)
+        rows, short, window = label_cli.playlist_listing_judged(
+            found, reference, doubt=doubt
+        )
     else:
         rows, short = label_cli.playlist_listing_or_refuse(found, reference, again=again)
     read: list[Wanted] = []
@@ -821,6 +829,9 @@ FAVORITES_SOURCE_ID = "favorites"
 HEARTS_WITHHELD = "intake-hearts-withheld"
 PLAYLIST_WITHHELD = "intake-playlist-withheld"
 
+#: The warning a playlist job is queued with when the account would not say its name (U1205).
+PLAYLIST_UNNAMED = "intake-playlist-unnamed"
+
 
 def is_favorites(reference: str) -> bool:
     """Whether ``reference`` is the reserved hearts reference, as a person types it."""
@@ -864,8 +875,9 @@ def queue_playlist(
 
     ``run_id`` and ``source_id`` are what ``crate sync all`` adds, the run its
     sources share (R29) and the source that queued it, so ``sync mark`` finds
-    one pass's jobs. ``name`` is the account's name for the playlist, which
-    only a sweep has (U113); without it the job lands in its batch's playlist.
+    one pass's jobs. ``name`` is the account's name for the playlist (U113),
+    which a sweep and ``crate intake playlist`` read (U1205); without it the
+    job lands in its batch's playlist.
     """
     payload: dict[str, Any] = {SOURCE: reference, TRACKS: dict(tracks)}
     given = (("run_id", run_id), ("source_id", source_id))
@@ -917,6 +929,33 @@ def _playlist_key(reference: str) -> str:
         return reference
 
 
+def _account_name(
+    found: catalogue.Catalogue, reference: str
+) -> tuple[str | None, tuple[dict[str, str], ...]]:
+    """The account's own name for the playlist ``reference`` names, and a warning if unread (U1205).
+
+    None for a playlist the account does not list as its own, somebody else's,
+    as a sweep never takes one. An account that will not answer never costs the
+    queue its job, since the tracks are listed already: the name is read again
+    when ``--jobs`` names the job.
+    """
+    from cratekit.sync import playlists  # noqa: PLC0415 - the sweep's own reading, and it imports this
+
+    try:
+        names = playlists.account_names(found)
+    except CratekitError as exc:
+        return None, (
+            _note(
+                PLAYLIST_UNNAMED,
+                f"the playlist {reference!r} is queued without its account name, since "
+                f"the account could not be asked for it ({exc.cause.message}); crate intake "
+                f"land --jobs and crate inbox split read the name when they need it",
+            ),
+        )
+    name = names.get(_playlist_key(reference), "")
+    return (name if name.strip() else None), ()
+
+
 def intake_playlist(ctx) -> Envelope:
     """List the playlist through the catalogue seam and queue one item per track.
 
@@ -924,6 +963,7 @@ def intake_playlist(ctx) -> Envelope:
     ``label/catalogue.py`` states, so a test can substitute the seam.
     ``favorites`` queues the account's hearts under the same key, recorded
     under the canonical spelling so the resume argv names it however it was typed.
+    A playlist's job records the account's name for it (U1205), the hearts none.
     """
     from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
 
@@ -961,6 +1001,8 @@ def intake_playlist(ctx) -> Envelope:
                 outcome=Outcome.NO_OP,
                 warnings=warnings,
             )
+        name, unnamed = (None, ()) if hearts else _account_name(found, reference)
+        warnings += unnamed
         job = queue_playlist(
             store,
             cfg,
@@ -968,6 +1010,7 @@ def intake_playlist(ctx) -> Envelope:
             reference=reference,
             tracks=tracks,
             source_id=FAVORITES_SOURCE_ID if hearts else None,
+            name=name,
         )
         return ctx.envelope(data=jobs.reported(store, job, extra), warnings=warnings)
 

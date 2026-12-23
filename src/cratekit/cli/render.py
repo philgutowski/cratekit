@@ -44,6 +44,7 @@ _COMMANDS: Mapping[Remedy, str | None] = {
     Remedy.FIX_COMMAND_LINE: None,
     Remedy.ANSWER_DECISION: "crate run decide <run> <gate> <option>",
     Remedy.REPLAN_THEN_DECIDE: "crate run show <run>",
+    Remedy.PLAN_AGAIN: None,
     Remedy.COMPLETE_PENDING_ACTION: None,
     Remedy.WAIT_FOR_HOLDER: None,
     Remedy.RELEASE_STALE_LOCK: "crate session release",
@@ -76,6 +77,7 @@ _ADVICE: Mapping[Remedy, str] = {
     Remedy.FIX_COMMAND_LINE: "check the command line against --help",
     Remedy.COMPLETE_PENDING_ACTION: "complete the outstanding action, then verify it",
     Remedy.WAIT_FOR_HOLDER: "wait for the holder named below to finish",
+    Remedy.PLAN_AGAIN: "plan again once nothing else is writing the library",
     Remedy.QUIT_REKORDBOX: "quit rekordbox and let its background agent settle",
     Remedy.MOUNT_LIBRARY_VOLUME: "mount the configured library volume",
     # "Reach or write", because the token serves both and the detail names which.

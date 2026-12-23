@@ -55,8 +55,6 @@ HANDLERS: Mapping[str, str] = {
     # tracks are listed.
     "intake.playlist": "cratekit.intake.cli:handle",
     "intake.set": "cratekit.intake.cli:handle",
-    # One worker under two keys: the sweep and the import differ only in how
-    # many labels they queue.
     "label.import": "cratekit.label.cli:handle",
     # One release in review per item, read from the review queue (R-815).
     "label.judge": "cratekit.label.judge_cli:handle",
@@ -66,7 +64,6 @@ HANDLERS: Mapping[str, str] = {
     "rebuild": "cratekit.cli.rebuild:handle",
     "route.resort": "cratekit.write.routing_cli:handle_resort",
     "sync.favorites": "cratekit.favorites.cli:handle",
-    "sync.labels": "cratekit.label.cli:handle",
     "tag.folder": "cratekit.tagging.cli:handle",
     "tag.retag": "cratekit.tagging.retag_cli:handle",
 }

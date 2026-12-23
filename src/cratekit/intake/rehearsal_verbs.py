@@ -207,7 +207,7 @@ def _untouched(
     state_before: tuple[tuple[str, int, int], ...] | None,
     area: rehearsal.Area,
 ) -> None:
-    """The live database file set and folders unmoved, and the live state when it was listed."""
+    """The live database's content and folders unmoved, and the live state when it was listed."""
     from cratekit.intake import rehearsal_scoped  # noqa: PLC0415 - it imports this module
 
     rehearsal.assert_untouched(before, kept=area.paths)

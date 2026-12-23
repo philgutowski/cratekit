@@ -1,0 +1,13 @@
+name = "r2942-b"
+pass_kind = "full"
+
+[[rows]]
+id = "L3_order_ignored"
+description = "start_is_stale: the same tracks in another order agree"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''    return [row_id(row) for row in page or []] != list(listed[start : start + size])
+'''
+new = '''    return {row_id(row) for row in page or []} != set(listed[start : start + size])
+'''

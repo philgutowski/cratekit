@@ -862,6 +862,8 @@ only: both faults must fall on the same request.
 
 **Found:** while building R-2926, #1749, by the review's round one, 2026-12-22.
 
+**Closed 2026-12-23, #1771.** For six hours after a pair's sync, `crate sync pair` asks once more about a list as long as its count that is not the one that sync left, and leaves an old one out with nothing written or recorded (`docs/restart/r2942.md`). What is left is R-2962 to R-2964.
+
 **The mechanism.** R-2926 asks again only where a listing is short of its count.
 After a sync that adds as many tracks as it removes, the start of the list served
 from before the change holds as many tracks as the new count, so the listing
@@ -990,3 +992,302 @@ over a baseline read as red.
 **Closes when:** a failing run names the file that differed, which the battery would keep if it
 printed the short failure of each newly failing test, and that difference is read past or cured.
 Ledger only. R-2816 is the earlier instance; R-1788 and R-1942 name the same test for its cost.
+
+---
+
+## R-2948. A copy's own keyword rule for a style does not hold back the later Discogs row for it
+
+**Found:** at the review of #1754, U1208, 2026-12-23.
+
+**The mechanism.** `crate taxonomy upgrade` leaves a later row out when a row,
+an alias or a tagging rule of the copy answers the word. A keyword rule,
+`[[fuzzy]]`, is routing's and never tagging's, so it is not asked, and the
+shipped ones already match three of the six words.
+
+**Measured cost.** Driven with a hand written rule sending "neo soul" to R&B: a
+file tagged Neo Soul routes to R&B, and after the upgrade Discogs writes Soul.
+Before it Discogs wrote nothing for the word. The gate lists the row first.
+
+**Closes when:** the planner compares a copy's keyword rule with the shipped
+one for the word and leaves the row out where a person changed it. Ledger only.
+
+---
+
+## R-2949. A later vocabulary row a person deletes is offered again at every upgrade, and doctor names it until then
+
+**Found:** at the build of #1754, U1208, 2026-12-22.
+
+**The mechanism.** `crate taxonomy upgrade` adds the rows named in
+`LATER_ROWS` to a `[vocabulary.discogs]` table a copy already holds. A copy
+that never had such a row and a copy whose person deleted it read alike, so
+the deleted row is planned again, and doctor names it. R-980 is the same cost for
+a whole class or bucket.
+
+**Measured cost.** Driven by the planner: a row deleted after the upgrade is
+back in the next plan. Nothing is written without the gate's answer, and
+editing the row's tag to another folder keeps it for good, which
+`docs/GUIDE.md` says. What a person cannot say is that the word is to stay
+unmapped. A first row deleted from the table is not affected, and neither is
+an emptied table.
+
+**Closes when:** a row can say its word is left unmapped on purpose, a change
+to the loader's rule that every tag names a folder. Ledger only.
+
+---
+
+## R-2950. crate taxonomy alias accepts a word a Discogs row answers, and Discogs goes on writing the row's folder
+
+**Found:** at the review of #1754, U1208, 2026-12-23.
+
+**The mechanism.** `taxonomy_word.off_taxonomy` asks the resolver with no
+source, so it cannot see a source's vocabulary table, and a table is asked
+before the aliases. A word with a `[vocabulary.discogs]` row reads as unplaced,
+the alias is saved, and a Discogs style of that word still files by the row.
+True of the table's first rows since U244; U1208 adds six more words.
+
+**Measured cost.** Driven through the planner, not the whole verb: with the
+row Neo Soul to Soul in the copy, an alias of Neo Soul to R&B is accepted and
+Discogs writes Soul. The files already carrying the word are retagged as asked.
+Editing the row's tag is what moves the style. An alias saved before the
+upgrade is respected: the row is then not added.
+
+**Closes when:** the verb names each source's row for the word, or refuses with
+the row to edit. Ledger only.
+
+---
+
+## R-2951. A job that recorded no name and has already landed is refilled only while the account lists its playlist
+
+**Found:** at round one of the review of #1751, U1205, 2026-12-23.
+
+**The mechanism.** `crate inbox refill --jobs` reads the name of a job that recorded none from the account, as the landing did, though the job's own landing record already names its INBOX playlist.
+
+**Measured cost.** Driven at the review: the playlist gone from the account, the refill is refused `intake-jobs-unusable` and writes nothing. Before U1205 every such job was refused. A job that recorded its name is not touched.
+
+**Closes when:** the refill takes an unnamed job's name from its standing landing record. Ledger only, since only a job that recorded no name meets it, one queued before U1205 or with the warning `intake-playlist-unnamed`.
+
+---
+
+## R-2952. One account playlist taken by hand in two jobs lands as two INBOX playlists of the same tracks
+
+**Found:** at round one of the review of #1751, U1205, 2026-12-23.
+
+**The mechanism.** Two jobs of one account playlist, named together or one after the other, are two claims, so the second is numbered past the first.
+
+**Measured cost.** Driven at the review: both jobs named, the gate shows both playlists and both are written, `Sunset Warmup oct 26` and `Sunset Warmup oct 26 2`, under one account identifier. Nothing is lost, and the person who named both sees both before answering.
+
+**Closes when:** a landing or a split refuses two named jobs of one account playlist, naming both. Ledger only.
+
+---
+
+## R-2953. On an xml bridge intake tree, a job with no recorded name is asked for before the landing says --jobs needs a native tree
+
+**Found:** at round one of the review of #1751, U1205, 2026-12-23.
+
+**The mechanism.** `intake land --jobs` judges its jobs, and so reads a missing name from the account, before it reads the intake tree's medium.
+
+**Measured cost.** Driven at the review on a bridge fixture with the playlist gone: the refusal names the missing playlist and not the bridge, after one listing of the account. Nothing moves either way.
+
+**Closes when:** the medium is judged before the jobs. Ledger only, since `--jobs` never lands on the bridge.
+
+---
+
+## R-2954. inbox refill reads a job's missing name from the account while its database handle is open to read
+
+**Found:** at round one of the review of #1751, U1205, 2026-12-23.
+
+**The mechanism.** The refill reads its jobs inside the plan, on the handle opened to read, where the landing and the split read theirs before any handle opens.
+
+**Measured cost.** Driven at the review with a spy on both calls: a read handle, never one opened to write, since the apply takes the names the plan read. A slow account holds that handle longer.
+
+**Closes when:** the refill reads its names before it opens the database. Ledger only.
+
+---
+
+## R-2955. A twin planned from a listing the account served short leaves out a track its job owns, without naming it
+
+**Found:** at the review of #1752, U1206, 2026-12-23.
+
+**The mechanism.** `twins_cli.refuse_unplaced` reads the misses of the planned twin, and a track the account withheld from the listing is in no miss, so the plan and the job are never compared on it.
+
+**Measured cost.** Driven on the fake account alone: a job owning two tracks, the account serving one and saying it withheld one, reaches the gate as a twin of 1 track. The gate's note says the account withheld tracks and the first `crate sync pair` adds what it lists then. A withheld track and one taken off the playlist read alike here, so refusing would stop a twin a person asked for. Whether the real service does it for such a playlist was not driven. Older than U1206.
+
+**Closes when:** the note names each track the job owns that the short listing does not hold. Ledger only: nothing is lost and the note says the listing was short.
+
+---
+
+## R-2956. With the library volume away, one track to look for in the files refuses the whole twins backfill, its moves included
+
+**Found:** at the review of #1752, U1206, 2026-12-23.
+
+**The mechanism.** `track_rows.TrackRows` refuses `library-volume-unmounted` for the first track the database names nowhere, and the refusal ends the run, so a twin that only moves to its home, which reads no file, is not offered either. `sync twins --moves` (U1204) plans the moves alone and opens no file, so it still offers them.
+
+**Measured cost.** Driven on a fixture with the music folder removed: a move planned beside a playlist of one unfound track is not shown. Mounting the volume and running again shows both. The same walk is made twice for one job by hand, once by the job's check and once by the plan, the second served from what the process remembers of each unchanged file; its time on a large volume was not measured.
+
+**Closes when:** a playlist whose tracks could not be looked for is left by name and the rest of the plan stands. Ledger only: the cure is to mount the drive, and nothing is written meanwhile.
+
+---
+
+## R-2957. crate sync mark --job planned again under a waiting run and refused leaves the run's earlier offer waiting
+
+**Found:** hunting the class of a finding at the review of #1752, U1206, 2026-12-23.
+
+**The mechanism.** What R-2669 left, beside R-2675's fresh run that plans nothing: `mark_cli.sync_mark` withdraws its offer when it plans nothing, but a refusal of the job it names is raised first, so a run that waited at `sync.mark.confirm` keeps the offer its earlier reading made. U1206 closed the same shape in `sync twins --job`, whose dispatcher now saves an offer withdrawn before a refusal.
+
+**Measured cost.** Driven at round two: a job by hand waits at `sync.mark.confirm`, its landed file is removed and the run is planned again; it refuses `sync-marks-blocked` and still waits. Its Approve is accepted and the continue refused, nothing marked, so what a person pays is an offer that cannot be taken. Older than U1206.
+
+**Closes when:** the refusal of a named job withdraws the mark's offer as the twin's does. Ledger only.
+
+---
+
+## R-2958. A job whose verb was removed is refused as a defect to report, and two other verbs still send a person to that refusal
+
+**Found:** at the review of #1367, U1073, 2026-12-23.
+
+**The mechanism.** U1073 removed `crate sync labels`, so `crate job resume` on
+a sweep it queued refuses with `internal-error`, "which this build does not
+register", and the default remedy, report a defect. The removal was on purpose,
+so that advice is wrong, and the way out, `crate job cancel JOB_ID`, is not
+named. Two messages lead there: `crate account rebind`, held by a queued one,
+offers `crate job resume` or `crate job cancel`, and `crate label import NAME
+--job` on one says to resume it with `crate job resume`.
+
+**Measured cost.** Driven on a queued and a failed job: one dead end step and a
+wrong remedy, with nothing changed or spawned. Nobody is blocked, since the
+cancel works, and a rebind got past its open work check after it. The two jobs
+known to exist were dropped by Phillip, who was offered this refusal.
+
+**Closes when:** the resume of a job this build does not register says its verb
+may have been removed and names the cancel for an open one. Ledger only.
+
+---
+
+## R-2959. The label worker still shares its reads across a job's items and reads a run id from the payload, which only a queued sweep needed
+
+**Found:** at the review of #1367, U1073, 2026-12-23.
+
+**The mechanism.** The one job the label worker in `src/cratekit/label/cli.py`
+now serves is `label.import`, always one item and no run id in its payload. The
+per job caches it keeps across items, and the payload's half of the run id it
+passes on, were for a sweep of every label. The worker's tests still queue
+several labels under the import's key, a shape no verb queues.
+R-884, on the same resume, closed when U1073 removed the retired verb.
+
+**Measured cost.** None to a person. The card kept the worker as it stands.
+
+**Closes when:** the worker is cut to one item, with its tests, or a verb
+queues several labels again. Ledger only.
+
+---
+
+## R-2960. A genre `tag suggest --catalogue` offers from Discogs does not say it was the release's genre and not a style.
+
+**Found:** at the review of #1756, U1210, 2026-12-23.
+
+**The mechanism.** A file's `tag folder` record says under `word_kind` whether Discogs' word was the release's style or, for a release with none, its lone genre Hip Hop or Jazz. The suggestions keep each catalogue's answer as a source and a word alone (`_asked_from` in `src/cratekit/tagging/suggest.py`), so the kind is dropped there, and `tag backlog` and `tag campaign` read the same answer. `tag retag` has never recorded a source's word.
+
+**Measured cost.** Driven through the lookup with a fake: Hip Hop with no style comes back as the genre Hip-Hop from the word Hip Hop, with nothing naming it a genre. A missing detail, never a false statement. The `tag backlog` and `tag campaign` halves were read and not driven.
+
+**Closes when:** those answers carry the kind, kept out of the plan's digest as the answers' words are. Ledger only.
+
+---
+
+## R-2961. A phone's request beside a rehearsal is still said to be the rehearsal's own write, through the library state listing
+
+**Found:** building #1755, U1209, 2026-12-23.
+
+**The mechanism.** `rehearsal_scoped.state_listing` lists every file under the
+live library state folder by size and time, before and after a rehearsal that
+witnesses it. The phones' answers store, `swipe/answers.db`, is under that
+folder in write ahead log mode, and the swipe service opens it for each
+request. A request in progress at either listing shows the store's log and
+shared memory files, and an answer sent during the rehearsal changes the store
+itself, so the two listings differ with nothing written by the rehearsal.
+U1209 corrected the same false alarm for the rekordbox database alone, as its
+card asks, and left this listing as strict as it was.
+
+**Measured cost.** Driven on a disposable library: the store opened while
+`rehearsal_scoped.rehearse` ran, with no answer written, ended the rehearsal
+`internal-error`, "a rehearsal changed the live library state
+(local/swipe/answers.db-shm, local/swipe/answers.db-wal), which rehearsal code
+must never touch; this is a defect, report it". The person is told something
+false and rehearses again. Nothing is written or lost. How often the service's
+requests meet a rehearsal on the Mac is unmeasured.
+
+**Closes when:** the listing reads that store as it reads the other state
+another process writes, without letting a rehearsal that wrote an answer pass
+unseen, and the refusal for state another process wrote does not name the
+rehearsal as its writer. It meets the board bar by (b), something false is
+said.
+
+---
+
+## R-2962. An account list served as the last sync left it hides an edit made on the account since, and a sync that writes the pair puts back the track a person took off
+
+**Found:** while building R-2942, #1771, 2026-12-23.
+
+**The mechanism.** A listing equal to what the pair's last sync recorded is taken
+with no further question, since nearly every pair of a pass reads so and asking
+of each would cost a request a pair. When a person has since swapped a track on
+the account and the provider still serves the list from before it, the sync
+plans as if the account had not changed.
+
+**Measured cost.** Driven on the stand in: a pair of three, one track swapped on
+the account, the old three served, and one track added in rekordbox. The sync
+wrote its addition; the next sync, read right, brought the person's new track
+into rekordbox and put the track they had taken off back on the account. With
+nothing changed in rekordbox nothing is written and the edit syncs later. No
+track is lost. The same before R-2942, and never seen live.
+
+**Closes when:** the check before the write also asks once more of each pair it
+is about to write, a request a written pair, or the version tag tells a stale
+read (A297). Ledger only: the removal is made again by hand.
+
+---
+
+## R-2963. A person's edit of an account playlist waits, called an old read, while the paged read lags it and the unpaged read is current
+
+**Found:** at the review of R-2942, #1771, 2026-12-23.
+
+**The mechanism.** Where the paged and unpaged reads differ and the unpaged one
+holds the count, it is the listing (U226). For six hours after a pair's sync a
+listing unlike what that sync left is asked about once more by an offset
+(`listing.start_is_stale`). If reads by offset lag as the paged read does, the
+answer is the old list and disagrees, and nothing says which of the two is old.
+
+**Measured cost.** Driven at the review: a pair of three, then a swap, an
+addition and a reorder on the account, every paged read old and the unpaged one
+right. Each was left out until the lag ended, where before R-2942 each synced,
+and the message calls the served list the older one. Nothing is written or lost,
+and the retry is named. The one paged lag measured was 13 minutes; whether a read
+from offset 1 lags with it is unmeasured.
+
+**Closes when:** A297's readings (#1748) say which read is current after a change.
+Ledger only: an edit syncs some minutes later than it could.
+
+---
+
+## R-2964. An old account list as long as its count is still planned from where only its first track was swapped, where the read from its second track is old too, or more than six hours after the pair's last sync
+
+**Found:** while building R-2942, #1771, 2026-12-23.
+
+**The mechanism.** `listing.start_is_stale` asks one read from offset 1, or
+from where a long list first differs, of a listing as long as its count, for a pair synced under `LATELY` ago whose listing
+is not what that sync left. Three shapes pass it. A swap of the first track
+alone, since every later offset serves the tracks the old list holds too, as
+R-2940 records of a short listing. A read from offset 1 as stale as the one from
+the start. And a stale read more than six hours after the write, which is not
+asked about at all; the longest one measured was two hours.
+
+**Measured cost.** The first driven through the verb on the stand in: a pair of
+three whose opening track was swapped in rekordbox, synced, then the old three
+served. The next sync took the new opening track out of the rekordbox playlist and
+put the old one back; the account kept the new list. The gate shows the change. The
+same before R-2942. None was seen live.
+
+**Closes when:** A297's readings (#1748) show that the version tag of a stale read
+differs from the playlist's current one, which would tell all three. Without that,
+the first closes by holding a pair whose list differs from what its last sync left
+in the first track alone, for the same six hours, which also holds a person's own
+swap of that one track on the account until then. Earns an issue: a playlist loses
+a track nobody removed.

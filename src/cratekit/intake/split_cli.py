@@ -78,7 +78,8 @@ def build(parser, entry) -> None:
         help=(
             "the succeeded intake playlist jobs these files were downloaded for, as crate "
             "job list names them; each becomes one INBOX playlist in its account playlist's "
-            "order, and a job that is not a succeeded playlist job on this library is refused"
+            "order, and a job that is not a succeeded playlist job on this library is "
+            "refused; a job that recorded no account name has it read from the account"
         ),
     )
     parser.add_argument(
@@ -292,7 +293,8 @@ def inbox_split(ctx) -> Envelope:
         return _rehearse(ctx, cfg, declared, plan, read, data, warnings, needed, verb)
     applied, found = rehearsal_scoped.asked(
         ctx, spec, verb, scope_key(plan), digest=plan.digest, plan=plan_lines(plan),
-        needed=needed, data=data, shown=facts(plan),
+        needed=needed, data=data,
+        shown={**facts(plan), **account_playlists.asked_facts(read.asked)},
     )
     if not applied:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=warnings)
