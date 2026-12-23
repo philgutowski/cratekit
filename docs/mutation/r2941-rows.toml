@@ -332,3 +332,25 @@ old = '''    if held.left is not None:
         return "its last write recorded no snapshot"
 '''
 new = ''''''
+
+[[rows]]
+id = "R33_skipped_side_after_an_order"
+description = "_settle: a write with rekordbox skipped that sent an order says nothing of what it left"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unconfirmed_add.py"]
+old = '''            if not one.snapshot:
+'''
+new = '''            if one.snapshot:
+'''
+
+[[rows]]
+id = "R34_order_held_unsaid"
+description = "_write_account: an order held back beside an unconfirmed add is not said"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_unconfirmed_add.py"]
+old = '''        done.order_held = bool(one.account_order)
+'''
+new = '''        done.order_held = False
+'''

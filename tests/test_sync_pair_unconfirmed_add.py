@@ -108,7 +108,7 @@ def test_an_empty_answer_and_a_stale_read_back_leave_the_pair_pending(sitting):
     assert sitting.pair().links["t3"] == "3", "the row it added is no longer known as its track"
     assert pair_model.PENDING not in {one["code"] for one in done["warnings"]}, "no order was sent"
     (said,) = _said(done)
-    assert "GIG READY Opener" in said and "crate sync pair" in said
+    assert "GIG READY Opener" in said and "crate sync pair" in said and "order" not in said
     # The next sync, read right, finds it there, sends nothing and records it.
     sitting.right()
     exited(sync())
@@ -165,7 +165,8 @@ def test_an_order_owed_beside_an_unconfirmed_add_waits_for_the_next_sync(sitting
 
     sitting.monkeypatch.setattr(AnsweringClient, "playlist", older)
     done = exited(sync())
-    assert done["data"]["totals"]["pending"] == [sitting.account_id] and _said(done)
+    assert done["data"]["totals"]["pending"] == [sitting.account_id]
+    assert "sends the order of 1 of them, not sent now" in _said(done)[0]
     assert sitting.provider.moves == [] and sitting.base() == ("t1", "t2")
     sitting.monkeypatch.setattr(AnsweringClient, "playlist", real)
     sitting.provider.counted_before = False
@@ -203,21 +204,26 @@ def test_an_old_list_as_long_as_its_count_is_not_planned_from_after_a_pending_pa
     assert sitting.pair().left is None, "what the pending write left outlived the snapshot"
 
 
-def test_an_old_list_is_not_planned_from_after_a_write_with_rekordbox_skipped(sitting):
+@pytest.mark.parametrize("asked", (("2", "4", "3"), ("4", "3", "2")), ids=("no-order", "an-order-sent"))
+def test_an_old_list_is_not_planned_from_after_a_write_with_rekordbox_skipped(sitting, asked):
     """That write moves no snapshot either, however right its read back."""
     sitting.provider.stale = False
+    sitting.add("4")
+    exited(sync())
     sitting.world.rekordbox_remove(sitting.rekordbox, "1")
     sitting.add("3")
+    _reordered(sitting.world, sitting.rekordbox, *asked)
+    wanted = [f"t{one}" for one in asked]
     exited(gated(VERB, rekordbox="skip"))
-    assert sitting.provider.members == ["t2", "t3"] == list(sitting.pair().left)
-    assert sitting.base() == ("t1", "t2")
+    assert sitting.provider.members == wanted == list(sitting.pair().left)
+    assert sitting.base() == ("t1", "t2", "t4")
     sitting.another_process()
-    sitting.provider.old = ["t1", "t2"]
+    sitting.provider.old = ["t1", "t2", "t4"]
     assert "sync-pair-left-out" in str(sync())
     sitting.right()
     exited(sync())
-    assert sitting.provider.members == ["t2", "t3"] == list(sitting.base())
-    assert sitting.world.held(sitting.rekordbox) == ["2", "3"] and sitting.pair().left is None
+    assert sitting.provider.members == wanted == list(sitting.base())
+    assert sitting.world.held(sitting.rekordbox) == list(asked) and sitting.pair().left is None
 
 
 def test_a_swap_read_back_from_before_all_of_it_leaves_the_pair_pending(sitting):

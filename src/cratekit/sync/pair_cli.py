@@ -995,7 +995,13 @@ def sync_pair(ctx) -> Envelope:
                     f"provider's answer did not name them and it served the playlist from "
                     f"before the add, so each pair is pending and nothing is recorded as "
                     f"synced for it; wait a few minutes, then run crate sync pair again, "
-                    f"which adds only what is not there: "
+                    f"which adds only what is not there"
+                    + (
+                        f" and sends the order of {held_back} of them, not sent now"
+                        if (held_back := sum(one.order_held for one in unconfirmed))
+                        else ""
+                    )
+                    + ": "
                     + "; ".join(one.name or one.account_id for one in unconfirmed)
                 ),
             }

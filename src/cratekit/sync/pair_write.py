@@ -66,6 +66,8 @@ class Done:
     unconfirmed: tuple[str, ...] = ()
     #: R-2941. What a write left pending is known to have left on the account.
     left: tuple[str, ...] = ()
+    #: R-2941. Whether an order was owed beside an add not known whole, and not sent.
+    order_held: bool = False
 
     @property
     def wrote(self) -> bool:
@@ -731,14 +733,16 @@ def _write_account(
             return None
     if done.unconfirmed:
         # R-2941. WHETHER THESE LANDED IS NOT KNOWN, so no list is recorded as the
-        # account's side: a base without a track that landed reads it, taken off
-        # there before the next sync, as one to put back. NOR IS AN ORDER SENT, since
+        # account's side: a base without a track that landed would read it, taken off
+        # there at any time after, as one to put back. The next sync that reads it
+        # there ends that. NOR IS AN ORDER SENT, since
         # a reading that lags the add agrees with what is remembered, and an order
         # planned from it is recorded without the track. It is recorded as begun with
         # no move sent, so the next plan finishes the person's order (U225).
         done.pending = True
         done.name = one.name
         done.left = start
+        done.order_held = bool(one.account_order)
         if one.account_order and steps.steps is not None:
             begin_order(None)
         return None
@@ -919,6 +923,9 @@ def _settle(cfg: config.Config, done: Sequence[Done]) -> None:
                 rekordbox_after=settle.rekordbox_after,
                 account_after=reading,
             )
+            if not one.snapshot:
+                # R-2941. A side skipped at its gate, as :func:`apply_pair` keeps it.
+                pairs.PairStore(cfg).leave(settle.one.target.account_id, reading, at=timestamp())
             settle.steps.mark(STEP_DONE, one.account_id or settle.one.target.key)
             settle.steps.let_go()
             continue
