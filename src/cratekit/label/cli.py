@@ -810,10 +810,10 @@ def _listed(
         declared = getattr(playlist, "num_tracks", None)
         window = listing.WINDOW_AGREES
         if current:
-            unpaged = listing.playlist_tracks_unpaged(
-                playlist, beside=len(rows), pages_read=pages
-            )
             paged = [listing.row_id(row) for row in rows]
+            unpaged = listing.playlist_tracks_unpaged(
+                playlist, beside=len(rows), pages_read=pages, window=paged
+            )
             window = listing.judge_window(
                 paged, [listing.row_id(row) for row in unpaged], declared
             )

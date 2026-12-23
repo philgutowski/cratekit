@@ -692,7 +692,7 @@ class TidalAccount(Reads):
             for track in self._read(
                 f"read the playlist {playlist_id}",
                 lambda: listing.playlist_tracks_unpaged(
-                    playlist, beside=len(paged), pages_read=pages
+                    playlist, beside=len(paged), pages_read=pages, window=paged
                 ),
             )
         ]

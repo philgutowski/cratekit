@@ -688,7 +688,8 @@ def _is_count(declared: Any) -> bool:
 
 
 def playlist_tracks_unpaged(
-    playlist: Any, *, beside: int = 0, pages_read: Sequence[tuple[int, int]] = (), **retry: Any
+    playlist: Any, *, beside: int = 0, pages_read: Sequence[tuple[int, int]] = (),
+    window: Sequence[str] = (), **retry: Any,
 ) -> list[Any]:
     """The client's own read of a playlist with no window, as served now (U226).
 
@@ -702,6 +703,10 @@ def playlist_tracks_unpaged(
     playlist are not measured live. :func:`judge_window` holds the result to the
     declared count, and a signature fault raises :class:`ListingNotPaginated`.
 
+    BEFORE IT JOINS ANYTHING it asks once from the second track, which must serve the
+    rest of the first answer again: a start from before a change can still end on the
+    track that stands there now, so the last track alone proves nothing (R-2943).
+
     ``beside`` is how many tracks the window read. Above the declared count it says
     the count is stale and ends nothing (U1201), so the walk goes on past it to a
     short page: otherwise a first page alone could read as the whole playlist.
@@ -710,6 +715,10 @@ def playlist_tracks_unpaged(
     where this read's first answer ends, neither was cut by a page size, so walking
     on could join tracks from before a change to the ones after it. The first answer
     is returned alone, for :func:`read_is_stale` to tell what is missing (R-2926).
+
+    ``window`` is the window's track ids. Where the two reads differ at the first
+    track and hold the same second, one of them has a first track from before a
+    change and no later offset can tell which, so nothing is joined (R-2943).
     """
     def call(offset: int) -> Callable[[int, int], Any]:
         def ask(_limit: int, _offset: int) -> Any:
@@ -734,21 +743,28 @@ def playlist_tracks_unpaged(
     if step == first < min(declared, PAGE_SIZES["playlist_tracks"]):
         return rows
     tag = getattr(playlist, "_etag", None)
+
+    def after(offset: int, held: Sequence[Any]) -> list[Any] | None:
+        """The answer from ``offset``, or ``None`` when it does not begin with ``held``."""
+        page = list(fetch_with_retry(call(offset), limit=0, offset=offset, **retry) or [])
+        same = [row_id(row) for row in page[: len(held)]] == [row_id(row) for row in held]
+        if getattr(playlist, "_etag", None) != tag:
+            # U1201. THE TAG OF THE TRACKS ANSWERED, not of the page refused, or
+            # a write by these positions is answered as if they had moved on.
+            playlist._etag = tag
+            return None
+        return page if same else None
+
+    if len(rows) < declared or beside > declared:
+        ids = [row_id(row) for row in rows]
+        other_first = list(window[1:2]) == ids[1:2] and window[0] != ids[0]
+        if other_first or after(1, rows[1:]) is None:
+            return rows
     for _ask in range(max(declared, PAGE_CAPS["playlist_tracks"])):
         if len(rows) >= declared and beside <= declared:
             break
-        offset = len(rows) - 1
-        page = list(fetch_with_retry(call(offset), limit=0, offset=offset, **retry) or [])
-        if (
-            not page
-            or len(page) > step
-            or row_id(page[0]) != row_id(rows[-1])
-            or getattr(playlist, "_etag", None) != tag
-        ):
-            if getattr(playlist, "_etag", None) != tag:
-                # U1201. THE TAG OF THE TRACKS ANSWERED, not of the page refused, or
-                # a write by these positions is answered as if they had moved on.
-                playlist._etag = tag
+        page = after(len(rows) - 1, rows[-1:])
+        if page is None or len(page) > step:
             break
         rows.extend(page[1:])
         if len(page) < step:
@@ -795,6 +811,11 @@ def read_is_stale(
     differs. An empty page has no end to ask from but the offset just asked, so it
     is asked one track to the side.
 
+    A FULL PAGE HIDES NOTHING OF ITS OWN BUT CAN BE STALE ITSELF, joined to the
+    page after it with no short end to ask from (R-2943). It is asked from one
+    track past its start alone, and the answer must be the rest of the page and then
+    the track after it: with no place hidden, a track put before them shows.
+
     A yes or no, never the tracks: the two reads may be of different moments, so
     no caller may join them into a listing to write from.
     """
@@ -804,9 +825,17 @@ def read_is_stale(
         return False
     size = PAGE_SIZES["playlist_tracks"]
     ask = _paged_caller(playlist, "tracks")
+    at = 0
     for offset, served in pages_read:
         ended = offset + served
-        if served >= size or ended >= declared:
+        rest, at = at + 1, at + served
+        if served >= size:
+            page = fetch_with_retry(ask, limit=size, offset=offset + 1, **retry) or []
+            beyond = [row_id(row) for row in page]
+            if len(beyond) < served - 1 or beyond != held[rest : rest + len(beyond)]:
+                return True
+            continue
+        if ended >= declared:
             continue
         for start in (ended, offset + 1) if served else (max(offset - 1, 1),):
             page = fetch_with_retry(ask, limit=size, offset=start, **retry) or []

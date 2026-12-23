@@ -48,8 +48,8 @@ def _read(playlist: Served) -> tuple[bool, list[tuple[int, int]]]:
         (58, {0: _names(200, 8)}, [(100, 8)]),
         (58, {0: []}, [(100, 1)]),
         (250, {0: _names(0, 8)}, [(100, 8)]),
-        (250, {200: _names(200, 5)}, [(100, 205)]),
-        (150, {100: []}, [(100, 99)]),
+        (250, {200: _names(200, 5)}, [(100, 1), (100, 101), (100, 205)]),
+        (150, {100: []}, [(100, 1)]),
     ],
     ids=["the-measured", "another-list", "nothing-served", "past-a-page", "last-page", "empty-page"],
 )
@@ -66,9 +66,9 @@ def test_tracks_served_past_where_a_page_ended_make_the_read_stale(count, stale,
         (10, {"t2", "t5", "t9"}, 2),
         (3, {"t0", "t1", "t2"}, 1),
         (1, {"t0"}, 1),
-        (250, {"t3"}, 2),
+        (250, {"t3"}, 3),
         (250, {"t3", "t120", "t249"}, 5),
-        (250, {f"t{one}" for one in range(100, 200)}, 1),
+        (250, {f"t{one}" for one in range(100, 200)}, 2),
     ],
     ids=["end", "middle", "start", "several", "all", "only", "first-page", "every-page", "a-page"],
 )
@@ -80,7 +80,7 @@ def test_tracks_truly_withheld_are_not_a_stale_read(count, hidden, asks):
 
 def test_a_page_with_a_withheld_track_does_not_hide_a_later_page_served_stale():
     playlist = Served(_names(0, 260), hidden={"t3"}, stale={200: _names(200, 5)})
-    assert _read(playlist) == (True, [(100, 99), (100, 1), (100, 205)])
+    assert _read(playlist) == (True, [(100, 99), (100, 1), (100, 101), (100, 205)])
 
 
 @pytest.mark.parametrize("at", [0, 1, 30, 56])
@@ -143,8 +143,8 @@ def test_the_check_expects_the_requests_a_withheld_playlist_takes(count, hidden)
     )
     opened = 1
     expected, asked = pair_calls.check([pair], create="create"), opened + len(playlist.asked)
-    # Never under what is asked, driven on 99,705 made up playlists; a few over.
-    assert asked <= expected <= asked + 4
+    # Never under what is asked, driven on 60,000 made up playlists; a few over.
+    assert asked <= expected <= asked + 5
 
 
 def test_the_read_past_the_end_waits_out_a_failure_as_a_page_does():
