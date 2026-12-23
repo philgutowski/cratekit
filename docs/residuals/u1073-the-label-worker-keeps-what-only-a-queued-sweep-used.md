@@ -9,6 +9,7 @@ now serves is `label.import`, always one item and no run id in its payload. The
 per job caches it keeps across items, and the payload's half of the run id it
 passes on, were for a sweep of every label. The worker's tests still queue
 several labels under the import's key, a shape no verb queues.
+R-884, on the same resume, closed when U1073 removed the retired verb.
 
 **Measured cost.** None to a person. The card kept the worker as it stands.
 
