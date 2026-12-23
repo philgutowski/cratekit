@@ -279,7 +279,8 @@ reason. A word already saved as an alias has one answer and is **settled**. A
 row whose file is not here is in no cause and counted as **unread**; a routed
 row `tag rows` would give a word no folder takes is **joining**. The report
 writes nothing; `crate tag campaign` (U294) applies it under one gate, each
-step through its own verb, writing only the rows the backlog showed.
+step through its own verb, writing only the rows the backlog showed, once its
+own `--rehearse` covered the plan (U1195).
 
 *Avoid:* adoption's **withheld**, which is a routed row the plan will not place.
 
@@ -348,8 +349,8 @@ shipped template `taxonomy.template` names is only its starting point and the
 fallback when no copy exists. `taxonomy.origin.toml` records the template
 name and the hash of what setup copied, so doctor tells a copy that fell behind
 (INFO) from one a person edited (OK). `crate taxonomy upgrade` adds the shipped
-buckets and sub classes the copy lacks and raises `schema_version`, gated, with
-a dated backup; an entry it cannot add cleanly is **held** and names the edit.
+buckets and sub classes the copy lacks, and the vocabulary rows shipped after a
+table it holds, and raises `schema_version`, gated, with a dated backup; an entry it cannot add cleanly is **held** and names the edit.
 
 ### Genre Favorites
 The `Favorites` playlist inside each genre folder: the folder's tracks that are
@@ -667,7 +668,10 @@ dislike takes out of the collection, whose heart `swipe unheart` takes off
 ### Withheld
 A track the provider counts in a collection but leaves off every page (usually
 unplayable). Listings report "N declared, M listed, K withheld by the provider"
-and carry the shortfall beside the rows; which tracks is never known.
+and carry the shortfall beside the rows; which tracks is never known. A listing
+short because its read is **stale** is not withheld: `sync pair` asks again from
+where it ended, and tracks it had not listed mean the read is from before a recent
+change (R-2926).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).
@@ -1507,7 +1511,8 @@ rekordbox routing folder, the Favorites folder, INBOX or the top level WIP folde
 one private playlist per rekordbox playlist (`<Folder> <Playlist>`, a WIP
 subfolder's as `<Subfolder> <Playlist>`), kept equal each run. Unmatched rows
 are named, never substituted. A batch leaving INBOX has its mirrored playlist
-removed. An edit on the account to a WIP playlist is held, never carried. An ISRC tie is matched to the lowest provider id after narrowing.
+removed, unless it may hold an edit no organize took, when it is left and named
+(R-2917). An edit on the account to a WIP playlist is held, never carried. An ISRC tie is matched to the lowest provider id after narrowing.
 A `--pairs` sync pass leaves it planned at its gate, last (U1159).
 
 *Avoid:* an export (one way, add only) or a pair (both ways).
@@ -1526,13 +1531,18 @@ The rekordbox copy of a downloaded custom playlist (`sync/twins.py`,
 `crate sync twins`): named as on the account less any old `DOWNLOADED `, in
 `Custom Playlists <year>` beside INBOX, paired with the account playlist, or in
 its **home**, the rekordbox top level folder named as the account folder that
-lists the playlist (U1133, `twins.home_of`), where `sync twins` also moves one
-already landed. Never rotated. A playlist taken with every track already owned lands nothing, so its
+lists the playlist (U1133, `twins.home_of`), or, for an account folder
+`outbound.twin_homes` maps, the folder of its name inside the rekordbox top
+folder it is mapped to, `GUEST / Guest Inbox` (a **mapped home**, U1204);
+`sync twins` also moves one already landed there, and from one mapped home to
+another when its account playlist changed folder. Never rotated. A playlist taken with every track already owned lands nothing, so its
 twin is made by its job, `crate sync twins --job` (U1116), which a night pass
 and the menu bar app's Sync plan at its gate for the app to answer (R-2667),
 unless a landing of the same pass claims it and makes its twin (U1139). A
 playlist taken by hand gets its twin by its job too, once the tracks it lacked
-have landed, read against the library as it stands (U1168).
+have landed, read against the library as it stands (U1168). Its rows are found
+by the job's own reading of the music files when the database names none
+(U1206, `sync/track_rows.py`), since a landing leaves a row's ISRC empty.
 
 *Avoid:* the INBOX playlist, or a mirror.
 

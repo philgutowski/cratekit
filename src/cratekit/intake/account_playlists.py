@@ -3,7 +3,9 @@
 Each playlist a pass swept on the streaming account becomes an INBOX playlist
 of its own (U175) holding every track of it the library holds (U128). What a
 playlist asked for is read from its job, never from the account again, and a
-job with no recorded name, or the hearts, claims nothing.
+pass's job with no recorded name, or the hearts, claims nothing. A job named
+outright that recorded none has its name, and nothing else, read from the
+account (U1205, :func:`named_jobs`).
 
 A FILE IS TIED TO A ROW BY THE PRODUCT'S OWN MATCH RULE over the files the
 landing planned and nothing else, since ``acquire download`` stamps no id and
@@ -397,8 +399,15 @@ def playlist_jobs(cfg: config.Config, pass_name: str) -> tuple[tuple[jobs.Job, s
 
 
 def account_of(job: jobs.Job) -> str:
-    """The account's identifier for the playlist the job was queued for."""
-    return str((job.payload or {}).get(intake_cli.SOURCE) or "")
+    """The account's identifier for the playlist the job was queued for.
+
+    AS THE SWEEP'S CURSOR READS IT, since a job queued by hand froze the URL a
+    person typed (U1205): the landing records this, and ``sync pair`` and the
+    twins look that record up by identifier.
+    """
+    from cratekit.sync import playlists  # noqa: PLC0415 - sync imports this package
+
+    return playlists.recorded_as(job)
 
 
 def read_source(store, job: jobs.Job, name: str) -> Source:
@@ -642,19 +651,24 @@ def unclaimed(files: Sequence[Path], claimed: Iterable[Claimed]) -> tuple[Path, 
 JOBS_UNUSABLE = "intake-jobs-unusable"
 
 
-def _job_refused(job_id: str, why: str, *, flag: str = "--jobs") -> Exception:
+def _job_refused(
+    job_id: str, why: str, *, flag: str = "--jobs", steps: Sequence[str] = (),
+    inner: Any = None,
+) -> Exception:
+    """The refusal of one job by name; ``inner`` is the account's own, whose remedy it takes."""
     from cratekit.core.cause import Remedy, refuse  # noqa: PLC0415 - kept beside its one use
 
     return refuse(
         JOBS_UNUSABLE,
         f"{flag} named {job_id!r}, which {why}, so nothing was planned or moved",
-        remedy=Remedy.FIX_COMMAND_LINE,
-        steps=(
+        remedy=Remedy.FIX_COMMAND_LINE if inner is None else inner.remediation.remedy,
+        steps=tuple(steps) or (
             "name only succeeded intake playlist jobs of this library queued by hand, as "
             "crate job list names them, one per account playlist; a pass's jobs take --pass",
         ),
         origin=("intake.account_playlists",),
         detail={"job": job_id},
+        inner=inner,
     )
 
 
@@ -671,22 +685,90 @@ def _job_or_none(store, job_id: str) -> jobs.Job | None:
         raise
 
 
-def named_jobs(cfg: config.Config, job_ids: Sequence[str]) -> tuple[tuple[jobs.Job, str], ...]:
+#: The gate fact naming each name read from the account rather than off its job (U1205).
+ASKED_FACT = "names read from the account"
+
+
+def _asked_or_refuse(cfg: config.Config, unnamed: Sequence[jobs.Job]) -> dict[str, str]:
+    """Each job that recorded no name to the account's own name for its playlist, or the refusal.
+
+    ONE LISTING NAMES THEM ALL, the sweep's own reading (U1205). NOT ANSWERED
+    IS NOT NOT LISTED: each refuses in its own words with its own way on.
+    """
+    from cratekit.core.cause import CratekitError  # noqa: PLC0415 - kept beside its one use
+    from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
+    from cratekit.sync import playlists  # noqa: PLC0415 - sync imports this package
+
+    if not unnamed:
+        return {}
+    try:
+        names = playlists.account_names(catalogue.resolve(cfg))
+    except CratekitError as exc:
+        raise _job_refused(
+            unnamed[0].job_id,
+            f"recorded no account playlist name, and the account could not be asked for it "
+            f"({exc.cause.message})",
+            steps=(
+                *exc.cause.remediation.steps,
+                "run this again once the account answers, or leave the job out",
+            ),
+            inner=exc.cause,
+        ) from exc
+    found: dict[str, str] = {}
+    for job in unnamed:
+        identity = account_of(job)
+        name = names.get(identity, "")
+        if not name.strip():
+            held = "gives it no name" if identity in names else "does not list it as its own"
+            raise _job_refused(
+                job.job_id,
+                f"recorded no account playlist name for {identity}, and the account {held}, "
+                f"so its playlist cannot be named",
+                steps=(
+                    f"leave {job.job_id} out: its tracks land, or stay, where they do without it",
+                    "or, when the account holds the playlist under another identifier, queue "
+                    "that one with crate intake playlist, run its job and name it instead",
+                ),
+            )
+        found[job.job_id] = name
+    return found
+
+
+def asked_names(named: Sequence[tuple[jobs.Job, str]]) -> tuple[tuple[str, str], ...]:
+    """Each job whose name was read from the account, and that name (U1205)."""
+    return tuple((job.job_id, name) for job, name in named if _named(job) is None)
+
+
+def asked_facts(asked: Sequence[tuple[str, str]]) -> dict[str, list[str]]:
+    """The gate's fact for :func:`asked_names`, nothing when every job recorded its own."""
+    if not asked:
+        return {}
+    return {ASKED_FACT: [f"{name!r} for {job_id}, which recorded none" for job_id, name in asked]}
+
+
+def named_jobs(
+    cfg: config.Config, job_ids: Sequence[str], *, asked: Sequence[tuple[str, str]] = ()
+) -> tuple[tuple[jobs.Job, str], ...]:
     """Each job named outright and the account's name for it, in queue order, no report read (U1171).
 
     THE SECOND SOURCE OF CLAIMS beside a pass's jobs: the same jobs a pass would
     have queued, named by hand. EACH REFUSES BY NAME unless it is a SUCCEEDED
-    account playlist job of this library with a recorded name, queued by hand
-    and so carrying no run (a pass's job is its pass's claim), so a landing or
-    a split never guesses which playlist its files came from. In the order the
-    jobs were queued, as a pass's are, so the order typed is never another plan.
+    account playlist job of this library, queued by hand and so carrying no
+    run (a pass's job is its pass's claim) and no source (a verb's job is part
+    of a playlist that verb keeps), so a landing or a split never guesses which playlist its files came from. In the order the jobs were
+    queued, as a pass's are, so the order typed is never another plan.
+
+    A RECORDED NAME IS NEVER ASKED FOR AGAIN. A job that recorded none, queued
+    before U1205, has it read from the account once every job is judged
+    (:func:`_asked_or_refuse`); ``asked`` is what :func:`asked_names` said of
+    this plan already, so taking it again asks nothing.
     """
     from cratekit.intake import missing_cli  # noqa: PLC0415 - missing_cli imports this module
 
     wanted = tuple(dict.fromkeys(str(one).strip() for one in job_ids))
     if not wanted:
         raise _job_refused("", "is no job")
-    found: list[tuple[jobs.Job, str]] = []
+    found: list[jobs.Job] = []
     with jobs.open_store() as store:
         for job_id in wanted:
             job = _job_or_none(store, job_id)
@@ -707,15 +789,24 @@ def named_jobs(cfg: config.Config, job_ids: Sequence[str]) -> tuple[tuple[jobs.J
                     f"a pass queued, so its landing and refill take --pass "
                     f"{missing_cli.synced_name(run)}",
                 )
+            queued_by = str((job.payload or {}).get("source_id") or "")
+            if queued_by:
+                # A VERB'S JOB UNDER NO PASS (U1205 review), ``sync pair``'s or the
+                # account mirror's: the tracks its playlist lacked, never the whole
+                # playlist, which that verb keeps, ``sync mark --job``'s rule.
+                raise _job_refused(
+                    job_id,
+                    f"{queued_by} queued, not crate intake playlist run by hand, so it "
+                    f"holds part of its playlist only",
+                )
             if job.state is not jobs.JobState.SUCCEEDED:
                 raise _job_refused(job_id, f"is {job.state}, not succeeded")
-            name = _named(job)
-            if name is None:
-                raise _job_refused(
-                    job_id, "recorded no account playlist name, so no INBOX playlist is its"
-                )
-            found.append((job, name))
-    return tuple(sorted(found, key=lambda one: (one[0].created, one[0].job_id)))
+            found.append(job)
+    found.sort(key=lambda one: (one.created, one.job_id))
+    names = dict(asked)
+    unnamed = [job for job in found if _named(job) is None and job.job_id not in names]
+    names.update(_asked_or_refuse(cfg, unnamed))
+    return tuple((job, _named(job) or names[job.job_id]) for job in found)
 
 
 def job_sources(

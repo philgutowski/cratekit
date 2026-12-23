@@ -451,9 +451,16 @@ def test_a_24_bit_difference_below_16_bits_is_another_digest(tmp_path):
     assert decode.pcm_digest(loud) != decode.pcm_digest(off)
 
 
+#: The two refusals a damaged two second FLAC may bring, one per release (U1207):
+#: ffmpeg 9.0.2 complains and exits 183, ffmpeg 6.1 drops the frame unsaid.
+_DAMAGE_REFUSED = r"could not decode the file|its header declares 2\.000 s"
+
+
 def test_a_flac_with_a_frame_ffmpeg_drops_unsaid_has_no_digest(tmp_path):
     """ffmpeg 6.1 exits 0 and says nothing over a zeroed stretch of a FLAC, so
-    only the length its header declares shows it."""
+    only the length its header declares shows it; ffmpeg 9.0.2 complains and
+    exits 183, so the decode is refused before the lengths are compared. The
+    stand in decoder below holds the length check on every release."""
     out = tmp_path / "whole.flac"
     ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=2", str(out))
     assert decode.pcm_digest(out)
@@ -462,20 +469,22 @@ def test_a_flac_with_a_frame_ffmpeg_drops_unsaid_has_no_digest(tmp_path):
     data[middle : middle + 2000] = bytes(2000)
     damaged = tmp_path / "damaged.flac"
     damaged.write_bytes(bytes(data))
-    with pytest.raises(decode.DecodeFailed, match="its header declares 2.000 s"):
+    with pytest.raises(decode.DecodeFailed, match=_DAMAGE_REFUSED):
         decode.pcm_digest(damaged)
 
 
 def test_one_dropped_flac_frame_is_enough(tmp_path):
-    """Far under a tenth of a second, which only a header counting samples can show."""
+    """Far under a tenth of a second: where ffmpeg says nothing, as 6.1 does, only a
+    header counting samples can show it."""
     out = tmp_path / "whole.flac"
     ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-frame_size", "576", str(out))
+    assert decode.pcm_digest(out)
     data = bytearray(out.read_bytes())
     middle = len(data) // 2
     data[middle : middle + 40] = bytes(40)
     damaged = tmp_path / "damaged.flac"
     damaged.write_bytes(bytes(data))
-    with pytest.raises(decode.DecodeFailed, match="its header declares 2.000 s"):
+    with pytest.raises(decode.DecodeFailed, match=_DAMAGE_REFUSED):
         decode.pcm_digest(damaged)
 
 
@@ -518,12 +527,17 @@ def test_a_decode_that_never_ends_is_killed_and_has_no_digest(tmp_path, monkeypa
         decode.pcm_digest(whole)
 
 
-@pytest.mark.parametrize(("suffix", "short"), [("wav", 0.01), ("m4a", 0.3)])
+@pytest.mark.parametrize(("suffix", "short"), [("wav", 0.01), ("flac", 0.01), ("m4a", 0.3)])
 def test_a_decode_shorter_than_its_header_has_no_digest(tmp_path, monkeypatch, suffix, short):
-    """A counted header is held to the sample, a padded one to a tenth of a second."""
+    """A counted header is held to the sample, a padded one to a tenth of a second.
+
+    The decoder is a stand in that ends early and says nothing, so the check is
+    reached whatever the installed ffmpeg says of a damaged file (U1207)."""
     source = write_wav(tmp_path / "source.wav", pcm16(1.0))
     if suffix == "m4a":
         source = encode_m4a(tmp_path, source, "aac")
+    elif suffix == "flac":
+        source = _encoded(tmp_path, "source.flac", pcm16(1.0))
     less = tmp_path / "less.out"
     ffmpeg("-i", str(write_wav(tmp_path / "less.wav", pcm16(1.0 - short))),
            "-c:a", "pcm_s32le", "-bitexact", "-f", "wav", str(less))

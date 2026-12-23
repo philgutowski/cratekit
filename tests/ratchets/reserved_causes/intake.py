@@ -98,6 +98,7 @@ KEBAB_LITERALS = {
     'intake/cli.py': [
         'intake-artifacts',
         'intake-hearts-withheld',
+        'intake-playlist-unnamed',  # 2026-12-23, U1205: a job queued with no account name read.
         'intake-playlist-withheld',
         'intake-set-account',
         'intake-staging',
@@ -154,6 +155,7 @@ KEBAB_LITERALS = {
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/land_native.py': [
         'account-archive',
+        'custom-playlist-twins-folder-absent',  # 2026-12-22, U1204
         'custom-playlist-twins-homes-unread',  # 2026-12-17, U1133
         'custom-playlist-twins-left',
         'differs-in-paths',  # 2026-12-01, U964: the rehearsal's verdicts.

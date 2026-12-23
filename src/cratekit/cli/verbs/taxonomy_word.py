@@ -27,6 +27,7 @@ from cratekit.core import active_taxonomy, config, tags, taxonomy, taxonomy_upgr
 from cratekit.core import taxonomy_word as word_edit
 from cratekit.core.cause import Outcome, refuse
 from cratekit.core.exit_codes import Remedy
+from cratekit.tagging import file_half
 from cratekit.tagging.tag import audio_files, file_genres
 from cratekit.tagging.tag import relative as relative_to
 
@@ -317,7 +318,9 @@ def _retag(items: tuple[FileItem, ...], display: str) -> _Written:
 
     A moved file is left, an unwritable one untouched, and one that does not
     read back named apart; nothing raises for one file, so the rest go on.
+    REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1195).
     """
+    file_half.assert_free(len(items))
     done = _Written()
     for item in items:
         if file_genres(item.path) != (item.current,):
@@ -371,13 +374,16 @@ def plan_alias(cfg: config.Config, word: str, genre: str, folder: str | None = N
 
 
 def apply_alias(
-    cfg: config.Config, spec: registry.GateSpec, run_id: str, planned: AliasPlan
+    cfg: config.Config, spec: registry.GateSpec, run_id: str, planned: AliasPlan,
+    *, files: bool = True,
 ) -> list[dict[str, str]]:
     """Save the alias, then retag its files, each read back; the sentences it says.
 
     The one apply path, shared with ``tag campaign`` (U294). ``write_copy``
     refuses stale when the copy moved since ``planned`` read it. A file that
     did not take the genre refuses once the rest are written, naming each.
+    ``files`` is False for the campaign's rehearsal alone, which saves the alias
+    to its area's own copy and retags no file (U1195).
     """
     path, root, fresh = planned.path, planned.root, planned.edit
     sentences: list[dict[str, str]] = []
@@ -397,6 +403,8 @@ def apply_alias(
             }
         )
 
+    if not files:
+        return sentences
     done = _retag(planned.files.of(WRITE), fresh.display)
     if done.moved or done.failed or done.wrong:
         parts = []

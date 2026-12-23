@@ -22,7 +22,7 @@ from typing import Any
 
 from cratekit.cli.output import digest_of
 from cratekit.core import config
-from cratekit.core.cause import Cause, CratekitError
+from cratekit.core.cause import Cause, CratekitError, refuse
 
 #: A step's states, one word each.
 PLANNED = "planned"
@@ -66,6 +66,14 @@ class Step:
     rehearse: Callable[[config.Config], dict[str, Any]] | None = None
     #: Why a rehearsal does not write the step, or leaves part of it out; empty when it writes it whole.
     unrehearsed: str = ""
+    #: How many rows each playlist this step joins or leaves holds once it wrote, by
+    #: id, for a step planned to run after it (R-2917).
+    rows_after: dict[str, int] = field(default_factory=dict)
+    #: The playlists a step that REFUSED holds a change to, by name, so a step that
+    #: would move one of them out of its reach is not planned (R-2917).
+    owed: frozenset[str] = frozenset()
+    #: The step this one was planned to run after, and never without (R-2917).
+    waits_on: Step | None = None
 
     @property
     def writes(self) -> bool:
@@ -96,6 +104,17 @@ class Step:
 def refused(key: str, title: str, cause: Cause) -> Step:
     """A step whose own precondition refused, shown with its reason."""
     return Step(key=key, title=title, state=REFUSED, detail=cause.message, cause=cause)
+
+
+def held_back(step: Step) -> CratekitError:
+    """The refusal of a step whose :attr:`Step.waits_on` did not land, with nothing of it written."""
+    before = step.waits_on.title if step.waits_on is not None else "the step before it"
+    return refuse(
+        "decision-stale",
+        f"{step.title!r} was planned to run after {before!r}, which did not land, so nothing "
+        f"of it was written; run organize again and approve what it shows now",
+        origin=("organize", "steps"), detail={"step": step.key},
+    )
 
 
 def planned_step(
@@ -302,5 +321,5 @@ def area_check(area: Area) -> dict[str, Any]:
 
 __all__ = [
     "APPLIED", "FAILED", "LISTED", "NOTHING", "ONLY_FACT", "PLANNED", "REFUSED", "Area", "Step",
-    "area_check", "check", "planned_step", "refused", "selection",
+    "area_check", "check", "held_back", "planned_step", "refused", "selection",
 ]

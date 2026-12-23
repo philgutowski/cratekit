@@ -715,6 +715,39 @@ def test_every_listed_style_names_a_folder_in_the_default_taxonomy(style):
     assert not TAXONOMY.is_too_coarse_as_source(written)
 
 
+#: U1208: the styles a pass left unmapped whose folder was already in the tree.
+LATER_STYLES = (
+    ("Contemporary R&B", "R&B", "rnb"),
+    ("Rhythm & Blues", "R&B", "rnb"),
+    ("RnB/Swing", "R&B", "rnb"),
+    ("Neo Soul", "Soul", "soul"),
+    ("Soul-Jazz", "Jazz", "jazz"),
+    ("Drum n Bass", "Breaks / D&B / Dubstep", "breaks_dnb_dubstep"),
+)
+
+
+@pytest.mark.parametrize("style, tag, bucket", LATER_STYLES)
+def test_a_style_whose_folder_exists_is_written_and_files_there(style, tag, bucket):
+    fetch = routed(search=results(61), releases={61: release(61, styles=(style,))})
+    hit = searcher(fetch)(ARTIST, TITLE)
+    assert (hit.genre, hit.source_genre) == (tag, style)
+    assert routing.resolve_bucket(TAXONOMY, tag).bucket_id == bucket
+
+
+def test_an_rnb_style_before_boogie_writes_rnb():
+    """Boogie, the second style, was the first that named a folder, so an R&B track took Nu Disco."""
+    fetch = routed(search=results(62), releases={62: release(62, styles=("RnB/Swing", "Boogie"))})
+    hit = searcher(fetch)(ARTIST, TITLE)
+    assert (hit.genre, hit.source_genre) == ("R&B", "RnB/Swing")
+
+
+@pytest.mark.parametrize("style", ["Tribal House", "Broken Beat", "Dub", "Alt-Pop"])
+def test_a_style_left_for_a_person_to_place_stays_unmapped(style):
+    fetch = routed(search=results(63), releases={63: release(63, styles=(style,))})
+    hit = searcher(fetch)(ARTIST, TITLE)
+    assert hit.genre is None and hit.source_genre == style
+
+
 def test_the_discogs_table_holds_only_words_the_aliases_did_not_file():
     """No row duplicates an alias; the measured nine, and four more from round one."""
     (table,) = [one for one in TAXONOMY.vocabularies if one.source == searchers.DISCOGS]
@@ -734,6 +767,7 @@ def test_the_discogs_table_holds_only_words_the_aliases_did_not_file():
         "Progressive Rock",
         "Progressive Metal",
         "Heavy Metal",
+        *(style for style, _tag, _bucket in LATER_STYLES),
     }
     plain = TAXONOMY.vocabulary(searchers.DISCOGS)
     assert plain is not None and set(plain) == {word.lower() for word in rows}

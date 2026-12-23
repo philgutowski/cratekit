@@ -9,6 +9,7 @@ which answers every name of this module.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Iterable, TypeVar
@@ -49,6 +50,9 @@ TWINS_LEFT = "custom-playlist-twins-left"
 
 #: The account's folders could not be read, so no twin's home was looked for (U1133).
 TWINS_HOMES_UNREAD = "custom-playlist-twins-homes-unread"
+
+#: A folder ``outbound.twin_homes`` names is not on the account (U1204).
+TWINS_FOLDER_ABSENT = "custom-playlist-twins-folder-absent"
 
 #: The item a native write appends for each favourites playlist it placed hearts in (U120).
 FAVORITES = "favorites"
@@ -496,13 +500,17 @@ def twin_facts(planned) -> str:
     return "; ".join(said)
 
 
-def twin_planned(fact: str, account_name: str) -> bool:
+def twin_planned(
+    fact: str, account_name: str, homes: Mapping[str, str] | None = None
+) -> bool:
     """Whether :func:`twin_facts`'s line names ``account_name``'s twin as made (U1139).
 
     Read back beside the line that writes it: a made twin is ``folder / name``,
     one left is ``account gets none: why``. Anything else reads as not planned,
     and so does a name another account playlist of the line gets none under,
-    since the line cannot say which of the two was made.
+    since the line cannot say which of the two was made. ``homes`` is
+    ``outbound.twin_homes``: a twin in a mapped home is ``top / folder / name``
+    (U1204), read by its whole folder since a name may hold a slash.
     """
     from cratekit.sync import twins
 
@@ -510,6 +518,12 @@ def twin_planned(fact: str, account_name: str) -> bool:
     entries = str(fact or "").split("; ")
     if any(twins.twin_name(entry.partition(" gets none: ")[0]) == name for entry in entries):
         return False
+    for folder, top in (homes or {}).items():
+        inside = f"{top} / {folder} / "
+        if f"{inside}{name}" in entries:
+            return True
+        # NOR IS IT ANOTHER'S whose own name begins as the inner folder's does.
+        entries = [entry for entry in entries if not entry.startswith(inside)]
     return any(
         sep and made == name
         for _folder, sep, made in (entry.partition(" / ") for entry in entries)
@@ -531,6 +545,9 @@ def _twin_notes(cfg: config.Config, rows, collection: native.NativeLanded) -> li
                 f"its year folder; crate sync twins moves each to its home once they can be",
             )
         )
+    absent = next((one.absent for one in planned if one.absent), ())
+    if absent:
+        notes.append(_note(TWINS_FOLDER_ABSENT, twins.absent_said(absent)))
     left = [one for one in planned if one.why]
     if left:
         notes.append(

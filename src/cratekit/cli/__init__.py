@@ -1190,7 +1190,9 @@ def _dispatched_in_scope(
         if kept and state is not None:
             cause = _with_run_continue(cause, state)
         resumable = (cause.code in gates.GATE_CODES or kept) and not parked
-        if state is not None and resumable:
+        # AN OFFER THE VERB WITHDREW BEFORE REFUSING STAYS WITHDRAWN (U1206), or
+        # a window would keep offering an Approve that can only be refused.
+        if state is not None and (resumable or state.withdrew):
             gates.save(state)
         if resumable or parked:
             outcome = Outcome.BLOCKED

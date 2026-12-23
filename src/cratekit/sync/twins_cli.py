@@ -22,11 +22,25 @@ this year's, whether or not it is filed or marked yet, on the same gate and
 rehearsal rule; one already paired is counted, not planned.
 ``crate sync land`` names each such playlist with this command.
 
+THE CHECK AND THE PLAN READ ONE ANSWER (U1206): a track the database names
+nowhere is looked for in the music files, as the job's check reads it, and is
+the row on the file found (``sync/track_rows.py``), in the backfill and with
+``--job`` alike. A track the job reads as owned with no row to hold is refused
+by name (:func:`refuse_unplaced`), never planned short, and a twin that would
+hold no track is left, so neither reaches the gate.
+
 EXISTING TWINS MOVE TO THEIR HOME (U1133): a twin a landing put in
 ``Custom Playlists <year>`` whose account playlist sits in an account folder
 named as a rekordbox top level folder (``twins.home_of``) is moved there, on
 the same gate, keeping its row, its pair, its rows and their order. With
 ``--job`` no move is planned, and the twin a job names is made in its home.
+
+``--moves`` PLANS THE MOVES ALONE (U1204), and makes no twin: the step a sync
+pass takes beside its pairs, so a twin whose account playlist changed folder
+follows it with no verb to remember. With no move owed it opens no gate. An
+account folder ``outbound.twin_homes`` names has its twins under the top
+folder it is mapped to, made in the same commit when absent; one the account
+does not hold is named, and its twins stay.
 
 ON THE REHEARSAL RULE (U1093): every item the backfill makes is new, a year
 folder, a twin playlist and its memberships, so a plan of those only adds, and goes
@@ -52,10 +66,10 @@ from typing import Any
 
 from cratekit.cli.output import Envelope, approving_actor, declared_gate
 from cratekit.core import analysis_store, config, rb_writer, session
-from cratekit.core.cause import Outcome
+from cratekit.core.cause import CratekitError, Outcome
 from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.sync import cli as sync_cli
-from cratekit.sync import twins
+from cratekit.sync import mark_cli, marks, track_rows, twins
 
 #: The gate, explicit: a write to the live library's playlist tree.
 APPROVE_GATE = "sync.twins.approve"
@@ -68,6 +82,8 @@ MISSING = "sync-twins-missing"
 MOVED = "sync-twins-moved"
 UNMOVED = "sync-twins-not-moved"
 SHORT = "sync-twins-listing-short"
+#: U1204. A folder ``outbound.twin_homes`` names is not on the account.
+ABSENT = "sync-twins-folder-absent"
 REHEARSED = "sync-twins-rehearsed"
 
 #: The verb on the rehearsal rule (U1093), as its records and refusals name it.
@@ -94,7 +110,16 @@ def build(parser, entry) -> None:
             "nothing is copied and the answer says skipped, adds only, and why; implies --rehearse"
         ),
     )
-    parser.add_argument(
+    only = parser.add_mutually_exclusive_group()
+    only.add_argument(
+        "--moves", action="store_true",
+        help=(
+            "plan only the moves: each twin in its Custom Playlists year folder, or in a "
+            "folder outbound.twin_homes maps, whose account folder now names another home; "
+            "no twin is made, and with no move owed no gate opens"
+        ),
+    )
+    only.add_argument(
         "--job", action="append", default=[], metavar="JOB_ID", dest="job",
         help=(
             "plan only the twin of the playlist this intake job took, by hand or in a "
@@ -109,23 +134,22 @@ def build(parser, entry) -> None:
 def classify(plan: twins.Backfill) -> rehearsal_rule.Classified:
     """The backfill's plan split into adds and changes, from its own twins (U1093).
 
-    A twin made is adds: a year folder made where none was, a twin playlist
+    A twin made is adds: a folder made where none was, a twin playlist
     made beside what the folder holds (made last, so no sibling is renumbered),
     and each membership of a twin. A twin moved to its home (U1133) is a
     change, one per move, so a plan holding one is rehearsed and its handle
     is not marked adds only. :func:`twins.assert_confined` reads from SQL
     that nothing else changed.
     """
-    made = plan.made
-    folders = {one.folder.year for one in made if not one.folder.folder_id}
-    adds = len(folders) + sum(1 + len(one.rows) for one in made)
+    adds = len(plan.new_folders) + sum(1 + len(one.rows) for one in plan.made)
     return rehearsal_rule.Classified(adds=adds, changes=len(plan.moved))
 
 
 def _named(
     cfg: config.Config, job_ids: Sequence[str], own: Mapping[str, str], excluded: Set[str]
-) -> list[tuple[str, str, str]]:
-    """The playlists ``--job`` names, as ``(year, id, name)``, or the refusal (U1116).
+) -> tuple[list[tuple[str, str, str]], list[Any]]:
+    """The playlists ``--job`` names, as ``(year, id, name)``, and each job as
+    :func:`mark_cli.twin_job` read it, or the refusal (U1116).
 
     Each job must have found every track already owned, or by hand have every
     track owned now or settled for good (:func:`mark_cli.twin_job`, U1168),
@@ -138,7 +162,7 @@ def _named(
     from cratekit.core import jobs
     from cratekit.intake import batch_name
     from cratekit.organize import filing
-    from cratekit.sync import mark_cli, mark_record
+    from cratekit.sync import mark_record
 
     this_year = str(batch_name.today().year)
     marked = mark_record.MarkRecord(cfg).taken()
@@ -170,7 +194,47 @@ def _named(
         )
         year = stamped if twins.YEAR.fullmatch(stamped) else this_year
         found.setdefault(one.identity, (year, one.identity, own[one.identity]))
-    return list(found.values())
+    return list(found.values()), wanted
+
+
+def _asked(jobs_read: Sequence[Any]) -> dict[str, dict[str, Any]]:
+    """What the jobs named own, by account playlist then track id, as each job froze it (U1206)."""
+    asked: dict[str, dict[str, Any]] = {}
+    for one in jobs_read:
+        asked.setdefault(one.identity, {}).update(one.owned)
+    return asked
+
+
+def refuse_unplaced(plan: twins.Backfill, jobs_read: Sequence[Any]) -> None:
+    """Refuse a plan whose job reads a track as owned that no library row was found for (U1206).
+
+    The check and the plan answer one question, so they can never both stand:
+    a twin short of a track its job counts owned would say it is missing. A
+    track two rows carry has its rows, and one deleted on purpose is settled,
+    so each is left off and named as every twin leaves it.
+    """
+    for one in jobs_read:
+        lost = [
+            miss
+            for twin in plan.twins
+            if twin.account_id == one.identity
+            for miss in twin.misses
+            if miss.remote_id in one.owned
+            and miss.why not in (twins.AMBIGUOUS, track_rows.DELETED)
+        ]
+        if not lost:
+            continue
+        raise mark_cli.blocked_twin(
+            f"job {one.job.job_id} reads {len(lost)} track(s) of {one.name} as owned that no "
+            f"rekordbox row was found for: " + "; ".join(miss.said() for miss in lost),
+            "bring each track named back into rekordbox, or take it off the account playlist",
+            "if the library no longer holds its file, take the playlist again with crate "
+            "intake playlist and land what that job lacks",
+            f"then run crate sync twins --job {one.job.job_id} again, or name the new job",
+            job_id=one.job.job_id,
+            playlist=one.identity,
+            unplaced=[miss.remote_id for miss in lost],
+        )
 
 
 def kept(cfg: config.Config) -> frozenset[str]:
@@ -192,6 +256,22 @@ def kept(cfg: config.Config) -> frozenset[str]:
     )
 
 
+def _planned_moves(cfg: config.Config) -> twins.Backfill:
+    """``--moves``: the moves alone, reading the account's folders and no playlist's tracks (U1204)."""
+    from cratekit.modules.outbound import account, pairs
+
+    held = pairs.PairStore(cfg).all()
+    remote = account.resolve(cfg)
+    db = rb_writer.open_db(
+        rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
+    )
+    try:
+        moves, absent = _moves(cfg, db, remote, held)
+        return twins.Backfill(moves=moves, absent=absent)
+    finally:
+        rb_writer.close_db(db)
+
+
 def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
     """Read the account, then plan over the library through a handle opened to read and closed.
 
@@ -206,7 +286,7 @@ def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
     excluded = kept(cfg)
     held = pairs.PairStore(cfg).all()
     paired = frozenset(held)
-    named = _named(cfg, job_ids, own, excluded) if job_ids else None
+    named, jobs_read = _named(cfg, job_ids, own, excluded) if job_ids else (None, [])
     remote = None if job_ids else account.resolve(cfg)
     db = rb_writer.open_db(
         rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
@@ -222,21 +302,30 @@ def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
         plan = twins.plan_backfill(
             cfg, db, remote=remote, found=found, own=own, excluded=excluded, paired=paired,
             named=named, places=homed, shut=_shut(cfg) if homed is not None else None,
+            asked=_asked(jobs_read),
         )
-        return plan if remote is None else replace(plan, moves=_moves(cfg, db, remote, held))
+        refuse_unplaced(plan, jobs_read)
+        if remote is None:
+            return plan
+        moves, absent = _moves(cfg, db, remote, held)
+        return replace(plan, moves=moves, absent=absent)
     finally:
         rb_writer.close_db(db)
 
 
-def _moves(cfg: config.Config, db: Any, remote: Any, held: Mapping[str, Any]):
-    """Every twin a pair marks that its account folder now homes elsewhere (U1133)."""
+def _moves(
+    cfg: config.Config, db: Any, remote: Any, held: Mapping[str, Any]
+) -> tuple[tuple[twins.Move, ...], tuple[str, ...]]:
+    """Every twin a pair marks that its account folder now homes elsewhere (U1133), and
+    each mapped folder the account does not hold (U1204)."""
     from cratekit.sync import removed
 
+    mapped = cfg.outbound.twin_homes
     twinned = {key: one for key, one in held.items() if one.twin}
-    if not twinned:
-        return ()
-    where = twins.places(remote, removed.root_keys(db), twinned)
-    return twins.plan_moves(db, twinned, where, _shut(cfg))
+    if not twinned and not mapped:
+        return (), ()
+    where = twins.places(remote, removed.root_keys(db), twinned, mapped)
+    return twins.plan_moves(db, twinned, where, _shut(cfg)), where.absent
 
 
 def _shut(cfg: config.Config) -> twins.Shut:
@@ -310,7 +399,8 @@ def _rehearse(ctx, cfg: config.Config, plan: twins.Backfill, data: dict[str, Any
 def _again(ctx) -> str:
     """The command that makes what a rehearsal wrote on its copy, its jobs named (U1116)."""
     jobs_named = [str(one) for one in getattr(ctx.args, "job", None) or ()]
-    return " ".join(["crate sync twins", *(f"--job {one}" for one in jobs_named)])
+    moves = ["--moves"] if getattr(ctx.args, "moves", False) else []
+    return " ".join(["crate sync twins", *moves, *(f"--job {one}" for one in jobs_named)])
 
 
 def _notes(plan: twins.Backfill) -> list[dict[str, str]]:
@@ -345,11 +435,19 @@ def _notes(plan: twins.Backfill) -> list[dict[str, str]]:
             {
                 "code": UNMOVED,
                 "message": (
-                    f"{len(plan.unmoved)} twin(s) stay in their year folder this run: "
+                    f"{len(plan.unmoved)} twin(s) stay "
+                    + (
+                        "where they are"
+                        if any(one.above for one in plan.unmoved)
+                        else "in their year folder"
+                    )
+                    + " this run: "
                     + "; ".join(f"{one.source} / {one.name}: {one.why}" for one in plan.unmoved)
                 ),
             }
         )
+    if plan.absent:
+        notes.append({"code": ABSENT, "message": twins.absent_said(plan.absent)})
     short = [one for one in plan.made if not one.whole]
     if short:
         notes.append(
@@ -374,7 +472,16 @@ def sync_twins(ctx) -> Envelope:
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
     session.assert_backup_acknowledged(cfg)
     job_ids = [str(one) for one in getattr(ctx.args, "job", None) or ()]
-    plan = planned(cfg, job_ids)
+    moves_only = bool(getattr(ctx.args, "moves", False))
+    try:
+        plan = _planned_moves(cfg) if moves_only else planned(cfg, job_ids)
+    except CratekitError as exc:
+        # U1206. A JOB THAT PLANS NO TWIN NOW OFFERS NONE: a run of it that
+        # waits at the gate from an earlier reading is withdrawn, or a window
+        # would keep offering an Approve that can only be refused.
+        if exc.cause.reason == marks.BLOCKED:
+            ctx.run.withdraw(APPROVE_GATE)
+        raise
     data = twins.payload(plan)
     notes = _notes(plan)
     if not plan.writes:
@@ -392,7 +499,9 @@ def sync_twins(ctx) -> Envelope:
                     "message": (
                         # U1172. A TWIN LEFT IS NO TWIN HAD: two folders of the
                         # year's name, or a name its folder holds, leave it unmade.
-                        (
+                        "no twin is to move to its home, so nothing was written"
+                        if moves_only
+                        else (
                             f"no twin can be made this run ({len(plan.left)} left, as "
                             f"{LEFT} says; {plan.paired} already paired), so nothing "
                             f"was written"
@@ -477,5 +586,6 @@ def sync_twins(ctx) -> Envelope:
 
 
 __all__ = [
-    "APPROVE_GATE", "VERB", "build", "classify", "kept", "planned", "sync_twins", "written"
+    "APPROVE_GATE", "VERB", "build", "classify", "kept", "planned", "refuse_unplaced",
+    "sync_twins", "written",
 ]
