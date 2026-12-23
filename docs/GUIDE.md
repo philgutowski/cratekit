@@ -4565,6 +4565,7 @@ Electronica / Other.
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID] [--rehearse]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
 | `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
 | `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
+| `tag measure [FOLDER] [--sample N] [--floor N] [--seed N]` | Measures how well a small model trained on the library's own tracks names a genre, beside `tag guess`'s rule and the commonest genre; writes no genre, only its report and its kept listening. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
 | `tag peak ROW... [--from-playlist PATH] [--clear] [--leave ID] [--rehearse]` | Marks chosen tracks Peak by hand, or clears the mark, on each file, and moves each track between its energy band and its genre's Peak playlist; writes file and tree, never an energy level. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
@@ -4595,6 +4596,48 @@ run's gate refuses `decision-stale` too, and a plan with nothing to write
 rehearses nothing. An apply after an equal rehearsal that wrote every file and
 row records the verb as proven. `tag campaign` and `swipe apply` write genres
 through their own gates, and nothing here changes them.
+
+**Measuring a genre model (U1203).** `crate tag measure` answers one question,
+whether a small model that learns from your own tracks could name a genre well
+enough to build on. It writes no genre, opens no database, asks no service and
+sends nothing anywhere. It needs the vocals extra, whose network turns each
+track into 2,048 numbers saying how it sounds, and prints the install command
+when the extra is missing.
+
+It learns only from genres a person or a catalogue gave. A genre `tag guess`,
+`tag suggest` or `tag campaign` wrote is never learned from or scored against,
+nor is one on a file every catalogue missed, a record label's genre, a file with
+two genres, or a word too broad to be a genre folder; the report counts each. A
+guess is known by this machine's tag write log, which goes back 90 days, and is
+followed through a rename by the words of the file's name; the report counts one
+it cannot follow. A file whose genre has no record of who gave it, which an old
+guess would be, is measured apart, and the report gives the figures without those
+files, which decide, and with them.
+
+Tracks are dealt into five parts, and each part is named by a model taught on
+the others, with every track taken out first that shares an artist, a guest, a
+remixer or a title with one being named, as the tags spell them. The report, `genre_measure.md` in the library's state folder,
+gives the share right overall and for each genre, the pairs it mixes up most,
+and how often it is right and how much it leaves unanswered when it may answer
+only at a given confidence. The same tracks go to `tag guess`'s rule, each with its
+own genre hidden and the rest of the library's genres as they are, and to always
+saying the commonest genre. The rule is given no playlist, where a sync pass also
+gives it the ones a track came in with, so in a pass it may do better. A model that does not beat both is reported as not worth
+building on. A genre with fewer than 30 tracks (`--floor`) or five artists is
+named and left out of the figures.
+
+```
+crate tag measure --sample 300   # listens to 300 tracks, and says the seconds each took
+crate tag measure                # the whole library, keeping what was already heard
+```
+
+A `FOLDER` measures the tracks in it alone; the rest of the library is still read,
+for the rule.
+
+Listening is the slow part, so each track's numbers are kept as they are made, in
+`genre_features.jsonl` beside the report. Stop the run whenever you like and run
+it again: only the tracks not yet heard, or changed since, are heard. The same
+kept numbers and the same `--seed` give the same figures.
 
 **Giving chosen tracks another genre.** `tag set GENRE` is for tracks you
 decide belong in another genre folder, whatever genre they carry now. Name the

@@ -113,6 +113,7 @@ KEBAB_LITERALS = {
     # 2026-12-01, U1017: the kinds and notes of the whole library title audit.
     'analysis/title_audit.py': ['file-unresolved', 'near-head', 'no-head', 'no-head-unanalysed', 'tag-differs', 'tag-unread'],
     'analysis/vocals.py': [
+        'module-extras-missing',  # 2026-12-22, U1203: the extra's refusal moved here.
         'vocal-audio-too-large',
         'vocal-audio-undecodable',
         'vocal-head-terminal',
@@ -123,6 +124,7 @@ KEBAB_LITERALS = {
 }
 
 LITERAL_HOLDERS = {
+    'analysis/vocals.py': ['module-extras-missing'],  # 2026-12-22, U1203
     # 2026-11-22, U306: the calibrate verb's body moved to its own module with its literals.
     'analysis/calibrate.py': [
         'library-volume-unmounted',
