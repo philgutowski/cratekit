@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -617,6 +618,20 @@ def test_a_dated_playlist_counting_5_and_listing_4_is_merged_kept_and_the_count_
     assert _years(account, folder_id)[YEAR] == ["t4", "t5", "t7", "t6", "t99"]
 
 
+def test_an_answer_given_over_one_count_is_not_carried_over_to_another(kompakt, monkeypatch):
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3", "r4")
+    dated_id = _ids(account, folder_id)[DATED]
+    account.playlists[dated_id].append("t99")
+    _hides(monkeypatch, account, dated_id, "t99")
+    run_id = _exits(ExitCode.DECISION_REQUIRED, drive(VERB))["run_id"]
+    _exits(ExitCode.OK, drive(["run", "decide", run_id, GATE, "apply", "--actor", "a-person"]))
+    account.playlists[dated_id].append("t98")
+    account.hidden[dated_id] = ("t98", "t99")
+    before = _state(cfg, account)
+    assert drive(["--run", run_id, *VERB])[1]["cause"]["reason"] == "decision-stale"
+    assert _state(cfg, account) == before
+
+
 def test_a_dated_playlist_counting_and_listing_5_is_removed_on_one_listing_of_each(
     kompakt, monkeypatch
 ):
@@ -676,12 +691,18 @@ def test_a_short_playlist_with_nothing_to_put_in_the_year_is_kept(kompakt, monke
     assert f"counts {1 if listed else 3} track(s)" in _said(envelope)
 
 
-def test_a_dated_playlist_the_provider_gives_no_count_for_is_kept(kompakt):
+@pytest.mark.parametrize("declared", [None, 1])
+def test_a_dated_playlist_whose_count_cannot_be_held_to_is_kept(kompakt, monkeypatch, declared):
+    """No count, or one below what it lists: a stale count could hide a track not listed."""
     cfg, fake, account, folder_id = _on_dated(kompakt, "r3")
-    account.undeclared.add(_ids(account, folder_id)[DATED])
+    dated_id, listing = _ids(account, folder_id)[DATED], account.playlist_listing
+    monkeypatch.setattr(
+        account, "playlist_listing",
+        lambda one: replace(listing(one), declared=declared) if one == dated_id else listing(one),
+    )
     envelope = _exits(ExitCode.OK, _two_acts(VERB))
     assert account.deleted == []
-    assert "gives no track count" in _said(envelope) and "the 2 it lists" in _said(envelope)
+    assert "gives no track count" in _said(envelope) and "below the 2 it lists" in _said(envelope)
     assert "not listed" not in _playlist(envelope["data"]["items"])
 
 
