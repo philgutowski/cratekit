@@ -946,7 +946,8 @@ more (R-2669): each run of exactly `sync mark --job JOB_ID` or `sync twins
 --job JOB_ID` still waiting with no answer that the pass did not plan is run
 again in place, and the verb, planning nothing now, withdraws its offer, so
 the entry reads `withdrawn` under that run and the approval window lists it
-no longer; one that still plans something shows its gate afresh. Either verb
+no longer; one that still plans something shows its gate afresh, and a
+`sync twins --job` that now refuses withdraws its offer too (U1206). Either verb
 run again under a run that showed its gate does the same by hand, and a run
 already answered is never rewritten. Their progress lines are said under
 the `pair` step. Without `--pairs` the pass only names the commands.
@@ -2981,7 +2982,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   neither is chosen. With `--job`, a track the job reads as owned that no row
   is found for (its row removed from rekordbox, say) refuses, naming it, and
   plans nothing. A twin that would hold no track is left, named with its
-  reason, and never reaches the gate. Looking in the files needs the library
+  first missing tracks and why, and never reaches the gate. Looking in the files needs the library
   volume mounted, and refuses without it; a plan rekordbox answers whole
   opens no file.
 - **A twin lands in the rekordbox folder its Tidal folder names (U1133).** A

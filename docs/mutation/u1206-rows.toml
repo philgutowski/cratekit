@@ -36,8 +36,8 @@ description = "matched: do not tell the files a track is untitled"
 file = "src/cratekit/sync/twins.py"
 surface = "user"
 tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
-old = '''library.look(account_id, remote_id, said, untitled=remote_id in unread)'''
-new = '''library.look(account_id, remote_id, said)'''
+old = '''            account_id, remote_id, said, untitled=remote_id in unread, asked=asked.get(remote_id)'''
+new = '''            account_id, remote_id, said, asked=asked.get(remote_id)'''
 
 [[rows]]
 id = "T5_empty_twin_made"
@@ -49,17 +49,6 @@ old = '''        if rows:
             folder, why'''
 new = '''        if True:
             folder, why'''
-
-[[rows]]
-id = "T6_reading_left_open"
-description = "plan_backfill: never close the reading"
-file = "src/cratekit/sync/twins.py"
-surface = "maintainer"
-tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
-old = '''    finally:
-        library.close()'''
-new = '''    finally:
-        pass'''
 
 [[rows]]
 id = "T7_refusal_off"
@@ -104,10 +93,8 @@ description = "twin_job: leave the job's own owned reports out of what its twin 
 file = "src/cratekit/sync/mark_cli.py"
 surface = "user"
 tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
-old = '''        if str(report.get("state") or "") == _OWNED_STATE
-    }'''
-new = '''        if False
-    }'''
+old = '''if str(one.get("state") or "") == _OWNED_STATE}'''
+new = '''if False}'''
 
 [[rows]]
 id = "T12_landed_not_owned"
@@ -182,3 +169,62 @@ surface = "user"
 tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
 old = '''for one in self._index.held_by_isrc(match.isrc_token(isrc)))'''
 new = '''for one in ())'''
+
+[[rows]]
+id = "T20_other_jobs_playlist"
+description = "refuse_unplaced: read every twin's misses against every job named"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''            if twin.account_id == one.identity
+'''
+new = ''''''
+
+[[rows]]
+id = "T21_first_job_alone"
+description = "refuse_unplaced: stop at the first job named that lost nothing"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if not lost:
+            continue'''
+new = '''        if not lost:
+            return'''
+
+[[rows]]
+id = "T22_stale_offer_kept"
+description = "sync_twins: a refusal leaves the run's earlier offer waiting"
+file = "src/cratekit/sync/twins_cli.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if exc.cause.reason == marks.BLOCKED and ctx.run.withdraw(APPROVE_GATE):'''
+new = '''        if False:'''
+
+[[rows]]
+id = "T23_accent_as_spelled"
+description = "candidate_rows: ask the database only the spelling the disk gives"
+file = "src/cratekit/intake/native_plan.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        for form in (name, unicodedata.normalize("NFC", name), unicodedata.normalize("NFD", name))'''
+new = '''        for form in (name,)'''
+
+[[rows]]
+id = "T24_jobs_words_unread"
+description = "Library.look: never try the words the job read when the listing's find nothing"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''        if rows or not asked:'''
+new = '''        if True:'''
+
+[[rows]]
+id = "T25_empty_reason_bare"
+description = "_empty: say an empty twin is left without naming why"
+file = "src/cratekit/sync/twins.py"
+surface = "user"
+tests = ["tests/test_twin_track_rows.py", "tests/test_owned_whole_twins.py", "tests/test_sync_twins.py"]
+old = '''    if not misses:
+'''
+new = '''    if True:
+'''

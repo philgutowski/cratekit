@@ -463,8 +463,8 @@ its plan, and answer `approve --actor session`; when it is refused
 `rehearsal-required`, run `crate --run RUN_ID sync twins --job JOB_ID
 --rehearse` first, then answer. When it refuses naming a track the job reads
 as owned that no rekordbox row was found for (U1206), run nothing: report the
-playlist and the track. The closing report names each other such playlist
-as "every track already owned, twin made", with its folder and track count.
+playlist and the track, and when it leaves the twin unmade, report why it
+says. The closing report names each playlist whose twin was made as "every track already owned, twin made", with its folder and track count.
 
 Which entries are acted on (U1139): every `owned_whole` entry, by its
 `commands`, and every `owned_landing` entry by its mark command alone, since

@@ -68,7 +68,9 @@ AMBIGUOUS = "more than one library row carries it, so none was chosen"
 #: Follows the reader's complaint about a track it would not read (U213).
 UNREAD_NOT_FOUND = "and no recorded link or ISRC finds its row"
 #: U1206. Why a twin that would hold nothing is left, before its first misses.
-EMPTY = "none of its tracks has a library row, so its twin would hold nothing"
+EMPTY = "its twin would hold no track"
+#: How many of those misses the reason names, each being an item of the plan too.
+EMPTY_NAMED = 3
 
 _ORIGIN = ("sync", "twins")
 
@@ -478,13 +480,23 @@ class Library:
     files: Any = None
 
     def look(
-        self, account_id: str, remote_id: str, said: Mapping[str, Any], *, untitled: bool = False
+        self, account_id: str, remote_id: str, said: Mapping[str, Any], *,
+        untitled: bool = False, asked: Mapping[str, Any] | None = None,
     ) -> tuple[tuple[str, ...], str]:
-        """The rows of one listed track by every way there is, and why the files answer none."""
+        """The rows of one listed track by every way there is, and why the files answer none.
+
+        ``asked`` is the track as the job that owns it froze it, read when the
+        listing's own words find nothing, since the account may spell it
+        another way than it did when the job's check read it.
+        """
         found = self.find(account_id, remote_id, str(said.get("isrc") or ""))
         if found or self.files is None:
             return found, ""
-        return self.files.find(said, untitled=untitled)
+        rows, why = self.files.find(said, untitled=untitled)
+        if rows or not asked:
+            return rows, why
+        rows, also = self.files.find(asked)
+        return rows, "" if rows else why or also
 
     def close(self) -> None:
         if self.files is not None:
@@ -545,19 +557,23 @@ def matched(
     tracks: Mapping[str, Mapping[str, Any]],
     library: Library,
     unread: Mapping[str, str] | None = None,
+    asked: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...], tuple[Miss, ...]]:
     """The account playlist's tracks as rows in its order, the links, and the misses.
 
     ``tracks`` is the folded listing, so a miss's position counts each track
     once. ``unread`` maps an unread track's id to the reader's complaint
     (U213); such a track is still found by link or ISRC, and its miss says why.
+    ``asked`` is each track a named job owns, as it froze it (:meth:`Library.look`).
     """
-    unread = unread or {}
+    unread, asked = unread or {}, asked or {}
     rows: list[str] = []
     links: list[tuple[str, str]] = []
     misses: list[Miss] = []
     for position, (remote_id, said) in enumerate(tracks.items(), start=1):
-        found, why = library.look(account_id, remote_id, said, untitled=remote_id in unread)
+        found, why = library.look(
+            account_id, remote_id, said, untitled=remote_id in unread, asked=asked.get(remote_id)
+        )
         if len(found) == 1:
             links.append((remote_id, found[0]))
             if found[0] not in rows:
@@ -792,6 +808,7 @@ def plan_backfill(
     named: Sequence[tuple[str, str, str]] | None = None,
     places: Places | None = None,
     shut: Shut | None = None,
+    asked: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
 ) -> Backfill:
     """Decide a twin for every downloaded custom playlist that has none, writing nothing.
 
@@ -800,6 +817,7 @@ def plan_backfill(
     :func:`candidates`, for a playlist taken owned whole that no year folder
     holds yet (U1116); ``remote`` is not read then. ``places`` names the
     account folder of each, and a twin goes to its home (U1133) when it has one.
+    ``asked`` is what each playlist's jobs own, by account id (U1206).
     """
     from cratekit.sync.playlists import taken_ids
 
@@ -813,11 +831,20 @@ def plan_backfill(
     library = read_library(cfg, db, (one[1] for one in wanted))
     try:
         twins = _planned_twins(
-            db, wanted, found, library, places=places, shut=shut or Shut()
+            db, wanted, found, library, places=places, shut=shut or Shut(), asked=asked or {}
         )
     finally:
         library.close()
     return Backfill(twins=twins, paired=len(listed) - len(wanted))
+
+
+def _empty(misses: Sequence[Miss]) -> str:
+    """Why a twin of no track is left: the account lists none, or its first misses with their reasons."""
+    if not misses:
+        return f"{EMPTY}, since the account lists none on the playlist"
+    named = "; ".join(one.said() for one in misses[:EMPTY_NAMED])
+    more = len(misses) - EMPTY_NAMED
+    return f"{EMPTY}: {named}" + (f"; and {more} more" if more > 0 else "")
 
 
 def _planned_twins(
@@ -828,6 +855,7 @@ def _planned_twins(
     *,
     places: Places | None,
     shut: Shut,
+    asked: Mapping[str, Mapping[str, Mapping[str, Any]]],
 ) -> tuple[Twin, ...]:
     """Each playlist of ``wanted`` listed, found in the library and given its folder.
 
@@ -886,11 +914,12 @@ def _planned_twins(
             tracks,
             library,
             {ref: one.why for ref, one in listing.unread.items()},
+            asked.get(account_id),
         )
         if rows:
             folder, why, home_why = settle(name, home, home_why, the_year, taken)
         else:
-            folder, why = home or the_year(), EMPTY
+            folder, why = home or the_year(), _empty(misses)
         twins.append(
             Twin(
                 account_id=account_id,

@@ -79,7 +79,7 @@ import the CLI registry (KTD23).
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -607,9 +607,9 @@ class Whole:
     #: The playlist's name as the account listed it when the pass queued it.
     name: str
     tracks: int
-    #: The track ids the job reads as owned, which its twin must hold (U1206).
-    #: Filled by :func:`twin_job` alone.
-    owned: frozenset[str] = frozenset()
+    #: The tracks the job reads as owned, by id, each as the job froze it, which
+    #: its twin must hold (U1206). Filled by :func:`twin_job` alone.
+    owned: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -1447,11 +1447,9 @@ def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
             nothing=NO_TWIN,
         )
     count = owned_count(store, job)
-    owned = {
-        str(report.get("item_id") or "")
-        for report in missing_cli.job_reports(store, job)
-        if str(report.get("state") or "") == _OWNED_STATE
-    }
+    read = missing_cli.job_reports(store, job)
+    reports = {str(one["item_id"]): one for one in read if one.get("item_id")}
+    owned = {ref for ref, one in reports.items() if str(one.get("state") or "") == _OWNED_STATE}
     if not count and not run:
         entry = _read_now(store, cfg, job)
         if entry.outstanding:
@@ -1467,7 +1465,7 @@ def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
                 missing=[row["id"] for row in entry.outstanding],
             )
         owned |= entry.held
-        count = len(missing_cli.job_reports(store, job))
+        count = len(read)
     if not count:
         raise _blocked_job(
             f"job {job.job_id} did not find every track it asked for already owned, so "
@@ -1482,7 +1480,7 @@ def twin_job(store, cfg: config.Config, job_id: str) -> Whole:
         pass_name=missing_cli.synced_name(run) if run else f"{JOB_PREFIX}{job.job_id}",
         name=_named(job),
         tracks=count,
-        owned=frozenset(one for one in owned if one),
+        owned={ref: reports[ref].get("track") or {} for ref in sorted(owned) if ref in reports},
     )
 
 

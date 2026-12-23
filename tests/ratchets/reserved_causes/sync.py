@@ -217,6 +217,7 @@ KEBAB_LITERALS = {
 
 NAMED_WITHOUT_OWN = {
     'sync/leftovers.py': ['sync-leftovers-unusable'],  # 2026-12-09, U1088.
+    'sync/marks.py': ['sync-marks-blocked'],  # 2026-12-23, U1206: a caller settles its run on it.
     # 2026-11-22, U304: sync pair's verb split into its modules.
     'sync/pair_model.py': [
         'sync-pair-account-lagging',
@@ -233,6 +234,7 @@ NAMED_WITHOUT_OWN = {
 
 NAMED_WITH_OWN = {
     'sync/leftovers.py': ['sync-leftovers-unusable'],  # 2026-12-09, U1088.
+    'sync/marks.py': ['sync-marks-blocked'],  # 2026-12-23, U1206: a caller settles its run on it.
     # 2026-11-22, U304: sync pair's verb split into its modules.
     'sync/pair_model.py': [
         'sync-pair-account-lagging',
@@ -262,6 +264,7 @@ NAMED_WITH_INTEGER = frozenset({
 LITERAL_HOLDERS = {
     'sync/artifacts.py': ['sync-artifacts-unusable'],
     'sync/leftovers.py': ['sync-leftovers-unusable'],  # 2026-12-09, U1088.
+    'sync/marks.py': ['sync-marks-blocked'],  # 2026-12-23, U1206: a caller settles its run on it.
     # 2026-11-21, U298: the literal left with the helper it named, which has one home now.
     # 2026-12-22, U1168: the music folder refusal of a job's reading.
     'sync/mark_cli.py': ['internal-error', 'library-volume-unmounted', 'sync-mark-record-unusable'],

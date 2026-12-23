@@ -8,13 +8,16 @@ row's path. The job's own readings are in tests/test_owned_whole_twins.py.
 
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 
 import pytest
 
 from cratekit.acquire import match, match_cli
+from cratekit.cli import gates
 from cratekit.core import review
 from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import native_plan
 from cratekit.modules.outbound import ledger, pairs
 from cratekit.sync import mark_cli, track_rows, twins, twins_cli
 from tests import test_owned_whole_twins as owned
@@ -126,6 +129,43 @@ def test_a_file_with_no_isrc_is_found_by_the_words_the_check_reads(world, monkey
     assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1"]
 
 
+@pytest.mark.parametrize("disk, stored", [("NFD", "NFC"), ("NFC", "NFD")])
+def test_a_file_whose_accents_the_disk_spells_another_way_is_still_its_row(
+    world, cfg, monkeypatch, disk, stored
+):
+    """A landing stores the path composed; a file copied from a Mac may be decomposed."""
+    world.write("UPDATE djmdContent SET ISRC = '' WHERE ID = '1'")
+    stem = "Caf\u00e9 T\u00eate"
+    path = _file(
+        cfg, unicodedata.normalize(disk, stem), title="Title t1", artist="Artist t1", code=isrc("1")
+    )
+    world.write(
+        "UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'",
+        str(path.with_name(unicodedata.normalize(stored, f"{stem}.flac"))),
+    )
+    job = _hand_job(world, monkeypatch, {"t3": "owned", "t1": "missing"})
+    exited(_by_twin_job(job.job_id))
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1"]
+
+
+def test_a_row_two_file_names_end_in_is_one_row_not_two(world, cfg):
+    longer, shorter = _music(cfg) / "Blue Dawn.flac", _music(cfg) / "Dawn.flac"
+    _row(world, "43", longer)
+    with world.opened() as handle:
+        assert native_plan.every_row_on(handle, cfg, [shorter, longer]) == ("43",)
+
+
+@pytest.mark.parametrize("state", ["owned", "missing"])
+def test_a_track_the_account_retitled_since_is_found_by_the_words_the_job_read(
+    world, monkeypatch, state
+):
+    _native(world, "1")
+    job = _hand_job(world, monkeypatch, {"t3": "owned", "t1": state})
+    world.names["t1"] = "Another Name Entirely"
+    exited(_by_twin_job(job.job_id))
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3", "1"]
+
+
 def test_a_version_a_person_accepted_is_the_row_on_its_file(world, cfg, monkeypatch):
     job = _hand_job(world, monkeypatch, {"t3": "owned", "t20": "missing"})
     _row(world, "40", _file(cfg, "40", title="Title t20 (Someone Remix)", artist="Artist t20"))
@@ -199,6 +239,43 @@ def test_a_track_the_job_reported_owned_and_nothing_finds_refuses(world, monkeyp
     assert world.folder(_year()) == []
 
 
+def test_a_run_left_waiting_that_now_refuses_offers_no_twin(world, monkeypatch):
+    """The pass plans a waiting run again in place, so a refusal takes its stale offer away."""
+    _native(world, "1")
+    job = _hand_job(
+        world, monkeypatch, {"t3": "owned", "t1": "owned"}, run=owned.PASS_RUN)
+    argv = ["sync", "twins", "--job", job.job_id]
+    run = exited(drive(argv), ExitCode.DECISION_REQUIRED)["run_id"]
+    assert gates.waiting(gates.load(run)) is not None
+    world.write("UPDATE djmdContent SET rb_local_deleted = 1 WHERE ID = '1'")
+    exited(drive(["--run", run, *argv]), ExitCode.PRECONDITION)
+    assert gates.waiting(gates.load(run)) is None
+    assert twins_cli.APPROVE_GATE not in gates.load(run).offers
+
+
+def _two_jobs(world, monkeypatch, second: list[str]):
+    """Two jobs, each over a playlist of its own: t3 and t20 owned, then ``second`` owned."""
+    first = _hand_job(world, monkeypatch, {"t3": "owned", "t20": "owned"}, tracks=["t3"])
+    world.playlist("acc-two", "Second Hand", ["t2", "t20"], folder="")
+    other = owned._job(
+        world.cfg, "acc-two", dict.fromkeys(second, "owned"), monkeypatch, run=None)
+    return first, other
+
+
+def test_the_second_job_named_refuses_for_a_track_of_its_own(world, monkeypatch):
+    first, other = _two_jobs(world, monkeypatch, ["t2", "t20"])
+    refused = exited(_by_twin_job(first.job_id, other.job_id), ExitCode.PRECONDITION)
+    assert refused["cause"]["detail"]["playlist"] == "acc-two"
+    assert world.folder(_year()) == []
+
+
+def test_a_job_answers_for_its_own_playlist_alone(world, monkeypatch):
+    first, other = _two_jobs(world, monkeypatch, ["t2"])
+    exited(_by_twin_job(first.job_id, other.job_id))
+    assert world.held(world.twin(INSTRUMENTAL, _year())) == ["3"]
+    assert world.held(world.twin("Second Hand", _year())) == ["2"]
+
+
 def test_a_track_deleted_on_purpose_since_is_left_off_and_named_not_refused(
     world, cfg, monkeypatch
 ):
@@ -231,9 +308,20 @@ def test_a_job_whose_every_track_is_left_off_plans_no_twin_and_opens_no_gate(wor
     job = _hand_job(world, monkeypatch, {"t1": "owned"})
     code, envelope = drive(["sync", "twins", "--job", job.job_id])
     assert code == int(ExitCode.OK) and envelope["outcome"] == "no_op", envelope
-    assert twins.EMPTY in " ".join(_warned(envelope, twins_cli.LEFT))
+    (said,) = _warned(envelope, twins_cli.LEFT)
+    assert f"{twins.EMPTY}: Artist t1 - Title t1 ({twins.AMBIGUOUS})" in said
     assert _missing(envelope) == [("t1", twins.AMBIGUOUS)]
     assert world.folder(_year()) == []
+
+
+def test_an_empty_twin_says_the_account_lists_nothing_or_its_first_misses(world):
+    world.playlist("acc-a", "DOWNLOADED Bare", [])
+    world.playlist("acc-b", "DOWNLOADED Lacking", ["t20", "t21", "t22", "t23", "t24"])
+    envelope = exited(drive(VERB))
+    (said,) = _warned(envelope, twins_cli.LEFT)
+    assert f"Bare: {twins.EMPTY}, since the account lists none on the playlist" in said
+    assert f"Lacking: {twins.EMPTY}: Artist t20 - Title t20 ({twins.NOT_OWNED})" in said
+    assert "Title t22" in said and "Title t23" not in said and "; and 2 more" in said
 
 
 def test_the_backfill_leaves_a_playlist_of_no_owned_track_and_makes_the_other(world, cfg):

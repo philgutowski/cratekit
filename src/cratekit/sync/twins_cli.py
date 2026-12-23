@@ -57,12 +57,13 @@ from collections.abc import Mapping, Sequence, Set
 from dataclasses import replace
 from typing import Any
 
+from cratekit.cli import gates
 from cratekit.cli.output import Envelope, approving_actor, declared_gate
 from cratekit.core import analysis_store, config, rb_writer, session
-from cratekit.core.cause import Outcome
+from cratekit.core.cause import CratekitError, Outcome
 from cratekit.intake import rehearsal_rule, rehearsal_verbs
 from cratekit.sync import cli as sync_cli
-from cratekit.sync import mark_cli, track_rows, twins
+from cratekit.sync import mark_cli, marks, track_rows, twins
 
 #: The gate, explicit: a write to the live library's playlist tree.
 APPROVE_GATE = "sync.twins.approve"
@@ -181,6 +182,14 @@ def _named(
     return list(found.values()), wanted
 
 
+def _asked(jobs_read: Sequence[Any]) -> dict[str, dict[str, Any]]:
+    """What the jobs named own, by account playlist then track id, as each job froze it (U1206)."""
+    asked: dict[str, dict[str, Any]] = {}
+    for one in jobs_read:
+        asked.setdefault(one.identity, {}).update(one.owned)
+    return asked
+
+
 def refuse_unplaced(plan: twins.Backfill, jobs_read: Sequence[Any]) -> None:
     """Refuse a plan whose job reads a track as owned that no library row was found for (U1206).
 
@@ -262,6 +271,7 @@ def planned(cfg: config.Config, job_ids: Sequence[str] = ()) -> twins.Backfill:
         plan = twins.plan_backfill(
             cfg, db, remote=remote, found=found, own=own, excluded=excluded, paired=paired,
             named=named, places=homed, shut=_shut(cfg) if homed is not None else None,
+            asked=_asked(jobs_read),
         )
         refuse_unplaced(plan, jobs_read)
         return plan if remote is None else replace(plan, moves=_moves(cfg, db, remote, held))
@@ -415,7 +425,16 @@ def sync_twins(ctx) -> Envelope:
     # BEFORE THE PLAN IS BUILT AND BEFORE THE GATE (R-733).
     session.assert_backup_acknowledged(cfg)
     job_ids = [str(one) for one in getattr(ctx.args, "job", None) or ()]
-    plan = planned(cfg, job_ids)
+    try:
+        plan = planned(cfg, job_ids)
+    except CratekitError as exc:
+        # U1206. A JOB THAT PLANS NO TWIN NOW OFFERS NONE: a run of it that
+        # waits at the gate from an earlier reading is withdrawn, or a window
+        # would keep offering an Approve that can only be refused. Saved here,
+        # since a refused run's record is not.
+        if exc.cause.reason == marks.BLOCKED and ctx.run.withdraw(APPROVE_GATE):
+            gates.save(ctx.run)
+        raise
     data = twins.payload(plan)
     notes = _notes(plan)
     if not plan.writes:
