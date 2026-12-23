@@ -889,15 +889,33 @@ def queue_playlist(
     )
 
 
-def _same_source_or_refuse(named: str | None, job, handler_key: str) -> None:
+def _own_job_or_refuse(job, handler_key: str) -> None:
+    """Refuse a job another intake verb queued, naming the command that continues it (R-2857).
+
+    The two verbs share one worker, so the resume would drive it, over a source
+    this command never compared. A job of no intake verb is the resume's own refusal.
+    """
+    if job.handler_key == handler_key or job.handler_key not in INTAKE_KEYS:
+        return
+    theirs = "crate " + job.handler_key.replace(".", " ")
+    raise refuse(
+        "job-unknown",
+        f"job {job.job_id} was queued by {theirs}, not by crate intake playlist, so "
+        f"this verb will not drive it, and nothing was driven",
+        steps=(f"continue it with its own verb: {shlex.join(['crate', *set_argv(job)])}",),
+        origin=("intake.cli",),
+        detail={"job_id": job.job_id, "handler": job.handler_key},
+    )
+
+
+def _same_source_or_refuse(named: str | None, job) -> None:
     """Refuse a resume that names a playlist other than the one the job froze (U1170).
 
     Compared as playlists, not spellings, by :func:`_playlist_key`. No source, or an empty one, continues from the frozen source; the same one is
     accepted so the saved resume command line still drives. Favorites is compared
-    by its canonical spelling, as it is frozen. Only this verb's own jobs are read,
-    since another verb's payload may use the key differently.
+    by its canonical spelling, as it is frozen. Only this verb's own jobs reach it.
     """
-    if named is None or not str(named).strip() or job.handler_key != handler_key:
+    if named is None or not str(named).strip():
         return
     frozen = str((job.payload or {}).get(SOURCE) or "").strip()
     if not frozen:
@@ -978,7 +996,10 @@ def intake_playlist(ctx) -> Envelope:
     with jobs.open_store() as store:
         if ctx.args.job:
             # Before the resume, so a refused command drives nothing.
-            _same_source_or_refuse(given, jobs.get(store, ctx.args.job), ctx.entry.handler_key)
+            job = jobs.get(store, ctx.args.job)
+            _own_job_or_refuse(job, ctx.entry.handler_key)
+            if job.handler_key in INTAKE_KEYS:
+                _same_source_or_refuse(given, job)
             return _resume(ctx, store, ctx.args.job)
         reference = str(given)
         hearts = is_favorites(reference)
