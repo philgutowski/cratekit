@@ -26,13 +26,18 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from cratekit.core import art, tags
 from cratekit.core.cause import CratekitError, rebuilt, refuse
 from cratekit.core.naming import AUDIO_EXTS
 from cratekit.tagging import titles
+
+if TYPE_CHECKING:
+    from cratekit.intake import file_steps
 
 Searcher = Callable[[str, str], "SearchHit | None"]
 
@@ -86,13 +91,15 @@ LABEL_GENRE = "label-genre"
 UNWRITTEN_REASON = "tag-folder-unwritten"
 
 
-def _written(path: Path, genre: str, source: str) -> str:
+def _written(path: Path, genre: str, source: str, noting: file_steps.Noting) -> str:
     """Write ``genre`` onto ``path`` and return it, or refuse when the file would not take it.
 
     The writer's False is a failure, not a tag (U178): the item fails with the
     file named, and the rest of the folder goes on.
     """
-    if not tags.write_genre(path, genre):
+    with noting(path):
+        took = tags.write_genre(path, genre)
+    if not took:
         raise refuse(
             UNWRITTEN_REASON,
             f"{path} would not take the genre {genre!r} from {source}, so it carries "
@@ -298,7 +305,9 @@ def _art_settled(path: Path) -> dict[str, str] | None:
     return None
 
 
-def _art_embedded(path: Path, hit: SearchHit | None, fetch_image: FetchImage | None) -> dict:
+def _art_embedded(
+    path: Path, hit: SearchHit | None, fetch_image: FetchImage | None, noting: file_steps.Noting
+) -> dict:
     """Fetch the hit's picture and embed it, or say why there is none. Never raises.
 
     A missing picture must not fail an item whose genre was just written.
@@ -346,7 +355,8 @@ def _art_embedded(path: Path, hit: SearchHit | None, fetch_image: FetchImage | N
     except art.ArtError as exc:
         return result(ART_UNAVAILABLE, f"what {url} returned is not a usable picture: {exc}")
     try:
-        written = art.write_front_cover(path, cdj.data)
+        with noting(path):
+            written = art.write_front_cover(path, cdj.data)
     except Exception as exc:  # noqa: BLE001 - the contract is never raises
         return result(ART_ERROR, f"the picture could not be written: {exc}")
     if not written:
@@ -427,6 +437,7 @@ def tag_one(
     label: str | None = None,
     copyright_labels: CopyrightLabels | None = None,
     folder_genre: LabelGenre | None = None,
+    noting: file_steps.Noting = nullcontext,
 ) -> TagResult:
     """Tag ONE file, or report why it was passed over. The per item work.
 
@@ -447,8 +458,12 @@ def tag_one(
     unasked is asked only for a file with none, after the genre is saved
     (U282). A file with no tags is asked by its name (U289), read past the
     ``_PN`` tail a title tag never is (R-1724).
+
+    ``noting`` is what notes each file written, for a rehearsal that watches its folder
+    beside it (:mod:`cratekit.intake.file_steps`).
     """
-    repair = art.repair_in_place(path)
+    with noting(path):
+        repair = art.repair_in_place(path)
     repaired = {"art_repair": repair.status, "art_repair_detail": repair.detail}
     existing = tags.read_genre_from_file(path)
     settled = _art_settled(path)
@@ -465,7 +480,7 @@ def tag_one(
     labelled: dict = {}
     if by_label is not None:
         label_tag = ""
-        _written(path, by_label.genre, f"its label {by_label.label}")
+        _written(path, by_label.genre, f"its label {by_label.label}", noting)
         labelled = {
             "genre_written": by_label.genre,
             "source": LABEL_GENRE,
@@ -538,7 +553,7 @@ def tag_one(
             skipped = NO_HIT
     else:
         skipped = None
-        written = _written(path, hit.genre, hit.source or "a catalogue")
+        written = _written(path, hit.genre, hit.source or "a catalogue", noting)
         # Only on the branch that wrote: a tagged file's hit was for its art.
         off_taxonomy = hit.off_taxonomy
     # The picture is embedded after the genre, so the last save carries it.
@@ -550,7 +565,7 @@ def tag_one(
     elif unasked is not None:
         pictured = unasked
     else:
-        pictured = _art_embedded(path, hit, fetch_image)
+        pictured = _art_embedded(path, hit, fetch_image, noting)
     found = (
         {
             "source": hit.source,

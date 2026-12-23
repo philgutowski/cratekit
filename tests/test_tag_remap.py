@@ -21,6 +21,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.tagging import artifacts, remap, remap_cli
 from tests import test_tag_rows as _rows_suite
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests.cli_drive import drive, drive_human
 from tests.test_config import valid_data
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
@@ -1177,3 +1178,12 @@ def test_the_left_warning_counts_and_explains_a_file_set_by_hand(machine, silenc
     (left,) = remap_cli._left(planned(machine))
     assert left["message"].startswith("1 file(s) do not carry")
     assert "(1 set-by-hand)" in left["message"] and "set-by-hand a genre a person" in left["message"]
+
+
+def test_a_genre_remapped_beside_a_rehearsal_is_said_to_have_moved_its_folder(machine, silence):
+    """R-3013: the verb keeps no session record, so the journal alone names its write."""
+    path = tagged(machine, silence, "a pop record", OLD_POP, "Pop")
+    before = watched(machine)
+    code, acted, _refused = acts(VERB, GATE)
+    assert code == int(ExitCode.OK) and genre_of(path) == NEW_POP, acted
+    assert_said_to_have_moved(before, path)

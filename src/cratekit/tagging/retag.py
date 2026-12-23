@@ -15,9 +15,10 @@ LAYER: modules.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from cratekit.core import locations, review, tags, taxonomy
 from cratekit.core.naming import AUDIO_EXTS
@@ -25,6 +26,9 @@ from cratekit.core.review import Queue
 from cratekit.tagging import titles
 from cratekit.tagging.tag import Searcher
 from cratekit.write import metadata, trees
+
+if TYPE_CHECKING:
+    from cratekit.intake import file_steps
 
 #: The producing verb, carried onto every review item as a VALUE, so this module
 #: never names the CLI layer.
@@ -243,12 +247,15 @@ def retag_one(
     decided: Mapping[str, review.Item],
     store: review.ReviewStore | None = None,
     handler_key: str = HANDLER_KEY,
+    noting: file_steps.Noting = nullcontext,
 ) -> RetagResult:
     """Correct ONE candidate's genre, or record why not, the policy
     :func:`retag_folder` and the job worker share. A recorded verdict is read
     before the searcher is asked; a rejected one leaves the file alone. A FILE
     MARKED SET BY HAND IS LEFT HERE TOO, on the path that writes, since a job
-    drives this one file after its selection was made (U1025)."""
+    drives this one file after its selection was made (U1025). ``noting`` is what notes each file written, for a rehearsal that watches its folder
+    beside it (:mod:`cratekit.intake.file_steps`).
+    """
     if _hand_set(candidate.path):
         return RetagResult(path=candidate.path, current=candidate.current, reason=HAND_SET)
     item_id = review.item_id_for(Queue.GENRE, KIND, identity_for(candidate.path))
@@ -278,7 +285,9 @@ def retag_one(
             store, candidate, reason=ANSWER_TOO_COARSE, proposed=answer, declared=declared,
             handler_key=handler_key,
         )
-    if not tags.write_genre(candidate.path, answer):
+    with noting(candidate.path):
+        took = tags.write_genre(candidate.path, answer)
+    if not took:
         # THE WRITER'S FALSE IS AN UNWRITTEN FILE, NEVER A CORRECTION (R-1103).
         # ``written`` stays None, so :attr:`RetagOutcome.written` leaves the file
         # out and :func:`plan_library` plans no row for it, and the answer it

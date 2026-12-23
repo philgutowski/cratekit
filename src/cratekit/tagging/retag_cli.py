@@ -318,6 +318,8 @@ def handle(job, item, cfg) -> jobs.Produced:
             origin=("tagging", "retag_cli"),
             detail={"item": item.item_id},
         )
+    from cratekit.intake import file_steps  # noqa: PLC0415 - only the write needs it
+
     declared = active_taxonomy.load(cfg)
     current = tags.read_genre_from_file(path) or ""
     if not current:
@@ -336,6 +338,7 @@ def handle(job, item, cfg) -> jobs.Produced:
                 store=store,
                 # Off the job, so the queue names the verb it was queued under.
                 handler_key=job.handler_key,
+                noting=file_steps.noting(cfg),
             )
     if result.reason == retag.UNWRITTEN_REASON:
         # THE ITEM FAILS AND THE REST OF THE JOB GOES ON (R-1103), as in ``tag

@@ -1,9 +1,10 @@
-"""R-2987, R-3000: a genre, an energy band or an earlier dislike the swipe service finishes beside a
+"""R-2987, R-3000, R-3013: a genre, an energy band or an earlier dislike the swipe service finishes beside a
 rehearsal that watches the music folders is never said to be the rehearsal's own write.
 
 Driven through the real service, a phone's answers and its Approve, on U1024's banded library,
 beside ``crate repair numbers --rehearse``. A file the rehearsal's own body wrote, the very file
-the service wrote included, stays the defect. ``crate tag set`` beside it is read the same way;
+the service wrote included, stays the defect. ``crate tag set``, and ``crate tag second`` and
+``crate name apply``, which keep no session record, beside it are read the same way;
 every other verb's own suite drives it through ``tests/_beside_a_rehearsal.py``. D1 applies: every name is synthesized.
 """
 
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sqlite3
 import types
 from contextlib import closing
@@ -25,6 +27,7 @@ from cratekit.deletion import stores
 from cratekit.intake import file_steps, rehearsal
 from cratekit.swipe import answers
 from cratekit.swipe import apply as engine
+from cratekit.tagging import second_cli
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DEEP
 from tests.test_session_ack_by_session import _backed_up
@@ -276,17 +279,133 @@ def test_a_tag_set_no_record_names_a_step_on_stays_the_defect(phone, offline):
     _said_as_the_defect(_judged(before), cfg, _music(cfg))
 
 
-def test_a_verb_that_keeps_no_record_stays_the_defect(phone, offline):
-    """``crate tag second`` writes the file alone and opens no session, so nothing names its write."""
+# A verb that keeps no session record, or brings a file to a new name (R-3013)
+
+
+def _second(cfg) -> tuple[Path, Path]:
+    """``crate tag second`` on the first row: its file, before and after."""
+    code, out, _refused = acts(["tag", "second", AFRO.display, "--row", "1"], second_cli.CONFIRM_GATE)
+    assert code == int(ExitCode.OK), out
+    assert tags.read_tag(_file(cfg, "1"), "secondgenre") == AFRO.display
+    return _file(cfg, "1"), _file(cfg, "1")
+
+
+def _loose(cfg) -> Path:
+    """A file no row references, whose name ``crate name apply`` rewrites, in a folder of its own."""
+    folder = _music(cfg) / "wave"
+    folder.mkdir()
+    shutil.copy2(_file(cfg, "2"), folder / "1A - 124 - Cola.flac")
+    assert tags.write_tags(folder / "1A - 124 - Cola.flac", {"title": "1A - 124 - Cola"})
+    return folder / "1A - 124 - Cola.flac"
+
+
+def _renamed(cfg) -> tuple[Path, Path]:
+    """``crate name apply`` over that folder: its file, before and after."""
+    folder = _music(cfg) / "wave"
+    code, out = drive(["-d", "name.apply.confirm=apply", "name", "apply", "--root", str(folder)])
+    assert code == int(ExitCode.OK), out
+    assert not (folder / "1A - 124 - Cola.flac").exists() and (folder / "01A - 124 - Cola.flac").is_file()
+    return folder / "1A - 124 - Cola.flac", folder / "01A - 124 - Cola.flac"
+
+
+STRAYS = ("none", "another file", "a new file", "the same file before", "the same file after",
+          "the same file gone after")
+
+
+@pytest.mark.parametrize("stray", STRAYS)
+@pytest.mark.parametrize("verb", ["tag second", "name apply"])
+def test_a_verb_that_keeps_no_record_beside_a_shipped_rehearsal_is_said_as_a_library_that_moved(
+        phone, offline, monkeypatch, verb, stray):
+    from cratekit.write import numbers
+
+    cfg, _sending = phone
+    act, file = (_second, _file(cfg, "1")) if verb == "tag second" else (_renamed, _loose(cfg))
+    folder, rehearse = file.parent, ["repair", "numbers", "--rehearse"]
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdSongPlaylist SET TrackNo = TrackNo + 5 WHERE ContentID = '3'")
+        conn.commit()
+    opened, written, sent = rehearsal.open_area, numbers.apply, []
+    listed, logged = drive(["restore", "list"]), session.records(cfg)
+
+    def beside(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        if not sent:
+            if stray == "the same file before":
+                assert tags.write_tags(file, {"label": "a made up label"})
+            # Another process runs the verb: both its acts, outside the rehearsal's redirection.
+            sent.append(act(cfg)[1])
+        return area
+
+    def stepping_out(*args, **kwargs):
+        if rehearsal.running():
+            if stray == "another file":
+                (folder / "of its own.txt").write_text("written again")
+            elif stray == "a new file":
+                (folder / "new.flac").write_bytes(b"audio")
+            elif stray == "the same file after":
+                assert tags.write_tags(sent[0], {"label": "a made up label"})
+            elif stray == "the same file gone after":
+                sent[0].unlink()
+        return written(*args, **kwargs)
+
+    (folder / "of its own.txt").write_text("before")
+    monkeypatch.setattr(rehearsal, "open_area", beside)
+    monkeypatch.setattr(numbers, "apply", stepping_out)
+    code, out = drive(rehearse)
+    message = out["cause"]["message"]
+    assert sent and out["cause"]["reason"] == (
+        "rehearsal-library-moved" if stray == "none" else "internal-error"), message
+    # Nothing new to restore, by either answer.
+    assert session.records(cfg) == logged
+    assert _restorable(drive(["restore", "list"])) == _restorable(listed)
+    if stray != "none":
+        said, _rest = message.split(", which rehearsal code must never")
+        assert said.startswith("a rehearsal changed the live folder ") and said.endswith(str(folder))
+        return
+    assert code == int(ExitCode.EXTERNAL_WRITER)
+    assert f"the live folder {folder} moved while the rehearsal ran, so" in message
+    assert "a rehearsal changed" not in message and "plan again" in message
+    code, out = drive(rehearse)
+    assert code == int(ExitCode.OK), out
+
+
+def _restorable(answer: tuple[int, dict]) -> tuple:
+    code, out = answer
+    return code, out["outcome"], out["data"]
+
+
+def test_a_write_with_no_record_and_one_with_one_over_a_file_are_followed_one_after_the_other(
+        phone, offline):
+    cfg, _sending = phone
+    before = _watched(cfg)
+    _second(cfg)
+    between = _watched(cfg)
+    _set()
+    _said_as_moved(_judged(before), cfg, _music(cfg))
+    _said_as_moved(_judged(between), cfg, _music(cfg))
+
+
+def test_a_rehearsals_own_body_that_writes_or_brings_a_file_notes_nothing_and_is_the_defect(
+        phone, offline, tmp_path):
+    """The verbs' own writers run inside a rehearsal's redirection, on the library's own files."""
     from cratekit.tagging import second
 
     cfg, _sending = phone
-    before, logged = _watched(cfg), len(session.records(cfg))
+    loose, before = _loose(cfg), _watched(cfg)
     item = second.Item(content_id="1", path=str(_file(cfg, "1")), genre=DEEP.display, current="",
                        wanted=AFRO.display, action=second.WRITE)
-    assert second.apply(second.SecondPlan(genre=AFRO.display, items=(item,), counts={})).read_back == 1
-    assert len(session.records(cfg)) == logged
-    _said_as_the_defect(_judged(before), cfg, _music(cfg), beside=False)
+    plan = second.SecondPlan(genre=AFRO.display, items=(item,), counts={})
+    area = types.SimpleNamespace(local=tmp_path, cfg=cfg)
+    with rehearsal.redirected(area):
+        assert second.apply(plan, noting=file_steps.noting(cfg)).read_back == 1
+        with file_steps.brought(cfg, loose, loose.with_name("brought.flac")):
+            loose.rename(loose.with_name("brought.flac"))
+        assert file_steps.journal(cfg) == ()
+    assert file_steps.journal(cfg) == ()
+    cause = _judged(before)
+    assert cause.reason == "internal-error", cause.message
+    for folder in (_music(cfg), loose.parent):
+        assert f"the live folder {folder}" in cause.message
 
 
 def test_a_rehearsal_whose_own_body_writes_the_file_half_is_the_defect_and_notes_nothing(
