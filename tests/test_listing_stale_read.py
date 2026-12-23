@@ -259,10 +259,11 @@ def test_a_right_listing_is_answered_its_own_tracks_from_its_second_on(count):
         (["a", "c", "d"], ["a", "b", "c"]),
         (["a", "d"], ["a", "b", "c"]),
         (["c", "b", "a"], ["a", "b", "c"]),
+        (["a", "c", "b"], ["a", "b", "c"]),
         ([*_names(0, 50), *_names(51, 200)], _names(0, 250)[:249]),
         (["a", "b"], []),
     ],
-    ids=["as-long", "longer", "another-order", "past-a-page", "nothing-served"],
+    ids=["as-long", "longer", "another-order", "the-first-kept", "past-a-page", "nothing-served"],
 )
 def test_an_old_listing_is_not_what_a_read_from_its_second_track_serves(now, old):
     assert listing.start_is_stale(Served(now), old)
