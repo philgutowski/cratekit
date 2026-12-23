@@ -2,8 +2,9 @@
 
 ``sync twins`` asks the library which row is each track of a playlist. The
 database cannot always say: a native landing leaves a row's ISRC column empty
-and rekordbox's analysis never fills it, and a landing by hand records no
-account playlist. The intake job's own check does say, since it reads the files
+and rekordbox's analysis never fills it, and a landing by hand made before
+U1205, or of a playlist the account did not name, records no account playlist.
+The intake job's own check does say, since it reads the files
 (:class:`mark_cli.OwnedNow`). SO BOTH READ ONE ANSWER: this asks that reading
 which files are the track, then answers the live rows holding them, and a job
 that reads owned finds its row by whatever counted it owned, the file's ISRC,
