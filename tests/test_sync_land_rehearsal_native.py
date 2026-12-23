@@ -9,16 +9,19 @@ untouched by the rehearsal.
 from __future__ import annotations
 
 import hashlib
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
 from cratekit import acquire
 from cratekit.acquire import cli as acquire_cli
-from cratekit.cli import sync_land
+from cratekit.cli import sync_land, sync_night
 from cratekit.cli import tail as tail_chain
-from cratekit.core import config
+from cratekit.core import config, preflight
 from cratekit.core.exit_codes import ExitCode
+from cratekit.intake import rehearsal as rehearsals
 from tests import test_intake_land_native as land
 from tests._sync_builders import exited
 from tests.acquire_fakes import FAKE_ADAPTER, FAKE_DECLARATION, FakeAdapter, Script
@@ -31,6 +34,7 @@ from tests.test_intake_land_native import machine as machine  # noqa: PLC0414
 from tests.test_intake_land_native import native_library as native_library  # noqa: PLC0414
 from tests.test_intake_land_rehearse import _areas
 from tests.test_sync_land import Tail, _ready, _summary
+from tests.test_sync_night import NIGHT_AT
 
 
 @pytest.fixture
@@ -96,3 +100,30 @@ def test_an_adds_only_native_pass_skips_its_rehearsal_and_stops_at_the_gate(
     assert rehearsal["rehearsal_run"] is None
     assert _hashed(Path(cfg.library.db_path)) == database
     assert _areas(cfg) == []
+
+
+@pytest.mark.rehearsal_unproven
+def test_a_night_whose_rehearsal_met_a_live_write_stops_and_says_so(
+    pass_machine, monkeypatch, chain
+):
+    """No gate was reached, so the night's record names none, and says why it ended (U1209)."""
+    cfg, _script = _ready(pass_machine, monkeypatch, "101")
+    monkeypatch.setattr(sync_night, "_clock", lambda: NIGHT_AT)
+    monkeypatch.setattr(preflight, "on_battery", lambda: None)
+    opened = rehearsals.open_area
+
+    def written_beside(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        with closing(sqlite3.connect(cfg.library.db_path)) as writer:
+            writer.execute("CREATE TABLE made_up (n)")
+        return area
+
+    monkeypatch.setattr(rehearsals, "open_area", written_beside)
+    drive(["sync", "night"])
+    record = sync_night.read_status()
+    assert record is not None
+    assert record["outcome"] == "stopped" and record["gate"] is None, record
+    assert record["reason"] == "rehearsal-library-moved"
+    assert "moved while the rehearsal ran" in record["line"] and "plan again" in record["line"]
+    assert "crate run show" not in str(record["next"]), record["next"]
+    assert f"crate sync land --pass-run {record['pass_run']}" in str(record["next"]), record["next"]

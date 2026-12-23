@@ -266,7 +266,7 @@ def test_the_witness_refuses_a_live_change(cfg, tmp_path):
         handle.write(b"\0")
     with pytest.raises(CratekitError) as caught:
         rehearsal.assert_untouched(before, kept=(tmp_path,))
-    assert caught.value.cause.reason == "decision-stale"
+    assert caught.value.cause.reason == "rehearsal-library-moved"
     assert str(tmp_path) in caught.value.cause.message
 
 

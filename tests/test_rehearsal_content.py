@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from cratekit.core.cause import CratekitError
-from cratekit.core.exit_codes import Remedy
+from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import (
     rehearsal,
     rehearsal_content,
@@ -224,6 +224,24 @@ def test_a_log_removed_as_it_is_opened_is_read_as_absent(held, monkeypatch):
     assert not _log(path).exists()
 
 
+def test_a_log_folded_in_as_it_is_read_reads_the_same(held, monkeypatch):
+    """The last reader closes once the log is read: a main file read before it would miss the fold."""
+    path, key = held
+    service, read = _reader(path, key), Path.read_bytes
+    with closing(_connect(path, key)) as writer:
+        writer.execute("UPDATE held SET words = 'other'")
+    written = rehearsal_content.committed_content(path)
+
+    def closing_before(self):
+        if self == _log(path):
+            service.close()
+        return read(self)
+
+    monkeypatch.setattr(Path, "read_bytes", closing_before)
+    assert rehearsal_content.committed_content(path) == written
+    assert not _log(path).exists()
+
+
 def test_a_log_folded_in_while_the_reading_is_made_reads_the_same(held, monkeypatch):
     """The last reader closes after the log is read and before the main file is."""
     path, key = held
@@ -343,8 +361,9 @@ def test_a_write_during_a_rehearsal_fails_it_and_is_not_said_to_be_its_own(live,
         with pytest.raises(CratekitError) as refused:
             rehearse(cfg, during)
     cause = refused.value.cause
-    assert cause.reason == "decision-stale"
-    assert cause.remediation.remedy is Remedy.REPLAN_THEN_DECIDE
+    assert cause.reason == "rehearsal-library-moved"
+    assert cause.code is ExitCode.EXTERNAL_WRITER, "a gate's code would read as one that waits"
+    assert cause.remediation.remedy is Remedy.PLAN_AGAIN
     assert f"the live database {path} moved while the rehearsal ran" in cause.message
     assert "plan again" in cause.message
     assert "a rehearsal changed" not in cause.message
@@ -362,7 +381,7 @@ def test_a_write_beside_a_rehearsal_that_failed_is_still_said(live, rehearse):
 
     with pytest.raises(CratekitError) as refused:
         rehearse(cfg, during)
-    assert refused.value.cause.reason == "decision-stale"
+    assert refused.value.cause.reason == "rehearsal-library-moved"
     assert "moved while the rehearsal ran" in refused.value.cause.message
 
 

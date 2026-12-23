@@ -64,7 +64,7 @@ KEBAB_LITERALS = {
     # 2026-12-09, U1093: the copy's integrity check joined, one home for both rehearsals.
     # 2026-12-23, U1209: a live database another process wrote is planned again.
     'intake/rehearsal.py': [
-        'decision-stale', 'internal-error', 'output-exists', 'snapshot-integrity-failed',
+        'internal-error', 'output-exists', 'rehearsal-library-moved', 'snapshot-integrity-failed',
     ],
     # 2026-12-09, U1093: the rehearsal rule's driver for a verb beside the landing.
     'intake/rehearsal_verbs.py': ['differs-in-writes', 'internal-error', 'rehearsal-required'],
@@ -349,6 +349,7 @@ NAMED_WITHOUT_OWN = {
     'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1092 joined
     # 2026-12-09, U1093: the rehearsal rule's driver names its refusal.
     'intake/rehearsal_verbs.py': ['rehearsal-required'],
+    'intake/rehearsal.py': ['rehearsal-library-moved'],  # 2026-12-23, U1209
     # 2026-12-17, U1138: a short copy, refused rather than planned differently.
     'intake/rehearsal_scoped.py': ['rehearsal-copy-incomplete'],
     # 2026-12-19, U1154: a --leave naming a row INBOX / Analyze does not hold.
@@ -368,6 +369,7 @@ NAMED_WITH_OWN = {
     'intake/land_native.py': ['rehearsal-required', 'rehearsal-verdict-refused'],  # U1092 joined
     # 2026-12-09, U1093: the rehearsal rule's driver names its refusal.
     'intake/rehearsal_verbs.py': ['rehearsal-required'],
+    'intake/rehearsal.py': ['rehearsal-library-moved'],  # 2026-12-23, U1209
     # 2026-12-17, U1138: a short copy, refused rather than planned differently.
     'intake/rehearsal_scoped.py': ['rehearsal-copy-incomplete'],
     # 2026-12-19, U1154: a --leave naming a row INBOX / Analyze does not hold.
@@ -398,7 +400,7 @@ LITERAL_HOLDERS = {
     # 2026-12-09, U1093: the copy's integrity check joined, one home for both rehearsals.
     # 2026-12-23, U1209: a live database another process wrote is planned again.
     'intake/rehearsal.py': [
-        'decision-stale', 'internal-error', 'output-exists', 'snapshot-integrity-failed',
+        'internal-error', 'output-exists', 'rehearsal-library-moved', 'snapshot-integrity-failed',
     ],
     # 2026-12-09, U1093: the rehearsal rule's driver for a verb beside the landing.
     'intake/rehearsal_verbs.py': ['internal-error', 'rehearsal-required'],

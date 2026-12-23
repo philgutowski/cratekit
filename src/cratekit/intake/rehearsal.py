@@ -30,6 +30,10 @@ from cratekit.intake.rehearsal_content import committed_content
 
 _ORIGIN = ("core", "rehearsal")
 
+#: The live database moved while a rehearsal ran (U1209): not a gate's code, so a
+#: chain that rehearses stops on it and says why rather than wait for an answer.
+LIBRARY_MOVED = "rehearsal-library-moved"
+
 logger = logging.getLogger(__name__)
 
 #: Never copied: the database (its own file set), locks (held on an inode), the
@@ -396,10 +400,11 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
             detail=detail,
         )
     raise refuse(
-        "decision-stale",
+        LIBRARY_MOVED,
         f"{database} moved while the rehearsal ran, so what was rehearsed may no longer be "
         f"what the library holds; plan again, and report it if nothing else was writing "
         f"the library{area}",
+        remedy=Remedy.PLAN_AGAIN,
         origin=_ORIGIN,
         detail=detail,
     )
