@@ -691,7 +691,7 @@ def _write_account(
         else None
     )
 
-    def begin_order(left: Sequence[str] | None) -> None:
+    def begin_order(left: Sequence[str] | None, *, add_failed: bool = False) -> None:
         """Record what this order is doing, in the run's steps and past the run."""
         start = pair_merge.appended(one.account_before or one.account_now, removed, added)
         steps.mark(
@@ -709,6 +709,7 @@ def _write_account(
                 written=rekordbox_after is not None,
                 links=one.links,
                 left=left,
+                add_failed=add_failed,
             ),
         )
         steps.carry()
@@ -747,11 +748,12 @@ def _write_account(
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
             if not came and not removed:
-                if one.account_order and not ordering:
+                if one.account_order and not ordering and not one.finishing_order:
                     # R-3011. THE ORDER OWED IS KEPT, AND NOTHING ELSE: the request may have
                     # landed all the same, and a new plan would read its track as placed last
-                    # by a person. The list is said to be as it was before the write.
-                    begin_order(None)
+                    # by a person. The list is said to be as it was before the write. ONE
+                    # THAT FINISHES A STOPPED ORDER leaves that write's own record to say it.
+                    begin_order(None, add_failed=True)
                 raise
             # R-2982, R-2996. THE READ BACK FAILED, or a request after one that landed,
             # raised below once what is known is kept.
@@ -824,7 +826,8 @@ def _write_account(
         # R-1420. WHETHER AN EARLIER COMMAND BEGAN THIS ORDER, read before this
         # one marks it: one begun with no move sent stopped before any, so its
         # continue agrees first. The carried record counts when the steps are gone.
-        continued = ordering is not None
+        # R-3011. Not one whose add alone failed, since this command asked it again.
+        continued = pair_stopped.begun(ordering)
         # U1201. WHAT THIS COMMAND ITSELF WROTE, else what an earlier one of the run
         # recorded: an adapter a long lived process keeps may know another run's.
         if asked:
@@ -847,10 +850,8 @@ def _write_account(
         # may still lag the sent moves, which its check of what the playlist
         # holds cannot see. Where this write also adds or removes, the listing
         # is no longer the playlist, and the adapter's check stands.
-        # R-3011. WITH WHAT THIS COMMAND TOOK OFF AND ADDED SINCE THE CHECK LISTED IT,
-        # or a continue whose add is asked again would refuse its own track.
         expect = (
-            pair_merge.appended(account_listed, removed, added)
+            tuple(account_listed)
             if account_listed is not None
             and (
                 steps.has(STEP_ORDER_REFUSED)

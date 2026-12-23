@@ -66,6 +66,9 @@ LANDED = "landed"
 MOVES_RECORDED = "moves_recorded"
 #: U1201. The tracks the write's own additions and removals left on the account.
 LEFT = "left"
+#: R-3011. That the write's only add request failed before this order, so a continue
+#: asks it again and the listing its check read is not the playlist it orders.
+ADD_FAILED = "add_failed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -172,12 +175,15 @@ def ordering_step(
     written: bool,
     links: Mapping[str, str],
     left: Sequence[str] | None = None,
+    add_failed: bool = False,
 ) -> dict[str, Any]:
     """What a write records as it begins an account order, for a later plan to read.
 
-    ``left`` (U1201) is for a continue of the same run alone (:func:`left_by`).
+    ``left`` (U1201) and ``add_failed`` (R-3011) are for a continue of the same run
+    alone (:func:`left_by`, :func:`begun`).
     """
     return {
+        **({ADD_FAILED: True} if add_failed else {}),
         **({LEFT: [str(one) for one in left]} if left is not None else {}),
         MOVES_RECORDED: True,
         AT: str(at),
@@ -199,6 +205,11 @@ def _ids(value: Any) -> tuple[str, ...] | None:
 def left_by(step: Any) -> tuple[str, ...] | None:
     """What an ordering step says its run's own writes left on the account, or None (U1201)."""
     return _ids(step.get(LEFT)) if isinstance(step, Mapping) else None
+
+
+def begun(step: Any) -> bool:
+    """Whether an ordering step says an earlier command of its run came to the order itself (R-1420, R-3011)."""
+    return step is not None and not (isinstance(step, Mapping) and step.get(ADD_FAILED) is True)
 
 
 def began_from(step: Any) -> tuple[datetime | None, tuple[str, ...]] | None:

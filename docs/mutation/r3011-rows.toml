@@ -8,7 +8,7 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                if one.account_order and not ordering:
+                if one.account_order and not ordering and not one.finishing_order:
 '''
 new = '''
                 if False:
@@ -21,10 +21,10 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                if one.account_order and not ordering:
+                if one.account_order and not ordering and not one.finishing_order:
 '''
 new = '''
-                if not ordering:
+                if not ordering and not one.finishing_order:
 '''
 
 [[rows]]
@@ -34,10 +34,10 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                if one.account_order and not ordering:
+                if one.account_order and not ordering and not one.finishing_order:
 '''
 new = '''
-                if one.account_order:
+                if one.account_order and not one.finishing_order:
 '''
 
 [[rows]]
@@ -47,12 +47,12 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                    begin_order(None)
+                    begin_order(None, add_failed=True)
                 raise
 '''
 new = '''
                     added = tuple(one.account_adds)
-                    begin_order(None)
+                    begin_order(None, add_failed=True)
                 raise
 '''
 
@@ -63,11 +63,11 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                    begin_order(None)
+                    begin_order(None, add_failed=True)
                 raise
 '''
 new = '''
-                    begin_order(None)
+                    begin_order(None, add_failed=True)
                     done.pending = True
                 raise
 '''
@@ -79,24 +79,49 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                    begin_order(None)
+                    begin_order(None, add_failed=True)
                 raise
 '''
 new = '''
-                    begin_order(None)
+                    begin_order(None, add_failed=True)
                     return None
                 raise
 '''
 
 [[rows]]
-id = "R7_listing_a_track_short"
-description = "_write_account: a continue agrees with the check's listing without what it just added"
-file = "src/cratekit/sync/pair_write.py"
+id = "R7_continue_held_to_the_listing"
+description = "ordering_step: the order kept does not say the add failed, so a continue that adds again refuses its own track"
+file = "src/cratekit/sync/pair_stopped.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-            pair_merge.appended(account_listed, removed, added)
+        **({ADD_FAILED: True} if add_failed else {}),
 '''
 new = '''
-            tuple(account_listed)
+'''
+
+[[rows]]
+id = "R8_no_order_begun"
+description = "begun: no ordering step reads as an order an earlier command came to"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_failed_add_read_back.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+    return step is not None and not (isinstance(step, Mapping) and step.get(ADD_FAILED) is True)
+'''
+new = '''
+    return not (isinstance(step, Mapping) and step.get(ADD_FAILED) is True)
+'''
+
+[[rows]]
+id = "R9_stopped_order_hidden"
+description = "_write_account: a run finishing an earlier stopped order hides that write's record behind its own"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                if one.account_order and not ordering and not one.finishing_order:
+'''
+new = '''
+                if one.account_order and not ordering:
 '''
