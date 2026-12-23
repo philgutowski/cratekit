@@ -823,9 +823,11 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
                 place=place,
                 account=(mine.agreed or frozenset()) if listing is None else frozenset(listing.names),
                 rekordbox=frozenset(wanted),
-                # THE MIRROR'S OWN ADD, LANDED UNCONFIRMED, IS NO PERSON'S (R-2986).
+                # THE MIRROR'S OWN ADD, LANDED UNCONFIRMED, IS NO PERSON'S (R-2986), nor
+                # is its own removal whose call raised (R-3004).
                 agreed=mine.agreed if listing is None else edits.agreed_with(
-                    mine.agreed, mine.unconfirmed, listing.names, listing.added
+                    mine.agreed, mine.unconfirmed, listing.names, listing.added,
+                    removing=mine.removing, short=listing.short,
                 ),
                 short=True if listing is None else listing.short,
                 account_added={} if listing is None else dict(listing.added),

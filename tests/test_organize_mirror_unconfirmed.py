@@ -204,7 +204,7 @@ def test_only_what_was_taken_off_loses_its_word(installed):
     ledger.reserve_mirror_folder(installed, "INBOX", lambda: "f1")
     ledger.reserve_mirror_playlist(installed, "INBOX", "INBOX A", lambda: "p1")
     ledger.record_mirror_unconfirmed(installed, "INBOX", "INBOX A", ["r1", "r2"])
-    ledger.forget_mirror_unconfirmed(installed, "INBOX", "INBOX A", ["r1", "r9"])
+    ledger.settle_mirror_removal(installed, "INBOX", "INBOX A", ["r1", "r9"], ["r1", "r9"])
     assert set(ledger.mirror_folders(installed)["INBOX"].playlists["INBOX A"].unconfirmed) == {"r2"}
 
 

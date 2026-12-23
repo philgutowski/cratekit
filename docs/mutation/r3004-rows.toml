@@ -1,0 +1,125 @@
+name = "r3004"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_removal_not_named_before_sent"
+description = "nothing is recorded before the removal is sent, so one whose own call raised is a person's"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''planned.name, step.name, step.remove)
+        try'''
+new = '''planned.name, step.name, ())
+        try'''
+
+[[rows]]
+id = "R2_landed_stays_in_the_snapshot"
+description = "what came off stays in agreed until the folder's snapshot"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''if one not in off]
+        _ask'''
+new = '''if True]
+        _ask'''
+
+[[rows]]
+id = "R3_refusal_keeps_the_word"
+description = "a removal refused with nothing sent leaves its word"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''step.name, step.remove, ())
+'''
+new = '''step.name, (), ())
+'''
+
+[[rows]]
+id = "R4_answer_keeps_the_word"
+description = "a landed removal leaves its word until the folder's snapshot"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''if one not in settled))'''
+new = '''if True))'''
+
+[[rows]]
+id = "R5_snapshot_keeps_the_word"
+description = "the folder's snapshot never drops the word"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''set(_listed(entry, "removing")) & {str(one) for one in held}'''
+new = '''set(_listed(entry, "removing"))'''
+
+[[rows]]
+id = "R6_snapshot_drops_a_held_word"
+description = "the snapshot drops the word of a track a short listing holds"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''set(_listed(entry, "removing")) & {str(one) for one in held}'''
+new = '''()'''
+
+[[rows]]
+id = "R7_edit_keeps_the_word"
+description = "an edit the library took leaves the word on its track"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''"removing") if one != str(track)'''
+new = '''"removing") if True'''
+
+[[rows]]
+id = "R8_listed_track_read_as_off"
+description = "a named track still listed is read as off the snapshot"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''frozenset(removing) - on'''
+new = '''frozenset(removing)'''
+
+[[rows]]
+id = "R9_short_listing_read_as_whole"
+description = "a short listing takes a named track out of the snapshot"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''frozenset() if short else frozenset(removing) - on'''
+new = '''frozenset(removing) - on'''
+
+[[rows]]
+id = "R10_reading_ignores_the_word"
+description = "organize reads the snapshot without the word"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''removing=mine.removing,'''
+new = '''removing=(),'''
+
+[[rows]]
+id = "R11_retired_batch_ignores_the_word"
+description = "a retired batch counts the mirror's own removal as a person's"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''removing=entry.removing'''
+new = '''removing=()'''
+
+[[rows]]
+id = "R13_earlier_word_lost"
+description = "a second removal on the playlist replaces the word of the first"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''[*_listed(entry, "removing"), *asked]'''
+new = '''[*asked]'''
+
+[[rows]]
+id = "R12_frozen_plan_loses_the_word"
+description = "the apply rebuilds the gate's plan without the word its gate read"
+file = "src/cratekit/organize/mirror_frozen.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_removing.py", "tests/test_organize_mirror_unconfirmed.py"]
+old = '''unconfirmed=asked, removing=taking'''
+new = '''unconfirmed=asked, removing=frozenset()'''
