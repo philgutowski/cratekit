@@ -1,0 +1,219 @@
+name = "r2966"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_stale_handed_on"
+description = "listed: a stale listing is handed on as a short one"
+file = "src/cratekit/modules/outbound/whole.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_label_heard.py"]
+old = '''    if served.stale:
+'''
+new = '''    if served.stale and not served.listed:
+'''
+
+[[rows]]
+id = "R2_retry_unsaid"
+description = "listed: the retry is a bare one, not the caller's"
+file = "src/cratekit/modules/outbound/whole.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_label_heard.py"]
+old = '''f"wait a few minutes, then {again}"'''
+new = '''"wait a few minutes, then read it again"'''
+
+[[rows]]
+id = "R3_own_adds_judged_again"
+description = "whole: a playlist the account remembers is listed again, so a later batch is refused over its own adds"
+file = "src/cratekit/modules/outbound/whole.py"
+surface = "user"
+tests = ["tests/test_outbound_export_batches.py"]
+old = '''    if not account.remembers(playlist_id):
+'''
+new = '''    if playlist_id:
+'''
+
+[[rows]]
+id = "R4_set_reads_plainly"
+description = "plan_set: the set's playlist is read with no question whether it is stale"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_export_set.py", "tests/test_intake_missing_on_set.py"]
+old = '''    order = whole.whole(*at, origin=_ORIGIN)
+'''
+new = '''    order = account.playlist_tracks(recorded.remote_id)
+'''
+
+[[rows]]
+id = "R5_recorded_year_reads_plainly"
+description = "folders.plan: a recorded year is read plainly"
+file = "src/cratekit/modules/outbound/folders.py"
+surface = "user"
+tests = ["tests/test_label_playlists.py", "tests/test_label_dated.py"]
+old = '''held = set(whole.whole(
+                        account, recorded.remote_id, recorded.name or name, again, origin=_ORIGIN
+                    ))'''
+new = '''held = set(account.playlist_tracks(recorded.remote_id))'''
+
+[[rows]]
+id = "R6_adopted_year_reads_plainly"
+description = "folders.plan: a year found by its name is read plainly"
+file = "src/cratekit/modules/outbound/folders.py"
+surface = "user"
+tests = ["tests/test_label_playlists.py", "tests/test_label_dated.py"]
+old = '''held = set(whole.whole(account, matching[0], name, again, origin=_ORIGIN))'''
+new = '''held = set(account.playlist_tracks(matching[0]))'''
+
+[[rows]]
+id = "R7_dated_reads_plainly"
+description = "dated.plan: a dated playlist is read plainly"
+file = "src/cratekit/label/dated.py"
+surface = "user"
+tests = ["tests/test_label_dated.py"]
+old = '''have = set(whole.whole(account, matching[0], name, again, origin=_ORIGIN))'''
+new = '''have = set(account.playlist_tracks(matching[0]))'''
+
+[[rows]]
+id = "R8_pairing_reads_plainly"
+description = "from_sets.decide: a pairing playlist is read plainly"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_setbuild_from_sets.py"]
+old = '''held = set(whole.whole(account, kept.remote_id, kept.name or name, again, origin=_ORIGIN))'''
+new = '''held = set(account.playlist_tracks(kept.remote_id))'''
+
+[[rows]]
+id = "R9_export_reads_plainly"
+description = "export.apply: the crate's playlist is read plainly"
+file = "src/cratekit/modules/outbound/export.py"
+surface = "user"
+tests = ["tests/test_outbound_export_batches.py"]
+old = '''already_on = set(whole.whole(account, remote_id, planned.name, AGAIN, origin=("outbound.export",)))'''
+new = '''already_on = set(account.playlist_tracks(remote_id))'''
+
+[[rows]]
+id = "R10_backfill_reads_plainly"
+description = "_left_empty: a set served stale as empty is filled"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_export_set.py"]
+old = '''held = whole.whole(
+                remote, recorded.remote_id, name, "run crate export set again with no tracklist", origin=_SET
+            )'''
+new = '''held = remote.playlist_tracks(recorded.remote_id)'''
+
+[[rows]]
+id = "R11_debris_stale_removed"
+description = "_still_planned: a debris playlist short of its count is removed"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''        if now.short:
+'''
+new = '''        if now.short and not now.listed:
+'''
+
+[[rows]]
+id = "R12_debris_withheld_removed"
+description = "_still_planned: one holding a track put on it since and withheld is removed"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''        if now.short:
+'''
+new = '''        if now.stale:
+'''
+
+[[rows]]
+id = "R13_plain_read_remembered_whole"
+description = "_membership: a plain read is remembered as judged"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_stale_count.py"]
+old = '''            self._judged.discard(playlist_id)
+'''
+new = '''            self._judged.add(playlist_id)
+'''
+
+[[rows]]
+id = "R14_names_read_remembered_whole"
+description = "track_names: its read keeps an earlier judgement"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_outbound_stale_count.py"]
+old = '''        self._judged.discard(playlist_id)
+'''
+new = '''        self._judged.discard(None)
+'''
+
+[[rows]]
+id = "R15_dated_heard_reads_plainly"
+description = "heard.plan: the dated playlist is read plainly before it is removed"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''tracks = whole.whole(account, dated_id, name, AGAIN, origin=_ORIGIN)'''
+new = '''tracks = tuple(account.playlist_tracks(dated_id))'''
+
+[[rows]]
+id = "R16_organize_names_the_label_verb"
+description = "plan_label: organize's label step names label playlists as its retry"
+file = "src/cratekit/label/playlists_cli.py"
+surface = "user"
+tests = ["tests/test_label_dated.py"]
+old = '''again="run crate organize again"'''
+new = '''again="run crate label playlists again"'''
+
+[[rows]]
+id = "R17_not_retryable"
+description = "listed: the refusal is not retryable, so the job it failed cannot be resumed as it says"
+file = "src/cratekit/modules/outbound/whole.py"
+surface = "user"
+tests = ["tests/test_outbound_export_batches.py"]
+old = '''            retryable=True,
+'''
+new = '''            retryable=False,
+'''
+
+[[rows]]
+id = "R18_part_answer_forgets_the_judgement"
+description = "add_tracks: a part answer's read back is judged again, so the next batch is refused over the run's own adds"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_export_batches.py"]
+old = '''                if judged:
+'''
+new = '''                if judged and not members:
+'''
+
+[[rows]]
+id = "R19_made_playlist_not_remembered"
+description = "create_playlist: a playlist this run made is listed before its first add"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_export_batches.py"]
+old = '''        self._judged.add(identifier)
+'''
+new = '''        self._judged.discard(identifier)
+'''
+
+[[rows]]
+id = "R20_deleted_debris_stops_the_step"
+description = "_still_planned: a debris playlist deleted since the plan stops every later removal"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''            return "the account no longer has it, so there was nothing to remove"
+'''
+new = '''            raise exc
+'''
+
+[[rows]]
+id = "R21_rejected_session_kept_quietly"
+description = "_still_planned: a rejected session or an outage at the recheck keeps the row and passes the step"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''            if exc.cause.detail.get("problem") != ABSENT:
+'''
+new = '''            if exc.cause.detail.get("problem") == "none":
+'''

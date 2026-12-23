@@ -2268,6 +2268,11 @@ QUEUES_BY_ROLE_NOT_BY_ENQUEUE: Mapping[str, str] = MappingProxyType(
     })
 
 
+#: Long running entries whose shell hands the queueing to the module named, which must
+#: call enqueue in its place, and which the shell must import.
+QUEUES_THROUGH: Mapping[str, str] = MappingProxyType({"intake.playlist": "cratekit.intake.cli"})
+
+
 def _enqueue_calls(tree: ast.AST) -> int:
     found = 0
     for node in ast.walk(tree):
@@ -2291,8 +2296,17 @@ def test_a_verb_declaring_the_queueing_contract_has_a_shell_that_queues():
     for entry in queued:
         if entry.name in QUEUES_BY_ROLE_NOT_BY_ENQUEUE:
             continue
-        path = SRC_ROOT / Path(*entry.module.split(".")).with_suffix(".py")
-        if not _enqueue_calls(ast.parse(path.read_text())):
+        tree = ast.parse((SRC_ROOT / Path(*entry.module.split(".")).with_suffix(".py")).read_text())
+        if entry.name in QUEUES_THROUGH:
+            package, _, name = QUEUES_THROUGH[entry.name].rpartition(".")
+            assert any(
+                isinstance(node, ast.ImportFrom) and node.module == package
+                and name in {alias.name for alias in node.names}
+                for node in tree.body
+            ), f"{entry.name}'s shell does not import the module it queues through"
+            tree = ast.parse(
+                (SRC_ROOT / Path(*package.split("."), name).with_suffix(".py")).read_text())
+        if not _enqueue_calls(tree):
             inline.append(entry.name)
     assert not inline, f"declared long_running and their shell never calls enqueue: {inline}"
 

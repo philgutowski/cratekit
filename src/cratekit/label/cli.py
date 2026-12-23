@@ -754,7 +754,8 @@ def playlist_listing_judged(
     from either, nor their shortfall called withheld (R-2926).
 
     ``doubt`` is given by a caller that knows the playlist was written lately: where
-    a listing's track ids first are not what it expects, None when they are. One
+    past the first track a listing's ids are not what it expects, 0 for the first
+    alone, None when they are. One
     that is not short and is doubted may be the list from before that write, so
     :func:`cratekit.acquire.listing.start_is_stale` asks once more, and it is
     ``WINDOW_STALE`` too (R-2942). Not given, nothing more is asked.

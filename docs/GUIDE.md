@@ -1169,7 +1169,9 @@ them under `pair_downloads_taken`.
   refuse `sync-only-refused` by name before any job is queued. One whose pair
   was released names both ways to take it (U1211, under `sync pair` below). One an
   earlier pass took or still holds names that pass's `crate sync land
-  --pass-run RUN`, the way it lands; one an intake job queued by hand holds
+  --pass-run RUN`, the way it lands, or, when that pass already landed, its
+  mark, `crate sync mark` (R-2859), which leaves it alone while a track of it
+  is still missing; one an intake job queued by hand holds
   says so and names `crate job cancel JOB`, after which `--only` takes it as
   a pass; one a hand job already took is said to be so, with no command. The
   last step names the rest to run again, or says none is left. Every way on
@@ -1179,8 +1181,9 @@ them under `pair_downloads_taken`.
   left under `left`, as its `sync.land.sync` row does. Such a pass plans no other source, and leaves
   the downloads `crate organize` or `sync pair` queued for the next full
   pass, saying so. `--pass-run` alone continues it from its own jobs, without
-  listing the account again, so a continued pass carries no
-  `data.summary.only` and the run that started it holds the left list;
+  listing the account again, so a continued pass `--only` filtered names what it took under
+  `data.summary.only.taken` and carries no `left`, which the run that started
+  it holds;
   `--only` beside `--pass-run` must name exactly that pass's playlists.
 - A track the downloader saves under another suffix than it reports (a FLAC
   extracted from its stream, reported under the `.m4a` it guessed for a track
@@ -1258,9 +1261,13 @@ way, or alone, is refused as a defect to report. A rehearsal that lists the libr
 answers store the same way (R-2961): a phone's request that only reads changes
 nothing, and one that writes it, an answer, a deal or a pairing, ends the
 rehearsal with the same refusal, saying the phones' answers store moved, with
-the backup acknowledgment when the swipe service wrote it before applying
-answers. Any other library state file that changed is still refused as a defect
-to report. An adopt whose copy is
+the backup acknowledgment when that moved too, since the swipe service mints
+one before it applies answers. A backup acknowledgment minted by something else
+while the rehearsal ran, the menu bar app, a phone's landing approval or a
+session, ends it with the same refusal too (R-2973), saying the acknowledgment
+moved, to plan again, and to report it if nothing else was minting one. Any other library state file that
+changed, or an acknowledgment the rehearsal minted itself, is still refused as a
+defect to report. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
 shows `rehearsal_verdict`, `equal` or the lines that differ, and an apply over
@@ -1675,6 +1682,7 @@ Pick the verb by what you hold:
 
 ```bash
 crate intake playlist https://tidal.com/playlist/PLAYLIST_UUID
+crate intake playlist https://tidal.com/playlist/PLAYLIST_UUID --as-pass   # one new account playlist, as a sync pass of one
 crate intake playlist favorites          # every heart on the account
 crate intake playlist --job JOB          # continue a queued playlist job from its own source
 crate intake file /path/to/one-track.aiff
@@ -1685,15 +1693,19 @@ crate match run /path/to/tracklist.txt
 
 - Right after a playlist changes, Tidal can serve only the tracks from before
   the change. These ask again when a playlist lists short of its count, and
-  take nothing from a stale read: `intake playlist`, `label harvest` and
-  `label heard` refuse, and a sync's new playlists, `sync removed`, `sync
-  twins`, `swipe unlist`, the inspiration playlists and the account mirror
-  leave that playlist out, each naming the command to run again a few minutes
-  later. Tracks Tidal truly withholds are said as before. A track you
-  moved off another genre playlist, or off All Favorites, waits for
-  the next run too. `export set`, the set builder, `label playlists`, a
-  collection export and an INBOX batch do not ask yet, and right after a change
-  the first two can say a track was taken off that is still there.
+  take nothing from a stale read: `intake playlist`, `label harvest`, `label
+  heard`, `label playlists`, `label prune`, `export prune`, `export set` and
+  the set builder refuse, a
+  collection export fails those tracks for its job's resume, and a sync's new
+  playlists, `sync removed`, `sync twins`, `swipe unlist`, the inspiration
+  playlists and the account mirror, its INBOX batches included, leave that
+  playlist out, each naming the command to run again a few minutes later.
+  Tracks Tidal truly withholds are said as before. A track you moved off
+  another genre playlist, or off All Favorites, waits for the next run too.
+  `organize` leaves out the whole label whose playlist it was, its other years
+  and dated playlist with it. A `LIBRARY` debris playlist is not removed while
+  it lists short of its count, and is left, said as served stale, when it or a
+  playlist of its label's folder was.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
@@ -1714,11 +1726,29 @@ crate match run /path/to/tracklist.txt
   file its tracks by; a playlist that is not your account's own records none,
   nor does `favorites`, and an account that would not list its playlists
   queues the job with the warning `intake-playlist-unnamed` (U1205).
+- `intake playlist REF --as-pass` (U1184) takes one new account playlist as a
+  sync pass of one. It is `crate sync land --only REF`, whole: the playlist
+  lands with its INBOX playlist, its twin and its mark, the run stops at the
+  landing's gate, and no job is queued by hand. REF is the playlist's URL, its
+  id or its exact name on the account. The run is `sync land`'s once the pass
+  starts: its record, its envelope, a refusal's included, and the ways on it
+  prints, so a stop is continued with `crate sync land --pass-run RUN`. Only
+  the command a stop at the call ceiling prints is this one again. What `--only` refuses is refused with the same reason and steps
+  (`sync-only-refused`), with the hand route, `crate intake playlist ID`,
+  named where it can take the playlist and no job already holds it.
+  `favorites`, `--job` and a second playlist are refused by name.
+- Without `--as-pass` the job is queued by hand, as it always was. A new
+  playlist on your account, one a pass would take but for this job, then says
+  so in the warning `intake-playlist-by-hand`: the job holds the playlist from
+  a pass of one, once it has run no pass takes it, and `crate job cancel JOB`
+  before that lets it go. One already taken, paired, mirrored, released or held by
+  another job says nothing of a pass, since none would take it.
 - `intake playlist --job JOB` continues a job already queued from the
   source it froze, so the URL need not be typed again. Given with `--job`,
   a playlist other than the job's own is refused, naming both; the same
   playlist, by its URL, share link or identifier, or `favorites` in any case
-  for a hearts job, still continues it.
+  for a hearts job, still continues it. A job `intake set` queued is refused
+  `job-unknown`, naming the command that continues it.
 - `intake file` plans one file. On the xml bridge it writes only with
   `--export`; once the intake tree is native it takes no export, plans one
   collection row and one INBOX playlist for the file where it sits (it must be
@@ -2116,7 +2146,9 @@ among them. A playlist named before this form came
 in, `Melodic and Deep 2026-12-09`, keeps its name until you rename it with
 `crate playlist redate`, below.
 
-**Land account playlists taken by hand as a pass lands them** (U1171). A
+**Land account playlists taken by hand as a pass lands them** (U1171). For a
+new account playlist not taken yet, `crate intake playlist REF --as-pass`
+(Bring music in) needs none of what follows. A
 playlist job queued outside a pass, `crate intake playlist` run by hand,
 carries no run, so a landing of its files is a landing of no pass: one
 `2026-12-01 Downloads` batch and nothing else. Name its jobs and it lands as
@@ -2531,7 +2563,7 @@ read off that list's manifest, which names the playlist it was listed for.
 A pass not yet landed keeps its own tracks; nothing is listed twice.
 
 **A playlist an intake run took outside any pass** (`crate intake playlist`
-by hand) is marked by its job: `crate sync mark --job JOB_ID`, behind the
+by hand without `--as-pass`) is marked by its job: `crate sync mark --job JOB_ID`, behind the
 same gate, once every track the job asked for is settled. Nothing lands for
 it, so the job is the proof. It is taken under `intake-JOB_ID`, so `organize
 --only file` files it into its year folder and `crate sync unmark --pass
@@ -2882,7 +2914,7 @@ Other label verbs:
 | `label playlists LABEL [--releases]` | Keeps the label's account folder of private `<Label> <year>` playlists; adds, never removes, and never adds a track removed from the library on purpose (a tombstone `delete review`, a phone dislike's `swipe apply` or `intake unland` wrote). `--releases` reads only what the last go took. A full build over 500 calls stops at `label.playlists.crawl` first. |
 | `label mark LABEL --pass PASS` (or `--xml FILE`) | Records the year playlists a landed batch filed as taken; no title changes. |
 | `label prune LABEL` | Takes held or no longer confirmed tracks, and tracks removed from the library on purpose (tombstoned by `delete review`, `swipe apply` or `intake unland`), off the year playlists it made; a playlist left empty is said and kept. |
-| `label heard LABEL YEAR DATE [--release ID]` | Moves a dated `<Label> <year> new <date>` playlist's tracks into the year playlist and removes the dated one. |
+| `label heard LABEL YEAR DATE [--release ID]` | Moves a dated `<Label> <year> new <date>` playlist's tracks into the year playlist and removes the dated one. One holding tracks Tidal counts and does not list is kept, and the gate and the report say how many. |
 
 ### Bandcamp
 
@@ -3260,7 +3292,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   time, and one whose kept read is from before a sync in the last six hours and
   is not the list that sync left (R-2942). Tidal keeps the count and the time when it relinks a track to a new
   release, so such a swap is found only by the check before the write, which
-  refuses and lets that playlist's read go, as above.
+  refuses and lets that playlist's read go, as above, saying so where only the
+  first track differs and the pair was synced lately.
 - With no argument, a plan the call ceiling or the hour's budget stops part
   way plans and gates the pairs it read whole, names the rest under `left
   out`, says where it stopped under `plan stopped`, and adds `left_out` and
@@ -3350,6 +3383,14 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that longer read cannot be taken whole while the paged read holds every
   track. The answer's
   `read_backs` say how many readings each write took and how long it waited.
+- Tidal can also add a track without naming it in its answer, and then serve
+  the playlist from before the add, so whether the track went on is not known.
+  `sync pair` counts only the tracks Tidal named, sends no new order, leaves the
+  pair pending with nothing recorded as synced for it, and names it
+  (`sync-pair-add-unconfirmed`). Run `crate sync pair` again a few minutes
+  later: it adds only what is not there and sends the order still owed. If Tidal
+  then serves the list from before that write, the pair is left out rather than
+  written again.
 - Tidal can also keep declaring an old, lower track count for an hour or more
   after a sync takes tracks off a playlist and puts others on. `sync pair`
   asks for the count again on up to four readings. If it stays low, the order
@@ -3368,10 +3409,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that tries it again a few minutes later (`crate sync pair PLAYLIST_ID` for a
   pair already kept). A list from before a change that added as many tracks as it
   took off is as long as the count, so for six hours after a pair's sync a list
-  that is not the one that sync left is asked about once more, and one that turns
+  that is not the one its last write left is asked about once more, and one that turns
   out old is left out the same way, saying the pair `was synced lately and served`
   other tracks (R-2942). A change of your own on Tidal still syncs, though it can
-  wait while Tidal serves the list two ways. An order still owed stays owed until then. If the read
+  wait while Tidal serves the list two ways. Where only the first track differs
+  from what that sync left, no second read tells an old list from a change made on
+  Tidal, so the pair waits either way (R-2964): the message says it `served
+  another first track`, and names the command that tries it again. An old list
+  passes once Tidal serves the new one, minutes later or as long as two hours; if
+  you swapped the first track on Tidal yourself, or Tidal
+  relinked it to a new release, it syncs once six hours have passed since the
+  pair's last sync. An order still owed stays owed until then. If the read
   turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
   withholds the missing tracks, which `sync pair` says, removing and reordering
   nothing on that playlist. One new track put at the very front can still read
@@ -3392,6 +3440,12 @@ item, and a run stopped part way is resumed without adding a track twice.
 A stop asked for while a hundred is being matched writes none of it; one
 asked for during its add lets the add finish, and either way that hundred
 is settled again when the job is resumed.
+Every verb that adds to an account playlist says a track was refused only when
+nothing shows that the playlist read back after the add is from before it. Where
+something does, the tracks Tidal's answer named still count as added, and the rest are said as
+not known (`unconfirmed`), recorded as neither added nor refused: an export
+fails those items and names `crate job resume`, and any other verb settles them
+when it is run again.
 `export prune` takes off the remote playlist what the library playlist no
 longer holds.
 
@@ -4454,7 +4508,10 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   unmatched`, not asked again until the row changes or `--rematch`. A track
   Tidal still serves stays under `refused before`.
 - A dated label playlist older than `labels.new_playlist_age_days` (30) is
-  listed; `label heard` merges it.
+  listed; `label heard` merges it, and removes it unless Tidal counts tracks on
+  it that it does not list: those have no name to merge by, so the playlist
+  stays, as it does while Tidal gives no count or one below what it lists, and
+  running it again adds nothing twice.
 
 ### Keep the library tidy
 

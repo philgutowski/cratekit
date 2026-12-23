@@ -1,0 +1,107 @@
+name = "r2964"
+pass_kind = "full"
+
+[[rows]]
+id = "H1_never_alone"
+description = "opening_alone: no list differs in its first track alone"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''    return any(doubt([one, *rest]) is None for one in members if one not in there)
+'''
+new = '''    return False
+'''
+
+[[rows]]
+id = "H2_front_insert_held"
+description = "opening_alone: a new track put at the front is held too"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''doubt(ids) is None or doubt(rest) is None:'''
+new = '''doubt(ids) is None:'''
+
+[[rows]]
+id = "H3_moved_down_held"
+description = "opening_alone: a new first track beside the old one moved further down is held"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''for one in members if one not in there)'''
+new = '''for one in members)'''
+
+[[rows]]
+id = "H4_same_length_enough"
+description = "opening_alone: any one track swapped is held, not the first alone"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''doubt([one, *rest]) is None for one'''
+new = '''len(rest) == len(members) - 1 for one'''
+
+[[rows]]
+id = "H5_stopped_write_ignored"
+description = "Left.opening_alone: judged by the last sync's members after a stopped write"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''        members = self.account if self.write is None else self.write.start
+'''
+new = '''        members = self.account
+'''
+
+[[rows]]
+id = "H6_kept_read_taken"
+description = "PairReads.take: a kept read of that shape is planned from"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = ''' or read_at < left.at or left.opening_alone(found.order):'''
+new = ''' or read_at < left.at:'''
+
+[[rows]]
+id = "P1_never_left_out"
+description = "plan_pair: the pair is planned from the list"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''if left is not None and left.opening_alone(listing.order):'''
+new = '''if False:'''
+
+[[rows]]
+id = "C1_never_said"
+description = "check: a moved first track is never said to be unsure"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''(OPENING_UNSURE if swapped else "")'''
+new = '''""'''
+
+[[rows]]
+id = "C2_always_said"
+description = "check: every list of a pair synced lately that moved is said to be unsure"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''doubt is not None and pair_held.opening_alone(
+                    listing.order, doubt, one.account_now
+                )'''
+new = '''doubt is not None'''
+
+[[rows]]
+id = "D1_first_track_asked_about"
+description = "first_difference: a differing first track hides a later one from the read asked"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''if at and one != other)'''
+new = '''if one != other)'''
+
+[[rows]]
+id = "D2_first_track_asked_about_after_a_stop"
+description = "Left.doubt: after a stopped write a differing first track hides a later one from the read asked"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_let_go.py", "tests/test_sync_pair_resume.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_discover.py"]
+old = '''if at and one not in there)'''
+new = '''if one not in there)'''

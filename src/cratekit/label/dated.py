@@ -4,7 +4,7 @@ For each followed label, a dated playlist ``<Label> <year> new <date>`` in the
 label's folder holds the tracks of the releases a go took (``all`` or ``pick``
 answers it settled, dated by the local day of the settling) that the record's
 ``heard`` list does not name. It is reused by its exact name and only added to;
-``label heard`` merges and removes it (U123), and one past
+``label heard`` merges it and removes it once it lists whole (U123), and one past
 ``labels.new_playlist_age_days`` is reported. One this plan creates is recorded
 in the outbound ledger, which vouches for it before any removal. A write
 refused part way names what was written first.
@@ -190,7 +190,8 @@ class DatedPlan:
                 "why": (
                     f"{one.days} day(s) old, past the {one.limit} day(s) "
                     f"labels.new_playlist_age_days allows; reported and never merged on its "
-                    f"own, crate label heard merges it once its releases are heard"
+                    f"own, crate label heard merges it once its releases are heard, "
+                    f"and keeps one the provider does not list whole"
                 ),
             }
             for one in self.aged
@@ -223,6 +224,8 @@ class DatedApplied:
     unplaced: list[str] = field(default_factory=list)
     added: dict[str, int] = field(default_factory=dict)
     refused: dict[str, int] = field(default_factory=dict)
+    #: Tracks that may or may not have landed (R-2941).
+    unconfirmed: dict[str, int] = field(default_factory=dict)
 
 
 def _aged(label: str, inside: Mapping[str, str], today: date, limit: int) -> tuple[Aged, ...]:
@@ -254,7 +257,10 @@ def plan(
     today: date | None = None,
 ) -> DatedPlan:
     """Decide each dated playlist against the record and the account; an empty
-    ``folder_id`` is a folder the year plan creates, so each is created."""
+    ``folder_id`` is a folder the year plan creates, so each is created. One
+    served stale refuses (R-2966)."""
+    from cratekit.modules.outbound import whole
+
     today = today or date.today()
     gone = heard(document, catalogue.label_id)
     took = taken_by_goes(document, catalogue.label_id)
@@ -290,7 +296,8 @@ def plan(
             )
             steps.append(step_of(action=AMBIGUOUS, why=why))
         elif matching:
-            have = set(account.playlist_tracks(matching[0]))
+            again = "run crate organize again"
+            have = set(whole.whole(account, matching[0], name, again, origin=_ORIGIN))
             add = tuple(one for one in tracks if one not in have)
             steps.append(step_of(action=REUSE, remote_id=matching[0], add=add))
         else:
@@ -393,7 +400,7 @@ def _failed_part_way(exc: Exception, done: DatedApplied, planned: DatedPlan) -> 
 
 def apply(cfg: config.Config, account, planned: DatedPlan) -> DatedApplied:
     """Make and fill what the plan names, or raise naming what was written first."""
-    from cratekit.modules.outbound import folders, ledger
+    from cratekit.modules.outbound import adds, folders, ledger
 
     done = DatedApplied()
     folder_id = planned.folder_id or ledger.label_shape(cfg, planned.label_id).folder_id
@@ -420,11 +427,7 @@ def apply(cfg: config.Config, account, planned: DatedPlan) -> DatedApplied:
                 done.unplaced = [one for one in done.unplaced if one != step.name]
             for start in range(0, len(step.add), folders.CHUNK):
                 chunk = step.add[start : start + folders.CHUNK]
-                held = set(account.add_tracks(remote_id, chunk))
-                added = sum(1 for one in chunk if one in held)
-                done.added[step.name] = done.added.get(step.name, 0) + added
-                if added < len(chunk):
-                    done.refused[step.name] = done.refused.get(step.name, 0) + len(chunk) - added
+                adds.tally(done, step.name, adds.add(account, remote_id, chunk))
     except Exception as exc:
         raise _failed_part_way(exc, done, planned) from exc
     return done
@@ -464,6 +467,8 @@ def add_step(cfg, area, entry, year_plan: folders.Plan, remote_of) -> None:
     )
     if planned.writes:
         def run() -> dict[str, Any]:
+            from cratekit.modules.outbound import adds
+
             done = apply(cfg, remote_of.get(), planned)
             if done.refused:
                 message = (
@@ -472,6 +477,15 @@ def add_step(cfg, area, entry, year_plan: folders.Plan, remote_of) -> None:
                 )
                 warning = {"code": "label-new-playlists-tracks-refused", "message": message}
                 step.warnings.append(warning)
+            if done.unconfirmed:
+                message = adds.said(
+                    done.unconfirmed.values(),
+                    f"{len(done.unconfirmed)} dated playlist(s)",
+                    "run crate organize again",
+                )
+                step.warnings.append(
+                    {"code": "label-new-playlists-tracks-unconfirmed", "message": message}
+                )
             # EVERY FIELD WRITTEN, copied, but the moves still owed.
             written = asdict(done)
             del written["unplaced"]

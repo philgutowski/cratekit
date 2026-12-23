@@ -193,6 +193,13 @@ HOME_SIDE = "rekordbox-home"
 
 
 
+#: R-2964. Added where only the first track differs and the pair was synced lately.
+OPENING_UNSURE = (
+    ", its first track alone, which is either an old read or a change made on the "
+    "account since, and nothing it serves tells which"
+)
+
+
 @dataclass(frozen=True, slots=True)
 class Moved:
     """One list the check before the write found other than the plan read it (U209)."""
@@ -258,6 +265,7 @@ def check(
     from cratekit.label import catalogue
     from cratekit.modules.outbound import pairs
     from cratekit.modules.outbound.pairs import ACCOUNT_SIDE, REKORDBOX_SIDE
+    from cratekit.sync import pair_held
 
     def of(one: PairPlan) -> PairSteps:
         return PairSteps(steps, one.target.key)
@@ -296,11 +304,11 @@ def check(
         found = catalogue.resolve(cfg)
         for one in on_account:
             account_id = one.target.account_id or ours[one.target.key]
+            doubt = _as_planned(one, of(one), document.pairs.get(account_id))
             try:
                 # READ AS THE PLAN READ IT (R-1264), with its unpaged read beside (U226).
                 listing = intake_cli.list_playlist_readable(
-                    found, account_id, current=True,
-                    doubt=_as_planned(one, of(one), document.pairs.get(account_id)),
+                    found, account_id, current=True, doubt=doubt
                 )
             except CratekitError as exc:
                 if exc.cause.reason not in BROUGHT_REASONS:
@@ -376,12 +384,17 @@ def check(
                     # U220. The listing a refused order is checked against (R-1264).
                     listed[account_id] = tuple(listing.order)
             elif now != tuple(one.account_now):
+                # R-2964. SAID, NOT WAITED ON: a new run reads it again and leaves the pair out.
+                swapped = doubt is not None and pair_held.opening_alone(
+                    listing.order, doubt, one.account_now
+                )
                 moved.append(
                     Moved(
                         ACCOUNT_SIDE,
                         account_id,
                         one.name,
-                        _differs(one.account_now, now),
+                        _differs(one.account_now, now)
+                        + (OPENING_UNSURE if swapped else ""),
                         listed=True,
                     )
                 )
@@ -825,8 +838,8 @@ def _as_planned(one: PairPlan, steps: PairSteps, held: Any) -> Any:
 
     if steps.has(STEP_ACCOUNT):
         written = steps.get(STEP_ACCOUNT)
-    elif held is not None and held.synced:
-        written = held.synced
+    elif held is not None and (held.left_at or held.synced):
+        written = held.left_at or held.synced
     else:
         return None
     if not pair_held.lately(pair_read.moment(written)):

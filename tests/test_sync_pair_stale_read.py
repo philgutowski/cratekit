@@ -503,6 +503,38 @@ def test_a_change_past_the_first_page_is_asked_about_where_the_list_differs(worl
     assert world.held(rekordbox) == ["1", "2", "3", "5", "6"]
 
 
+def test_a_change_past_the_first_page_is_asked_about_though_the_first_track_differs_too(
+    world, monkeypatch
+):
+    monkeypatch.setitem(listing.PAGE_SIZES, "playlist_tracks", 2)
+    rekordbox, account_id = _pair(world, "Opener", "1", "2", "3", "4", "5")
+    old = list(world.account.playlists[account_id])
+    world.rekordbox_remove(rekordbox, "1", "5")
+    world.rekordbox_add(rekordbox, "6", "7")
+    _reordered(world, rekordbox, "6", "2", "3", "4", "7")
+    exited(sync())
+    asked = _served_from_before(world, monkeypatch, {account_id: old})
+    assert _codes(exited(sync())) == {pair_cli.LEFT_OUT} and asked[-1] == (2, 4)
+    assert world.held(rekordbox) == ["6", "2", "3", "4", "7"]
+
+
+def test_a_far_change_after_a_stopped_order_is_asked_about_though_the_first_differs_too(
+    world, monkeypatch
+):
+    monkeypatch.setitem(listing.PAGE_SIZES, "playlist_tracks", 2)
+    rekordbox, account_id = _pair(world, "Opener", "1", "2", "3", "4", "5")
+    old = list(world.account.playlists[account_id])
+    world.rekordbox_remove(rekordbox, "1", "5")
+    world.rekordbox_add(rekordbox, "6", "7")
+    _reordered(world, rekordbox, "6", "2", "3", "4", "7")
+    _stopping(world, monkeypatch, account_id, 1)
+    failed(sync())
+    assert world.account.playlists[account_id] == ["t6", "t2", "t3", "t4", "t7"]
+    _served_from_before(world, monkeypatch, {account_id: old})
+    assert _codes(exited(sync())) == {pair_cli.LEFT_OUT}
+    assert world.held(rekordbox) == ["6", "2", "3", "4", "7"]
+
+
 # ── what the record says the last write left ────────────────────────────────
 
 NOW = datetime(2026, 1, 2, tzinfo=UTC)
@@ -542,6 +574,7 @@ def test_a_stopped_write_is_as_old_as_its_last_move_not_the_sync_before_it(
         assert left.doubt(["a", "c", "d"]) is None and left.doubt(["d", "a", "c"]) is None
         assert left.doubt(["a", "b", "c"]) == 1
         assert left.doubt(["d", "c", "a"]) == 0
+        assert left.doubt(["x", "c", "y"]) == 2 and left.doubt(["x", "c", "d"]) == 0
 
 
 def test_a_listing_is_doubted_from_where_it_first_differs(monkeypatch):
@@ -552,7 +585,7 @@ def test_a_listing_is_doubted_from_where_it_first_differs(monkeypatch):
     assert left.doubt(["a", "b", "d"]) == 2 and left.doubt(["a"]) == 1
 
 
-@pytest.mark.parametrize("wrote", [True, False], ids=["this-run", "the-sync-before"])
+@pytest.mark.parametrize("wrote", [True, False, None], ids=["this-run", "the-sync-before", "left-pending"])
 @pytest.mark.parametrize(("hours", "doubted"), [(1, True), (7, False)])
 def test_the_check_doubts_by_the_latest_write_and_leaves_unread_tracks_out(
     monkeypatch, wrote, hours, doubted
@@ -566,10 +599,196 @@ def test_the_check_doubts_by_the_latest_write_and_leaves_unread_tracks_out(
     marks = {"account": when} if wrote else {}
     steps = SimpleNamespace(has=lambda step: step in marks, get=marks.get)
     monkeypatch.setattr(pair_check, "STEP_ACCOUNT", "account")
-    held = SimpleNamespace(synced=_ago(48).isoformat() if wrote else when)
+    held = SimpleNamespace(
+        synced=when if wrote is False else _ago(48).isoformat(), left_at=when if wrote is None else ""
+    )
     doubt = pair_check._as_planned(one, steps, held)
     assert (doubt is not None) is doubted
     if doubt is not None:
         assert doubt(["a", "u", "b"]) is None
         assert doubt(["a", "b", "d"]) == (None if wrote else 2)
         assert doubt(["a", "c"]) is not None
+
+
+# ── R-2964: an old list whose first track alone was swapped ──────────────────
+
+
+def _opening_swapped(world, *tracks: str):
+    """A pair whose opening track was swapped for track 4 in rekordbox, synced: its ids and the old list."""
+    first, *rest = tracks or ("1", "2", "3")
+    rekordbox, account_id = _pair(world, "Opener", first, *rest)
+    old = list(world.account.playlists[account_id])
+    world.rekordbox_remove(rekordbox, first)
+    world.rekordbox_add(rekordbox, "4")
+    _reordered(world, rekordbox, "4", *rest)
+    exited(sync())
+    assert world.account.playlists[account_id] == ["t4", *(f"t{one}" for one in rest)]
+    return rekordbox, account_id, old
+
+
+@pytest.mark.parametrize("tracks", [("1", "2", "3"), ("1",)], ids=["three", "one"])
+def test_the_old_list_with_only_its_first_track_swapped_plans_nothing_and_names_the_retry(
+    world, cfg, monkeypatch, tracks
+):
+    rekordbox, account_id, old = _opening_swapped(world, *tracks)
+    left, now = world.held(rekordbox), list(world.account.playlists[account_id])
+    held = pairs.PairStore(cfg).get(account_id)
+    before = {account_id: old}
+    asked = _served_from_before(world, monkeypatch, before)
+    envelope = exited(sync())
+    said = _said(envelope, pair_cli.LEFT_OUT)
+    assert "either an old read or a change made on the account since" in said
+    assert f"crate sync pair {account_id} tries it again" in said
+    assert _codes(envelope) == {pair_cli.LEFT_OUT} and envelope["data"]["items"] == []
+    assert asked == [(100, 0), (None, 0), (100, 1)]
+    assert world.held(rekordbox) == left and world.account.playlists[account_id] == now
+    assert pairs.PairStore(cfg).get(account_id) == held, "something was recorded"
+    before.clear()
+    again = exited(sync())
+    assert pair_cli.LEFT_OUT not in _codes(again) and again["outcome"] == "no_op"
+    assert world.held(rekordbox) == left and world.account.playlists[account_id] == now
+
+
+def test_a_named_pair_with_only_its_first_track_swapped_refuses_and_says_when_a_change_syncs(
+    world, monkeypatch
+):
+    _rekordbox, account_id, old = _opening_swapped(world)
+    _served_from_before(world, monkeypatch, {account_id: old})
+    cause = exited(sync([*VERB, account_id]), ExitCode.UPSTREAM_UNAVAILABLE)["cause"]
+    assert cause["reason"] == "sync-pair-account-lagging"
+    assert cause["detail"] == {"account_id": account_id, "problem": "opening-track-unsure"}
+    (step,) = cause["remediation"]["steps"]
+    assert f"run crate sync pair {account_id}" in step and "six hours" in step
+
+
+def test_a_first_track_swapped_by_hand_waits_and_syncs_once_the_six_hours_are_over(
+    world, monkeypatch
+):
+    rekordbox, account_id = _pair(world, "Opener", "1", "2", "3")
+    world.account.playlists[account_id] = ["t5", "t2", "t3"]
+    asked = _served_from_before(world, monkeypatch, {account_id: ["t5", "t2", "t3"]})
+    _hours_on(monkeypatch, 5.9)
+    assert _codes(exited(sync())) == {pair_cli.LEFT_OUT}
+    assert world.held(rekordbox) == ["1", "2", "3"]
+    _hours_on(monkeypatch, 6.1)
+    asked.clear()
+    gate = drive(VERB)
+    assert asked == [(100, 0), (None, 0)], "a pair not synced lately was asked about again"
+    exited(gate, ExitCode.DECISION_REQUIRED)
+    exited(sync())
+    assert world.held(rekordbox) == ["5", "2", "3"]
+    assert world.account.playlists[account_id] == ["t5", "t2", "t3"]
+
+
+@pytest.mark.parametrize(
+    "now",
+    [
+        ["t1", "t5", "t3"], ["t1", "t2", "t5"], ["t5", "t1", "t2", "t3"], ["t5", "t6", "t3"],
+        ["t2", "t3"], ["t5", "t2", "t1", "t3"], ["t5", "t2", "t3", "t1"],
+    ],
+    ids=[
+        "second", "last", "new-at-the-front", "first-two", "first-taken-off",
+        "first-moved-down", "first-moved-to-the-end",
+    ],
+)
+def test_any_other_change_by_hand_still_syncs(world, monkeypatch, now):
+    rekordbox, account_id = _pair(world, "Opener", "1", "2", "3")
+    world.account.playlists[account_id] = list(now)
+    envelope = exited(sync())
+    assert pair_cli.LEFT_OUT not in _codes(envelope)
+    assert world.held(rekordbox) == [one[1:] for one in now]
+    assert world.account.playlists[account_id] == now
+
+
+def test_a_first_track_swapped_beside_a_withheld_one_is_held_too(world, monkeypatch):
+    """Short of its count, so nothing doubts its length, and still the old first track."""
+    rekordbox, account_id, old = _opening_swapped(world)
+    _served_from_before(world, monkeypatch, {account_id: old})
+    monkeypatch.setattr(LivePlaylist, "num_tracks", property(lambda self: 4))
+    envelope = exited(sync())
+    assert "either an old read" in _said(envelope, pair_cli.LEFT_OUT)
+    assert world.held(rekordbox) == ["4", "2", "3"]
+
+
+def test_the_old_first_track_met_at_the_check_writes_nothing_and_a_new_run_waits_for_it(
+    world, monkeypatch
+):
+    rekordbox, account_id, old = _opening_swapped(world)
+    world.rekordbox_add(rekordbox, "6")
+    before: dict[str, list[str]] = {}
+    _served_from_before(world, monkeypatch, before)
+    real = pair_cli.check
+
+    def check(*args, **kwargs):
+        before[account_id] = old
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pair_cli, "check", check)
+    cause = failed(sync())["cause"]
+    assert cause["reason"] == "decision-stale" and cause["detail"]["let_go"] == [account_id]
+    (moved,) = cause["detail"]["moved"]
+    assert moved["why"].endswith(pair_check.OPENING_UNSURE)
+    assert cause["remediation"]["steps"] == [pair_check.AGAIN]
+    monkeypatch.setattr(pair_cli, "check", real)
+    assert _codes(exited(sync())) == {pair_cli.LEFT_OUT}
+    assert world.account.playlists[account_id] == ["t4", "t2", "t3"]
+    before.clear()
+    exited(sync())
+    assert world.account.playlists[account_id] == ["t4", "t2", "t3", "t6"]
+    assert world.held(rekordbox) == ["4", "2", "3", "6"]
+
+
+def test_the_check_says_an_old_read_may_be_one_only_where_the_first_track_alone_differs(
+    world, monkeypatch
+):
+    rekordbox, account_id, _old = _opening_swapped(world)
+    world.rekordbox_add(rekordbox, "6")
+    real = pair_cli.check
+
+    def check(*args, **kwargs):
+        world.account.playlists[account_id] = ["t4", "t5", "t3"]
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pair_cli, "check", check)
+    (moved,) = failed(sync())["cause"]["detail"]["moved"]
+    assert pair_check.OPENING_UNSURE not in moved["why"]
+
+
+def test_a_kept_read_with_only_its_first_track_swapped_is_read_again(cfg, monkeypatch):
+    """Held after the write, by a build that planned from it."""
+    monkeypatch.setattr(unavailable, "now", lambda: NOW)
+    order = ["z", "b", "c"]
+    kept = {
+        "reader": pair_held.PAIR_READER, "order": order,
+        "tracks": {one: {"ref": one} for one in order}, "dates": {},
+        pair_held.READ_AT: _ago(1).isoformat(),
+    }
+    reads = pair_held.PairReads(cfg)
+    monkeypatch.setattr(reads.store, "held", lambda *_args: kept)
+    mark = SimpleNamespace(tracks=3, settled=lambda now: True)
+    monkeypatch.setattr(pair_held.removed_kept, "mark_of", lambda shown: mark)
+    assert reads.take("pl-1", None, left=pair_held.Left(_ago(2), ("a", "b", "c"))) is None
+    assert reads.take("pl-1", None, left=pair_held.Left(_ago(2), ("z", "y", "c"))) is not None
+
+
+def test_a_first_track_alone_is_told_from_every_other_difference(monkeypatch):
+    left = _left(monkeypatch, synced=_ago(1).isoformat())
+    assert left.opening_alone(["z", "b", "c"])
+    assert left.opening_alone(["b", "b", "c"]), "the old first track is listed further on too"
+    others = (
+        ["a", "b", "c"], ["z", "a", "b", "c"], ["z", "b", "c", "a"], ["z", "c", "b"], ["z", "b"],
+        ["b", "c"], [],
+    )
+    for other in others:
+        assert not left.opening_alone(other), other
+
+
+def test_a_first_track_alone_after_a_stopped_order_is_judged_by_what_its_moves_leave(monkeypatch):
+    write = SimpleNamespace(
+        at=_ago(1), moving_at=_ago(1), start=("b", "c", "d"), target=("d", "b", "c")
+    )
+    left = _left(monkeypatch, synced=_ago(48).isoformat(), write=write)
+    assert left.opening_alone(["a", "b", "c"]), "the moved track is the one missing"
+    assert left.opening_alone(["a", "c", "d"]), "no move landed"
+    assert not left.opening_alone(["a", "b", "d"]), "no order its moves leave"
+    assert not left.opening_alone(["d", "b", "c"])

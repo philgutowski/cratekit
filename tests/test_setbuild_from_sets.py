@@ -40,6 +40,7 @@ from tests.cli_drive import drive, drive_human
 from tests.label_fakes import FakeCatalogue, catalogue_factory
 from tests.test_intake_missing_search import Hit
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
+from tests.test_outbound_stale_count import lagged, said_stale
 from tests.test_outbound_workers import _asked
 from tests.test_outbound_workers import bind as bind_account
 from tests.test_setbuilder_cli import configured as configured  # noqa: PLC0414 - fixture
@@ -826,6 +827,18 @@ def test_a_track_the_provider_refused_is_not_asked_for_again_on_a_rerun(world):
     assert totals["close"]["refused"] + totals["related"]["refused"] == 1
 
 
+def test_a_track_not_known_to_have_landed_is_counted_apart_from_a_refused_one(world):
+    """R-2941."""
+    world.account.unsaid.add("t-linden")
+    code, done = two_acts()
+    assert code == int(ExitCode.OK), done
+    applied = [one for one in done["data"]["totals"]["applied"].values() if one.get("unconfirmed")]
+    assert [(one["refused"], one["unconfirmed"]) for one in applied] == [(0, 1)]
+    code, again = two_acts()
+    totals = again["data"]["totals"]["playlists"]
+    assert totals["close"]["refused"] + totals["related"]["refused"] == 0
+
+
 def test_a_music_folder_that_is_not_there_refuses_rather_than_calling_all_missing(world):
     music = Path(world.cfg.library.root) / world.cfg.library.music_dir
     for child in music.iterdir():
@@ -1605,3 +1618,24 @@ def test_a_featured_credit_the_catalogue_bills_as_artists_is_matched_strictly(sa
     loose_lines = refused["cause"]["detail"]["shown"]["loose picks"]
     assert not any(line.startswith("Thistle") for line in loose_lines), loose_lines
     assert "t-lantern-ext" in world_playlist(saved, "Night Garden related")
+
+
+# R-2966: a pairing playlist served stale is never read as tracks a person took off
+
+
+@pytest.mark.parametrize("remote_id", ["pl-1", "pl-2"])
+def test_a_pairing_playlist_served_stale_refuses_and_writes_nothing(world, monkeypatch, remote_id):
+    two_acts()
+    account = world.account
+    count = 58 - len(account.playlists[remote_id])
+    provider = lagged(world.cfg, monkeypatch, account, remote_id, before=count)
+    before = ({one: list(held) for one, held in account.playlists.items()}, list(account.added))
+    code, refused = drive(ARGV)
+    assert code == int(ExitCode.UPSTREAM_UNAVAILABLE), refused
+    said_stale(refused["cause"], "run crate setbuild --from-sets again")
+    assert (account.playlists, account.added) == before
+    provider.served_first, provider.reads = None, 0
+    _asked(ARGV)
+    assert provider.reads == 1, "a whole playlist asked for more than its own read"
+    totals = two_acts("abort")[1]["data"]["totals"]["playlists"]
+    assert (totals["close"]["taken_off"], totals["related"]["taken_off"]) == (0, 0)

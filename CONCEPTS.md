@@ -681,7 +681,8 @@ the read is from before a recent change, so nothing is taken from it (R-2926,
 R-2939). A stale read can also be as long as the count, after a change that
 adds as many as it removes: `sync pair` asks once more where
 the pair was synced in the last six hours and the list is not the one that sync
-left (R-2942).
+left (R-2942), and leaves the pair out for those hours where only the first track
+differs, which no second read tells from a change made by hand (R-2964).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).
@@ -1350,7 +1351,7 @@ playlist, folder or heart.
 A label release the person listened to, recorded by `crate label heard` under
 `labels.<id>.heard` in `label_sync.json`. Left out of the dated playlist planned
 beside its year playlist; hearing its last release merges that dated playlist
-into the year and removes it.
+into the year and removes it, unless it holds a **withheld** track.
 
 ### Label debris
 An account playlist named `<label> LIBRARY` (case sensitive suffix), excluded

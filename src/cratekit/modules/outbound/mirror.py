@@ -46,7 +46,7 @@ from typing import Any
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
-from cratekit.modules.outbound import folders, ledger
+from cratekit.modules.outbound import adds, folders, ledger
 from cratekit.modules.outbound.mirror_edits import Hold
 from cratekit.modules.outbound.service import (
     ABSENT,
@@ -211,6 +211,10 @@ class Counted:
             return member(*args, **kwargs)
 
         return counted
+
+    def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
+        """Asked of nobody, so counted as no request (R-2941)."""
+        return self._account.unconfirmed(playlist_id)
 
     def lap(self) -> tuple[int, float]:
         """The requests and seconds since the last lap, and a new lap begun."""
@@ -976,6 +980,7 @@ class Applied(folders.Applied):
             "moved": list(self.moved),
             "added": sum(self.added.values()),
             "refused": sum(self.refused.values()),
+            "unconfirmed": sum(self.unconfirmed.values()),
             "removed": sum(self.removed.values()),
             "kept": [f"{name}: {why}" for name, why in self.kept],
             "retired": list(self.retired),
@@ -1088,13 +1093,10 @@ def apply(
             done.moved.append(step.name)
         for start in range(0, len(step.add), CHUNK):
             chunk = step.add[start : start + CHUNK]
-            held = set(account.add_tracks(remote_id, chunk))
-            added_to.setdefault(step.name, set()).update(str(one) for one in chunk if one in held)
-            refused = [one for one in chunk if one not in held]
-            ledger.record_mirror_refused(cfg, planned.name, step.name, refused)
-            done.added[step.name] = done.added.get(step.name, 0) + len(chunk) - len(refused)
-            if refused:
-                done.refused[step.name] = done.refused.get(step.name, 0) + len(refused)
+            came = adds.add(account, remote_id, chunk)
+            added_to.setdefault(step.name, set()).update(came.landed)
+            ledger.record_mirror_refused(cfg, planned.name, step.name, came.refused)
+            adds.tally(done, step.name, came)
     landed: dict[str, set[str]] = {}
     for step in planned.playlists:
         if not step.remove or step.name not in remote_of:

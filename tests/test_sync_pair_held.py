@@ -441,7 +441,7 @@ def test_a_read_not_whole_is_not_held():
 
 def _pair(**changed):
     return SimpleNamespace(
-        **{"seen": None, "stop_seen": None, "synced": "", **changed}
+        **{"seen": None, "stop_seen": None, "synced": "", "left": None, **changed}
     )
 
 
@@ -457,6 +457,7 @@ def test_a_pair_is_read_fresh_when_anything_asks_for_it():
         _pair(synced="not a moment"),
         _pair(seen=("t1",)),
         _pair(stop_seen=object()),
+        _pair(left=("t1",)),
         None,
     ):
         assert pair_held.fresh_needed(reader, target, pair, now), pair

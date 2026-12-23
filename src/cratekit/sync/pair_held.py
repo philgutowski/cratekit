@@ -37,12 +37,17 @@ what the record says it left (:class:`Left`) is asked about once more, and a hel
 read from before it is not taken. The record is why this costs so little: every
 pair of a run that writes is recorded again, and nearly all of them read as left.
 
+WHERE ONLY THE FIRST TRACK DIFFERS, ASKING ONCE MORE SAYS NOTHING (R-2964): every
+later offset serves the tracks the old list and the new one share. So for the same
+:data:`LATELY` that pair is left out (:func:`opening_alone`), an old read and a
+person's own swap of that one track alike, since nothing here tells them apart.
+
 Layer: modules.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -77,13 +82,14 @@ class Left:
     """What a pair's last write left on the account, written under :data:`LATELY` ago (R-2942)."""
 
     at: datetime
-    #: The account playlist as the last whole sync recorded it.
+    #: The account playlist as the last whole sync recorded it, or as a write
+    #: since that left its pair pending is known to have left it (R-2941).
     account: tuple[str, ...]
     #: A write since that stopped part way through its order, which that record is before.
     write: Any = None
 
     def doubt(self, ids: Sequence[str]) -> int | None:
-        """Where a listing of ``ids`` first is not the playlist as that write left it, else None."""
+        """Where past its first track a listing of ``ids`` is not the playlist as that write left it, 0 for that track alone, else None."""
         if self.write is None:
             # A track listed twice is recorded once.
             same = tuple(dict.fromkeys(ids)) == self.account
@@ -92,15 +98,44 @@ class Left:
         if set(ids) == there and pair_stopped.reached(self.write.start, self.write.target, ids):
             # Its moves may still be landing, which the plan judges by itself (U231).
             return None
-        return next((at for at, one in enumerate(ids) if one not in there), 0)
+        return next((at for at, one in enumerate(ids) if at and one not in there), 0)
+
+    def opening_alone(self, ids: Sequence[str]) -> bool:
+        """Whether a listing of ``ids`` is the playlist as that write left it but for its first track (R-2964)."""
+        members = self.account if self.write is None else self.write.start
+        return opening_alone(ids, self.doubt, members)
 
 
 def first_difference(ids: Sequence[str], expected: Sequence[str]) -> int | None:
-    """The first place two lists differ, one ending counted, or None when they are the same."""
+    """Where two lists differ, one ending counted, or None when they are the same.
+
+    The first place past the first track, since a read from there tells an old list
+    and none tells a first track (R-2964); 0 when only that one differs.
+    """
     if list(ids) == list(expected):
         return None
     pairs = enumerate(zip(ids, expected, strict=False))
-    return next((at for at, (one, other) in pairs if one != other), min(len(ids), len(expected)))
+    past = (at for at, (one, other) in pairs if at and one != other)
+    ends = min(len(ids), len(expected))
+    return next(past, ends if len(ids) != len(expected) else 0)
+
+
+def opening_alone(
+    ids: Sequence[str], doubt: Callable[[Sequence[str]], int | None], members: Sequence[str]
+) -> bool:
+    """Whether ``doubt`` would take ``ids`` with one of ``members`` in place of its first track (R-2964).
+
+    A list it takes as it is is not one, nor is one a new track was put in front of:
+    that leaves every other a place later, which a read from the second track tells
+    from an old list.
+    """
+    rest = list(ids[1:])
+    if not ids or doubt(ids) is None:
+        return False
+    # NEVER ONE LISTED FURTHER ON: a new first track beside the old one moved down,
+    # or put in front of it, is a person's change, which a read from the second track tells.
+    there = set(rest)
+    return any(doubt([one, *rest]) is None for one in members if one not in there)
 
 
 def lately(at: datetime | None, now: datetime | None = None) -> bool:
@@ -112,12 +147,20 @@ def left_by(reader: Any, target: Any, held: Any) -> Left | None:
     """What this pair's last write left, or ``None`` when it has none on record or it is old."""
     from cratekit.sync import pair_read
 
-    if held is None or held.account is None:
+    if held is None:
         return None
     write = reader.stopped_write(target.account_id, held)
-    at = pair_read.moment(held.synced)
-    if write is not None:
-        at = max(write.at, write.moving_at or write.at)
+    began = None if write is None else max(write.at, write.moving_at or write.at)
+    if held.left is not None:
+        # R-2941. A WRITE LEFT PENDING, OR WITH REKORDBOX SKIPPED, MOVED NEITHER THE
+        # SNAPSHOT NOR ITS TIME, so the old list is what they say was left, and that
+        # write would be planned again.
+        at = pair_read.moment(held.left_at)
+        if began is None or at is None or at >= began:
+            return Left(at=at or unavailable.now(), account=held.left) if lately(at) else None
+    if held.account is None:
+        return None
+    at = began or pair_read.moment(held.synced)
     if not lately(at):
         return None
     kept_off = set(held.kept_off)
@@ -213,7 +256,7 @@ class PairReads:
         if left is not None and left.doubt(found.order) is not None:
             # THE FIELD'S OWN MOMENT: another verb's read renews the entry's (U1115).
             read_at = pair_read.moment(self.store.held(account_id, shown, PAIR_KEY).get(READ_AT))
-            if read_at is None or read_at < left.at:
+            if read_at is None or read_at < left.at or left.opening_alone(found.order):
                 return None
         self.taken[account_id] = None
         return found
@@ -306,6 +349,8 @@ def fresh_needed(reader: Any, target: Any, held: Any, now: datetime | None = Non
         return "an order's reading is kept on it"
     if reader.first_stop(target.account_id) is not None:
         return "a write stopped part way through its order"
+    if held.left is not None:
+        return "its last write recorded no snapshot"
     if held.synced:
         synced = pair_read.moment(held.synced)
         moment = now or unavailable.now()
@@ -334,5 +379,5 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
 
 __all__ = [
     "FROM_HELD", "LATELY", "Left", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "lately", "left_by", "let_go", "read", "readable_of", "stored",
+    "lately", "left_by", "let_go", "opening_alone", "read", "readable_of", "stored",
 ]

@@ -131,7 +131,7 @@ below is for an attended card to carry; none ran here.
 ## Needs Phillip or hardware
 
 - **Row 23, `label heard`.** It moves a dated playlist's tracks into the year
-  playlist and removes the dated one (`docs/GUIDE.md`), so it needs a dated
+  playlist and removes the dated one once Tidal lists it whole (`docs/GUIDE.md`), so it needs a dated
   label playlist Phillip has heard [#29/126].
 
 ### The bare metal restore onto a spare drive
