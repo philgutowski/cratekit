@@ -1709,7 +1709,7 @@ crate match run /path/to/tracklist.txt
   is what says a track is kept, and `organize` before it removes a `LIBRARY` debris
   playlist, when it plans and again as it removes. `export set` and the set builder
   ask once more before they say you took a track off, and the account mirror before
-  it reads one as your edit. A track you moved off
+  it reads one as your edit, though not yet for a batch that left INBOX. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
