@@ -1,0 +1,147 @@
+name = "r2942"
+pass_kind = "full"
+
+[[rows]]
+id = "L1_never_stale"
+description = "start_is_stale: no listing is ever stale"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''    return [row_id(row) for row in page or []] != list(listed[1 : 1 + size])
+'''
+new = '''    return False
+'''
+
+[[rows]]
+id = "L2_first_page_unbounded"
+description = "start_is_stale: the page is held to every track after the first, not its own page"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''list(listed[1 : 1 + size])'''
+new = '''list(listed[1:])'''
+
+[[rows]]
+id = "L3_order_ignored"
+description = "start_is_stale: the same tracks in another order agree"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''    return [row_id(row) for row in page or []] != list(listed[1 : 1 + size])
+'''
+new = '''    return {row_id(row) for row in page or []} != set(listed[1 : 1 + size])
+'''
+
+[[rows]]
+id = "C1_never_asked"
+description = "_listed: a listing not explained is not asked about"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''if not explained(ids) and listing.start_is_stale(playlist, ids):'''
+new = '''if False:'''
+
+[[rows]]
+id = "C2_always_asked"
+description = "_listed: a listing the record explains is asked about too"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''if not explained(ids) and listing.start_is_stale(playlist, ids):'''
+new = '''if listing.start_is_stale(playlist, ids):'''
+
+[[rows]]
+id = "C3_lagging_asked"
+description = "_listed: a listing already lagging is asked about and called stale"
+file = "src/cratekit/label/cli.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''if explained is not None and short is None and window != listing.WINDOW_LAGS:'''
+new = '''if explained is not None and short is None:'''
+
+[[rows]]
+id = "H1_any_age"
+description = "lately: a write of any age is doubted"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''return at is None or (now or unavailable.now()) - at < LATELY'''
+new = '''return True'''
+
+[[rows]]
+id = "H2_window_an_hour"
+description = "LATELY: one hour, under the two hours a read was measured stale"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''LATELY = timedelta(hours=6)'''
+new = '''LATELY = timedelta(hours=1)'''
+
+[[rows]]
+id = "H3_set_not_order"
+description = "Left.explains: the write's tracks in another order are what it left"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''return now == self.account'''
+new = '''return set(now) == set(self.account)'''
+
+[[rows]]
+id = "H4_stopped_ignored"
+description = "left_by: a write that stopped part way is not read, its old snapshot is"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''    write = reader.stopped_write(target.account_id, held)
+'''
+new = '''    write = None
+'''
+
+[[rows]]
+id = "H5_stopped_set_ignored"
+description = "Left.explains: after a stopped write any listing on its path is what it left"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''        return set(now) == set(self.write.start) and pair_stopped.reached('''
+new = '''        return pair_stopped.reached('''
+
+[[rows]]
+id = "H6_old_held_read_taken"
+description = "PairReads.take: a read held from before the write is taken"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''            if read_at is None or read_at < left.at:'''
+new = '''            if read_at is None:'''
+
+[[rows]]
+id = "H7_newer_held_read_refused"
+description = "PairReads.take: a read held since the write is read again"
+file = "src/cratekit/sync/pair_held.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''            if read_at is None or read_at < left.at:'''
+new = '''            if True:'''
+
+[[rows]]
+id = "K1_check_never_asks"
+description = "_as_planned: the check never asks, so a stale list has moved"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''    if not pair_held.lately(pair_read.moment(written)):
+'''
+new = '''    if True:
+'''
+
+[[rows]]
+id = "K2_begun_not_judged"
+description = "_as_planned: a pair this run wrote is held to the plan's reading alone"
+file = "src/cratekit/sync/pair_check.py"
+surface = "user"
+tests = ["tests/test_listing_stale_read.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_held.py", "tests/test_sync_pair_stopped_order.py", "tests/test_sync_pair_settle.py", "tests/test_sync_pair_window_lag.py", "tests/test_sync_pair_discover.py"]
+old = '''        if one.target.new or steps.has(STEP_ACCOUNT):
+            return not'''
+new = '''        if False:
+            return not'''

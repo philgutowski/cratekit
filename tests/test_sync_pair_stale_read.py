@@ -23,7 +23,7 @@ from tests.test_sync_pair_discover import VERB, LivePlaylist, _codes, _said, syn
 from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 from tests.test_sync_pair_discover import world as world  # noqa: PLC0414
 from tests.test_sync_pair_stale_count import ORDERED, OddOpensPastTheCount, Real, Sitting
-from tests.test_sync_pair_stopped_order import _reordered, _stopping
+from tests.test_sync_pair_stopped_order import _reordered, _stop_once, _stopping
 
 
 def _served_from_before(world, monkeypatch, old: dict[str, list[str]]) -> list[tuple]:
@@ -465,3 +465,23 @@ def test_a_list_a_person_changed_before_the_check_still_asks_for_a_new_run(world
     cause = failed(sync())["cause"]
     assert cause["remediation"]["steps"] == [pair_check.AGAIN]
     assert world.account.playlists[account_id] == ["t1", "t4", "t5"]
+
+
+def test_a_continue_reads_its_own_writes_as_its_own_and_waits_on_an_older_list(world, monkeypatch):
+    """The run added two and stopped before its order: its own doing asks nothing, an older list does."""
+    rekordbox, account_id, old = _swapped(world)
+    world.rekordbox_add(rekordbox, "5", "6")
+    _reordered(world, rekordbox, "6", "1", "3", "4", "5")
+    _stop_once(world, monkeypatch, account_id, lambda members, asked: 0, sent=False)
+    run = ["--run", failed(sync())["run_id"], "sync", "pair"]
+    assert world.account.playlists[account_id] == ["t1", "t3", "t4", "t6", "t5"]
+    before = {account_id: [*old, "t7", "t8"]}
+    asked = _served_from_before(world, monkeypatch, before)
+    stopped = failed(drive(run))
+    assert stopped["cause"]["detail"]["moved"][0]["why"].startswith("was served stale")
+    assert f"crate {' '.join(run)}" in stopped["cause"]["remediation"]["steps"][0]
+    before[account_id] = list(world.account.playlists[account_id])
+    asked.clear()
+    exited(drive(run))
+    assert asked == [(100, 0), (None, 0)]
+    assert world.account.playlists[account_id] == ["t6", "t1", "t3", "t4", "t5"]
