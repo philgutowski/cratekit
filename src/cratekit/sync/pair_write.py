@@ -356,6 +356,22 @@ class PairSteps:
         except OSError as exc:
             raise steps_unwritten(self.steps.run_id, exc) from None
 
+    def mark_asked(self, asked: Mapping[str, str]) -> None:
+        """Record and carry what an add that failed asked for (R-3021).
+
+        ONE THAT CANNOT BE KEPT IS LEFT, since the add's own failure is what the run
+        stops on, a park with how to continue it among them.
+        """
+        if self.steps is None:
+            return
+        from cratekit.sync import held_plan
+
+        try:
+            self.steps.mark(self.key, STEP_ASKED, dict(asked))
+            held_plan.carry_step(self.steps, self.key, STEP_ASKED)
+        except OSError:
+            return
+
     def carried(self, step: str) -> Any:
         """One step of what this pair's steps carried past its run, or None (U231).
 
@@ -678,19 +694,12 @@ def _asked_lately(cfg: config.Config, playlist_id: str) -> frozenset[str]:
     return pair_stopped.asked_lately(
         records,
         account_id=playlist_id,
-        since=lambda began: pair_read.since_snapshot(held, began),
+        since=lambda at: pair_read.since_snapshot(held, at),
         lately=pair_held.lately,
         new=NEW,
-        account=STEP_ACCOUNT,
         made=STEP_MADE,
         asked=STEP_ASKED,
     )
-
-
-def _asked(steps: PairSteps) -> dict[str, Any]:
-    """What the failed adds of this run's earlier commands asked for, by track (R-3021)."""
-    held = steps.get(STEP_ASKED) or steps.carried(STEP_ASKED)
-    return dict(held) if isinstance(held, Mapping) else {}
 
 
 def _said_by_the_stopped(one: PairPlan, rekordbox_after: Sequence[playlist_pair.Row] | None) -> bool:
@@ -798,13 +807,13 @@ def _write_account(
         try:
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
-            # R-3021. THIS ADD MAY HAVE LANDED THESE, which no later answer tells: a
-            # provider holding a track names nothing, and a list from before the add,
-            # as long as its count, then reads it as refused.
-            at = timestamp()
-            unknown = came[0].unconfirmed if came else one.account_adds
-            steps.mark(STEP_ASKED, {**_asked(steps), **dict.fromkeys(unknown, at)})
-            steps.carry()
+            unanswered = remote.unanswered(playlist_id)
+            if unanswered:
+                # R-3021. THESE MAY HAVE LANDED, which no later answer tells: a provider
+                # holding a track names nothing, and a list from before the add, as long
+                # as its count, then reads it as refused. NOT ONE THAT WAS ANSWERED, nor
+                # one never sent, which the next right reading refuses as before.
+                steps.mark_asked(dict.fromkeys(unanswered, timestamp()))
             if not came and not removed:
                 if one.account_order and not ordering and not _said_by_the_stopped(one, rekordbox_after):
                     # R-3011. THE ORDER OWED IS KEPT, AND NOTHING SAID TO BE THERE: it may have

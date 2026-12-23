@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -52,6 +53,8 @@ class Dropping(Answering):
             raise self.fault()
         answer = request()
         if failing:
+            # The gate let the request through: its park is the client's read after it.
+            provider_gate._PROCESS_CALLS += 1
             raise self.fault()
         return answer
 
@@ -75,6 +78,10 @@ class Dropped(Sitting):
     """The synced pair of two tracks, over a provider whose later request fails."""
 
     make = Dropping
+
+    def __init__(self, world, monkeypatch) -> None:
+        monkeypatch.setattr(provider_gate, "_PROCESS_CALLS", provider_gate._PROCESS_CALLS)
+        super().__init__(world, monkeypatch)
 
     def another_process(self) -> None:
         adapter = tidal_account.TidalAccount(
@@ -598,6 +605,89 @@ def test_a_later_requests_tracks_are_not_known_either(dropped, monkeypatch, land
     _settled_as(dropped, "4", "1", "3", "2")
 
 
+def test_a_removal_that_landed_before_the_failed_add_leaves_it_not_known_too(dropped):
+    dropped.world.rekordbox_remove(dropped.rekordbox, "1")
+    dropped.add("3")
+    dropped.provider.fails(lost, lands=True, add=1)
+    dropped.stops(lost)
+    dropped.serves("t2")
+    _pending(dropped, exited(sync()), "3")
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "2", "3")
+
+
+@pytest.mark.parametrize("before", ("open-lost", "open-ceiling", "request-ceiling"))
+def test_an_add_that_was_never_sent_leaves_nothing_in_doubt(dropped, monkeypatch, before):
+    """The playlist's open failed, or our own gate stopped the request: 3 is refused at once, 2 and 1 ordered."""
+    dropped.add("3")
+    _reordered(dropped.world, dropped.rekordbox, "2", "1", "3")
+    fault = lost if before == "open-lost" else ceiling
+    if before == "request-ceiling":
+        dropped.provider.fails(fault, lands=False, add=1)
+        dropped.stops(fault)
+    else:
+        with monkeypatch.context() as closed:
+            def fails(client, playlist_id):
+                raise fault()
+
+            closed.setattr(DroppingClient, "playlist", fails)
+            dropped.stops(fault)
+        assert dropped.provider.asked["add"] == 0
+    dropped.right()
+    dropped.provider.wont = {"t3"}
+    done = exited(sync())
+    assert not [one for one in done["warnings"] if one["code"] == UNCONFIRMED]
+    exited(sync())
+    assert dropped.provider.members == ["t2", "t1"] == list(dropped.base())
+
+
+def _answered(run_id: str) -> tuple[int, dict]:
+    """The run continued, each gate it asks at answered again: a plan made again is a new question."""
+    for _ in range(8):
+        code, envelope = drive(["--run", run_id, *VERB])
+        cause = envelope.get("cause") or {}
+        gate = (cause.get("detail") or {}).get("gate")
+        if not gate:
+            return code, envelope
+        drive(["run", "decide", run_id, gate, "apply", "--actor", "a-person"])
+    raise AssertionError("the run asked for ever")
+
+
+@pytest.mark.parametrize("why", ("another-pair", "plan-aged"))
+def test_a_run_planned_again_whose_add_fails_keeps_the_order_its_first_plan_owed(dropped, why):
+    """What the first plan kept past the run is added to, never written over."""
+    run_id = _owes(dropped, lost, False, "1", "3", "2")
+    dropped.right()
+    if why == "another-pair":
+        other = dropped.world.playlist("Closer", "4", "5")
+        dropped.world.account.playlists["pl-other"] = ["t4", "t5"]
+        dropped.world.account.titles["pl-other"] = "Closer"
+        exited(sync(["sync", "pair", "pl-other", "--rekordbox", other]))
+    else:
+        for one in (held_plan.path(run_id), held_plan.steps_path(run_id)):
+            old = one.stat().st_mtime - 2 * held_plan.KEEP.total_seconds()
+            os.utime(one, (old, old))
+    dropped.provider.fails(lost, lands=True, add=1)
+    failed(_answered(run_id))
+    assert "t3" in dropped.provider.members and len(_kept_orders()) == 1
+    dropped.serves("t1", "t2")
+    _pending(dropped, exited(sync()), "3")
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "1", "3", "2")
+
+
+def test_a_failed_add_that_cannot_be_kept_still_stops_as_itself(dropped):
+    """The park says how to continue the run, which a refusal over the record would hide."""
+    dropped.add("3")
+    dropped.provider.fails(ceiling, lands=True, add=1)
+    kept = held_plan.carried_dir()
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    kept.write_text("not a directory")
+    dropped.stops(ceiling)
+
+
 def test_a_pair_made_on_the_account_whose_add_failed_is_not_recorded_empty(world, monkeypatch):
     """A first sync, whose playlist this verb made: its steps are kept under no account playlist's name."""
     rekordbox = world.in_gig_ready("Closer", "4", "5")
@@ -605,6 +695,7 @@ def test_a_pair_made_on_the_account_whose_add_failed_is_not_recorded_empty(world
 
     def landing(account, playlist_id, remote_ids):
         whole(account, playlist_id, remote_ids)
+        account._unanswered[playlist_id] = remote_ids
         raise lost()
 
     monkeypatch.setattr(type(world.account), "add_tracks", landing)
@@ -624,7 +715,7 @@ def test_a_pair_made_on_the_account_whose_add_failed_is_not_recorded_empty(world
 
 
 def _recorded(key: str = "pl-1", at: str = "2026-12-01T10:30:00+00:00", **steps) -> SimpleNamespace:
-    return SimpleNamespace(done={key: {"account": "2026-12-01T10:00:00+00:00", "asked": {"t3": at}, **steps}})
+    return SimpleNamespace(done={key: {"asked": {"t3": at}, **steps}})
 
 
 @pytest.mark.parametrize(
@@ -636,15 +727,14 @@ def _recorded(key: str = "pl-1", at: str = "2026-12-01T10:30:00+00:00", **steps)
         (_recorded("new:Opener"), set()),
         (_recorded(at="not a moment"), set()),
         (_recorded(asked=["t3"]), set()),
-        (_recorded(account="not a moment"), set()),
     ),
-    ids=("own", "another-pair", "made-by-it", "never-made", "unread-moment", "unread-tracks", "unread-start"),
+    ids=("own", "another-pair", "made-by-it", "never-made", "unread-moment", "unread-tracks"),
 )
 def test_what_a_failed_add_asked_for_is_read_off_this_pairs_records_alone(record, found):
     """A moment that does not read doubts nothing, or it would hold the pair for good."""
     asked = pair_stopped.asked_lately(
-        [record], account_id="pl-1", since=lambda began: True, lately=lambda at: True,
-        new="new:", account="account", made="made", asked="asked",
+        [record], account_id="pl-1", since=lambda at: True, lately=lambda at: True,
+        new="new:", made="made", asked="asked",
     )
     assert asked == found
 

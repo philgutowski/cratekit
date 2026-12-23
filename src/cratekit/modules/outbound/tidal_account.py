@@ -53,6 +53,7 @@ from typing import Any
 import tidalapi  # noqa: F401
 
 from cratekit.acquire import isrc_cache, listing, provider_session
+from cratekit.core import provider_gate
 from cratekit.core.cause import CratekitError, Scope, answered_not_found, refuse
 from cratekit.modules.outbound import account, kinds, ledger, pairs, service
 
@@ -287,6 +288,8 @@ class TidalAccount(Reads):
         self._left: dict[str, list[str]] = {}
         #: R-2941. What the last add to each playlist left unconfirmed (:meth:`unconfirmed`).
         self._unconfirmed: dict[str, tuple[str, ...]] = {}
+        #: R-3021. What a request of the last add there asked for and had no answer to.
+        self._unanswered: dict[str, tuple[str, ...]] = {}
         #: R-2996. What the last removal from each playlist took off (:meth:`taken_off`).
         self._taken_off: dict[str, tuple[str, ...]] = {}
         #: R-2941. What was taken off each playlist since the last add there, which a
@@ -589,6 +592,7 @@ class TidalAccount(Reads):
         where a request fails after an earlier one was answered (R-2996).
         """
         self._unconfirmed.pop(playlist_id, None)
+        self._unanswered.pop(playlist_id, None)
         off = self._off.pop(playlist_id, set())
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
         members = self._membership(playlist_id)
@@ -606,10 +610,15 @@ class TidalAccount(Reads):
                 playlist = opened[0]
                 if playlist is None:
                     playlist = opened[0] = self._playlist(playlist_id)
+                spent = provider_gate.process_spend().calls
                 try:
                     return playlist.add(chunk)
-                except Exception:
+                except Exception as exc:
                     opened[0] = None
+                    # R-3021. A refusal of our own gate with no call let through sent nothing.
+                    # One after a call may be the client's read again after an add that landed.
+                    if not isinstance(exc, CratekitError) or provider_gate.process_spend().calls > spent:
+                        self._unanswered[playlist_id] = tuple(chunk)
                     raise
 
             for start in range(0, len(lacking), ADD_CHUNK):
@@ -626,6 +635,7 @@ class TidalAccount(Reads):
                             one for one in lacking if one not in said
                         )
                     raise
+                self._unanswered.pop(playlist_id, None)
                 named = {str(item) for item in added or ()}
                 members.extend(one for one in chunk if one in named)
                 said.update(one for one in chunk if one in named)
@@ -687,6 +697,10 @@ class TidalAccount(Reads):
     def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks the last add there may or may not have landed (R-2941)."""
         return self._unconfirmed.get(str(playlist_id), ())
+
+    def unanswered(self, playlist_id: str) -> tuple[str, ...]:
+        """The tracks a request the last add there sent and had no answer to asked for (R-3021)."""
+        return self._unanswered.get(str(playlist_id), ())
 
     def taken_off(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks the last removal there took off, read back, though it raised since (R-2996)."""

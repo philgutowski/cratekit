@@ -2689,6 +2689,8 @@ not name, is left not known rather than refused while the stopped write is under
 old, driven through `sync pair`. An issue: the pair is said to be synced and the order a
 person made is undone.
 
+**Closed 2026-12-23, #1837.** What an add request sent and never answered asked for is kept with when, order owed or not, and a later refusal of it within six hours leaves the pair pending with its order owed (`pair_write._write_account`, `docs/restart/r3021.md`). `tests/test_sync_pair_failed_add_request.py` drives it. An add that was answered and left not known is filed apart.
+
 ---
 
 ## R-3022. An order of newly added tracks alone, made in rekordbox after a sync pair whose only add landed and raised, is undone where no record places them
@@ -2705,7 +2707,9 @@ account leads.
 beside 2, 4 and 1, the add landed and raised, 6 then moved to second in rekordbox, and the
 next sync put it back last. The same with 1, 3, 2 owed at a first stop, 4 added last at a
 second, and 4 then moved to second. Any other move of the playlist's tracks holds, and moving it again
-after a whole sync holds.
+after a whole sync holds. Since #1837 a sync served the old list in between leaves the pair
+pending rather than said to be synced, so such a move made after that sync, and before one
+served right, is undone too: driven, 3 added last, then moved to second.
 
 **Closes when:** what a stopped write sent is kept whatever order it owes, so its tracks are
 read as that write's. Ledger only: it needs a request that landed and raised, and a person's

@@ -32,7 +32,7 @@ from cratekit.write import playlist_pair
 
 
 def since_snapshot(held: Any, began: datetime) -> bool:
-    """Whether a write begun then is this pair's own and later than its last snapshot (U225).
+    """Whether what a write did then is this pair's own and later than its last snapshot (U225).
 
     A snapshot that cannot be read as a moment places no write after it. A write
     begun before the pair was marked is another pair's (R-1372).
