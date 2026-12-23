@@ -461,6 +461,8 @@ class _Swiped:
     #: Each file any verb noted as it was rewritten, taken away or brought, what it was to what
     #: it became, each its size, time and inode, ``None`` for not there (R-2987, R-3000, R-3013).
     steps: Mapping[str, Mapping[Any, Any]] = dataclasses.field(default_factory=dict)
+    #: What each file was as a verb brought it, every one where several came to one name.
+    brought: Mapping[str, set[Any]] = dataclasses.field(default_factory=dict)
 
     def led(self, path: str, was: _Entry | None, now: _Entry | None) -> bool:
         """Whether the noted steps lead ``path`` from exactly what it was to exactly what it is.
@@ -476,17 +478,14 @@ class _Swiped:
             at = steps.pop(at)
         return True
 
-    def ends(self, path: str) -> bool:
-        """Whether the noted steps bring ``path`` from nothing and leave it there, no verb taking
-        it on. The ``._`` file macOS makes beside it goes with the file it is beside."""
-        steps, at = dict(self.steps.get(path, {})), None
-        if path in self.removed or at not in steps:
-            return False
-        while at in steps:
-            at = steps.pop(at)
+    def left(self, path: str) -> int:
+        """How many files the steps bring to ``path`` from nothing and no step takes on. The
+        ``._`` file macOS makes beside one goes with the file it is beside."""
         folder, name = os.path.split(path)
         beside = os.path.join(folder, name.removeprefix("._"))
-        return at is not None and (beside == path or beside not in self.steps or self.ends(beside))
+        if path in self.removed or (beside != path and beside in self.steps and not self.left(beside)):
+            return 0
+        return sum(not self.led(path, (None, *at), None) for at in self.brought.get(path, ()))
 
 
 def _there(path: str) -> bool:
@@ -537,11 +536,14 @@ def _swiped_since(before: Witness) -> _Swiped:
     now = _logged(before.cfg) if before.log is not None else None
     found = _Swiped() if now is None else _recorded(before.cfg, now - before.log)
     steps = {path: dict(one) for path, one in found.steps.items()}
+    brought: dict[str, set[Any]] = {}
     for step in (_journal(before.cfg) or ()) if before.noted is not None else ():
         if step not in before.noted:
             path, was, became = step
             steps.setdefault(path, {})[was] = became
-    return _Swiped(found.removed - before.removed, steps)
+            if was is None:
+                brought.setdefault(path, set()).add(became)
+    return _Swiped(found.removed - before.removed, steps, brought)
 
 
 def _lost(before: Witness, swiped: _Swiped) -> set[str]:
@@ -552,7 +554,7 @@ def _lost(before: Witness, swiped: _Swiped) -> set[str]:
     files, and takes them on, past the moment the folder was listed.
     """
     def gone(now: _Swiped) -> set[str]:
-        return {path for path in now.steps if now.ends(path) and not _there(path)}
+        return {path for path in now.brought if (left := now.left(path)) > 1 or (left and not _there(path))}
 
     missing = gone(swiped)
     if missing:

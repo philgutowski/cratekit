@@ -16,8 +16,9 @@ split` writes. A restore's file half is core's, which may not reach the notes.
 files copied or encoded into place, which it does not read.
 
 A new folder a verb brought files to is that verb's only where every entry in it is a
-file the verb brought, so one holding a further new folder stays the defect, and so does a file one verb
-brings to a folder under the watched one and another takes out again, each noted.
+file the verb brought, so one holding a further new folder stays the defect. So does a folder under the
+watched one that ends with the names it began with, a file brought to it and taken out
+again or one put where another was, each step noted.
 
 **Measured cost.** `tag second` and `name apply` were driven before the change and
 answered `internal-error`, "a rehearsal changed the live folder"; those left take the

@@ -98,6 +98,19 @@ def test_a_file_brought_that_goes_with_nothing_noted_is_the_defect(cfg, music, t
     assert f"the live folder {other if to == 'another watched' else music}" in judged(before).message
 
 
+@pytest.mark.parametrize("taken", ["by a verb", "by hand"])
+def test_two_files_brought_to_one_name_are_each_answered_for(cfg, music, tmp_path, taken):
+    before = watched(cfg)
+    target = _bring(cfg, music / "One.flac", music / "New.flac")
+    if taken == "by a verb":
+        with file_steps.noted(cfg, None, target):
+            target.unlink()
+    else:
+        target.rename(tmp_path / "by hand.flac")
+    _bring(cfg, music / "Two.flac", target)
+    assert _said(before) == (MOVED if taken == "by a verb" else DEFECT)
+
+
 def test_a_file_brought_and_taken_on_by_a_verb_is_followed_with_the_file_macos_makes(cfg, music):
     before = watched(cfg)
     with file_steps.brought(cfg, music / "One.flac", music / "New.flac"):

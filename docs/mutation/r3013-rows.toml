@@ -311,15 +311,15 @@ new = '''
 
 [[rows]]
 id = "A8_the_file_beside_one_taken_on"
-description = "ends: the ._ file that went with one a verb took on is the defect"
+description = "left: the ._ file that went with one a verb took on is the defect"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_file_steps_journal.py"]
 old = '''
-        return at is not None and (beside == path or beside not in self.steps or self.ends(beside))
+        if path in self.removed or (beside != path and beside in self.steps and not self.left(beside)):
 '''
 new = '''
-        return at is not None
+        if path in self.removed:
 '''
 
 [[dropped]]
