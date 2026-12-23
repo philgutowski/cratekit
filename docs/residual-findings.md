@@ -2548,3 +2548,37 @@ happens on the Mac is unmeasured.
 and each step also keeps its record as it stood before it, so a record the
 witness listed is followed as any other file is. It meets the board bar by (b),
 something false is said of what happened.
+
+---
+
+## R-3016. `sync removed` offers a row on the hearts' list alone, which is never asked about past its start
+
+**Found:** at the review of #1824, R-3008, 2026-12-23.
+
+**The mechanism.** A heart keeps a track, so an offer rests on the hearts as on every synced
+playlist. `read_hearts` in `src/cratekit/sync/removed.py` reads them once and asks nothing, so a
+list from before a heart was put on, as long as the count, lacks it.
+
+**Measured cost.** Driven on a stand in, before R-3008 and after: a track taken off its playlist and
+hearted was offered on the old hearts. No provider was seen serving hearts so.
+
+**Closes when:** the hearts are asked past their start where a row would be offered, as the playlists
+are. Ledger only: the state was never seen, and the row still stops at its gate.
+
+---
+
+## R-3017. A `sync removed` with a row to offer reads each playlist the store cannot hold twice on every run, so over a hundred of them never pass the default ceiling
+
+**Found:** at the review of #1824, R-3008, 2026-12-23.
+
+**The mechanism.** A playlist listed with no stamp, written in the last half hour, or holding a track
+twice (R-2005) is never held, so every run reads it, and since R-3008 reads it once more to ask about
+it where a row would be offered.
+
+**Measured cost.** On a stand in at three calls a playlist, 110 with no stamp stopped at the 500 call
+ceiling on four runs in a row, the stop saying a rerun reads only the rest; before, 337 calls reached
+the gate, and about 160 would have stopped the same. A raised `--calls`, which the stop's next command
+names, passes it. Sitting 112 read 42 such playlists on the measured account.
+
+**Closes when:** the stop says how many cannot be held, or the ask of one read in the same run needs no
+second listing. Ledger only: a raised ceiling passes it, and no account was seen holding that many.
