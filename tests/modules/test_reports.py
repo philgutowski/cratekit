@@ -1120,7 +1120,7 @@ QUALIFIED_MUTATIONS = frozenset(
         "restore_retention.prune",
         "restore_retention.prune_after_write",
         "restore_retention.retention_plan",
-        # R-3001: the same close, naming in its own record the captures it pruned.
+        # The same close, naming in its own record the captures it pruned.
         "session._record_pruned",
         "rb_copies.snapshot_db",
         "rb_probes._candidate_app_paths",
