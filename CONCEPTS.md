@@ -531,8 +531,8 @@ first sync, which only adds.
 ### Mirror snapshot
 The account tracks a mirrored playlist held when `crate organize`'s account
 mirror last finished it, in the outbound ledger under `agreed`, beside
-`unconfirmed`, the adds of its own it could not say had landed (R-2986), which the
-snapshot takes once the account lists them. It tells an
+`unconfirmed`, the adds of its own it could not say had landed (R-2986), each
+read as in the snapshot once the account lists it. It tells an
 account edit (taken into rekordbox by the `mirror-edits` step) from a rekordbox
 change; a new account track the library lacks goes to `mirror-downloads`, whose
 job the next new sync pass takes. An edit to a WIP playlist is held as the
