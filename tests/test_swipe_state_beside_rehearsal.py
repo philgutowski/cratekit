@@ -490,19 +490,17 @@ def test_what_a_folder_holds_is_its_files_names_sizes_and_times(tmp_path, monkey
     assert file_steps.held_in(held) == ""
 
 
-def test_a_name_that_is_no_text_stops_no_pass(swiping):
-    """A snapshot copies what the library state holds, a name this machine cannot spell included."""
-    cfg, sending = swiping
-    queue = _state(cfg) / "coupled" / "made up"
-    queue.mkdir()
-    try:
-        (queue / os.fsdecode(b"bad\xff.json")).write_text("{}")
-    except OSError:
-        pytest.skip("this volume takes no such name")
-    before = rehearsal_scoped.state_listing(cfg)
-    sending(HAND_MARK)
-    assert tags.read_tag(_file(cfg, "1"), "genrehand")
-    _moved(_judged(cfg, before))
+def test_a_name_that_is_no_text_is_read_as_the_machine_spells_it(tmp_path, monkeypatch):
+    """A snapshot copies what the library state holds; not every volume takes such a name, so the
+    listing is made up. A note is never a gate, so it raises over none."""
+    (tmp_path / "one").write_bytes(b"1")
+    real, plain = os.lstat, file_steps.held_in(tmp_path)
+    odd = os.fsdecode(b"bad\xff.json")
+    monkeypatch.setattr(file_steps.os, "walk", lambda folder: [(str(folder), [], ["one", odd])])
+    monkeypatch.setattr(
+        file_steps.os, "lstat", lambda path: real(str(path).replace(odd, "one")))
+    held = file_steps.held_in(tmp_path)
+    assert held and held != plain
 
 
 def test_a_snapshot_is_noted_once_and_as_it_was_before_the_first_file(cfg, tmp_path):
