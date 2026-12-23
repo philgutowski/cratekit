@@ -2026,9 +2026,13 @@ was set on the fake; R-2942 and R-2979 say that state was not seen live.
 again or refuses, as a new plan does, driven through `sync pair`. An issue: a right track
 can leave both sides.
 
+**Closed 2026-12-23, #1811.** The check before the write holds a listing to what the pair's stopped write left, or its order began from, by its tracks and for six hours: an old one is asked about once more and stops on a wait and a continue, and one whose first track alone differs refuses naming a new run (`_left_there` in `src/cratekit/sync/pair_check.py`, `docs/restart/r2995.md`).
+
 ---
 
 ## R-2996. An account write whose add request fails after a removal or an earlier request landed keeps nothing of it, so a sync pair can take a right track off both sides
+
+**Closed 2026-12-23, #1812.** What a write of several requests landed before one raised, a removal, part of a removal or part of an add, is left on the pair with the rest not known and no snapshot, and the request's own failure is raised, so a new plan and a continue (R-2995) both hold a list to it (`docs/restart/r2996.md`).
 
 **Found:** at the build of R-2982, #1802, 2026-12-23, and widened by its review.
 
@@ -2072,6 +2076,8 @@ an unnamed track, a withheld one and a failure on the last request together.
 ---
 
 ## R-2998. An old list as long as its count still vouches for a debris playlist's tracks, lets the mirror retire or misname an INBOX batch, and has `sync removed` and the set proof say a person took a track off
+
+**Closed 2026-12-23, #1817.** Each asks once more as written below, and a read `sync removed` holds that lacks a recorded track is used only where that one was asked about (`docs/restart/r2998.md`). An old list that lacks nothing recorded, and one ending in a withheld track, are residuals of that card.
 
 **Found:** while building R-2991, #1807, 2026-12-23, and at its review.
 
@@ -2275,3 +2281,139 @@ which widens it to any stop.
 **Closes when:** a carried edit that takes a listed track off a playlist drops the word
 there, and one a stale listing lacks keeps it. Ledger only: it needs a stop, an organize
 and two moves in one hour, and the person's second move can be made again.
+
+---
+
+## R-3006. A pair whose stopped write left nothing known on the account is left out for six hours where the one track there now is right
+
+**Found:** round two's review of R-2995, #1811, 2026-12-23.
+
+**The mechanism.** Where a stopped write is known to have left nothing on the
+account and the playlist now lists one track the last sync recorded there, that
+track is either an old read or right: put back by a person, or added by the pair
+and never named by the provider. No later read tells them apart, so a new
+`crate sync pair` leaves the pair out, as it does for the shapes R-2975 records.
+
+**Measured cost.** Driven on fakes through `sync pair`. A playlist emptied by a
+stopped write, its first row put back in rekordbox, the add landed unnamed and its
+read back lost: two new syncs left the pair out, where before R-2995 the next one
+finished it. The other pairs sync, the message says why, and the pair syncs once six
+hours have passed.
+
+**Closes when:** the version tag A297 (#1748) reads tells an old list from the
+current one, as R-2975 says. Ledger only: a wait on one pair, said, and nothing lost.
+
+---
+
+## R-3007. An old list one short of its count because the playlist's last track is withheld is not asked about, so it still retires a playlist, vouches for a debris copy and proves a set
+
+**Found:** at the review of R-2998, #1817, 2026-12-23.
+
+**The mechanism.** Every reader that doubts a list asks past its start only where the list is not short
+of its count: `_listed` in `src/cratekit/label/cli.py` where there is no shortfall, `playlist_listing` in
+`src/cratekit/modules/outbound/tidal_reads.py` where the ids are as many as the count. A list short by a
+withheld track is asked by `read_is_stale` alone, from where its page ended. Where the withheld track
+is the last on the playlist that place is empty, which reads as withheld, so an old list ending there
+is taken as the playlist. A withheld track elsewhere moves every later place, which is why the
+question from past the start is not asked of a short list today.
+
+**Measured cost.** Driven at the review over a stand in for the provider, on three readers. The year
+playlist had lost a track and its old list was served, a withheld track last on both: the debris copy
+holding that track was removed. A batch that left INBOX with one track swapped by hand was retired with
+the track put on by hand. A set was planned as taken though the library lacks a track still on it.
+`sync removed` reads any short list as not whole and offers nothing, by reading. The readers of R-2979
+and R-2991 ask by the same rule and were not driven. The provider serving this state was never seen
+live, and it needs a withheld track in the last place as well.
+
+**Closes when:** a doubted list short of its count is asked past its start too, by an answer that
+allows for the places withheld tracks hold. It earns an issue because a playlist can leave the
+account with a track nobody was shown.
+
+---
+
+## R-3008. `sync removed` takes another synced playlist's old list as lacking a track that is on it, and the set proof and a batch that left INBOX an old list that lacks nothing recorded
+
+**Found:** while building R-2998, #1817, and at its review, 2026-12-23.
+
+**The mechanism.** R-2998 asks once more where a recorded track is missing. Three claims rest on a
+list where none is, and ask nothing:
+
+- "On no other synced playlist" is read off every other one. A track taken off its downloaded
+  playlist and put on another, one taken off that other in the same while, is missing from the
+  other's old list, which is as long as its count, and nothing recorded says it should be there.
+- A set whose recorded tracks are all on the old list is filed as taken though a track put on it by
+  hand since, one taken off for it, is on neither that list nor in the library.
+- A batch that left INBOX whose old list holds every agreed track and one more is said to have had that
+  one put in it (`_read_left_behind` in `src/cratekit/organize/account_mirror.py`).
+
+**Measured cost.** Each driven on the branch over a stand in for the provider. New1 taken off its
+playlist and put on Deep Cuts, Deep Cuts' old list served: `sync removed` offered its row for removal,
+and kept it, naming Deep Cuts, once the list caught up. A set of four with its last track swapped by
+hand for one the library lacks, the old four served: `organize` planned to file it as taken, and
+listed it as waiting for that track once caught up. A batch agreed on two, holding a third put on by
+hand and swapped since for another, was said to hold the one no longer there, and the person told to
+make that change in rekordbox and delete the playlist, which holds the other. Asking costs a request for each other synced
+playlist on every run that finds a removal, hundreds on a large account, and one for each set proven or batch edited.
+The provider serving this state was never seen live.
+
+**Closes when:** each is asked where the claim is about to be used: the other playlists only once a row
+would be offered, the set only once it is proven, and the batch wherever a snapshot says what was agreed on it. It earns an issue because a
+collection row can go at a gate that says no other synced playlist holds it.
+
+---
+
+## R-3009. A sync pair emptied by a stopped removal whose last request landed is left out for six hours when one other track is alone there
+
+**Found:** round two's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** Where a removal of every track stopped part way, the pair keeps the ones
+not known to be off (`PairStore.leave`). If that is one track and it did come off, any other
+single track on the playlist reads as that list but for its first track
+(`pair_held.opening_alone`), so a new sync leaves the pair out while the write is under six
+hours old.
+
+**Measured cost.** Driven on fakes through `sync pair`, a request size of one: two tracks
+taken off, the second removal landed and raised, then a person added one track on the
+account. Each new sync left that pair out with `sync-pair-left-out` and exit 0, and finished
+it once six hours had passed. Before R-2996 it finished at once. Nothing is lost.
+
+**Closes when:** what is known to be off is kept on the pair apart from what is only asked
+for. Ledger only: at the shipped size it takes 51 or 101 tracks all removed, a last request
+that landed and raised, and a second change after.
+
+---
+
+## R-3010. A track a stopped sync pair write added, taken off by a person before the next sync, is put back
+
+**Found:** round one's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** A stopped write moves no snapshot, and `PairStore.leave` is read only to
+doubt a list, never to merge from. A track that write landed and a person then takes off one
+side reads as an addition on the other.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2996: 3 and 4 added,
+the second request failed, 3 taken off in rekordbox, and the next sync put it back. Taking it
+off again after a whole sync holds.
+
+**Closes when:** the merge reads what a stopped write is known to have landed. Ledger only:
+it needs a stop and a person's own change to the same track before the next sync, and nothing
+is lost.
+
+---
+
+## R-3011. A sync pair whose only add request landed and raised loses the order a person gave its rekordbox playlist
+
+**Found:** round one's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** Where the first request of a write raises, `_write_account` keeps nothing,
+so the order it owed is not recorded as begun either. The add may have landed all the same,
+and the next new sync then reads its track as placed last on the account.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2996. Three tracks
+put in the order 1, 3, 2 in rekordbox, 3 newly added; the add landed and raised. The next
+sync put the rekordbox playlist back to 1, 2, 3. A continue of the stopped run keeps the
+order. No track is lost.
+
+**Closes when:** an order owed beside an add whose request failed is recorded as begun with
+no move sent, as one beside an add not known is, driven through `sync pair`. An issue: the
+order a person made in rekordbox is undone.

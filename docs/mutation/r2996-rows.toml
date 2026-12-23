@@ -1,0 +1,211 @@
+name = "r2996"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_later_request_unsaid"
+description = "add_tracks: a request that fails after an answered one leaves no track unconfirmed"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_failed_add_request.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                    if start:
+'''
+new = '''
+                    if False:
+'''
+
+[[rows]]
+id = "R2_first_request_said"
+description = "add_tracks: a first request that fails leaves every asked track unconfirmed"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_failed_add_request.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                    if start:
+'''
+new = '''
+                    if True:
+'''
+
+[[rows]]
+id = "R3_later_named_unknown"
+description = "add_tracks: what an earlier request's answer named is unconfirmed too"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_failed_add_request.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                        self._unconfirmed[playlist_id] = tuple(
+                            one for one in lacking if one not in said
+                        )
+'''
+new = '''
+                        self._unconfirmed[playlist_id] = tuple(lacking)
+'''
+
+[[rows]]
+id = "R4_only_the_failed_request"
+description = "add_tracks: only the failed request's tracks are unconfirmed, the ones never asked said to have landed"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_failed_add_request.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                        self._unconfirmed[playlist_id] = tuple(
+                            one for one in lacking if one not in said
+                        )
+'''
+new = '''
+                        self._unconfirmed[playlist_id] = tuple(chunk)
+'''
+
+[[rows]]
+id = "R5_removal_not_kept"
+description = "remove_tracks: what a finished request took off is not kept"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_failed_add_request.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                *(one for one in wanted if one in sent_for and one not in before),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R6_removal_requests_replace"
+description = "remove_tracks: each request's tracks replace the ones before it"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_failed_add_request.py", "tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                *self.taken_off(identifier),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R7_twice_listed_said_off"
+description = "remove_tracks: a track listed twice is said to be off while one is there"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_failed_add_request.py"]
+old = '''
+if one in sent_for and one not in before)'''
+new = '''
+if one in sent_for)'''
+
+[[rows]]
+id = "R8_removal_of_before"
+description = "remove_tracks: an earlier removal's tracks are answered by one that failed at its first request"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_failed_add_request.py"]
+old = '''
+        self._taken_off.pop(identifier, None)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R9_removal_failure_keeps_nothing"
+description = "_write_account: a removal that fails after an earlier request landed leaves nothing on the pair"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            if removed:
+                # R-2996.'''
+new = '''
+            if False:
+                # R-2996.'''
+
+[[rows]]
+id = "R10_removal_failure_always_keeps"
+description = "_write_account: a removal that fails at its first request leaves a list on the pair"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            if removed:
+                # R-2996.'''
+new = '''
+            if True:
+                # R-2996.'''
+
+[[rows]]
+id = "R11_rest_said_there"
+description = "_write_account: the removal's tracks not known to be off are said to be there"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+before, one.account_removes, ()
+'''
+new = '''
+before, removed, ()
+'''
+
+[[rows]]
+id = "R15_first_add_keeps_nothing"
+description = "_write_account: an add that fails at its first request keeps nothing of the removal before it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            if not came and not removed:
+'''
+new = '''
+            if not came:
+'''
+
+[[rows]]
+id = "R16_first_add_always_keeps"
+description = "_write_account: an add that fails at its first request with nothing before it leaves the pair pending"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            if not came and not removed:
+'''
+new = '''
+            if False:
+'''
+
+[[rows]]
+id = "R17_failure_swallowed"
+description = "_write_account: the request's own failure is not raised once the pair is left"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        if stopped is not None:
+            raise stopped
+        return None
+'''
+new = '''
+        return None
+'''
+
+[[rows]]
+id = "R19_nothing_left_on_failure"
+description = "apply_pair: a failure after part landed leaves nothing on the pair"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            if done.pending:
+                # R-2982, R-2996.'''
+new = '''
+            if False:
+                # R-2982, R-2996.'''
+
+[[rows]]
+id = "R21_nothing_else_there"
+description = "_write_account: a removal of every track that failed part way leaves an empty list on the pair"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                ) or pair_merge.appended(before, removed, ())
+'''
+new = '''
+                )
+'''

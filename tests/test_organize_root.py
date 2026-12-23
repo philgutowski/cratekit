@@ -761,12 +761,15 @@ def test_a_debris_row_with_a_track_truly_withheld_reads_as_before(
     assert row.action == root.LEFT and said in row.why
 
 
-@pytest.mark.parametrize(("playlist", "reads"), [("year-1", 1), ("debris-1", 2)])
-def test_a_debris_plan_over_whole_playlists_asks_one_read_of_each_and_one_more_of_what_goes(
-    installed, world, monkeypatch, playlist, reads
+@pytest.mark.parametrize(
+    ("playlist", "opened", "reads"), [("year-1", 2, 3), ("debris-1", 1, 2)]
+)
+def test_a_debris_plan_asks_what_goes_one_more_and_reads_the_year_that_says_so_again(
+    installed, world, monkeypatch, playlist, opened, reads
 ):
+    """The year is read before it is known whether anything goes on its word (R-2998)."""
     world.label_folder()
     world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
     provider = lagged(installed, monkeypatch, world.account, playlist, served=None)
     assert _rows(world.kept(installed))["debris-1"].action == root.REMOVE
-    assert (provider.opened, provider.reads) == (1, reads)
+    assert (provider.opened, provider.reads) == (opened, reads)

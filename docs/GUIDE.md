@@ -1713,14 +1713,19 @@ crate match run /path/to/tracklist.txt
   an earlier part of the same run took off stays off and recorded. `label heard`
   asks once more before it removes a dated playlist, and of the year where the year
   is what says a track is kept, and `organize` before it removes a `LIBRARY` debris
-  playlist, when it plans and again as it removes. `export set` and the set builder
+  playlist, when it plans and again as it removes, and, when it plans, of each
+  downloaded playlist that says one of its tracks is filed. `export set` and the set builder
   ask once more before they say you took a track off, and the account mirror before
-  it reads one as your edit, though not yet for a batch that left INBOX. A track you moved off
+  it reads one as your edit, or removes a batch that left INBOX or says you took a
+  track off it, though not yet before it says you put one in.
+  `sync removed` asks once more where a track a pass downloaded from the playlist is
+  missing, and `organize` and `export archive` where one `export set` added is, before
+  either calls it taken off. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
   it lists short of its count, and is left, said as served stale, when it was,
-  or when a playlist of its label's folder was served short of its count.
+  or when a downloaded playlist of its label's folder was served stale.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
@@ -3407,9 +3412,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   then serves the list from before that write, that new sync leaves the pair out
   rather than write it again. Where the playlist cannot be read back at all, the connection
   lost or the call ceiling met, the pair keeps the same and the whole run stops
-  there, saying what failed and how many tracks are not known. Continuing that run
-  does not check for a list from before its own write, so a few minutes later is
-  safer than at once.
+  there, saying what failed and how many tracks are not known. Where one
+  request of a write fails after an earlier one landed, a removal or part of a long
+  add, the run stops the same way, saying that request's failure, and the pair keeps
+  what landed (R-2996). Continuing that run,
+  or one the call ceiling stopped among its order's moves, holds the list Tidal
+  serves to what the stopped write left there, or a later sync if one finished the
+  pair, for six hours after it (R-2995): one from before that write is asked about once more, and the
+  continue stops with nothing more written and names itself to run again a few
+  minutes later. Where only the first track differs, no second read tells an old
+  list from a change of your own, so it stops too and names a new `crate sync pair`,
+  which waits as below.
 - Tidal can also keep declaring an old, lower track count for an hour or more
   after a sync takes tracks off a playlist and puts others on. `sync pair`
   asks for the count again on up to four readings. If it stays low, the order

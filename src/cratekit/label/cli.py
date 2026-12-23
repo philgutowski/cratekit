@@ -12,7 +12,7 @@ releases, and ``crate label import`` runs the sweep worker over one label.
 from __future__ import annotations
 
 import shlex
-from collections.abc import Callable, Container, Sequence
+from collections.abc import Callable, Container, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -695,8 +695,13 @@ def playlist_tracks_or_refuse(found: catalogue.Catalogue, reference: str) -> lis
     return playlist_listing_or_refuse(found, reference)[0]
 
 
+#: Where a listing may differ from the playlist, asked of its ids: one place, several, or None for no doubt.
+Doubt = Callable[[Sequence[str]], "int | Iterable[int] | None"]
+
+
 def playlist_listing_or_refuse(
-    found: catalogue.Catalogue, reference: str, *, again: str = "read it again"
+    found: catalogue.Catalogue, reference: str, *, again: str = "read it again",
+    doubt: Doubt | None = None,
 ) -> tuple[list, catalogue.ListingShortfall | None]:
     """Resolve and list one playlist, translating a provider failure at the boundary.
 
@@ -710,7 +715,9 @@ def playlist_listing_or_refuse(
     words after "wait a few minutes, then", said in the message because a caller
     that leaves one playlist out shows that alone. A whole listing asks nothing
     more, a short one one or two requests for each short page and one for each full
-    page (R-2943).
+    page (R-2943). ``doubt`` is :func:`playlist_listing_judged`'s, and a listing it
+    tells to be from before a change is refused the same though it is as long as the
+    count (R-2998).
 
     One of the two places ``label-playlist-unreadable`` is earned, with
     :func:`_label_verifier`: a bound provider was asked about this playlist and
@@ -718,19 +725,19 @@ def playlist_listing_or_refuse(
     type is the installed client's, and a ``CratekitError`` passes through so
     an adapter's own refusal keeps the act it names.
     """
-    rows, short, window = _listed(found, reference, current=False)
+    rows, short, window, declared = _listed(found, reference, current=False, doubt=doubt)
     if window == listing.WINDOW_STALE:
         way_on = f"wait a few minutes, then {again}"
         raise _refused(
             "label-playlist-unreadable",
-            f"the playlist {reference!r} was served stale: it declares {short.declared} "
-            f"track(s) and served {short.listed}, and a read from further on does not agree "
+            f"the playlist {reference!r} was served stale: it declares {declared} "
+            f"track(s) and served {len(rows)}, and a read from further on does not agree "
             f"with them, so they are from before a recent change and nothing is taken from "
             f"them; {way_on}",
             way_on,
             detail={
                 "playlist": reference, "problem": listing.READ_STALE,
-                "declared": short.declared, "listed": short.listed,
+                "declared": declared, "listed": len(rows),
             },
         )
     return rows, short
@@ -740,7 +747,7 @@ def playlist_listing_judged(
     found: catalogue.Catalogue,
     reference: str,
     *,
-    doubt: Callable[[Sequence[str]], int | None] | None = None,
+    doubt: Doubt | None = None,
 ) -> tuple[list, catalogue.ListingShortfall | None, str]:
     """:func:`playlist_listing_or_refuse`, with the client's unpaged read beside the window (U226).
 
@@ -755,12 +762,14 @@ def playlist_listing_judged(
 
     ``doubt`` is given by a caller that knows the playlist was written lately: where
     past the first track a listing's ids are not what it expects, 0 for the first
-    alone, None when they are. One
+    alone, None when they are, or each place to ask from where it cannot say
+    (:func:`cratekit.acquire.listing.lacking`). One
     that is not short and is doubted may be the list from before that write, so
     :func:`cratekit.acquire.listing.start_is_stale` asks once more, and it is
     ``WINDOW_STALE`` too (R-2942). Not given, nothing more is asked.
     """
-    return _listed(found, reference, current=True, doubt=doubt)
+    rows, short, window, _declared = _listed(found, reference, current=True, doubt=doubt)
+    return rows, short, window
 
 
 def _listed(
@@ -768,9 +777,9 @@ def _listed(
     reference: str,
     *,
     current: bool,
-    doubt: Callable[[Sequence[str]], int | None] | None = None,
-) -> tuple[list, catalogue.ListingShortfall | None, str]:
-    """The two listings' one body and one boundary, see :func:`playlist_listing_or_refuse`."""
+    doubt: Doubt | None = None,
+) -> tuple[list, catalogue.ListingShortfall | None, str, Any]:
+    """The two listings' one body and one boundary, and the declared count, see :func:`playlist_listing_or_refuse`."""
     with catalogue.translated(lambda exc: _refused(
         "label-playlist-unreadable",
         f"the playlist {reference!r} could not be listed by the provider "
@@ -800,9 +809,10 @@ def _listed(
         if doubt is not None and short is None and window != listing.WINDOW_LAGS:
             ids = [listing.row_id(row) for row in rows]
             differs = doubt(ids)
-            if differs is not None and listing.start_is_stale(playlist, ids, differs):
+            places = (differs,) if isinstance(differs, int) else differs or ()
+            if any(listing.start_is_stale(playlist, ids, place) for place in places):
                 window = listing.WINDOW_STALE
-        return rows, short, window
+        return rows, short, window, declared
 
 
 #: The warning code a harvest carries when its playlist listed short (R-515).
