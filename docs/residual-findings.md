@@ -907,3 +907,79 @@ That is a request more on every playlist the account serves by the unpaged read,
 so the call estimate moves with it. Earns an issue: the first shape can plan
 from a list the account never held. It is the same function as R-2939's other
 readers and R-2942's whole listing, and one unit could take all three.
+
+---
+
+## R-2944. A playlist crate organize says it left because it could not be read is removed when the same run's second read answers
+
+**Found:** at review round two of #1745, R-2917, 2026-12-22.
+
+**The mechanism.** `_read_left_behind` in `src/cratekit/organize/account_mirror.py` keeps the
+listing of a playlist whose batch left INBOX when the read succeeds and keeps nothing when it
+fails. The mirror's own plan then reads it again. A first read that fails and a second that
+answers put two lines in one report: `mirror-edits` and the area's fact say the playlist is left
+and tell the person to delete it by hand, and the INBOX step plans its removal, which applies.
+
+**Measured cost.** A run that contradicts itself. No edit is lost, since the second read showed
+none. Driven with the failure injected at the fake; how often an outage outlasts the adapter's
+retries and clears before the second read is not measured.
+
+**Closes when:** the first read's failure is carried into the mirror's plan, so both sides of the
+run say and do one thing. Ledger only. Beside it in the same file is the reading that takes an unread
+listing for no edit, filed with this one.
+
+---
+
+## R-2945. A playlist whose batch was filed after the same change was made on both sides is kept and named as holding an untaken edit
+
+**Found:** at the review of #1745, R-2917, 2026-12-22.
+
+**The mechanism.** The guard R-2917 added compares a departed batch's playlist with the mirror's
+snapshot alone, not with the batch where it now sits. A track put in both the account's playlist
+and the rekordbox batch, with the batch then filed before any mirror run took a new snapshot,
+reads as a track put in on the account, so the playlist is left and named though nothing is owed.
+
+**Measured cost.** One playlist left on the account until a person deletes it; the line says to
+make the change only if the batch does not hold it. Driven by the reviewer; nothing is lost.
+
+**Closes when:** the guard reads the filed batch's own tracks and lets the playlist go when they
+already hold every change. Ledger only.
+
+---
+
+## R-2946. crate organize says no mirrored playlist was changed when a playlist's listing could not be read, and files its batch
+
+**Found:** at the review of #1745, R-2917, 2026-12-22.
+
+**The mechanism.** The account mirror's edit reading (`src/cratekit/organize/account_mirror.py`)
+reads a playlist whose listing fails as its snapshot, carrying no edit, and names no failure on
+the `mirror-edits` step, whose line then reads that no mirrored playlist was changed. When that
+playlist is an INBOX batch due to rotate, the same run files the batch with the edit untaken. The
+same holds when the whole account cannot be read: that step is refused by name and the rotation
+goes ahead. Since R-2917 neither loses the edit: the next run that reads the playlist keeps it on
+the account and names it.
+
+**Measured cost.** One edit made again by hand per failed read, and one untrue line. Read in the
+code and by the reviewer's drive; how often one listing alone fails is not measured.
+
+**Closes when:** the step names each playlist it could not read, and a rotation that would move
+such a batch waits for the next run. Ledger only: the edit is kept and named on the next run.
+
+---
+
+## R-2947. Two behaviour captures of one commit differed once more after U1173, in a full Linux battery that kept no output
+
+**Found:** at the battery of #1745, R-2917, 2026-12-22.
+
+**The mechanism.** Not known. `tests/test_behaviour_compare.py::test_two_captures_of_one_commit_are_equal`
+was the one test newly failing in `scripts/cloud_battery.py compare` at a commit that changes no
+scenario and no capture code, on a base that holds U1173's fix. The battery runs with `--tb=no`,
+so what differed was not kept. It passed twice alone, once under `-n 4` beside the mutation
+driver's, the resort and the adopt move suites, and in two further full runs of the same commit.
+
+**Measured cost.** Maintainer facing: one full suite run spent again, and a mutation batch refused
+over a baseline read as red.
+
+**Closes when:** a failing run names the file that differed, which the battery would keep if it
+printed the short failure of each newly failing test, and that difference is read past or cured.
+Ledger only. R-2816 is the earlier instance; R-1788 and R-1942 name the same test for its cost.
