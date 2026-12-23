@@ -1210,3 +1210,75 @@ another process writes, without letting a rehearsal that wrote an answer pass
 unseen, and the refusal for state another process wrote does not name the
 rehearsal as its writer. It meets the board bar by (b), something false is
 said.
+
+---
+
+## R-2962. An account list served as the last sync left it hides an edit made on the account since, and a sync that writes the pair puts back the track a person took off
+
+**Found:** while building R-2942, #1771, 2026-12-23.
+
+**The mechanism.** A listing equal to what the pair's last sync recorded is taken
+with no further question, since nearly every pair of a pass reads so and asking
+of each would cost a request a pair. When a person has since swapped a track on
+the account and the provider still serves the list from before it, the sync
+plans as if the account had not changed.
+
+**Measured cost.** Driven on the stand in: a pair of three, one track swapped on
+the account, the old three served, and one track added in rekordbox. The sync
+wrote its addition; the next sync, read right, brought the person's new track
+into rekordbox and put the track they had taken off back on the account. With
+nothing changed in rekordbox nothing is written and the edit syncs later. No
+track is lost. The same before R-2942, and never seen live.
+
+**Closes when:** the check before the write also asks once more of each pair it
+is about to write, a request a written pair, or the version tag tells a stale
+read (A297). Ledger only: the removal is made again by hand.
+
+---
+
+## R-2963. A person's edit of an account playlist waits, called an old read, while the paged read lags it and the unpaged read is current
+
+**Found:** at the review of R-2942, #1771, 2026-12-23.
+
+**The mechanism.** Where the paged and unpaged reads differ and the unpaged one
+holds the count, it is the listing (U226). For six hours after a pair's sync a
+listing unlike what that sync left is asked about once more by an offset
+(`listing.start_is_stale`). If reads by offset lag as the paged read does, the
+answer is the old list and disagrees, and nothing says which of the two is old.
+
+**Measured cost.** Driven at the review: a pair of three, then a swap, an
+addition and a reorder on the account, every paged read old and the unpaged one
+right. Each was left out until the lag ended, where before R-2942 each synced,
+and the message calls the served list the older one. Nothing is written or lost,
+and the retry is named. The one paged lag measured was 13 minutes; whether a read
+from offset 1 lags with it is unmeasured.
+
+**Closes when:** A297's readings (#1748) say which read is current after a change.
+Ledger only: an edit syncs some minutes later than it could.
+
+---
+
+## R-2964. An old account list as long as its count is still planned from where only its first track was swapped, where the read from its second track is old too, or more than six hours after the pair's last sync
+
+**Found:** while building R-2942, #1771, 2026-12-23.
+
+**The mechanism.** `listing.start_is_stale` asks one read from offset 1, or
+from where a long list first differs, of a listing as long as its count, for a pair synced under `LATELY` ago whose listing
+is not what that sync left. Three shapes pass it. A swap of the first track
+alone, since every later offset serves the tracks the old list holds too, as
+R-2940 records of a short listing. A read from offset 1 as stale as the one from
+the start. And a stale read more than six hours after the write, which is not
+asked about at all; the longest one measured was two hours.
+
+**Measured cost.** The first driven through the verb on the stand in: a pair of
+three whose opening track was swapped in rekordbox, synced, then the old three
+served. The next sync took the new opening track out of the rekordbox playlist and
+put the old one back; the account kept the new list. The gate shows the change. The
+same before R-2942. None was seen live.
+
+**Closes when:** A297's readings (#1748) show that the version tag of a stale read
+differs from the playlist's current one, which would tell all three. Without that,
+the first closes by holding a pair whose list differs from what its last sync left
+in the first track alone, for the same six hours, which also holds a person's own
+swap of that one track on the account until then. Earns an issue: a playlist loses
+a track nobody removed.
