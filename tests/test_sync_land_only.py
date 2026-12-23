@@ -21,6 +21,7 @@ from cratekit.core import jobs, rb_writer
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import cli as intake_cli
 from cratekit.intake import missing_cli
+from cratekit.modules.outbound import pairs
 from cratekit.organize import mirror_downloads
 from cratekit.sync import cli as sync_cli
 from cratekit.sync import mark_record, playlists
@@ -229,6 +230,81 @@ def test_a_named_playlist_listed_empty_refuses_and_queues_none_of_the_others(sli
 
 
 # ---------------------------------------------------------------------------
+# U1211: a playlist whose pair was released
+# ---------------------------------------------------------------------------
+
+
+def _released(cfg, playlist_id: str) -> None:
+    """``playlist_id`` as the account side of a made pair whose rekordbox side is gone."""
+    store = pairs.PairStore(cfg)
+    store.reserve_made_rekordbox(playlist_id, name="Left", folder="F", create=lambda: "rb-1")
+    assert store.release(playlist_id, "rb-1", side=pairs.REKORDBOX_SIDE) is not None
+
+
+def test_a_released_playlist_is_neither_queued_nor_left_as_new(slim, monkeypatch):
+    _account(monkeypatch, *FIVE)
+    _released(slim, "pl-2")
+    only = exited(drive(["sync", "all", "--only", "pl-1"]))["data"]["summary"]["playlists"]
+    assert [one["playlist_id"] for one in only["left"]] == ["pl-3", "pl-4", "pl-5"]
+    assert only["excluded"]["pl-2"] == {"reason": "pair-released", "name": "Basement Tools"}
+    exited(drive(["sync", "all"]))
+    assert sorted(_payloads()) == ["pl-1", "pl-3", "pl-4", "pl-5"]
+
+
+def test_a_pass_with_nothing_else_says_a_pair_was_released(slim, monkeypatch):
+    _account(monkeypatch, FIVE[1])
+    _released(slim, "pl-2")
+    envelope = exited(drive(["sync", "all"]))
+    (check,) = [c for c in envelope["data"]["checks"] if c["key"] == "sync.playlists"]
+    assert "1 playlist(s) listed and none queued (1 pair-released)" in check["detail"]
+
+
+#: Both ways to take a released playlist, as its refusal names them.
+WAYS = (
+    "to take Basement Tools, pair it again by hand with crate sync pair pl-2 --rekordbox "
+    "PLAYLIST_ID, or bring its tracks in with crate intake playlist pl-2"
+)
+
+
+def test_naming_a_released_playlist_refuses_by_name_and_says_both_ways(slim, monkeypatch):
+    fake = _account(monkeypatch, *FIVE)
+    _released(slim, "pl-2")
+    code, envelope = drive(["sync", "all", "--only", "pl-1", "--only", "Basement Tools"])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    cause = envelope["cause"]
+    assert cause["reason"] == playlists.ONLY_REFUSED
+    assert (
+        "Basement Tools (pl-2): crate sync pair released its pair, since the rekordbox "
+        "playlist it was paired with was deleted or moved where no pair is kept"
+    ) in cause["message"]
+    assert cause["detail"]["refused"]["pl-2"]["reason"] == "pair-released"
+    assert cause["remediation"]["steps"] == [
+        WAYS, "or run this --only again for the rest alone: 'pl-1'"
+    ]
+    assert _playlist_jobs() == [] and fake.playlists_asked_for == []
+
+
+def test_a_released_playlist_an_open_job_holds_names_that_job_too(slim, monkeypatch):
+    _account(monkeypatch, *FIVE)
+    queued = exited(drive(["sync", "all", "--only", "pl-2"]))
+    run_id = queued["data"]["summary"]["run_id"]
+    (held,) = _playlist_jobs()
+    _released(slim, "pl-2")
+
+    def step() -> str:
+        code, envelope = drive(["sync", "all", "--only", "pl-2"])
+        assert code == int(ExitCode.PRECONDITION), envelope
+        return envelope["cause"]["remediation"]["steps"][0]
+
+    already = "; intake job {} already holds it, so finish that one first with {}"
+    assert step() == WAYS + already.format(held.job_id, f"crate sync land --pass-run {run_id}")
+    _cancel_all()
+    assert step() == WAYS
+    hand = _hand_job(slim, "pl-2")
+    assert step() == WAYS + already.format(hand.job_id, f"crate job resume {hand.job_id}")
+
+
+# ---------------------------------------------------------------------------
 # sync land: the pass end to end, with the one filter
 # ---------------------------------------------------------------------------
 
@@ -295,6 +371,20 @@ def test_an_unknown_playlist_refuses_the_pass_before_any_job(machine, monkeypatc
     assert "'Nowhere Mix' is not a playlist the account lists" in envelope["cause"]["message"]
     assert _summary(envelope)["stopped_at"] == sync_land.SYNC
     assert jobs_of_any_kind() == []
+
+
+def test_sync_land_naming_a_released_playlist_refuses_the_pass(machine, monkeypatch, tail):
+    cfg, _script = machine
+    _account(monkeypatch, *FIVE)
+    _released(cfg, "pl-2")
+    code, envelope = drive(["sync", "land", "--only", "pl-2"])
+    assert code == int(ExitCode.PRECONDITION), envelope
+    assert envelope["cause"]["reason"] == playlists.ONLY_REFUSED
+    assert "Basement Tools (pl-2): crate sync pair released its pair" in (
+        envelope["cause"]["message"]
+    )
+    assert WAYS in envelope["cause"]["remediation"]["steps"]
+    assert jobs_of_any_kind() == [] and _summary(envelope)["stopped_at"] == sync_land.SYNC
 
 
 def jobs_of_any_kind() -> list[jobs.Job]:
