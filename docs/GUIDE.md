@@ -1261,12 +1261,12 @@ notes a disliked track's file gone to the Trash (R-2971), in the pass that took
 its row out or a later one that finished it, and a file given a genre, an energy
 band or a Peak mark chosen on the phone (R-2987). `crate tag set`, `tag rows`,
 `tag suggest`, `tag peak`, `analyze adopt`, the account's edits taken into
-rekordbox by a sync pass, `intake unland` and `tag campaign` note theirs too
-(R-3000), each in its own session record. A command that keeps no such record
+rekordbox by a sync pass, `intake unland` and `tag campaign`'s rows and suggest
+steps note theirs too (R-3000), each in its own session record. A command that keeps no such record
 notes its files in a journal of their own, `file_steps.jsonl` in the
-installation's state folder, which `crate restore` never lists and which keeps a
-step about two days (R-3013): `tag second`, `tag remap`, `tag retag`, `tag folder`,
-`tag guess`, `taxonomy alias`, `analyze run`, `analyze restamp` and `analyze
+installation's state folder, which `crate restore list` never shows and which
+keeps a step about two days (R-3013): `tag second`, `tag remap`, `tag retag`, `tag folder`,
+`tag guess`, `taxonomy alias` and `tag campaign`'s words step, `analyze run`, `analyze restamp` and `analyze
 vocals`. A file brought to a new name is noted there too, its old name and its
 new one, by `name apply`, `repair paths` and `intake land`. Each note holds the
 file as it was and as the command left it, so a watched folder that moved in any
