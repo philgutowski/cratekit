@@ -29,7 +29,6 @@ from cratekit.sync.pair_model import (
     STEP_ORDERING,
     STEP_QUEUED,
     STEP_REKORDBOX,
-    STEP_TAKEN_OFF,
     STEPS_UNWRITTEN,
     PairPlan,
 )
@@ -696,32 +695,25 @@ def _write_account(
     )
     asked = False
     stopped: Exception | None = None
-    # R-2996. WHAT AN EARLIER COMMAND OF THIS RUN TOOK OFF is not asked for again.
-    gone = set(steps.get(STEP_TAKEN_OFF, ()))
-    off = tuple(track for track in one.account_removes if track in gone)
-    wanted = tuple(track for track in one.account_removes if track not in gone)
     if held is not None and held.isdisjoint(one.account_removes):
         removed = one.account_removes
         done.account_removed = len(removed)
     elif one.account_removes:
-        if wanted:
-            asked = True
-            try:
-                removed = tuple(remote.remove_tracks(playlist_id, wanted))
-            except Exception:
-                removed = (*off, *remote.taken_off(playlist_id))
-                if removed:
-                    # R-2996. AN EARLIER REQUEST LANDED. Not one of the rest is said to
-                    # be there, or a list from between two requests would read as the
-                    # playlist as this write left it.
-                    done.pending, done.name = True, one.name
-                    done.account_removed = len(removed)
-                    done.left = pair_merge.appended(
-                        one.account_before or one.account_now, one.account_removes, ()
-                    )
-                    steps.mark(STEP_TAKEN_OFF, list(removed))
-                raise
-        removed = (*off, *removed)
+        asked = True
+        try:
+            removed = tuple(remote.remove_tracks(playlist_id, one.account_removes))
+        except Exception:
+            removed = remote.taken_off(playlist_id)
+            if removed:
+                # R-2996. AN EARLIER REQUEST LANDED. Not one of the rest is said to be
+                # there, or a list from between two requests would read as the playlist
+                # as this write left it.
+                done.pending, done.name = True, one.name
+                done.account_removed = len(removed)
+                done.left = pair_merge.appended(
+                    one.account_before or one.account_now, one.account_removes, ()
+                )
+            raise
         done.account_removed = len(removed)
     if held is not None and held.issuperset(one.account_adds):
         added = one.account_adds
@@ -730,8 +722,6 @@ def _write_account(
         asked = True
         came: list[adds.Added] = []
         try:
-            if removed:
-                steps.mark(STEP_TAKEN_OFF, list(removed))
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
             if not came and not removed:
@@ -932,12 +922,7 @@ def _write_account(
     elif account_listed is not None and not (one.account_removes or one.account_adds):
         account_after = tuple(account_listed)
     else:
-        # R-2996. A continue may be served the list from before its run's removals, and
-        # what they took off is never recorded as there: a later sync given that same
-        # old list would find it as recorded, and put its row back in rekordbox.
-        account_after = tuple(
-            track for track in remote.playlist_tracks(playlist_id) if track not in gone
-        )
+        account_after = tuple(remote.playlist_tracks(playlist_id))
     return account_after
 
 

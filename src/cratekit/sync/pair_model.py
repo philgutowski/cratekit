@@ -944,12 +944,6 @@ STEP_QUEUED = "queued"
 
 STEP_ACCOUNT = "account"
 
-
-#: R-2996. The tracks this run's removals are known to have taken off the account,
-#: never asked for again: from a list served from before them, the position asked
-#: would be another track's.
-STEP_TAKEN_OFF = "taken-off"
-
 STEP_ORDERING = "ordering"
 
 

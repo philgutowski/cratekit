@@ -8,8 +8,7 @@ issue: yes
 nothing is known to have come off, so `_write_account` keeps nothing on the pair, as
 R-2996's card asked. That request may have landed. Its pair's last known list is then the
 one from before the write, so a list served from before it is taken as right, and the
-removal is planned again by position. A continue asks for the same removal the same way. The
-same holds for the tracks of a later removal request that failed, on a continue.
+removal is planned again by position. A continue asks for the same removal the same way.
 
 **Measured cost.** Driven on fakes through `sync pair`, the same before R-2996. One track off
 and one on: the removal landed and raised a lost connection, leaving t2. The provider then

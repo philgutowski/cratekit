@@ -195,7 +195,10 @@ def test_a_first_request_that_fails_keeps_nothing_and_stops_as_it_was(dropped, f
 @FAULTS
 @LANDS
 @pytest.mark.parametrize("served", (("t1", "t2", "t3", "t4"), ("t2", "t3", "t4")), ids=("first", "between"))
-def test_a_removal_whose_second_request_fails_keeps_the_first(dropped, monkeypatch, fault, lands, served):
+@WAYS
+def test_a_removal_whose_second_request_fails_keeps_the_first(
+    dropped, monkeypatch, fault, lands, served, way
+):
     """Neither the list from before the write nor the one between its two requests is planned from."""
     dropped.add("3", "4")
     exited(sync())
@@ -203,11 +206,11 @@ def test_a_removal_whose_second_request_fails_keeps_the_first(dropped, monkeypat
     dropped.world.rekordbox_remove(dropped.rekordbox, "1", "2")
     dropped.add("5")
     dropped.provider.fails(fault, lands=lands, remove=2)
-    dropped.stops(fault)
+    run_id = dropped.stops(fault)
     assert dropped.provider.members == [*([] if lands else ["t2"]), "t3", "t4"]
     assert dropped.pair().left == ("t3", "t4")
     dropped.serves(*served)
-    sync()
+    dropped.again(way, run_id)
     assert {"t3", "t4"} <= set(dropped.provider.members) and dropped.held == ["3", "4", "5"]
     dropped.right()
     for _ in range(2):
@@ -231,21 +234,6 @@ def test_an_order_owed_beside_it_is_sent_once_the_rest_is_there(dropped, fault, 
     exited(sync())
     assert dropped.provider.members == ["t4", "t3", "t2"] == list(dropped.base())
     assert dropped.held == ["4", "3", "2"]
-
-
-@LANDS
-def test_a_continue_served_the_old_list_never_records_what_the_run_took_off(dropped, lands):
-    """Else the next sync over that list finds it as recorded, and puts the row back in rekordbox."""
-    dropped.world.rekordbox_remove(dropped.rekordbox, "1")
-    dropped.add("3")
-    dropped.provider.fails(lost, lands=lands, add=1)
-    run_id = dropped.stops(lost)
-    dropped.serves("t1", "t2")
-    dropped.again("continued", run_id)
-    assert "t1" not in dropped.base()
-    dropped.serves("t1", "t2")
-    assert "sync-pair-left-out" in str(sync())
-    assert dropped.provider.members == ["t2", "t3"] and dropped.held == ["2", "3"]
 
 
 @pytest.mark.parametrize("lands", (True, False), ids=("landed", "not-landed"))

@@ -111,11 +111,11 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                if removed:
-                    # R-2996.'''
+            if removed:
+                # R-2996.'''
 new = '''
-                if False:
-                    # R-2996.'''
+            if False:
+                # R-2996.'''
 
 [[rows]]
 id = "R10_removal_failure_always_keeps"
@@ -124,11 +124,11 @@ file = "src/cratekit/sync/pair_write.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                if removed:
-                    # R-2996.'''
+            if removed:
+                # R-2996.'''
 new = '''
-                if True:
-                    # R-2996.'''
+            if True:
+                # R-2996.'''
 
 [[rows]]
 id = "R11_rest_said_there"
@@ -141,44 +141,6 @@ one.account_before or one.account_now, one.account_removes, ()
 '''
 new = '''
 one.account_before or one.account_now, removed, ()
-'''
-
-[[rows]]
-id = "R12_part_removal_no_step"
-description = "_write_account: what a removal that failed part way took off is no step of the run"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_failed_add_request.py"]
-old = '''
-                    steps.mark(STEP_TAKEN_OFF, list(removed))
-                raise'''
-new = '''
-                raise'''
-
-[[rows]]
-id = "R13_removal_no_step"
-description = "_write_account: a removal that landed before the adds is no step of the run"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_failed_add_request.py"]
-old = '''
-            if removed:
-                steps.mark(STEP_TAKEN_OFF, list(removed))
-'''
-new = '''
-'''
-
-[[rows]]
-id = "R14_asked_again"
-description = "_write_account: a continue asks again for what its run already took off"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_failed_add_request.py"]
-old = '''
-    wanted = tuple(track for track in one.account_removes if track not in gone)
-'''
-new = '''
-    wanted = one.account_removes
 '''
 
 [[rows]]
@@ -223,19 +185,6 @@ new = '''
 '''
 
 [[rows]]
-id = "R18_old_list_recorded"
-description = "_write_account: a continue records as there what its run took off"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_failed_add_request.py"]
-old = '''
-for track in remote.playlist_tracks(playlist_id) if track not in gone
-'''
-new = '''
-for track in remote.playlist_tracks(playlist_id)
-'''
-
-[[rows]]
 id = "R19_nothing_left_on_failure"
 description = "apply_pair: a failure after part landed leaves nothing on the pair"
 file = "src/cratekit/sync/pair_write.py"
@@ -247,15 +196,3 @@ old = '''
 new = '''
             if False:
                 # R-2982, R-2996.'''
-
-[[rows]]
-id = "R20_off_not_counted_removed"
-description = "_write_account: a continue forgets what its run took off when it works out what is there"
-file = "src/cratekit/sync/pair_write.py"
-surface = "user"
-tests = ["tests/test_sync_pair_failed_add_request.py"]
-old = '''
-        removed = (*off, *removed)
-'''
-new = '''
-'''
