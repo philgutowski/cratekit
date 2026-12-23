@@ -1867,6 +1867,12 @@ every later place, so the answer never matches.
 the plan says to wait a few minutes each time. Whether Tidal's track listing gives a video a place is
 unmeasured. The removal already refuses any playlist holding a video, so nothing that worked stops.
 
+**Amended 2026-12-23, #1807.** R-2991 asks the same question in readers no removal guarded, so nothing
+that worked stops is no longer so. Driven at its review on the same stand in: `label heard` over such a
+dated playlist or year refuses every time, a debris copy is left, and the mirror leaves a playlist a
+person took a track off, each of which went through before. Still nothing is lost, and still unmeasured
+on Tidal.
+
 **Closes when:** a playlist declaring a video is not asked, or is refused as the removal refuses it.
 Ledger only.
 
@@ -1894,6 +1900,8 @@ tracks nobody named leave a playlist.
 ---
 
 ## R-2991. label heard, label playlists, export set and the other readers of an account playlist still take an old list as long as its count as whole, so label heard can remove a dated playlist holding a track it never saw
+
+**Closed 2026-12-23, #1807.** `label heard` asks once more before it removes a dated playlist, `organize` before it removes a debris playlist, and `export set`, the set builder and the mirror's edits before they say a person took a track off (`docs/restart/r2991.md`). `label playlists`, dated playlists and a collection export only add, and ask what they asked. What is left is a residual of that card.
 
 **Found:** while building R-2979, #1801, 2026-12-23.
 

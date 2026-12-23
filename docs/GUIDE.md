@@ -1704,12 +1704,17 @@ crate match run /path/to/tracklist.txt
   long as the count, after a change that added as many as it took off: `label
   prune` and `export prune` ask once more before they call a track already off,
   and so does any verb taking tracks off a playlist when one of them is not on
-  it, refusing with nothing taken off that playlist or recorded for it. A track you moved off
+  it, refusing with nothing taken off that playlist or recorded for it. `label heard`
+  asks once more before it removes a dated playlist, and of the year where the year
+  is what says a track is kept, and `organize` before it removes a `LIBRARY` debris
+  playlist, when it plans and again as it removes. `export set` and the set builder
+  ask once more before they say you took a track off, and the account mirror before
+  it reads one as your edit, though not yet for a batch that left INBOX. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
-  it lists short of its count, and is left, said as served stale, when it or a
-  playlist of its label's folder was.
+  it lists short of its count, and is left, said as served stale, when it was,
+  or when a playlist of its label's folder was served short of its count.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
