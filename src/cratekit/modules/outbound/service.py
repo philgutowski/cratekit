@@ -218,8 +218,9 @@ class RemoteAccount(Protocol):
         provider would not add is left out rather than raised: one withdrawn
         track is no reason to add none of a label's year. One left out was
         refused only when :meth:`unconfirmed` does not name it. Where the read back
-        that would say so fails, its failure is raised, :meth:`unconfirmed` names
-        each track not known, and every other asked track landed (R-2982).
+        that would say so fails, or a request after one that was answered (R-2996),
+        its failure is raised, :meth:`unconfirmed` names each track not known, and
+        every other asked track landed (R-2982). A first request that fails names none.
         """
 
     def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
@@ -297,6 +298,13 @@ class RemoteAccount(Protocol):
         records one that came off before and takes nothing. Nothing is sent, and
         none missing is said to be off, until a read from further on agrees with the
         first reading, which refuses otherwise (R-2979, R-2990).
+        """
+
+    def taken_off(self, playlist_id: str) -> tuple[str, ...]:
+        """The tracks the last :meth:`remove_tracks` there is known to have taken off (R-2996).
+
+        Asks the provider nothing, and answers though that removal raised, for a
+        caller to keep what its earlier requests did. Empty when its first one failed.
         """
 
     def order_tracks(

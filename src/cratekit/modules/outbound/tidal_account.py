@@ -287,6 +287,8 @@ class TidalAccount(Reads):
         self._left: dict[str, list[str]] = {}
         #: R-2941. What the last add to each playlist left unconfirmed (:meth:`unconfirmed`).
         self._unconfirmed: dict[str, tuple[str, ...]] = {}
+        #: R-2996. What the last removal from each playlist took off (:meth:`taken_off`).
+        self._taken_off: dict[str, tuple[str, ...]] = {}
         #: R-2941. What was taken off each playlist since the last add there, which a
         #: read back after the next add holds only when it is from before both.
         self._off: dict[str, set[str]] = {}
@@ -583,7 +585,8 @@ class TidalAccount(Reads):
         still absent is left out of the return rather than raised. One the answer
         named landed, whatever the read back holds, and where that was served
         stale the rest are :meth:`unconfirmed`, not refused (R-2941). So they are where
-        the read back fails, whose own failure is raised with that left (R-2982).
+        the read back fails, whose own failure is raised with that left (R-2982), and
+        where a request fails after an earlier one was answered (R-2996).
         """
         self._unconfirmed.pop(playlist_id, None)
         off = self._off.pop(playlist_id, set())
@@ -611,9 +614,18 @@ class TidalAccount(Reads):
 
             for start in range(0, len(lacking), ADD_CHUNK):
                 chunk = lacking[start : start + ADD_CHUNK]
-                added = self._call(doing, lambda chunk=chunk: attempt(chunk))
-                if added is _ABSENT:
-                    raise _gone(playlist_id, doing)
+                try:
+                    added = self._call(doing, lambda chunk=chunk: attempt(chunk))
+                    if added is _ABSENT:
+                        raise _gone(playlist_id, doing)
+                except Exception:
+                    if start:
+                        # R-2996. What an earlier request's answer named landed, and this
+                        # one's tracks may have, so all the rest are not known.
+                        self._unconfirmed[playlist_id] = tuple(
+                            one for one in lacking if one not in said
+                        )
+                    raise
                 named = {str(item) for item in added or ()}
                 members.extend(one for one in chunk if one in named)
                 said.update(one for one in chunk if one in named)
@@ -675,6 +687,10 @@ class TidalAccount(Reads):
     def unconfirmed(self, playlist_id: str) -> tuple[str, ...]:
         """The tracks the last add there may or may not have landed (R-2941)."""
         return self._unconfirmed.get(str(playlist_id), ())
+
+    def taken_off(self, playlist_id: str) -> tuple[str, ...]:
+        """The tracks the last removal there took off, read back, though it raised since (R-2996)."""
+        return self._taken_off.get(str(playlist_id), ())
 
     # ── folders (R-835) ─────────────────────────────────────────────────────
 
@@ -1121,8 +1137,12 @@ class TidalAccount(Reads):
         (R-2990), and a track it lacks would be said to be off (R-2979). Asked of the
         unpaged read, which every reading that gets here is (:meth:`_reading`). A
         later request goes on from the read back, and asks nothing more.
+
+        WHAT EACH REQUEST TOOK OFF IS KEPT AS IT IS READ BACK (:meth:`taken_off`),
+        so a later one that fails loses none of it (R-2996).
         """
         identifier = str(playlist_id)
+        self._taken_off.pop(identifier, None)
         wanted = [str(one) for one in dict.fromkeys(remote_ids) if str(one)]
         self._vouched(identifier, "no track was taken off it", removal=tuple(wanted))
         asked = set(wanted)
@@ -1153,7 +1173,12 @@ class TidalAccount(Reads):
                 )
             gone = set(at)
             expected = [one for i, one in enumerate(before) if i not in gone]
+            sent_for = {before[i] for i in at}
             playlist, before = self._removal_read_back(identifier, before, expected)
+            self._taken_off[identifier] = (
+                *self.taken_off(identifier),
+                *(one for one in wanted if one in sent_for and one not in before),
+            )
         held = set(self._members.get(identifier, ()))
         gone_now = tuple(one for one in wanted if one not in held)
         self._off.setdefault(identifier, set()).update(gone_now)

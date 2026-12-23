@@ -1977,6 +1977,14 @@ serving such a list after a mirror removal was not driven.
 **Closes when:** a removal by the mirror is remembered with its time, and a track
 listed again with an added time before it is not read as an edit. Ledger only.
 
+**Amended 2026-12-23, #1822 (R-3004).** The same old list also drops the mirror's word on
+a removal whose own call raised after it landed. Driven by the reviewer over the shipped
+adapter's reads and removal on a stand in provider: the next organize meets the list from
+before, its removal is refused with nothing sent, and the folder's snapshot takes the
+track as still there. Once the provider catches up, a row filed back is read as taken off
+by a person. After a stop on a later write, what came off is out of the snapshot at once,
+so the old list can read it as put there one run sooner than before; not driven.
+
 ---
 
 ## R-2994. On a mirrored playlist that always lists short, an unconfirmed add is never forgotten, so a person's later add with no time is read as the mirror's
@@ -2027,6 +2035,8 @@ can leave both sides.
 ---
 
 ## R-2996. An account write whose add request fails after a removal or an earlier request landed keeps nothing of it, so a sync pair can take a right track off both sides
+
+**Closed 2026-12-23, #1812.** What a write of several requests landed before one raised, a removal, part of a removal or part of an add, is left on the pair with the rest not known and no snapshot, and the request's own failure is raised, so a new plan and a continue (R-2995) both hold a list to it (`docs/restart/r2996.md`).
 
 **Found:** at the build of R-2982, #1802, 2026-12-23, and widened by its review.
 
@@ -2230,6 +2240,8 @@ measured pass pays.
 
 ## R-3004. A mirror removal that landed before a later write of the same folder failed is read next as a person's
 
+**Closed 2026-12-23, #1822.** What came off leaves the playlist's snapshot as the removal lands, and each track is named before its removal is sent, so one whose own call raised is read as the mirror's once a whole listing lacks it (`mirror.apply`, `docs/restart/r3004.md`).
+
 **Found:** while building R-2992, #1810, 2026-12-23.
 
 **The mechanism.** The mirror's removals run after its adds and before the folder's
@@ -2353,3 +2365,80 @@ The provider serving this state was never seen live.
 **Closes when:** each is asked where the claim is about to be used: the other playlists only once a row
 would be offered, the set only once it is proven, and the batch wherever a snapshot says what was agreed on it. It earns an issue because a
 collection row can go at a gate that says no other synced playlist holds it.
+
+---
+
+## R-3009. A sync pair emptied by a stopped removal whose last request landed is left out for six hours when one other track is alone there
+
+**Found:** round two's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** Where a removal of every track stopped part way, the pair keeps the ones
+not known to be off (`PairStore.leave`). If that is one track and it did come off, any other
+single track on the playlist reads as that list but for its first track
+(`pair_held.opening_alone`), so a new sync leaves the pair out while the write is under six
+hours old.
+
+**Measured cost.** Driven on fakes through `sync pair`, a request size of one: two tracks
+taken off, the second removal landed and raised, then a person added one track on the
+account. Each new sync left that pair out with `sync-pair-left-out` and exit 0, and finished
+it once six hours had passed. Before R-2996 it finished at once. Nothing is lost.
+
+**Closes when:** what is known to be off is kept on the pair apart from what is only asked
+for. Ledger only: at the shipped size it takes 51 or 101 tracks all removed, a last request
+that landed and raised, and a second change after.
+
+---
+
+## R-3010. A track a stopped sync pair write added, taken off by a person before the next sync, is put back
+
+**Found:** round one's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** A stopped write moves no snapshot, and `PairStore.leave` is read only to
+doubt a list, never to merge from. A track that write landed and a person then takes off one
+side reads as an addition on the other.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2996: 3 and 4 added,
+the second request failed, 3 taken off in rekordbox, and the next sync put it back. Taking it
+off again after a whole sync holds.
+
+**Closes when:** the merge reads what a stopped write is known to have landed. Ledger only:
+it needs a stop and a person's own change to the same track before the next sync, and nothing
+is lost.
+
+---
+
+## R-3011. A sync pair whose only add request landed and raised loses the order a person gave its rekordbox playlist
+
+**Found:** round one's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** Where the first request of a write raises, `_write_account` keeps nothing,
+so the order it owed is not recorded as begun either. The add may have landed all the same,
+and the next new sync then reads its track as placed last on the account.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2996. Three tracks
+put in the order 1, 3, 2 in rekordbox, 3 newly added; the add landed and raised. The next
+sync put the rekordbox playlist back to 1, 2, 3. A continue of the stopped run keeps the
+order. No track is lost.
+
+**Closes when:** an order owed beside an add whose request failed is recorded as begun with
+no move sent, as one beside an add not known is, driven through `sync pair`. An issue: the
+order a person made in rekordbox is undone.
+
+---
+
+## R-3012. After a mirror removal whose own call raised, what a person does to that track on the account before the next organize can be read as the mirror's
+
+**Found:** while building R-3004, #1822, 2026-12-23.
+
+**The mechanism.** A removal that raised leaves its tracks named on the playlist. The
+account dates no removal, so a named track gone from the listing is read as the mirror's
+whether the mirror or a person took it off, and one listed again is read as never taken
+off, though its added time could say it was put back since.
+
+**Measured cost.** Driven through organize on the disposable library and the strict fake.
+The removal raised and never landed, the row was filed back in rekordbox, and a person took
+the track off on the account: the mirror puts it back once, and a second removal is read as
+theirs. A track put back after one that landed is taken off again, as it was before R-3004.
+
+**Closes when:** a named track listed with an added time later than the removal was sent is
+read as put there by a person. The removal half cannot be told from the account. Ledger only.

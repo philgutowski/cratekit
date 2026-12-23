@@ -3415,7 +3415,10 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   then serves the list from before that write, that new sync leaves the pair out
   rather than write it again. Where the playlist cannot be read back at all, the connection
   lost or the call ceiling met, the pair keeps the same and the whole run stops
-  there, saying what failed and how many tracks are not known. Continuing that run,
+  there, saying what failed and how many tracks are not known. Where one
+  request of a write fails after an earlier one landed, a removal or part of a long
+  add, the run stops the same way, saying that request's failure, and the pair keeps
+  what landed (R-2996). Continuing that run,
   or one the call ceiling stopped among its order's moves, holds the list Tidal
   serves to what the stopped write left there, or a later sync if one finished the
   pair, for six hours after it (R-2995): one from before that write is asked about once more, and the
@@ -4543,9 +4546,16 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   read as one you added, so nothing is filed or retagged for it, unless Tidal dates it more than an hour after the mirror asked: then you put it
   there, and it is taken as your edit. One you put there yourself within that hour,
   where the mirror's own add never landed, or where you had moved that add away and
-  put it back, cannot be told from the mirror's. This covers what the mirror adds: if
-  it stopped after taking a track off another playlist of the same folder, the next
-  organize can still read that removal as yours, so read its `mirror-edits` lines.
+  put it back, cannot be told from the mirror's.
+- A track the mirror took off a playlist is its own removal too, though a later write of
+  the same folder failed or the removal's own call raised after it landed (R-3004): a row
+  you file back is mirrored there again, and one you unfile is not filed back. Where the
+  removal raised and had not landed, a track you take off there yourself before the next
+  organize cannot be told from the mirror's, so if rekordbox files it there it is put back
+  once. If the removal's own call raised after it landed, a track you put back on Tidal before
+  the next organize is taken off again unless rekordbox files it there. And if Tidal still
+  serves the list from before the removal to the next organize, the one after can read the
+  removal as yours, so read its `mirror-edits` lines.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:
