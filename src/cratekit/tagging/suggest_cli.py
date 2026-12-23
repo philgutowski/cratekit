@@ -30,7 +30,7 @@ from cratekit.adopt import placements
 from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy, analysis_store, config, rb_writer, session, taxonomy
 from cratekit.core.cause import CratekitError, Outcome, refuse
-from cratekit.intake import rehearsal_verbs
+from cratekit.intake import file_steps, rehearsal_verbs
 from cratekit.tagging import plan_verbs, rehearsed, rows, searchers, suggest
 from cratekit.tagging.plan_verbs import counted, named, warning
 from cratekit.write import playlist_add
@@ -405,8 +405,8 @@ def _write(cfg: config.Config, plan: suggest.SuggestPlan, *, files: bool = True)
     row is, as its file would take."""
     held: dict[str, suggest.FilesWritten] = {}
 
-    def files_first(_whole: rows.RowsPlan) -> rows.RowsPlan:
-        held["files"] = suggest.write_files(plan)
+    def files_first(_whole: rows.RowsPlan, noting: file_steps.Noting) -> rows.RowsPlan:
+        held["files"] = suggest.write_files(plan, noting=noting)
         return suggest.rows_plan(plan, held["files"].read_back)
 
     db = rb_writer.open_db(rb_writer.live_db_path(cfg), require_closed=True, cfg=cfg)

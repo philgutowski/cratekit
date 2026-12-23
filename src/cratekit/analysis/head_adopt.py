@@ -62,6 +62,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
@@ -89,7 +90,7 @@ from cratekit.core.naming import (
     split_head,
     stamp_head,
 )
-from cratekit.intake import analyzed, native, refill
+from cratekit.intake import analyzed, file_steps, native, refill
 from cratekit.intake import rekordbox_check as rc
 from cratekit.write import metadata, metadata_cli, row_baseline, row_defaults, trees
 
@@ -776,11 +777,13 @@ class Written(row_defaults.RowsWritten):
 _READ_BACK = ("title", "initialkey", "voxlevel", "voxdetector")
 
 
-def write_files(items: Sequence[Item]) -> FilesWritten:
+def write_files(
+    items: Sequence[Item], *, noting: file_steps.Noting = nullcontext
+) -> FilesWritten:
     """Write each item's title tag and ``initialkey`` where its head changes them,
     and its ``voxlevel`` and ``voxdetector`` where its vocal answer does, then read
     them back. Nothing raises for one file. An item whose file is already as
-    planned writes nothing and reads back."""
+    planned writes nothing and reads back. Each write runs inside ``noting`` of its file."""
     read_back: list[str] = []
     failed: list[str] = []
     wrong: list[str] = []
@@ -792,9 +795,12 @@ def write_files(items: Sequence[Item]) -> FilesWritten:
                 fields["title"] = item.new_tag_title
             if item.new_initialkey != item.initialkey:
                 fields["initialkey"] = item.new_initialkey
-        if fields and not tags.write_tags(path, fields):
-            failed.append(item.content_id)
-            continue
+        if fields:
+            with noting(path):
+                wrote = tags.write_tags(path, fields)
+            if not wrote:
+                failed.append(item.content_id)
+                continue
         try:
             held = tags.read_tags_checked(path, _READ_BACK)
         except (tags.TagReadFailed, ValueError):
@@ -891,7 +897,8 @@ def apply_adopt(
                 place.digested() for place in plan.filing.adds
             ]
         record, _capture = trees.attached_capture(gates, cfg, db)
-        files = write_files(writes)
+        # NOTED IN THIS RECORD, for a rehearsal that watches the folder beside it (R-3000).
+        files = write_files(writes, noting=file_steps.noting(cfg, record))
         landed = frozenset(files.read_back)
         rowed = [item for item in writes if item.content_id in landed and item.writes_title]
         # THE TAG FOLLOWS THE LEVEL: a row whose file did not take its level gains no ``vox``.

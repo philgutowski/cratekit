@@ -5,8 +5,8 @@ linked, so no live ledger or file is reached; the ISRC cache (U206) and provider
 gate (U278) stay live, and the rekordbox version record is carried in as a copy
 (U1099). :func:`assert_untouched` proves the live library unmoved, the database by
 its content and never by its files (U1209, :mod:`cratekit.intake.rehearsal_content`),
-and a watched folder by its listing, what a swipe pass did meanwhile told apart
-(R-2971, R-2987).
+and a watched folder by its listing, what another verb did meanwhile told apart
+(R-2971, R-2987, R-3000).
 """
 
 from __future__ import annotations
@@ -360,9 +360,9 @@ class Witness:
     content: str | None
     folders: tuple[tuple[str, Listing | None], ...]
     #: Each folder directly in one of ``folders``, NEVER REFUSED FOR ITSELF: what it
-    #: held says whether a swipe pass alone moved the time ``folders`` lists it by.
+    #: held says whether another verb alone moved the time ``folders`` lists it by.
     within: Mapping[str, Listing | None]
-    #: The library whose session log and prefix map say what a swipe pass did.
+    #: The library whose session log and prefix map say what another verb did.
     cfg: config.Config
     #: The live session log's records, ``None`` where it could not be read.
     log: frozenset[tuple[str, int, int]] | None
@@ -449,19 +449,19 @@ def witness(cfg: config.Config, folders: Iterable[Path]) -> Witness:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class _Swiped:
-    """What the ``swipe apply`` records written since a witness say it did to the music files."""
+    """What the session records written since a witness say other verbs did to the music files."""
 
-    #: Each file a removed row named: its record is written before the file leaves.
+    #: Each file a row ``swipe apply`` removed named: its record is written before the file leaves.
     removed: frozenset[str] = frozenset()
-    #: Each file noted as it was rewritten or taken away, what it was to what it
-    #: became, each its size, time and inode, ``None`` for gone (R-2987).
+    #: Each file any verb noted as it was rewritten or taken away, what it was to what it
+    #: became, each its size, time and inode, ``None`` for gone (R-2987, R-3000).
     steps: Mapping[str, Mapping[Any, Any]] = dataclasses.field(default_factory=dict)
 
     def led(self, path: str, was: _Entry, now: _Entry | None) -> bool:
         """Whether the noted steps lead ``path`` from exactly what it was to exactly what it is.
 
-        SO A WRITE NO STEP NOTES BREAKS THE CHAIN, before a pass's or after it,
-        and the rehearsal's own is never read as the pass's.
+        SO A WRITE NO STEP NOTES BREAKS THE CHAIN, before a verb's or after it,
+        and the rehearsal's own is never read as the verb's.
         """
         steps = dict(self.steps.get(locations.norm_for_compare(path), {}))
         at, to = was[1:4], None if now is None else now[1:4]
@@ -473,8 +473,13 @@ class _Swiped:
 
 
 def _recorded(cfg: config.Config, logged: Iterable[tuple[str, int, int]]) -> _Swiped:
-    """What the ``swipe apply`` records among ``logged`` say it did."""
+    """What the session records among ``logged`` say was done to the music files.
+
+    A step is read whatever verb recorded it: only :func:`file_steps.noted` writes
+    one, and never while a rehearsal's body runs (R-3000).
+    """
     from cratekit.core import session  # noqa: PLC0415 - the session spine, read at the check
+    from cratekit.intake import file_steps  # noqa: PLC0415 - it imports this module
     from cratekit.swipe import apply  # noqa: PLC0415 - a toggle owns the package
 
     log = config.state_path("session_log", cfg)
@@ -485,13 +490,13 @@ def _recorded(cfg: config.Config, logged: Iterable[tuple[str, int, int]]) -> _Sw
         with suppress(OSError, ValueError, KeyError, TypeError, AttributeError, CratekitError):
             record = session.SessionRecord.from_json(json.loads((log / name).read_text()))
             removed |= apply.files_removed(cfg, [record])
-            for path, one in apply.files_stepped([record]).items():
+            for path, one in file_steps.taken([record]).items():
                 steps.setdefault(path, {}).update(one)
     return _Swiped(frozenset(removed), steps)
 
 
 def _swiped_since(before: Witness) -> _Swiped:
-    """What each ``swipe apply`` record written since ``before`` says it did.
+    """What each session record written since ``before`` says was done to the music files.
 
     A rehearsal's own records go to its area, so one in the live log is another
     process's. Nothing where either reading of the log failed: what cannot be
@@ -509,7 +514,7 @@ def _swiped_since(before: Witness) -> _Swiped:
 def _accounted(
     folder: str, name: str, was: Mapping[str, _Entry], now: Mapping[str, _Entry], swiped: _Swiped
 ) -> bool:
-    """Whether what became of ``name`` in ``folder`` is a swipe pass's: a file it took away or
+    """Whether what became of ``name`` in ``folder`` is another verb's: a file it took away or
     rewrote, or gone, the ``._`` file macOS keeps beside a file listed here that it took away, on
     a volume with no extended attributes. An entry added is nobody's."""
     if name not in was:
@@ -526,8 +531,8 @@ def _accounted(
 def _only_swiped(
     folder: str, before: Listing | None, after: Listing | None, swiped: _Swiped
 ) -> bool:
-    """Whether a swipe pass's files are all that moved in ``folder``: some gone, none other, none
-    added, none rewritten but by it. A folder in it is held to being the same one, its time its own."""
+    """Whether other verbs' files are all that moved in ``folder``: some gone, none other, none
+    added, none rewritten but by them. A folder in it is held to being the same one, its time its own."""
     was, now = ({one[0]: one for one in rows or ()} for rows in (before, after))
     return bool(was.keys() - now.keys()) and all(
         (one := was.get(name)) == (new := now.get(name))
@@ -541,10 +546,10 @@ def _by_a_swipe(
     folder: str, before: Listing | None, after: Listing | None, swiped: _Swiped,
     was_within: Mapping[str, Listing | None], now_within: Mapping[str, Listing | None],
 ) -> bool:
-    """Whether everything that moved in ``folder`` is a swipe pass's, in it or in a folder in it.
+    """Whether everything that moved in ``folder`` is another verb's, in it or in a folder in it.
 
     ANYTHING ELSE, an entry added, or rewritten or gone with no record saying
-    the pass did it, is not, and neither is a folder in it that anything else
+    a verb did it, is not, and neither is a folder in it that anything else
     moved too.
     """
     if before is None or after is None:
@@ -569,13 +574,14 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
     Who wrote it cannot be read here, and rehearsal code opens only its copy, so
     the refusal says it moved, never that the rehearsal did it, and to plan
     again. A live folder that moved is refused as the defect it would be, UNLESS
-    what a swipe pass did meanwhile accounts for every difference in it: that
-    folder moved, as the database did. The pass's records say so two ways. A
-    file it noted as it rewrote it or took it away (R-2987) is followed from
-    what the witness listed to what is there now, whether the database moved or
-    not, since a hand mark is written to the file alone and a stopped pass's
-    files are finished after their rows left. A file a row removed since the
-    witness named (R-2971) is one it took away only where the database moved too.
+    what other verbs did meanwhile accounts for every difference in it: that
+    folder moved, as the database did. Their session records say so two ways. A
+    file a verb noted as it rewrote it or took it away (R-2987, R-3000) is
+    followed from what the witness listed to what is there now, whether the
+    database moved or not, since a hand mark is written to the file alone and a
+    stopped pass's files are finished after their rows left. A file a row a swipe
+    pass removed since the witness named (R-2971) is one it took away only where
+    the database moved too.
 
     A dislike commits its row, records it, then moves its file and notes it, so
     where a folder moved the database is read again after it, and the session

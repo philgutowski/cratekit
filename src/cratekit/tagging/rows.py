@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
@@ -55,6 +56,7 @@ from cratekit.core import (
 )
 from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import Remedy
+from cratekit.intake import file_steps
 from cratekit.tagging import file_half, retag
 from cratekit.write import hand_marks, metadata, row_baseline, row_defaults, trees
 
@@ -528,13 +530,15 @@ def befores(copies: Sequence[Item]) -> list[dict[str, str]]:
 
 
 def copy_files(
-    db: Any, copies: Sequence[Item], names: Mapping[str, str], *, on: date
+    db: Any, copies: Sequence[Item], names: Mapping[str, str], *, on: date,
+    noting: file_steps.Noting = nullcontext,
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Copy each hand row's word to its file with the hand mark for ``on``, then
     read both back: (copied, not copied with why). EACH ROW AND FILE IS READ
     AGAIN FIRST, and one no longer as the plan read it is named and left, so a
     word a person changed again is never copied stale. Nothing raises for one.
-    REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1179)."""
+    REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1179). Each write runs inside
+    ``noting`` of its file."""
     file_half.assert_free(len(copies))
     copied: list[str] = []
     missed: list[str] = []
@@ -550,7 +554,9 @@ def copy_files(
             missed.append(f"{item.content_id}: its file changed since the plan")
             continue
         stamp = hand_marks.stamp(on)
-        if not tags.write_tags(path, {"genre": item.row, hand_marks.mark_of("genre"): stamp}):
+        with noting(path):
+            wrote = tags.write_tags(path, {"genre": item.row, hand_marks.mark_of("genre"): stamp})
+        if not wrote:
             missed.append(f"{item.content_id}: its file could not be written")
             continue
         if _file_word(path)[0] != item.row or hand_marks.read_mark(path, "genre") != stamp:
@@ -595,7 +601,7 @@ def apply_rows(
     *,
     analysis_roots: Iterable[Path | str],
     workflow: str = WORKFLOW,
-    narrow: Callable[[RowsPlan], RowsPlan] | None = None,
+    narrow: Callable[[RowsPlan, file_steps.Noting], RowsPlan] | None = None,
     files: bool = True,
 ) -> Written:
     """Write the plan's genres, commit behind the guard, and read them back.
@@ -604,7 +610,10 @@ def apply_rows(
     restore looked for first. Nothing is read between the first set and the commit.
     The caller judges the read back once the session closed, so a refusal leaves
     the capture as the undo. ``narrow`` runs inside the session before the first
-    set and answers the part to write; ``tag suggest`` writes its files there.
+    set and answers the part to write; ``tag suggest`` writes its files there,
+    each inside the noting it is handed. EACH FILE WRITTEN IS NOTED in this
+    session's record, for a rehearsal that watches the folder beside it
+    (:mod:`cratekit.intake.file_steps`).
 
     ``files`` is False only for A REHEARSAL ON A COPY OF THE DATABASE (U1179),
     whose rows name the library's own files: no hand row's word is copied to its
@@ -639,13 +648,14 @@ def apply_rows(
             gates.record.detail[RECORD_KEY] = befores(plan.copies)
         record, capture = trees.attached_capture(gates, cfg, db)
 
+        noting = file_steps.noting(cfg, record)
         if narrow is not None:
-            plan = narrow(plan)
+            plan = narrow(plan, noting)
             writes = plan.writes
             content_ids = [item.content_id for item in writes]
         names = _genre_names(db)
         copied, not_copied = (
-            copy_files(db, plan.copies, names, on=date.today()) if files else ((), ())
+            copy_files(db, plan.copies, names, on=date.today(), noting=noting) if files else ((), ())
         )
         before = row_defaults.read_columns(db, content_ids)
         written = 0

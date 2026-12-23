@@ -42,6 +42,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.tagging import retag, rows, rows_cli
 from cratekit.write import hand_marks, metadata, metadata_cli, row_baseline
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests._containers import synth_container
 from tests.cli_drive import drive, drive_human
 from tests.test_adopt_move import _sql
@@ -1666,3 +1667,14 @@ def test_a_copy_whose_file_took_another_single_genre_since_the_plan_is_left(
         copied, missed = rows.copy_files(db, plan.copies, rows._genre_names(db), on=date.today())
     assert copied == () and [one.split(":")[0] for one in missed] == ["10"]
     assert tags.read_tags(_file(acknowledged, "10"), ("genre",))["genre"] == PROGRESSIVE
+
+
+def test_a_hand_word_copied_beside_a_rehearsal_is_said_to_have_moved_its_folder(acknowledged, silence):
+    """R-3000: the row is as it was, so the note of the file alone says what moved it."""
+    build(acknowledged, silence, Track("10", OLD, MELODIC))
+    assert acts(VERB)[0] == int(ExitCode.OK)
+    _hand_edit(acknowledged, "10", PROGRESSIVE)
+    before = watched(acknowledged)
+    code, acted, _refused = acts(VERB)
+    assert code == int(ExitCode.OK) and acted["data"]["totals"]["copies"] == 1, acted
+    assert_said_to_have_moved(before, _file(acknowledged, "10"))
