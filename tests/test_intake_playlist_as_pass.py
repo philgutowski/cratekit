@@ -587,7 +587,7 @@ def test_a_stopped_or_refused_pass_of_one_answers_as_the_pass(machine, monkeypat
     )
     envelope = json.loads(out.getvalue())
     assert envelope["cause"] and envelope["verb"] == "sync.land"
-    events = [json.loads(one) for one in err.getvalue().splitlines() if one[0] == "{"]
+    events = [json.loads(one) for one in err.getvalue().splitlines() if one.startswith("{")]
     assert events[-1]["kind"] == "end"
     assert {(one["verb"], one["run_id"]) for one in events} == {("sync.land", envelope["run_id"])}
 
