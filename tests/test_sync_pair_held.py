@@ -44,6 +44,10 @@ from tests.test_sync_pair_discover import db as db  # noqa: PLC0414
 
 BLOCKED = int(ExitCode.REFUSED_BY_POLICY)
 
+#: R-2942. Hours after which a changed pair is read with no question about its last
+#: write, so a budget counted in reads holds the pairs' own reads alone.
+PAST_DOUBT = 7.0
+
 
 class Answer:
     """What the transport answers, as the gate reads its status off it."""
@@ -249,7 +253,7 @@ def test_a_ceiling_stop_after_half_the_pairs_gates_them_and_the_next_run_reads_o
     stamped, later, cfg
 ):
     made = _made(stamped, 4)
-    later()
+    later(PAST_DOUBT)
     for account in made.values():
         stamped.account.playlists[account].append("t9")
     # The listing, then three reads a pair: the third pair's open is refused.
@@ -279,7 +283,7 @@ def test_a_ceiling_stop_after_half_the_pairs_gates_them_and_the_next_run_reads_o
 
 def test_a_stop_mid_pair_keeps_nothing_of_that_pair(stamped, later, cfg):
     made = _made(stamped, 3)
-    later()
+    later(PAST_DOUBT)
     for account in made.values():
         stamped.account.playlists[account].append("t9")
     # The listing, one whole pair, then the second pair's open: its first page is refused.
@@ -341,7 +345,7 @@ def test_the_hours_budget_reached_before_any_pair_is_read_whole_stops_as_before(
 def test_the_hours_budget_reached_after_two_pairs_plans_and_gates_them(stamped, later, cfg):
     """Sitting 129's run shape, now reaching its gate with the pairs it read whole."""
     made = _made(stamped, 4)
-    later()
+    later(PAST_DOUBT)
     for account in made.values():
         stamped.account.playlists[account].append("t9")
     stamped.gated.hour(7)
@@ -536,7 +540,7 @@ def test_a_stop_while_looking_for_new_playlists_gates_the_pairs_and_says_so(
     stamped, later, monkeypatch
 ):
     made = _made(stamped, 3)
-    later()
+    later(PAST_DOUBT)
     exited(sync())
     stamped.account.playlists[next(iter(made.values()))].append("t9")
     _gate_folders(stamped, monkeypatch)
@@ -681,3 +685,42 @@ def test_a_read_naming_fewer_tracks_keeps_no_track_of_the_read_before(cfg):
     assert "tracks" not in entry
     # Another verb's field of the same mark and reader is still kept beside it.
     assert pair_held.PAIR_KEY in entry
+
+
+# R-2942. A read held from before the pair's last write
+
+
+@pytest.mark.parametrize("lagging", [True, False], ids=["the-listing-lags", "the-listing-is-right"])
+def test_a_read_held_from_before_a_swap_is_never_planned_from_after_it(
+    stamped, later, monkeypatch, lagging
+):
+    """The account's listing can keep the old stamp past the half hour, the count being the same."""
+    rekordbox = stamped.in_gig_ready("Opener", "1", "2", "3")
+    exited(sync())
+    account_id = stamped.titled("GIG READY Opener")
+    exited(sync())
+    old = stamped.stamp(account_id)
+    stamped.rekordbox_remove(rekordbox, "2")
+    stamped.rekordbox_add(rekordbox, "4")
+    exited(sync())
+    later(2.0)
+    if lagging:
+        monkeypatch.setattr(stamped, "stamp", lambda playlist_id: old)
+    asked, envelope = _asked(stamped, lambda: exited(sync()))
+    assert asked == [account_id], "planned from the read held before the swap"
+    assert envelope["outcome"] == "no_op"
+    assert stamped.held(rekordbox) == ["1", "3", "4"]
+    assert stamped.account.playlists[account_id] == ["t1", "t3", "t4"]
+
+
+def test_a_persons_swap_read_since_the_last_sync_is_planned_from_its_held_read(stamped, later):
+    """A read held since the write was judged when it was made, so a stopped plan's next run keeps it."""
+    rekordbox = stamped.in_gig_ready("Opener", "1", "2", "3")
+    exited(sync())
+    account_id = stamped.titled("GIG READY Opener")
+    stamped.account.playlists[account_id] = ["t1", "t3", "t4"]
+    later()
+    exited(drive(VERB), ExitCode.DECISION_REQUIRED)
+    asked, _gate = _asked(stamped, lambda: exited(drive(VERB), ExitCode.DECISION_REQUIRED))
+    assert asked == []
+    assert stamped.held(rekordbox) == ["1", "2", "3"]

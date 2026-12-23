@@ -207,6 +207,20 @@ hour. A count and its tracks are therefore not one fact:
 - **One track new at the very front looks the same as a withheld first track**
   from every later offset, so it still reads as withheld.
 
+## Changed by R-2942, a stale read as long as its count
+
+- **A count proves nothing after a swap.** A write that adds as many tracks as it
+  takes off leaves the old start as long as the new count, both reads alike, so the
+  listing read as whole and a sync pair undid its own last sync on both sides.
+- **The pair's own record says which listing to doubt.** Every pair of a run that
+  writes gets a new `synced`, so recency alone would ask about every playlist of the
+  next pass. A listing equal to what the last write left needs no asking; one that is
+  not, within six hours of it, is asked for once more from offset 1
+  (`listing.start_is_stale`), and must be answered its own rows from its second on.
+- **What it cannot see:** a swap of the first track alone, a read stale from offset 1
+  as well, and a stale read equal to what the last write left, which hides a person's
+  later edit. The version tag might tell all three; A297 has not read one yet.
+
 ## Still unmeasured
 
 How long the provider's reads lag its writes, so the pauses (1, 2 and 4

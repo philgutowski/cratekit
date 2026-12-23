@@ -290,6 +290,10 @@ class SyncedReads:
         entry = self._marked(account, shown)
         return entry.get(key) if entry is not None else None
 
+    def read_at(self, account: str) -> datetime | None:
+        """When the held read of ``account`` was made, or ``None`` when it says no moment (R-2942)."""
+        return _instant((self.entries.get(account) or {}).get("read_at"))
+
     def _marked(
         self, account: str, shown: catalogue.AccountPlaylist | None
     ) -> dict[str, Any] | None:

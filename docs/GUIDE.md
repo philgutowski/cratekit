@@ -3188,7 +3188,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist changed on Tidal, changed in the last half hour, synced in the last
   half hour, or with an order pending or stopped on it, is read again, and so
   is one `sync removed` or `swipe unlist` last read under another count or
-  time. Tidal keeps the count and the time when it relinks a track to a new
+  time, and one whose kept read is from before a sync in the last six hours and
+  is not the list that sync left (R-2942). Tidal keeps the count and the time when it relinks a track to a new
   release, so such a swap is found only by the check before the write, which
   refuses and lets that playlist's read go, as above.
 - With no argument, a plan the call ceiling or the hour's budget stops part

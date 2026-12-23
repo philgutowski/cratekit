@@ -30,19 +30,27 @@ the read held would make the next plan from it again, to the same digest and
 the same refusal. Only a list the check read and found other than the plan
 read it is let go; one it could not list, or read lagging, keeps its read.
 
+A READ AS LONG AS ITS COUNT CAN STILL BE FROM BEFORE THE PAIR'S LAST WRITE
+(R-2942): one that added as many tracks as it took off leaves the old list as
+long as the new. So for :data:`LATELY` after that write, a listing that is not
+what the record says it left (:class:`Left`) is asked about once more, and a held
+read from before it is not taken. The record is why this costs so little: every
+pair of a run that writes is recorded again, and nearly all of them read as left.
+
 Layer: modules.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from datetime import datetime
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 
 from cratekit.acquire import listing as provider_listing
 from cratekit.core import config
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import removed, removed_kept, unavailable
+from cratekit.sync import pair_stopped, removed, removed_kept, unavailable
 
 #: The field of a held read this verb owns, beside the fields ``sync removed`` reads.
 PAIR_KEY = "pair"
@@ -54,6 +62,57 @@ PAIR_READER = 1
 FROM_HELD = "sync-pair-reads-held"
 UNREAD = "sync-pair-reads-unread"
 UNKEPT = "sync-pair-reads-unkept"
+
+
+#: R-2942. How long after a pair's last write its listing may still be from before
+#: it: three times the two hours a read was measured stale (2026-12-22).
+LATELY = timedelta(hours=6)
+
+
+@dataclass(frozen=True, slots=True)
+class Left:
+    """What a pair's last write left on the account, written under :data:`LATELY` ago (R-2942)."""
+
+    at: datetime
+    #: The account playlist as the last whole sync recorded it.
+    account: tuple[str, ...]
+    #: A write since that stopped part way through its order, which that record is before.
+    write: Any = None
+
+    def explains(self, ids: Sequence[str]) -> bool:
+        """Whether a listing of ``ids`` is the playlist as that write left it, its order included."""
+        now = tuple(dict.fromkeys(ids))
+        if self.write is None:
+            return now == self.account
+        # Its moves may still be landing, which the plan judges by itself (U231).
+        return set(now) == set(self.write.start) and pair_stopped.reached(
+            self.write.start, self.write.target, now
+        )
+
+
+def lately(at: datetime | None, now: datetime | None = None) -> bool:
+    """Whether a write made ``at`` is under :data:`LATELY` old; a moment that does not read is."""
+    return at is None or (now or unavailable.now()) - at < LATELY
+
+
+def left_by(reader: Any, target: Any, held: Any) -> Left | None:
+    """What this pair's last write left, or ``None`` when it has none on record or it is old."""
+    from cratekit.sync import pair_read
+
+    if held is None or held.account is None:
+        return None
+    write = reader.stopped_write(target.account_id, held)
+    at = pair_read.moment(held.synced)
+    if write is not None:
+        at = max(write.at, write.moving_at or write.at)
+    if not lately(at):
+        return None
+    kept_off = set(held.kept_off)
+    return Left(
+        at=at or unavailable.now(),
+        account=tuple(one for one in held.account if one not in kept_off),
+        write=write,
+    )
 
 
 def stored(readable: intake_cli.Readable) -> dict[str, Any] | None:
@@ -118,10 +177,14 @@ class PairReads:
         self.taken: dict[str, None] = {}
         self.kept: dict[str, None] = {}
 
-    def take(self, account_id: str, shown: Any, *, fresh: str = "") -> intake_cli.Readable | None:
+    def take(
+        self, account_id: str, shown: Any, *, fresh: str = "", left: Left | None = None
+    ) -> intake_cli.Readable | None:
         """The held read of ``account_id`` while the account says it stands, else ``None``.
 
         ``fresh`` is why the pair asks for a fresh read, empty when it does not.
+        ``left`` is what a write lately left: a read held from before it that is not
+        that is never taken, since the account's listing can lag the write too (R-2942).
         """
         if fresh:
             return None
@@ -132,6 +195,10 @@ class PairReads:
         found = readable_of(self.store.held(account_id, shown, PAIR_KEY))
         if found is None or len(found.order) != mark.tracks:
             return None
+        if left is not None and not left.explains(found.order):
+            read_at = self.store.read_at(account_id)
+            if read_at is None or read_at < left.at:
+                return None
         self.taken[account_id] = None
         return found
 
@@ -235,15 +302,21 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
     """The pair's account playlist: its held whole read while the account says it stands, else read now."""
     reads = reader.held_reads
     shown = reader.listed.get(target.account_id)
-    taken = reads.take(target.account_id, shown, fresh=fresh_needed(reader, target, held))
+    left = left_by(reader, target, held)
+    taken = reads.take(
+        target.account_id, shown, fresh=fresh_needed(reader, target, held), left=left
+    )
     if taken is not None:
         return taken
-    found = intake_cli.list_playlist_readable(reader.found, target.account_id, current=True)
+    found = intake_cli.list_playlist_readable(
+        reader.found, target.account_id, current=True,
+        explained=left.explains if left is not None else None,
+    )
     reads.stage(target.account_id, shown, found)
     return found
 
 
 __all__ = [
-    "FROM_HELD", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
-    "let_go", "read", "readable_of", "stored",
+    "FROM_HELD", "LATELY", "Left", "PAIR_KEY", "PAIR_READER", "PairReads", "UNKEPT", "UNREAD", "fresh_needed",
+    "lately", "left_by", "let_go", "read", "readable_of", "stored",
 ]

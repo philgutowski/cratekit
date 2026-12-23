@@ -672,6 +672,7 @@ WINDOW_UNPAGED = "unpaged"
 WINDOW_LAGS = "lags"
 #: R-2926. They agree, short of the count, and a later offset serves tracks they
 #: do not hold: both were served stale, and nothing says any track is withheld.
+#: R-2942. Or not short, and the read from the second track on is not theirs.
 WINDOW_STALE = "stale"
 
 
@@ -821,6 +822,25 @@ def read_is_stale(
     return False
 
 
+def start_is_stale(playlist: Any, listed: Sequence[str], **retry: Any) -> bool:
+    """Whether a listing NOT short of its count was served from before a change (R-2942).
+
+    A change that adds as many tracks as it takes off leaves the old start as long
+    as the new count, so the length says nothing. One page is asked from offset 1,
+    where the provider was measured serving the playlist as it stands beside a
+    stale read from the start; a right listing is answered its own rows from its
+    second on, and anything else is a read of another moment.
+
+    ONE REQUEST, so the caller asks only of a listing it has a reason to doubt. A
+    swap of the first track alone is not seen, since every later offset agrees with
+    it, nor is a read stale from offset 1 as well. A yes or no, never the tracks,
+    as :func:`read_is_stale`.
+    """
+    size = PAGE_SIZES["playlist_tracks"]
+    page = fetch_with_retry(_paged_caller(playlist, "tracks"), limit=size, offset=1, **retry)
+    return [row_id(row) for row in page or []] != list(listed[1 : 1 + size])
+
+
 #: Every listing shape as name to wrapper. The test suite's guard reads it, so a new
 #: wrapper arms the guard for its methods (P3).
 WRAPPERS: dict[str, Callable[..., list[Any]]] = {
@@ -850,4 +870,5 @@ __all__ = [
     "artist_releases", "favorite_tracks", "favorite_tracks_declared", "fetch_with_retry",
     "folder_folders", "folder_playlists", "paginate", "paginate_cursor", "judge_window",
     "playlist_tracks", "playlist_tracks_unpaged", "read_is_stale", "row_id",
+    "start_is_stale",
 ]

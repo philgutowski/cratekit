@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.acquire import listing
+from cratekit.label import cli as label_cli
 from cratekit.sync import pair_calls
 from tests.test_outbound_order import _adapter, _refused
 from tests.test_outbound_stale_count import Behind, BehindClient, SwappedClient, _names
@@ -240,3 +241,63 @@ def test_a_removal_over_withheld_tracks_refuses_as_before(installed):
     assert cause.detail["problem"] == "positions-unknown"
     assert "cannot play" in " ".join(cause.remediation.steps)
     assert provider.removals == []
+
+
+# ── R-2942: a listing as long as its count ──────────────────────────────────
+
+
+@pytest.mark.parametrize("count", [0, 1, 3, 100, 101, 250])
+def test_a_right_listing_is_answered_its_own_tracks_from_its_second_on(count):
+    playlist = Served(_names(0, count))
+    assert not listing.start_is_stale(playlist, _names(0, count))
+    assert playlist.asked == [(100, 1)], "one request, whatever the length"
+
+
+@pytest.mark.parametrize(
+    ("now", "old"),
+    [
+        (["a", "c", "d"], ["a", "b", "c"]),
+        (["a", "d"], ["a", "b", "c"]),
+        (["c", "b", "a"], ["a", "b", "c"]),
+        ([*_names(0, 50), *_names(51, 200)], _names(0, 250)[:249]),
+        (["a", "b"], []),
+    ],
+    ids=["as-long", "longer", "another-order", "past-a-page", "nothing-served"],
+)
+def test_an_old_listing_is_not_what_a_read_from_its_second_track_serves(now, old):
+    assert listing.start_is_stale(Served(now), old)
+
+
+def test_a_swap_of_the_first_track_alone_is_not_seen():
+    """The one shape no later offset shows, as R-2940 records of a short listing."""
+    assert not listing.start_is_stale(Served(["d", "b", "c"]), ["a", "b", "c"])
+
+
+@pytest.mark.parametrize(
+    ("first", "whole", "window", "asked"),
+    [
+        (["a", "b", "c"], ["a", "b", "c"], listing.WINDOW_STALE, [(100, 0), (None, 0), (100, 1)]),
+        (["a", "b", "c"], ["a", "c", "d"], listing.WINDOW_UNPAGED, [(100, 0), (None, 0), (100, 1)]),
+        (["a", "c", "d"], ["a", "b", "c"], listing.WINDOW_STALE, [(100, 0), (None, 0), (100, 1)]),
+        (["a", "b", "c"], ["b", "a"], listing.WINDOW_LAGS, [(100, 0), (None, 0), (None, 1)]),
+    ],
+    ids=["both-old", "paged-old", "unpaged-old", "lags"],
+)
+def test_the_listing_judged_is_the_one_asked_about(first, whole, window, asked):
+    """``a, c, d`` now: the paged read serves ``first`` and the unpaged one ``whole``."""
+
+    class Two(Served):
+        def tracks(self, limit=None, offset=0):
+            self.stale = {0: first if limit else whole}
+            return super().tracks(limit, offset)
+
+    playlist = Two(["a", "c", "d"])
+    found = SimpleNamespace(playlist_for=lambda reference: playlist)
+    judged = label_cli.playlist_listing_judged(found, "pl-1", explained=lambda ids: False)
+    assert judged[2] == window and playlist.asked == asked
+    playlist.asked.clear()
+    label_cli.playlist_listing_judged(found, "pl-1", explained=lambda ids: True)
+    assert (100, 1) not in playlist.asked
+    playlist.asked.clear()
+    label_cli.playlist_listing_judged(found, "pl-1")
+    assert (100, 1) not in playlist.asked
