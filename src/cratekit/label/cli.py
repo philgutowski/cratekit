@@ -1029,7 +1029,7 @@ def _refuse_unfinished(entry, result: run.IncrementResult, source: sweep.LabelSo
 
 
 def handle(job, item, cfg) -> jobs.Produced | None:
-    """Sweep one queued favourite label. The per item worker behind both keys.
+    """Sweep one queued favourite label. The per item worker of ``label.import``.
 
     The item names the label, never the payload, or every item of a multi item
     job would do the same work. The registry is loaded with a plain
@@ -1096,8 +1096,7 @@ def handle(job, item, cfg) -> jobs.Produced | None:
             source,
             owned=owned,
             limit=labels.effective_limit(entry),
-            # The payload's run id first, so two sources one sync queued share
-            # an intake run (R29), else the job's.
+            # The payload's run id when a job carries one, else the job's own.
             run_id=run_id,
         )
         _refuse_unfinished(entry, result, source)
