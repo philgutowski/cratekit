@@ -2,11 +2,11 @@
   "name": "r2992",
   "pass_kind": "full",
   "branch": "cloud/1810-asked-before-sent",
-  "head": "38c359596",
-  "when": "2026-12-23 12:41 UTC",
+  "head": "3440dbd3c",
+  "when": "2026-12-23 14:26 UTC",
   "valid": true,
   "invalid_reason": "",
-  "baseline_collected": 30528,
+  "baseline_collected": 30697,
   "baseline_exit": 1,
   "pytest_runs": 9,
   "state_guarded": "~/.config/cratekit (0 entries); ~/.local/state/cratekit (0 entries); the names directly under / (25)",
@@ -16,7 +16,7 @@
   "temp_place": "disk",
   "temp_on_disk": 0,
   "baseline_source": "read",
-  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-23 12:41 UTC for commit `38c359596d78`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
+  "baseline_note": "read from the battery's verdict, `.cloud-battery/verdict.json`, written by `cloud_battery.py compare` at 2026-12-23 14:26 UTC for commit `3440dbd3c8e9`: the same commit on a clean tree, the same machine, checkout and interpreter, and the same known failures file",
   "subset_baselines": 1,
   "control": {
     "id": "NULL_CONTROL",
@@ -30,8 +30,8 @@
     "subset_reason": "full suite",
     "status": "zero",
     "deaths": 0,
-    "collected": 30528,
-    "baseline_collected": 30528,
+    "collected": 30697,
+    "baseline_collected": 30697,
     "collect_drift": false,
     "collect_errors": [],
     "killed": [],
@@ -51,7 +51,7 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "ddb16f45a229a990",
+      "fingerprint": "62d8a838af822aca",
       "subset": [
         "tests/test_organize_mirror_unconfirmed.py"
       ],
@@ -87,8 +87,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "step.name, chunk)\n            came",
-      "new": "step.name, ())\n            came"
+      "old": "step.name, chunk)\n            adds",
+      "new": "step.name, ())\n            adds"
     },
     {
       "id": "R2_ask_recorded_after_the_answer",
@@ -97,19 +97,20 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "ac50ef16a326fc0f",
+      "fingerprint": "3e08d073319b2dfc",
       "subset": [
         "tests/test_organize_mirror_unconfirmed.py"
       ],
       "subset_reason": "explicit subset from the row",
       "status": "killed",
-      "deaths": 4,
+      "deaths": 5,
       "collected": 36,
       "baseline_collected": 36,
       "collect_drift": false,
       "collect_errors": [],
       "killed": [
         "tests/test_organize_mirror_unconfirmed.py::test_a_track_asked_for_hours_ago_and_asked_again_before_a_stop_is_the_mirrors_own[own]",
+        "tests/test_organize_mirror_unconfirmed.py::test_an_add_asked_again_and_refused_is_refused_and_no_longer_unconfirmed",
         "tests/test_organize_mirror_unconfirmed.py::test_an_add_that_landed_before_a_stop_is_the_mirrors_own[own]",
         "tests/test_organize_mirror_unconfirmed.py::test_an_add_whose_ask_cannot_be_recorded_is_not_sent",
         "tests/test_organize_mirror_unconfirmed.py::test_each_track_is_recorded_before_its_add_is_sent_and_a_clean_run_keeps_no_word"
@@ -119,8 +120,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)\n            came = adds.add(account, remote_id, chunk)\n",
-      "new": "            came = adds.add(account, remote_id, chunk)\n            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)\n"
+      "old": "            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)\n            adds.add(account, remote_id, chunk, keep)\n",
+      "new": "            adds.add(account, remote_id, chunk, keep)\n            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)\n"
     },
     {
       "id": "R3_only_the_unconfirmed_recorded",
@@ -129,7 +130,7 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "87f1b4b2d6dd6b84",
+      "fingerprint": "03008b415b2ef1a7",
       "subset": [
         "tests/test_organize_mirror_unconfirmed.py"
       ],
@@ -153,8 +154,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)\n            came = adds.add(account, remote_id, chunk)\n",
-      "new": "            came = adds.add(account, remote_id, chunk)\n            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, came.unconfirmed)\n"
+      "old": "            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, chunk)\n            adds.add(account, remote_id, chunk, keep)\n",
+      "new": "            came = adds.add(account, remote_id, chunk, keep)\n            ledger.record_mirror_unconfirmed(cfg, planned.name, step.name, came.unconfirmed)\n"
     },
     {
       "id": "R4_whole_playlist_asked_with_the_first_chunk",
@@ -163,7 +164,7 @@
       "kind": "mutation",
       "surface": "user",
       "pairs_with": null,
-      "fingerprint": "605d1effdd3e6276",
+      "fingerprint": "67eedc1e264b51df",
       "subset": [
         "tests/test_organize_mirror_unconfirmed.py"
       ],
@@ -182,8 +183,8 @@
       "note": "",
       "runs": 1,
       "head_verified": true,
-      "old": "step.name, chunk)\n            came",
-      "new": "step.name, step.add)\n            came"
+      "old": "step.name, chunk)\n            adds",
+      "new": "step.name, step.add)\n            adds"
     },
     {
       "id": "R5_older_ask_keeps_its_time",
