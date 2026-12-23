@@ -17,5 +17,6 @@ A second stop at an add that raised or is not known whole no longer does this (R
 
 **Closes when:** the bases are folded from the latest stopped write that wrote rekordbox while
 the moves are read from the one that sent them, driven through `sync pair` with the held
-listing's own check (`pair_held.Left`), which reads that same write. An issue: a removal
+listing's own check (`pair_held.Left`, which R-3021 names for another cause), which reads
+that same write. An issue: a removal
 a person made is undone and the pair said synced.
