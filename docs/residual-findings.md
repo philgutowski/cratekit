@@ -1805,6 +1805,8 @@ that finds it on the account reads it as the product's, driven through organize.
 
 ## R-2987. A watched folder another process moved with no dislike's record naming the file is still said to be the rehearsal's own write
 
+**Closed 2026-12-23, #1805.** A swipe pass notes each file it rewrites or trashes as it stood just before and just after, in the write's own session record, and a watched folder those notes account for in full is refused as `rehearsal-library-moved`, saying to plan again (`docs/restart/r2987.md`). That covers a genre, an energy and the file of a dislike whose row left before the rehearsal began; any other movement is still the defect. A file another verb writes or a person moves is R-3000.
+
 **Found:** building #1788, R-2971, 2026-12-23.
 
 **The mechanism.** `rehearsal.assert_untouched` tells a folder another process
@@ -1880,6 +1882,8 @@ Ledger only.
 
 ## R-2990. A removal planned on an old list that holds every asked track at other places takes the wrong tracks off, where the old list carries the playlist's current version tag
 
+**Closed 2026-12-23, #1806.** Every removal asks for the playlist from its second track on before it sends a place, whether or not an asked track is missing, of the unpaged read its places come from; a stale answer refuses as `read-stale` with nothing sent or recorded (`docs/restart/r2990.md`). A swap of the first track alone still shows on no later read.
+
 **Found:** at the review of #1801, R-2979, 2026-12-23.
 
 **The mechanism.** `remove_tracks` in `src/cratekit/modules/outbound/tidal_account.py` sends places,
@@ -1926,6 +1930,8 @@ reader that says a track was taken off does the same before it says so (`playlis
 ---
 
 ## R-2992. A mirror add that landed before a later write of the same folder failed is read next as a person's
+
+**Closed 2026-12-23, #1810.** Each track is recorded as asked for before its add is sent, by that ask's own time, and read as the unconfirmed ones are (`mirror.apply`, `docs/restart/r2992.md`).
 
 **Found:** at round one of the review of R-2986, #1803, 2026-12-23.
 
@@ -1982,7 +1988,9 @@ there within an hour of an ask that never landed is read as the mirror.
 **Measured cost.** Driven by the reviewer on the stand in: asked for thirty days before,
 rekordbox no longer files it, one other track hidden, and a person's add of it with no
 added time is taken off again with nothing said. With a time, the hour's rule tells it
-apart. No provider was driven that gives no time.
+apart. No provider was driven that gives no time. Amended by R-2992, #1810: an add that
+raised with nothing sent leaves the word too, so the hour's case above no longer needs
+an unconfirmed add, only one that failed.
 
 **Closes when:** an ask older than the window needs a known added time to be read as the
 mirror's. Ledger only.
@@ -2009,6 +2017,8 @@ was set on the fake; R-2942 and R-2979 say that state was not seen live.
 **Closes when:** a continue whose listing is not what the pair's own stopped write left asks
 again or refuses, as a new plan does, driven through `sync pair`. An issue: a right track
 can leave both sides.
+
+**Closed 2026-12-23, #1811.** The check before the write holds a listing to what the pair's stopped write left, or its order began from, by its tracks and for six hours: an old one is asked about once more and stops on a wait and a continue, and one whose first track alone differs refuses naming a new run (`_left_there` in `src/cratekit/sync/pair_check.py`, `docs/restart/r2995.md`).
 
 ---
 
@@ -2091,3 +2101,192 @@ which it does not today. It earns an issue because a playlist can leave the acco
 was shown.
 
 R-2944 names the same reader, for a listing that failed and then answered, and is another finding.
+
+---
+
+## R-2999. A removal asked to take off what an old list holds first takes off whatever track stands first now, where the two differ in that track alone
+
+**Found:** while building R-2990, #1806, 2026-12-23.
+
+**The mechanism.** Before a removal sends places, `unpaged_start_is_stale` asks for the playlist from
+its second track on and refuses where the answer is not the rest of the list. Where the old list and
+the playlist differ in the first track alone, or each holds one track, every later place agrees, so
+the first place is sent. It is the shape R-2988 records of a prune calling a track off, with a
+removal's cost. A read from past the start as old as the first is the same.
+
+**Measured cost.** Driven on the adapter over a stand in for the provider, the old list carrying the
+current version tag: three tracks with the first swapped, and one track swapped for another. The
+other track came off, and the read back refused as `read-back-differs`, saying to check by hand. The
+product adds to the end of a playlist, so the first track is another one only where a person moved
+it there or the playlist holds one track. With the old list's own tag the provider refuses it and
+nothing is lost. Never seen live.
+
+**Closes when:** as R-2988, a live reading shows which tag a stale read carries, or something else
+that tells one. Ledger only: it closes at an attended sitting alone.
+
+---
+
+## R-3000. A music file another verb writes, or a person moves by hand, beside a rehearsal that watches its folder is still said to be the rehearsal's own write
+
+**Found:** building #1805, R-2987, 2026-12-23.
+
+**The mechanism.** What R-2987 left out of its scope. `rehearsal.assert_untouched` tells a folder a swipe pass
+moved from one the rehearsal moved by the notes the pass keeps in its session
+records, each file as it was and as it left it. Only `crate swipe apply` keeps
+them. Any other verb that writes a music file's tags or moves the file, run
+while a rehearsal watches the folder, and a file a person moves or renames in
+the Finder, leave no such note, so the folder is refused as the defect, as
+before R-2971.
+
+**Measured cost.** On a disposable library, `crate tag set` giving one track
+another genre beside a witness of the music folder: "a rehearsal changed the
+live folder, which rehearsal code must never touch; this is a defect, report
+it". Nothing is lost; the person is told something false and rehearses again. A
+move by hand reads the same, driven as a file taken away. How often either
+happens on the Mac is unmeasured, and a person or a session running two verbs
+at once is what it takes.
+
+**Closes when:** a verb that writes or moves music files notes them as the
+swipe pass does, through the same hook in its writer, and the check reads its
+notes; a move by hand may stay the defect, since nothing records it. It meets
+the board bar by (b), something false is said of what happened.
+
+---
+
+## R-3001. A file a swipe pass writes in a folder a rehearsal does not watch, the database unmoved, is still said to be the rehearsal's own write of the library state
+
+**Found:** at the review of #1805, R-2987, 2026-12-23.
+
+**The mechanism.** A rehearsal that lists the library state,
+`rehearsal_scoped.assert_state_untouched`, refuses any file of it that changed
+as the defect, the phones' answers store and the backup acknowledgment apart. A
+swipe pass writes others: its session record, the snapshot it takes, the tag
+write log. Where the pass moved the database, or a folder the rehearsal
+watches, that is said first and truthfully. Where it wrote a hand mark alone,
+so the database is as it was, on a file in a folder the rehearsal does not
+watch, only the state is left to speak.
+
+**Measured cost.** Driven at the review on a disposable library, `crate tag set
+--rehearse` on a row in one folder beside a hand mark the swipe pass wrote on a
+row in another: `internal-error`, "a rehearsal changed the live library state",
+naming the session's record. The base says the same. Nothing is lost; the
+person is told something false and rehearses again. How often it happens on the
+Mac is unmeasured.
+
+**Closes when:** a state file another process's recorded session accounts for is
+refused as having moved, never as the rehearsal's write, and any other keeps the
+defect. It meets the board bar by (b), something false is said of what happened.
+
+---
+
+## R-3002. A rehearsal that begins or ends in the instant between a swipe pass's save of a file and its note of it still calls the file its own write
+
+**Found:** building #1805, R-2987, 2026-12-23.
+
+**The mechanism.** A swipe pass reads a file, saves its tags and then notes the
+file as it was and as it is in its session record. A check that lists the
+folder while the file is half saved, or before the note is on disk, finds a
+file no note leads to, and a witness taken while it is half saved holds a file
+no note starts from. Either is refused as the defect.
+
+**Measured cost.** Driven by asking the check at the moment before the note is
+written: `internal-error`, the rehearsal's own write, and
+`rehearsal-library-moved` as soon as it is. On this container a save took 0.8
+milliseconds and a note 0.6 to 0.9, one of each for a file; on the Mac's
+library volume neither is measured. Nothing is lost: the refusal is the one the
+check gave before the notes, and the rehearsal is run again. Excusing a write
+still under way would excuse a rehearsal's own write to the same file, so it
+stays the defect.
+
+**Closes when:** the check can read that a pass is part way through a file and
+wait for its note, or it is decided the instant is not worth it. Ledger only: a
+false alarm for a moment too short to have been seen.
+
+---
+
+## R-3003. Each note of a file a swipe pass trashes rewrites the whole removal record, so the notes' cost grows with the square of the pass
+
+**Found:** at the review of #1805, R-2987, 2026-12-23.
+
+**The mechanism.** `file_steps.noted` writes the session record as soon as a file
+is done, so a rehearsal that ends part way through a pass can read it. A
+removal's record holds every row it took out, so a pass of many dislikes writes
+all of them again for each file.
+
+**Measured cost.** At the review, on this container, one removal record grown to
+as many rows as files noted: 50 files 0.08 seconds, 300 files 1.6, 1000 files
+15.5. No pass of that size was driven, and nothing is measured on the Mac, where
+each file's own checks and its move to the Trash are the larger part.
+
+**Closes when:** a pass of many hundred dislikes is slow enough to notice and the
+notes are kept apart from the removal's rows. Ledger only: a cost in time no
+measured pass pays.
+
+---
+
+## R-3004. A mirror removal that landed before a later write of the same folder failed is read next as a person's
+
+**Found:** while building R-2992, #1810, 2026-12-23.
+
+**The mechanism.** The mirror's removals run after its adds and before the folder's
+snapshot. One that landed on a playlist, followed by a removal on the next that
+raises, leaves the track in the first playlist's `agreed` though the account no
+longer lists it. R-2992 records what the mirror asks to add, never what it takes off.
+
+**Measured cost.** Driven through organize on the disposable library and the strict
+fake, the raise a patched fake's: two rows are unfiled in rekordbox, the first
+playlist's track comes off, the second removal raises, and the first row is then
+filed back where it was. The next `crate organize` plans "taken off on the account"
+and unfiles the row, an edit nobody made. The code is the same without R-2992.
+
+The opposite cost, driven by the reviewer with and without R-2992: a row moved from Low
+to High of one genre in rekordbox, its add and its removal both landed, the removal's
+own call then raised or the next one did, and the row was then unfiled. The next
+organize plans "taken off Low on the account, left in High" and files it back.
+
+**Closes when:** a track the mirror took off leaves the playlist's snapshot as the
+removal lands, or is recorded before it is sent, driven through organize with a raise
+on the folder's next removal and with one after a landed removal. It earns an issue,
+since the product then takes a row out of a playlist a person filed it in.
+
+---
+
+## R-3005. The mirror's word on an add outlives a person's move of it that organize carried, so moving it back within the hour is undone
+
+**Found:** at round one of the review of R-2992, #1810, 2026-12-23.
+
+**The mechanism.** A settled edit drops the word on the playlist a track was put on and
+keeps it on the one it left, since a listing from before the add would lack it too. The
+word stays for six hours, so a track put back there within an hour of the ask is read as
+the mirror's.
+
+**Measured cost.** Driven by the reviewer on the stand in: an add landed before a stop,
+a person moved it to another playlist on the account and organize took that, then moved
+it back within the hour. Nothing is taken and the track goes to the other playlist
+again. Past the hour it is taken. An add left unconfirmed did the same before R-2992,
+which widens it to any stop.
+
+**Closes when:** a carried edit that takes a listed track off a playlist drops the word
+there, and one a stale listing lacks keeps it. Ledger only: it needs a stop, an organize
+and two moves in one hour, and the person's second move can be made again.
+
+---
+
+## R-3006. A pair whose stopped write left nothing known on the account is left out for six hours where the one track there now is right
+
+**Found:** round two's review of R-2995, #1811, 2026-12-23.
+
+**The mechanism.** Where a stopped write is known to have left nothing on the
+account and the playlist now lists one track the last sync recorded there, that
+track is either an old read or right: put back by a person, or added by the pair
+and never named by the provider. No later read tells them apart, so a new
+`crate sync pair` leaves the pair out, as it does for the shapes R-2975 records.
+
+**Measured cost.** Driven on fakes through `sync pair`. A playlist emptied by a
+stopped write, its first row put back in rekordbox, the add landed unnamed and its
+read back lost: two new syncs left the pair out, where before R-2995 the next one
+finished it. The other pairs sync, the message says why, and the pair syncs once six
+hours have passed.
+
+**Closes when:** the version tag A297 (#1748) reads tells an old list from the
+current one, as R-2975 says. Ledger only: a wait on one pair, said, and nothing lost.

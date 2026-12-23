@@ -10,7 +10,7 @@ from cratekit.acquire import listing as provider_listing
 from cratekit.core import config, rb_writer
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.intake import cli as intake_cli
-from cratekit.sync import pair_merge
+from cratekit.sync import pair_merge, pair_stopped, unavailable
 from cratekit.sync.pair_model import (
     _ORIGIN,
     ACCOUNT_GATE,
@@ -304,7 +304,8 @@ def check(
         found = catalogue.resolve(cfg)
         for one in on_account:
             account_id = one.target.account_id or ours[one.target.key]
-            doubt = _as_planned(one, of(one), document.pairs.get(account_id))
+            there = _left_there(one, of(one), document.pairs.get(account_id))
+            doubt = _as_planned(one, of(one), document.pairs.get(account_id), there)
             try:
                 # READ AS THE PLAN READ IT (R-1264), with its unpaged read beside (U226).
                 listing = intake_cli.list_playlist_readable(
@@ -343,6 +344,9 @@ def check(
                     if short is not None
                     else f"it was synced lately and served {len(listing.order)} track(s) "
                     f"other than the plan's"
+                    if there is None or there.doubt(listing.order) is None
+                    else f"this pair was written lately and it served "
+                    f"{len(listing.order)} track(s) other than that write left"
                 )
                 moved.append(
                     Moved(
@@ -361,9 +365,15 @@ def check(
             unread_moved = set(listing.unread) != {named.remote_id for named in one.unread}
             #: R-1264. Said when only the tracks it cannot read moved.
             unread_said = "lists a different set of tracks it cannot read than the plan read"
+            #: R-2995. SAID, NOT WAITED ON, as a list not yet written over is below.
+            unsure = (
+                "holds a track this pair's own write took off" + OPENING_UNSURE
+                if there is not None and there.opening_alone(listing.order)
+                else ""
+            )
             if one.target.new or of(one).has(STEP_ACCOUNT):
                 # U210. PART WRITTEN BY THIS RUN: only its own write's doing.
-                why = _beyond(one, now, ordering=_ordered_by_this_run(one, of(one)))
+                why = _beyond(one, now, ordering=_ordered_by_this_run(one, of(one))) or unsure
                 if why:
                     moved.append(Moved(ACCOUNT_SIDE, account_id, one.name, why, listed=True))
                 elif not one.target.new and withheld != one.withheld:
@@ -398,6 +408,9 @@ def check(
                         listed=True,
                     )
                 )
+            elif unsure:
+                # The run's steps are gone, so only the pair says this list was written over.
+                moved.append(Moved(ACCOUNT_SIDE, account_id, one.name, unsure, listed=True))
             elif withheld != one.withheld:
                 moved.append(
                     Moved(
@@ -826,13 +839,113 @@ def _beyond(one: PairPlan, now: Sequence[str], *, ordering: bool = False) -> str
 
 
 
-def _as_planned(one: PairPlan, steps: PairSteps, held: Any) -> Any:
+@dataclass(frozen=True, slots=True)
+class LeftThere:
+    """What a write of this pair that stopped is known to have left on the account (R-2995).
+
+    HELD TO BY ITS TRACKS, never its order: the run's own moves change that, and
+    :func:`_beyond` reads it where they had not begun. A track the plan adds may be
+    there beside it, since whether an unconfirmed one landed is not known.
+    """
+
+    tracks: tuple[str, ...]
+    #: The plan's removals that write is known to have landed.
+    off: frozenset[str]
+    #: The plan's removals it is not, which a right list may hold or lack.
+    owed: frozenset[str]
+    #: What a right list may hold beside ``tracks``: the plan's additions and its unread tracks.
+    beside: frozenset[str]
+    #: Whether this run's account write began, so its moves, or those of a run between
+    #: its stop and this continue, may have changed the order.
+    moved: bool = False
+
+    def doubt(self, ids: Sequence[str]) -> int | None:
+        """Where a listing of ``ids`` shows a track that write took off or lacks one it left, else None.
+
+        Past the first track, as :func:`cratekit.sync.pair_held.first_difference`
+        answers: at the first track no right list holds, which a right read from there
+        never opens with, whatever the moves did since.
+        """
+        from cratekit.sync import pair_held
+
+        there = set(ids)
+        if not self.off & there and set(self.tracks) - self.owed <= there:
+            return None
+        known = self.beside.union(self.tracks)
+        return next(
+            (at for at, track in enumerate(ids) if at and track not in known),
+            pair_held.first_difference(ids, self.tracks),
+        )
+
+    def opening_alone(self, ids: Sequence[str]) -> bool:
+        """Whether ``ids`` is that but for a first track the write took off, which no read tells (R-2964)."""
+        from cratekit.sync import pair_held
+
+        rest = list(ids[1:])
+        if not ids or ids[0] not in self.off or not set(rest) <= set(self.tracks):
+            return False
+        # TO A NEW PLAN, only the first track it left can stand there: any other order is
+        # a person's, which the read from the second track told. WITH NONE LEFT, an
+        # addition not known to have landed can.
+        members = (self.tracks if self.moved else self.tracks[:1]) or tuple(self.beside)
+        order = [track for track in self.tracks[1:] if track in rest]
+        return (self.moved or rest == order) and pair_held.opening_alone(ids, self.doubt, members)
+
+
+
+def _left_there(one: PairPlan, steps: PairSteps, held: Any) -> LeftThere | None:
+    """What this pair's own stopped write left, as a new plan reads it, or None when it kept nothing or is old (R-2995).
+
+    The latest of what the pair keeps (R-2941), what this run's order began from
+    (U225), all a run stopped among its moves has, and the snapshot of a later sync
+    that finished the pair, told by its lacking a track this plan takes off.
+    """
+    from cratekit.sync import pair_held, pair_read
+
+    removes = frozenset(one.account_removes)
+
+    def step(name: str) -> Any:
+        return steps.get(name) or steps.carried(name)
+
+    moved = step(STEP_ACCOUNT) is not None
+    kept: list[tuple[Any, tuple[str, ...]]] = []
+    if held is not None and held.left is not None:
+        kept.append((pair_read.moment(held.left_at), tuple(held.left)))
+    elif held is not None and held.account is not None:
+        kept_off = set(held.kept_off)
+        account = tuple(track for track in held.account if track not in kept_off)
+        if removes.difference(account):
+            kept.append((pair_read.moment(held.synced), account))
+    ordering = pair_stopped.began_from(step(STEP_ORDERING))
+    if ordering is not None:
+        kept.append(ordering)
+    lately = [each for each in kept if pair_held.lately(each[0])]
+    if not lately:
+        return None
+    # A MOMENT THAT DOES NOT READ is taken as now, as a new plan takes it.
+    _at, tracks = max(lately, key=lambda each: each[0] or unavailable.now())
+    return LeftThere(
+        tracks=tracks,
+        off=removes.difference(tracks),
+        owed=removes.intersection(tracks),
+        beside=frozenset(one.account_adds).union(named.remote_id for named in one.unread),
+        moved=moved,
+    )
+
+
+
+def _as_planned(
+    one: PairPlan, steps: PairSteps, held: Any, there: LeftThere | None = None
+) -> Any:
     """What tells where the check's listing is not one it would write over, None for a pair not written lately (R-2942).
 
     A LISTING THE CHECK WOULD REFUSE is asked about once more, since one served from
     before the pair's last write, as long as its count, would be said to have moved
     and send the person to a new run, leaving behind what this one still owes. One
     the check takes asks nothing, so a write costs no more than it did.
+
+    ``there`` (R-2995) is what a stopped write of this pair left: one from before that
+    write reads as the plan read it, so it is held to that as well, as a new plan is.
     """
     from cratekit.sync import pair_held, pair_read
 
@@ -841,12 +954,15 @@ def _as_planned(one: PairPlan, steps: PairSteps, held: Any) -> Any:
     elif held is not None and (held.left_at or held.synced):
         written = held.left_at or held.synced
     else:
-        return None
-    if not pair_held.lately(pair_read.moment(written)):
-        return None
+        written = None
+    if written is None or not pair_held.lately(pair_read.moment(written)):
+        return None if there is None else there.doubt
     unread = {named.remote_id for named in one.unread}
 
     def doubt(ids: Sequence[str]) -> int | None:
+        differs = None if there is None else there.doubt(ids)
+        if differs is not None:
+            return differs
         now = tuple(track for track in dict.fromkeys(ids) if track not in unread)
         if one.target.new or steps.has(STEP_ACCOUNT):
             return 0 if _beyond(one, now, ordering=_ordered_by_this_run(one, steps)) else None

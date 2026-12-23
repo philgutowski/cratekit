@@ -250,7 +250,7 @@ def test_a_set_prune_over_an_old_list_forgets_nothing(installed):
 
 
 @pytest.mark.parametrize("asked", [("b",), ("a", "b")], ids=["alone", "beside-one-there"])
-def test_a_removal_refuses_an_old_reading_with_nothing_sent_and_asks_nothing_more_of_a_right_one(
+def test_a_removal_refuses_an_old_reading_with_nothing_sent_and_asks_once_more_of_a_right_one(
     installed, asked
 ):
     provider = Before(["a", "b"], ["x", "a"])
@@ -267,10 +267,10 @@ def test_a_removal_refuses_an_old_reading_with_nothing_sent_and_asks_nothing_mor
     # Nothing to take off: the window, the unpaged read and one from past the start.
     assert _over(installed, provider).remove_tracks("mine", ("c",)) == ("c",)
     assert provider.reads == 3
-    # Both reads before the removal and both after it, as ever.
+    # The same three before the removal (R-2990) and both reads after it.
     provider.reads = 0
     assert _over(installed, provider).remove_tracks("mine", ("b",)) == ("b",)
-    assert provider.reads == 4 and provider.members == ["a"]
+    assert provider.reads == 5 and provider.members == ["a"]
 
 
 def test_a_playlist_emptied_by_hand_is_asked_once_more_and_reads_as_empty(installed):

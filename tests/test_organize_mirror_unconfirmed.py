@@ -343,3 +343,119 @@ def test_a_track_the_library_took_an_edit_for_loses_its_word(installed):
     held = ledger.mirror_folders(installed)["Deep House"].playlists["Deep House Low"]
     # r2 was not seen there, which a listing from before the add would say too.
     assert held.agreed == {"r1"} and set(held.unconfirmed) == {"r2"}
+
+
+def _stopped(machine, monkeypatch, how: str) -> None:
+    """A run whose add of track 1 to Tech House Med lands before the folder's writes stop.
+
+    ``later``: track 2's add to Tech House Unsorted, the folder's next playlist, raised.
+    ``own``: the add's own call raised once its request had landed.
+    """
+    if machine.places("1") != {("Tech House", "Med")}:
+        machine.move_in_rekordbox("1", ("Tech House", "Med"), MOVED)
+    with monkeypatch.context() as patched:
+        if how == "later":
+            machine.move_in_rekordbox("2", ("Tech House", "Unsorted"), MOVED)
+            patched.setattr(machine.account, "fail_on", frozenset({"r2"}))
+        else:
+            real = machine.account.add_tracks
+
+            def landing(playlist_id, remote_ids):
+                real(playlist_id, remote_ids)
+                raise RuntimeError("the connection went once the add had landed")
+
+            patched.setattr(machine.account, "add_tracks", landing)
+        with pytest.raises(RuntimeError):
+            machine.run()
+    assert machine.held(TO) == ["r1"] and entry(machine).agreed == frozenset()
+
+
+STOPS = pytest.mark.parametrize("how", ["later", "own"])
+
+
+@STOPS
+def test_an_add_that_landed_before_a_stop_is_the_mirrors_own(machine, monkeypatch, how):
+    _stopped(machine, monkeypatch, how)
+    unfile(machine)
+    _area, step, shared = machine.plan()
+    assert shared.reading().decided.decisions == (), "the mirror's own add read as a person's"
+    _area, step = machine.run()
+    unchanged(machine, step)
+    assert machine.places("1") == set() and machine.held(TO) == []
+    assert entry(machine).unconfirmed == {}
+    machine.plans_nothing()
+
+
+@STOPS
+def test_a_track_asked_for_hours_ago_and_asked_again_before_a_stop_is_the_mirrors_own(
+    unsure, monkeypatch, how
+):
+    """The first ask was lost; the second landed, and is judged by its own time."""
+    unsure.take_off(TO, "r1")
+    old = datetime.now(timezone.utc) - timedelta(hours=5)
+    asked_at(unsure, old.isoformat())
+    before = datetime.now(timezone.utc)
+    _stopped(unsure, monkeypatch, how)
+    assert edits.moment(entry(unsure).unconfirmed["r1"]) >= before
+    unsure.account.added_at[(unsure.remote(TO), "r1")] = datetime.now(timezone.utc).isoformat()
+    unfile(unsure)
+    _area, step = unsure.run()
+    unchanged(unsure, step)
+    assert unsure.places("1") == set() and unsure.held(TO) == []
+
+
+@STOPS
+def test_a_stopped_folder_run_again_agrees_what_landed_and_keeps_no_word(machine, monkeypatch, how):
+    _stopped(machine, monkeypatch, how)
+    machine.run()
+    folders = ledger.mirror_folders(machine.cfg)
+    assert {t: e.unconfirmed for f in folders.values() for t, e in f.playlists.items() if e.unconfirmed} == {}
+    assert entry(machine).agreed == {"r1"}
+    machine.plans_nothing()
+
+
+@STOPS
+def test_a_track_a_person_adds_after_a_stop_is_still_filed(machine, monkeypatch, how):
+    """One the mirror never asked for there, beside the one it did."""
+    _stopped(machine, monkeypatch, how)
+    for title in ("Deep House Med", "Tech House Unsorted"):
+        if "r2" in machine.held(title):
+            machine.take_off(title, "r2")
+    machine.put_in(TO, "r2", at=datetime.now(timezone.utc).isoformat())
+    machine.run()
+    assert machine.places("2") == {("Tech House", "Med")}
+    assert tags.read_genre_from_file(machine.files["2"]) == "Tech House"
+    assert machine.places("1") == {("Tech House", "Med")}
+
+
+def test_each_track_is_recorded_before_its_add_is_sent_and_a_clean_run_keeps_no_word(machine, monkeypatch):
+    """Read off the ledger as the account is asked, one chunk at a time."""
+    machine.move_in_rekordbox("1", ("Tech House", "Med"), MOVED)
+    machine.move_in_rekordbox("2", ("Tech House", "Med"), MOVED.replace("10:", "11:", 1))
+    monkeypatch.setattr(mirror, "CHUNK", 1)
+    real, seen = machine.account.add_tracks, []
+
+    def reading(playlist_id, remote_ids):
+        seen.append((tuple(remote_ids), set(entry(machine).unconfirmed)))
+        return real(playlist_id, remote_ids)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(machine.account, "add_tracks", reading)
+        machine.run()
+    first, second = seen
+    assert first[1] == set(first[0]) and second[1] == {*first[0], *second[0]} == {"r1", "r2"}
+    assert (entry(machine).agreed, entry(machine).unconfirmed) == ({"r1", "r2"}, {})
+    text = config.state_path("outbound_writes", machine.cfg).read_text(encoding="utf-8")
+    assert '"unconfirmed"' not in text
+
+
+def test_an_add_whose_ask_cannot_be_recorded_is_not_sent(machine, monkeypatch):
+    machine.move_in_rekordbox("1", ("Tech House", "Med"), MOVED)
+
+    def refusing(*_args):
+        raise OSError("the ledger could not be written")
+
+    monkeypatch.setattr(ledger, "record_mirror_unconfirmed", refusing)
+    with pytest.raises(OSError):
+        machine.run()
+    assert machine.held(TO) == []
