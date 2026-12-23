@@ -24,6 +24,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules import extras
 from cratekit.write import metadata_cli
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests._containers import synth_container
 from tests.cli_drive import drive
 from tests.test_analysis import _FakeModel
@@ -2761,3 +2762,15 @@ def test_the_run_titles_only_a_file_with_no_title_and_never_with_a_head(
     resumed_ok(queued("run", folder))
     assert tags.read_tag(path, "title") == title
     assert tags.read_tag(path, "initialkey") is None
+
+
+def test_an_analysis_beside_a_rehearsal_is_said_to_have_moved_its_folder(
+    cfg, folder, silence, monkeypatch
+):
+    """R-3013: the verb keeps no session record, so the journal alone names its write."""
+    path = place(folder, silence, "a")
+    bind_scoring(monkeypatch, detect_=detector())
+    job, before = queued("run", folder), watched(cfg, folder)
+    resumed_ok(job)
+    assert tags.read_tag(path, "energylevel") == "6"
+    assert_said_to_have_moved(before, path)

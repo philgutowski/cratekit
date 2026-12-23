@@ -24,6 +24,7 @@ from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules import extras
 from cratekit.vocals import cli as vocals_cli
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests._containers import synth_container
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
@@ -617,3 +618,16 @@ def test_a_file_scored_by_hand_names_the_model_and_a_second_score_changes_nothin
     third = _newest_vocals_job(first.job_id, second.job_id)
     _resumed(third.job_id)
     assert _reports(cfg, third.job_id)["fresh.flac"]["status"] == "unchanged"
+
+
+def test_a_file_scored_beside_a_rehearsal_is_said_to_have_moved_its_folder(
+    cfg, folder, silence, monkeypatch
+):
+    """R-3013: the verb keeps no session record, so the journal alone names its write."""
+    bind_scoring(monkeypatch)
+    track = place(folder, silence, "08A - 124 - steady")
+    _vocals(folder)
+    before = watched(cfg, folder)
+    _resumed(vocals_job().job_id)
+    assert tags.read_tag(track, "voxlevel") is not None
+    assert_said_to_have_moved(before, track)

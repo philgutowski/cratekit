@@ -19,6 +19,7 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -28,6 +29,7 @@ from cratekit.adopt import scan as adopt_scan
 from cratekit.cli.output import digest_of
 from cratekit.core import config, rb_writer, routing, tags, taxonomy
 from cratekit.core.cause import refuse
+from cratekit.intake import file_steps
 from cratekit.tagging import remap, rows
 
 #: The name a plan digests under.
@@ -310,11 +312,12 @@ def _reason(
     return ""
 
 
-def apply(second_plan: SecondPlan) -> Written:
+def apply(second_plan: SecondPlan, *, noting: file_steps.Noting = nullcontext) -> Written:
     """Write each planned second genre onto its file and read it back.
 
     Each file is read again first and written only while it carries what the
-    plan read; nothing raises for one file.
+    plan read; nothing raises for one file. ``noting`` is what notes each file written, for a rehearsal that watches its folder
+    beside it (:mod:`cratekit.intake.file_steps`).
     """
     written = read_back = 0
     wrong: list[str] = []
@@ -327,11 +330,12 @@ def apply(second_plan: SecondPlan) -> Written:
         if now is None or now != (item.genre, item.current):
             moved.append(item.path)
             continue
-        took = (
-            tags.write_tags(target, {FIELD: item.wanted})
-            if item.wanted
-            else tags.clear_tags(target, (FIELD,))
-        )
+        with noting(target):
+            took = (
+                tags.write_tags(target, {FIELD: item.wanted})
+                if item.wanted
+                else tags.clear_tags(target, (FIELD,))
+            )
         if not took:
             failed.append(item.path)
             continue

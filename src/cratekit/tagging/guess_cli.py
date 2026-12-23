@@ -19,6 +19,7 @@ from typing import Any
 from cratekit.cli.output import Envelope, digest_of, load_config
 from cratekit.core import active_taxonomy, config, rb_writer, taxonomy, taxonomy_word
 from cratekit.core.cause import CratekitError, Outcome, refuse
+from cratekit.intake import file_steps
 from cratekit.tagging import guess, suggest
 from cratekit.tagging.plan_verbs import named, warning
 
@@ -250,7 +251,7 @@ def tag_guess(ctx) -> Envelope:
         declared,
         report=report,
     )
-    found = guess.write(found)
+    found = guess.write(found, noting=file_steps.noting(cfg))
     data = _payload(found)
     written = data["totals"]["written"]
     return ctx.envelope(

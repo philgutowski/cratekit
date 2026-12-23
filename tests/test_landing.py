@@ -15,7 +15,8 @@ import pytest
 
 from cratekit.core import config, jobs, locations, tags
 from cratekit.core.cause import CratekitError
-from cratekit.intake import ingest, landing
+from cratekit.intake import ingest, landing, rehearsal
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests._containers import synth_container
 from tests.test_config import valid_data
 from tests.xml_fixtures import _fresh_xml
@@ -573,3 +574,27 @@ def test_an_intake_file_left_by_a_failing_place_files_is_removed_by_the_landing(
     cause = _refused(cfg, export, planned)
     assert "A.flac" in cause.message
     assert not _destination(cfg).exists()
+
+
+@pytest.mark.parametrize("made", [False, True], ids=["into a folder that was there", "into a new folder"])
+def test_a_landing_beside_a_rehearsal_is_said_to_have_moved_both_folders(cfg, silence, export, made):
+    """R-3013: the files gone from staging and the files brought, in a folder the landing made too."""
+    music = _batch_dir(cfg).parent
+    music.mkdir(parents=True, exist_ok=True)
+    if not made:
+        _batch_dir(cfg).mkdir()
+        (_batch_dir(cfg) / "Kept.flac").write_bytes(b"audio")
+    for name in ("One.flac", "Two.flac"):
+        _stage(cfg, silence, name)
+    before = watched(cfg, _staging(cfg))
+    _land(cfg, export)
+    landed = _batch_dir(cfg) / "One.flac"
+    assert landed.is_file() and not (_staging(cfg) / "One.flac").exists()
+    listed = music if made else _batch_dir(cfg)
+    with pytest.raises(CratekitError) as refused:
+        rehearsal.assert_untouched(before)
+    assert refused.value.cause.reason == "rehearsal-library-moved", refused.value.cause.message
+    assert set(refused.value.cause.detail["changed"]) == {
+        f"the live folder {one}" for one in {_staging(cfg), listed, music}
+    }
+    assert_said_to_have_moved(before, landed, listed)
