@@ -21,6 +21,7 @@ from tests.test_label_playlists import LABEL, LABEL_ID, _entry, _exits, _years
 from tests.test_label_playlists import kompakt as kompakt  # noqa: PLC0414 - fixture
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
+from tests.test_outbound_stale_count import lagged, said_stale
 
 GATE = "label.heard.confirm"
 DAY = "2026-10-09"
@@ -515,3 +516,24 @@ def test_a_year_known_only_by_the_marks_prefixed_name_is_the_year(kompakt):
     account.move_to_folder(marked, folder_id)
     _exits(ExitCode.OK, _two_acts(VERB))
     assert account.playlists[marked] == ["t4", "t5"]
+
+
+@pytest.mark.parametrize("which", [DATED, YEAR])
+def test_a_playlist_served_stale_is_not_merged_and_nothing_is_written(
+    kompakt, monkeypatch, which
+):
+    """R-2939. The dated playlist is removed after the merge, so a track not served would be lost."""
+    cfg, fake, account, folder_id = _on_dated(kompakt, "r3", "r4")
+    remote_id = _ids(account, folder_id)[which]
+    account.playlists[remote_id] += ["t98", "t99"]
+    members = len(account.playlists[remote_id])
+    provider = lagged(cfg, monkeypatch, account, remote_id, served=members - 2)
+    before = _state(cfg, account)
+    refused = _exits(ExitCode.UPSTREAM_UNAVAILABLE, drive(VERB))["cause"]
+    said_stale(refused, "run crate label heard again", declared=members, served=members - 2)
+    assert which in refused["message"]
+    assert _state(cfg, account) == before
+    provider.served_first, provider.reads = None, 0
+    planned = _exits(ExitCode.DECISION_REQUIRED, drive(VERB))
+    assert planned["cause"]["detail"]["gate"] == GATE
+    assert provider.reads == 1, "a whole playlist asked for more than its own read"

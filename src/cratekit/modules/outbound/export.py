@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from cratekit.core import config
 from cratekit.core.cause import CratekitError
-from cratekit.modules.outbound import kinds, ledger
+from cratekit.modules.outbound import kinds, ledger, whole
 from cratekit.modules.outbound.service import RemoteAccount
 
 
@@ -105,6 +105,9 @@ class ExportReport:
     refused: tuple[str, ...] = ()
 
 
+#: How an export whose playlist was served stale is run again; its items stay queued.
+AGAIN = "run crate job resume on this export's job"
+
 #: The playlist export creates is filed in the account's Exports folder (U131).
 KIND = kinds.EXPORTS
 
@@ -176,7 +179,9 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: ExportPlan) -> Ex
         written=planned.written,
     )
     remote_id = reserved.remote_id
-    already_on = set(account.playlist_tracks(remote_id))
+    # NEVER FROM A STALE READ (R-2966). A later batch takes what this account
+    # remembers, which holds the batches before it.
+    already_on = set(whole.whole(account, remote_id, planned.name, AGAIN, origin=("outbound.export",)))
     already_recorded = reserved.added
     outcome: dict[int, str] = {}
     lacking: dict[str, str] = {}

@@ -456,6 +456,10 @@ class Reads:
     def playlist_tracks(self, playlist_id: str) -> tuple[str, ...]:
         return tuple(self._membership(playlist_id))
 
+    def remembers(self, playlist_id: str) -> bool:
+        """Whether the tracks held for the playlist came from a listing told not stale (R-2966)."""
+        return playlist_id in self._judged and playlist_id in self._members
+
     def track_names(self, playlist_id: str) -> dict[str, tuple[str, str]]:
         """Every track on the playlist, identifier to ``(artist, title)``, read now.
 
@@ -466,6 +470,7 @@ class Reads:
         tracks = self._listed(playlist_id, self._playlist(playlist_id))
         ids = [_identifier(track) for track in tracks]
         self._members[playlist_id] = ids
+        self._judged.discard(playlist_id)
         return {
             identifier: (_shown_artist(track), _title(track))
             for identifier, track in zip(ids, tracks, strict=True)
@@ -478,12 +483,21 @@ class Reads:
         One read, remembered as :meth:`track_names` remembers it. The added time
         is the client's ``user_date_added``, else ``date_added``; one with no
         zone, or none, is left out rather than guessed, since the mirror reads
-        an absent time as unknown. The declared count is ``num_tracks``.
+        an absent time as unknown. The declared count is ``num_tracks``. A read
+        short of it is asked again past where it ended (R-2939), and one served
+        stale is said so and not remembered.
         """
         playlist = self._playlist(playlist_id)
-        tracks = self._listed(playlist_id, playlist)
+        pages: list[tuple[int, int]] = []
+        tracks = self._listed(playlist_id, playlist, pages)
         ids = [_identifier(track) for track in tracks]
-        self._members[playlist_id] = ids
+        stale = self._read(
+            f"read the playlist {playlist_id} past where its listing ended",
+            lambda: listing.read_is_stale(playlist, ids, pages),
+        )
+        if not stale:
+            self._members[playlist_id] = ids
+            self._judged.add(playlist_id)
         names: dict[str, tuple[str, str]] = {}
         added: dict[str, str] = {}
         for identifier, track in zip(ids, tracks, strict=True):
@@ -496,6 +510,7 @@ class Reads:
         return service.PlaylistListing(
             names=names, added=added, listed=len(ids),
             declared=declared if isinstance(declared, int) and not isinstance(declared, bool) else None,
+            stale=stale,
         )
 
     # ── folders (R-835) ─────────────────────────────────────────────────────

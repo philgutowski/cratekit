@@ -77,13 +77,15 @@ class PlaylistListing:
     first listed; ``added`` each track's added time as ISO 8601 UTC text, absent
     when the provider gave none; ``listed`` how many track items the read
     returned, a repeat counted twice; ``declared`` the count the provider
-    declares, ``None`` when it declares none.
+    declares, ``None`` when it declares none; ``stale`` whether a read short of it
+    was served from before a recent change, so nothing may be written from it (R-2939).
     """
 
     names: dict[str, tuple[str, str]] = field(default_factory=dict)
     added: dict[str, str] = field(default_factory=dict)
     listed: int = 0
     declared: int | None = None
+    stale: bool = False
 
     @property
     def short(self) -> bool:
@@ -186,6 +188,13 @@ class RemoteAccount(Protocol):
 
     def playlist_tracks(self, playlist_id: str) -> tuple[str, ...]:
         """Remote track identifiers currently on the playlist, in order."""
+
+    def remembers(self, playlist_id: str) -> bool:
+        """Whether :meth:`playlist_tracks` answers from a listing told not stale, with no read (R-2966).
+
+        True after :meth:`playlist_listing` of a playlist not served stale, or a
+        create, with this account's own additions since. It asks nothing.
+        """
 
     def rename_playlist(self, playlist_id: str, name: str) -> None:
         """Retitle one playlist the account owns, keyed by its identifier.

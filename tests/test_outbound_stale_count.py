@@ -90,6 +90,41 @@ class SwappedClient(Client):
         return Swapped(self.provider, playlist_id)
 
 
+def lagged(
+    cfg, monkeypatch, account, remote_id: str, *, before: int = 0, served: int | None = 8,
+    hidden: tuple[str, ...] = (),
+) -> Behind:
+    """``remote_id`` on the fake ``account``, read through the adapter from a provider behind a change.
+
+    ``before`` tracks a person put first join it, so what the fake held is past the
+    ``served`` a read from the start gives, none for a provider that has caught up.
+    ``hidden`` are counted and never listed. Every write stays the fake's.
+    """
+    members = [*(f"other-{n}" for n in range(before)), *account.playlists[remote_id]]
+    account.playlists[remote_id] = members
+    provider = Behind(list(members))
+    provider.served_first, provider.hidden = served, set(hidden)
+    adapter = _adapter(cfg, provider, client=SwappedClient)
+    for name in ("playlist_listing", "playlist_tracks", "track_names", "remembers"):
+        fake, real = getattr(account, name), getattr(adapter, name)
+        monkeypatch.setattr(
+            account, name,
+            lambda one, fake=fake, real=real: real("mine") if one == remote_id else fake(one),
+        )
+    provider.reads = 0
+    return provider
+
+
+def said_stale(refused: dict, again: str, *, declared: int = 58, served: int = 8) -> None:
+    """The one refusal a stale playlist earns: nothing taken off, nothing written, the retry named."""
+    assert refused["reason"] == "label-playlist-unreadable", refused
+    detail = refused["detail"]
+    assert (detail["problem"], detail["declared"], detail["listed"]) == ("read-stale", declared, served)
+    assert "no track is read as taken off it and nothing was written from that read" in refused["message"]
+    steps = refused["remediation"]["steps"]
+    assert any(again in step for step in steps), steps
+
+
 class BehindClient(Client):
     def playlist(self, playlist_id: str) -> Opened:
         return Opened(self.provider, playlist_id)
@@ -506,3 +541,24 @@ def test_the_order_goes_on_once_the_reads_come_right(installed):
     account = _adapter(installed, provider, client=SwappedClient)
     assert account.order_tracks("mine", wanted, left=left) == wanted
     assert provider.members == list(wanted)
+
+
+# R-2966: which playlists the adapter remembers from a listing told not stale
+
+
+def test_the_adapter_remembers_only_what_a_whole_listing_or_its_own_writes_gave(installed):
+    provider = Behind(_names(0, 58))
+    provider.served_first = 8
+    account = _adapter(installed, provider, client=SwappedClient)
+    assert not account.remembers("mine")
+    assert account.playlist_listing("mine").stale and not account.remembers("mine")
+    assert len(account.playlist_tracks("mine")) == 8 and not account.remembers("mine")
+    provider.served_first = None
+    assert not account.playlist_listing("mine").stale and account.remembers("mine")
+    account.add_tracks("mine", ("t900",))
+    provider.reads = 0
+    assert account.remembers("mine") and account.playlist_tracks("mine")[-1] == "t900"
+    assert provider.reads == 0
+    provider.served_first = 8
+    account.track_names("mine")
+    assert not account.remembers("mine"), "a read nobody judged is remembered as whole"

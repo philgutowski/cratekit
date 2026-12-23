@@ -12,12 +12,13 @@ from pathlib import Path
 import pytest
 
 from cratekit.core import config, rb_writer
+from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.label import catalogue
 from cratekit.label.catalogue import AccountPlaylist
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_cli, pair_discover
+from cratekit.sync import mark_record, pair_cli, pair_discover
 from tests import outbound_fakes
 from tests._sync_builders import exited
 from tests.label_fakes import FakeCatalogue, catalogue_factory
@@ -400,6 +401,105 @@ def _made_pair(world) -> tuple[str, str]:
     return opener, world.titled("GIG READY Opener")
 
 
+# U1211: the account side of a released pair is never new to a pass
+
+
+def _pass_plan():
+    from cratekit.sync import cli as sync_cli
+    from cratekit.sync import sources
+
+    spec = next(one for one in sources.SPECS if one.source_id == "playlists")
+    return sync_cli._plan_playlists(spec, None)
+
+
+def test_a_pass_never_takes_the_account_side_of_a_released_pair(world, cfg):
+    opener, made = _made_pair(world)
+    theirs = world.account.create_playlist("Lantern Walk")
+    world.account.playlists[theirs] = ["t3"]
+    world.delete_rekordbox(opener)
+    assert sync()[0] == int(ExitCode.OK)
+    assert pairs.paired_ids(cfg) == frozenset()
+    planned = _pass_plan()
+    assert planned.detail["excluded"][made] == {
+        "reason": "pair-released", "name": "GIG READY Opener"
+    }
+    # ONE NEVER PAIRED IS STILL NEW, and is what the pass would queue.
+    assert theirs not in planned.detail["excluded"]
+    assert planned.queue is not None
+    # Left behind as it was.
+    assert world.account.playlists[made] == ["t1", "t2"]
+
+
+def test_a_pair_released_between_the_passs_two_reads_is_still_not_new(world, cfg, monkeypatch):
+    opener, made = _made_pair(world)
+    order: list[str] = []
+
+    def read_then_release(name: str):
+        real = getattr(pairs, name)
+
+        def read(cfg_):
+            answer = real(cfg_)
+            order.append(name)
+            if len(order) == 1:
+                # WHICHEVER READ COMES FIRST, the release lands right after it.
+                assert pairs.PairStore(cfg).release(made, opener, side=pairs.REKORDBOX_SIDE)
+            return answer
+
+        monkeypatch.setattr(pairs, name, read)
+
+    read_then_release("paired_ids")
+    read_then_release("released_account_ids")
+    assert made in _pass_plan().detail["excluded"]
+    assert sorted(order) == ["paired_ids", "released_account_ids"]
+
+
+def test_a_playlist_paired_again_after_its_release_reads_as_paired(world, cfg):
+    opener, made = _made_pair(world)
+    world.delete_rekordbox(opener)
+    assert sync()[0] == int(ExitCode.OK)
+    pairs.PairStore(cfg).mark(made, "rb-again", name="GIG READY Opener")
+    assert made in pairs.released_account_ids(cfg), "the record is left as it was"
+    assert _pass_plan().detail["excluded"][made]["reason"] == "paired"
+
+
+def test_the_rekordbox_side_of_a_released_pair_excludes_nothing(world, cfg):
+    """An account playlist deleted by its owner releases the rekordbox side, which no pass lists."""
+    opener, made = _made_pair(world)
+    world.account.remove_playlist(made)
+    assert sync()[0] == int(ExitCode.OK)
+    assert pairs.PairStore(cfg).released().rekordbox == frozenset({opener})
+    assert pairs.released_account_ids(cfg) == frozenset()
+
+
+def test_a_pairs_file_with_no_released_key_reads_as_none_released(world, cfg):
+    _made_pair(world)
+    assert "released" not in config.state_path("playlist_pairs", cfg).read_text()
+    assert pairs.released_account_ids(cfg) == frozenset()
+
+
+@pytest.mark.parametrize("released", ["{", '{"account": [3]}', "[]"])
+def test_an_unreadable_pairs_file_still_refuses_the_playlists_source(world, cfg, released):
+    _made_pair(world)
+    path = config.state_path("playlist_pairs", cfg)
+    path.write_text(path.read_text().replace('"pairs"', f'"released": {released}, "pairs"', 1))
+    for read in (lambda: pairs.released_account_ids(cfg), _pass_plan):
+        with pytest.raises(CratekitError) as raised:
+            read()
+        assert raised.value.cause.reason == "sync-pair-store-unusable"
+
+
+def test_a_released_pair_is_told_after_paired_and_before_every_later_reason():
+    from cratekit.sync import playlists
+
+    listed = AccountPlaylist(playlist_id="acc", name="Lantern Walk", tracks=0)
+    later = {"recorded": {"acc"}, "in_flight": {"acc"}, "mirrored": {"acc"}, "released": {"acc"}}
+    assert playlists.exclusion(listed, **later) is playlists.Excluded.RELEASED
+    assert playlists.exclusion(listed, **later, paired={"acc"}) is playlists.Excluded.PAIRED
+    assert playlists.exclusion(listed, **{**later, "released": {"other"}}) is (
+        playlists.Excluded.MIRROR
+    )
+
+
 def test_an_owned_track_added_on_the_account_lands_in_rekordbox(world):
     opener, made = _made_pair(world)
     world.account.playlists[made].append("t3")
@@ -621,6 +721,34 @@ def test_organize_does_not_list_a_paired_playlist_as_yours(cfg, monkeypatch):
 
     organize_account._yours(cfg, area, (), Lazy(listed), Lazy(fake))
     assert [one["playlist_id"] for one in area.yours] == ["acc-mine"]
+
+
+def test_organize_never_says_a_sync_takes_a_playlist_whose_pair_was_released(cfg):
+    from cratekit.organize import account as organize_account
+    from cratekit.organize.steps import Area
+
+    store = pairs.PairStore(cfg)
+    store.reserve_made_rekordbox("acc-left", name="Left", folder="F", create=lambda: "rb-1")
+    store.release("acc-left", "rb-1", side=pairs.REKORDBOX_SIDE)
+    fake = outbound_fakes.FakeAccount({})
+    # ONE ALSO TAKEN keeps the words a taken one has.
+    store.reserve_made_rekordbox("acc-both", name="Both", folder="F", create=lambda: "rb-2")
+    store.release("acc-both", "rb-2", side=pairs.REKORDBOX_SIDE)
+    mark_record.MarkRecord(cfg).take(
+        [mark_record.Taken("acc-both", "Both", "probe-pass", mark_record.BY_PASS, "2026-12-01T00:00:00Z")]
+    )
+    fake.titles = {"acc-left": "Left", "acc-mine": "Mine", "acc-both": "Both"}
+    listed = FakeCatalogue(
+        account=[AccountPlaylist(playlist_id=one, name=name) for one, name in fake.titles.items()]
+    )
+    area = Area(name="account")
+    lazy = organize_account._Lazy
+    organize_account._yours(cfg, area, (), lazy(lambda: listed), lazy(lambda: fake))
+    assert {one["playlist_id"]: one["sync"] for one in area.yours} == {
+        "acc-both": "swept and marked by a sync",
+        "acc-left": "no sync takes it, since its pair was released",
+        "acc-mine": "a sync sweeps it as intake",
+    }
 
 
 def test_the_skip_list_defaults_to_archive_and_refuses_a_list_that_is_not_names(library):

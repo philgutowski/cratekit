@@ -40,6 +40,7 @@ from tests.cli_drive import drive, drive_human
 from tests.label_fakes import FakeCatalogue, catalogue_factory
 from tests.test_intake_missing_search import Hit
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
+from tests.test_outbound_stale_count import lagged, said_stale
 from tests.test_outbound_workers import _asked
 from tests.test_outbound_workers import bind as bind_account
 from tests.test_setbuilder_cli import configured as configured  # noqa: PLC0414 - fixture
@@ -579,7 +580,7 @@ def test_sync_queues_a_pairings_playlist_and_excludes_none(world, monkeypatch):
     monkeypatch.setattr(sync_playlists, "plan", plan)
     with pytest.raises(Stop):
         sync_cli._plan_playlists(SimpleNamespace(handler_key="intake.playlist"), None)
-    assert set(handed) == {"label_built", "set_built", "paired", "mirrored"}
+    assert set(handed) == {"label_built", "set_built", "paired", "released", "mirrored"}
     for playlist_id in made:
         listed = AccountPlaylist(playlist_id=playlist_id, name="Night Garden", tracks=3)
         assert sync_playlists.exclusion(
@@ -1605,3 +1606,24 @@ def test_a_featured_credit_the_catalogue_bills_as_artists_is_matched_strictly(sa
     loose_lines = refused["cause"]["detail"]["shown"]["loose picks"]
     assert not any(line.startswith("Thistle") for line in loose_lines), loose_lines
     assert "t-lantern-ext" in world_playlist(saved, "Night Garden related")
+
+
+# R-2966: a pairing playlist served stale is never read as tracks a person took off
+
+
+@pytest.mark.parametrize("remote_id", ["pl-1", "pl-2"])
+def test_a_pairing_playlist_served_stale_refuses_and_writes_nothing(world, monkeypatch, remote_id):
+    two_acts()
+    account = world.account
+    count = 58 - len(account.playlists[remote_id])
+    provider = lagged(world.cfg, monkeypatch, account, remote_id, before=count)
+    before = ({one: list(held) for one, held in account.playlists.items()}, list(account.added))
+    code, refused = drive(ARGV)
+    assert code == int(ExitCode.UPSTREAM_UNAVAILABLE), refused
+    said_stale(refused["cause"], "run crate setbuild --from-sets again")
+    assert (account.playlists, account.added) == before
+    provider.served_first, provider.reads = None, 0
+    _asked(ARGV)
+    assert provider.reads == 1, "a whole playlist asked for more than its own read"
+    totals = two_acts("abort")[1]["data"]["totals"]["playlists"]
+    assert (totals["close"]["taken_off"], totals["related"]["taken_off"]) == (0, 0)

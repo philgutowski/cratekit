@@ -1,0 +1,32 @@
+name = "u1212"
+pass_kind = "light"
+
+[[rows]]
+id = "I1_names_in_place_of_files"
+description = "_identity: compare names in place of files, so two spellings of one file are two; must fail both the linked case and the case of a disk that answers to both"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py"]
+old = '''    return found.st_dev, found.st_ino
+
+
+def _follow('''
+new = '''    return str(path)
+
+
+def _follow('''
+
+[[rows]]
+id = "I2_a_gone_file_by_its_name_alone"
+description = "_identity: answer a file that is gone by its name without its folder"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py"]
+old = '''        found = path.stat()
+    except OSError:
+        return str(path)
+    return found.st_dev'''
+new = '''        found = path.stat()
+    except OSError:
+        return path.name
+    return found.st_dev'''

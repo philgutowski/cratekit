@@ -32,6 +32,7 @@ from tests.modules.test_reports import _close, _collection, _document, _folder, 
 from tests.test_label_workers import installed as installed  # noqa: PLC0414 - fixture
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
 from tests.test_label_workers import register
+from tests.test_outbound_stale_count import lagged, said_stale
 from tests.test_outbound_workers import bind as bind_account
 
 BUILD = "label.playlists.confirm"
@@ -289,6 +290,35 @@ def test_a_new_year_made_by_hand_under_the_folder_is_reused_not_duplicated(built
     assert account.created == []
     assert account.playlists[by_hand] == ["t10"]
     assert ledger.label_shape(cfg, LABEL_ID).years["2024"].remote_id == by_hand
+
+
+@pytest.mark.parametrize("adopted", [False, True], ids=["recorded", "by-name"])
+def test_a_year_playlist_served_stale_refuses_and_writes_nothing(built, monkeypatch, adopted):
+    """R-2966. No add is planned from a read that left out what the year holds."""
+    cfg, fake, account = built
+    (folder_id,) = account.folder_names
+    year = "2024" if adopted else "2023"
+    if adopted:
+        remote_id = account.create_playlist("Kompakt 2024")
+        account.move_to_folder(remote_id, folder_id)
+        account.playlists[remote_id] += ["t10", "t11"]
+    else:
+        remote_id = ledger.label_shape(cfg, LABEL_ID).years["2023"].remote_id
+    fake.releases["r8"] = ([FakeTrack("t10")], int(year))
+    fake.artists[LABEL_ID] = FakePagedArtist([*LISTED, FakeRelease("r8", year=year)])
+    fake.confirmed = fake.confirmed | {"r8"}
+    provider = lagged(
+        cfg, monkeypatch, account, remote_id, before=58 - len(account.playlists[remote_id])
+    )
+    before = (_years(account, folder_id), list(account.added), ledger.label_shape(cfg, LABEL_ID))
+    refused = _exits(ExitCode.UPSTREAM_UNAVAILABLE, drive(["label", "playlists", LABEL]))["cause"]
+    said_stale(refused, "run crate label playlists again")
+    after = (_years(account, folder_id), account.added, ledger.label_shape(cfg, LABEL_ID))
+    assert after == before
+    provider.served_first, provider.reads = None, 0
+    (step,) = [one for one in _plan(cfg, fake, account).years if one.year == year]
+    assert step.add == (() if adopted else ("t10",))
+    assert provider.reads == 1, "a whole playlist asked for more than its own read"
 
 
 def test_a_folder_made_by_hand_at_the_root_is_adopted(kompakt):
@@ -832,7 +862,7 @@ def test_the_sync_pass_hands_the_sweep_every_year_playlist_a_build_recorded(buil
         pass
     def plan(
         store, cfg_, found, *, handler_key, label_built=frozenset(), set_built=frozenset(),
-        paired=frozenset(), mirrored=frozenset()):
+        paired=frozenset(), released=frozenset(), mirrored=frozenset()):
         handed.append(label_built)
         raise Stop
     monkeypatch.setattr(sync_playlists, "plan", plan)

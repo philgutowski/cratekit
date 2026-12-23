@@ -25,6 +25,8 @@ PROTOCOL_METHODS = frozenset(
     {
         "match_track",
         "unmatched_reason",
+        # R-2966. Whether the tracks held came from a listing told not stale.
+        "remembers",
         # U208. Whether the last match broke a tie between agreeing releases.
         "tie_broken",
         # U1112. Whether the catalogue still offers a track gone from a pair.
@@ -246,6 +248,10 @@ class FakeAccount:
 
     def playlist_tracks(self, playlist_id: str) -> tuple[str, ...]:
         return tuple(self.playlists.get(playlist_id, ()))
+
+    def remembers(self, playlist_id: str) -> bool:
+        """R-2966. Never, so every reader lists the playlist first."""
+        return False
 
     def rename_playlist(self, playlist_id: str, name: str) -> None:
         """Retitle, keyed by identifier, one write; ``fail_on`` names the playlist."""

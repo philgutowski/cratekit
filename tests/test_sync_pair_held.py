@@ -508,7 +508,7 @@ def test_a_pair_read_is_held_for_sync_removed_too(stamped, later, cfg):
 def test_the_left_out_pairs_calls_are_their_judged_reads():
     # Three for a playlist under a page, unknown read as empty; 250 tracks take
     # the open, three pages and an unpaged read of three requests.
-    assert pair_calls.unread_pairs([2, None, 250]) == 3 + 3 + 7
+    assert pair_calls.unread_pairs([2, None, 250]) == 3 + 3 + 8
 
 
 # Fix round one
