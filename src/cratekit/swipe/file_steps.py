@@ -19,8 +19,9 @@ REHEARSAL'S OWN BODY RUNS in this process, so no rehearsal can vouch for itself.
 
 What else a pass writes, the library state beside its record, is told the same way
 (R-3001): each state file its writers rewrite after the row is a step as a music
-file is, and WHAT ITS SNAPSHOT HELD JUST AFTER IT WAS TAKEN is kept as one digest,
-so a file added to it or altered in it since is nobody's.
+file is, and WHAT ITS SNAPSHOT HELD AT THE FIRST STEP, the next thing after it was
+taken, is kept as one digest, so a file added to it or altered in it since is
+nobody's.
 
 A NOTE IS EVIDENCE AND NEVER A GATE: one that cannot be written is logged and
 the pass goes on, and a rehearsal beside it reads the folder as it always did.
@@ -79,7 +80,7 @@ def held_in(folder: Path | str) -> str:
                 found.append(f"{os.path.relpath(path, folder)}\0{stat.st_size}\0{stat.st_mtime_ns}")
     except OSError:
         return ""
-    return hashlib.sha256("\0\0".join(sorted(found)).encode()).hexdigest() if found else ""
+    return hashlib.sha256("\0\0".join(sorted(found)).encode("utf-8", "surrogateescape")).hexdigest() if found else ""
 
 
 @contextmanager

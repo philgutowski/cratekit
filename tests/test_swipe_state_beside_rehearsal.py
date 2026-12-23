@@ -233,6 +233,8 @@ BODY = {
     "a file of its own": lambda cfg: (_state(cfg) / "written.json", lambda p: p.write_text("{}")),
     "a session record of its own": lambda cfg: (
         session.log_dir(cfg) / "made-up.json", lambda p: p.write_text("{}")),
+    "a record nested past reading": lambda cfg: (
+        session.log_dir(cfg) / "deep.json", lambda p: p.write_text("[" * 200_000)),
     "the pass's convergence again": lambda cfg: (_state(cfg) / CONVERGENCE, _again),
     "the pass's baseline gone": lambda cfg: (_state(cfg) / BASELINE, Path.unlink),
     "another state file gone": lambda cfg: (_state(cfg) / "local/volume.json", Path.unlink),
@@ -283,11 +285,14 @@ def _rewritten(cfg, change) -> None:
     lambda body: body["detail"].pop(file_steps.KEY),
     lambda body: body["detail"].update({file_steps.KEY: [{"path": "made up"}]}),
     lambda body: body["detail"].update({file_steps.KEY: 7}),
+    lambda body: body["detail"].update({file_steps.PRUNED_KEY: 7}),
+    lambda body: body.update(snapshot_path=7),
     lambda body: body.update(workflow="tag-peak"),
     lambda body: body.update(state="abandoned"),
     lambda body: body.update(session_id="another-id"),
     lambda body: body.update(schema_version=99),
-], ids=["no step", "a step cut short", "no list", "another workflow", "abandoned", "another's id",
+], ids=["no step", "a step cut short", "no list", "no list of captures", "no path",
+        "another workflow", "abandoned", "another's id",
         "another build's"])
 def test_a_record_that_is_no_evidence_vouches_for_nothing(swiping, change):
     cfg, sending = swiping
@@ -334,6 +339,19 @@ def test_a_rehearsals_own_body_that_wrote_the_live_library_is_the_defect(swiping
     cause = _judged(cfg, before)
     assert cause.reason == "internal-error" and "a swipe pass wrote" not in cause.message
     assert BASELINE in cause.message and _record_name(cfg) in cause.message
+
+
+def test_a_record_the_rehearsals_own_body_wrote_too_vouches_for_nothing(swiping):
+    cfg, sending = swiping
+    before = rehearsal_scoped.state_listing(cfg)
+    sending(HAND_MARK)
+    _moved(_judged(cfg, before))
+    assert not _newest(cfg).written_here()
+    session.write_record(_newest(cfg), cfg)
+    assert _newest(cfg).written_here()
+    cause = _judged(cfg, before)
+    assert cause.reason == "internal-error" and "a swipe pass wrote" not in cause.message
+    assert _record_name(cfg) in cause.message
 
 
 def test_a_dislike_finished_later_keeps_the_defect(swiping, monkeypatch):
@@ -385,7 +403,14 @@ def test_a_capture_a_passs_close_pruned_is_said_to_have_moved(pruning):
     recorded = _newest(cfg).detail[session.PRUNED_KEY]
     assert {str(one) for one in old} <= set(recorded)
     _moved(_judged(cfg, before))
-    # One put there since is nobody's.
+    # It names its captures alone: another file gone is nobody's, and so is one put there since.
+    volume = _state(cfg) / "local/volume.json"
+    kept = (volume.read_bytes(), volume.stat())
+    volume.unlink()
+    _defect(_judged(cfg, before), "local/volume.json")
+    volume.write_bytes(kept[0])
+    os.utime(volume, ns=(kept[1].st_atime_ns, kept[1].st_mtime_ns))
+    _moved(_judged(cfg, before))
     old[0].mkdir()
     (old[0] / "capture.json").write_text("{}")
     _defect(_judged(cfg, before), (old[0] / "capture.json").relative_to(_state(cfg)).as_posix())
@@ -453,11 +478,31 @@ def test_what_a_folder_holds_is_its_files_names_sizes_and_times(tmp_path, monkey
         seen.add(file_steps.held_in(held))
     assert len(seen) == 5
 
+    (held / "three").write_bytes(b"3")
+    real = os.lstat
+
     def refuses(path):
-        raise PermissionError(path)
+        if str(path).endswith("three"):
+            raise PermissionError(path)
+        return real(path)
 
     monkeypatch.setattr(file_steps.os, "lstat", refuses)
     assert file_steps.held_in(held) == ""
+
+
+def test_a_name_that_is_no_text_stops_no_pass(swiping):
+    """A snapshot copies what the library state holds, a name this machine cannot spell included."""
+    cfg, sending = swiping
+    queue = _state(cfg) / "coupled" / "made up"
+    queue.mkdir()
+    try:
+        (queue / os.fsdecode(b"bad\xff.json")).write_text("{}")
+    except OSError:
+        pytest.skip("this volume takes no such name")
+    before = rehearsal_scoped.state_listing(cfg)
+    sending(HAND_MARK)
+    assert tags.read_tag(_file(cfg, "1"), "genrehand")
+    _moved(_judged(cfg, before))
 
 
 def test_a_snapshot_is_noted_once_and_as_it_was_before_the_first_file(cfg, tmp_path):

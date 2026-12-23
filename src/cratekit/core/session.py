@@ -34,6 +34,7 @@ import logging
 import os
 import re
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
@@ -266,6 +267,11 @@ class ChangeSummary:
 # ---------------------------------------------------------------------------
 
 
+#: The sessions whose record this thread wrote (R-3001), so a rehearsal's own write of one
+#: is told from another process's.
+_WRITTEN: ContextVar[frozenset[str]] = ContextVar("cratekit_session_records_written", default=frozenset())
+
+
 @dataclass
 class SessionRecord:
     """One destructive session, as the log holds it.
@@ -295,6 +301,11 @@ class SessionRecord:
     @property
     def terminal(self) -> bool:
         return self.state in TERMINAL_STATES
+
+    def written_here(self) -> bool:
+        """Whether this thread ever wrote this session's record through :func:`write_record`
+        (R-3001). It words a rehearsal's refusal and never lets a write through."""
+        return self.session_id in _WRITTEN.get()
 
     def committed_sources(self) -> tuple[str, ...]:
         return tuple(
@@ -384,6 +395,7 @@ def write_record(record: SessionRecord, cfg: config.Config) -> Path:
     """Persist one session record atomically, owner-readable only (P1), since a
     torn record is a session nobody can restore from."""
     path = log_path(record.session_id, cfg)
+    _WRITTEN.set(_WRITTEN.get() | {record.session_id})
     config.atomic_write_bytes(
         json.dumps(record.to_json(), indent=2, sort_keys=True).encode("utf-8") + b"\n", path
     )

@@ -344,10 +344,10 @@ def _by_a_swipe_pass(
     A hand mark leaves the database as it was, so its state files alone say a pass
     ran. ONLY A RECORD MADE SINCE ``before`` AND HOLDING A STEP VOUCHES, under its
     own id: nothing notes one while a rehearsal's body runs in the process
-    (:mod:`cratekit.swipe.file_steps`), so none is the rehearsal's. One abandoned
-    does not, since any process may abandon a dead one's. It vouches for itself;
-    for the snapshot it took, a folder no capture is made over, where it holds what it
-    held when taken;
+    (:mod:`cratekit.swipe.file_steps`), so none is the rehearsal's. One this thread
+    wrote too does not (``SessionRecord.written_here``), nor one abandoned, since any
+    process may abandon a dead one's. It vouches for itself; for the snapshot it took,
+    a folder no capture is made over, where it holds what it held at the first step;
     for a capture its close pruned, where it is gone; and for a state file its
     steps lead from what ``before`` lists to what is there now.
     """
@@ -364,25 +364,26 @@ def _by_a_swipe_pass(
         with suppress(AttributeError, KeyError, TypeError, ValueError):
             if (
                 f"{rehearsal.slug(record.session_id)}.json" != file
+                or record.written_here()
                 or record.state is session.SessionState.ABANDONED
                 or not apply.stepping([record])
             ):
                 continue
-            for path, taken in apply.files_stepped([record]).items():
-                # A listing holds a size and a time, and no inode.
-                steps.setdefault(path, {}).update(
-                    {was_at and was_at[:2]: is_at and is_at[:2] for was_at, is_at in taken.items()}
-                )
-            found.add(new[file])
+            # ALL OF IT READ BEFORE ANY OF IT VOUCHES.
+            stepped = apply.files_stepped([record])
             held, took = record.detail.get(file_steps.CAPTURE_KEY), Path(record.snapshot_path or "")
             inside = {name for name, path in paths.items() if path.is_relative_to(took)}
-            if held and held == file_steps.held_in(took):
-                found |= inside
             pruned = [Path(one) for one in record.detail.get(file_steps.PRUNED_KEY) or ()]
+            found |= {new[file]} | (inside if held and held == file_steps.held_in(took) else set())
             found |= {
                 name for name, path in paths.items()
                 if name not in now and any(path.is_relative_to(one) for one in pruned)
             }
+            for path, taken in stepped.items():
+                # A listing holds a size and a time, and no inode.
+                steps.setdefault(path, {}).update(
+                    {was_at and was_at[:2]: is_at and is_at[:2] for was_at, is_at in taken.items()}
+                )
     return [
         name for name, path in paths.items()
         if name in found

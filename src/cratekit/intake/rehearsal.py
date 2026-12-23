@@ -484,7 +484,9 @@ def logged_records(cfg: config.Config, names: Iterable[str]) -> Iterator[tuple[s
 
     log = config.state_path("session_log", cfg)
     for name in sorted(name for name in names if name.endswith(".json")):
-        with suppress(OSError, ValueError, KeyError, TypeError, AttributeError, CratekitError):
+        with suppress(
+            OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, CratekitError
+        ):
             yield name, session.SessionRecord.from_json(json.loads((log / name).read_text()))
 
 
