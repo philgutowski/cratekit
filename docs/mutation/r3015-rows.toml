@@ -212,3 +212,25 @@ old = '''
 new = '''
                 with nullcontext():
                     target'''
+
+[[rows]]
+id = "S6_a_record_made_again_part_way"
+description = "_by_another_verb: a step with no word of its record ends the check in a raw error"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+suppress(AttributeError, IndexError, KeyError,'''
+new = '''
+suppress(AttributeError, KeyError,'''
+
+[[rows]]
+id = "F12_a_path_no_file_has"
+description = "_stamp: a path holding a null stops the write it is noted beside"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
+old = '''
+    except (OSError, ValueError):'''
+new = '''
+    except OSError:'''

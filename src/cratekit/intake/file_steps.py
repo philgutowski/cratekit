@@ -85,7 +85,7 @@ def _stamp(path: Path | str) -> Stamp | None:
         found = os.lstat(path)
     except FileNotFoundError:
         return None
-    except OSError:
+    except (OSError, ValueError):  # the second for a path holding a null, which no file has
         return ()
     return (found.st_size, found.st_mtime_ns, found.st_ino)
 

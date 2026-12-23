@@ -500,20 +500,23 @@ def _at_the_second_file(monkeypatch, does) -> None:
     monkeypatch.setattr(deletion_run.candidate_rules, "recheck", looks)
 
 
-@pytest.mark.parametrize("between", ["none", "record", "tombstones"])
+@pytest.mark.parametrize("between", ["none", "record", "record gone", "tombstones"])
 def test_two_files_of_one_removal_are_followed_one_after_the_other(stopping, monkeypatch, between):
     cfg, stops, finishes = stopping
     record = stops("1", "2")
     before = rehearsal_scoped.state_listing(cfg)
-    touched = {"record": record, "tombstones": TOMBSTONES}.get(between)
-    _at_the_second_file(monkeypatch, lambda: touched and _again(_state(cfg) / touched))
+    does = {
+        "none": lambda: None, "record": lambda: _again(_state(cfg) / record),
+        "record gone": (_state(cfg) / record).unlink, "tombstones": lambda: _again(_state(cfg) / TOMBSTONES),
+    }
+    _at_the_second_file(monkeypatch, does[between])
     finishes()
     assert not _file(cfg, "1").exists() and not _file(cfg, "2").exists()
     cause = _judged(cfg, before)
     if between == "none":
         _moved(cause)
     else:
-        _defect(cause, *{"record": (record, TOMBSTONES), "tombstones": (TOMBSTONES,)}[between])
+        _defect(cause, *((TOMBSTONES,) if between == "tombstones" else (record, TOMBSTONES)))
 
 
 def test_a_removal_finished_in_two_passes_is_followed_from_what_the_rehearsal_listed(
@@ -805,6 +808,14 @@ def test_the_steps_before_the_listing_are_none_of_what_is_followed():
     record.detail[file_steps.KEY] = [
         {**_step([7, 3], 5), "path": "two"}, _step([10, 5], 20)]
     assert list(file_steps.since(record, (10, 5), (11, 20))) == ["one"]
+
+
+def test_a_path_no_file_can_have_is_no_step_and_stops_no_write(cfg):
+    record = session.SessionRecord(session_id="made-up", workflow="swipe-apply", started="")
+    ran = []
+    with file_steps.noted(cfg, record, "/made\0up"):
+        ran.append(1)
+    assert ran and file_steps.KEY not in record.detail
 
 
 def test_a_record_is_given_the_time_its_last_step_names(cfg, tmp_path):
