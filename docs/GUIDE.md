@@ -3296,7 +3296,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   listed mean the read is stale: that pair is left out with nothing written or
   recorded, every other pair still syncs, and the message names the command
   that tries it again a few minutes later (`crate sync pair PLAYLIST_ID` for a
-  pair already kept). An order still owed stays owed until then. If the read
+  pair already kept). A list from before a change that added as many tracks as it
+  took off is as long as the count, so for six hours after a pair's sync a list
+  that is not the one that sync left is asked about once more, and one that turns
+  out old is left out the same way, saying the pair `was synced lately and served`
+  other tracks (R-2942). A change of your own on Tidal still syncs, though it can
+  wait while Tidal serves the list two ways. An order still owed stays owed until then. If the read
   turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
   withholds the missing tracks, which `sync pair` says, removing and reordering
   nothing on that playlist. One new track put at the very front can still read

@@ -216,7 +216,10 @@ hour. A count and its tracks are therefore not one fact:
   writes gets a new `synced`, so recency alone would ask about every playlist of the
   next pass. A listing equal to what the last write left needs no asking; one that is
   not, within six hours of it, is asked for once more from offset 1
-  (`listing.start_is_stale`), and must be answered its own rows from its second on.
+  (`listing.start_is_stale`), or on a long playlist from where it first differs,
+  since an addition goes to the end, and must be answered its own rows from there on.
+- **A held read's moment is its own field's.** `sync removed` renews the entry's
+  `read_at` and keeps the pair's field, so the pair's read carries its own.
 - **What it cannot see:** a swap of the first track alone, a read stale from offset 1
   as well, and a stale read equal to what the last write left, which hides a person's
   later edit. The version tag might tell all three; A297 has not read one yet.

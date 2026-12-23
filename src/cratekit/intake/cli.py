@@ -248,7 +248,7 @@ def list_playlist_readable(
     reference: str,
     *,
     current: bool = False,
-    explained: Callable[[Sequence[str]], bool] | None = None,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
 ) -> Readable:
     """:func:`list_playlist_declared`, with a row the reader refuses set aside, not fatal (U213).
 
@@ -256,7 +256,7 @@ def list_playlist_readable(
     with no title must not stop every other playlist. A single playlist verb
     keeps :func:`list_playlist_declared`, whose refusal is the answer there.
     ``current`` also reads the client's unpaged read beside the window (U226)
-    for a caller that plans a write from the order it reads, and ``explained``,
+    for a caller that plans a write from the order it reads, and ``doubt``,
     read only with it, doubts a listing as long as its count (R-2942).
 
     The listing as a whole still refuses where the declared reader does,
@@ -267,7 +267,7 @@ def list_playlist_readable(
     window = listing.WINDOW_AGREES
     if current:
         rows, short, window = label_cli.playlist_listing_judged(
-            found, reference, explained=explained
+            found, reference, doubt=doubt
         )
     else:
         rows, short = label_cli.playlist_listing_or_refuse(found, reference)

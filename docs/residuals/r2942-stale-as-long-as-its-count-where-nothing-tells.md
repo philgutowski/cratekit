@@ -4,8 +4,8 @@ found: while building R-2942, #1771, 2026-12-23.
 issue: yes
 ---
 
-**The mechanism.** `listing.start_is_stale` asks one read from offset 1 of a
-listing as long as its count, for a pair synced under `LATELY` ago whose listing
+**The mechanism.** `listing.start_is_stale` asks one read from offset 1, or
+from where a long list first differs, of a listing as long as its count, for a pair synced under `LATELY` ago whose listing
 is not what that sync left. Three shapes pass it. A swap of the first track
 alone, since every later offset serves the tracks the old list holds too, as
 R-2940 records of a short listing. A read from offset 1 as stale as the one from

@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
+from cratekit.acquire import listing
 from cratekit.core.exit_codes import ExitCode
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs, tidal_account
-from cratekit.sync import pair_check, pair_cli, unavailable
+from cratekit.sync import pair_check, pair_cli, pair_held, unavailable
 from tests import outbound_fakes
 from tests._sync_builders import exited, failed
 from tests.cli_drive import drive
@@ -485,3 +487,89 @@ def test_a_continue_reads_its_own_writes_as_its_own_and_waits_on_an_older_list(w
     exited(drive(run))
     assert asked == [(100, 0), (None, 0)]
     assert world.account.playlists[account_id] == ["t6", "t1", "t3", "t4", "t5"]
+
+
+def test_a_change_past_the_first_page_is_asked_about_where_the_list_differs(world, monkeypatch):
+    """An addition goes to the end, so on a long playlist the page from offset 1 can miss it."""
+    monkeypatch.setitem(listing.PAGE_SIZES, "playlist_tracks", 2)
+    rekordbox, account_id = _pair(world, "Opener", "1", "2", "3", "4", "5")
+    old = list(world.account.playlists[account_id])
+    world.rekordbox_remove(rekordbox, "4")
+    world.rekordbox_add(rekordbox, "6")
+    exited(sync())
+    asked = _served_from_before(world, monkeypatch, {account_id: old})
+    envelope = exited(sync())
+    assert _codes(envelope) == {pair_cli.LEFT_OUT} and asked[-1] == (2, 3)
+    assert world.held(rekordbox) == ["1", "2", "3", "5", "6"]
+
+
+# ── what the record says the last write left ────────────────────────────────
+
+NOW = datetime(2026, 1, 2, tzinfo=UTC)
+
+
+def _left(monkeypatch, *, synced: str, write=None, kept_off=()):
+    monkeypatch.setattr(unavailable, "now", lambda: NOW)
+    held = pairs.Pair(
+        "pl-1", "10", "One", "", synced=synced, account=("a", "b", "c"), kept_off=kept_off
+    )
+    reader = SimpleNamespace(stopped_write=lambda account_id, held: write)
+    return pair_held.left_by(reader, SimpleNamespace(account_id="pl-1"), held)
+
+
+def _ago(hours: float) -> datetime:
+    return NOW - timedelta(hours=hours)
+
+
+def test_a_sync_whose_moment_does_not_read_is_taken_as_lately(monkeypatch):
+    assert _left(monkeypatch, synced="not a moment") is not None
+    assert _left(monkeypatch, synced=_ago(7).isoformat()) is None
+
+
+@pytest.mark.parametrize(
+    ("began", "moving", "doubted"), [(1, None, True), (9, 1, True), (9, 8, False)]
+)
+def test_a_stopped_write_is_as_old_as_its_last_move_not_the_sync_before_it(
+    monkeypatch, began, moving, doubted
+):
+    write = SimpleNamespace(
+        at=_ago(began), moving_at=None if moving is None else _ago(moving),
+        start=("a", "c", "d"), target=("d", "a", "c"),
+    )
+    left = _left(monkeypatch, synced=_ago(48).isoformat(), write=write)
+    assert (left is not None) is doubted
+    if left is not None:
+        assert left.doubt(["a", "c", "d"]) is None and left.doubt(["d", "a", "c"]) is None
+        assert left.doubt(["a", "b", "c"]) == 1
+        assert left.doubt(["d", "c", "a"]) == 0
+
+
+def test_a_listing_is_doubted_from_where_it_first_differs(monkeypatch):
+    left = _left(monkeypatch, synced=_ago(1).isoformat(), kept_off=("c",))
+    assert left.doubt(["a", "b"]) is None, "a track kept off is on the record, never listed"
+    assert left.doubt(["a", "b", "a"]) is None, "a track listed twice is recorded once"
+    assert left.doubt(["a", "d"]) == 1
+    assert left.doubt(["a", "b", "d"]) == 2 and left.doubt(["a"]) == 1
+
+
+@pytest.mark.parametrize("wrote", [True, False], ids=["this-run", "the-sync-before"])
+@pytest.mark.parametrize(("hours", "doubted"), [(1, True), (7, False)])
+def test_the_check_doubts_by_the_latest_write_and_leaves_unread_tracks_out(
+    monkeypatch, wrote, hours, doubted
+):
+    monkeypatch.setattr(unavailable, "now", lambda: NOW)
+    one = SimpleNamespace(
+        target=SimpleNamespace(new=False), account_now=("a", "b"), account_adds=("d",),
+        account_removes=(), unread=(SimpleNamespace(remote_id="u"),), finishing_order=False,
+    )
+    when = _ago(hours).isoformat()
+    marks = {"account": when} if wrote else {}
+    steps = SimpleNamespace(has=lambda step: step in marks, get=marks.get)
+    monkeypatch.setattr(pair_check, "STEP_ACCOUNT", "account")
+    held = SimpleNamespace(synced=_ago(48).isoformat() if wrote else when)
+    doubt = pair_check._as_planned(one, steps, held)
+    assert (doubt is not None) is doubted
+    if doubt is not None:
+        assert doubt(["a", "u", "b"]) is None
+        assert doubt(["a", "b", "d"]) == (None if wrote else 2)
+        assert doubt(["a", "c"]) is not None

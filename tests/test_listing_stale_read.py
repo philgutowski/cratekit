@@ -268,6 +268,17 @@ def test_an_old_listing_is_not_what_a_read_from_its_second_track_serves(now, old
     assert listing.start_is_stale(Served(now), old)
 
 
+@pytest.mark.parametrize(("differs", "start"), [(0, 1), (100, 1), (101, 101), (150, 150)])
+def test_a_change_past_the_first_page_is_asked_about_where_it_is(differs, start):
+    now = _names(0, 200)
+    playlist = Served(now)
+    old = [*now[:differs], "gone", *now[differs + 1 :]]
+    if differs:
+        assert listing.start_is_stale(playlist, old, differs)
+    assert not listing.start_is_stale(playlist, now, differs)
+    assert set(playlist.asked) == {(100, start)}
+
+
 def test_a_swap_of_the_first_track_alone_is_not_seen():
     """The one shape no later offset shows, as R-2940 records of a short listing."""
     assert not listing.start_is_stale(Served(["d", "b", "c"]), ["a", "b", "c"])
@@ -293,10 +304,10 @@ def test_the_listing_judged_is_the_one_asked_about(first, whole, window, asked):
 
     playlist = Two(["a", "c", "d"])
     found = SimpleNamespace(playlist_for=lambda reference: playlist)
-    judged = label_cli.playlist_listing_judged(found, "pl-1", explained=lambda ids: False)
+    judged = label_cli.playlist_listing_judged(found, "pl-1", doubt=lambda ids: 0)
     assert judged[2] == window and playlist.asked == asked
     playlist.asked.clear()
-    label_cli.playlist_listing_judged(found, "pl-1", explained=lambda ids: True)
+    label_cli.playlist_listing_judged(found, "pl-1", doubt=lambda ids: None)
     assert (100, 1) not in playlist.asked
     playlist.asked.clear()
     label_cli.playlist_listing_judged(found, "pl-1")

@@ -55,6 +55,9 @@ from cratekit.sync import pair_stopped, removed, removed_kept, unavailable
 #: The field of a held read this verb owns, beside the fields ``sync removed`` reads.
 PAIR_KEY = "pair"
 
+#: R-2942. When the pair's own read was made, inside its field.
+READ_AT = "read_at"
+
 #: Raised whenever what the field holds changes, so an older build's read is read again.
 PAIR_READER = 1
 
@@ -79,15 +82,25 @@ class Left:
     #: A write since that stopped part way through its order, which that record is before.
     write: Any = None
 
-    def explains(self, ids: Sequence[str]) -> bool:
-        """Whether a listing of ``ids`` is the playlist as that write left it, its order included."""
-        now = tuple(dict.fromkeys(ids))
+    def doubt(self, ids: Sequence[str]) -> int | None:
+        """Where a listing of ``ids`` first is not the playlist as that write left it, else None."""
         if self.write is None:
-            return now == self.account
-        # Its moves may still be landing, which the plan judges by itself (U231).
-        return set(now) == set(self.write.start) and pair_stopped.reached(
-            self.write.start, self.write.target, now
-        )
+            # A track listed twice is recorded once.
+            same = tuple(dict.fromkeys(ids)) == self.account
+            return None if same else first_difference(ids, self.account)
+        there = set(self.write.start)
+        if set(ids) == there and pair_stopped.reached(self.write.start, self.write.target, ids):
+            # Its moves may still be landing, which the plan judges by itself (U231).
+            return None
+        return next((at for at, one in enumerate(ids) if one not in there), 0)
+
+
+def first_difference(ids: Sequence[str], expected: Sequence[str]) -> int | None:
+    """The first place two lists differ, one ending counted, or None when they are the same."""
+    if list(ids) == list(expected):
+        return None
+    pairs = enumerate(zip(ids, expected, strict=False))
+    return next((at for at, (one, other) in pairs if one != other), min(len(ids), len(expected)))
 
 
 def lately(at: datetime | None, now: datetime | None = None) -> bool:
@@ -186,6 +199,8 @@ class PairReads:
         ``left`` is what a write lately left: a read held from before it that is not
         that is never taken, since the account's listing can lag the write too (R-2942).
         """
+        from cratekit.sync import pair_read
+
         if fresh:
             return None
         mark = removed_kept.mark_of(shown)
@@ -195,8 +210,9 @@ class PairReads:
         found = readable_of(self.store.held(account_id, shown, PAIR_KEY))
         if found is None or len(found.order) != mark.tracks:
             return None
-        if left is not None and not left.explains(found.order):
-            read_at = self.store.read_at(account_id)
+        if left is not None and left.doubt(found.order) is not None:
+            # THE FIELD'S OWN MOMENT: another verb's read renews the entry's (U1115).
+            read_at = pair_read.moment(self.store.held(account_id, shown, PAIR_KEY).get(READ_AT))
             if read_at is None or read_at < left.at:
                 return None
         self.taken[account_id] = None
@@ -225,7 +241,7 @@ class PairReads:
             account_id,
             shown,
             removed.whole_listing(account_id, name, readable),
-            extra={PAIR_KEY: pair},
+            extra={PAIR_KEY: {**pair, READ_AT: read_at.isoformat()}},
             at=read_at,
         )
         if account_id in self.store.kept:
@@ -310,7 +326,7 @@ def read(reader: Any, target: Any, held: Any) -> intake_cli.Readable:
         return taken
     found = intake_cli.list_playlist_readable(
         reader.found, target.account_id, current=True,
-        explained=left.explains if left is not None else None,
+        doubt=left.doubt if left is not None else None,
     )
     reads.stage(target.account_id, shown, found)
     return found

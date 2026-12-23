@@ -822,14 +822,20 @@ def read_is_stale(
     return False
 
 
-def start_is_stale(playlist: Any, listed: Sequence[str], **retry: Any) -> bool:
+def start_is_stale(
+    playlist: Any, listed: Sequence[str], differs: int = 0, **retry: Any
+) -> bool:
     """Whether a listing NOT short of its count was served from before a change (R-2942).
 
     A change that adds as many tracks as it takes off leaves the old start as long
-    as the new count, so the length says nothing. One page is asked from offset 1,
-    where the provider was measured serving the playlist as it stands beside a
-    stale read from the start; a right listing is answered its own rows from its
-    second on, and anything else is a read of another moment.
+    as the new count, so the length says nothing. One page is asked from offset 1: a
+    read from offset 8 was measured serving the playlist as it stands beside a stale
+    one from the start, and offset 1 is taken to be the same. A right listing is
+    answered its own rows from there on, and anything else is of another moment.
+
+    ``differs`` is where the listing first is not what the caller expected. Past the
+    page from offset 1, that is where the page is asked from instead, since an
+    addition goes to the end of a long playlist and the page would not reach it.
 
     ONE REQUEST, so the caller asks only of a listing it has a reason to doubt. A
     swap of the first track alone is not seen, since every later offset agrees with
@@ -837,8 +843,9 @@ def start_is_stale(playlist: Any, listed: Sequence[str], **retry: Any) -> bool:
     as :func:`read_is_stale`.
     """
     size = PAGE_SIZES["playlist_tracks"]
-    page = fetch_with_retry(_paged_caller(playlist, "tracks"), limit=size, offset=1, **retry)
-    return [row_id(row) for row in page or []] != list(listed[1 : 1 + size])
+    start = differs if differs > size else 1
+    page = fetch_with_retry(_paged_caller(playlist, "tracks"), limit=size, offset=start, **retry)
+    return [row_id(row) for row in page or []] != list(listed[start : start + size])
 
 
 #: Every listing shape as name to wrapper. The test suite's guard reads it, so a new

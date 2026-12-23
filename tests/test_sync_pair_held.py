@@ -724,3 +724,32 @@ def test_a_persons_swap_read_since_the_last_sync_is_planned_from_its_held_read(s
     asked, _gate = _asked(stamped, lambda: exited(drive(VERB), ExitCode.DECISION_REQUIRED))
     assert asked == []
     assert stamped.held(rekordbox) == ["1", "2", "3"]
+
+
+def test_another_verbs_newer_read_does_not_make_the_pairs_older_one_current(
+    cfg, monkeypatch
+):
+    """``sync removed`` renews the entry and keeps the pair's field, read before the write."""
+    from cratekit.sync import removed
+
+    now = datetime.now(UTC)
+    shown = AccountPlaylist(
+        playlist_id="pl-1", name="One", tracks=2, updated=(now - timedelta(hours=9)).isoformat()
+    )
+    reads = pair_held.PairReads(cfg)
+    monkeypatch.setattr(unavailable, "now", lambda: now - timedelta(hours=2))
+    reads.stage("pl-1", shown, _readable())
+    reads.keep("pl-1")
+    reads.flush()
+    monkeypatch.setattr(unavailable, "now", lambda: now)
+    store = removed_kept.SyncedReads(cfg)
+    store.keep("pl-1", shown, removed.whole_listing("pl-1", "One", _readable()))
+    store.flush()
+    wrote = now - timedelta(hours=1)
+    other = pair_held.Left(at=wrote, account=("x", "y"))
+    same = pair_held.Left(at=wrote, account=_readable().order)
+    earlier = pair_held.Left(at=now - timedelta(hours=3), account=("x", "y"))
+    taken = pair_held.PairReads(cfg)
+    assert taken.take("pl-1", shown, left=other) is None
+    assert taken.take("pl-1", shown, left=same) == _readable()
+    assert taken.take("pl-1", shown, left=earlier) == _readable()

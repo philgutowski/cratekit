@@ -300,7 +300,7 @@ def check(
                 # READ AS THE PLAN READ IT (R-1264), with its unpaged read beside (U226).
                 listing = intake_cli.list_playlist_readable(
                     found, account_id, current=True,
-                    explained=_as_planned(one, of(one), document.pairs.get(account_id)),
+                    doubt=_as_planned(one, of(one), document.pairs.get(account_id)),
                 )
             except CratekitError as exc:
                 if exc.cause.reason not in BROUGHT_REASONS:
@@ -814,7 +814,7 @@ def _beyond(one: PairPlan, now: Sequence[str], *, ordering: bool = False) -> str
 
 
 def _as_planned(one: PairPlan, steps: PairSteps, held: Any) -> Any:
-    """Whether the check's listing is one it would write over, for a pair written lately, else None (R-2942).
+    """What tells where the check's listing is not one it would write over, None for a pair not written lately (R-2942).
 
     A LISTING THE CHECK WOULD REFUSE is asked about once more, since one served from
     before the pair's last write, as long as its count, would be said to have moved
@@ -833,13 +833,13 @@ def _as_planned(one: PairPlan, steps: PairSteps, held: Any) -> Any:
         return None
     unread = {named.remote_id for named in one.unread}
 
-    def explained(ids: Sequence[str]) -> bool:
+    def doubt(ids: Sequence[str]) -> int | None:
         now = tuple(track for track in dict.fromkeys(ids) if track not in unread)
         if one.target.new or steps.has(STEP_ACCOUNT):
-            return not _beyond(one, now, ordering=_ordered_by_this_run(one, steps))
-        return now == tuple(one.account_now)
+            return 0 if _beyond(one, now, ordering=_ordered_by_this_run(one, steps)) else None
+        return pair_held.first_difference(now, one.account_now)
 
-    return explained
+    return doubt
 
 
 

@@ -779,7 +779,7 @@ def playlist_listing_judged(
     found: catalogue.Catalogue,
     reference: str,
     *,
-    explained: Callable[[Sequence[str]], bool] | None = None,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
 ) -> tuple[list, catalogue.ListingShortfall | None, str]:
     """:func:`playlist_listing_or_refuse`, with the client's unpaged read beside the window (U226).
 
@@ -792,13 +792,13 @@ def playlist_listing_judged(
     asks past where they ended, and ``WINDOW_STALE`` rows must not be planned
     from either, nor their shortfall called withheld (R-2926).
 
-    ``explained`` is given by a caller that knows the playlist was written lately:
-    whether a listing's track ids are what it expects to find. One that is not
-    short and not explained may be the list from before that write, so
+    ``doubt`` is given by a caller that knows the playlist was written lately: where
+    a listing's track ids first are not what it expects, None when they are. One
+    that is not short and is doubted may be the list from before that write, so
     :func:`cratekit.acquire.listing.start_is_stale` asks once more, and it is
     ``WINDOW_STALE`` too (R-2942). Not given, nothing more is asked.
     """
-    return _listed(found, reference, current=True, explained=explained)
+    return _listed(found, reference, current=True, doubt=doubt)
 
 
 def _listed(
@@ -806,7 +806,7 @@ def _listed(
     reference: str,
     *,
     current: bool,
-    explained: Callable[[Sequence[str]], bool] | None = None,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
 ) -> tuple[list, catalogue.ListingShortfall | None, str]:
     """The two listings' one body and one boundary, see :func:`playlist_listing_or_refuse`."""
     with catalogue.translated(lambda exc: _refused(
@@ -835,9 +835,10 @@ def _listed(
             elif window == listing.WINDOW_AGREES and listing.read_is_stale(playlist, paged, pages):
                 window = listing.WINDOW_STALE
         short = catalogue.ListingShortfall.of(rows, declared)
-        if explained is not None and short is None and window != listing.WINDOW_LAGS:
+        if doubt is not None and short is None and window != listing.WINDOW_LAGS:
             ids = [listing.row_id(row) for row in rows]
-            if not explained(ids) and listing.start_is_stale(playlist, ids):
+            differs = doubt(ids)
+            if differs is not None and listing.start_is_stale(playlist, ids, differs):
                 window = listing.WINDOW_STALE
         return rows, short, window
 
