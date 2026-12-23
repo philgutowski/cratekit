@@ -107,17 +107,22 @@ playlist, each its URL, its id or its exact name on the account:
 
     crate --output json sync land --only "FIRST PLAYLIST" --only "SECOND PLAYLIST"
 
+For one playlist, `crate intake playlist REF --as-pass` (U1184) is the same
+pass, its envelope and its ways on `sync land`'s.
+
 It is an ordinary pass over those playlists, so everything below holds as
 written: their INBOX playlists, twins, marks and filing are a full pass's,
 and the next full pass does not take them again. Like every pass, it also
 lists and lands the tracks earlier taken playlists still owe, into their own
 INBOX playlists, and it leaves the downloads `crate organize` and `sync pair`
 queued for the next full pass. Never build the route by
-hand (`intake playlist`, `intake missing`, `acquire download`, `intake land`),
+hand (`intake playlist` without `--as-pass`, `intake missing`, `acquire
+download`, `intake land`),
 which lands one batch with no INBOX playlist per account playlist, no twin
 and no mark. A refusal `sync-only-refused` names each playlist it cannot take
 and has queued nothing. Where an earlier pass holds a named playlist, a step
-names that pass's `crate sync land --pass-run`, the way it lands; where a job
+names that pass's `crate sync land --pass-run`, the way it lands, or its mark
+when that pass already landed; where a job
 queued by hand holds it, a step names how to cancel that job, after which
 the same `--only` takes it as a pass. Every way on a stopped `--only` pass
 prints keeps its `--only`; never run a pass without it in its place. Carry
@@ -125,7 +130,7 @@ the refusal into the report.
 `data.summary.only.left` of the run that started the pass names the new
 playlists left for the next pass, which the report lists; keep it, since a
 pass continued with `--pass-run` alone, as any pass is, does not list the
-account again and carries no `only`.
+account again and carries `only.taken` with no `left`.
 
 One verb runs the whole pass: `sync all`, the intake jobs it queued, the
 missing list, the download, then the tail of `tag folder`, `tag guess`,

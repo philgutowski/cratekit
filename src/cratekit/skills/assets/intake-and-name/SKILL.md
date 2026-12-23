@@ -25,7 +25,9 @@ crate intake identify /path/to/recording.wav
 
 A set recording or a mix URL goes through the whole pipeline. A streaming
 playlist is its own verb because the tracks are already named and there is
-nothing to recognise. One file already on this machine has no remote work at all.
+nothing to recognise. With `--as-pass`, one new playlist of your own account is
+taken as a sync pass of one instead, and lands with its own playlist and mark. One
+file already on this machine has no remote work at all.
 Identification stops after it knows what is in the recording and downloads
 nothing.
 

@@ -310,6 +310,47 @@ def _plan_favorites(spec: sources.SourceSpec, ctx) -> _Plan:
     return plan
 
 
+def _kept_by_a_verb(cfg: config.Config) -> dict[str, frozenset[str]]:
+    """The account playlists a verb of this product keeps, by the sweep's own words."""
+    from cratekit.modules.outbound import ledger, pairs
+
+    return {
+        # THE YEAR PLAYLISTS ``label playlists`` BUILT ARE NEVER INTAKE (R-835).
+        "label_built": ledger.label_playlist_ids(cfg),
+        # NOR ARE THE SET PLAYLISTS ``export set`` MADE (R-837).
+        "set_built": ledger.set_playlist_ids(cfg),
+        # NOR ARE THE PLAYLISTS ``sync pair`` KEEPS (U130).
+        "paired": pairs.paired_ids(cfg),
+        # NOR IS THE SIDE A RELEASED PAIR LEFT ON THE ACCOUNT (U1211), read after the
+        # pairs, so one released between the two reads is still in the second.
+        "released": pairs.released_account_ids(cfg),
+        # NOR ARE THE PLAYLISTS ``crate organize`` MIRRORS (U147).
+        "mirrored": ledger.mirror_playlist_ids(cfg),
+    }
+
+
+def kept_from_a_pass(store, cfg: config.Config, job: jobs.Job, *, name: str):
+    """Why a pass would not take the playlist ``job`` is about were that job cancelled,
+    or None when it would (U1184). The sweep's own rule, over every other job; only
+    reads, and an unreadable record refuses."""
+    from cratekit.label.catalogue import AccountPlaylist
+    from cratekit.sync import playlists
+
+    others = [
+        one
+        for one in playlists.playlist_jobs(store, cfg, handler_key=job.handler_key)
+        if one.job_id != job.job_id
+    ]
+    cursor = playlists.WatermarkStore(cfg).read(playlists.SOURCE_ID)
+    return playlists.exclusion(
+        AccountPlaylist(playlists.recorded_as(job), name),
+        recorded={*(cursor.swept if cursor is not None else ()), *playlists.completed(others)},
+        in_flight=playlists.open_playlists(others),
+        taken=playlists.taken_ids(cfg),
+        **_kept_by_a_verb(cfg),
+    )
+
+
 def _plan_playlists(spec: sources.SourceSpec, ctx) -> _Plan:
     """List the account and decide every playlist. Queueing waits for the pass.
 
@@ -322,33 +363,15 @@ def _plan_playlists(spec: sources.SourceSpec, ctx) -> _Plan:
     cfg = _load()
     handler_key = str(spec.handler_key)
     found = catalogue.resolve(cfg)
-    # THE YEAR PLAYLISTS ``label playlists`` BUILT ARE NEVER INTAKE (R-835),
-    # read first so an unreadable ledger refuses this source.
-    from cratekit.modules.outbound import ledger
-
-    label_built = ledger.label_playlist_ids(cfg)
-    # NOR ARE THE SET PLAYLISTS ``export set`` MADE (R-837).
-    set_built = ledger.set_playlist_ids(cfg)
-    # NOR ARE THE PLAYLISTS ``sync pair`` KEEPS (U130).
-    from cratekit.modules.outbound import pairs
-
-    paired = pairs.paired_ids(cfg)
-    # NOR IS THE SIDE A RELEASED PAIR LEFT ON THE ACCOUNT (U1211), read after the
-    # pairs, so one released between the two reads is still in the second.
-    released = pairs.released_account_ids(cfg)
-    # NOR ARE THE PLAYLISTS ``crate organize`` MIRRORS (U147).
-    mirrored = ledger.mirror_playlist_ids(cfg)
+    # Read first, so an unreadable ledger refuses this source.
+    kept = _kept_by_a_verb(cfg)
     with jobs.open_store() as store:
         sweep = playlists.plan(
             store,
             cfg,
             found,
             handler_key=handler_key,
-            label_built=label_built,
-            set_built=set_built,
-            paired=paired,
-            released=released,
-            mirrored=mirrored,
+            **kept,
             # U1167. HANDED ONLY WHEN GIVEN, so a full pass calls the sweep as it did.
             **({"only": _only(ctx)} if _only(ctx) else {}),
         )
