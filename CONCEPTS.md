@@ -1351,7 +1351,7 @@ playlist, folder or heart.
 A label release the person listened to, recorded by `crate label heard` under
 `labels.<id>.heard` in `label_sync.json`. Left out of the dated playlist planned
 beside its year playlist; hearing its last release merges that dated playlist
-into the year and removes it.
+into the year and removes it, unless it holds a **withheld** track.
 
 ### Label debris
 An account playlist named `<label> LIBRARY` (case sensitive suffix), excluded

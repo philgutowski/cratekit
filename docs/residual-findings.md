@@ -1361,6 +1361,8 @@ not served can be sent again, and the client asks the provider to skip one it ho
 
 ## R-2967. label heard removes a dated playlist that holds a track the provider withholds, and names no track it left behind
 
+**Closed 2026-12-23, #1784.** A dated playlist the provider does not list whole has its listed tracks merged and is kept, and the gate and the report say how many it counts and does not list (`docs/restart/r2967.md`).
+
 **Found:** at the second review of R-2939, #1770, 2026-12-23.
 
 **The mechanism.** `label heard` (`src/cratekit/label/heard.py`) merges the tracks the dated playlist

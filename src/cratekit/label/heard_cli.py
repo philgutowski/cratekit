@@ -23,6 +23,9 @@ from cratekit.label import registry as labels
 #: What the gate screen and the warning say about the rekordbox half.
 TREE_UNCHANGED = "label-heard-tree-unchanged"
 
+#: The provider counts tracks on the dated playlist that it does not list (R-2967).
+NOT_LISTED = "label-heard-tracks-not-listed"
+
 
 def build_heard(parser, entry) -> None:
     del entry
@@ -51,6 +54,7 @@ def _shown(planned: heard.HeardPlan | None, *, name: str) -> dict[str, Any]:
     return {
         "label": planned.label,
         "dated playlist": f"{planned.name}: {planned.action}",
+        **({"not listed": _unlisted(planned)} if planned.unlisted_said else {}),
         "releases": (
             f"{len(planned.releases)} in the playlist; {len(planned.newly)} marked heard "
             f"now, {len(planned.target) - len(planned.newly)} already heard, "
@@ -75,12 +79,26 @@ def _shown(planned: heard.HeardPlan | None, *, name: str) -> dict[str, Any]:
     }
 
 
-def _tree_warning() -> dict[str, str]:
-    return {"code": TREE_UNCHANGED, "message": heard.TREE_SAID}
+def _unlisted(planned: heard.HeardPlan) -> str:
+    """The tracks counted and not listed, and what becomes of the playlist holding them."""
+    way_on = (
+        "; it is removed by a later run that lists it whole, or by you on the account"
+        if planned.held_back
+        else ""
+    )
+    return f"{planned.unlisted_said}, so the playlist stays on the account{way_on}"
+
+
+def _warnings(planned: heard.HeardPlan) -> list[dict[str, str]]:
+    """What every run over a dated playlist says, one that writes nothing included."""
+    said = [{"code": TREE_UNCHANGED, "message": heard.TREE_SAID}]
+    if planned.unlisted_said:
+        said.append({"code": NOT_LISTED, "message": _unlisted(planned)})
+    return said
 
 
 def _applied_warnings(planned: heard.HeardPlan, done: heard.Heard) -> list[dict[str, str]]:
-    warnings = [_tree_warning()]
+    warnings = _warnings(planned)
     if done.missing:
         left = "the playlist was left on the account with them"
         message = (
@@ -118,11 +136,11 @@ def label_heard(ctx) -> Envelope:
     if planned is None:
         return playlists_cli.not_followed(ctx, payload, name)
     if option != "apply" or not planned.writes:
-        return ctx.envelope(data=payload, outcome=Outcome.NO_OP, warnings=[_tree_warning()])
+        return ctx.envelope(data=payload, outcome=Outcome.NO_OP, warnings=_warnings(planned))
     done = heard.apply(cfg, remote, planned)
     written = {"added": done.added, "taken off": done.taken_off, "removed": done.removed}
     written.update(kept=done.kept, heard=done.recorded)
     return playlists_cli.applied(ctx, payload, written, _applied_warnings(planned, done))
 
 
-__all__ = ["TREE_UNCHANGED", "build_heard", "label_heard"]
+__all__ = ["NOT_LISTED", "TREE_UNCHANGED", "build_heard", "label_heard"]
