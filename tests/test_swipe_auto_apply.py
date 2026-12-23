@@ -854,7 +854,7 @@ def test_a_file_in_a_subfolder_is_said_with_the_folder_above_it(
         assert f"changed the live folder {held.parent}, the live folder {held}, which" in cause.message
 
 
-@pytest.mark.parametrize("stray", ["none", "in it", "in another", "remade in it", "rewritten in it", "below it"])
+@pytest.mark.parametrize("stray", ["none", "in it", "in another", "remade in it", "rewritten in it", "gone from it", "below it"])
 def test_a_folder_nobody_watches_is_judged_by_what_left_it(
         tree, db, switched, tmp_path, offline, stray):
     """The folder above alone is watched, as a landing watches the year and never a batch in it."""
@@ -886,6 +886,8 @@ def test_a_folder_nobody_watches_is_judged_by_what_left_it(
         (held / "other.flac").replace(held / "kept.flac")
     elif stray == "rewritten in it":
         (held / "kept.flac").write_bytes(b"rewritten")
+    elif stray == "gone from it":
+        (held / "kept.flac").unlink()
     if stray == "none":
         _said_as_moved(_judged(before), cfg, music)
     else:
