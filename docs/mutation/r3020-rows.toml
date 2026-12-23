@@ -1,0 +1,266 @@
+name = "r3020"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_never_beside"
+description = "begin_order: a stop that skipped the rekordbox an earlier one wrote stands in its place"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                beside=not moves and one.finishing_folded and rekordbox_after is None,
+'''
+new = '''
+                beside=False,
+'''
+
+[[rows]]
+id = "R2_beside_though_it_wrote"
+description = "begin_order: a stop that wrote rekordbox itself is only read beside the earlier one"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                beside=not moves and one.finishing_folded and rekordbox_after is None,
+'''
+new = '''
+                beside=not moves and one.finishing_folded,
+'''
+
+[[rows]]
+id = "R3_beside_nothing_folded"
+description = "begin_order: a skipped stop is read only beside another where no earlier write is folded"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                beside=not moves and one.finishing_folded and rekordbox_after is None,
+'''
+new = '''
+                beside=not moves and rekordbox_after is None,
+'''
+
+[[rows]]
+id = "R4_beside_with_moves_next"
+description = "begin_order: a stop whose moves are sent next is read only beside the earlier one"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                beside=not moves and one.finishing_folded and rekordbox_after is None,
+'''
+new = '''
+                beside=one.finishing_folded and rekordbox_after is None,
+'''
+
+[[rows]]
+id = "R5_finishes_not_said"
+description = "begin_order: a stop does not say which stopped write it finishes"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                finishes=one.finishing if one.finishing_order else "",
+'''
+new = '''
+                finishes="",
+'''
+
+[[rows]]
+id = "R6_finishes_said_over_a_reorder"
+description = "begin_order: a stop that took the person's reorder says it finishes the earlier order"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                finishes=one.finishing if one.finishing_order else "",
+'''
+new = '''
+                finishes=one.finishing,
+'''
+
+[[rows]]
+id = "R7_order_never_kept"
+description = "_said_by_the_stopped: a run finishing a stopped order never keeps the order its own rows owe"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+    return tuple(one.account_order or ())[-len(one.account_adds) :] == tuple(one.account_adds)
+'''
+new = '''
+    return True
+'''
+
+[[rows]]
+id = "R8_rows_standing_last_recorded"
+description = "_said_by_the_stopped: a run whose rows stand last records its own order over the stopped one"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+    return tuple(one.account_order or ())[-len(one.account_adds) :] == tuple(one.account_adds)
+'''
+new = '''
+    return False
+'''
+
+[[rows]]
+id = "R9_beside_read_as_a_write"
+description = "stopped_writes: a stop read only beside another can be the one a plan reads"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+            if write.beside:
+                continue
+'''
+new = '''
+            if False:
+                continue
+'''
+
+[[rows]]
+id = "R10_owed_never_read"
+description = "stopped_writes: the order a later stop owed is not read beside the one that stands"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+        account_id: (began, _with_owed(write, finishing.get(account_id, ())))
+'''
+new = '''
+        account_id: (began, write)
+'''
+
+[[rows]]
+id = "R11_owed_of_another_run"
+description = "_with_owed: a stop that finished another write is read beside this one"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+    later = [one for one in finishing if one.finishes == write.run_id and one.at > write.at]
+'''
+new = '''
+    later = [one for one in finishing if one.at > write.at]
+'''
+
+[[rows]]
+id = "R12_owed_before_it"
+description = "_with_owed: a stop from before this write is read beside it"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+    later = [one for one in finishing if one.finishes == write.run_id and one.at > write.at]
+'''
+new = '''
+    later = [one for one in finishing if one.finishes == write.run_id]
+'''
+
+[[rows]]
+id = "R13_first_of_the_later"
+description = "_with_owed: the earliest later stop says the order, not the latest"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+    last = max(later, key=lambda one: one.at)
+'''
+new = '''
+    last = min(later, key=lambda one: one.at)
+'''
+
+[[rows]]
+id = "R14_plan_reads_the_first_order"
+description = "StoppedWrite.ordered: the order finished is the write's own though a later stop owed another"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+        return self.owed if self.owed is not None else self
+'''
+new = '''
+        return self
+'''
+
+[[rows]]
+id = "R15_target_of_the_first"
+description = "plan_pair: the account is read as the first stop's moves would leave it"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                    listed_order or account_now, ordered.target
+'''
+new = '''
+                    listed_order or account_now, stopped_write.target
+'''
+
+[[rows]]
+id = "R16_rekordbox_of_the_first"
+description = "plan_pair: rekordbox's change of order is read against the first stop's reading"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                as_key(content_id) for content_id, _row in ordered.rekordbox
+'''
+new = '''
+                as_key(content_id) for content_id, _row in stopped_write.rekordbox
+'''
+
+[[rows]]
+id = "R17_leader_of_the_first"
+description = "plan_pair: the side that led the first stop leads"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+            leader=ordered.leader,
+'''
+new = '''
+            leader=stopped_write.leader,
+'''
+
+[[rows]]
+id = "R18_unread_placed_by_the_first"
+description = "plan_pair: a track Tidal names no more is placed by the first stop's order"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                    stopped_write.ordered.target
+                    if not unread_moved
+'''
+new = '''
+                    stopped_write.target
+                    if not unread_moved
+'''
+
+[[rows]]
+id = "R19_moves_of_the_later"
+description = "stopped_writes: a later stop that sent no move hides one whose moves were sent (existing guard)"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+            if held is None or (write.pending, write.at) > (held[1].pending, held[1].at):
+'''
+new = '''
+            if held is None or write.at > held[1].at:
+'''
+
+[[rows]]
+id = "R20_fold_dropped"
+description = "plan_pair: what a stopped write put in rekordbox is not folded into the bases (existing guard)"
+file = "src/cratekit/sync/pair_plan.py"
+surface = "user"
+tests = ["tests/test_sync_pair_two_stops.py", "tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+    folded = stopped_write is not None and stopped_write.written and not first_sync
+'''
+new = '''
+    folded = False
+'''
