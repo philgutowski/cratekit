@@ -125,10 +125,10 @@ file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
 old = '''    if ordering is not None:
-        kept.append((*ordering, moved))
+        kept.append(ordering)
 '''
 new = '''    if ordering is not None and not steps:
-        kept.append((*ordering, moved))
+        kept.append(ordering)
 '''
 
 [[rows]]
@@ -148,8 +148,8 @@ description = "_left_there: the earlier of the two records is what was left"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
-old = '''    _at, tracks, moved = max(lately,'''
-new = '''    _at, tracks, moved = min(lately,'''
+old = '''    _at, tracks = max(lately,'''
+new = '''    _at, tracks = min(lately,'''
 
 [[rows]]
 id = "R14_past_six_hours"
@@ -204,13 +204,13 @@ new = '''        return pair_held'''
 
 [[rows]]
 id = "R19_moves_unread"
-description = "_left_there: moves this run sent are not read, so a first track they brought there is not thought of"
+description = "_left_there: only moves this run sent are thought of, not those of a run between"
 file = "src/cratekit/sync/pair_check.py"
 surface = "user"
 tests = ["tests/test_sync_pair_continue_stale.py", "tests/test_sync_pair_stale_read.py", "tests/test_sync_pair_failed_add_read_back.py"]
-old = '''    moved = step(STEP_MOVING) is not None
+old = '''    moved = step(STEP_ACCOUNT) is not None
 '''
-new = '''    moved = False
+new = '''    moved = step(STEP_MOVING) is not None
 '''
 
 [[rows]]
