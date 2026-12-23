@@ -76,7 +76,7 @@ from pathlib import Path
 from typing import Any
 
 from cratekit.cli.output import digest_of, timestamp
-from cratekit.core import config, rb_writer, session, taxonomy, tree_registry
+from cratekit.core import config, locations, rb_writer, session, taxonomy, tree_registry
 from cratekit.core.cause import CratekitError, refuse
 from cratekit.favorites import add, backfill, placement
 from cratekit.intake import rehearsal
@@ -211,6 +211,24 @@ def removed_by_swipe(records: Iterable[session.SessionRecord]) -> dict[int, tupl
             if isinstance(arrival, int) and row.get("content_id"):
                 named[arrival] = (str(row["content_id"]), record.session_id)
     return named
+
+
+def files_removed(cfg: config.Config, records: Iterable[session.SessionRecord]) -> frozenset[str]:
+    """Each file a recorded ``swipe apply`` removal took a row out for, as this machine spells it (R-2971).
+
+    A path the prefix map does not reach names no file here, so it is left out.
+    """
+    rules = trees.prefix_rules(cfg)
+    found = (
+        locations.resolve_recorded_path(
+            str((row.get("columns") or {}).get("FolderPath") or ""),
+            root=cfg.library.root, prefix_map=rules,
+        ).path
+        for record in records
+        if record.workflow == WORKFLOW
+        for row in (record.detail.get(RECORDED_REMOVALS_KEY) or {}).get("rows") or ()
+    )
+    return frozenset(locations.norm_for_compare(path) for path in found if path)
 
 
 def _gone(db: Any, content_id: str) -> bool:
@@ -845,7 +863,7 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 
 __all__ = [
-    "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "genre_half",
+    "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "files_removed", "genre_half",
     "UNATTENDED_KINDS", "identity", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
     "undone_after_removal", "waiting_work",
 ]

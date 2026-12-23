@@ -1,0 +1,373 @@
+name = "r2971"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_every_folder_excused"
+description = "_by_a_dislike: every difference is a dislike's, so the rehearsal's own move is excused"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    if before is None or after is None:
+        return False
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
+'''
+new = '''
+    if before is None or after is None:
+        return False
+    return True
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
+'''
+
+[[rows]]
+id = "A2_never_excused"
+description = "_by_a_dislike: no difference is a dislike's, the defect as before the card"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        if name not in now:
+            if _named(folder, name, files):
+'''
+new = '''
+        return False
+        if name not in now:
+            if _named(folder, name, files):
+'''
+
+[[rows]]
+id = "A3_any_file_gone"
+description = "_named: any file gone is a dislike's, named by a record or not"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    return any(locations.norm_for_compare(one) in files for one in spelled)
+'''
+new = '''
+    return bool(files) and any(spelled)
+'''
+
+[[rows]]
+id = "A4_no_sidecar"
+description = "_named: the file macOS keeps beside a track is not taken with it"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+for one in (name, name.removeprefix("._")))
+'''
+new = '''
+for one in (name,))
+'''
+
+[[rows]]
+id = "A5_not_normalised"
+description = "_named: a name a disk lists decomposed is not the one recorded"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    return any(locations.norm_for_compare(one) in files for one in spelled)
+'''
+new = '''
+    return any(one in files for one in spelled)
+'''
+
+[[rows]]
+id = "A6_subfolder_always"
+description = "_by_a_dislike: any subfolder that moved is excused"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+            if _only_left(path, was_within.get(path), now_within.get(path), files):
+'''
+new = '''
+            if True:
+'''
+
+[[rows]]
+id = "A7_subfolder_never"
+description = "_by_a_dislike: a subfolder a named file left is not excused in the folder above"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+            if _only_left(path, was_within.get(path), now_within.get(path), files):
+'''
+new = '''
+            if False:
+'''
+
+[[rows]]
+id = "A8_remade_subfolder"
+description = "_by_a_dislike: a subfolder made again in the place of one is judged as the one"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        elif name in was and was[name][3] == now[name][3]:
+'''
+new = '''
+        elif name in was:
+'''
+
+[[rows]]
+id = "A9_missing_folder"
+description = "_by_a_dislike: a watched folder that is gone, or new, is excused"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    if before is None or after is None:
+        return False
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
+'''
+new = '''
+    if before is None or after is None:
+        return True
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
+'''
+
+[[rows]]
+id = "B0_rewritten"
+description = "_only_left: a file rewritten in place beside the one that left is not read"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+{one[0]: one[3] if one[4] else one for one in rows or ()} for rows in (before, after)
+'''
+new = '''
+{one[0]: one[3] for one in rows or ()} for rows in (before, after)
+'''
+
+[[rows]]
+id = "B1_nothing_gone"
+description = "_only_left: a folder nothing left, its time moved, is a dislike's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        bool(gone)
+        and all(_named(folder, name, files) for name in gone)
+'''
+new = '''
+        all(_named(folder, name, files) for name in gone)
+'''
+
+[[rows]]
+id = "B2_other_gone"
+description = "_only_left: a folder another file left too is a dislike's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        and all(_named(folder, name, files) for name in gone)
+'''
+new = '''
+        and any(_named(folder, name, files) for name in gone)
+'''
+
+[[rows]]
+id = "B3_added"
+description = "_only_left: a file added beside the one that left, or put over another, is not read"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        and all(was.get(name) == one for name, one in now.items())
+'''
+new = '''
+        and True
+'''
+
+[[rows]]
+id = "D1_old_records"
+description = "_disliked_since: a record written before the rehearsal vouches too"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+for name, _size, _time in now - before.log if name.endswith(".json")}:
+'''
+new = '''
+for name, _size, _time in now if name.endswith(".json")}:
+'''
+
+[[rows]]
+id = "D2_unread_log_empty"
+description = "_logged: a log that cannot be read is an empty one"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    except OSError:
+        return None
+    return frozenset(found)
+'''
+new = '''
+    except OSError:
+        return frozenset()
+    return frozenset(found)
+'''
+
+[[rows]]
+id = "D3_record_not_an_object"
+description = "_disliked_since: a record that is no object ends the check in its own error"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+TypeError, AttributeError, CratekitError):
+'''
+new = '''
+TypeError, CratekitError):
+'''
+
+[[rows]]
+id = "U1_database_not_asked"
+description = "assert_untouched: a folder is excused with the database unmoved"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    files = _disliked_since(before) if moved and changed else frozenset()
+'''
+new = '''
+    files = _disliked_since(before) if changed else frozenset()
+'''
+
+[[rows]]
+id = "U2_folder_dropped"
+description = "assert_untouched: an excused folder is left out of the refusal"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        (beside if excused else wrote).append(f"the live folder {folder}")
+'''
+new = '''
+        if not excused:
+            wrote.append(f"the live folder {folder}")
+'''
+
+[[rows]]
+id = "U3_any_excused"
+description = "assert_untouched: one excused folder excuses every other"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    if wrote:
+        too = f"; {_and(beside)} moved while the rehearsal ran too" if beside else ""
+'''
+new = '''
+    if wrote and len(wrote) == len(changed):
+        too = f"; {_and(beside)} moved while the rehearsal ran too" if beside else ""
+'''
+
+[[rows]]
+id = "U4_database_once"
+description = "assert_untouched: the database is not read again after a folder that moved"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    if changed and not moved:
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "U5_folders_pass"
+description = "assert_untouched: a folder a dislike's file left passes"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    if not moved and not changed:
+        return
+'''
+new = '''
+    if not moved and not changed or (changed and _disliked_since(before)):
+        return
+'''
+
+[[rows]]
+id = "W1_log_read_last"
+description = "witness: the session log is read after the folders"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        cfg=cfg,
+        log=log,
+'''
+new = '''
+        cfg=cfg,
+        log=_logged(cfg) if folders else None,
+'''
+
+[[rows]]
+id = "W3_unreadable_raises"
+description = "_within: a folder nobody watches that cannot be read refuses the rehearsal"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    with suppress(OSError):
+        for one in [one.path for one in os.scandir(folder) if one.is_dir(follow_symlinks=False)]:
+            found[one] = listed.get(one)
+            if one not in listed:
+                with suppress(OSError):
+'''
+new = '''
+    if True:
+        for one in [one.path for one in os.scandir(folder) if one.is_dir(follow_symlinks=False)]:
+            found[one] = listed.get(one)
+            if one not in listed:
+                if True:
+'''
+
+[[rows]]
+id = "F1_any_workflow"
+description = "files_removed: another verb's removal vouches as a dislike does"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        if record.workflow == WORKFLOW
+        for row in (record.detail.get(RECORDED_REMOVALS_KEY) or {}).get("rows") or ()
+    )
+    return frozenset(locations.norm_for_compare(path) for path in found if path)
+'''
+new = '''
+        for row in (record.detail.get(RECORDED_REMOVALS_KEY) or {}).get("rows") or ()
+    )
+    return frozenset(locations.norm_for_compare(path) for path in found if path)
+'''
+
+[[rows]]
+id = "F2_stored_spelling"
+description = "files_removed: the stored spelling is compared, not the one this machine mounts"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+            root=cfg.library.root, prefix_map=rules,
+        ).path
+        for record in records
+'''
+new = '''
+            root="/", prefix_map=rules,
+        ).path
+        for record in records
+'''
+
+[[dropped]]
+id = "W2_unreadable_hides"
+description = "_within: the inner guard alone removed, so a folder that cannot be read hides those listed after it"
+reason = "Over the cap of 25. It reads as the defect and never passes. Seen by hand to redden test_a_folder_that_cannot_be_read_hides_none_listed_after_it."
