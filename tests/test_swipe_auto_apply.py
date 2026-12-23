@@ -32,6 +32,7 @@ from cratekit.swipe import answers, apply_cli, auto_apply, service, store
 from cratekit.swipe import apply as engine
 from tests.cli_drive import drive
 from tests.test_genre_favorites import DEEP, FAVORITES, SOURCE, _closed
+from tests.test_intake_land_native import silence as silence  # noqa: PLC0414
 from tests.test_session_ack_by_session import _backed_up
 from tests.test_swipe_apply import _database, _file, _rows, _sized, _states, _trashed
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
@@ -793,7 +794,7 @@ def test_a_file_gone_with_the_database_unmoved_is_the_defect_whatever_the_log_na
     _said_as_the_defect(_judged(now), cfg, _file(cfg, "1").parent, beside=False)
 
 
-@pytest.mark.parametrize("when", ["before", "after", "damaged"])
+@pytest.mark.parametrize("when", ["before", "after", "{", "[]", "null", '{"detail": 1}'])
 def test_a_session_log_that_cannot_be_read_vouches_for_nothing(
         tree, db, switched, tmp_path, offline, when):
     cfg = switched
@@ -809,9 +810,9 @@ def test_a_session_log_that_cannot_be_read_vouches_for_nothing(
         sending(("1", "dislike"))
         if when == "after":
             log.chmod(0)
-        elif when == "damaged":
+        elif when != "before":
             for one in log.glob("*.json"):
-                one.write_text("{")
+                one.write_text(when)
         cause = _judged(before)
     finally:
         log.chmod(held)
@@ -845,13 +846,130 @@ def test_a_file_in_a_subfolder_is_said_with_the_folder_above_it(
     if stray == "none":
         _said_as_moved(cause, cfg, held.parent, held)
     elif stray == "in it":
-        _said_as_the_defect(cause, cfg, held)
-        assert cause.detail["changed"][:2] == [
-            f"the live database {cfg.library.db_path}", f"the live folder {held.parent}"]
+        # Both, since what was added moved the time the folder above lists too.
+        assert f"changed the live folder {held.parent}, the live folder {held}, which" in cause.message
     elif stray == "remade":
         _said_as_the_defect(cause, cfg, held.parent)
     else:
         assert f"changed the live folder {held.parent}, the live folder {held}, which" in cause.message
+
+
+@pytest.mark.parametrize("stray", ["none", "in it", "in another", "remade in it", "below it"])
+def test_a_folder_nobody_watches_is_judged_by_what_left_it(
+        tree, db, switched, tmp_path, offline, stray):
+    """The folder above alone is watched, as a landing watches the year and never a batch in it."""
+    from cratekit.intake import rehearsal
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    music = _file(cfg, "1").parent
+    held, another = music / "Made Up", music / "Made Up 2"
+    at = held / "Deeper" if stray == "below it" else held
+    for one in (at, another):
+        one.mkdir(parents=True)
+    (held / "kept.flac").write_bytes(b"kept")
+    _file(cfg, "1").rename(at / "track 1.flac")
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'", (str(at / "track 1.flac"),))
+        conn.commit()
+    for one in (held, another):
+        os.utime(one, ns=(1, 1))
+    before = rehearsal.witness(cfg, (music,))
+    sending(("1", "dislike"), folder=str(at.relative_to(cfg.library.root)))
+    assert not (at / "track 1.flac").exists(), _last(cfg)
+    if stray in ("in it", "below it"):
+        (held / "new.flac").write_bytes(b"audio")
+    elif stray == "in another":
+        (another / "new.flac").write_bytes(b"audio")
+    elif stray == "remade in it":
+        (held / "other.flac").write_bytes(b"kept")
+        (held / "other.flac").replace(held / "kept.flac")
+    if stray == "none":
+        _said_as_moved(_judged(before), cfg, music)
+    else:
+        _said_as_the_defect(_judged(before), cfg, music)
+
+
+@pytest.mark.parametrize("stray", [False, True], ids=["the service alone", "its own apply too"])
+def test_a_dislike_in_an_earlier_batch_beside_a_landing_rehearsal_is_said_as_moved(
+        tree, db, switched, silence, offline, monkeypatch, stray):
+    """``crate intake land --rehearse`` watches the year's folder, not the batches in it."""
+    from cratekit.core import tree_registry
+    from cratekit.intake import landing, rehearsal
+    from tests import cutover_fixtures
+    from tests import test_intake_land_native as land
+
+    cfg = switched
+    sending = _phone(tree, db, cfg)
+    land._staging(cfg).mkdir(exist_ok=True)
+    root = cutover_fixtures.add_folder(cfg, land.DECLARED.intake.display)
+    tree_registry.write(cfg, tree.registry.with_record(tree_registry.TreeRecord(
+        tree_id=land.INTAKE, mode=tree_registry.Mode.DATABASE, cutover_on=land.TODAY, root_id=root,
+        source=tree_registry.DerivationSource.TAXONOMY)))
+    land._seed_binding_rows(cfg)
+    batch = land._music(cfg).parent / "01_02_26 older batch"
+    batch.mkdir(parents=True)
+    _file(cfg, "1").rename(batch / "track 1.flac")
+    with closing(sqlite3.connect(cfg.library.db_path)) as conn:
+        conn.execute("UPDATE djmdContent SET ContentLink = ?", (land.LIBRARY_LINK,))
+        conn.execute("UPDATE djmdContent SET FolderPath = ? WHERE ID = '1'", (str(batch / "track 1.flac"),))
+        conn.commit()
+    land._stage(cfg, silence, "One.flac")
+    opened, applied, sent = rehearsal.open_area, landing.apply_native, []
+
+    def beside(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        if not sent:
+            sent.append(1)
+            sending(("1", "dislike"), folder=str(batch.relative_to(cfg.library.root)))
+        return area
+
+    def stepping_out(*args, **kwargs):
+        done = applied(*args, **kwargs)
+        if stray:
+            (batch / "stray.flac").write_bytes(b"audio")
+        return done
+
+    monkeypatch.setattr(rehearsal, "open_area", beside)
+    monkeypatch.setattr(landing, "apply_native", stepping_out)
+    _code, out = drive(land._land("--rehearse"))
+    assert sent and not (batch / "track 1.flac").exists(), _last(cfg)
+    message = out["cause"]["message"]
+    if stray:
+        assert (batch / "stray.flac").exists(), message
+        assert out["cause"]["reason"] == "internal-error", message
+        assert f"a rehearsal changed the live folder {batch.parent}, which" in message
+    else:
+        assert out["cause"]["reason"] == "rehearsal-library-moved", message
+        assert f"and the live folder {batch.parent} moved while the rehearsal ran, so" in message
+
+
+def test_a_name_a_disk_lists_decomposed_is_the_name_recorded():
+    """macOS may list an accent as two characters where rekordbox records one."""
+    from cratekit.intake import rehearsal
+
+    listed = (("Caf\u0065\u0301.flac", 1, 1, 1, False),)
+    assert rehearsal._by_a_dislike(
+        "/made up", listed, (), frozenset({"/made up/Caf\u00e9.flac"}), {}, {})
+
+
+def test_a_record_renamed_away_as_the_log_is_read_hides_none_of_the_rest(cfg, monkeypatch):
+    """The atomic writer's temporary file: an empty reading would let every old record vouch."""
+    from cratekit.intake import rehearsal
+
+    log = session.log_dir(cfg)
+    log.mkdir(parents=True, exist_ok=True)
+    for name in ("a.json", "b.json.tmp"):
+        (log / name).write_text("{}")
+    read = Path.lstat
+
+    def vanishing(self):
+        if self.name == "b.json.tmp":
+            raise FileNotFoundError(self)
+        return read(self)
+
+    monkeypatch.setattr(Path, "lstat", vanishing)
+    assert {one[0] for one in rehearsal._logged(cfg)} == {"a.json"}
 
 
 def test_another_verbs_removal_vouches_for_nothing(tree, db, switched, tmp_path, offline):
@@ -892,9 +1010,9 @@ def test_the_file_macos_keeps_beside_a_track_leaves_with_it(tree, db, switched, 
     _said_as_the_defect(_judged(before), cfg, mine.parent)
 
 
-def test_a_dislike_that_lands_as_the_check_reads_never_reads_as_the_defect(
+def test_a_dislike_that_lands_as_the_check_reads_is_refused_as_moved(
         tree, db, switched, tmp_path, offline, monkeypatch):
-    """Applied once the database was read: the folders were read before it, and nothing had moved."""
+    """Applied once the database was read and before the folders were: it is read again after them."""
     from cratekit.intake import rehearsal
 
     cfg = switched
@@ -909,9 +1027,8 @@ def test_a_dislike_that_lands_as_the_check_reads_never_reads_as_the_defect(
         return found
 
     monkeypatch.setattr(rehearsal, "committed_content", then_a_dislike)
-    assert _judged(before) is None
-    assert not _file(cfg, "1").exists()
     _said_as_moved(_judged(before), cfg, _file(cfg, "1").parent)
+    assert not _file(cfg, "1").exists()
 
 
 def test_a_dislike_recorded_as_the_witness_reads_is_one_of_the_rehearsals_own_time(

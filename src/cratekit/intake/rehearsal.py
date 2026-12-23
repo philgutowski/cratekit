@@ -22,6 +22,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
+from stat import S_ISDIR
 from typing import Any
 
 from cratekit.core import config, locations, rb_writer
@@ -337,8 +338,8 @@ def remove(area: Area) -> None:
 # The live library, before and after
 
 
-#: A folder's entries, each its name, size, time and inode.
-Listing = tuple[tuple[str, int, int, int], ...]
+#: A folder's entries, each its name, size, time, inode and whether it is a folder.
+Listing = tuple[tuple[str, int, int, int, bool], ...]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -349,6 +350,9 @@ class Witness:
     #: What the database holds, by :func:`committed_content`; ``None`` where there is no file.
     content: str | None
     folders: tuple[tuple[str, Listing | None], ...]
+    #: Each folder directly in one of ``folders``, NEVER REFUSED FOR ITSELF: what it
+    #: held says whether a dislike alone moved the time ``folders`` lists it by.
+    within: Mapping[str, Listing | None]
     #: The library whose session log and prefix map say what a dislike took out.
     cfg: config.Config
     #: The live session log's records, ``None`` where it could not be read.
@@ -361,8 +365,18 @@ def _listed(folder: Path) -> Listing | None:
     rows = []
     for entry in sorted(folder.iterdir(), key=lambda p: p.name):
         stat = entry.lstat()
-        rows.append((entry.name, stat.st_size, stat.st_mtime_ns, stat.st_ino))
+        rows.append(
+            (entry.name, stat.st_size, stat.st_mtime_ns, stat.st_ino, S_ISDIR(stat.st_mode))
+        )
     return tuple(rows)
+
+
+def _within(listed: Mapping[str, Listing | None]) -> dict[str, Listing | None]:
+    """The listing of each folder directly in one ``listed``, read only where it is not there itself."""
+    inside = (
+        str(Path(folder, one[0])) for folder, rows in listed.items() for one in rows or () if one[4]
+    )
+    return {path: listed[path] if path in listed else _listed(Path(path)) for path in inside}
 
 
 def _logged(cfg: config.Config) -> frozenset[tuple[str, int, int]] | None:
@@ -390,10 +404,13 @@ def witness(cfg: config.Config, folders: Iterable[Path]) -> Witness:
     folders = tuple(folders)
     log = _logged(cfg) if folders else None
     database = rb_writer.live_db_path(cfg)
+    content = committed_content(database)
+    listed = {str(folder): _listed(folder) for folder in folders}
     return Witness(
         database=database,
-        content=committed_content(database),
-        folders=tuple((str(folder), _listed(folder)) for folder in folders),
+        content=content,
+        folders=tuple(listed.items()),
+        within=_within(listed),
         cfg=cfg,
         log=log,
     )
@@ -412,34 +429,54 @@ def _disliked_since(before: Witness) -> frozenset[str]:
     from cratekit.core import session  # noqa: PLC0415 - the session spine, read at the check
     from cratekit.swipe import apply  # noqa: PLC0415 - a toggle owns the package
 
-    log, records = config.state_path("session_log", before.cfg), []
+    log, files = config.state_path("session_log", before.cfg), set()
     for name in {name for name, _size, _time in now - before.log if name.endswith(".json")}:
         # One this build cannot read names no file, so its folder stays the defect.
-        with suppress(OSError, ValueError, KeyError, TypeError, CratekitError):
-            records.append(session.SessionRecord.from_json(json.loads((log / name).read_text())))
-    return apply.files_removed(before.cfg, records)
+        with suppress(OSError, ValueError, KeyError, TypeError, AttributeError, CratekitError):
+            record = session.SessionRecord.from_json(json.loads((log / name).read_text()))
+            files |= apply.files_removed(before.cfg, [record])
+    return frozenset(files)
+
+
+def _named(folder: str, name: str, files: frozenset[str]) -> bool:
+    """Whether the entry gone from ``folder`` is one of ``files``, or the ``._`` file
+    macOS keeps beside one on a volume with no extended attributes."""
+    spelled = (str(Path(folder, one)) for one in (name, name.removeprefix("._")))
+    return any(locations.norm_for_compare(one) in files for one in spelled)
+
+
+def _only_left(
+    folder: str, before: Listing | None, after: Listing | None, files: frozenset[str]
+) -> bool:
+    """Whether ``files`` leaving are what moved ``folder``'s own time: some gone, none other, none added."""
+    was, now = ({one[0]: one[3] for one in rows or ()} for rows in (before, after))
+    gone = was.keys() - now.keys()
+    return (
+        bool(gone)
+        and all(_named(folder, name, files) for name in gone)
+        and all(was.get(name) == inode for name, inode in now.items())
+    )
 
 
 def _by_a_dislike(
-    folder: str, before: Listing | None, after: Listing | None, files: frozenset[str]
+    folder: str, before: Listing | None, after: Listing | None, files: frozenset[str],
+    was_within: Mapping[str, Listing | None], now_within: Mapping[str, Listing | None],
 ) -> bool:
-    """Whether everything that moved in ``folder`` is one of ``files`` leaving it.
+    """Whether everything that moved in ``folder`` is one of ``files`` leaving it or a folder in it.
 
-    A file gone, the ``._`` file macOS keeps beside it on a volume with no
-    extended attributes, and a subfolder still there that held one. ANYTHING
-    ELSE, an entry added, rewritten or gone unnamed, is not a dislike's.
+    ANYTHING ELSE, an entry added, rewritten or gone unnamed, is not a
+    dislike's, and neither is a folder in it that anything else moved too.
     """
     if before is None or after is None:
         return False
     was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
     for name in {one[0] for one in set(before) ^ set(after)}:
-        path = locations.norm_for_compare(str(Path(folder, name)))
+        path = str(Path(folder, name))
         if name not in now:
-            beside = locations.norm_for_compare(str(Path(folder, name.removeprefix("._"))))
-            if path in files or beside in files:
+            if _named(folder, name, files):
                 continue
-        elif name in was and was[name][3] == now[name][3] and Path(folder, name).is_dir():
-            if any(one.startswith(path + os.sep) for one in files):
+        elif name in was and was[name][3] == now[name][3]:
+            if _only_left(path, was_within.get(path), now_within.get(path), files):
                 continue
         return False
     return True
@@ -456,22 +493,25 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
     the database moved too and a dislike applied meanwhile accounts for every
     difference in it (R-2971): that folder moved, as the database did.
 
-    The folders are read before the database, and the session log last: a
-    dislike commits its row, records it, then moves its file.
+    A dislike commits its row, records it, then moves its file, so where a
+    folder moved the database is read again after it, and the session log last.
     """
-    changed = [
-        (folder, listing, now)
+    moved = committed_content(before.database) != before.content
+    changed = {
+        folder: (listing, now)
         for folder, listing in before.folders
         if (now := _listed(Path(folder))) != listing
-    ]
-    moved = committed_content(before.database) != before.content
+    }
+    if changed and not moved:
+        moved = committed_content(before.database) != before.content
     if not moved and not changed:
         return
+    now_within = _within({folder: now for folder, (_was, now) in changed.items()})
     files = _disliked_since(before) if moved and changed else frozenset()
     beside = [f"the live database {before.database}"] if moved else []
     wrote = []
-    for folder, listing, now in changed:
-        excused = _by_a_dislike(folder, listing, now, files)
+    for folder, (listing, now) in changed.items():
+        excused = _by_a_dislike(folder, listing, now, files, before.within, now_within)
         (beside if excused else wrote).append(f"the live folder {folder}")
     kept = tuple(kept)
     area = f"; the rehearsal area is kept at {', '.join(map(str, kept))}" if kept else ""
