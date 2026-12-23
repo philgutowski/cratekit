@@ -240,7 +240,8 @@ def rehearse(
     U1178. ``folders`` are live folders listed before and after, each entry's
     name, size, time and inode, so a rehearsal that moved, renamed, trashed or
     rewrote a music file in one is refused as the defect it would be (R-1810,
-    R-1927). ``witness_state`` lists the live library state folder to the file
+    R-1927), and one a dislike's file left meanwhile as a library that moved
+    (R-2971). ``witness_state`` lists the live library state folder to the file
     too, as :func:`cratekit.intake.rehearsal_scoped.state_listing` does, so a
     rehearsal that wrote a live record is refused, and so is one a phone's
     answer arrived beside, said as that (R-2961). A folder named that is not

@@ -1251,7 +1251,10 @@ database holds before and after (U1209): another program that only opens or
 closes the library beside it changes nothing, and one that writes it, even
 where the write is still in the database's log, ends the rehearsal
 `rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
-to plan again. A rehearsal that lists the library state reads the phones'
+to plan again. A rehearsal that watches the music folders says the same of a
+folder a disliked track's file left meanwhile (R-2971), since the removal the
+swipe service records names that file; a watched folder that moved in any other
+way, or alone, is refused as a defect to report. A rehearsal that lists the library state reads the phones'
 answers store the same way (R-2961): a phone's request that only reads changes
 nothing, and one that writes it, an answer, a deal or a pairing, ends the
 rehearsal with the same refusal, saying the phones' answers store moved, with
