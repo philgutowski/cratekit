@@ -100,6 +100,13 @@ def _year_behind(built, old=None, now=NOW) -> Before:
     return _behind(built.cfg, built.monkeypatch, built.account, "pl-3", list(now), old)
 
 
+def _said_old(refused: dict, again: str, count: int) -> None:
+    """The plan's refusal, its own retry in the words and in the first step, not only appended after."""
+    said_stale(refused, again, declared=count, served=count)
+    way_on = f"wait a few minutes, then {again}"
+    assert way_on in refused["message"] and way_on in refused["remediation"]["steps"][0]
+
+
 def _approved(argv: list[str], gate: str, between) -> tuple[int, dict]:
     """The verb driven to its gate, ``between`` run, then the approved act."""
     code, asked = drive(argv)
@@ -129,7 +136,7 @@ def test_a_label_prune_over_an_old_list_as_long_as_the_count_refuses_and_writes_
     before = _shape(built.cfg)
     code, refused = drive(["label", "prune", LABEL])
     assert code not in (OK, ASKED), refused
-    said_stale(refused["cause"], LABEL_AGAIN, declared=4, served=4)
+    _said_old(refused["cause"], LABEL_AGAIN, 4)
     assert "'Kompakt 2023'" in refused["cause"]["message"]
     assert provider.removals == [] and _shape(built.cfg) == before
     # The provider caught up: the same prune takes both off, neither read as already off.
@@ -159,7 +166,7 @@ def test_an_export_prune_over_an_old_list_as_long_as_the_count_refuses_and_write
     before = ledger.exported_playlist(installed, outbound_fakes.CRATE)
     code, refused = drive(argv)
     assert code not in (OK, ASKED), refused
-    said_stale(refused["cause"], EXPORT_AGAIN, declared=3, served=3)
+    _said_old(refused["cause"], EXPORT_AGAIN, 3)
     assert provider.removals == []
     assert ledger.exported_playlist(installed, outbound_fakes.CRATE) == before
 
@@ -193,7 +200,7 @@ def test_a_label_prune_whose_removal_is_served_an_old_list_records_nothing(built
     _old_at_the_removal(built.account, built.monkeypatch, provider, OLD[: len(now)])
     code, refused = _approved(["label", "prune", LABEL], PRUNE, lambda: None)
     assert code not in (OK, ASKED), refused
-    said_stale(refused["cause"], LABEL_AGAIN, declared=len(now), served=len(now))
+    _said_old(refused["cause"], LABEL_AGAIN, len(now))
     assert "'Kompakt 2023'" in refused["cause"]["message"]
     assert provider.removals == [] and provider.members == now
     assert _shape(built.cfg) == before
@@ -205,7 +212,7 @@ def test_an_export_prune_whose_removal_is_served_an_old_list_records_nothing(ins
     _old_at_the_removal(account, monkeypatch, provider, OLD_CRATE)
     code, refused = _approved(argv, EXPORT_PRUNE, lambda: None)
     assert code not in (OK, ASKED), refused
-    said_stale(refused["cause"], EXPORT_AGAIN, declared=3, served=3)
+    _said_old(refused["cause"], EXPORT_AGAIN, 3)
     assert provider.removals == []
     assert ledger.exported_playlist(installed, outbound_fakes.CRATE) == before
 
@@ -217,7 +224,7 @@ def test_a_list_old_from_the_approved_act_on_records_nothing(built):
         ["label", "prune", LABEL], PRUNE, lambda: setattr(provider, "old", OLD)
     )
     assert code not in (OK, ASKED), refused
-    said_stale(refused["cause"], LABEL_AGAIN, declared=4, served=4)
+    _said_old(refused["cause"], LABEL_AGAIN, 4)
     assert provider.removals == [] and _shape(built.cfg) == before
 
 
@@ -241,12 +248,16 @@ def test_a_removal_refuses_an_old_reading_with_nothing_sent_and_asks_nothing_mor
     installed, asked
 ):
     provider = Before(["a", "b"], ["x", "a"])
+    account = _over(installed, provider)
     with pytest.raises(CratekitError) as refused:
-        _over(installed, provider).remove_tracks("mine", asked)
+        account.remove_tracks("mine", asked)
     cause = refused.value.cause
     assert (cause.reason, cause.scope) == ("outbound-remove-refused", Scope.SOURCE)
     assert cause.detail["problem"] == "read-stale" and provider.removals == []
-    provider.old, provider.reads = None, 0
+    # The old list is forgotten, so nothing this account does next goes on from it.
+    provider.old = None
+    assert account.playlist_tracks("mine") == ("a", "b")
+    provider.reads = 0
     # Nothing to take off: the window, the unpaged read and one from past the start.
     assert _over(installed, provider).remove_tracks("mine", ("c",)) == ("c",)
     assert provider.reads == 3
@@ -254,6 +265,12 @@ def test_a_removal_refuses_an_old_reading_with_nothing_sent_and_asks_nothing_mor
     provider.reads = 0
     assert _over(installed, provider).remove_tracks("mine", ("b",)) == ("b",)
     assert provider.reads == 4 and provider.members == ["a"]
+
+
+def test_a_playlist_emptied_by_hand_is_asked_once_more_and_reads_as_empty(installed):
+    provider = Before([])
+    listing = _over(installed, provider).playlist_listing("mine", leaving=("b",))
+    assert (listing.stale, listing.listed, provider.reads) == (False, 0, 2)
 
 
 def test_a_long_playlist_changed_past_its_first_page_is_asked_there_too(installed):

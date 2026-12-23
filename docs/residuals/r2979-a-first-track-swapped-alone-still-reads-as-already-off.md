@@ -10,11 +10,12 @@ the playlist differ in the first track alone, every later place agrees, as R-297
 `crate sync pair`; and a second read as old as the first agrees with it too. A track withheld as well
 makes the list short, which is judged as before.
 
-**Measured cost.** The first driven on the adapter over a stand in for the provider: a playlist of two
-whose first track was swapped for the one to take off, the old two served. The removal answered that
-the track was off with nothing sent, so a prune records it as pruned and it stays on. The product adds
+**Measured cost.** The first driven through both acts of `label prune` over a stand in for the
+provider, at the review: a year of three whose first track was swapped for the one to take off, the
+old three served. The prune ended clean and recorded it as pruned, and it stayed on. The product adds
 to the end of a playlist, so the track is first only where a person moved it there or the playlist
 holds one track. Never seen live.
 
-**Closes when:** a stale read can be told by something other than its tracks. A refusal here would
-hold every track a person truly took off. Ledger only.
+**Closes when:** a live reading shows something other than its tracks tells a stale read, such as the
+version tag. A refusal here would hold every track a person truly took off. Ledger only: it closes at
+an attended sitting alone.

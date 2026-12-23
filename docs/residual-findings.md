@@ -1632,6 +1632,8 @@ then: nothing in the container can settle it.
 
 ## R-2979. label prune and export prune read a stale playlist as long as its count as whole, so an approved prune records a track still on it as taken off and never plans it again
 
+**Closed 2026-12-23, #1801.** Both prunes ask once more from past the start before they call a track already off, and the removal's own first reading is asked the same way when a track it was asked for is missing from it; a stale answer refuses with nothing sent or recorded (`docs/restart/r2979.md`).
+
 **Found:** at the review of #1793, R-2974, 2026-12-23.
 
 **The mechanism.** R-2974 made both prunes refuse a playlist served stale, judged by

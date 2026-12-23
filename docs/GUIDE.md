@@ -1697,7 +1697,7 @@ crate match run /path/to/tracklist.txt
   long as the count, after a change that added as many as it took off: `label
   prune` and `export prune` ask once more before they call a track already off,
   and so does any verb taking tracks off a playlist when one of them is not on
-  it, refusing with nothing taken off or recorded. A track you moved off
+  it, refusing with nothing taken off that playlist or recorded for it. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while

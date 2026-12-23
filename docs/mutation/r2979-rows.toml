@@ -83,3 +83,14 @@ surface = "user"
 tests = ["tests/test_prune_stale_start.py", "tests/test_prune.py"]
 old = '''copy.copy(playlist), before):'''
 new = '''playlist, before):'''
+
+[[rows]]
+id = "A7_old_reading_remembered"
+description = "remove_tracks: the old list a removal refused on stays the playlist as this account knows it"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_prune_stale_start.py", "tests/test_prune.py"]
+old = '''            self._members.pop(identifier, None)
+            self._counted.pop(identifier, None)
+            raise _read_stale'''
+new = '''            raise _read_stale'''
