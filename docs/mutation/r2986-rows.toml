@@ -1,0 +1,219 @@
+name = "r2986"
+pass_kind = "full"
+
+[[rows]]
+id = "R1_edit_rule_reads_agreed_alone"
+description = "the edit rule reads the snapshot without the unconfirmed adds the account lists"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''agreed=mine.agreed if listing is None else edits.agreed_with('''
+new = '''agreed=mine.agreed if True else edits.agreed_with('''
+
+[[rows]]
+id = "R2_apply_records_nothing"
+description = "apply records no unconfirmed add"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''step.name, came.unconfirmed)'''
+new = '''step.name, ())'''
+
+[[rows]]
+id = "R3_untaken_reads_agreed_alone"
+description = "a retired playlist holding the mirror's own late add is read as holding an edit"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''agreed = agreed_with(entry.agreed, entry.unconfirmed, listing.names, listing.added) or frozenset()'''
+new = '''agreed = entry.agreed'''
+
+[[rows]]
+id = "R4_short_listing_forgets"
+description = "a short listing keeps no unconfirmed word"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''(frozenset(self.agreed or ()) | self.unconfirmed)'''
+new = '''frozenset(self.agreed or ())'''
+
+[[rows]]
+id = "R5_plan_drops_the_word"
+description = "the plan carries no unconfirmed add into its step"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''unconfirmed=frozenset(mine.unconfirmed),'''
+new = '''unconfirmed=frozenset(),'''
+
+[[rows]]
+id = "R6_landed_stays_unlisted"
+description = "a track asked again and landed under a short listing is still held as unlisted"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''step.unlisted(gone | put)'''
+new = '''step.unlisted(gone)'''
+
+[[rows]]
+id = "R7_any_time_is_the_products"
+description = "an add dated long after the ask is still read as the product's"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''if asked is None or at is None or at <= asked + ASKED_WITHIN:'''
+new = '''if True:'''
+
+[[rows]]
+id = "R8_unlisted_is_agreed"
+description = "an unconfirmed add the account does not list is agreed"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''set(unconfirmed) & set(listed)'''
+new = '''set(unconfirmed)'''
+
+[[rows]]
+id = "R9_unknown_time_is_a_persons"
+description = "an add with no time is read as a person's"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''if asked is None or at is None or at <='''
+new = '''if asked is not None and at is not None and at <='''
+
+[[rows]]
+id = "R10_word_kept_for_ever"
+description = "an unconfirmed add the account lacks is never forgotten"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''is not None and now <= asked + UNCONFIRMED_FOR)'''
+new = '''is not None)'''
+
+[[rows]]
+id = "R11_word_dropped_at_once"
+description = "an unconfirmed add the account lacks is forgotten at the first reading"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''now <= asked + UNCONFIRMED_FOR'''
+new = '''now <= asked'''
+
+[[rows]]
+id = "R12_held_loses_its_word"
+description = "a held track loses its unconfirmed word"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''        if track in kept
+        or (track not in on'''
+new = '''        if False
+        or (track not in on'''
+
+[[rows]]
+id = "R13_found_keeps_the_word"
+description = "a track the account holds keeps its unconfirmed word"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''or (track not in on and'''
+new = '''or (True and'''
+
+[[rows]]
+id = "R14_window_an_hour"
+description = "the word is kept an hour, less than a read was measured stale"
+file = "src/cratekit/modules/outbound/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''UNCONFIRMED_FOR = timedelta(hours=6)'''
+new = '''UNCONFIRMED_FOR = timedelta(hours=1)'''
+
+[[rows]]
+id = "R15_refused_keeps_the_word"
+description = "a track asked again and refused stays unconfirmed"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''if one not in wanted})
+        ledger._write'''
+new = '''if True})
+        ledger._write'''
+
+[[rows]]
+id = "R16_settled_keeps_the_word"
+description = "a track the library took an edit for stays unconfirmed"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''            if on:
+                _ask'''
+new = '''            if False:
+                _ask'''
+
+[[rows]]
+id = "R17_settled_off_loses_it"
+description = "a track settled as not on the account loses its word"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''            if on:
+                _ask'''
+new = '''            if True:
+                _ask'''
+
+[[rows]]
+id = "R18_agreed_never_settles"
+description = "the snapshot never settles the unconfirmed adds"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''_asked(entry), after, held, datetime.now(timezone.utc)
+            ))'''
+new = '''_asked(entry), (), _asked(entry), datetime.now(timezone.utc)
+            ))'''
+
+[[rows]]
+id = "R19_not_carried_through_a_write"
+description = "a ledger write drops every unconfirmed add"
+file = "src/cratekit/modules/outbound/ledger.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''**({"unconfirmed": asked} if (asked := _asked(record)) else {}),'''
+new = ''''''
+
+[[rows]]
+id = "R20_not_read"
+description = "the ledger reads no unconfirmed add"
+file = "src/cratekit/modules/outbound/ledger.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''unconfirmed=_asked(entry),'''
+new = ''''''
+
+[[rows]]
+id = "R21_overlay_takes_the_ledgers"
+description = "the apply reads the unconfirmed adds the ledger holds now"
+file = "src/cratekit/organize/mirror_frozen.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py", "tests/test_organize_mirror_frozen_u222.py"]
+old = '''agreed=held[1], unconfirmed=asked)'''
+new = '''agreed=held[1])'''
+
+[[rows]]
+id = "R22_frozen_empty"
+description = "the frozen plan carries no unconfirmed add"
+file = "src/cratekit/organize/mirror_frozen.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py", "tests/test_organize_mirror_frozen_u222.py"]
+old = '''{title: dict(one.unconfirmed) for'''
+new = '''{title: {} for'''
+
+[[rows]]
+id = "R23_record_replaces"
+description = "a later chunk's unconfirmed adds replace the earlier ones"
+file = "src/cratekit/modules/outbound/ledger_settle.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''{**_asked(entry), **dict.fromkeys(wanted, now)}'''
+new = '''dict.fromkeys(wanted, now)'''
