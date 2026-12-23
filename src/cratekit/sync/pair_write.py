@@ -807,7 +807,7 @@ def _write_account(
             steps.carry()
             if not came and not removed:
                 if one.account_order and not ordering and not _said_by_the_stopped(one, rekordbox_after):
-                    # R-3011. THE ORDER OWED IS KEPT, AND NOTHING ELSE: the request may have
+                    # R-3011. THE ORDER OWED IS KEPT, AND NOTHING SAID TO BE THERE: it may have
                     # landed all the same, and a new plan would read its track as placed last
                     # by a person. The list is said to be as it was before the write.
                     begin_order(None, add_failed=True)

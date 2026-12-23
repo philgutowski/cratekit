@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,7 +11,7 @@ from cratekit.cli.output import timestamp
 from cratekit.core import provider_gate
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs, tidal_account
-from cratekit.sync import held_plan, pair_stopped, pair_write, unavailable
+from cratekit.sync import held_plan, pair_read, pair_stopped, pair_write, unavailable
 from cratekit.sync.pair_model import STEP_ORDERING, UNCONFIRMED
 from tests import outbound_fakes
 from tests._sync_builders import exited, failed
@@ -620,3 +621,41 @@ def test_a_pair_made_on_the_account_whose_add_failed_is_not_recorded_empty(world
     exited(sync())
     assert pairs.PairStore(world.cfg).get(account_id).account == ("t4", "t5")
     assert world.held(rekordbox) == ["4", "5"]
+
+
+def _recorded(key: str = "pl-1", at: str = "2026-12-01T10:30:00+00:00", **steps) -> SimpleNamespace:
+    return SimpleNamespace(done={key: {"account": "2026-12-01T10:00:00+00:00", "asked": {"t3": at}, **steps}})
+
+
+@pytest.mark.parametrize(
+    ("record", "found"),
+    (
+        (_recorded(), {"t3"}),
+        (_recorded("pl-2"), set()),
+        (_recorded("new:Opener", made="pl-1"), {"t3"}),
+        (_recorded("new:Opener"), set()),
+        (_recorded(at="not a moment"), set()),
+        (_recorded(asked=["t3"]), set()),
+        (_recorded(account="not a moment"), set()),
+    ),
+    ids=("own", "another-pair", "made-by-it", "never-made", "unread-moment", "unread-tracks", "unread-start"),
+)
+def test_what_a_failed_add_asked_for_is_read_off_this_pairs_records_alone(record, found):
+    """A moment that does not read doubts nothing, or it would hold the pair for good."""
+    asked = pair_stopped.asked_lately(
+        [record], account_id="pl-1", since=lambda began: True, lately=lambda at: True,
+        new="new:", account="account", made="made", asked="asked",
+    )
+    assert asked == found
+
+
+@pytest.mark.parametrize(
+    ("marked", "synced", "after"),
+    (("09", "", True), ("11", "", False), ("08", "09", True), ("08", "10", False), ("08", "unread", False)),
+)
+def test_a_write_from_before_the_pairs_mark_or_snapshot_says_nothing_of_it(marked, synced, after):
+    held = SimpleNamespace(
+        marked=f"2026-12-01T{marked}:00:00+00:00",
+        synced=f"2026-12-01T{synced}:00:00+00:00" if synced else "",
+    )
+    assert pair_read.since_snapshot(held, datetime(2026, 12, 1, 10, tzinfo=UTC)) is after
