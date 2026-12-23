@@ -1,14 +1,15 @@
-"""``tag rows``, ``tag suggest`` and ``tag set`` on the rehearsal rule, EVERY WRITE (U1179).
+"""The tag verbs that write a genre on the rehearsal rule, EVERY WRITE (U1179, U1195).
 
-Every item these verbs write rewrites a genre that was there, on a row, on a
-file or on both, so every plan that writes is a change and its apply needs an
+Every item ``tag rows``, ``tag suggest``, ``tag set`` and ``tag campaign`` write
+rewrites a genre that was there, on a row, on a file or on both, or the
+campaign's taxonomy copy, so every plan that writes is a change and its apply needs an
 equal rehearsal of today's write code. The rule, its engine and its records
-are :mod:`cratekit.intake.rehearsal_verbs`'; this is the part the three
+are :mod:`cratekit.intake.rehearsal_verbs`'; this is the part the four
 handlers share, each holding its own ``VERB``.
 
 THE REFUSAL IS THE HANDLER'S, never the shared apply's: ``tag campaign`` calls
-``tag rows``' and ``tag suggest``'s apply under its own gate, and ``swipe
-apply`` reaches ``tag set``'s writer.
+``tag rows``' and ``tag suggest``'s apply under its own gate and refusal, and
+``swipe apply`` reaches ``tag set``'s writer.
 
 ``--rehearse`` runs the verb's own row half on the copy with its file half left
 out, held off besides (:mod:`cratekit.tagging.file_half`), and witnesses each
@@ -174,13 +175,16 @@ def rehearse(
     *, write: Callable[[config.Config], dict[str, Any]], code: str,
     said: Callable[[dict[str, Any]], str], nothing: dict[str, str],
     advisories: Sequence[dict[str, str]],
+    after: Callable[[dict[str, Any]], Sequence[dict[str, str]]] = lambda _facts: (),
 ) -> Envelope:
     """``--rehearse``: the plan's row half written on a copy, WITH NO MUSIC FILE
     WRITTEN, and recorded; a plan that writes nothing rehearses nothing.
 
     ``write`` is the verb's own apply with its file half left out, given the
     area's config, and answers the facts it read back. ``items`` are what the
-    plan writes, whose files' folders are witnessed before and after.
+    plan writes, whose files' folders are witnessed before and after. ``after`` is
+    what the verb says of the facts once the copy is checked, what it could not
+    rehearse above all.
     """
     _assert_the_gates_plan(ctx, stands)
     if not items:
@@ -205,7 +209,7 @@ def rehearse(
     )
     return ctx.envelope(
         data={**data, "totals": {**data["totals"], "rehearsal": facts}},
-        warnings=[warning(code, did), *advisories],
+        warnings=[warning(code, did), *after(facts), *advisories],
     )
 
 

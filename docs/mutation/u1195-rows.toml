@@ -1,0 +1,237 @@
+name = "u1195"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_refusal"
+description = "drop the refusal of an unrehearsed campaign"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''    stands.assert_may_apply(ctx, spec)'''
+new = '''    pass'''
+
+[[rows]]
+id = "A2_changes_unread"
+description = "read the plan as holding no change, so the rule skips it"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''        said=_changes(follow, plan, words),'''
+new = '''        said=(),'''
+
+[[rows]]
+id = "P1_pin"
+description = "the gate asked with no pin to the database file"
+file = "src/cratekit/tagging/rehearsed.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''context=shown, pinned=self.pinned)'''
+new = '''context=shown)'''
+
+[[rows]]
+id = "F1_rows_files"
+description = "the rows step not told to leave its files out"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''rows_cli.apply_plan(cfg, narrowed, files=files)'''
+new = '''rows_cli.apply_plan(cfg, narrowed)'''
+
+[[rows]]
+id = "F2_suggest_files"
+description = "the suggest step not told to leave its files out"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''suggest_cli.apply_plan(cfg, narrowed, files=files)'''
+new = '''suggest_cli.apply_plan(cfg, narrowed)'''
+
+[[rows]]
+id = "F3_word_files"
+description = "the words step not told to leave its files out"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''apply_alias(cfg, spec, run_id, planned, files=files)'''
+new = '''apply_alias(cfg, spec, run_id, planned)'''
+
+[[rows]]
+id = "F4_alias_switch"
+description = "apply_alias retags whatever its switch says"
+file = "src/cratekit/cli/verbs/taxonomy_word.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''    if not files:
+        return sentences
+'''
+new = ''''''
+
+[[rows]]
+id = "F5_retag_guard"
+description = "the retag not held off while a rehearsal runs"
+file = "src/cratekit/cli/verbs/taxonomy_word.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''    file_half.assert_free(len(items))
+'''
+new = ''''''
+
+[[rows]]
+id = "D1_same_plan"
+description = "the copy's plan not compared with the library's"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''        _assert_the_same(planned, again)
+'''
+new = ''''''
+
+[[rows]]
+id = "U2_waiting_unrecorded"
+description = "the rows not written are left out of the record"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''            "rows planned and not written": waiting,'''
+new = '''            "rows planned and not written": [],'''
+
+[[rows]]
+id = "K1_live_ask"
+description = "a rehearsal's own plan asks the catalogues"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''args, progress, ask=not rehearsing)'''
+new = '''args, progress)'''
+
+[[rows]]
+id = "K2_backlog_ask"
+description = "the backlog's plan asks whatever it was told"
+file = "src/cratekit/tagging/backlog_cli.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''plan_verbs.kept(cfg, declared, ask=ask)'''
+new = '''plan_verbs.kept(cfg, declared)'''
+
+[[rows]]
+id = "V1_whole"
+description = "an apply that left a listed row is recorded as proof"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "maintainer"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''whole=landed and _whole(steps)'''
+new = '''whole=True'''
+
+[[rows]]
+id = "V2_stopped"
+description = "a stopped rehearsal says what landed stays landed"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''_report(data, steps, before, after), files=files)'''
+new = '''_report(data, steps, before, after))'''
+
+[[rows]]
+id = "A3_words_not_named"
+description = "the refusal's command loses the run's answers"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''        *rehearsed.flags("--alias", args.alias or ()),
+'''
+new = ''''''
+
+[[rows]]
+id = "U1_waiting_unsaid"
+description = "the rows and files not written are not said on the screen"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''        return [*said, *_not_as_shown(ran)]'''
+new = '''        return _not_as_shown(ran)'''
+
+[[rows]]
+id = "U3_retagged_driven"
+description = "the rows whose file a word rewrites are driven on the copy"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''            key: genre for key, genre in followers.items() if key not in follow.retagged
+'''
+new = '''            key: genre for key, genre in followers.items()
+'''
+
+[[rows]]
+id = "U4_outside_root"
+description = "a file no word rewrites is read as retagged"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''        file_word = becomes.get(name, row.file_word)'''
+new = '''        file_word = becomes.get(name, genre)'''
+
+[[rows]]
+id = "U5_no_entry"
+description = "a genre the library has no entry for is promised"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''        elif genre not in listed:'''
+new = '''        elif False:'''
+
+[[rows]]
+id = "U6_gate_fact"
+description = "the gate does not say what a rehearsal leaves unwritten"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''    if unwritten:
+        facts'''
+new = '''    if False:
+        facts'''
+
+[[rows]]
+id = "H1_hand"
+description = "a row changed by hand is promised its file's word"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''        if judged is row_baseline.Verdict.HAND and not agreed:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "H2_hand_first_read"
+description = "the first step's own reading is not counted"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''        agreed = recorded and row.row_word == row.file_word'''
+new = '''        agreed = False'''
+
+[[rows]]
+id = "H3_hand_alone"
+description = "a hand row's file is said to be written when the step writes no row"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''copies if writes else {}'''
+new = '''copies'''
+
+[[rows]]
+id = "H4_left_unsaid"
+description = "the rows a retag leaves are not named in the rehearsal"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''{key: why for key, why in follow.left.items() if key in follow.retagged}'''
+new = '''{}'''
+
+[[rows]]
+id = "W1_witness"
+description = "the folder of a word's file is not witnessed"
+file = "src/cratekit/cli/verbs/tag_campaign.py"
+surface = "user"
+tests = ["tests/test_tag_campaign_rehearsal.py", "tests/test_tag_campaign.py", "tests/test_tag_rehearsals.py"]
+old = '''        found += [_Touched(str(root / item["path"])) for item in word.files]
+'''
+new = ''''''
