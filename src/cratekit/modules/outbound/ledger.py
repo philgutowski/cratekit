@@ -219,6 +219,7 @@ def _mirror_document(value: Mapping[str, Any]) -> dict[str, Any]:
                     else {}
                 ),
                 **({"unconfirmed": asked} if (asked := _asked(record)) else {}),
+                **({"removing": taking} if (taking := _listed(record, "removing")) else {}),
             }
             for title, record in (value.get("playlists") or {}).items()
             if isinstance(record, Mapping) and record.get("remote_id")
@@ -564,6 +565,10 @@ class MirrorPlaylist:
     #: before the add is sent (R-2992), kept by one left unconfirmed (R-2986). Never in ``agreed``: the next plan reads one the account lists as
     #: agreed, and asks again for one it does not.
     unconfirmed: Mapping[str, str] = field(default_factory=dict)
+    #: Tracks the mirror was taking off here and never heard back about (R-3004), written
+    #: before the removal is sent and still in ``agreed``: the next plan reads one a whole
+    #: listing lacks as the mirror's own removal, and one still listed as never taken off.
+    removing: frozenset[str] = frozenset()
     #: The rekordbox playlist it mirrors, by node id, or ``""`` before one is
     #: recorded (U1160); INBOX's batches carry none.
     node_id: str = ""
@@ -609,6 +614,7 @@ def mirror_folders(cfg: config.Config) -> dict[str, MirrorFolder]:
                         else None
                     ),
                     unconfirmed=_asked(entry),
+                    removing=frozenset(_listed(entry, "removing")),
                     node_id=str(entry.get("node_id") or ""),
                     account_title=str(entry.get("account_title") or ""),
                 )
@@ -745,7 +751,6 @@ from cratekit.modules.outbound.ledger_reserve import (  # noqa: E402, F401
 from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     forget_label_dated,
     forget_mirror_playlist,
-    forget_mirror_unconfirmed,
     forget_set_tracks,
     record_heart,
     record_label_pruned,
@@ -754,6 +759,7 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_mirror_links,
     record_mirror_misses,
     record_mirror_refused,
+    record_mirror_removing,
     record_mirror_unconfirmed,
     record_mirror_withdrawn,
     record_playlist_pruned,
@@ -762,5 +768,6 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_playlist_tracks,
     record_set_names,
     record_set_tracks,
+    settle_mirror_removal,
     settle_mirror_tracks,
 )

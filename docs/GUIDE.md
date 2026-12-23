@@ -4529,9 +4529,14 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   read as one you added, so nothing is filed or retagged for it, unless Tidal dates it more than an hour after the mirror asked: then you put it
   there, and it is taken as your edit. One you put there yourself within that hour,
   where the mirror's own add never landed, or where you had moved that add away and
-  put it back, cannot be told from the mirror's. This covers what the mirror adds: if
-  it stopped after taking a track off another playlist of the same folder, the next
-  organize can still read that removal as yours, so read its `mirror-edits` lines.
+  put it back, cannot be told from the mirror's.
+- A track the mirror took off a playlist is its own removal too, though a later write of
+  the same folder failed or the removal's own call raised after it landed (R-3004): a row
+  you file back is mirrored there again, and one you unfile is not filed back. Where the
+  removal raised and had not landed, a track you take off there yourself before the next
+  organize cannot be told from the mirror's, so if rekordbox files it there it is put back
+  once. If the mirror stopped with no word on whether it landed, a track you put back on
+  Tidal before the next organize is taken off again.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:
