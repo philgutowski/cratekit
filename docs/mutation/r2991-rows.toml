@@ -1,0 +1,173 @@
+name = "r2991"
+pass_kind = "full"
+
+[[rows]]
+id = "A1_removes_never_asked"
+description = "playlist_listing: a list a playlist would be removed on is not asked for again"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_label_heard.py", "tests/test_organize_root.py"]
+old = '''or (removes is not None and removes(ids))'''
+new = '''or (removes is not None and False)'''
+
+[[rows]]
+id = "A2_removes_not_told_the_tracks"
+description = "playlist_listing: every reader that could remove is asked for more, whatever the list says"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_label_heard.py", "tests/test_organize_root.py"]
+old = '''removes is not None and removes(ids)'''
+new = '''removes is not None'''
+
+[[rows]]
+id = "A3_short_list_asked"
+description = "playlist_listing: a list short of its count is asked from past its start, where a withheld first track moves every place"
+file = "src/cratekit/modules/outbound/tidal_reads.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_prune_stale_start.py"]
+old = '''if not stale and (declared is None or len(ids) >= declared):'''
+new = '''if not stale:'''
+
+[[rows]]
+id = "W1_remembered_list_trusted"
+description = "whole: a list remembered from a read nobody doubted answers a reader that would remove on it"
+file = "src/cratekit/modules/outbound/whole.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py"]
+old = '''if leaving or removes is not None or not'''
+new = '''if leaving or not'''
+
+[[rows]]
+id = "W2_remembered_list_calls_off"
+description = "whole: a list remembered from a read nobody doubted answers a reader that calls a track off"
+file = "src/cratekit/modules/outbound/whole.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py"]
+old = '''if leaving or removes is not None or not'''
+new = '''if removes is not None or not'''
+
+[[rows]]
+id = "H1_dated_removed_unasked"
+description = "heard.plan: the dated playlist is removed on a list nobody asked about"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_label_heard.py"]
+old = '''removing=not unheard)'''
+new = '''removing=False)'''
+
+[[rows]]
+id = "H2_dated_asked_when_it_stays"
+description = "heard.plan: a dated playlist that stays is asked once more"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_label_heard.py"]
+old = '''removing=not unheard)'''
+new = '''removing=True)'''
+
+[[rows]]
+id = "H3_year_vouches_unasked"
+description = "heard.plan: tracks leave the dated playlist on an old year's word"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_label_heard.py"]
+old = '''removes=lambda held: not vouched.isdisjoint(held),'''
+new = '''removes=lambda held: False,'''
+
+[[rows]]
+id = "H4_year_asked_when_nothing_leaves"
+description = "heard.plan: the year is asked once more though the dated playlist is kept"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_label_heard.py"]
+old = '''set() if action == KEEP else set(merging) - taken_away'''
+new = '''set(merging) - taken_away'''
+
+[[rows]]
+id = "D1_debris_planned_unasked"
+description = "_debris: a removal is planned on a list nobody asked about"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_organize_root.py"]
+old = '''removes=lambda listed: len(listed) == declared and held.issuperset(listed),'''
+new = '''removes=lambda listed: False,'''
+
+[[rows]]
+id = "D2_debris_left_asked"
+description = "_debris: a copy with a track filed nowhere is asked once more though it is left"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_organize_root.py"]
+old = '''len(listed) == declared and held.issuperset(listed)'''
+new = '''len(listed) == declared'''
+
+[[rows]]
+id = "D3_recheck_unasked"
+description = "_still_planned: the recheck before the removal takes an old list as long as the count"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_organize_root.py"]
+old = '''removes=lambda listed: {one for one in listed if one} <= set(row.tracks),'''
+new = '''removes=lambda listed: False,'''
+
+[[rows]]
+id = "D4_recheck_ignores_stale"
+description = "_still_planned: a stale list as long as its count is not short, so it is removed on"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_organize_root.py"]
+old = '''if now.stale or now.short:'''
+new = '''if now.short:'''
+
+[[rows]]
+id = "D5_recheck_asks_of_one_kept"
+description = "_still_planned: a copy holding a new track is asked once more though it is kept"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py", "tests/test_organize_root.py"]
+old = '''removes=lambda listed: {one for one in listed if one} <= set(row.tracks),'''
+new = '''removes=lambda listed: True,'''
+
+[[rows]]
+id = "S1_set_says_taken_off"
+description = "plan_set: a track is said as taken off from an old list"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py"]
+old = ''', leaving=recorded.added.intersection(wanted))'''
+new = ''')'''
+
+[[rows]]
+id = "S2_prune_says_taken_off"
+description = "plan_set: with --prune a track is said as taken off from an old list"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py"]
+old = '''origin=_ORIGIN, leaving=recorded.added).names'''
+new = '''origin=_ORIGIN).names'''
+
+[[rows]]
+id = "S3_unnamed_track_doubted"
+description = "plan_set: a track no row names is doubted without --prune, which says nothing of it"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py"]
+old = '''leaving=recorded.added.intersection(wanted))'''
+new = '''leaving=recorded.added)'''
+
+[[rows]]
+id = "B1_builder_says_taken_off"
+description = "from_sets.decide: a track is said as taken off from an old list"
+file = "src/cratekit/setbuilder/from_sets.py"
+surface = "user"
+tests = ["tests/test_old_list_readers.py"]
+old = '''leaving=kept.added.intersection(ids),'''
+new = '''leaving=(),'''
+
+[[rows]]
+id = "M1_mirror_reads_an_edit"
+description = "_read_edits: an agreed track an old list lacks is read as a person's removal"
+file = "src/cratekit/organize/account_mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_edits.py"]
+old = '''leaving=mine.agreed or ()'''
+new = '''leaving=()'''

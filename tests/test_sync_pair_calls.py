@@ -142,6 +142,19 @@ def test_an_unpaged_reads_requests_are_what_its_walk_asks(client, count, request
     assert client.counter.requests == requests == pair_calls.unpaged_calls(count)
 
 
+@pytest.mark.parametrize(
+    ("count", "requests"), [(0, 1), (1, 1), (2, 1), (101, 1), (102, 2), (201, 2), (202, 3)]
+)
+def test_a_removals_first_reading_is_asked_about_in_the_requests_the_adapter_makes(
+    client, count, requests
+):
+    """R-2990: from past its start, and again for each further hundred tracks."""
+    held = ids(1, count)
+    playlist = Playlist(client.counter, "acc", list(held))
+    assert not listing.unpaged_start_is_stale(playlist, held)
+    assert client.counter.requests == requests == pair_calls.start_calls(count)
+
+
 def test_the_estimators_chunks_are_the_adapters():
     assert pair_calls.ADD_CHUNK == tidal_account.ADD_CHUNK
     assert pair_calls.REMOVE_CHUNK == tidal_account.REMOVE_CHUNK
@@ -160,7 +173,7 @@ def test_a_made_playlist_filled_costs_its_make_and_its_fill(client, count):
 
 
 @pytest.mark.parametrize(
-    ("held", "removes", "adds"), [(250, 60, 120), (40, 0, 3), (40, 5, 0), (120, 51, 0), (0, 0, 2)]
+    ("held", "removes", "adds"), [(250, 60, 120), (40, 0, 3), (40, 5, 0), (120, 51, 0), (0, 0, 2), (1, 1, 0), (101, 1, 0), (102, 1, 0)]
 )
 def test_an_existing_playlists_removals_and_additions_cost_what_is_expected(
     client, held, removes, adds

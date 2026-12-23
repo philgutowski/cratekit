@@ -29,7 +29,9 @@ Layer: modules. It opens no database of its own and names no verb.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -477,11 +479,15 @@ class Written(row_defaults.RowsWritten):
     minted: str = ""
 
 
-def write_files(genre: str, items: Sequence[Item], *, on: date) -> FilesWritten:
+def write_files(
+    genre: str, items: Sequence[Item], *, on: date,
+    noting: Callable[[Path], AbstractContextManager[None]] = nullcontext,
+) -> FilesWritten:
     """Write the genre and its hand mark for ``on`` onto each item's file where
     the plan writes it, then read both back. EACH FILE IS READ AGAIN FIRST, and
     one no longer carrying the word the plan read is named and left. Nothing
-    raises for one file. REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1179)."""
+    raises for one file. REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1179).
+    Each write runs inside ``noting`` of its file, where a caller gives one."""
     file_half.assert_free(len(items))
     read_back: list[str] = []
     moved: list[str] = []
@@ -493,11 +499,14 @@ def write_files(genre: str, items: Sequence[Item], *, on: date) -> FilesWritten:
         if word != item.file or outcome == rows.FILE_UNREADABLE:
             moved.append(item.content_id)
             continue
-        if item.file_writes and not tags.write_tags(
-            path, {"genre": genre, hand_marks.mark_of("genre"): hand_marks.stamp(on)}
-        ):
-            failed.append(item.content_id)
-            continue
+        if item.file_writes:
+            with noting(path):
+                wrote = tags.write_tags(
+                    path, {"genre": genre, hand_marks.mark_of("genre"): hand_marks.stamp(on)}
+                )
+            if not wrote:
+                failed.append(item.content_id)
+                continue
         if rows._file_word(path)[0] != genre or (
             item.file_writes and hand_marks.read_mark(path, "genre") != hand_marks.stamp(on)
         ):
@@ -553,6 +562,7 @@ def apply_set(
     declared: taxonomy.Taxonomy,
     analysis_roots: Iterable[Path | str],
     files: bool = True,
+    noting: Callable[[session.SessionRecord, Path], AbstractContextManager[None]] | None = None,
 ) -> Written:
     """Write the plan inside one guarded session: every file's old genre into the
     record, the files, then the rows whose file read back, linked to the genre's
@@ -567,6 +577,9 @@ def apply_set(
     ``files`` is False only for A REHEARSAL ON A COPY OF THE DATABASE (U1179),
     whose rows name the library's own files: no file is written, every planned
     row is linked as its file would take, and ``Written.files`` names none.
+
+    ``noting`` is ``swipe apply``'s alone (R-2987): what notes each file written
+    in this session's record, for a rehearsal that watches the folder beside it.
     """
     if plan.mint:
         _assert_none_active(db, plan.genre)
@@ -590,7 +603,10 @@ def apply_set(
             item.before(_mark_before(item)) for item in writes if item.file_writes
         ]
         record, _capture = trees.attached_capture(gates, cfg, db)
-        took = write_files(plan.genre, writes, on=date.today()) if files else FilesWritten()
+        noted = nullcontext if noting is None else functools.partial(noting, record)
+        took = (
+            write_files(plan.genre, writes, on=date.today(), noting=noted) if files else FilesWritten()
+        )
         landed = frozenset(took.read_back if files else (item.content_id for item in writes))
         rowed = [item for item in writes if item.content_id in landed and item.row_writes]
         ids = [item.content_id for item in rowed]

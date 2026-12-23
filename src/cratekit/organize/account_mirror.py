@@ -693,19 +693,31 @@ def read(
 
 
 def _read_left_behind(reading: Reading) -> None:
-    """Read each playlist whose batch left its folder, once, and name what may hold an edit (R-2917)."""
+    """Read each playlist whose batch left its folder, once, and name what may hold an edit (R-2917).
+
+    An old list as long as the count could retire it with a track put on by hand, or
+    say one was taken off it that is there, so it is asked about before either
+    (R-2998). One holding every agreed track and another is said to be edited unasked.
+    """
     from cratekit.modules.outbound import mirror
 
-    def read_once(remote_id: str) -> Any:
+    def read_once(remote_id: str, entry: Any) -> Any:
         if remote_id not in reading.listings:
-            reading.listings[remote_id] = reading.account.playlist_listing(remote_id)
+            agreed = entry.agreed or frozenset()
+            # THE MIRROR'S OWN UNCONFIRMED ADD IS READ AS AGREED (R-2986), so it retires too.
+            ours = agreed.union(entry.unconfirmed)
+            reading.listings[remote_id] = reading.account.playlist_listing(
+                remote_id, leaving=agreed,
+                removes=lambda listed: entry.agreed is not None
+                and {one for one in listed if one} <= ours,
+            )
         return reading.listings[remote_id]
 
     reading.left_behind = tuple(
         {"playlist": name, "outcome": "not taken", "why": line}
         for folder in reading.library.folders
         for name, entry in mirror.departed(folder, reading.recorded.get(folder.name))
-        if (line := mirror.left_behind(name, folder.name, entry, read_once))
+        if (line := mirror.left_behind(name, folder.name, entry, lambda one, entry=entry: read_once(one, entry)))
     )
 
 
@@ -790,7 +802,11 @@ def _read_edits(cfg: config.Config, reading: Reading, links: dict[str, tuple[str
                 continue
             silent = ""
             try:
-                listing = reading.account.playlist_listing(mine.remote_id)
+                # AN AGREED TRACK IT LACKS IS READ AS TAKEN OFF BY A PERSON, so an old
+                # list as long as the count is asked about there (R-2991).
+                listing = reading.account.playlist_listing(
+                    mine.remote_id, leaving=mine.agreed or ()
+                )
             except CratekitError as exc:
                 listing = None
                 # ONE THE PROVIDER SAYS IT DOES NOT HAVE is gone on every run, and no

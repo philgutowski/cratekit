@@ -682,7 +682,7 @@ def test_the_recheck_reads_the_playlist_again_and_not_what_the_plan_remembered(
     provider.count, provider.reads = 3, 0
     done = root.apply(installed, world.account, planned)
     assert world.account.root_removed == [] and len(done.kept) == 1
-    assert provider.reads == 1
+    assert provider.reads == 1, "one that is kept was asked for once more"
 
 
 def test_a_debris_copy_deleted_since_the_plan_stops_no_other_removal(installed, world):
@@ -704,7 +704,7 @@ def test_a_rejected_session_at_the_recheck_fails_the_step_with_its_own_remedy(
     world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
     planned = world.kept(installed)
 
-    def rejected(_playlist_id):
+    def rejected(_playlist_id, **_doubts):
         raise refuse("credential-missing", "the session was rejected", origin=("test",))
 
     monkeypatch.setattr(world.account, "playlist_listing", rejected)
@@ -761,12 +761,15 @@ def test_a_debris_row_with_a_track_truly_withheld_reads_as_before(
     assert row.action == root.LEFT and said in row.why
 
 
-@pytest.mark.parametrize("playlist", ["year-1", "debris-1"])
-def test_a_debris_plan_over_whole_playlists_asks_one_read_of_each(
-    installed, world, monkeypatch, playlist
+@pytest.mark.parametrize(
+    ("playlist", "opened", "reads"), [("year-1", 2, 3), ("debris-1", 1, 2)]
+)
+def test_a_debris_plan_asks_what_goes_one_more_and_reads_the_year_that_says_so_again(
+    installed, world, monkeypatch, playlist, opened, reads
 ):
+    """The year is read before it is known whether anything goes on its word (R-2998)."""
     world.label_folder()
     world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
     provider = lagged(installed, monkeypatch, world.account, playlist, served=None)
     assert _rows(world.kept(installed))["debris-1"].action == root.REMOVE
-    assert (provider.opened, provider.reads) == (1, 1)
+    assert (provider.opened, provider.reads) == (opened, reads)

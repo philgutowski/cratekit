@@ -65,7 +65,7 @@ from __future__ import annotations
 
 import difflib
 import unicodedata
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -368,6 +368,14 @@ def synced(
     )
 
 
+def recorded_refs(found: Sequence[Downloaded]) -> dict[str, frozenset[str]]:
+    """Each downloaded playlist's recorded tracks by provider id, every pass of it together (R-2998)."""
+    refs: dict[str, set[str]] = {}
+    for one in found:
+        refs.setdefault(one.account, set()).update(row.wanted.ref for row in one.rows if row.wanted.ref)
+    return {account: frozenset(held) for account, held in refs.items()}
+
+
 def _held(tracks: Iterable[match.Wanted]) -> dict[str, frozenset[str]]:
     """The three identity sets a listing is asked by, over ``tracks``."""
     wanted = list(tracks)
@@ -459,13 +467,17 @@ def read_one(
     sightings: Mapping[str, unavailable.Sighting] | None = None,
     moment: datetime | None = None,
     names: Mapping[str, str] | None = None,
+    expected: Collection[str] = (),
 ) -> Listing:
     """One synced playlist read through the sweep's own reader, or why it is not read whole.
 
     ``sightings`` is the not found record before this run, ``moment`` when it
     asked, ``names`` names for unlisted playlists (U320). ``noted`` carries the
     record's entry after this read: a not found while unlisted is a sighting,
-    other failures leave it, and opening or being listed clears it.
+    other failures leave it, and opening or being listed clears it. ``expected``
+    is every track recorded on it by id: one it lacks would be called taken off, so
+    an old list as long as the count is asked about there, and is not read whole
+    (R-2998).
     """
     shown = listed.get(account)
     prior = (sightings or {}).get(account)
@@ -476,7 +488,8 @@ def read_one(
     )
     try:
         readable = intake_cli.list_playlist_readable(
-            found, account, again="run crate sync removed again"
+            found, account, again="run crate sync removed again",
+            doubt=provider_listing.lacking(expected),
         )
     except CratekitError as exc:
         if exc.cause.reason not in playlists.PER_PLAYLIST_REASONS:
@@ -668,25 +681,31 @@ def read_account(
     moment: datetime | None = None,
     names: Mapping[str, str] | None = None,
     kept: SyncedReads | None = None,
+    expected: Mapping[str, Collection[str]] | None = None,
 ) -> dict[str, Listing]:
     """Each playlist in ``wanted`` read once, against the account's listing read once.
 
     ``kept`` (R-1716) answers a playlist the account lists unchanged since a
     run read it whole, and keeps each read made now AS IT GOES, so a run the
-    call ceiling stops part way keeps what it read.
+    call ceiling stops part way keeps what it read. ``expected`` is each
+    playlist's recorded tracks for :func:`read_one`; A HELD READ THAT LACKS ONE
+    ANSWERS ONLY WHERE THAT ONE WAS ASKED ABOUT (R-2998), since another verb keeps
+    reads nobody doubted.
     """
     reads: dict[str, Listing] = {}
     for account in dict.fromkeys(wanted):
         shown = listed.get(account)
-        held = kept.get(account, shown) if kept is not None else None
+        due = frozenset((expected or {}).get(account, ()))
+        held = kept.get(account, shown, due) if kept is not None else None
         if held is not None:
             reads[account] = held
             continue
         reads[account] = read_one(
-            found, account, listed, recorded, sightings=sightings, moment=moment, names=names
+            found, account, listed, recorded, sightings=sightings, moment=moment, names=names,
+            expected=due,
         )
         if kept is not None:
-            kept.keep(account, shown, reads[account])
+            kept.keep(account, shown, reads[account], asked=due - reads[account].refs)
     return reads
 
 
@@ -1532,6 +1551,6 @@ __all__ = [
     "UNREADABLE", "Answer", "Downloaded", "Keeping", "Listing", "Removed", "RemovedPlan", "WORKFLOW",
     "account_listing", "apply_removed", "commit_removal", "downloaded", "identity", "in_yours", "job_playlists", "keep_nodes",
     "keep_refusals",
-    "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recording", "whole_listing", "withheld_only",
+    "memberships", "plan_removed", "read_account", "read_hearts", "read_one", "recorded_contents", "recorded_refs", "recording", "whole_listing", "withheld_only",
     "removals", "root_keys", "root_named", "same_name", "shadow_key", "synced"
 ]

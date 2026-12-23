@@ -1,0 +1,345 @@
+name = "r2987"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_every_folder_excused"
+description = "_by_a_swipe: every difference is the pass's, so the rehearsal's own move is excused"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
+    for name in {one[0]'''
+new = '''
+    return True
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
+    for name in {one[0]'''
+
+[[rows]]
+id = "A3_a_rewrite_is_never_the_passs"
+description = "_accounted: a file still there is never the pass's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        return swiped.led(path, was[name], now[name])
+'''
+new = '''
+        return False
+'''
+
+[[rows]]
+id = "A4_a_rewrite_by_name_alone"
+description = "led: a file any step names is the pass's, whatever it was and is"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+            if at not in steps:
+                return False
+'''
+new = '''
+            if at not in steps:
+                return bool(self.steps.get(locations.norm_for_compare(path)))
+'''
+
+[[rows]]
+id = "A5_the_end_unread"
+description = "led: a chain that starts at what the file was is enough, wherever it ends"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+            at = steps.pop(at)
+        return True
+'''
+new = '''
+            return True
+        return True
+'''
+
+[[rows]]
+id = "A6_one_step_only"
+description = "led: only the first step is followed, so a second pass over a file breaks it"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+            at = steps.pop(at)
+        return True
+'''
+new = '''
+            return steps.pop(at) == to
+        return True
+'''
+
+[[rows]]
+id = "A7_the_start_unread"
+description = "led: the chain may start at any step"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+            if at not in steps:
+                return False
+            at = steps.pop(at)
+'''
+new = '''
+            if not steps:
+                return False
+            at = steps.pop(at if at in steps else next(iter(steps)))
+'''
+
+[[rows]]
+id = "A8_a_gone_file_not_followed"
+description = "_accounted: a file gone is the pass's only by its removal's record"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+in swiped.removed or swiped.led(path, was[name], None):
+'''
+new = '''
+in swiped.removed:
+'''
+
+[[rows]]
+id = "A9_an_entry_added_is_followed"
+description = "_accounted: an entry added is the pass's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    if name not in was:
+        return False
+    path ='''
+new = '''
+    if name not in was:
+        return True
+    path ='''
+
+[[rows]]
+id = "A10_no_sidecar"
+description = "_accounted: the file macOS keeps beside one the pass took away is nobody's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    return beside != name and beside not in now and _accounted(folder, beside, was, now, swiped)
+'''
+new = '''
+    return False
+'''
+
+[[rows]]
+id = "A11_any_sidecar"
+description = "_accounted: any ._ file gone is the pass's, whatever became of the file beside it"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    return beside != name and beside not in now and _accounted(folder, beside, was, now, swiped)
+'''
+new = '''
+    return beside != name
+'''
+
+[[rows]]
+id = "A12_steps_ask_the_database"
+description = "assert_untouched: with the database unmoved no step is read"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    swiped = _swiped_since(before) if changed else _Swiped()
+'''
+new = '''
+    swiped = _swiped_since(before) if changed and moved else _Swiped()
+'''
+
+[[rows]]
+id = "A13_a_removal_does_not"
+description = "assert_untouched: a removed row names its file though the database never moved"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    if not moved:
+        swiped = dataclasses.replace(swiped, removed=frozenset())
+'''
+new = '''
+'''
+
+[[rows]]
+id = "A14_a_subfolders_rewrite_unread"
+description = "_only_swiped: a file rewritten in a folder nobody watches is excused by no step"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        or _accounted(folder, name, was, now, swiped)
+'''
+new = '''
+        or (new is None and _accounted(folder, name, was, now, swiped))
+'''
+
+[[rows]]
+id = "A15_an_old_removal_names_anew"
+description = "_swiped_since: a removal the witness had read vouches again once a pass adds to its record"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+removed=found.removed - before.removed)'''
+new = '''
+removed=found.removed)'''
+
+[[rows]]
+id = "A16_a_folder_remade"
+description = "_only_swiped: a folder in a folder nobody watches may be another folder of its name"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+and one[4] and new[4] and one[3] == new[3])
+'''
+new = '''
+and one[4] and new[4])
+'''
+
+[[rows]]
+id = "B1_the_file_as_it_became_twice"
+description = "noted: the file is read after the write alone"
+file = "src/cratekit/swipe/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    before = _stamp(path)
+    try:
+        yield
+    finally:
+        after = _stamp(path)
+        if after != before:
+'''
+new = '''
+    try:
+        yield
+    finally:
+        before = after = _stamp(path)
+        if True:
+'''
+
+[[rows]]
+id = "B2_never_kept"
+description = "noted: the step is not written to the record's file as it is taken"
+file = "src/cratekit/swipe/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+                session.write_record(record, cfg)
+'''
+new = '''
+                pass
+'''
+
+[[rows]]
+id = "B3_a_failed_note_stops_the_pass"
+description = "noted: a log that refuses the note raises"
+file = "src/cratekit/swipe/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+                logger.warning("the step on %s could not be noted", path, exc_info=True)
+'''
+new = '''
+                raise
+'''
+
+[[rows]]
+id = "B4_a_rehearsal_notes"
+description = "noted: a rehearsal's own body notes what it writes"
+file = "src/cratekit/swipe/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+    if rehearsal.running():
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "B6_a_name_as_the_disk_spells_it"
+description = "taken: the path is compared as recorded, an accent in either form"
+file = "src/cratekit/swipe/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+locations.norm_for_compare(str(one["path"]))'''
+new = '''
+str(one["path"])'''
+
+[[rows]]
+id = "C1_any_workflow"
+description = "files_stepped: any verb's record vouches"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+record in records if record.workflow in mine)'''
+new = '''
+record in records)'''
+
+[[rows]]
+id = "C2_a_dislike_notes_nothing"
+description = "apply: the files leaving are handed no way to note"
+file = "src/cratekit/swipe/apply.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+                noting=file_steps.leaving(cfg, {one.content_id: sessions[one.arrival] for one in done}),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "D1_a_genre_is_not_noted"
+description = "apply_set: the caller's noting is not handed to the file writes"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        noted = nullcontext if noting is None else functools.partial(noting, record)
+'''
+new = '''
+        noted = nullcontext
+'''
+
+[[rows]]
+id = "D2_a_band_is_not_noted"
+description = "mirror_edits.write: the caller's noting is not run"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+            with nullcontext() if noting is None else noting(record, Path(change.path)):
+'''
+new = '''
+            with nullcontext():
+'''
+
+[[rows]]
+id = "D3_a_file_put_back_is_noted_gone"
+description = "finish_removed: the step is noted before the move can be undone"
+file = "src/cratekit/deletion/run.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+                    if isinstance(target, Path):
+                        record = _record_or_put_it_back(cfg, fresh, target, actor=actor)
+                if isinstance(target, Path):
+'''
+new = '''
+                if isinstance(target, Path):
+                    record = _record_or_put_it_back(cfg, fresh, target, actor=actor)
+'''

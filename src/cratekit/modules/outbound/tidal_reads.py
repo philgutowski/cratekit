@@ -489,11 +489,12 @@ class Reads:
                 f"read the playlist {playlist_id} from past its start",
                 lambda start=start: listing.start_is_stale(playlist, ids, start),
             )
-            for start in range(1, max(len(ids), 2), listing.PAGE_SIZES["playlist_tracks"])
+            for start in listing.every_page(len(ids))
         )
 
     def playlist_listing(
-        self, playlist_id: str, *, leaving: Collection[str] = ()
+        self, playlist_id: str, *, leaving: Collection[str] = (),
+        removes: Callable[[Sequence[str]], bool] | None = None,
     ) -> service.PlaylistListing:
         """Every track on the playlist with its added time and the declared count (U201).
 
@@ -503,7 +504,8 @@ class Reads:
         an absent time as unknown. The declared count is ``num_tracks``. A read
         short of it is asked again past where it ended (R-2939), and one served
         stale is said so and not remembered. One not short that lacks a track of
-        ``leaving`` is asked again from past its start (R-2979).
+        ``leaving`` is asked again from past its start (R-2979), and so is one the
+        caller would remove a playlist on, which ``removes`` says of its tracks (R-2991).
         """
         playlist = self._playlist(playlist_id)
         pages: list[tuple[int, int]] = []
@@ -516,8 +518,9 @@ class Reads:
         declared = getattr(playlist, "num_tracks", None)
         if not isinstance(declared, int) or isinstance(declared, bool):
             declared = None
-        if not stale and (declared is None or len(ids) >= declared) and set(leaving) - set(ids):
-            stale = self._start_is_stale(playlist_id, playlist, ids)
+        if not stale and (declared is None or len(ids) >= declared):
+            doubted = bool(set(leaving) - set(ids)) or (removes is not None and removes(ids))
+            stale = doubted and self._start_is_stale(playlist_id, playlist, ids)
         if not stale:
             self._members[playlist_id] = ids
             self._judged.add(playlist_id)

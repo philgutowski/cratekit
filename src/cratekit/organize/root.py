@@ -23,7 +23,7 @@ Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -169,7 +169,10 @@ class _LabelFolders:
         self._remote = remote
         self._root = root
         self._followed = tuple(followed)
-        self._held: dict[str, tuple[int, frozenset[str]]] = {}
+        #: Each folder's taken playlists read, by id: its name and its tracks.
+        self._held: dict[str, dict[str, tuple[str, frozenset[str]]]] = {}
+        #: The ones asked about past their start (R-2998).
+        self._asked: set[str] = set()
         self._taken: frozenset[str] | None = None
 
     def find(self, label: str) -> tuple[str, str]:
@@ -215,13 +218,34 @@ class _LabelFolders:
                 for playlist_id, name in self._remote.folder_playlists(folder_id).items()
                 if is_taken(playlist_id, name, self._taken)
             }
-            tracks = {
-                str(one)
+            self._held[folder_id] = {
+                pid: (name, frozenset(
+                    str(one) for one in whole.whole(self._remote, pid, name, AGAIN, origin=_ORIGIN)
+                ))
                 for pid, name in playlists.items()
-                for one in whole.whole(self._remote, pid, name, AGAIN, origin=_ORIGIN)
             }
-            self._held[folder_id] = (len(playlists), frozenset(tracks))
-        return self._held[folder_id]
+        held = self._held[folder_id].values()
+        return len(held), frozenset().union(*(tracks for _name, tracks in held))
+
+    def vouched(self, folder_id: str, tracks: Collection[str]) -> frozenset[str]:
+        """Every track on them, each that holds one of ``tracks`` asked about past its start (R-2998).
+
+        FOR A COPY ABOUT TO GO ON THEIR WORD: an old list as long as the count holds a
+        track taken off since, whose copy would then be on neither. Read again once a
+        plan, however many copies it vouches for; one served stale refuses.
+        """
+        from cratekit.modules.outbound import whole
+
+        read = self._held[folder_id]
+        for pid, (name, held) in read.items():
+            if pid in self._asked or held.isdisjoint(tracks):
+                continue
+            now = whole.whole(
+                self._remote, pid, name, AGAIN, origin=_ORIGIN, removes=lambda _listed: True
+            )
+            read[pid] = (name, frozenset(str(one) for one in now))
+            self._asked.add(pid)
+        return self.downloaded(folder_id)[1]
 
 
 def _missing_named(names: Mapping[str, tuple[str, str]], missing: Sequence[str]) -> str:
@@ -263,7 +287,12 @@ def _debris(
                 f"is shown as downloaded",
                 folder_id,
             )
-        read = whole.whole(remote, identity, name, AGAIN, origin=_ORIGIN)
+        # ONE ABOUT TO GO IS HELD TO MORE THAN ITS LENGTH: an old list as long as the
+        # count could leave out a track that is on it (R-2991).
+        read = whole.whole(
+            remote, identity, name, AGAIN, origin=_ORIGIN,
+            removes=lambda listed: len(listed) == declared and held.issuperset(listed),
+        )
         tracks = [str(one) for one in read]
         # UNREAD IS NOT NONE: a track the account cannot play is left out of the
         # read and still counted, so a short read cannot say every track is filed.
@@ -274,6 +303,9 @@ def _debris(
                 folder_id,
             )
         missing = [one for one in dict.fromkeys(tracks) if one not in held]
+        if not missing:
+            held = folders.vouched(folder_id, tracks)
+            missing = [one for one in dict.fromkeys(tracks) if one not in held]
         if missing:
             return left(
                 f"{len(missing)} of its tracks are in no downloaded playlist of the {label} "
@@ -374,7 +406,8 @@ def _still_planned(remote: RemoteAccount, row: RootRow, in_folders: set[str]) ->
     The adapter checks the kind, not the place or the tracks, so both are read
     again here, the tracks from the account and never from what the plan's read
     remembered. A READ THAT LEAVES TRACKS OUT KEEPS THE PLAYLIST (R-2966), served
-    stale or short of its count: a track put on it since would be in neither.
+    stale or short of its count: a track put on it since would be in neither. An old
+    list as long as the count is stale too (R-2991).
     """
     from cratekit.modules.outbound import kinds
     from cratekit.modules.outbound.service import ABSENT
@@ -383,13 +416,16 @@ def _still_planned(remote: RemoteAccount, row: RootRow, in_folders: set[str]) ->
         return "it is in a folder now, and nothing in a folder is removed"
     if row.kind == kinds.DEBRIS:
         try:
-            now = remote.playlist_listing(row.target)
+            now = remote.playlist_listing(
+                row.target,
+                removes=lambda listed: {one for one in listed if one} <= set(row.tracks),
+            )
         except CratekitError as exc:
             # GONE SINCE THE PLAN STOPS NO OTHER REMOVAL; a session or an outage does.
             if exc.cause.detail.get("problem") != ABSENT:
                 raise
             return "the account no longer has it, so there was nothing to remove"
-        if now.short:
+        if now.stale or now.short:
             why = "it was served stale" if now.stale else "not every track on it could be read"
             return (
                 f"{why}: it listed {now.listed} track(s) and declares {now.declared}, so what "
