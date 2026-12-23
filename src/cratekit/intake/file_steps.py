@@ -107,7 +107,8 @@ def held_in(folder: Path | str) -> str:
 
 def _written(cfg: config.Config, record: session.SessionRecord, steps: Iterable[dict[str, Any]]) -> None:
     """Write ``steps`` into ``record``, each with the record as it stood and the time it is given."""
-    stood, given = _stamp(session.log_path(record.session_id, cfg)), time.time_ns() // _TICK * _TICK
+    path = config.state_path("session_log", cfg) / f"{rehearsal.slug(record.session_id)}.json"
+    stood, given = _stamp(path), time.time_ns() // _TICK * _TICK
     record.detail.setdefault(KEY, []).extend(
         {**step, "record": list((stood or ())[:2]), "given": given} for step in steps
     )

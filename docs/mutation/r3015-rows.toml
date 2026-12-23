@@ -147,10 +147,10 @@ file = "src/cratekit/intake/file_steps.py"
 surface = "user"
 tests = ["tests/test_swipe_state_beside_rehearsal.py", "tests/test_swipe_files_beside_rehearsal.py", "tests/test_intake_unland.py"]
 old = '''
-    stood, given = _stamp(session.log_path(record.session_id, cfg)), time'''
+    stood, given = _stamp(path), time'''
 new = '''
     session.write_record(record, cfg)
-    stood, given = _stamp(session.log_path(record.session_id, cfg)), time'''
+    stood, given = _stamp(path), time'''
 
 [[rows]]
 id = "F9_the_tombstones_are_not_noted"
