@@ -97,7 +97,7 @@ file = "src/cratekit/export/set_cli.py"
 surface = "user"
 tests = ["tests/test_export_set.py"]
 old = '''held = whole.whole(
-                remote, recorded.remote_id, name, "run crate export set --backfill again", origin=_SET
+                remote, recorded.remote_id, name, "run crate export set again with no tracklist", origin=_SET
             )'''
 new = '''held = remote.playlist_tracks(recorded.remote_id)'''
 
@@ -172,4 +172,37 @@ tests = ["tests/test_outbound_export_batches.py"]
 old = '''            retryable=True,
 '''
 new = '''            retryable=False,
+'''
+
+[[rows]]
+id = "R18_part_answer_forgets_the_judgement"
+description = "add_tracks: a part answer's read back is judged again, so the next batch is refused over the run's own adds"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_export_batches.py"]
+old = '''                if judged:
+'''
+new = '''                if judged and not members:
+'''
+
+[[rows]]
+id = "R19_made_playlist_not_remembered"
+description = "create_playlist: a playlist this run made is listed before its first add"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_outbound_export_batches.py"]
+old = '''        self._judged.add(identifier)
+'''
+new = '''        self._judged.discard(identifier)
+'''
+
+[[rows]]
+id = "R20_unread_debris_stops_the_step"
+description = "_still_planned: a debris playlist that cannot be read again stops every later removal"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''            return f"it could not be read again before its removal: {exc.cause.message}"
+'''
+new = '''            raise exc
 '''
