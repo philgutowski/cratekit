@@ -2349,3 +2349,61 @@ The provider serving this state was never seen live.
 **Closes when:** each is asked where the claim is about to be used: the other playlists only once a row
 would be offered, the set only once it is proven, and the batch wherever a snapshot says what was agreed on it. It earns an issue because a
 collection row can go at a gate that says no other synced playlist holds it.
+
+---
+
+## R-3009. A sync pair emptied by a stopped removal whose last request landed is left out for six hours when one other track is alone there
+
+**Found:** round two's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** Where a removal of every track stopped part way, the pair keeps the ones
+not known to be off (`PairStore.leave`). If that is one track and it did come off, any other
+single track on the playlist reads as that list but for its first track
+(`pair_held.opening_alone`), so a new sync leaves the pair out while the write is under six
+hours old.
+
+**Measured cost.** Driven on fakes through `sync pair`, a request size of one: two tracks
+taken off, the second removal landed and raised, then a person added one track on the
+account. Each new sync left that pair out with `sync-pair-left-out` and exit 0, and finished
+it once six hours had passed. Before R-2996 it finished at once. Nothing is lost.
+
+**Closes when:** what is known to be off is kept on the pair apart from what is only asked
+for. Ledger only: at the shipped size it takes 51 or 101 tracks all removed, a last request
+that landed and raised, and a second change after.
+
+---
+
+## R-3010. A track a stopped sync pair write added, taken off by a person before the next sync, is put back
+
+**Found:** round one's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** A stopped write moves no snapshot, and `PairStore.leave` is read only to
+doubt a list, never to merge from. A track that write landed and a person then takes off one
+side reads as an addition on the other.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2996: 3 and 4 added,
+the second request failed, 3 taken off in rekordbox, and the next sync put it back. Taking it
+off again after a whole sync holds.
+
+**Closes when:** the merge reads what a stopped write is known to have landed. Ledger only:
+it needs a stop and a person's own change to the same track before the next sync, and nothing
+is lost.
+
+---
+
+## R-3011. A sync pair whose only add request landed and raised loses the order a person gave its rekordbox playlist
+
+**Found:** round one's review of R-2996, #1812, 2026-12-23.
+
+**The mechanism.** Where the first request of a write raises, `_write_account` keeps nothing,
+so the order it owed is not recorded as begun either. The add may have landed all the same,
+and the next new sync then reads its track as placed last on the account.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2996. Three tracks
+put in the order 1, 3, 2 in rekordbox, 3 newly added; the add landed and raised. The next
+sync put the rekordbox playlist back to 1, 2, 3. A continue of the stopped run keeps the
+order. No track is lost.
+
+**Closes when:** an order owed beside an add whose request failed is recorded as begun with
+no move sent, as one beside an add not known is, driven through `sync pair`. An issue: the
+order a person made in rekordbox is undone.
