@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from enum import Enum
 from typing import Any
 
@@ -901,6 +901,25 @@ def start_is_stale(
     return [row_id(row) for row in page or []] != list(listed[start : start + size])
 
 
+def every_page(count: int) -> range:
+    """Where :func:`start_is_stale` is asked from when nothing says where a list may differ.
+
+    One place, and one more for each further hundred, since a change past the first
+    page shows on no read of the first (R-2979).
+    """
+    return range(1, max(count, 2), PAGE_SIZES["playlist_tracks"])
+
+
+def lacking(expected: Collection[str]) -> Callable[[Sequence[str]], range | None]:
+    """The doubt of a caller about to call ``expected`` tracks off where a listing lacks one (R-2998).
+
+    A track missing says nothing of where an old list differs, so each hundred is
+    asked. A listing that holds every one is not doubted, and is asked nothing.
+    """
+    wanted = frozenset(expected)
+    return lambda ids: every_page(len(ids)) if wanted - set(ids) else None
+
+
 def unpaged_start_is_stale(playlist: Any, listed: Sequence[str], **retry: Any) -> bool:
     """Whether an unpaged read NOT short of its count was served from before a change (R-2990).
 
@@ -951,8 +970,8 @@ __all__ = [
     "PAGE_CAPS", "PAGE_SIZES", "PAGINATION_KEYWORDS", "READ_STALE", "RELEASE_METHODS", "STOP_RULES",
     "WINDOW_AGREES", "WINDOW_LAGS", "WINDOW_STALE", "WINDOW_UNPAGED", "WRAPPERS", "HeldReleases",
     "ListingNotPaginated", "ListingTruncated", "StopRule", "account_folders", "account_playlists",
-    "artist_releases", "favorite_tracks", "favorite_tracks_declared", "fetch_with_retry",
-    "folder_folders", "folder_playlists", "paginate", "paginate_cursor", "judge_window",
+    "artist_releases", "every_page", "favorite_tracks", "favorite_tracks_declared", "fetch_with_retry",
+    "folder_folders", "folder_playlists", "lacking", "paginate", "paginate_cursor", "judge_window",
     "playlist_tracks", "playlist_tracks_unpaged", "read_is_stale", "row_id",
     "start_is_stale", "unpaged_start_is_stale",
 ]

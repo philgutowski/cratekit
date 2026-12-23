@@ -414,7 +414,7 @@ def test_a_mirrored_playlist_whose_read_back_fails_records_none_refused_and_stop
         world.apply(world.plan())
     assert "whether 1 track(s) were added is not known" in stopped.value.cause.message
     kept = ledger.mirror_folders(installed)["Techno"].playlists["Techno Low"]
-    assert (kept.refused, set(kept.unconfirmed)) == (frozenset(), {"r2"}), "R-2986: the mirror's own"
+    assert (kept.refused, set(kept.unconfirmed)) == (frozenset(), {"r1", "r2"}), "R-2992: the mirror's own"
     world.account.read_back_fails = None
     world.apply(world.plan())
     assert world.held("Techno Low") == ["r1", "r2"] and world.plan().steps[0].state == NOTHING

@@ -27,7 +27,7 @@ from tests.test_sync_pair_order import _reordered
 
 #: What the real adapter answers here; the fake account answers the rest.
 WRITES = ("remove_tracks", "add_tracks", "order_tracks", "settled_order", "read_backs",
-          "writes_left", "playlist_tracks")
+          "writes_left", "taken_off", "playlist_tracks")
 
 
 class Real:

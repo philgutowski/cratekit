@@ -23,7 +23,7 @@ Layer: modules.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -169,7 +169,10 @@ class _LabelFolders:
         self._remote = remote
         self._root = root
         self._followed = tuple(followed)
-        self._held: dict[str, tuple[int, frozenset[str]]] = {}
+        #: Each folder's taken playlists read, by id: its name and its tracks.
+        self._held: dict[str, dict[str, tuple[str, frozenset[str]]]] = {}
+        #: The ones asked about past their start (R-2998).
+        self._asked: set[str] = set()
         self._taken: frozenset[str] | None = None
 
     def find(self, label: str) -> tuple[str, str]:
@@ -215,13 +218,34 @@ class _LabelFolders:
                 for playlist_id, name in self._remote.folder_playlists(folder_id).items()
                 if is_taken(playlist_id, name, self._taken)
             }
-            tracks = {
-                str(one)
+            self._held[folder_id] = {
+                pid: (name, frozenset(
+                    str(one) for one in whole.whole(self._remote, pid, name, AGAIN, origin=_ORIGIN)
+                ))
                 for pid, name in playlists.items()
-                for one in whole.whole(self._remote, pid, name, AGAIN, origin=_ORIGIN)
             }
-            self._held[folder_id] = (len(playlists), frozenset(tracks))
-        return self._held[folder_id]
+        held = self._held[folder_id].values()
+        return len(held), frozenset().union(*(tracks for _name, tracks in held))
+
+    def vouched(self, folder_id: str, tracks: Collection[str]) -> frozenset[str]:
+        """Every track on them, each that holds one of ``tracks`` asked about past its start (R-2998).
+
+        FOR A COPY ABOUT TO GO ON THEIR WORD: an old list as long as the count holds a
+        track taken off since, whose copy would then be on neither. Read again once a
+        plan, however many copies it vouches for; one served stale refuses.
+        """
+        from cratekit.modules.outbound import whole
+
+        read = self._held[folder_id]
+        for pid, (name, held) in read.items():
+            if pid in self._asked or held.isdisjoint(tracks):
+                continue
+            now = whole.whole(
+                self._remote, pid, name, AGAIN, origin=_ORIGIN, removes=lambda _listed: True
+            )
+            read[pid] = (name, frozenset(str(one) for one in now))
+            self._asked.add(pid)
+        return self.downloaded(folder_id)[1]
 
 
 def _missing_named(names: Mapping[str, tuple[str, str]], missing: Sequence[str]) -> str:
@@ -279,6 +303,9 @@ def _debris(
                 folder_id,
             )
         missing = [one for one in dict.fromkeys(tracks) if one not in held]
+        if not missing:
+            held = folders.vouched(folder_id, tracks)
+            missing = [one for one in dict.fromkeys(tracks) if one not in held]
         if missing:
             return left(
                 f"{len(missing)} of its tracks are in no downloaded playlist of the {label} "

@@ -316,13 +316,14 @@ def _ask(entry: dict[str, Any], tracks: Mapping[str, str]) -> None:
 
 
 def record_mirror_unconfirmed(
-    cfg: config.Config, folder: str, name: str, unconfirmed: Iterable[str]
+    cfg: config.Config, folder: str, name: str, asked: Iterable[str]
 ) -> None:
-    """Remember tracks asked for on one mirrored playlist and not known to have landed (R-2986).
+    """Remember tracks about to be asked for on one mirrored playlist, by the time now (R-2986).
 
-    Written as each add answers, so a stop part way still says they are the product's.
+    Written before each add is sent, so a stop anywhere after it still says they are the
+    product's (R-2992); a refusal, the mirror's removal or the folder's snapshot drops them.
     """
-    wanted = [str(one) for one in unconfirmed]
+    wanted = [str(one) for one in asked]
     if not wanted:
         return
     now = datetime.now(timezone.utc).isoformat()
@@ -333,19 +334,49 @@ def record_mirror_unconfirmed(
         ledger._write(cfg, document)
 
 
-def forget_mirror_unconfirmed(cfg: config.Config, folder: str, name: str, taken: Iterable[str]) -> None:
-    """Drop the word on tracks the mirror itself took off one playlist (R-2986).
+def _take(entry: dict[str, Any], tracks: Iterable[str]) -> None:
+    """Set the removals one mirrored playlist is waiting to hear about, none dropping the field (R-3004)."""
+    left = sorted({str(one) for one in tracks if str(one)})
+    if left:
+        entry["removing"] = left
+    else:
+        entry.pop("removing", None)
 
-    It listed each and took it off, so nothing about it is unconfirmed, and one there
-    again is a person's.
+
+def record_mirror_removing(cfg: config.Config, folder: str, name: str, asked: Iterable[str]) -> None:
+    """Remember tracks about to be taken off one mirrored playlist (R-3004).
+
+    Written before the removal is sent, so one that landed though its call raised is
+    still the mirror's; its answer, a refusal or the folder's snapshot drops them.
     """
-    gone = {str(one) for one in taken}
     with _open(cfg) as document:
         entry = _mirrored(document, folder).get(name)
-        asked = _asked(entry or {})
-        if gone & set(asked):
-            _ask(entry, {one: at for one, at in asked.items() if one not in gone})
-            ledger._write(cfg, document)
+        entry = _found(cfg, entry, f"mirrored playlist {name!r} in {folder!r}")
+        _take(entry, [*_listed(entry, "removing"), *asked])
+        ledger._write(cfg, document)
+
+
+def settle_mirror_removal(
+    cfg: config.Config, folder: str, name: str, asked: Iterable[str], gone: Iterable[str]
+) -> None:
+    """Take what came off one mirrored playlist out of its snapshot, as it lands (R-3004).
+
+    So a later write of the folder that fails leaves none of it in ``agreed``, to be read
+    as a person's removal. Nothing ``asked`` is in doubt any more, and nothing about what is
+    ``gone`` is unconfirmed (R-2986), so one there again is a person's. A playlist never
+    agreed stays so.
+    """
+    off = {str(one) for one in gone}
+    settled = {str(one) for one in asked} | off
+    with _open(cfg) as document:
+        entry = _mirrored(document, folder).get(name)
+        if not entry:
+            return
+        if isinstance(entry.get("agreed"), list):
+            entry["agreed"] = [one for one in _listed(entry, "agreed") if one not in off]
+        _ask(entry, {one: at for one, at in _asked(entry).items() if one not in off})
+        _take(entry, (one for one in _listed(entry, "removing") if one not in settled))
+        ledger._write(cfg, document)
 
 
 def record_mirror_agreed(
@@ -374,6 +405,8 @@ def record_mirror_agreed(
             _ask(entry, mirror_edits.unconfirmed_after(
                 _asked(entry), after, held, datetime.now(timezone.utc)
             ))
+            # A HELD TRACK KEEPS ITS WORD, as its snapshot does; the rest is told by now (R-3004).
+            _take(entry, set(_listed(entry, "removing")) & {str(one) for one in held})
             # And its placements (U236): one whose track the account now holds
             # here, with no hold on it, is the snapshot's word now, and is dropped.
             record = document["mirrors"][folder]
@@ -431,6 +464,7 @@ def settle_mirror_tracks(
             entry["agreed"] = sorted(held)
             if on:
                 _ask(entry, {one: at for one, at in _asked(entry).items() if one != str(track)})
+            _take(entry, (one for one in _listed(entry, "removing") if one != str(track)))
             wrote = True
         for folder, name, track, at in placements:
             record = document["mirrors"].get(folder)

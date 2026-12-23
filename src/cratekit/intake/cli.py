@@ -14,7 +14,7 @@ nobody recognised is a report; a set nobody answered is a failure.
 from __future__ import annotations
 
 import shlex
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -251,7 +251,7 @@ def list_playlist_readable(
     reference: str,
     *,
     current: bool = False,
-    doubt: Callable[[Sequence[str]], int | None] | None = None,
+    doubt: Callable[[Sequence[str]], int | Iterable[int] | None] | None = None,
     again: str = "read it again",
 ) -> Readable:
     """:func:`list_playlist_declared`, with a row the reader refuses set aside, not fatal (U213).
@@ -262,8 +262,9 @@ def list_playlist_readable(
     ``current`` also reads the client's unpaged read beside the window (U226)
     for a caller that plans a write from the order it reads, and answers a stale
     one in ``window``; any other caller has it refused, naming ``again`` (R-2939).
-    ``doubt``, read only with ``current``, doubts a listing as long as its count
-    (R-2942).
+    ``doubt`` doubts a listing as long as its count (R-2942); one it tells to be
+    from before a change is answered as a stale one is, with ``current`` or without
+    (R-2998).
 
     The listing as a whole still refuses where the declared reader does,
     since a track with no id cannot be named, set aside or asked about.
@@ -276,7 +277,9 @@ def list_playlist_readable(
             found, reference, doubt=doubt
         )
     else:
-        rows, short = label_cli.playlist_listing_or_refuse(found, reference, again=again)
+        rows, short = label_cli.playlist_listing_or_refuse(
+            found, reference, again=again, doubt=doubt
+        )
     read: list[Wanted] = []
     refused: dict[str, Unreadable] = {}
     order: dict[str, None] = {}
