@@ -267,3 +267,20 @@ def test_an_order_owed_beside_a_removal_part_done_is_sent_by_the_next_sync(dropp
     exited(sync())
     assert dropped.provider.members == ["t5", "t4", "t3"] == list(dropped.base())
     assert dropped.held == ["5", "4", "3"]
+
+
+@FAULTS
+@WAYS
+def test_a_first_removal_that_landed_and_raised_takes_nothing_right_off_from_the_old_list(dropped, fault, way):
+    """Nothing is kept, and the removal asked again asks past the list's start first (R-2990)."""
+    dropped.world.rekordbox_remove(dropped.rekordbox, "1")
+    dropped.add("3")
+    dropped.provider.fails(fault, lands=True, remove=1)
+    run_id = dropped.stops(fault)
+    assert dropped.provider.members == ["t2"] and dropped.pair().left is None
+    dropped.serves("t1", "t2")
+    dropped.again(way, run_id)
+    assert dropped.provider.members == ["t2"] and dropped.held == ["2", "3"]
+    dropped.right()
+    exited(sync())
+    assert dropped.provider.members == ["t2", "t3"] == list(dropped.base()) and dropped.held == ["2", "3"]
