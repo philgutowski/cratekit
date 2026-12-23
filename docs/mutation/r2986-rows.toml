@@ -217,3 +217,23 @@ surface = "user"
 tests = ["tests/test_organize_mirror_unconfirmed.py"]
 old = '''{**_asked(entry), **dict.fromkeys(wanted, now)}'''
 new = '''dict.fromkeys(wanted, now)'''
+
+[[rows]]
+id = "R24_taken_off_keeps_the_word"
+description = "a track the mirror itself took off stays unconfirmed, so a person putting it back is undone"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''        ledger.forget_mirror_unconfirmed(cfg, planned.name, step.name, gone)
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R25_never_agreed_short"
+description = "a playlist never agreed and listed short raises out of the plan"
+file = "src/cratekit/modules/outbound/mirror.py"
+surface = "user"
+tests = ["tests/test_organize_mirror_unconfirmed.py"]
+old = '''(frozenset(self.agreed or ()) | self.unconfirmed)'''
+new = '''(frozenset(self.agreed) | self.unconfirmed)'''

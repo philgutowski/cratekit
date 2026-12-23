@@ -333,6 +333,21 @@ def record_mirror_unconfirmed(
         ledger._write(cfg, document)
 
 
+def forget_mirror_unconfirmed(cfg: config.Config, folder: str, name: str, taken: Iterable[str]) -> None:
+    """Drop the word on tracks the mirror itself took off one playlist (R-2986).
+
+    It listed each and took it off, so nothing about it is unconfirmed, and one there
+    again is a person's.
+    """
+    gone = {str(one) for one in taken}
+    with _open(cfg) as document:
+        entry = _mirrored(document, folder).get(name)
+        asked = _asked(entry or {})
+        if gone & set(asked):
+            _ask(entry, {one: at for one, at in asked.items() if one not in gone})
+            ledger._write(cfg, document)
+
+
 def record_mirror_agreed(
     cfg: config.Config, folder: str, agreed: Mapping[str, tuple[str, Iterable[str], Iterable[str]]]
 ) -> None:

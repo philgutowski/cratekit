@@ -174,6 +174,58 @@ def test_one_a_short_listing_leaves_out_keeps_its_word(unsure):
     assert unsure.places("1") == set() and unsure.held(TO) == []
 
 
+def _high(machine) -> None:
+    machine.sql(
+        "UPDATE djmdSongPlaylist SET PlaylistID = ? WHERE ID = 'moved-1'", machine.playlists[("Tech House", "High")]
+    )
+
+
+@pytest.mark.parametrize("dated", [at(minutes=10), ""], ids=["dated", "undated"])
+@pytest.mark.parametrize("away", [unfile, _high], ids=["unfiled", "elsewhere"])
+def test_a_track_a_person_puts_back_after_the_mirror_took_it_off_is_theirs(unsure, away, dated):
+    """The mirror listed its own add and took it off, so one there again within the hour is an edit."""
+    asked_at(unsure, at())
+    away(unsure)
+    unsure.run()
+    assert unsure.held(TO) == [] and entry(unsure).unconfirmed == {}
+    if "r1" in unsure.held("Tech House High"):
+        unsure.take_off("Tech House High", "r1")
+    unsure.put_in(TO, "r1", at=dated)
+    _area, step = unsure.run()
+    assert step.items, "the edit was not taken"
+    assert unsure.places("1") == {("Tech House", "Med")} and unsure.held(TO) == ["r1"]
+
+
+def test_only_what_was_taken_off_loses_its_word(installed):
+    ledger.reserve_mirror_folder(installed, "INBOX", lambda: "f1")
+    ledger.reserve_mirror_playlist(installed, "INBOX", "INBOX A", lambda: "p1")
+    ledger.record_mirror_unconfirmed(installed, "INBOX", "INBOX A", ["r1", "r2"])
+    ledger.forget_mirror_unconfirmed(installed, "INBOX", "INBOX A", ["r1", "r9"])
+    assert set(ledger.mirror_folders(installed)["INBOX"].playlists["INBOX A"].unconfirmed) == {"r2"}
+
+
+def test_a_playlist_never_agreed_and_listed_short_plans(unsure):
+    unsure.forget_snapshots()
+    unsure.account.hidden[unsure.remote(TO)] = {"r1"}
+    unsure.run()
+    assert set(entry(unsure).unconfirmed) <= {"r1"} and entry(unsure).agreed is not None
+
+
+def test_a_removal_the_account_refused_keeps_the_word(unsure, monkeypatch):
+    from cratekit.core.cause import Scope, refuse
+
+    def refusing(*_args):
+        raise refuse("outbound-remove-refused", "not now", scope=Scope.SOURCE, origin=("test",))
+
+    unfile(unsure)
+    with monkeypatch.context() as patched:
+        patched.setattr(unsure.account, "remove_tracks", refusing)
+        unsure.run()
+    _area, step = unsure.run()
+    unchanged(unsure, step)
+    assert unsure.places("1") == set() and unsure.held(TO) == []
+
+
 def test_a_stop_after_the_add_leaves_it_recorded(machine, monkeypatch):
     """The snapshot is written last, so a stop before it must not lose whose the track is."""
     machine.move_in_rekordbox("1", ("Tech House", "Med"), MOVED)

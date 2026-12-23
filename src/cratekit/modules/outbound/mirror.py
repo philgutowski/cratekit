@@ -492,7 +492,7 @@ class PlaylistPlan:
     def unlisted(self, settled: frozenset[str] = frozenset()) -> frozenset[str]:
         """Tracks a short listing says nothing of, whose word is kept: agreed or unconfirmed, not listed.
 
-        ``settled`` is what this apply took off or put on, which is known.
+        ``settled`` is what this apply took off or put on, so nothing of it is in doubt.
         """
         if not self.short:
             return frozenset()
@@ -1117,6 +1117,7 @@ def apply(
             continue
         done.removed[step.name] = len(gone)
         landed[step.name] = {str(one) for one in gone}
+        ledger.forget_mirror_unconfirmed(cfg, planned.name, step.name, gone)
     # THE SNAPSHOT, ONCE EVERY WRITE OF THE FOLDER LANDED (U201): what each
     # playlist held, less what came off, with what went on.
     snapshot = {}
