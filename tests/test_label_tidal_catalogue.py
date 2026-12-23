@@ -28,7 +28,7 @@ from tests.cli_drive import drive
 from tests.label_fakes import FakeArtistLookup, FakeCatalogue, FakePagedPlaylist
 from tests.test_label_registry_verbs import install
 from tests.test_label_workers import one_parser as one_parser  # noqa: PLC0414 - fixture
-from tests.test_label_workers import queued_sweep
+from tests.test_label_workers import queued_sweep, sweep_argv
 
 PLAYLIST = "0f1e2d3c-4b5a-4968-8776-a5b4c3d2e1f0"
 ADAPTER_SOURCE = Path(tidal_catalogue.__file__)
@@ -1138,7 +1138,7 @@ def _sweep_through_the_worker(monkeypatch, client: FakeClient) -> tuple[int, dic
     assert code == int(ExitCode.OK), added
     monkeypatch.setattr(catalogue, "resolve", lambda cfg: tidal_catalogue.TidalCatalogue(client))
     job_id = queued_sweep()
-    code, done = drive(["sync", "labels", "--job", job_id])
+    code, done = drive(sweep_argv(job_id))
     return code, done, job_id
 
 

@@ -248,7 +248,7 @@ def move_adoption(ctx) -> Envelope:
 def _rehearse(ctx, cfg: config.Config, declared: taxonomy.Taxonomy) -> Envelope:
     """``--rehearse``: the plan's moves made on a copy through the worker's own handles, recorded.
 
-    NOTHING LIVE IS WRITTEN: the live database file set, the live library
+    NOTHING LIVE IS WRITTEN: the live database's content, the live library
     state folder and each moved track's music folder are witnessed before and
     after, each by the path adoption's own plan reads the file at, never the
     spelling rekordbox recorded. A plan with no move rehearses nothing and says so.

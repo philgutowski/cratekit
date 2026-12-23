@@ -6,7 +6,7 @@ from cratekit.core.exit_codes import ExitCode
 from tests.test_label_genre_gate import Lookup, bind, bind_lookup, isrc, provider_of
 from tests.test_label_genre_gate import installed as installed  # noqa: PLC0414
 from tests.test_label_judge import queue_release
-from tests.test_label_workers import queued_sweep
+from tests.test_label_workers import queued_sweep, sweep_argv
 
 OK = int(ExitCode.OK)
 BY_LABEL = ("review", "list", "--queue", "label-release", "--group-by", "label")
@@ -19,7 +19,7 @@ def test_a_sweep_holds_what_the_gate_judges_and_held_returns_it(stage, installed
         {"r-dance": ("2026", isrc(1)), "r-christian": ("2025", isrc(2)), "r-unknown": ("2024", isrc(3))},
     )
     bind_lookup(monkeypatch, Lookup({isrc(1): ("Dance", "Pop"), isrc(2): ("Christian",)}))
-    assert stage.crate("sync", "labels", "--job", queued_sweep()).code == OK
+    assert stage.crate(*sweep_argv(queued_sweep())).code == OK
     assert stage.crate(*BY_LABEL).code == OK
     assert stage.crate("label", "held").code == OK
     assert stage.json("label", "held").code == OK
@@ -29,7 +29,7 @@ def test_a_sweep_holds_what_the_gate_judges_and_held_returns_it(stage, installed
     assert stage.crate("label", "held", "return", "r-christian").code == OK
     assert stage.crate("label", "held", "return", "r-christian").code == OK
     # A second sweep asks nobody anything, and nothing is held.
-    assert stage.crate("sync", "labels", "--job", queued_sweep()).code == OK
+    assert stage.crate(*sweep_argv(queued_sweep())).code == OK
     assert stage.crate("label", "held").code == OK
 
 

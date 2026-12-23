@@ -850,6 +850,20 @@ def plan_rotation(
     return replace(planned, digest=digest_of(identity(planned)))
 
 
+def holding(plan: RotationPlan, rows: Mapping[str, int]) -> RotationPlan:
+    """The plan over INBOX as it stands once each playlist in ``rows`` holds that many (R-2917).
+
+    PURE. For a write planned to land just before this one, by playlist id, so the
+    digest is the one :func:`apply_rotation` plans again on the handle after it.
+    """
+
+    def counted(batches: Iterable[Batch]) -> tuple[Batch, ...]:
+        return tuple(replace(one, tracks=rows.get(one.playlist_id, one.tracks)) for one in batches)
+
+    held = replace(plan, moves=counted(plan.moves), kept=counted(plan.kept))
+    return replace(held, digest=digest_of(identity(held)))
+
+
 def _orders(
     db: Any,
     children: Sequence[Any],

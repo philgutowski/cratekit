@@ -946,7 +946,8 @@ more (R-2669): each run of exactly `sync mark --job JOB_ID` or `sync twins
 --job JOB_ID` still waiting with no answer that the pass did not plan is run
 again in place, and the verb, planning nothing now, withdraws its offer, so
 the entry reads `withdrawn` under that run and the approval window lists it
-no longer; one that still plans something shows its gate afresh. Either verb
+no longer; one that still plans something shows its gate afresh, and a
+`sync twins --job` that now refuses withdraws its offer too (U1206). Either verb
 run again under a run that showed its gate does the same by hand, and a run
 already answered is never rewritten. Their progress lines are said under
 the `pair` step. Without `--pairs` the pass only names the commands.
@@ -1243,7 +1244,12 @@ folder beside the copy and stops short of the apply, since an apply would
 write the real files' tags), records the plan's digest under its scope, and
 removes the area on success and on failure, naming where it was left if the
 removal fails; the screen names what it copied and its size, and nothing in
-the library is written. An adopt whose copy is
+the library is written. Every rehearsal, of any verb, reads what the live
+database holds before and after (U1209): another program that only opens or
+closes the library beside it changes nothing, and one that writes it, even
+where the write is still in the database's log, ends the rehearsal
+`rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
+to plan again. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
 shows `rehearsal_verdict`, `equal` or the lines that differ, and an apply over
@@ -1681,7 +1687,11 @@ crate match run /path/to/tracklist.txt
   symbols (width, spacing and an emoji's presentation aside), so the
   artist's `💧` beside a held `🔥` is offered for review rather than called
   owned, and an answer about one such title settles no other. It downloads
-  nothing and writes nothing to the account.
+  nothing and writes nothing to the account. The job records the name your
+  account gives the playlist, which `intake land --jobs` and `inbox split`
+  file its tracks by; a playlist that is not your account's own records none,
+  nor does `favorites`, and an account that would not list its playlists
+  queues the job with the warning `intake-playlist-unnamed` (U1205).
 - `intake playlist --job JOB` continues a job already queued from the
   source it froze, so the URL need not be typed again. Given with `--job`,
   a playlist other than the job's own is refused, naming both; the same
@@ -1922,9 +1932,21 @@ crate route pending
   that writes the mix with no bracket is read by its last words, so "Dixon
   Remix" also takes "Sunrise Mood - Alan Dixon Remix". Discogs' first style that names a folder is written, through the
   taxonomy's `[vocabulary.discogs]` table and its aliases; a style naming no
-  folder is a decline. A library set up before that table shipped gets it
+  folder is a decline. A release with no style at all is filed by its genre only
+  when that is Hip Hop or Jazz and the release lists no other genre;
+  Electronic, Funk / Soul, Pop, Rock and the rest stay declines, and among
+  the three releases read at most, one with styles is taken before one with a
+  genre alone, and of several with no style the first counts. The record says
+  which it was under `word_kind`, `style` or `genre` for Discogs and empty for
+  every other source. A library set up before that table shipped gets it
   with `crate taxonomy upgrade`, which doctor names; until then nine of the
-  common dance styles, Nu-Disco and Techno among them, are declined. Traxsource and Bandcamp, which answer every search
+  common dance styles, Nu-Disco and Techno among them, are declined. A library
+  that has the table gets the six R&B, soul, jazz and drum and bass styles added
+  to it later (Contemporary R&B, Rhythm & Blues, RnB/Swing, Neo Soul, Soul-Jazz
+  and Drum n Bass) the same way: each row is added unless a row, an alias or a
+  tagging rule of your copy already answers for the word, or it lacks the folder, no row you hold is changed, and a later row you
+  delete is offered again, so edit its tag instead. Tribal House, Broken Beat,
+  Dub and Alt-Pop name no folder until you give them one. Traxsource and Bandcamp, which answer every search
   with a bot check, are no longer asked. A catalogue that refuses this
   machine, with a 403, a spent rate limit or Cloudflare's challenge page, is
   recorded `blocked` and never a miss, so the file stays untagged and is asked
@@ -2082,8 +2104,15 @@ library owns in the account playlist's order, the rows a job left named with
 why, and each recorded with its job beside the account, so `inbox refill`,
 `inbox rotate`, the account mirror and a rerun of the jobs read it as a pass's.
 Each job must be a succeeded intake playlist job on this library, queued by
-hand, as `crate job list` names it; any other, a hearts job among them,
-refuses by name and nothing moves. Not with `--pass` or `--set`, and on database native intake
+hand, as `crate job list` names it; any other, a hearts job, a pass's and
+one `sync pair` or `organize` queued among them,
+refuses by name and nothing moves. The playlist's name is the one the job
+recorded when it was queued, never read again. A job that recorded none, one
+queued before U1205 or with that warning, has its name read from the account by the playlist it
+froze, and the gate shows it under `names read from the account`; when the
+account does not answer, or no longer lists the playlist as its own, the job
+is refused `intake-jobs-unusable`, saying which and what to do. `inbox split`
+and `inbox refill --jobs` read a name the same way. Not with `--pass` or `--set`, and on database native intake
 trees only. A planned name an INBOX playlist made by hand already carries
 refuses the landing by name, since a landing only adds: land without
 `--jobs` and split the batch.
@@ -2833,9 +2862,6 @@ Other label verbs:
 | `label prune LABEL` | Takes held or no longer confirmed tracks, and tracks removed from the library on purpose (tombstoned by `delete review`, `swipe apply` or `intake unland`), off the year playlists it made; a playlist left empty is said and kept. |
 | `label heard LABEL YEAR DATE [--release ID]` | Moves a dated `<Label> <year> new <date>` playlist's tracks into the year playlist and removes the dated one. |
 
-`crate sync labels` is retired; it only resumes a labels sweep queued before
-`label sync`, with `--job JOB_ID`.
-
 ### Bandcamp
 
 ```bash
@@ -2985,6 +3011,18 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   you answered rejected is left off the twin and named under its missing
   tracks; a track still missing refuses, naming it and the commands that
   land it, then `sync twins --job` again.
+- `sync twins` finds a track's row by the mirror's link, the ISRC in
+  rekordbox, or a landing's record, and else by the music files, as the job's
+  own check reads them (U1206): a landing leaves a row's ISRC empty in
+  rekordbox and only its file carries it. A track two rows carry is named and
+  neither is chosen. With `--job`, a track the account has retitled since is
+  still found by the words the job read, unless the account now names another
+  version or another ISRC. A track the job reads as owned that no row
+  is found for (its row removed from rekordbox, say) refuses, naming it, and
+  plans nothing. A twin that would hold no track is left, named with its
+  first missing tracks and why, and never reaches the gate. Looking in the files needs the library
+  volume mounted, and refuses without it; a plan rekordbox answers whole
+  opens no file.
 - **A twin lands in the rekordbox folder its Tidal folder names (U1133).** A
   Tidal playlist directly in a Tidal root folder named as one rekordbox top
   level folder, matched as `library.keep_folders` are (case and inner spaces
@@ -3188,7 +3226,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist changed on Tidal, changed in the last half hour, synced in the last
   half hour, or with an order pending or stopped on it, is read again, and so
   is one `sync removed` or `swipe unlist` last read under another count or
-  time. Tidal keeps the count and the time when it relinks a track to a new
+  time, and one whose kept read is from before a sync in the last six hours and
+  is not the list that sync left (R-2942). Tidal keeps the count and the time when it relinks a track to a new
   release, so such a swap is found only by the check before the write, which
   refuses and lets that playlist's read go, as above.
 - With no argument, a plan the call ceiling or the hour's budget stops part
@@ -3296,7 +3335,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   place, mean the read is stale: that pair is left out with nothing written or
   recorded, every other pair still syncs, and the message names the command
   that tries it again a few minutes later (`crate sync pair PLAYLIST_ID` for a
-  pair already kept). An order still owed stays owed until then. If the read
+  pair already kept). A list from before a change that added as many tracks as it
+  took off is as long as the count, so for six hours after a pair's sync a list
+  that is not the one that sync left is asked about once more, and one that turns
+  out old is left out the same way, saying the pair `was synced lately and served`
+  other tracks (R-2942). A change of your own on Tidal still syncs, though it can
+  wait while Tidal serves the list two ways. An order still owed stays owed until then. If the read
   turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
   withholds the missing tracks, which `sync pair` says, removing and reordering
   nothing on that playlist. One new track put at the very front can still read
@@ -4271,13 +4315,16 @@ equal rehearsal is refused `rehearsal-required` before either side is written.
 `crate organize --rehearse`, with the same `--only` and `--as-of`, plans that
 side once and writes it step by step on a copy of the database and the library
 state. It never writes the account, queues no download and touches no file, so
-a queued download and any account edit but a peak move are named under `not
-written by a rehearsal`, there and on the gate. A step that another step of the
-same plan moves the ground from under (a rotation filing away the INBOX batch
-an account edit joined) is refused alone on the copy, as it is live. An edit to
-a batch the rotation has filed away is not taken by a later `organize`, so take
-the edits first with `--only mirror-edits`. A run of account kinds alone needs no
-rehearsal.
+a queued download and any account edit but a peak move or an INBOX batch joined
+or left are named under `not written by a rehearsal`, there and on the gate. A
+step that another step of the same plan moves the ground from under is refused
+alone on the copy, as it is live. A run of account kinds alone needs no rehearsal.
+
+An edit on Tidal to an INBOX batch the same run files into Archive is taken
+first (R-2917): `mirror-edits` then runs just before `rotate`, there and in the
+rehearsal, and if their write fails, or the step that takes them is refused before
+it, the batch stays in INBOX for the next run. An edit Tidal could not be read for
+does not hold the batch: it is filed, and its playlist kept and named after.
 
 | Side | Kind | Does |
 |---|---|---|
@@ -4345,7 +4392,8 @@ rehearsal.
   takes a name of its own, and a new folder given the old name of a folder
   whose rename has not reached Tidal yet waits for it. INBOX's batches are not
   renamed: a batch `playlist redate` renames is retired and made again as
-  before.
+  before, but for the old name's playlist when it may hold an edit no organize
+  took, which is left and named as below.
 - A track downloaded for your edit is filed where you put it, though its
   landing first filed it by its tags ("landed for the account's edit"), even
   when the mirror has no snapshot of the playlist you put it in yet; a
@@ -4354,6 +4402,14 @@ rehearsal.
   the month of its added time, and the account's month takes it at the next
   organize. Taking it off `All Favorites` again, even before that organize,
   unfavourites it; a month you add it to in rekordbox yourself still keeps it.
+- A batch that leaves INBOX has its Tidal playlist removed, unless that
+  playlist could not be read or holds an edit no organize took (R-2917): the batch was filed away by
+  `inbox rotate` or `--only rotate` first, or the edit could not be taken, a track
+  the library lacks, say. It is then left and named, with the tracks put in it, on
+  the INBOX mirror step and by `mirror-edits`, as is one Tidal does not list whole
+  or that the mirror holds no snapshot of. No organize writes a batch in Archive,
+  so make the change to the batch in rekordbox if you want it, then delete the
+  playlist on Tidal.
 - An answer given on a later run applies the plan you were shown; a change
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
@@ -4621,7 +4677,7 @@ Electronica / Other.
 | `tag peak ROW... [--from-playlist PATH] [--clear] [--leave ID] [--rehearse]` | Marks chosen tracks Peak by hand, or clears the mark, on each file, and moves each track between its energy band and its genre's Peak playlist; writes file and tree, never an energy level. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
 | `taxonomy folder WORD [--like GENRE]` | Makes the word a genre folder of its own with energy bands, copying family, tempo window and rating. |
-| `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. |
+| `taxonomy upgrade` | Adds the classes, buckets, source vocabulary tables (`[vocabulary.discogs]`, `[vocabulary.deezer]`) and the Peak band (`[energy.peak]`) the shipped template has and your copy lacks, never changing one your copy holds. A table you hold gains only the rows shipped after it, and only for a word no row, alias or tagging rule of your copy answers and a folder it has. |
 
 **Three genre writers are rehearsed first (U1179).** `tag rows`, `tag suggest`
 and `tag set` rewrite a genre in every item, so each gate shows `plan writes`,
