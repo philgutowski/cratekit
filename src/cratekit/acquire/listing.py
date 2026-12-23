@@ -716,9 +716,14 @@ def playlist_tracks_unpaged(
     on could join tracks from before a change to the ones after it. The first answer
     is returned alone, for :func:`read_is_stale` to tell what is missing (R-2926).
 
-    ``window`` is the window's track ids. Where the two reads differ at the first
-    track and hold the same second, one of them has a first track from before a
-    change and no later offset can tell which, so nothing is joined (R-2943).
+    ``window`` is the window's track ids. Where it differs from the first answer at the
+    first track alone, one of the two is from before a change and no later offset can
+    tell which, so nothing is joined (R-2943).
+
+    AN ANSWER THE NEXT TRACKS DO NOT FOLLOW IS NEVER THE WHOLE PLAYLIST. Beside a count
+    that is stale too it can hold exactly that many, so it is then handed back one
+    track short, a first part that :func:`judge_window` holds as a lag. An answer
+    refused for its version tag alone is the later page's fault and is kept whole.
     """
     def call(offset: int) -> Callable[[int, int], Any]:
         def ask(_limit: int, _offset: int) -> Any:
@@ -744,8 +749,11 @@ def playlist_tracks_unpaged(
         return rows
     tag = getattr(playlist, "_etag", None)
 
+    def part() -> list[Any]:
+        return rows[:-1] if len(rows) == declared else rows
+
     def after(offset: int, held: Sequence[Any]) -> list[Any] | None:
-        """The answer from ``offset``, or ``None`` when it does not begin with ``held``."""
+        """The answer from ``offset``, empty when it does not begin with ``held``, ``None`` on another tag."""
         page = list(fetch_with_retry(call(offset), limit=0, offset=offset, **retry) or [])
         same = [row_id(row) for row in page[: len(held)]] == [row_id(row) for row in held]
         if getattr(playlist, "_etag", None) != tag:
@@ -753,19 +761,23 @@ def playlist_tracks_unpaged(
             # a write by these positions is answered as if they had moved on.
             playlist._etag = tag
             return None
-        return page if same else None
+        return page if same else []
 
     if len(rows) < declared or beside > declared:
         ids = [row_id(row) for row in rows]
-        other_first = list(window[1:2]) == ids[1:2] and window[0] != ids[0]
-        if other_first or after(1, rows[1:]) is None:
-            return rows
+        if list(window[1:step]) == ids[1:] and window[0] != ids[0]:
+            return part()
+        proof = after(1, rows[1:])
+        if not proof:
+            return rows if proof is None else part()
     for _ask in range(max(declared, PAGE_CAPS["playlist_tracks"])):
         if len(rows) >= declared and beside <= declared:
             break
         page = after(len(rows) - 1, rows[-1:])
-        if page is None or len(page) > step:
+        if page is None:
             break
+        if not page or len(page) > step:
+            return part()
         rows.extend(page[1:])
         if len(page) < step:
             break

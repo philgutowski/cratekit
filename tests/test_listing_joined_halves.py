@@ -109,6 +109,47 @@ def test_a_start_from_before_tracks_were_put_on_the_end_is_the_playlists_own_and
     assert [one.id for one in listing.playlist_tracks_unpaged(playlist)] == now
 
 
+@pytest.mark.parametrize("stale", [("unpaged",), ("paged", "unpaged")], ids=["alone", "both"])
+@pytest.mark.parametrize(
+    ("count", "low", "one", "other"), [(10, 8, 3, 6), (130, 100, 3, 6), (130, 100, 0, 6)]
+)
+def test_a_stale_start_as_long_as_a_stale_count_is_not_the_whole_playlist(
+    stale, count, low, one, other
+):
+    """The count and the start both from before one change: only the later tracks say so."""
+    now = _swapped(count, one, other)
+    playlist = Halves(now, old=_names(0, low), stale=stale)
+    playlist.num_tracks = low
+    rows, window = _judged(playlist)
+    if stale == ("paged", "unpaged") and count == 10:
+        # R-2942: both answers hold the count, and nothing longer was read beside them.
+        assert rows == _names(0, low)
+    else:
+        assert window == listing.WINDOW_LAGS
+
+
+@pytest.mark.parametrize("low", [100, 8])
+def test_a_stale_start_the_new_end_follows_is_not_the_whole_playlist_either(low):
+    now = [*_names(0, low), *_names(500, 120)]
+    playlist = Halves(now, old=_names(0, low), stale=("unpaged",))
+    playlist.num_tracks = low
+    rows, window = _judged(playlist)
+    assert rows == now
+    assert window == (listing.WINDOW_AGREES if low == 100 else listing.WINDOW_LAGS)
+
+
+def test_a_low_count_beside_a_first_track_replaced_is_not_the_whole_playlist():
+    playlist = Halves(["new", *_names(1, 129)], old=_names(0, 130), stale=("unpaged",))
+    playlist.num_tracks = 100
+    assert _judged(playlist)[1] == listing.WINDOW_LAGS
+
+
+def test_a_window_behind_at_more_than_its_first_track_still_takes_the_unpaged_read():
+    now = _swapped(130, 0, 2)
+    playlist = Halves(now, old=_names(0, 130), stale=("paged",))
+    assert _judged(playlist) == (now, listing.WINDOW_UNPAGED)
+
+
 # ── a full first page stale, a track withheld ───────────────────────────────
 
 
@@ -259,13 +300,18 @@ class UnpagedBehindClient(Client):
 
 
 @pytest.mark.parametrize(
-    ("now", "track"),
-    [(_swapped(150, 3, 7), "t3"), (["new", *_names(1, 149)], "t0")],
-    ids=["two-swapped", "first-replaced"],
+    ("now", "track", "count"),
+    [
+        (_swapped(150, 3, 7), "t3", 150),
+        (["new", *_names(1, 149)], "t0", 150),
+        (_swapped(130, 3, 6), "t3", 100),
+    ],
+    ids=["two-swapped", "first-replaced", "count-low-too"],
 )
-def test_a_removal_by_position_never_uses_a_joined_reading(installed, now, track):
+def test_a_removal_by_position_never_uses_a_joined_reading(installed, now, track, count):
     """Joined, the track reads where another now stands, so the removal took that one off."""
     provider = Behind(now)
+    provider.count = count
     account = _adapter(installed, provider, client=UnpagedBehindClient)
     cause = _refused(lambda: account.remove_tracks("mine", (track,)))
     assert cause.detail["problem"] != "positions-unknown"
