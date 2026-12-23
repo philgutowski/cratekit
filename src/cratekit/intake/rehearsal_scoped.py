@@ -17,8 +17,9 @@ and ``sync pair`` do. A rehearsal of other rows, or of other write code,
 reads ``differs-in-writes``, and the apply is refused ``rehearsal-required``
 for every actor, naming the command that rehearses this plan.
 
-NOTHING LIVE IS WRITTEN: the live database's file set is hashed, and the live
-library state folder listed to the file, before and after, leaving out the
+NOTHING LIVE IS WRITTEN: the live database's content is read (U1209, a reader
+beside it moves nothing), and the live library state folder listed to the file,
+before and after, leaving out the
 area's own root, the locks, and the backup facts another process writes
 (:data:`STATE_NOT_WITNESSED`) with its writer's temporary file.
 """

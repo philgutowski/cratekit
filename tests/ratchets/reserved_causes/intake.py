@@ -62,7 +62,10 @@ KEBAB_LITERALS = {
     ],
     # 2026-11-23, U331: the rehearsal moved from core to the one package that used it.
     # 2026-12-09, U1093: the copy's integrity check joined, one home for both rehearsals.
-    'intake/rehearsal.py': ['internal-error', 'output-exists', 'snapshot-integrity-failed'],
+    # 2026-12-23, U1209: a live database another process wrote is planned again.
+    'intake/rehearsal.py': [
+        'decision-stale', 'internal-error', 'output-exists', 'snapshot-integrity-failed',
+    ],
     # 2026-12-09, U1093: the rehearsal rule's driver for a verb beside the landing.
     'intake/rehearsal_verbs.py': ['differs-in-writes', 'internal-error', 'rehearsal-required'],
     # 2026-12-17, U1138: the visit's verbs rehearse themselves, kept by their scope.
@@ -393,7 +396,10 @@ LITERAL_HOLDERS = {
     'intake/check_cli.py': ['analysis-suspect'],
     # 2026-11-23, U331: the rehearsal moved from core to the one package that used it.
     # 2026-12-09, U1093: the copy's integrity check joined, one home for both rehearsals.
-    'intake/rehearsal.py': ['internal-error', 'output-exists', 'snapshot-integrity-failed'],
+    # 2026-12-23, U1209: a live database another process wrote is planned again.
+    'intake/rehearsal.py': [
+        'decision-stale', 'internal-error', 'output-exists', 'snapshot-integrity-failed',
+    ],
     # 2026-12-09, U1093: the rehearsal rule's driver for a verb beside the landing.
     'intake/rehearsal_verbs.py': ['internal-error', 'rehearsal-required'],
     # 2026-12-22, U1171: hand taken jobs refused by name, and inbox split's engine.
@@ -538,7 +544,6 @@ LITERAL_HOLDERS_WITH_INTEGER = frozenset({
     'intake/cli_identify.py',  # 2026-11-22, U307: the recognition counts moved with their code.
     'intake/imported_cli.py',
     'intake/land_cli.py',  # 2026-10-31, U162: the rehearsal's counts joined.
-    'intake/rehearsal.py',  # 2026-11-23, U331: moved from core with the module.
     'intake/rehearsal_scoped.py',  # 2026-12-17, U1138: the copy's sizes in bytes.
     'intake/rekordbox_check.py',  # 2026-11-23, U331: moved from analysis, the wheel's twelve.
     'intake/split.py',  # 2026-12-22, U1171: the batch day's month and its counts.

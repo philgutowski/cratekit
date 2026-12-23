@@ -259,13 +259,14 @@ def test_the_witness_refuses_a_live_change(cfg, tmp_path):
     staged.rename(staged.with_name("Moved.flac"))
     with pytest.raises(CratekitError) as caught:
         rehearsal.assert_untouched(before)
+    assert caught.value.cause.reason == "internal-error"
     assert str(land._staging(cfg)) in caught.value.cause.message
     before = rehearsal.witness(cfg, ())
     with Path(cfg.library.db_path).open("ab") as handle:
         handle.write(b"\0")
     with pytest.raises(CratekitError) as caught:
         rehearsal.assert_untouched(before, kept=(tmp_path,))
-    assert caught.value.cause.reason == "internal-error"
+    assert caught.value.cause.reason == "decision-stale"
     assert str(tmp_path) in caught.value.cause.message
 
 
