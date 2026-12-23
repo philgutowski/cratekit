@@ -1423,3 +1423,84 @@ asked for again however long ago that was, as R-2964 waits on, or the version ta
 to show the moment. A shorter answer for every refused proof was tried and holds 44
 of 2,500 right reads with a withheld track. Ledger only: a playlist served stale
 that long after a write was not seen.
+
+---
+
+## R-2971. A dislike the swipe service applies beside a rehearsal that watches the music folders is said to be the rehearsal's own write
+
+**Found:** at the review of #1780, R-2961, 2026-12-23.
+
+**The mechanism.** `rehearsal.assert_untouched` refuses a live folder that moved
+as `internal-error`, saying a rehearsal changed it. `rehearsal_verbs.rehearse`
+is given the music folders by the verbs that ask through
+`rehearsal_ask.music_folders`, `crate metadata mytags-vocals` and `crate repair
+numbers` among them. With `swipe.auto_apply` on, the service applies a phone's
+dislike by moving the track's file to the volume's Trash, so a watched folder
+moves with nothing done by the rehearsal.
+
+**Measured cost.** Driven at the review on a disposable library, the real
+service applying a dislike beside `rehearsal_verbs.rehearse` with a made up verb
+and one watched folder: "a rehearsal changed the live folder, which rehearsal
+code must never touch; this is a defect, report it; the live database moved
+while the rehearsal ran too". The person is told something false and rehearses
+again. Nothing is written or lost beyond the dislike itself. No shipped verb was
+driven over it, and how often it happens on the Mac is unmeasured.
+
+R-2911, closed by #1780, was this false alarm over the answers store; R-2755 is
+another gap of the same engine.
+
+**Closes when:** a watched folder that moved together with the live database is
+still refused, in words that do not claim the rehearsal moved it, and one that
+moved alone keeps the defect. It meets the board bar by (b), something false is
+said.
+
+---
+
+## R-2972. A rehearsal that fails for a reason of its own while the library or the answers store moves is refused for the move alone, and the reason is not said
+
+**Found:** at the review of #1780, R-2961, 2026-12-23.
+
+**The mechanism.** Both rehearsal homes prove the live library unmoved before
+they say why a rehearsal failed, and that refusal is raised in its place. The
+order is right for a rehearsal that wrote something live. Since U1209 and #1780
+the refusal can be another process's doing, and its message and detail do not
+carry the failure underneath.
+
+**Measured cost.** Driven at the review: `crate inbox analyzed --rehearse` with
+a phone's deal beside it and the clear made to fail on the copy ended
+`rehearsal-library-moved`, plan again, with the fault in neither the message nor
+the detail. The person rehearses once more and reads it then. Nothing is
+written or lost.
+
+**Closes when:** the refusal for a library that moved names the failure it
+stands in front of. Ledger only: it costs one more rehearsal.
+
+---
+
+## R-2973. A backup acknowledgment another process mints beside a rehearsal, with no answer from a phone, is still said to be the rehearsal's own write
+
+**Found:** at the review of #1780, R-2961, 2026-12-23.
+
+**The mechanism.** `rehearsal_scoped.assert_state_untouched` names the live
+library state a rehearsal changed. The backup acknowledgment is one file of it,
+and other processes write it: the swipe service before a phone's landing
+approval (`swipe/landing.py`, `_approve`), the menu bar app and a session at a
+terminal. #1780 says it moved, and never that the rehearsal wrote it, only
+where the phones' answers store moved too, since the service mints it before it
+applies answers. Alone it keeps the refusal it had, because the witness of a file that
+lets a live write through is not loosened by a card about the answers store.
+
+**Measured cost.** Driven at the review on disposable libraries, through the
+real service and both homes: a phone's `POST /land` over a landing that had
+changed since the phone read it was answered `landing-stale`, and the rehearsal
+beside it ended `internal-error`, "a rehearsal changed the live
+library state (local/backup_ack.json), which rehearsal code must never touch;
+this is a defect, report it". The person is told something false and rehearses
+again; nothing is written or lost. A run of the service's own still under way when the rehearsal ends says
+the same, since it mints first and writes the store last, driven with its timing
+held. A landing approval that goes on to write is said as the live database
+moving instead. How often any of them meets a rehearsal on the Mac is unmeasured.
+
+**Closes when:** an acknowledgment that moved alone is still refused, in words
+that do not claim the rehearsal wrote it. It meets the board bar by (b),
+something false is said.
