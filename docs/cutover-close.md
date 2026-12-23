@@ -5,7 +5,7 @@ records still owe, sorted by what closes it: Phillip's word, a run on a
 throwaway at an ordinary sitting, or something only Phillip or new hardware
 can supply. U1190 wrote it as a reading, not a build: no row ran, no
 disposition changed, and nothing was posted on #29 or A5 (#178). Sitting 136
-then proved four of its rows, and they are taken out of the lists below. Whatever it
+then proved five of its rows, and they are taken out of the lists below. Whatever it
 proposes is proven only by the sittings and Phillip's answers that follow.
 
 **Read on** `e7d68eb723002acb7e96de4809cd81655fb0dce2` (`main`, 2026-12-22),
@@ -28,7 +28,8 @@ from these records, each cited below by the short name in brackets:
   `registry.FEATURES`, `OWED` (`core`, `module`, `reshaped`) and
   `covering_verbs()`.
 - [s136] `docs/cutover.md`, sitting 136, 2026-12-22: rows 4 and 17 run live on
-  throwaways, and rows 18 and 30 recorded late, each from its own run record.
+  throwaways, rows 18 and 30 recorded late, each from its own run record, and
+  row 36's archive run once through `crate organize --only sets`.
 - [CUT] `CUT.md`, the cut and deferred workflows.
 - [A5] A5 (#178), whose one open line is line 9.
 
@@ -39,8 +40,8 @@ from these records, each cited below by the short name in brackets:
 | Feature Inventory | 37 | [parity], `test_the_inventory_is_complete_and_contiguous` |
 | Owed by disposition (`core`, `module`, `reshaped`) | 34 | [parity], `dispositions()` |
 | Owed rows with a landed verb | 34 of 34 | [parity], `backlog()` is empty |
-| Proven live | 28 | [s134], [#29], and rows 4, 17, 18 and 30 by [s136] |
-| In part | 5: rows 12, 22, 23, 33, 36 | [s134], [#29], [s136] |
+| Proven live | 29 | [s134], [#29], and rows 4, 17, 18, 30 and 36 by [s136] |
+| In part | 4: rows 12, 22, 23, 33 | [s134], [#29], [s136] |
 | Never run live | 1: row 7 | [s134], [#29], [s136] |
 | Cut or deferred | 3: rows 16, 19, 32 | [s134]; [parity] reads 16 and 19 `cut`, 32 `defer` |
 
@@ -61,7 +62,6 @@ row closes when every part of it has.
 | 22 | label import and label harvest | `label harvest`, `label import`, `label approved` | in part: `label harvest` in no live row [s101], [#29] | throwaway |
 | 23 | label to streaming playlist folders | `label heard`, `label mark`, `label playlists`, `label prune` | in part: waits only on `label heard`, the created playlist prune having run live at sitting 121 [s134] | Phillip or hardware |
 | 33 | operator skill layer | `skills install` | in part: 12 installed into a scratch folder at sitting 104; the install into the home skills directory owed [s104] | Phillip's word |
-| 36 | playlist export to a streaming service | `export archive`, `export playlist`, `export prune`, `export set` | in part: `export archive` could not fire after a native landing, R-995 [s101], [#29]; since U1202 the library's own holding proves a set, so a run is owed | Phillip's word, or a run at a sitting |
 
 ### The three cut or deferred rows
 
@@ -84,13 +84,6 @@ A row or part row whose proof is his word rather than a run.
 - **Row 33, `skills install` into the home skills directory.** The install
   itself was proven into a scratch folder [s104]; what is left is the write
   into his own skills directory, which only he chooses to make [#29/126].
-- **Row 36, `export archive`.** When this was read the verb could not fire
-  after a native landing, since it waited on an intake file a native landing
-  never writes (R-995 in
-  `docs/ledger/R-0889-R-1099.md`) [s101]. [#29/126] reads it as his word or a
-  unit for R-995. That unit is built (U1202, #1734): with no name the verb now
-  files a set whose tracks the library holds, so a run at a sitting can close
-  the row.
 - **Row 12, `tree revert` and `session release`.** Neither has a live occasion
   today [#29/126]: each answers a failure, and making one on the live library
   to prove it is not a run any rule allows. His word that the fixture and
@@ -197,13 +190,8 @@ for the row the records do not sort, and the full cycle question, each with a co
      your home folder by a sitting.
    - Install at a sitting: one run of `crate skills install` with no `--into`,
      read back.
-3. **Row 36, the export archive.** It could not fire after a native landing
-   (R-995). Card a unit for R-995 and keep the row owed, or declare the
-   archive cut?
-   - **Card a unit for R-995 (recommended; built since as U1202):** the row closes when the archive
-     reads the landing's own record and then runs live once.
-   - Declare it cut: the row closes now and the archive stays unusable after
-     a native landing.
+3. **Row 36, the export archive.** Answered by a run: U1202 was built, and
+   sitting 136 filed a set its library proved. Nothing is asked.
 4. **Row 12, `tree revert` and `session release`.** Neither has a live
    occasion; each answers a failure. Declare their fixture and copy proofs
    enough, or keep them owed until an occasion arises?
