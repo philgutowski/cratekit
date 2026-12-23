@@ -3341,8 +3341,9 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   stale.
 - The reverse happens too: the count is right and Tidal serves only the tracks
   from before a recent change. When a playlist lists short of its count,
-  `sync pair` asks Tidal again from where the listing ended. Tracks it had not
-  listed mean the read is stale: that pair is left out with nothing written or
+  `sync pair` asks Tidal again from where the listing ended, and past 100 tracks
+  from inside each full page. Tracks it had not listed, or listed in another
+  place, mean the read is stale: that pair is left out with nothing written or
   recorded, every other pair still syncs, and the message names the command
   that tries it again a few minutes later (`crate sync pair PLAYLIST_ID` for a
   pair already kept). A list from before a change that added as many tracks as it
