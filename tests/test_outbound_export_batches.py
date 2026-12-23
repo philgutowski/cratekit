@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -14,8 +15,9 @@ from cratekit.modules.outbound import artifacts, export, ledger
 from tests import outbound_fakes
 from tests.cli_drive import approve_and_queue
 from tests.test_outbound_add_requests import Account, _adapter, _ids
+from tests.test_outbound_order import Client
 from tests.test_outbound_order import _adapter as _served_through
-from tests.test_outbound_stale_count import Behind, SwappedClient, lagged, said_stale
+from tests.test_outbound_stale_count import Behind, Swapped, SwappedClient, lagged, said_stale
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
 from tests.test_outbound_workers import _resume, _retried, bind
 from tests.test_outbound_workers import installed as installed  # noqa: PLC0414
@@ -469,3 +471,40 @@ def test_a_later_batch_is_not_refused_over_a_read_from_before_the_batch_before_i
     report = export.apply(cfg, adapter, _plan(*_rows("t2", "t3")))
     assert (report.added, report.already) == (("t3",), ("t2",))
     assert provider.reads == 0
+
+
+class LeavesOneOut(Swapped):
+    """A provider that will not add ``t2`` and says so by leaving it out of its answer."""
+
+    def add(self, media_ids, allow_duplicates: bool = False) -> list[str]:
+        return super().add([one for one in media_ids if one != "t2"], allow_duplicates)
+
+
+class LeavesOneOutClient(Client):
+    def playlist(self, playlist_id: str) -> LeavesOneOut:
+        return LeavesOneOut(self.provider, playlist_id)
+
+
+def test_a_track_the_provider_will_not_add_does_not_refuse_the_batch_after_it(cfg):
+    """The read back after a part answer, from before the add, is not judged again."""
+    provider = Behind([f"other-{n}" for n in range(8)])
+    provider.right_from, provider.served_first = 1, 8
+    adapter = _served_through(cfg, provider, client=LeavesOneOutClient)
+    ledger.reserve_playlist(cfg, KEY, lambda: "mine")
+    assert "t2" in export.apply(cfg, adapter, _plan(*_rows("t1", "t2"))).refused
+    report = export.apply(cfg, adapter, _plan(*_rows("t3")))
+    assert report.added == ("t3",)
+    assert provider.members[-2:] == ["t1", "t3"]
+
+
+def test_a_playlist_this_run_made_is_not_listed_before_its_first_add(cfg, monkeypatch):
+    """The account remembers what it made, which a listing right after could serve short."""
+    provider = Account("pl0")
+    remote = _adapter(provider)
+    made = SimpleNamespace(id="pl0", set_playlist_private=lambda: True)
+    monkeypatch.setattr(
+        remote, "_session",
+        SimpleNamespace(user=SimpleNamespace(create_playlist=lambda *_named: made)),
+    )
+    created = remote.create_playlist("Crate One")
+    assert remote.remembers(created) and remote.playlist_tracks(created) == ()

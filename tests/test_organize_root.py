@@ -683,3 +683,16 @@ def test_the_recheck_reads_the_playlist_again_and_not_what_the_plan_remembered(
     done = root.apply(installed, world.account, planned)
     assert world.account.root_removed == [] and len(done.kept) == 1
     assert provider.reads == 1
+
+
+def test_a_debris_copy_that_cannot_be_read_again_is_kept_and_the_rest_removed(installed, world):
+    """Deleted by hand since the plan, it stops no other removal."""
+    world.label_folder()
+    world.playlist("debris-1", DEBRIS, CATALOGUE[:2])
+    world.playlist("debris-2", DEBRIS, CATALOGUE[:2])
+    planned = world.kept(installed)
+    del world.account.playlists["debris-1"]
+    done = root.apply(installed, world.account, planned)
+    assert world.account.root_removed == [("debris-2", kinds.DEBRIS)]
+    ((_kind, target, _name, why),) = done.kept
+    assert target == "debris-1" and why.startswith("it could not be read again before its removal")

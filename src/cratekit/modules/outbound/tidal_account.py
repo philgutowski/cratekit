@@ -590,8 +590,13 @@ class TidalAccount(Reads):
                 members.extend(one for one in chunk if one in named)
                 unconfirmed = unconfirmed or any(one not in named for one in chunk)
             if unconfirmed:
+                judged = playlist_id in self._judged
                 del self._members[playlist_id]
                 members = self._membership(playlist_id)
+                if judged:
+                    # R-2966. Judged before this account's own add, which the read just
+                    # made may be from before; asked again, it would refuse a later batch.
+                    self._judged.add(playlist_id)
             held = set(members)
             if base is not None:
                 self._left[playlist_id] = [*base, *(one for one in lacking if one in held)]

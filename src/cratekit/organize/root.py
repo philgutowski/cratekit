@@ -366,12 +366,18 @@ def _still_planned(remote: RemoteAccount, row: RootRow, in_folders: set[str]) ->
     remembered. A READ THAT LEAVES TRACKS OUT KEEPS THE PLAYLIST (R-2966), served
     stale or short of its count: a track put on it since would be in neither.
     """
+    from cratekit.core.jobs import Parked
     from cratekit.modules.outbound import kinds
 
     if row.target in in_folders:
         return "it is in a folder now, and nothing in a folder is removed"
     if row.kind == kinds.DEBRIS:
-        now = remote.playlist_listing(row.target)
+        try:
+            now = remote.playlist_listing(row.target)
+        except Parked:
+            raise
+        except CratekitError as exc:
+            return f"it could not be read again before its removal: {exc.cause.message}"
         if now.short:
             why = "it was served stale" if now.stale else "not every track on it could be read"
             return (

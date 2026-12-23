@@ -1869,5 +1869,5 @@ def test_a_recorded_set_with_no_track_noted_and_served_stale_is_not_filled(accou
     ledger.record_found_set_playlist(cfg, "Set A", "pl-9", "2026")
     lagged(cfg, monkeypatch, held, "pl-9", served=0)
     (said,) = _asked(argv)["cause"]["detail"]["shown"]["left for a later sitting"]
-    assert "served stale" in said and "run crate export set --backfill again" in said
+    assert "served stale" in said and "run crate export set again with no tracklist" in said
     assert held.added == []

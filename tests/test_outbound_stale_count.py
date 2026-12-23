@@ -120,7 +120,7 @@ def said_stale(refused: dict, again: str, *, declared: int = 58, served: int = 8
     assert refused["reason"] == "label-playlist-unreadable", refused
     detail = refused["detail"]
     assert (detail["problem"], detail["declared"], detail["listed"]) == ("read-stale", declared, served)
-    assert "no track is read as taken off it and nothing was written to it" in refused["message"]
+    assert "no track is read as taken off it and nothing was written from that read" in refused["message"]
     steps = refused["remediation"]["steps"]
     assert any(again in step for step in steps), steps
 

@@ -36,7 +36,7 @@ def listed(
             f"the playlist {name!r} was served stale: it declares {served.declared} track(s) "
             f"and served {served.listed}, and a read from further on does not agree with "
             f"them, so they are from before a recent change; no track is read as taken off it "
-            f"and nothing was written to it; {way_on}",
+            f"and nothing was written from that read; {way_on}",
             # RETRYABLE, or a job whose items it failed could not be resumed as it says.
             remedy=Remedy.RETRY_LATER,
             steps=(way_on,),

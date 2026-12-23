@@ -714,7 +714,7 @@ def _left_empty(cfg, names: Sequence[str]) -> tuple[list[str], list[dict[str, st
             continue
         try:
             held = whole.whole(
-                remote, recorded.remote_id, name, "run crate export set --backfill again", origin=_SET
+                remote, recorded.remote_id, name, "run crate export set again with no tracklist", origin=_SET
             )
         except CratekitError as exc:
             if isinstance(exc, Parked):
