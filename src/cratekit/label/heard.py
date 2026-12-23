@@ -270,16 +270,22 @@ def _refused(reason: str, message: str, *steps: str, **detail: Any) -> CratekitE
     return refuse(reason, message, steps=steps, scope=Scope.RUN, origin=_ORIGIN, detail=detail)
 
 
-def _read(account, playlist_id: str, name: str) -> tuple[tuple[str, ...], int | None]:
+def _read(
+    account, playlist_id: str, name: str, *, removing: bool
+) -> tuple[tuple[str, ...], int | None]:
     """The dated playlist's tracks and how many more the provider counts, None for no usable count.
 
     Refused when it was served stale (R-2939). The tracks are read from what the
     listing remembered, so a whole playlist asks nothing more. A COUNT BELOW WHAT IS
     LISTED IS STALE (U1201) and could hide a track not listed, so it is no count.
+    ``removing`` is a playlist that goes on this read, so an old list as long as the
+    count, which could hold a track in place of one it leaves out, is refused too (R-2991).
     """
     from cratekit.modules.outbound import whole
 
-    served = whole.listed(account, playlist_id, name, AGAIN, origin=_ORIGIN)
+    served = whole.listed(
+        account, playlist_id, name, AGAIN, origin=_ORIGIN, removes=lambda _tracks: removing
+    )
     counted = served.declared is not None and served.declared >= served.listed
     unlisted = served.declared - served.listed if counted else None
     return tuple(account.playlist_tracks(playlist_id)), unlisted
@@ -313,9 +319,9 @@ def plan(
 ) -> HeardPlan:
     """Decide what hearing one dated playlist writes, or refuse before anything is.
 
-    A dated or a year playlist served stale refuses (R-2939): the dated one is
-    removed once its tracks are in the year, so a track a stale read left out
-    would be lost.
+    A dated or a year playlist served stale refuses (R-2939), an old list as long as
+    its count too (R-2991): the dated one is removed once its tracks are in the year,
+    so a track one left out, or one the year only held before, would be lost.
     """
     from cratekit.modules.outbound import folders, ledger, whole
 
@@ -358,7 +364,7 @@ def plan(
     if not dated_id:
         # ONE THE LEDGER RECORDS OUTSIDE THE FOLDER is said; the releases are heard.
         return replace(base, stray_id=shape.dated.get(name, ""))
-    tracks, unlisted = _read(account, dated_id, name)
+    tracks, unlisted = _read(account, dated_id, name, removing=not unheard)
     if unheard:
         # A TRACK AN UNHEARD RELEASE ALSO CARRIES STAYS.
         def tracks_of(releases: Sequence[str]) -> set[str]:
@@ -415,7 +421,13 @@ def plan(
             f"label heard again",
             name=year_name,
         )
-    have = set(whole.whole(account, year_id, year_name, AGAIN, origin=_ORIGIN))
+    # A TRACK THE YEAR IS SAID TO HOLD LEAVES THE DATED PLAYLIST ON THAT WORD, so the
+    # year is asked as the dated one is, where anything would leave it.
+    vouched = set() if action == KEEP else set(merging) - taken_away
+    have = set(whole.whole(
+        account, year_id, year_name, AGAIN, origin=_ORIGIN,
+        removes=lambda held: not vouched.isdisjoint(held),
+    ))
     # A TRACK THE LIBRARY REMOVED IS NEVER ADDED (U243), but counted held.
     return replace(
         planned,

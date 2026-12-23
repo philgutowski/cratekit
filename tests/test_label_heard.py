@@ -538,7 +538,9 @@ def test_a_playlist_served_stale_is_not_merged_and_nothing_is_written(
     provider.served_first, provider.reads = None, 0
     planned = _exits(ExitCode.DECISION_REQUIRED, drive(VERB))
     assert planned["cause"]["detail"]["gate"] == GATE
-    assert provider.reads == 1, "a whole playlist asked for more than its own read"
+    # One more than its own read, from past its start: the dated one goes on it, and
+    # the year is what says the tracks are kept (R-2991).
+    assert provider.reads == 2
 
 
 def test_a_track_not_known_to_be_in_the_year_keeps_the_dated_playlist_until_a_rerun(kompakt):
@@ -561,9 +563,9 @@ def _hides(monkeypatch, account, remote_id: str, *hidden: str) -> list[str]:
     asked: list[str] = []
     listing, tracks = account.playlist_listing, account.playlist_tracks
 
-    def listed(one: str):
+    def listed(one: str, **doubts):
         asked.append(one)
-        return listing(one)
+        return listing(one, **doubts)
 
     monkeypatch.setattr(account, "playlist_listing", listed)
     monkeypatch.setattr(
@@ -700,7 +702,9 @@ def test_a_dated_playlist_whose_count_cannot_be_held_to_is_kept(kompakt, monkeyp
     dated_id, listing = _ids(account, folder_id)[DATED], account.playlist_listing
     monkeypatch.setattr(
         account, "playlist_listing",
-        lambda one: replace(listing(one), declared=declared) if one == dated_id else listing(one),
+        lambda one, **_doubts: (
+            replace(listing(one), declared=declared) if one == dated_id else listing(one)
+        ),
     )
     envelope = _exits(ExitCode.OK, _two_acts(VERB))
     assert account.deleted == []
@@ -732,7 +736,9 @@ def test_the_adapters_own_short_listing_keeps_the_playlist(kompakt, installed, m
     listing, tracks = account.playlist_listing, account.playlist_tracks
     monkeypatch.setattr(
         account, "playlist_listing",
-        lambda one: adapter.playlist_listing("mine") if one == dated_id else listing(one),
+        lambda one, **doubts: (
+            adapter.playlist_listing("mine", **doubts) if one == dated_id else listing(one)
+        ),
     )
     monkeypatch.setattr(
         account, "playlist_tracks",

@@ -405,7 +405,8 @@ def decide(cfg: config.Config, account, anchor: Anchor, which: str, name: str,
 
     ``elsewhere`` is every track the other playlist holds by its record or this
     plan, so a track is in one of the two, never both, run after run. A playlist
-    served stale refuses (R-2966), since a track it left out was not taken off.
+    served stale refuses (R-2966), since a track it left out was not taken off, and so
+    does an old list as long as its count that lacks one this would say was (R-2991).
     """
     from cratekit.modules.outbound import whole
 
@@ -414,7 +415,10 @@ def decide(cfg: config.Config, account, anchor: Anchor, which: str, name: str,
     if kept is None:
         return Playlist(which, name, CREATE, wanted=ids, add=ids)
     again = "run crate setbuild --from-sets again"
-    held = set(whole.whole(account, kept.remote_id, kept.name or name, again, origin=_ORIGIN))
+    held = set(whole.whole(
+        account, kept.remote_id, kept.name or name, again, origin=_ORIGIN,
+        leaving=kept.added.intersection(ids),
+    ))
     asked = kept.added | kept.refused
     return Playlist(
         which, kept.name or name, REUSE, kept.remote_id, ids,

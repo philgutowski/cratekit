@@ -312,7 +312,7 @@ def test_a_filed_batch_with_no_edit_is_removed_as_before_and_read_once(world, mo
     gone = world.remote(A)
     asked: list[str] = []
     real = world.account.playlist_listing
-    monkeypatch.setattr(world.account, "playlist_listing", lambda one: asked.append(one) or real(one))
+    monkeypatch.setattr(world.account, "playlist_listing", lambda one, **_doubts: asked.append(one) or real(one))
     area, inbox, step, _shared = _mirror_step(world)
     assert inbox.counts["remove playlist"] == 1 and asked.count(gone) == 1
     assert step.items == [] and "no mirrored playlist was changed" in step.detail
@@ -329,7 +329,7 @@ def test_a_playlist_that_could_not_be_read_is_kept_wherever_it_is(world, monkeyp
     if not placed:
         world.account.placed.pop(gone)
 
-    def listing(one):
+    def listing(one, **_doubts):
         if one == gone:
             raise account.provider_failure(TimeoutError("no answer"), "open the playlist")
         return real(one)
