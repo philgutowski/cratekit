@@ -42,7 +42,7 @@ from cratekit.core.cause import Cause, CratekitError, Outcome, Remediation, rebu
 from cratekit.core.exit_codes import ExitCode, Remedy
 from cratekit.intake import rehearsal_scoped, rehearsal_verbs, rotate_cli
 from cratekit.organize import account, account_mirror, rehearsed, rekordbox
-from cratekit.organize.steps import FAILED, LISTED, Area, area_check, check, selection
+from cratekit.organize.steps import FAILED, LISTED, Area, area_check, check, held_back, selection
 
 #: The two gates, one per area. Looked up on ``ctx.entry.gates`` by name.
 REKORDBOX_GATE = "organize.rekordbox.approve"
@@ -187,6 +187,10 @@ def _apply(area: Area) -> None:
         if step.apply is None:
             continue
         try:
+            # NEVER WITHOUT THE STEP IT WAITS ON (R-2917): a batch is not filed away
+            # when the account's edits to it were not taken.
+            if step.waits_on is not None and step.waits_on.applied is None:
+                raise held_back(step)
             step.applied = step.apply()
         except CratekitError as exc:
             step.error = exc

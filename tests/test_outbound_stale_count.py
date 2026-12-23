@@ -485,7 +485,7 @@ def test_both_reads_agreeing_on_the_tracks_from_before_the_additions_order_nothi
     assert unpaged == [one.id for one in listing.playlist_tracks(opened)] == held[:8]
     account = _adapter(installed, provider, client=SwappedClient)
     refused = _refused(lambda: account.order_tracks("mine", _wanted(provider), left=left))
-    problem = "positions-unknown" if count == 58 else "read-differs"
+    problem = "read-stale" if count == 58 else "read-differs"  # R-2926 names the first
     assert refused.detail["problem"] == problem
     assert provider.members == held and provider.moves == []
 
@@ -495,7 +495,7 @@ def test_a_removal_over_reads_short_of_a_right_count_takes_nothing(installed):
     held = list(provider.members)
     account = _adapter(installed, provider, client=SwappedClient)
     refused = _refused(lambda: account.remove_tracks("mine", ("t3",)))
-    assert refused.detail["problem"] == "positions-unknown"
+    assert refused.detail["problem"] == "read-stale"
     assert provider.members == held and provider.removals == []
 
 

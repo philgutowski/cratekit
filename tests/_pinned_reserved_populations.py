@@ -336,7 +336,6 @@ PINNED_NON_RESERVED_CAUSES = frozenset({
     'unavailable-transient',
     'unland-row-refused',  # 2026-12-19, U1156: intake unland's refusals.
     'unland-rows-invalid',  # 2026-12-19, U1156: intake unland's refusals.
-    'verb-retired',
     'vocal-calibration-unreadable',
     'vocal-cut-out-of-range',
     'whitelist-violation',

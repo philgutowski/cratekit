@@ -31,7 +31,7 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -452,6 +452,9 @@ class Planned:
     #: no row is coloured when there is none (U204). Not digested: each change
     #: carries the rows it writes.
     home: Any = None
+    #: How many live rows each INBOX batch changed here holds once it wrote, by
+    #: id (R-2917), for the rotation that runs after it. Not digested.
+    rows_after: Mapping[str, int] = field(default_factory=dict)
     pink: str = ""
     colour_skipped: str = ""
 
@@ -572,7 +575,35 @@ def plan(
         changes.extend(_plan_favourites(db, declared, favourites, live, skip, found))
     if inbox := of(edits.INBOX):
         changes.extend(_plan_inbox(cfg, db, declared, registry, inbox, live, skip, today))
-    return Planned(changes=tuple(changes), named=tuple(named), **found)
+    return Planned(
+        changes=tuple(changes), named=tuple(named), rows_after=_rows_after(db, changes), **found
+    )
+
+
+def _rows_after(db: Any, changes: Iterable[Change]) -> dict[str, int]:
+    """Each INBOX batch's live rows once :func:`write` took the changes, in its own order (R-2917).
+
+    Counted as the rotation counts a batch, a track held twice counted twice.
+    """
+    from cratekit.core import rb_writer
+    from cratekit.modules.outbound import mirror_edits as edits
+
+    held: dict[str, list[str]] = {}
+    for change in changes:
+        if change.tree != edits.INBOX:
+            continue
+        for pid, _folder, _playlist in (*change.leave, *change.join):
+            if pid not in held:
+                held[pid] = [
+                    str(song.ContentID) for song in db.get_playlist_songs(PlaylistID=pid)
+                    if not rb_writer.membership_removed(song)
+                ]
+        for pid, _folder, _playlist in change.leave:
+            held[pid] = [one for one in held[pid] if one != change.content_id]
+        for pid, _folder, _playlist in change.join:
+            if change.content_id not in held[pid]:
+                held[pid].append(change.content_id)
+    return {pid: len(rows) for pid, rows in held.items()}
 
 
 def _shown(row: Any) -> str:
@@ -1272,8 +1303,9 @@ def write(
 
     ``files`` is False only for a REHEARSAL ON A COPY OF THE DATABASE (U1125),
     whose rows name the library's own files: no file is written or read there,
-    every change is taken as its file would be, and only peak moves are admitted,
-    so a caller cannot leave a genre edit's file behind its row.
+    every change is taken as its file would be, and only peak moves and INBOX
+    joins and leaves (R-2917) are admitted, so a caller cannot leave a genre
+    edit's file behind its row.
 
     THE TREE'S OWN LATCH FIRST: the routing tree's for a genre edit, the intake
     tree's for an INBOX edit; the Favorites folder is nobody's tree, so for it alone
@@ -1286,10 +1318,10 @@ def write(
     from cratekit.write import metadata, row_baseline, trees
 
     done = Applied()
-    if not files and any(one.outcome != PEAK for one in approved.changes):
+    if not files and not all(_fileless(one) for one in approved.changes):
         raise ValueError(
-            "a write with no file half is a rehearsal of peak moves alone; any other "
-            "change's row would be written ahead of its file"
+            "a write with no file half is a rehearsal of peak moves alone, or of INBOX "
+            "joins and leaves; any other change's row would be written ahead of its file"
         )
     # Every change that sets or clears a Peak mark: a peak move, and a band chosen
     # for a marked file (U1126).
@@ -1514,10 +1546,27 @@ NOT_WRITTEN = (
     "rehearsal writes no file, so the step is planned again on the copy and not written there"
 )
 
+#: What it says where the step's INBOX joins and leaves, which touch no file, are written (R-2917).
+PARTLY_WRITTEN = (
+    "an edit made on the account may write its track's file ahead of its row and a "
+    "rehearsal writes no file, so the step is planned again on the copy and only its INBOX "
+    "joins and leaves are written there"
+)
 
-def _peaks_alone(planned: Planned) -> bool:
-    """Whether every change is a peak move, the one kind a rehearsal writes with no file."""
-    return all(one.outcome == PEAK for one in planned.changes)
+
+def _fileless(change: Change) -> bool:
+    """Whether a rehearsal writes the change: a peak move, whose file it leaves out, or an
+    INBOX join or leave, which has none."""
+    from cratekit.modules.outbound import mirror_edits as edits
+
+    return change.outcome == PEAK or change.tree == edits.INBOX
+
+
+def _unrehearsed(planned: Planned) -> str:
+    """What a rehearsal says it leaves unwritten of the step, ``""`` for nothing."""
+    if all(map(_fileless, planned.changes)):
+        return ""
+    return PARTLY_WRITTEN if any(map(_fileless, planned.changes)) else NOT_WRITTEN
 
 
 def _changed(change: Change) -> str:
@@ -1530,9 +1579,10 @@ def _changed(change: Change) -> str:
 def _rehearsed(
     area_cfg: config.Config, declared: Any, decided: Any, approved: Planned, threshold: float | None
 ) -> dict[str, Any]:
-    """The step on a rehearsal's copy (U1194): planned again there and compared, and written
-    with no file touched when it is peak moves alone. No edit is settled, since the
-    account is not read or written there."""
+    """The step on a rehearsal's copy (U1194): planned again there and compared, and each
+    change that needs no file written there, so the rotation after it reads the batches
+    it moves as it will live (R-2917). No edit is settled, since the account is not read
+    or written there."""
     from cratekit.core import rb_writer, tree_registry
 
     registry = tree_registry.read(area_cfg)
@@ -1540,10 +1590,11 @@ def _rehearsed(
     try:
         now = plan(area_cfg, handle, declared, registry, decided, threshold)
         _stale(approved, now)
-        if not _peaks_alone(now):
+        taken = replace(now, changes=tuple(filter(_fileless, now.changes)))
+        if not taken.changes:
             return {"planned again": len(now.changes), "written": 0}
         done = write(
-            area_cfg, handle, now, tree_id=declared.tree.id, registry=registry,
+            area_cfg, handle, taken, tree_id=declared.tree.id, registry=registry,
             intake_id=declared.intake.id, files=False,
         )
     finally:
@@ -1571,6 +1622,14 @@ def add_step(
     # EVERY READ THIS STEP MAKES REFUSES THIS STEP ALONE. The calibration is read
     # only for a genre edit, the one that derives a with vox place.
     genre = any(one.tree == edits.GENRE for one in decided.carried)
+
+    def refusing(exc: CratekitError) -> Step:
+        step = refused(KIND, TITLE, exc.cause)
+        step.owed = frozenset(
+            one.to.playlist for one in decided.carried if one.tree == edits.INBOX and one.to is not None
+        )
+        return step
+
     try:
         threshold = metadata_cli.load_vocal_threshold(cfg) if genre else None
         db = (
@@ -1581,13 +1640,16 @@ def add_step(
             )
         )
     except CratekitError as exc:
-        return refused(KIND, TITLE, exc.cause)
+        return refusing(exc)
     try:
         planned = plan(cfg, db, declared, registry, decided, threshold)
     except CratekitError as exc:
-        return refused(KIND, TITLE, exc.cause)
+        return refusing(exc)
     finally:
         rb_writer.done_reading(db, one_read)
+    # AN EDIT LEFT BEHIND BY A BATCH THAT WENT IS NAMED HERE TOO (R-2917), or this
+    # line would say no playlist was changed over one that was.
+    planned = replace(planned, named=(*planned.named, *reading.left_behind))
     counts = planned.counts()
     writes = bool(planned.changes)
     detail = (
@@ -1629,7 +1691,8 @@ def add_step(
         step.apply = apply
         step.changes = [_changed(one) for one in planned.changes]
         step.rehearse = lambda area_cfg: _rehearsed(area_cfg, declared, decided, planned, threshold)
-        step.unrehearsed = "" if _peaks_alone(planned) else NOT_WRITTEN
+        step.unrehearsed = _unrehearsed(planned)
+        step.rows_after = dict(planned.rows_after)
     return step
 
 

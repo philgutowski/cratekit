@@ -101,6 +101,7 @@ KEBAB_LITERALS = {
     'intake/cli.py': [
         'intake-artifacts',
         'intake-hearts-withheld',
+        'intake-playlist-unnamed',  # 2026-12-23, U1205: a job queued with no account name read.
         'intake-playlist-withheld',
         'intake-set-account',
         'intake-staging',

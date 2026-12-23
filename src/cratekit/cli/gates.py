@@ -550,6 +550,8 @@ class RunState:
     #: answers it was planned on rather than asking its providers again. Kept
     #: once the gate passes, so a continue after a broken apply reads the same.
     frozen: dict[str, Any] = field(default_factory=dict)
+    #: Whether this invocation withdrew an offer (U1206), never recorded.
+    withdrew: bool = field(default=False, repr=False, compare=False)
 
     def withdraw(self, gate: str) -> bool:
         """Withdraw what this run offers at ``gate`` while it holds no answer there (R-2669).
@@ -559,7 +561,8 @@ class RunState:
         window or glance offers an Approve that would write nothing, as
         ``sync pair`` withdraws its own (U1089). A gate a person or the app
         has answered is never rewritten, so it is left as it is and False
-        said. True when anything was withdrawn.
+        said. True when anything was withdrawn, which the dispatcher then
+        saves though the verb goes on to refuse (U1206).
         """
         if gate in self.decisions:
             return False
@@ -568,7 +571,9 @@ class RunState:
         opened = self.open_gate == gate
         if opened:
             self.open_gate = None
-        return offered or shown or opened
+        withdrawn = offered or shown or opened
+        self.withdrew = self.withdrew or withdrawn
+        return withdrawn
 
     def to_json(self) -> dict[str, Any]:
         record = {

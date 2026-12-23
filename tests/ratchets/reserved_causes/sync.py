@@ -48,8 +48,9 @@ KEBAB_LITERALS = {
     # 2026-11-22, U304: sync pair's verb split into its modules.
     # 2026-12-22, U1201: the account's stale count, whose stop names the retry as a step.
     'sync/pair_cli.py': [
-        'count-stale', 'sync-pair-rehearsed', 'sync-pair-resumed', 'sync-pair-steps-unread',
-    ],  # U1095 joined
+        'count-stale', 'read-stale', 'sync-pair-rehearsed', 'sync-pair-resumed',
+        'sync-pair-steps-unread',
+    ],  # U1095 joined, R-2926 the stale read
     # 2026-11-04, U202: the later change calls joined.
     'sync/pair_merge.py': ['addition-later', 'removal-later', 'time-unknown'],
     # 2026-12-11, U1115: a pair read whole is held, and a plan stopped part way gates what it read.
@@ -67,6 +68,7 @@ KEBAB_LITERALS = {
         'order-refused',
         'outbound-remove-refused',
         'playlist-pair',
+        'read-stale',  # 2026-12-22, R-2926.
         'sync-pair-account-lagging',
         'sync-pair-account-settling',
         'sync-pair-ambiguous',
@@ -218,6 +220,7 @@ KEBAB_LITERALS = {
 
 NAMED_WITHOUT_OWN = {
     'sync/leftovers.py': ['sync-leftovers-unusable'],  # 2026-12-09, U1088.
+    'sync/marks.py': ['sync-marks-blocked'],  # 2026-12-23, U1206: a caller settles its run on it.
     # 2026-11-22, U304: sync pair's verb split into its modules.
     'sync/pair_model.py': [
         'sync-pair-account-lagging',
@@ -234,6 +237,7 @@ NAMED_WITHOUT_OWN = {
 
 NAMED_WITH_OWN = {
     'sync/leftovers.py': ['sync-leftovers-unusable'],  # 2026-12-09, U1088.
+    'sync/marks.py': ['sync-marks-blocked'],  # 2026-12-23, U1206: a caller settles its run on it.
     # 2026-11-22, U304: sync pair's verb split into its modules.
     'sync/pair_model.py': [
         'sync-pair-account-lagging',

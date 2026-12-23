@@ -273,6 +273,8 @@ answered as above. A batch they already landed as one is split with `crate
 same without `--rehearse` to answer `inbox.split.approve` as `session` over
 the equal rehearsal; it adopts an INBOX playlist of a planned name Phillip
 made by hand, and a landing with `--jobs` refuses one, saying to split. A job
+that recorded no account name, an older one, has it read from the
+account and shown on the gate, so the account must answer. A job
 it refuses by name is named in the report and nothing moves.
 
 ## 4. The paired playlists, kept the same list (U1089)
@@ -308,7 +310,8 @@ gate; say so in the report.
 Otherwise it stops at `sync.pair.rekordbox`, whose screen is the whole plan:
 `cause.detail.shown` carries `pairs to sync` (each twin and account
 playlist with its adds, removes, queues and holds), `left out` (a pair the
-account read stale, its paged read lagging a write, is named there and left
+account read stale, its paged read lagging a write or its tracks served from
+before a recent change while the count is right, is named there and left
 for the next sync, never merged over; and a pair holding Sift's Liked or
 Disliked, named and never written, U1132), `not paired` (each playlist
 discovery left out, Sift's Liked and Disliked named with why, never offered
@@ -364,8 +367,12 @@ take it as any provider stop, after the hour.
   (U1144); where it says they could not be, take the first of its
   `remediation.steps`, deleting the store it names. Then plan once more as a
   new run (`crate --output json sync pair`, never `--run` the refused run,
-  which refuses again), rehearse and answer as above. Report each refusal with its calls; a second refusal in a pass
-  stops this step, reported, so the hour is left for the steps after.
+  which refuses again), rehearse and answer as above. When every
+  list was only served stale or lagging, its step names `crate --run RUN sync
+  pair` instead: run that a few minutes later, and plan a new run only if it
+  then says a list moved (R-2926). Report each refusal with its calls; a second
+  refusal in a pass stops this step, reported, so the hour is left for the
+  steps after.
 - **Holds stay held.** A twin's missing tracks held for Phillip's choice
   (U221) are never queued here, and this step never runs `crate sync
   release`. Name each twin with a hold and its count in the report.
@@ -482,8 +489,10 @@ JOB_ID` while it is unmarked, answered the same way, and `crate sync twins
 the rehearsal rule: mint the backup acknowledgment as for the landing, read
 its plan, and answer `approve --actor session`; when it is refused
 `rehearsal-required`, run `crate --run RUN_ID sync twins --job JOB_ID
---rehearse` first, then answer. The closing report names each such playlist
-as "every track already owned, twin made", with its folder and track count.
+--rehearse` first, then answer. When it refuses naming a track the job reads
+as owned that no rekordbox row was found for (U1206), run nothing: report the
+playlist and the track, and when it leaves the twin unmade, report why it
+says. The closing report names each playlist whose twin was made as "every track already owned, twin made", with its folder and track count.
 
 Which entries are acted on (U1139): every `owned_whole` entry, by its
 `commands`, and every `owned_landing` entry by its mark command alone, since
@@ -700,7 +709,9 @@ folder's counts and the calls its plan spent. It copies INBOX, the genre tree,
 the Favorites folder and WIP onto the account's folders of the same names,
 one private playlist per rekordbox playlist, adds the batches this pass
 landed, follows the names redate gave them, and removes the batches rotate
-moved into `Archive` (CONCEPTS' Account mirror). Before U1159 no step of the
+moved into `Archive` (CONCEPTS' Account mirror), but for one whose playlist
+holds an edit no organize took, or could not be read whole or compared, which
+it leaves and names on the INBOX step (R-2917): put each named one in the report. Before U1159 no step of the
 pass ran it, so the account's INBOX stayed as an old run left it, and Phillip
 asked why the two INBOX folders did not match.
 

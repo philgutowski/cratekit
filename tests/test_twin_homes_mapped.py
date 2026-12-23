@@ -392,6 +392,13 @@ def test_a_missing_mapped_folder_is_named_on_the_gate_of_the_other_ones_move(wor
     assert "'Guest Inbox'" in shown["not on the account"]
 
 
+def test_a_missing_mapped_folder_is_named_on_the_gate_of_a_jobs_twin(world, mapped, monkeypatch):
+    del world.account.folder_names[F_DRAFTS]
+    job = _owned_job(world, mapped, monkeypatch, "acc-own", F_INBOX)
+    asked = exited(drive([*VERB, "--job", job.job_id]), ExitCode.DECISION_REQUIRED)
+    assert "'Guest Drafts'" in asked["cause"]["detail"]["shown"]["not on the account"]
+
+
 def test_an_account_that_cannot_be_read_moves_nothing(world, mapped, monkeypatch):
     twin = _twin(world, mapped, "acc-1", "Mix 1", ["1"], F_INBOX)
     from cratekit.core.cause import refuse

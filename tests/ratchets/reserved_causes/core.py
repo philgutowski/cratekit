@@ -356,7 +356,6 @@ KEBAB_LITERALS = {
         'unavailable-transient',
         'unland-row-refused',  # 2026-12-19, U1156
         'unland-rows-invalid',  # 2026-12-19, U1156
-        'verb-retired',
         'vocal-calibration-unreadable',
         'vocal-cut-out-of-range',
         'whitelist-violation',

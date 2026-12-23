@@ -31,6 +31,7 @@ from cratekit.sync.pair_model import (
     _scope_account,
     _scope_rekordbox,
     _scope_sift,
+    _served_stale,
     _settling,
     remote_key,
     remote_of,
@@ -88,6 +89,8 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         listing = reader.account_read(target, held)
         if listing.window == provider_listing.WINDOW_LAGS:
             raise _lagging(target.account_id, name)
+        if listing.window == provider_listing.WINDOW_STALE:
+            raise _served_stale(target, name, listing.short)
         tracks, short, dates, unread, listed_order = (
             listing.tracks,
             listing.short,

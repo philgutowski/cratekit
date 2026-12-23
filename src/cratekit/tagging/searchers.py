@@ -1,7 +1,8 @@
 """Ask the record catalogues what a track's genre is, or say why nobody answered.
 
 DISCOGS, THEN BEATPORT (U282). Discogs, :mod:`cratekit.tagging.discogs`, is
-asked first: it answers per release with styles collectors tagged, and in the
+asked first: it answers per release with styles collectors tagged, or with a
+genre when a release has none (U1210), and in the
 live trial of 2026-11-13 matched nine of ten files while Beatport refused every
 lookup. Beatport is asked when Discogs gives no genre, and for the cover, which
 Discogs never names, :mod:`cratekit.tagging.shops`. Traxsource and Bandcamp,
@@ -11,7 +12,7 @@ which answered this machine with bot challenges (R-791), are no longer searched
 the decision, and keeps every name its callers read off it.
 
 A DISCOGS DECLINE GIVES WAY, A RECORD SHOP'S ENDS THE WALK (U282). When no
-style names a folder the walk goes on, and Discogs' word names the file only
+style, nor a lone genre standing in for none, names a folder the walk goes on, and Discogs' word names the file only
 if Beatport writes no genre either. A shop's decline is its own word for the
 track and carries its row's picture.
 
@@ -101,6 +102,7 @@ from cratekit.tagging.discogs import (
     DISCOGS_TOKEN_LOST,
     DISCOGS_TOKEN_REFUSED,
     DISCOGS_UNASKED_NOTES,
+    WORD_IS_GENRE,
     DiscogsAsker,
     NotAsked,
     TokenCheck,
@@ -415,6 +417,7 @@ def _answers(
             source_genre=said[source].source_genre,
             note=said[source].note,
             question=said[source].question,
+            word_kind=said[source].word_kind,
         )
         if source in said
         else SourceAnswer(source=source, answer=NOT_ASKED, note=why.get(source, ""))
@@ -433,6 +436,21 @@ def _unread_sources(
         for outcome in outcomes
         if outcome.answer not in (Answer.MISS, Answer.MATCHED)
     ) + tuple(skipped.source for skipped in passed)
+
+
+def _by_genre(declared: Taxonomy, outcome: SourceOutcome) -> SourceOutcome:
+    """``outcome`` answering its release's genre when it lists no style (U1210).
+
+    Only a genre the taxonomy files by, and only when the release lists that
+    one alone: a second says the first is not the whole of it, and a tag is
+    written for good. A release with styles is never covered by its genre.
+    """
+    if outcome.words or len(outcome.genres) != 1:
+        return outcome
+    (genre,) = outcome.genres
+    if not declared.files_by_genre(outcome.source, genre):
+        return outcome
+    return replace(outcome, source_genre=genre, words=(genre,), word_kind=WORD_IS_GENRE)
 
 
 def _resolved(declared: Taxonomy, outcome: SourceOutcome) -> SearchHit:
@@ -718,7 +736,7 @@ def catalogue_searcher(
                 if isinstance(said, NotAsked):
                     passed.append(said)
                     continue
-                outcome = said
+                outcome = _by_genre(declared, said)
             else:
                 outcome = shop(source, artist, title, track)
             outcomes.append(outcome)

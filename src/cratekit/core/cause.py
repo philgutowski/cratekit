@@ -1099,10 +1099,6 @@ REASONS: Mapping[str, ExitCode] = MappingProxyType(
         # R-1114. ``label sync --next`` could read no label; a total failure is
         # not nothing new (the ``no-evidence`` rule).
         "label-sync-unlisted": ExitCode.PRECONDITION,
-        # ── U109's refusal ──
-        # A verb whose queueing was retired, ``crate sync labels`` first; the
-        # steps name the replacing command.
-        "verb-retired": ExitCode.PRECONDITION,
         # ── U58's refusals ──
         # A restamp over a library never calibrated has no level to stamp.
         "energy-calibration-missing": ExitCode.PRECONDITION,

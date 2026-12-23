@@ -444,11 +444,13 @@ class Reads:
 
     # ── playlists ───────────────────────────────────────────────────────────
 
-    def _listed(self, playlist_id: str, playlist: Any) -> list[Any]:
+    def _listed(
+        self, playlist_id: str, playlist: Any, pages_read: list[tuple[int, int]] | None = None
+    ) -> list[Any]:
         """Every track object on the playlist, in order, read now across pages."""
         return self._read(
             f"read the playlist {playlist_id}",
-            lambda: listing.playlist_tracks(playlist),
+            lambda: listing.playlist_tracks(playlist, pages_read=pages_read),
         )
 
     def playlist_tracks(self, playlist_id: str) -> tuple[str, ...]:
