@@ -180,17 +180,21 @@ def _high(machine) -> None:
     )
 
 
-@pytest.mark.parametrize("dated", [at(minutes=10), ""], ids=["dated", "undated"])
+@pytest.mark.parametrize("dated", [True, False], ids=["dated", "undated"])
 @pytest.mark.parametrize("away", [unfile, _high], ids=["unfiled", "elsewhere"])
 def test_a_track_a_person_puts_back_after_the_mirror_took_it_off_is_theirs(unsure, away, dated):
-    """The mirror listed its own add and took it off, so one there again within the hour is an edit."""
-    asked_at(unsure, at())
+    """The mirror listed its own add and took it off, so one there again within the hour is an edit.
+
+    Asked five minutes before now, inside the window that would keep the word otherwise.
+    """
+    just = datetime.now(timezone.utc) - timedelta(minutes=5)
+    asked_at(unsure, just.isoformat())
     away(unsure)
     unsure.run()
     assert unsure.held(TO) == [] and entry(unsure).unconfirmed == {}
     if "r1" in unsure.held("Tech House High"):
         unsure.take_off("Tech House High", "r1")
-    unsure.put_in(TO, "r1", at=dated)
+    unsure.put_in(TO, "r1", at=(just + timedelta(minutes=10)).isoformat() if dated else "")
     _area, step = unsure.run()
     assert step.items, "the edit was not taken"
     assert unsure.places("1") == {("Tech House", "Med")} and unsure.held(TO) == ["r1"]
@@ -202,6 +206,20 @@ def test_only_what_was_taken_off_loses_its_word(installed):
     ledger.record_mirror_unconfirmed(installed, "INBOX", "INBOX A", ["r1", "r2"])
     ledger.forget_mirror_unconfirmed(installed, "INBOX", "INBOX A", ["r1", "r9"])
     assert set(ledger.mirror_folders(installed)["INBOX"].playlists["INBOX A"].unconfirmed) == {"r2"}
+
+
+def test_one_asked_again_and_landed_on_a_short_playlist_is_agreed_and_a_removal_is_a_persons(unsure):
+    """Known to have landed, whatever the short listing before it left out."""
+    remote = unsure.remote(TO)
+    unsure.take_off(TO, "r1")
+    unsure.account.playlists[remote].append("r9")
+    unsure.account.hidden[remote] = {"r9"}
+    unsure.run()
+    assert entry(unsure).agreed == {"r1"} and entry(unsure).unconfirmed == {}
+    unsure.take_off(TO, "r1")
+    unsure.take_off(TO, "r9")
+    _area, _step, shared = unsure.plan()
+    assert [one.outcome for one in shared.reading().decided.decisions] == [edits.UNFILE]
 
 
 def test_a_playlist_never_agreed_and_listed_short_plans(unsure):
