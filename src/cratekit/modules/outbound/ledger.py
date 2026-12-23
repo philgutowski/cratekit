@@ -128,6 +128,7 @@ def _parsed(path, raw: Mapping[str, Any]) -> dict[str, Any]:
                 "year": str(value.get("year") or ""),
                 "added": _listed(value, "added"),
                 "refused": _listed(value, "refused"),
+                "names": _rows(value, "names"),
             }
             for key, value in sets.items()
         },
@@ -270,9 +271,9 @@ def _listed(record: Mapping[str, Any], field: str) -> list[str]:
     return [str(item) for item in value]
 
 
-def _rows(record: Mapping[str, Any]) -> dict[str, str]:
-    """A record's library row to remote track map, or empty when it has none."""
-    rows = record.get("rows")
+def _rows(record: Mapping[str, Any], field: str = "rows") -> dict[str, str]:
+    """A record's map of text to text, its library rows' by default, or empty when it has none."""
+    rows = record.get(field)
     if not isinstance(rows, Mapping):
         return {}
     return {str(key): str(value) for key, value in rows.items()}
@@ -482,6 +483,10 @@ class SetPlaylist:
     added: frozenset[str] = frozenset()
     #: Tracks the provider would not add, never asked again.
     refused: frozenset[str] = frozenset()
+    #: U1202. What each track was called when an apply set out to add it, for
+    #: naming one the playlist does not list; absent for one added before it was
+    #: kept. One neither added nor refused was never reached.
+    names: Mapping[str, str] = field(default_factory=dict)
 
 
 def set_playlist(cfg: config.Config, name: str) -> SetPlaylist | None:
@@ -492,6 +497,7 @@ def set_playlist(cfg: config.Config, name: str) -> SetPlaylist | None:
     return SetPlaylist(
         name=name, remote_id=str(record["remote_id"]), year=str(record.get("year") or ""),
         added=frozenset(_listed(record, "added")), refused=frozenset(_listed(record, "refused")),
+        names=_rows(record, "names"),
     )
 
 
@@ -741,6 +747,7 @@ from cratekit.modules.outbound.ledger_settle import (  # noqa: E402, F401
     record_playlist_row,
     record_playlist_track,
     record_playlist_tracks,
+    record_set_names,
     record_set_tracks,
     settle_mirror_tracks,
 )

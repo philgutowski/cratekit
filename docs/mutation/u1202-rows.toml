@@ -1,0 +1,239 @@
+name = "u1202"
+pass_kind = "full"
+
+[[rows]]
+id = "S1_unmounted_not_asked_first"
+description = "_mounted: read a missing music folder as there, so an unmounted library asks the account"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''    if not music.is_dir():
+        raise _unread('''
+new = '''    if False:
+        raise _unread('''
+
+[[rows]]
+id = "S2_no_file_is_a_reading"
+description = "_reading: read a folder whose files cannot be listed as an empty library"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''    if not reading.files:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "S4_a_track_short_is_proven"
+description = "_owned: file a set the library lacks a track of"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        if lacks:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "S5_unknown_offer_is_withdrawn"
+description = "_owned: read an offer the account will not answer as withdrawn"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''self._offered(lacks[0].remote_id) is False'''
+new = '''not self._offered(lacks[0].remote_id)'''
+
+[[rows]]
+id = "S6_every_lack_asked"
+description = "_owned: never ask whether a lacked track is still offered, so a withdrawn one holds the set for good"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        while lacks and self._offered'''
+new = '''        while False and self._offered'''
+
+[[rows]]
+id = "S9_withheld_passed_over"
+description = "_owned: file a set the service counts an unnamed track more of"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        if unnamed > 0:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S10_withheld_never_explained"
+description = "_owned: hold a withdrawn track the ledger names against the set"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''unnamed = withheld - len(withdrawn)'''
+new = '''unnamed = withheld'''
+
+[[rows]]
+id = "S11_none_held_is_proven"
+description = "_owned: call a set downloaded with none of its tracks held"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        if not held:
+'''
+new = '''        if False:
+'''
+
+[[rows]]
+id = "S14_digest_without_the_reading"
+description = "plan: leave the library's reading out of the archive's digest"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''"held": sorted(proof.held),
+        "without": sorted([one.remote_id, one.why] for one in proof.without),'''
+new = '''"held": [],
+        "without": [],'''
+
+[[rows]]
+id = "S15_archived_asked_again"
+description = "of: never read the archive's own mark"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        if recorded is not None and recorded.remote_id in self._marked:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S16_refusal_loses_its_cause"
+description = "of: wait on an unreadable library with no reason kept, so a waiting gate is withdrawn"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''            return Proof(name, WAITING, said, cause=exc)'''
+new = '''            return Proof(name, WAITING, said)'''
+
+[[rows]]
+id = "S17_names_not_recorded"
+description = "apply_set: name none of the tracks an apply sets out to add"
+file = "src/cratekit/modules/outbound/sets.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''{one: called[one] for one in planned.add if one in called}
+'''
+new = '''{}
+'''
+
+[[rows]]
+id = "S18_backfill_reads_its_own_proof"
+description = "_export_archive_backfill: plan a set whose proof only waits"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''set_proof.plan(cfg, proof) if proof.proven else None'''
+new = '''set_proof.plan(cfg, proof)'''
+
+[[rows]]
+id = "L1_not_planned"
+description = "sync land: leave the set archive out of the pass"
+file = "src/cratekit/cli/sync_land.py"
+surface = "user"
+tests = ["tests/test_sync_land_sets.py"]
+old = '''                sync_owned_step.plan_sets(report)
+'''
+new = '''                pass
+'''
+
+[[rows]]
+id = "L2_sets_hold_the_mirror"
+description = "mirror_held: read the pass's own waiting set archive as a mirror"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_sets.py"]
+old = ''' or tuple(state.argv or ()) == SETS_ARGV'''
+new = ''''''
+
+[[rows]]
+id = "L3_unread_is_nothing_to_write"
+description = "read_sets: read a plan that could not read the library as nothing to write"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_sets.py"]
+old = '''        record = {**record, "state": UNPLANNED, "reason": refused[0]["reason"]}'''
+new = '''        pass'''
+
+[[rows]]
+id = "L4_waiting_run_not_named"
+description = "plan_sets: name no run of its own still waiting after a plan that could not read"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''    if verb == SETS and record["state"] == UNPLANNED:'''
+new = '''    if False:'''
+
+[[rows]]
+id = "L5_unread_beside_a_gate_not_warned"
+description = "_plan_alone: say a set not read beside one at the gate as info"
+file = "src/cratekit/cli/sync_owned_step.py"
+surface = "user"
+tests = ["tests/test_sync_land_sets.py"]
+old = '''"warn" if failed or unread or record.get("refused") else "info"'''
+new = '''"warn" if failed or unread else "info"'''
+
+[[rows]]
+id = "S19_refused_track_unnamed"
+description = "_owned: pass over a track the service would not add, so the set is filed without a word"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''{*recorded.added, *recorded.refused, *recorded.names}'''
+new = '''{*recorded.added, *recorded.names} - recorded.refused'''
+
+[[rows]]
+id = "S20_half_built_is_whole"
+description = "_owned: file a set export set stopped part way through"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        if unreached:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S21_own_folder_emptied"
+description = "_owned: take a set out of a folder a person put it in"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        if folder:'''
+new = '''        if False:'''
+
+[[rows]]
+id = "S22_another_version_is_held"
+description = "_owned: read a review question as held"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''            if read.state is match.MatchState.MATCHED:'''
+new = '''            if read.state in (match.MatchState.MATCHED, match.MatchState.NEEDS_REVIEW):'''
+
+[[rows]]
+id = "S23_owed_nothing_not_settled"
+description = "apply_planned: leave what a stopped apply never reached named once a rerun adds nothing"
+file = "src/cratekit/export/set_cli.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''            ledger.record_set_names(cfg, planned.name, {})'''
+new = '''            pass'''
+
+[[rows]]
+id = "S24_nested_folder_reads_as_root"
+description = "folder_of_each: read the root folders alone, so a nested playlist is moved out"
+file = "src/cratekit/organize/filing.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        nested = remote.folder_folders(folder_id).items()'''
+new = '''        nested = ()'''
+
+[[rows]]
+id = "S25_moved_and_unmarked_waits"
+description = "_own_folder: read the archive's own year folder as a person's"
+file = "src/cratekit/export/set_proof.py"
+surface = "user"
+tests = ["tests/test_set_proof.py"]
+old = '''        return "" if ours else where'''
+new = '''        return where'''

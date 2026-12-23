@@ -396,6 +396,27 @@ names (U1107), using its `clears` command with `--actor session`: a pair run
 whose answers bind a plan that has since moved, which the pass already reads
 as finished and plans past.
 
+**Then the twins whose Tidal folder changed** (U1204), only while
+`outbound.twin_homes` in the configuration maps a folder, and after the pairs are answered,
+since a pair's write changes the rows a move's plan names:
+
+    crate --output json sync twins --moves
+
+It plans only the moves: a twin out of `Custom Playlists <year>` into the
+folder its Tidal folder is mapped to, or from one mapped folder to another
+when its playlist moved on Tidal. With none owed it ends `no_op` and asks
+nothing. Otherwise it stops at `sync.twins.approve`, whose screen names each
+under `moves`, the folders it makes under `folders to make`, and each it
+could not move under `not moved` with why. A move is a change, so rehearse it
+under its run, `crate --run RUN sync twins --moves --rehearse`, show the gate
+again with `crate --run RUN sync twins --moves`, and answer `approve --actor
+session`. A night's pass and the app's Sync leave the same run waiting, named
+under `data.summary.twin_moves`: use that run as RUN, planning it again first
+with `crate --run RUN sync twins --moves`, since the pairs' write may have
+moved the plan under it, then rehearse, show and answer it as above. A twin moved by hand
+anywhere else in rekordbox is never planned. Report `not on the account`,
+a mapped folder Tidal no longer holds, as a question for the closing report.
+
 ## 5. The account's tail: the pass's questions answered, every finished pass marked, then filed
 
 Nothing in this step needs a screen, so all of it runs before the visit. A
@@ -435,9 +456,9 @@ about them. A question left open does not hold its playlist: the mark settles
 it as asked and names it in the leftovers log, as it does a track the download
 refused for good.
 
-Both steps below stop at their own explicit gate, `organize.account.apply`,
-answered as the session once its plan is read. Neither writes the database.
-Filing moves playlists on the account; marking changes nothing on it and
+The three steps below each stop at their own explicit gate, `organize.account.apply`,
+answered as the session once its plan is read. None writes the database.
+Archiving a set and filing move playlists on the account; marking changes nothing on it and
 records each finished playlist as taken in Cratekit's own record, since the
 `DOWNLOADED ` prefix is retired (U242).
 
@@ -495,7 +516,28 @@ withdraws it (an entry `withdrawn`), and so does running its command again
 under it, `crate --run RUN_ID sync mark --job JOB_ID` or `sync twins --job
 JOB_ID`, which plans nothing and answers nothing (R-2669).
 
-**Then file what is marked**, a second run, since filing reads the marks as
+**Archive every set playlist whose download is proven** (U1202), beside the
+marks and before the filing, which leaves a set at the root. A `--pairs` pass
+that ends with no landing waiting leaves `crate organize --only sets
+--if-writes` waiting at `organize.account.apply`, named with its `run` under
+`data.summary.sets`: plan that run again in place, since a landing or an
+answer may have moved it, and only when the entry's `run` is empty, run it
+without `--run`:
+
+    crate --output json --run RUN_ID organize --only sets --if-writes
+
+A set is proven by an intake file or an INSPIRATION playlist of its name, or,
+for a typed tracklist, by the library holding its tracks. Read its plan, then
+answer it as the marks were, under its own run; it writes the account and
+Cratekit's record of what is taken, never the database. A set still waiting
+is left: its step names each track the library lacks and how many it holds.
+Never build a set again or hand it an intake file to make it go; only when its
+step names tracks never added, name them in the closing report with the
+command the step gives. A step that says the
+library could not be read plans nothing: check the volume is mounted, then run
+it again.
+
+**Then file what is marked**, another run, since filing reads the marks as
 they stood when it was planned:
 
     crate --output json organize --only file
@@ -724,7 +766,11 @@ One message, in this order, and nothing before it except a stop:
    and lost, each twin with a hold and its count, each pair left for the
    next sync and why, and each track queued for download, saying it waits for
    the next pass, or that this pass took it (`pair_downloads_taken`).
+   Then each twin moved to another folder (`sync twins --moves`), from where
+   to where, and each left with why.
 4. **The account.** The playlists marked, by pass, and where each was filed,
+   the sets archived into `Downloaded Sets <year>` with each track one was
+   filed without, each set still waiting with the tracks it lacks,
    and every track `sync removed` offered, kept or left, with those it took
    out of the collection and their files, waiting for `delete review`.
    Then the mirror: per folder, the playlists it created, renamed and

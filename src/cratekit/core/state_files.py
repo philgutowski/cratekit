@@ -1326,6 +1326,22 @@ STATE_FILES: tuple[StateFile, ...] = (
         fork=ForkAnswer.LEFT_BEHIND,
         fork_why="A fork of a fork writes its own record; the source's is not the fork's.",
     ),
+    # U1203's entries, appended.
+    _library(
+        "genre_feature_cache", "genre_features.jsonl", SnapshotRole.NEVER_RESTORED,
+        "How each track sounds, a vector per file tag measure listened to, one line each, so a "
+        "stopped run resumes; losing it costs the hours of listening again. NEVER_RESTORED: "
+        "files do not roll back and the cache is re-derivable.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A cache keyed on this drive's files, re-derived from the music.",
+    ),
+    _library(
+        "genre_measure_report", "genre_measure.md", SnapshotRole.NEVER_RESTORED,
+        "The last tag measure's report, genres and counts alone, replaced by the next run. "
+        "NEVER_RESTORED: a figure about the files as they were, which nothing reads back.",
+        fork=ForkAnswer.LEFT_BEHIND,
+        fork_why="A measurement of the source library; the fork makes its own.",
+    ),
 )
 
 

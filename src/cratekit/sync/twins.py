@@ -25,10 +25,19 @@ root name held twice and a root playlist are never a home, each said; an
 account year folder or a name rekordbox's root does not hold is the year
 folder, as before.
 
+**A MAPPED HOME (U1204).** ``outbound.twin_homes`` names an account root folder
+and the rekordbox top level folder its twins live under, and its home is then
+the folder of its own name in there, ``GUEST / Guest Inbox``. The mapping
+wins over the rule above. Either folder is made once when absent, in the same
+commit as the first twin that needs it. The setting empty, every plan and
+digest is what it was before U1204.
+
 NOTHING IS RENAMED OR REMOVED, in rekordbox or on the account. The one change
 is :class:`Move` (U1133): ``crate sync twins`` moves a twin already in
-``Custom Playlists <year>`` to its home once its account folder has one,
-keeping its row, its pair, its rows and their order, on the rehearsal rule.
+``Custom Playlists <year>`` to its home once its account folder has one, and
+one in a mapped home to another when its account playlist changed folder
+(U1204), keeping its row, its pair, its rows and their order, on the
+rehearsal rule. A twin anywhere else is left where a person put it.
 
 Layer: modules.
 """
@@ -39,6 +48,7 @@ import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from cratekit.acquire import match
@@ -101,17 +111,31 @@ class Folder:
     #: U1133. The account folder this rekordbox folder is the home of, empty
     #: for the year's own.
     account_folder: str = ""
+    #: U1204. The top level folder a mapped home sits in, and its live row, or
+    #: empty when the write makes it too. Both empty for any other folder.
+    top: str = ""
+    top_id: str = ""
 
     def identity(self) -> dict[str, Any]:
         shown = {"year": self.year, "name": self.name, "folder_id": self.folder_id, "why": self.why}
         # ONLY WHEN SET, so a year folder digests as it did before U1133.
         if self.account_folder:
             shown["account_folder"] = self.account_folder
+        # NOR A FOLDER NO SETTING MAPS, so it digests as it did before U1204.
+        if self.top:
+            shown["top"] = {"name": self.top, "folder_id": self.top_id}
         return shown
+
+    @property
+    def where(self) -> str:
+        """The folder as a screen names it, a mapped home under its top folder (U1204)."""
+        return f"{self.top} / {self.name}" if self.top else self.name
 
     @property
     def key(self) -> str:
         """One folder of a plan: its row, or the year folder a write will make."""
+        if self.top and not self.folder_id:
+            return f"new:{(self.top, self.name)!r}"
         return self.folder_id or f"new:{self.name}"
 
 
@@ -180,14 +204,21 @@ class Shut:
     names: frozenset[str] = frozenset()
     #: ``library.keep_folders``, matched as the keep folders are.
     keep: tuple[str, ...] = ()
+    #: U1204. The favourites playlist's name: a mapped top folder holding it is
+    #: Cratekit's own.
+    favorites: str = ""
 
 
 def shut_for(cfg: config.Config, declared: Any, registry: Any) -> Shut:
     """The tops a twin never lands in, read from the taxonomy, the registry and the keep folders."""
+    from cratekit.favorites import placement
     from cratekit.sync import pair_model
 
     roots, names = pair_model.generated_tops(declared, registry)
-    return Shut(roots=roots, names=names, keep=tuple(cfg.library.keep_folders or ()))
+    return Shut(
+        roots=roots, names=names, keep=tuple(cfg.library.keep_folders or ()),
+        favorites=placement.source_name(declared),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,31 +227,57 @@ class Places:
 
     ``by_account`` maps a playlist to its folder's title; ``twice`` one that
     two folders of different titles list, to both; ``unread`` says why the
-    account could not be read, and then nothing is placed.
+    account could not be read, and then nothing is placed. ``mapped`` is
+    ``outbound.twin_homes`` as it was read with (U1204), and ``absent`` each
+    folder of it the account does not hold, renamed or deleted.
     """
 
     by_account: Mapping[str, str] = field(default_factory=dict)
     twice: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     unread: str = ""
+    mapped: Mapping[str, str] = field(default_factory=dict)
+    absent: tuple[str, ...] = ()
+
+    def entry(self, title: str) -> tuple[str, str] | None:
+        """The mapped folder an account folder's title is, as ``(folder, top folder)``, or None (U1204)."""
+        name = _mapped_name(self.mapped, title)
+        return (name, self.mapped[name]) if name else None
 
 
-def places(remote: Any, keys: Iterable[str], wanted: Iterable[str]) -> Places:
+def _mapped_name(mapped: Mapping[str, str], title: str) -> str:
+    """The folder of ``outbound.twin_homes`` an account title is, matched as a keep folder is, or ``""``."""
+    from cratekit.sync import removed
+
+    return next((one for one in mapped if removed.same_name(one, title)), "")
+
+
+def places(
+    remote: Any, keys: Iterable[str], wanted: Iterable[str],
+    mapped: Mapping[str, str] | None = None,
+) -> Places:
     """Where the account files each ``wanted`` playlist, read only from a root folder that could be a home.
 
     ``keys`` is ``removed.root_keys`` of the library: a folder rekordbox's
     root names no node like is never read, nor a year folder, which filing
-    fills and which holds hundreds.
+    fills and which holds hundreds. A folder ``mapped`` names is read whatever
+    rekordbox's root holds, since its home may not be made yet (U1204).
     """
     from cratekit.sync import removed
 
     held = frozenset(keys)
+    homes = dict(mapped or {})
     asked = frozenset(str(one) for one in wanted)
     found: dict[str, set[str]] = {}
-    if not asked:
+    if not asked and not homes:
         return Places()
+    there: set[str] = set()
     for folder_id, title in sorted(remote.folders().items()):
         text = str(title or "")
-        if YEAR.fullmatch(text.strip()) or removed.shadow_key(text) not in held:
+        named = _mapped_name(homes, text)
+        there.add(named)
+        if not asked or YEAR.fullmatch(text.strip()):
+            continue
+        if not named and removed.shadow_key(text) not in held:
             continue
         for playlist_id in remote.folder_playlists(folder_id):
             if str(playlist_id) in asked:
@@ -228,6 +285,8 @@ def places(remote: Any, keys: Iterable[str], wanted: Iterable[str]) -> Places:
     return Places(
         by_account={key: next(iter(titles)) for key, titles in found.items() if len(titles) == 1},
         twice={key: tuple(sorted(titles)) for key, titles in found.items() if len(titles) > 1},
+        mapped=homes,
+        absent=tuple(one for one in homes if one not in there),
     )
 
 
@@ -244,7 +303,9 @@ def read_places(cfg: config.Config, db: Any, wanted: Iterable[str]) -> Places:
     if not asked:
         return Places()
     try:
-        return places(account.resolve(cfg), removed.root_keys(db), asked)
+        return places(
+            account.resolve(cfg), removed.root_keys(db), asked, cfg.outbound.twin_homes
+        )
     except CratekitError as exc:
         return Places(unread=exc.cause.message)
 
@@ -253,8 +314,61 @@ def read_places(cfg: config.Config, db: Any, wanted: Iterable[str]) -> Places:
 NOT_A_HOME = "so no twin is made in it"
 
 
+def _one_named(
+    db: Any, found: Sequence[tuple[str, str]], title: str, *, holder: str, at: str
+) -> tuple[str, str, str]:
+    """The one folder ``title`` names among ``found``, as ``(row, name, why not)``, each empty when none.
+
+    ``holder`` is where ``found`` was looked for and ``at`` where a node of it
+    sits, as the screen says them.
+    """
+    if not found:
+        return "", "", ""
+    if len(found) > 1:
+        return "", "", (
+            f"{holder} holds {len(found)} nodes named like {title!r} ("
+            + ", ".join(f"{name!r} row {node}" for node, name in found)
+            + "), so which one is its home is not something a name decides"
+        )
+    from cratekit.sync import removed
+
+    node, name = found[0]
+    if not removed.same_name(name, title):
+        return "", "", (
+            f"{holder} holds {name!r}, one invisible mark from {title!r}, so it is "
+            f"not read as that folder"
+        )
+    row = db.get_playlist(ID=node)
+    if row is None or not rb_writer.is_folder(row):
+        return "", "", f"rekordbox's {name!r} {at} is a playlist, not a folder"
+    return node, name, ""
+
+
+def _shut_why(node: str, name: str, shut: Shut) -> str:
+    """Why a top level folder is never a twin's home, by its row or its name, or ``""``."""
+    from cratekit.core import active_taxonomy
+    from cratekit.sync import pair_discover, removed
+
+    # BY NAME, since the folder may not be made yet.
+    root = SimpleNamespace(ID=node, Name=name, ParentID="root", Attribute=1)
+    if (
+        node in shut.roots
+        or name in shut.names
+        or pair_discover.TWIN_FOLDER.fullmatch(name)
+        or active_taxonomy.foreign_roots_in([root])
+    ):
+        return (
+            f"rekordbox's {name!r} is one of Cratekit's trees, a twins' folder or another "
+            f"app's folder, {NOT_A_HOME}"
+        )
+    if any(removed.same_name(name, one) for one in shut.keep):
+        return f"rekordbox's {name!r} is a keep folder (library.keep_folders), {NOT_A_HOME}"
+    return ""
+
+
 def home_of(
-    db: Any, account_folder: str, *, shut: Shut, year: str | int
+    db: Any, account_folder: str, *, shut: Shut, year: str | int,
+    mapped: tuple[str, str] | None = None,
 ) -> tuple[Folder | None, str]:
     """The rekordbox folder a twin of a playlist in ``account_folder`` lands in, or None and why not.
 
@@ -263,45 +377,26 @@ def home_of(
     inner spaces count. None with no reason is not a home, as most are, an
     account year folder or a name rekordbox's root does not hold; None with
     a reason is a folder the screen names, and the twin goes to its year's.
+
+    U1204. ``mapped`` is the folder's entry of ``outbound.twin_homes``
+    (:meth:`Places.entry`) and wins: its home is the folder of its name in
+    the top folder it names, either of them perhaps not made yet.
     """
-    from cratekit.core import active_taxonomy
-    from cratekit.sync import pair_discover, removed
+    from cratekit.sync import removed
 
     title = str(account_folder or "")
     if not title.strip() or YEAR.fullmatch(title.strip()):
         return None, ""
-    found = removed.root_named(db, title)
-    if not found:
-        return None, ""
-    if len(found) > 1:
-        return None, (
-            f"rekordbox's root holds {len(found)} nodes named like {title!r} ("
-            + ", ".join(f"{name!r} row {node}" for node, name in found)
-            + "), so which one is its home is not something a name decides"
-        )
-    node, name = found[0]
-    if not removed.same_name(name, title):
-        return None, (
-            f"rekordbox's root holds {name!r}, one invisible mark from {title!r}, so it is "
-            f"not read as that folder"
-        )
-    row = db.get_playlist(ID=node)
-    if row is None or not rb_writer.is_folder(row):
-        return None, f"rekordbox's {name!r} at the root is a playlist, not a folder"
-    live = [one for one in db.get_playlist() if not rb_writer.node_removed(one)]
-    foreign = {str(one.ID) for one in active_taxonomy.foreign_roots_in(live)}
-    if (
-        node in shut.roots
-        or name in shut.names
-        or pair_discover.TWIN_FOLDER.fullmatch(name)
-        or node in foreign
-    ):
-        return None, (
-            f"rekordbox's {name!r} is one of Cratekit's trees, a twins' folder or another "
-            f"app's folder, {NOT_A_HOME}"
-        )
-    if any(removed.same_name(name, one) for one in shut.keep):
-        return None, f"rekordbox's {name!r} is a keep folder (library.keep_folders), {NOT_A_HOME}"
+    if mapped is not None:
+        return _mapped_home(db, *mapped, shut=shut, year=year)
+    node, name, why = _one_named(
+        db, removed.root_named(db, title), title, holder="rekordbox's root", at="at the root"
+    )
+    if why or not node:
+        return None, why
+    why = _shut_why(node, name, shut)
+    if why:
+        return None, why
     return (
         Folder(
             year=str(year), name=name, folder_id=node, held=_live_children(db, node),
@@ -309,6 +404,60 @@ def home_of(
         ),
         "",
     )
+
+
+def _mapped_home(
+    db: Any, name: str, top: str, *, shut: Shut, year: str | int
+) -> tuple[Folder | None, str]:
+    """The folder ``name`` in the top folder ``top``, found or to be made, or None and why not (U1204).
+
+    THE TOP IS REFUSED BY ITS NAME TOO, so a tree or a keep folder rekordbox
+    does not hold yet is never made as a twins' folder.
+    """
+    folder = _find_mapped(db, name, top, year)
+    why = _shut_why(folder.top_id, top, shut) or _marked_why(name, top, shut) or folder.why
+    if not why and folder.folder_id and folder.folder_id in shut.roots:
+        why = f"rekordbox's {folder.where!r} is one of Cratekit's trees, {NOT_A_HOME}"
+    if not why and shut.favorites:
+        # EITHER FOLDER HOLDING THEM is the favourites' own.
+        if folder.top_id and shut.favorites in _live_children(db, folder.top_id):
+            why = f"rekordbox's {top!r} holds the favourites Cratekit keeps, {NOT_A_HOME}"
+        elif shut.favorites in folder.held:
+            why = f"rekordbox's {folder.where!r} holds the favourites Cratekit keeps, {NOT_A_HOME}"
+    return (None, why) if why else (folder, "")
+
+
+def _marked_why(name: str, top: str, shut: Shut) -> str:
+    """Why a mapped name an invisible mark hides something in is no folder to make, or ``""`` (U1204)."""
+    from cratekit.sync import removed
+
+    if not removed.shadow_key(name) or not removed.shadow_key(top):
+        return f"outbound.twin_homes names {name!r} under {top!r}, a name nothing shows, {NOT_A_HOME}"
+    near = next(
+        (one for one in (*shut.keep, *sorted(shut.names))
+         if removed.shadow_key(one) == removed.shadow_key(top)),
+        "",
+    )
+    return f"{top!r} is one invisible mark from {near!r}, {NOT_A_HOME}" if near else ""
+
+
+def _find_mapped(db: Any, name: str, top: str, year: str | int) -> Folder:
+    """A mapped home as the database holds it: both folders, the top alone, neither, or why not (U1204)."""
+    from cratekit.sync import removed
+
+    folder = Folder(year=str(year), name=name, account_folder=name, top=top)
+    node, _name, why = _one_named(
+        db, removed.root_named(db, top), top, holder="rekordbox's root", at="at the root"
+    )
+    if why or not node:
+        return replace(folder, why=why)
+    folder = replace(folder, top_id=node)
+    inner, _name, why = _one_named(
+        db, removed.named_in(db, node, name), name, holder=f"rekordbox's {top!r}", at=f"in {top!r}"
+    )
+    if why or not inner:
+        return replace(folder, why=why)
+    return replace(folder, folder_id=inner, held=_live_children(db, inner))
 
 
 def twice_said(titles: Sequence[str]) -> str:
@@ -336,7 +485,7 @@ def settle(
             names.add(name)
             return home, "", ""
         if name:
-            home_why = f"{home.name!r} already holds a playlist named {name!r}"
+            home_why = f"{home.where!r} already holds a playlist named {name!r}"
     folder = year()
     return folder, place(name, folder, taken.setdefault(folder.key, set())), home_why
 
@@ -345,6 +494,8 @@ def _refind(db: Any, folder: Folder) -> Folder:
     """The folder as the database holds it now, by the rule that found it."""
     if not folder.account_folder:
         return find_folder(db, folder.year)
+    if folder.top:
+        return _find_mapped(db, folder.name, folder.top, folder.year)
     from cratekit.sync import removed
 
     found = removed.root_named(db, folder.account_folder)
@@ -357,6 +508,11 @@ def _refind(db: Any, folder: Folder) -> Folder:
         if row is not None and rb_writer.is_folder(row) and not rb_writer.node_removed(row):
             return replace(folder, held=_live_children(db, folder.folder_id))
     return replace(folder, folder_id="", held=frozenset(), why="moved since the plan")
+
+
+def _stands(now: Folder, planned: Folder) -> bool:
+    """Whether a folder read again is the one the plan found, its rows and its answer (U1204)."""
+    return (now.folder_id, now.top_id, now.why) == (planned.folder_id, planned.top_id, planned.why)
 
 
 # ---------------------------------------------------------------------------
@@ -573,6 +729,8 @@ MOVE = "move"
 class Move:
     """One twin in ``Custom Playlists <year>`` whose account folder now has a home (U1133).
 
+    Or one in a mapped home whose account playlist is now in another (U1204).
+
     The playlist row moves, nothing else: its id, so its pair, and its
     memberships, so its rows and their order, are the ones it had.
     """
@@ -581,7 +739,7 @@ class Move:
     account_name: str
     playlist_id: str
     name: str
-    #: The year folder it sits in now.
+    #: The folder it sits in now, a year's or a mapped home (U1204).
     source_id: str
     source: str
     #: Its home, or for a move left the home it could not take.
@@ -590,6 +748,9 @@ class Move:
     #: Its rows in order as the plan read them, which the move keeps.
     rows: tuple[str, ...] = ()
     why: str = ""
+    #: U1204. The folders above it in a mapped home, nearest first, as ``(row, name)``;
+    #: empty for a twin in its year folder.
+    above: tuple[tuple[str, str], ...] = ()
 
     def identity(self) -> dict[str, Any]:
         return {
@@ -604,7 +765,7 @@ class Move:
         }
 
     def said(self) -> str:
-        return f"{self.source} / {self.name} to {self.folder.name} / {self.name}"
+        return f"{self.source} / {self.name} to {self.folder.where} / {self.name}"
 
 
 def _in_year_folder(db: Any, playlist_id: str) -> tuple[playlist_pair.Playlist, str, str] | None:
@@ -622,14 +783,50 @@ def _in_year_folder(db: Any, playlist_id: str) -> tuple[playlist_pair.Playlist, 
     return found, parent_id, year
 
 
+@dataclass(frozen=True, slots=True)
+class _Seat:
+    """Where a landed twin sits, a year folder or a mapped home, for the move's planner (U1204)."""
+
+    found: playlist_pair.Playlist
+    folder_id: str
+    source: str
+    year: str = ""
+    above: tuple[tuple[str, str], ...] = ()
+    #: Why the folder it sits in is not one a name decides, and then it is left.
+    why: str = ""
+
+
+def _seat(db: Any, playlist_id: str, mapped: Mapping[str, str]) -> _Seat | None:
+    """Where a twin a move may take sits, or None for one anywhere else, which is left alone (U1204)."""
+    yearly = _in_year_folder(db, playlist_id)
+    if yearly is not None:
+        found, folder_id, year = yearly
+        return _Seat(found, folder_id, folder_name(year), year=year)
+    found = playlist_pair.read_playlist(db, playlist_id) if mapped else None
+    if found is None or found.removed or not found.plain or len(found.ancestors) != 2:
+        return None
+    from cratekit.sync import removed
+
+    (inner_id, inner), (_top_id, top) = found.ancestors
+    name = _mapped_name(mapped, inner)
+    if not name or not removed.same_name(mapped[name], top):
+        return None
+    here = _find_mapped(db, name, mapped[name], "")
+    if not here.why and here.folder_id != inner_id:
+        return None
+    return _Seat(found, inner_id, here.where, above=found.ancestors, why=here.why)
+
+
 def plan_moves(
     db: Any, held: Mapping[str, Any], where: Places, shut: Shut
 ) -> tuple[Move, ...]:
-    """Every twin a pair marks whose year folder is not its home now, as a move or left with why.
+    """Every twin a pair marks whose folder is not its home now, as a move or left with why.
 
     ``held`` is the pair store's pairs by account id; only a ``twin`` pair
-    whose playlist sits directly in its year's folder is read. One whose
-    account folder is no home, silently, stays where it is.
+    whose playlist sits directly in its year's folder is read, or in a mapped
+    home (U1204), which it leaves only for another. One whose account folder
+    is no home, silently, stays where it is, and so does one a person moved
+    to any other folder.
     """
     planned: list[Move] = []
     taken: dict[str, set[str]] = {}
@@ -641,17 +838,23 @@ def plan_moves(
         twice = where.twice.get(account_id, ())
         if not title and not twice:
             continue
-        sits = _in_year_folder(db, str(pair.rekordbox_id))
+        sits = _seat(db, str(pair.rekordbox_id), where.mapped)
         if sits is None:
             continue
-        found, source_id, year = sits
+        found, year = sits.found, sits.year
+        entry = where.entry(title)
+        if sits.above and entry is None and not twice:
+            # U1204. FROM ONE MAPPED HOME TO ANOTHER ALONE.
+            continue
         if twice:
             folder, why = None, twice_said(twice)
         else:
             if (title, year) not in homes:
-                homes[(title, year)] = home_of(db, title, shut=shut, year=year)
+                homes[(title, year)] = home_of(db, title, shut=shut, year=year, mapped=entry)
             folder, why = homes[(title, year)]
         if folder is None and not why:
+            continue
+        if folder is not None and folder.folder_id == sits.folder_id:
             continue
         rows = tuple(dict.fromkeys(row.content_id for row in found.rows))
         common = {
@@ -659,13 +862,15 @@ def plan_moves(
             "account_name": str(getattr(pair, "name", "") or ""),
             "playlist_id": found.playlist_id,
             "name": found.name,
-            "source_id": source_id,
-            "source": folder_name(year),
+            "source_id": sits.folder_id,
+            "source": sits.source,
             "rows": rows,
+            "above": sits.above,
         }
-        if folder is None:
-            unplaced = Folder(year=year, name=title or twice[0])
-            planned.append(Move(**common, folder=unplaced, action=LEFT, why=why))
+        if folder is None or sits.why:
+            name, top = entry or (title or twice[0], "")
+            unplaced = Folder(year=year, name=name, top=top)
+            planned.append(Move(**common, folder=unplaced, action=LEFT, why=why or sits.why))
             continue
         names = taken.setdefault(folder.key, set())
         if found.name in folder.held or found.name in names:
@@ -673,7 +878,7 @@ def plan_moves(
                 Move(
                     **common, folder=folder, action=LEFT,
                     why=(
-                        f"{folder.name!r} already holds a playlist named {found.name!r}, "
+                        f"{folder.where!r} already holds a playlist named {found.name!r}, "
                         f"so it stays where it is; rename one and the next run moves it"
                     ),
                 )
@@ -698,6 +903,9 @@ class Backfill:
     paired: int = 0
     #: U1133. Landed twins whose account folder now has a home.
     moves: tuple[Move, ...] = ()
+    #: U1204. Folders ``outbound.twin_homes`` names that the account does not
+    #: hold, said on the screen and never digested, since they change no item.
+    absent: tuple[str, ...] = ()
 
     @property
     def made(self) -> tuple[Twin, ...]:
@@ -718,6 +926,18 @@ class Backfill:
     @property
     def writes(self) -> bool:
         return bool(self.made or self.moved)
+
+    @property
+    def new_folders(self) -> tuple[str, ...]:
+        """Every folder the write makes, once each, a mapped home's top folder before it (U1204)."""
+        rows: dict[str, str] = {}
+        for one in (*self.made, *self.moved):
+            folder = one.folder
+            if folder.top and not folder.top_id:
+                rows.setdefault(_top_key(folder), folder.top)
+            if not folder.folder_id:
+                rows.setdefault(folder.key, folder.where)
+        return tuple(rows.values())
 
     @property
     def digest(self) -> str:
@@ -799,7 +1019,9 @@ def plan_backfill(
     for year, account_id, account_name in wanted:
         title = where.by_account.get(account_id, "")
         if (title, year) not in homes:
-            homes[(title, year)] = home_of(db, title, shut=shut or Shut(), year=year)
+            homes[(title, year)] = home_of(
+                db, title, shut=shut or Shut(), year=year, mapped=where.entry(title)
+            )
         home, home_why = homes[(title, year)]
         if account_id in where.twice:
             home, home_why = None, twice_said(where.twice[account_id])
@@ -858,7 +1080,9 @@ def plan_backfill(
                 home_why=home_why,
             )
         )
-    return Backfill(twins=tuple(twins), paired=len(listed) - len(wanted))
+    return Backfill(
+        twins=tuple(twins), paired=len(listed) - len(wanted), absent=where.absent
+    )
 
 
 def payload(planned: Backfill) -> dict[str, Any]:
@@ -867,7 +1091,7 @@ def payload(planned: Backfill) -> dict[str, Any]:
     for one in planned.twins:
         entry: dict[str, Any] = {
             "action": one.action,
-            "folder": one.folder.name,
+            "folder": one.folder.where,
             "playlist": one.name,
             "account_id": one.account_id,
             "account_name": one.account_name,
@@ -895,10 +1119,12 @@ def payload(planned: Backfill) -> dict[str, Any]:
             "playlist": move.name,
             "account_id": move.account_id,
             "account_name": move.account_name,
-            "to": move.folder.name,
+            "to": move.folder.where,
             "id": move.playlist_id,
             "tracks": len(move.rows),
         }
+        if move.action == MOVE and not move.folder.folder_id:
+            entry["folder_made"] = True
         if move.why:
             entry["why"] = move.why
         items.append(entry)
@@ -907,7 +1133,7 @@ def payload(planned: Backfill) -> dict[str, Any]:
         "count": len(items),
         "twins": len(made),
         "left": len(planned.left),
-        "folders_made": len({one.folder.year for one in made if not one.folder.folder_id}),
+        "folders_made": len(planned.new_folders),
         "tracks": sum(len(one.rows) for one in made),
         "missing": sum(len(one.misses) for one in made),
         "already_paired": planned.paired,
@@ -925,7 +1151,7 @@ def facts(planned: Backfill) -> dict[str, Any]:
     shown: dict[str, Any] = {
         "twins": (
             "; ".join(
-                f"{one.folder.name} / {one.name}: {len(one.rows)} track(s)"
+                f"{one.folder.where} / {one.name}: {len(one.rows)} track(s)"
                 + (f", {len(one.misses)} missing" if one.misses else "")
                 + (f" ({one.home_why})" if one.home_why else "")
                 for one in made
@@ -942,7 +1168,21 @@ def facts(planned: Backfill) -> dict[str, Any]:
         shown["not moved"] = "; ".join(
             f"{one.source} / {one.name}: {one.why}" for one in planned.unmoved
         )
+    # ONLY FOR A MAPPED HOME (U1204), so any other screen reads as before.
+    if any(one.folder.top for one in (*made, *planned.moved)) and planned.new_folders:
+        shown["folders to make"] = "; ".join(planned.new_folders)
+    if planned.absent:
+        shown["not on the account"] = absent_said(planned.absent)
     return shown
+
+
+def absent_said(absent: Sequence[str]) -> str:
+    """The mapped account folders the account does not hold, and what becomes of their twins (U1204)."""
+    return (
+        f"the account holds no root folder named {', '.join(repr(one) for one in absent)}, which "
+        "outbound.twin_homes names, so no twin is moved for it and each stays where it is; "
+        f"name the folder in the setting as the account does"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -957,12 +1197,14 @@ def addition_violations(
     folders: Mapping[str, str],
     playlists: Mapping[str, tuple[str, str, frozenset[str]]],
     moved: Mapping[str, str] | None = None,
+    inside: Mapping[str, str] | None = None,
 ) -> list[str]:
     """Every difference between two readings that the twins made and moved do not explain.
 
     ``folders`` maps each folder row made to its name, ``playlists`` each
     playlist row made to ``(name, parent row, content rows)``, ``moved``
-    each twin moved to its home (U1133) to that folder's row. Empty means
+    each twin moved to its home (U1133) to that folder's row, and ``inside``
+    each folder row made in a top folder (U1204) to that top's row. Empty means
     confined. PURE, so every branch is testable. It explains only:
 
     * no content row or existing membership changes;
@@ -970,11 +1212,12 @@ def addition_violations(
     * a moved row changes only its parent, to its home, its position and
       bookkeeping, and stays a live plain playlist of its name;
     * an existing playlist row changes only bookkeeping, and only beside a
-      folder made at the top level, inside a folder a twin was made in, or
-      inside a folder a twin left or joined;
+      folder made at the top level or in a top folder, inside a folder a twin
+      was made in, or inside a folder a twin left or joined;
     * every membership added is live and puts a planned row in its twin.
     """
     moves = dict(moved or {})
+    within = dict(inside or {})
     violations: list[str] = []
     touched = sorted(
         (
@@ -1001,16 +1244,20 @@ def addition_violations(
         violations.append(f"an unplanned {rb_writer.PLAYLIST_TABLE} row {key!r} was added")
     for key, name in sorted(folders.items()):
         row = after.playlists.get(key)
+        parent = "" if row is None else str(row[parent_at] or "")
+        placed = (
+            parent == within[key] if key in within else parent in rb_writer.ROOT_PARENT_SENTINELS
+        )
         if (
             row is None
             or str(row[name_at]) != name
-            or str(row[parent_at] or "") not in rb_writer.ROOT_PARENT_SENTINELS
+            or not placed
             or row[marker_at]
             or int(row[kind_at] or 0) != 1
         ):
+            kind = f"folder in {within[key]!r}" if key in within else "top level folder"
             violations.append(
-                f"the {rb_writer.PLAYLIST_TABLE} row {key!r} is not a live top level "
-                f"folder named {name!r}"
+                f"the {rb_writer.PLAYLIST_TABLE} row {key!r} is not a live {kind} named {name!r}"
             )
     for key, (name, parent, _rows) in sorted(playlists.items()):
         row = after.playlists.get(key)
@@ -1030,7 +1277,7 @@ def addition_violations(
     parents |= {
         str(before.playlists[key][parent_at] or "") for key in moves if key in before.playlists
     }
-    beside_top = bool(folders)
+    beside_top = any(key not in within for key in folders)
     for key, home in sorted(moves.items()):
         was, row = before.playlists.get(key), after.playlists.get(key)
         if (
@@ -1109,11 +1356,13 @@ def assert_confined(
     folders: Mapping[str, str],
     playlists: Mapping[str, tuple[str, str, frozenset[str]]],
     moved: Mapping[str, str] | None = None,
+    inside: Mapping[str, str] | None = None,
 ) -> None:
     """Refuse, before the commit, a change the twins made and moved do not explain, read from SQL."""
     db.session.flush()
     violations = addition_violations(
-        before, rb_writer.node_tables(db), folders=folders, playlists=playlists, moved=moved
+        before, rb_writer.node_tables(db), folders=folders, playlists=playlists, moved=moved,
+        inside=inside,
     )
     if violations:
         db.rollback()
@@ -1149,6 +1398,8 @@ class Written:
     added: int
     #: U1133. Each twin moved to its home, read back after the commit.
     moved: tuple[Made, ...] = ()
+    #: U1204. The row of each folder made, by :attr:`Folder.key`.
+    folder_rows: Mapping[str, str] = field(default_factory=dict)
 
 
 def _stale(message: str, **detail: Any) -> Exception:
@@ -1167,7 +1418,7 @@ def recheck(db: Any, twins: Sequence[Twin]) -> None:
         now = years.get(one.folder.key)
         if now is None:
             now = years[one.folder.key] = _refind(db, one.folder)
-        if now.folder_id != one.folder.folder_id or now.why != one.folder.why:
+        if not _stands(now, one.folder):
             raise _stale(
                 f"the folder {one.folder.name!r} is not as the approved plan read it, so "
                 f"nothing was written",
@@ -1189,18 +1440,29 @@ def recheck(db: Any, twins: Sequence[Twin]) -> None:
         )
 
 
+def _still_seated(db: Any, one: Move) -> playlist_pair.Playlist | None:
+    """The moving twin if it still sits where the plan read it, under the same rows, or None."""
+    if not one.above:
+        sits = _in_year_folder(db, one.playlist_id)
+        return sits[0] if sits is not None and sits[1] == one.source_id else None
+    found = playlist_pair.read_playlist(db, one.playlist_id)
+    if found is None or found.removed or not found.plain or found.ancestors != one.above:
+        return None
+    return found
+
+
 def recheck_moves(db: Any, moves: Sequence[Move]) -> None:
     """Refuse a move whose twin, rows or home moved since the plan was approved (U1133)."""
     homes: dict[str, Folder] = {}
     for one in moves:
-        sits = _in_year_folder(db, one.playlist_id)
-        if sits is None or sits[1] != one.source_id or sits[0].name != one.name:
+        found = _still_seated(db, one)
+        if found is None or found.name != one.name:
             raise _stale(
                 f"the twin {one.name!r} is no longer in {one.source!r} as the approved plan "
                 f"read it, so nothing was written",
                 playlist=one.playlist_id,
             )
-        if tuple(dict.fromkeys(row.content_id for row in sits[0].rows)) != one.rows:
+        if tuple(dict.fromkeys(row.content_id for row in found.rows)) != one.rows:
             raise _stale(
                 f"the twin {one.name!r} holds other rows than the approved plan read, so "
                 f"nothing was written",
@@ -1209,7 +1471,7 @@ def recheck_moves(db: Any, moves: Sequence[Move]) -> None:
         now = homes.get(one.folder.key)
         if now is None:
             now = homes[one.folder.key] = _refind(db, one.folder)
-        if now.folder_id != one.folder.folder_id or now.why:
+        if not _stands(now, one.folder):
             raise _stale(
                 f"the folder {one.folder.name!r} is not as the approved plan read it, so "
                 f"nothing was written",
@@ -1236,6 +1498,48 @@ def _record_twins_commit(
         ),
         cfg,
     )
+
+
+def _top_key(folder: Folder) -> str:
+    """A mapped home's top folder among the folders one write makes (U1204)."""
+    return f"top:{folder.top}"
+
+
+def _folder_row(db: Any, folder: Folder, rows: dict[str, Any], made: dict[str, _MadeFolder]) -> Any:
+    """The folder's row, found or made once in the open transaction, its top folder made before it.
+
+    ``rows`` keeps each by its key and ``made`` each row made, by its id.
+    """
+    row = rows.get(folder.key)
+    if row is not None:
+        return row
+    if folder.folder_id:
+        row = db.get_playlist(ID=folder.folder_id)
+    else:
+        top = None
+        if folder.top:
+            top = rows.get(_top_key(folder))
+            if top is None and folder.top_id:
+                top = db.get_playlist(ID=folder.top_id)
+            elif top is None:
+                top = db.create_playlist_folder(folder.top)
+                made[str(top.ID)] = _MadeFolder(folder.top, folder.top)
+            rows[_top_key(folder)] = top
+        row = db.create_playlist_folder(folder.name, parent=top)
+        made[str(row.ID)] = _MadeFolder(
+            folder.name, folder.where, parent=str(top.ID) if top is not None else ""
+        )
+    rows[folder.key] = row
+    return row
+
+
+@dataclass(frozen=True, slots=True)
+class _MadeFolder:
+    """One folder a write made: its name, as a screen names it, and the folder it is in, if any (U1204)."""
+
+    name: str
+    where: str
+    parent: str = ""
 
 
 def write(
@@ -1275,7 +1579,8 @@ def write(
     # THE FOLDER IS NO TREE, so an out of band restore is marked, never refused.
     convergence.detect_out_of_band_restore(cfg, db, tree_registry.read(cfg))
     created: list[tuple[Twin, str]] = []
-    folders_made: dict[str, str] = {}
+    folders_made: dict[str, _MadeFolder] = {}
+    folder_rows: dict[str, Any] = {}
     moved: dict[str, str] = {}
     added = 0
     with session.assert_gates(
@@ -1284,19 +1589,10 @@ def write(
         record, capture = trees.attached_capture(gates, cfg, db)
         with rb_writer.commit_witness(db) as witness:
             try:
-                parents: dict[str, Any] = {}
                 planned_rows: dict[str, tuple[str, str, frozenset[str]]] = {}
                 for one in made_twins:
-                    year = one.folder.key
-                    parent = parents.get(year)
-                    if parent is None:
-                        if one.folder.folder_id:
-                            parent = db.get_playlist(ID=one.folder.folder_id)
-                        else:
-                            parent = db.create_playlist_folder(one.folder.name)
-                            db.session.flush()
-                            folders_made[str(parent.ID)] = one.folder.name
-                        parents[year] = parent
+                    parent = _folder_row(db, one.folder, folder_rows, folders_made)
+                    db.session.flush()
                     playlist = db.create_playlist(one.name, parent=parent)
                     db.session.flush()
                     added += len(rb_writer.add_memberships(db, playlist, one.rows))
@@ -1308,14 +1604,18 @@ def write(
                     created.append((one, str(playlist.ID)))
                 # U1133. EACH MOVE AFTER EVERY TWIN IS MADE, to the end of its home.
                 for one in moving:
-                    rb_writer.move_playlist_node(
-                        db, db.get_playlist(ID=one.playlist_id),
-                        db.get_playlist(ID=one.folder.folder_id),
-                    )
-                    moved[one.playlist_id] = one.folder.folder_id
+                    home = _folder_row(db, one.folder, folder_rows, folders_made)
+                    db.session.flush()
+                    rb_writer.move_playlist_node(db, db.get_playlist(ID=one.playlist_id), home)
+                    moved[one.playlist_id] = str(home.ID)
                 assert_confined(
-                    db, before, folders=folders_made, playlists=planned_rows, moved=moved
+                    db, before,
+                    folders={key: one.name for key, one in folders_made.items()},
+                    playlists=planned_rows, moved=moved,
+                    inside={key: one.parent for key, one in folders_made.items() if one.parent},
                 )
+                # READ HERE, since the commit expires the rows.
+                rows_of = {key: str(row.ID) for key, row in folder_rows.items()}
                 rb_writer.commit_guarded(db)
             except BaseException:
                 trees.rollback_quietly(db)
@@ -1332,27 +1632,28 @@ def write(
             Made(
                 account_id=one.account_id,
                 name=one.name,
-                folder=one.folder.name,
+                folder=one.folder.where,
                 playlist_id=playlist_id,
                 read_back=playlist_pair.members(db, playlist_id),
                 parent_id=_parent_of(db, playlist_id),
             )
             for one, playlist_id in created
         ),
-        folders_made=tuple(folders_made.values()),
+        folders_made=tuple(one.where for one in folders_made.values()),
         session_id=session_id,
         added=added,
         moved=tuple(
             Made(
                 account_id=one.account_id,
                 name=one.name,
-                folder=one.folder.name,
+                folder=one.folder.where,
                 playlist_id=one.playlist_id,
                 read_back=playlist_pair.members(db, one.playlist_id),
                 parent_id=_parent_of(db, one.playlist_id),
             )
             for one in moving
         ),
+        folder_rows=rows_of,
     )
 
 
@@ -1361,12 +1662,16 @@ def _parent_of(db: Any, playlist_id: str) -> str:
     return found.ancestors[0][0] if found is not None and found.ancestors else ""
 
 
+def _row_of(written: Written, folder: Folder) -> str:
+    """The row a planned folder has after the write, the one found or the one made."""
+    return folder.folder_id or written.folder_rows.get(folder.key, "")
+
+
 def assert_read_back(planned: Backfill, written: Written) -> None:
     """Refuse an answer the database does not hold: each twin's rows, in the account's order."""
     by_account = {one.account_id: one for one in planned.made}
-    # U1133. EACH IN THE FOLDER PLANNED: a folder that was there by its row, a
-    # year folder made by being none of the folders that were.
-    there = {one.folder.folder_id for one in planned.made if one.folder.folder_id}
+    # U1133. EACH IN THE FOLDER PLANNED, by its row: one that was there, or the
+    # one this write made (U1204).
     wrong: list[str] = []
     for made in written.twins:
         one = by_account[made.account_id]
@@ -1374,22 +1679,19 @@ def assert_read_back(planned: Backfill, written: Written) -> None:
         read = list(dict.fromkeys(row.content_id for row in made.read_back))
         if read != wanted:
             wrong.append(f"{made.folder} / {made.name}: {len(read)} read, {len(wanted)} planned")
-        if (
-            made.parent_id != one.folder.folder_id
-            if one.folder.folder_id
-            else not made.parent_id or made.parent_id in there
-        ):
+        if not made.parent_id or made.parent_id != _row_of(written, one.folder):
             wrong.append(f"{made.folder} / {made.name}: read in row {made.parent_id or 'none'}")
     # U1133. A MOVED TWIN READS BACK IN ITS HOME, its rows and order as they were.
     moves = {one.playlist_id: one for one in planned.moved}
     for made in written.moved:
         one = moves[made.playlist_id]
         read = tuple(dict.fromkeys(row.content_id for row in made.read_back))
-        if made.parent_id != one.folder.folder_id or read != one.rows:
+        home = _row_of(written, one.folder)
+        if not made.parent_id or made.parent_id != home or read != one.rows:
             wrong.append(
                 f"{one.source} / {one.name} moved to {made.folder}: read in row "
                 f"{made.parent_id or 'none'} with {len(read)} track(s), planned in row "
-                f"{one.folder.folder_id} with {len(one.rows)}"
+                f"{home or 'none'} with {len(one.rows)}"
             )
     if wrong:
         raise refuse(
@@ -1466,6 +1768,8 @@ class LandingTwin:
     #: U1133. Why the account's folders could not be read, so no home was
     #: looked for. Said once after the landing, never digested.
     unread: str = ""
+    #: U1204. The mapped folders the account does not hold, said as ``unread`` is.
+    absent: tuple[str, ...] = ()
 
     def identity(self) -> dict[str, Any]:
         shown = {
@@ -1481,7 +1785,7 @@ class LandingTwin:
 
     def said(self) -> str:
         """Where it lands, as the landing's screen names it (U1133)."""
-        where = f"{self.folder.name} / {self.name}"
+        where = f"{self.folder.where} / {self.name}"
         return f"{where} ({self.home_why})" if self.home_why else where
 
 
@@ -1520,7 +1824,9 @@ def plan_landing(
         name = twin_name(account_name)
         title = where.by_account.get(account_id, "")
         if title not in homes:
-            homes[title] = home_of(db, title, shut=stop, year=year)
+            homes[title] = home_of(
+                db, title, shut=stop, year=year, mapped=where.entry(title)
+            )
         home, home_why = homes[title]
         if account_id in where.twice:
             home, home_why = None, twice_said(where.twice[account_id])
@@ -1535,6 +1841,7 @@ def plan_landing(
                 why=why,
                 home_why=home_why,
                 unread=where.unread,
+                absent=where.absent,
             )
         )
     return tuple(planned)
@@ -1550,7 +1857,7 @@ def recheck_landing(db: Any, planned: Sequence[LandingTwin]) -> None:
             names.setdefault(one.folder.key, []).append(one.name)
     for key, folder in folders.items():
         now = _refind(db, folder)
-        if now.folder_id != folder.folder_id or now.why != folder.why:
+        if not _stands(now, folder):
             raise _stale(
                 f"the folder {folder.name!r} is not as the approved plan read it, so "
                 f"nothing was written",
@@ -1583,21 +1890,15 @@ def write_landing(
     """Make each planned twin in the landing's open transaction, holding its INBOX rows.
 
     ``rows`` maps an account id to its INBOX rows in order; an empty one makes
-    no twin. Each goes in its own folder (U1133), the year folder made once
-    when absent. Nothing is committed here, the landing's guarded commit carries it.
+    no twin. Each goes in its own folder (U1133), the year folder or a mapped
+    home (U1204) made once when absent. Nothing is committed here, the landing's guarded commit carries it.
     """
     made = [one for one in planned if one.action == CREATE and rows.get(one.account_id)]
     parents: dict[str, Any] = {}
     written: list[LandedTwin] = []
     for one in made:
         folder = one.folder
-        parent = parents.get(folder.key)
-        if parent is None:
-            parent = parents[folder.key] = (
-                db.get_playlist(ID=folder.folder_id)
-                if folder.folder_id
-                else db.create_playlist_folder(folder.name)
-            )
+        parent = _folder_row(db, folder, parents, {})
         playlist = db.create_playlist(one.name, parent=parent)
         count = len(rb_writer.add_memberships(db, playlist, rows[one.account_id]))
         written.append(
@@ -1605,7 +1906,7 @@ def write_landing(
                 account_id=one.account_id,
                 account_name=one.account_name,
                 name=one.name,
-                folder=folder.name,
+                folder=folder.where,
                 playlist_id=str(playlist.ID),
                 tracks=count,
             )
@@ -1669,7 +1970,7 @@ __all__ = [
     "AMBIGUOUS", "CREATE", "LANDED", "LANDED_UNPAIRED", "FOLDER_PREFIX", "LEFT", "MOVE",
     "NOT_A_HOME", "NOT_OWNED", "RECORD_KEY", "WORKFLOW", "Backfill", "Folder", "LandedTwin",
     "LandingTwin", "Library", "Made", "Miss", "Move", "Places", "Shut", "Twin", "Written",
-    "addition_violations", "assert_confined", "assert_read_back", "candidates", "facts",
+    "absent_said", "addition_violations", "assert_confined", "assert_read_back", "candidates", "facts",
     "find_folder", "folder_name", "home_of", "matched", "pair_backfilled", "pair_landed",
     "plan_landing", "plan_moves", "payload", "place", "places", "plan_backfill", "read_library",
     "read_places", "recheck", "recheck_landing", "recheck_moves", "shut_for", "twice_said",

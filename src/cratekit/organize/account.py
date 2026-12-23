@@ -7,8 +7,9 @@ archive``), the root filed (U116, :mod:`cratekit.organize.filing`) and kept
 and WIP mirrored (U147, U150, U959, :mod:`cratekit.organize.account_mirror`).
 
 A SET IS ARCHIVED ONLY WHEN ITS DOWNLOAD IS PROVEN, by an intake file named for
-it or (U142) an INSPIRATION playlist of its name; any other set is listed as
-waiting, with the command that archives it.
+it, (U142) an INSPIRATION playlist of its name, or (U1202) the library holding
+its tracks, as :mod:`cratekit.export.set_proof` answers; any other set is
+listed as waiting, naming what it lacks and the command that archives it.
 
 A STEP THAT CANNOT HAVE WHAT IT NEEDS is refused with that refusal's reason and
 hides no other; unread is not none. What the author made at the account root
@@ -224,42 +225,13 @@ def _mark_apply(cfg, planned, step: Step) -> dict[str, Any]:
     return {"marked": len(landed), "totals": data["totals"]}
 
 
-def _proof(cfg: config.Config, name: str) -> Path | None:
-    """The latest intake file named for a set, by :func:`intake_by_pass`'s rule."""
-    return intake_by_pass(cfg).get(name)
-
-
-def _waiting(name: str, inspired: frozenset[str] | None) -> str:
-    """Why a set with neither proof waits, naming the second proof's own state."""
-    second = (
-        "no INSPIRATION playlist of its name"
-        if inspired is not None
-        else "no INSPIRATION folder declared in the taxonomy to hold a playlist of its name"
-    )
-    return (
-        f"waiting: no intake file named for this set and {second}, so its download "
-        f"is not proven here and nothing is planned; archive it with crate export "
-        f"archive {name!r} --xml INTAKE once it has landed"
-    )
-
-
 def _set_steps(cfg, area: Area, one_read: Any = None) -> None:
-    from cratekit.export import set_cli
-    from cratekit.modules.outbound import ledger, sets
+    from cratekit.export import set_proof
+    from cratekit.modules.outbound import ledger
 
     try:
         names = ledger.set_playlist_names(cfg)
-        # A MARK ``sync unmark`` PUT BACK IS NO MARK. Since U242 the archive's
-        # mark is a taken entry of its own kind, a legacy one a prefix mark; a
-        # title ``sync strip`` wrote, or a prefix the migration found, is neither.
-        record = mark_record.MarkRecord(cfg)
-        marked = {
-            entry.playlist_id for entry in mark_record.standing_prefix_marks(record.all())
-        } | {
-            identity
-            for identity, entry in record.taken().items()
-            if entry.held and entry.how == mark_record.BY_SET
-        }
+        proofs = set_proof.Proofs(cfg, one_read=one_read)
     except CratekitError as exc:
         area.steps.append(refused(SETS, "archive downloaded sets", exc.cause))
         return
@@ -268,56 +240,52 @@ def _set_steps(cfg, area: Area, one_read: Any = None) -> None:
             Step(SETS, "archive downloaded sets", NOTHING, "no set playlist is recorded")
         )
         return
-    # THE DATABASE IS READ ONCE, and only for a set with no intake file and no
-    # standing mark.
-    inspired = _Lazy(lambda: set_cli.inspiration_names(cfg, one_read=one_read))
-    for name in names:
-        key = f"archive:{name}"
-        title = f"archive the set {name}"
-        xml = _proof(cfg, name)
-        proof = xml.name if xml is not None else ""
-        if xml is None:
-            recorded = ledger.set_playlist(cfg, name)
-            if recorded is not None and recorded.remote_id in marked:
-                area.steps.append(Step(key, title, NOTHING, "already archived and marked"))
-                continue
-            try:
-                held = inspired.get()
-            except CratekitError as exc:
-                area.steps.append(refused(key, title, exc.cause))
-                continue
-            if held is None or name not in held:
-                area.steps.append(Step(key, title, LISTED, _waiting(name, held)))
-                continue
-            proof = f"the INSPIRATION playlist {name}"
-        try:
-            archived = (
-                set_cli.plan_archive(cfg, name, xml)
-                if xml is not None
-                # THE SET'S OWN NAME IS THE PASS, so ``sync unmark --pass <set>`` undoes it.
-                else set_cli.plan_archive_named(cfg, name, pass_name=name)
+    with proofs:
+        for name in names:
+            _set_step(cfg, area, proofs, name)
+
+
+def _set_step(cfg, area: Area, proofs, name: str) -> None:
+    """One set's step: archived once proven, else waiting with what it lacks (U1202)."""
+    from cratekit.export import set_proof
+    from cratekit.modules.outbound import sets
+
+    key = f"archive:{name}"
+    title = f"archive the set {name}"
+    try:
+        proof = proofs.of(name)
+        if proof.kind == set_proof.ARCHIVED:
+            area.steps.append(Step(key, title, NOTHING, proof.said))
+            return
+        if not proof.proven:
+            # UNREAD CARRIES ITS CAUSE, so a plan that could not read the library
+            # is never one with nothing to write, and withdraws no waiting gate.
+            area.steps.append(
+                Step(key, title, LISTED, proof.said, counts=proof.counts, cause=proof.cause)
             )
-        except CratekitError as exc:
-            area.steps.append(refused(key, title, exc.cause))
-            continue
-        planned = archived.planned
-        folder = planned.folder_name if planned is not None else "its folder"
-        if archived.writes and planned.move:
-            detail = f"file it in {folder} and record it as taken, proven by {proof}"
-        elif archived.writes:
-            # IN THE FOLDER ALREADY: a mark and no move, so the line promises none.
-            detail = f"record it as taken where it is, already in {folder}, proven by {proof}"
-        elif planned is not None and planned.left == sets.RETITLED:
-            detail = f"already in {folder}, its title left as a person set it"
-        else:
-            detail = f"already in {folder} and marked"
-        area.steps.append(
-            planned_step(
-                key, title, archived.writes, detail,
-                digest=archived.payload["digest"], items=archived.payload["items"],
-                counts={"writes": int(archived.writes)}, apply=partial(_set_apply, cfg, archived),
-            )
+            return
+        archived = set_proof.plan(cfg, proof)
+    except CratekitError as exc:
+        area.steps.append(refused(key, title, exc.cause))
+        return
+    planned = archived.planned
+    folder = planned.folder_name if planned is not None else "its folder"
+    if archived.writes and planned.move:
+        detail = f"file it in {folder} and record it as taken, proven by {proof.said}"
+    elif archived.writes:
+        # IN THE FOLDER ALREADY: a mark and no move, so the line promises none.
+        detail = f"record it as taken where it is, already in {folder}, proven by {proof.said}"
+    elif planned is not None and planned.left == sets.RETITLED:
+        detail = f"already in {folder}, its title left as a person set it"
+    else:
+        detail = f"already in {folder} and marked"
+    area.steps.append(
+        planned_step(
+            key, title, archived.writes, detail,
+            digest=archived.payload["digest"], items=archived.payload["items"],
+            counts={"writes": int(archived.writes)}, apply=partial(_set_apply, cfg, archived),
         )
+    )
 
 
 def _set_apply(cfg, archived, step: Step) -> dict[str, Any]:

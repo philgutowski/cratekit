@@ -78,16 +78,24 @@ def _decide(run_id: str, answer: str = "apply") -> None:
     assert decided == int(ExitCode.OK), envelope
 
 
-def _approved(argv: list[str] = ()) -> str:
-    """The campaign's first act and ``apply`` recorded: the run."""
-    run_id, _refused = _first_act(list(argv))
+def _rehearsed(run_id: str, argv: list[str] = ()) -> None:
+    """The plan of ``run_id``'s gate rehearsed under its run and ``apply`` recorded, as
+    every campaign that writes needs (U1195)."""
+    code, envelope = drive(["--run", run_id, *VERB, *argv, "--rehearse"])
+    assert code == int(ExitCode.OK), envelope
     _decide(run_id)
+
+
+def _approved(argv: list[str] = ()) -> str:
+    """The campaign's first act, its rehearsal and ``apply`` recorded: the run."""
+    run_id, _refused = _first_act(list(argv))
+    _rehearsed(run_id, argv)
     return run_id
 
 
 def _two_acts(argv: list[str] = ()) -> tuple[int, dict, dict]:
     run_id, refused = _first_act(list(argv))
-    _decide(run_id)
+    _rehearsed(run_id, argv)
     code, acted = drive(["--run", run_id, *VERB, *argv])
     return code, acted, refused
 
@@ -668,7 +676,7 @@ def test_every_file_an_alias_retags_is_on_the_gate_and_in_the_digest(acknowledge
     assert str(Path("Music") / "stray" / "stray.flac") in files
     assert shown["digest"] != without["cause"]["detail"]["shown"]["digest"]
     assert shown["retags"] == 4
-    _decide(_run)
+    _rehearsed(_run, ["--alias", INDIE_ALIAS])
     code, acted = drive(["--run", _run, *VERB, "--alias", INDIE_ALIAS])
     assert code == int(ExitCode.OK), acted
     assert tags.read_genre_from_file(stray) == MELODIC
@@ -712,7 +720,7 @@ def test_the_gate_and_the_report_say_what_the_verbs_could_not_read(acknowledged,
     notes = " ".join(shown["notes"])
     assert "1 row(s) are in no cause" in notes
     assert "carry the word beside another genre" in notes
-    _decide(_run)
+    _rehearsed(_run, ["--alias", INDIE_ALIAS])
     code, acted = drive(["--run", _run, *VERB, "--alias", INDIE_ALIAS])
     assert code == int(ExitCode.OK), acted
     codes = {warning["code"] for warning in acted["warnings"]}
@@ -931,7 +939,7 @@ def test_an_alias_to_the_folder_another_answer_makes_is_planned_on_that_folder(
     run_id, refused = _first_act(argv)
     words = [(item["word"], item["answer"]) for item in _words_items(refused, INDIE, ZOUK)]
     assert words == [(INDIE, backlog.FOLDER), (ZOUK, backlog.ALIAS)]
-    _decide(run_id)
+    _rehearsed(run_id, argv)
     code, acted = drive(["--run", run_id, *VERB, *argv])
     assert code == int(ExitCode.OK), acted
     assert tags.read_genre_from_file(paths["97"]) == INDIE
@@ -946,7 +954,7 @@ def test_a_folder_that_would_copy_another_bucket_after_the_gate_stops_the_words_
     build(cfg, silence, *_library())
     run_id, refused = _first_act(["--folder", INDIE])
     (shown,) = _words_items(refused, INDIE)
-    _decide(run_id)
+    _rehearsed(run_id, ["--folder", INDIE])
     real = tag_campaign.taxonomy_word.plan_folder
     other = next(
         bucket.display for bucket in active_taxonomy.load(cfg).buckets if bucket.display != shown["like"]
