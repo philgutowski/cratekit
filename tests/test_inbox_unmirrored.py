@@ -468,7 +468,7 @@ def test_a_version_four_frozen_plan_is_planned_afresh(installed):
         document["version"] = 4
         del document["library"]["folders"][0]["unmirrored"]
     frozen, said = _frozen_as(installed, "2026-11-05T00:00:00Z-cd34", edit)
-    # 7 since U236, which froze the placements beside the snapshots U222 froze;
+    # 8 since R-2986, which froze the unconfirmed adds beside U236's placements;
     # a version 4 record is still refused.
-    assert mirror_frozen.VERSION == 7
+    assert mirror_frozen.VERSION == 8
     assert frozen is None and "version 4" in said

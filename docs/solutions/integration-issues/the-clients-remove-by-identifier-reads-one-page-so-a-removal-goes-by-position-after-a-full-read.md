@@ -63,7 +63,9 @@ alone would say a track is gone that is still on the playlist. So a track the
 plan reads as already off is still sent through `remove_tracks`, with nothing
 at its position, and recorded only once the adapter's full read vouches for
 it. A playlist holding an unplayable track then refuses instead, which is
-R-894.
+R-894. That read can itself be from before a change and as long as the count,
+so a track it lacks is recorded only once a read from past its start agrees
+with it too (R-2979).
 
 ## The rule
 

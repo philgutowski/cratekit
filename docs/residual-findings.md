@@ -1455,6 +1455,8 @@ that long after a write was not seen.
 
 ## R-2971. A dislike the swipe service applies beside a rehearsal that watches the music folders is said to be the rehearsal's own write
 
+**Closed 2026-12-23, #1788.** A watched folder a disliked file left while the rehearsal ran is still refused, as `rehearsal-library-moved`, named beside the live database and saying to plan again, where the removal's own record names the file; any other movement is still the defect (`docs/restart/r2971.md`). A genre or energy written at an Approve, and a row that left before the rehearsal began, are R-2987.
+
 **Found:** at the review of #1780, R-2961, 2026-12-23.
 
 **The mechanism.** `rehearsal.assert_untouched` refuses a live folder that moved
@@ -1531,6 +1533,8 @@ moving instead. How often any of them meets a rehearsal on the Mac is unmeasured
 **Closes when:** an acknowledgment that moved alone is still refused, in words
 that do not claim the rehearsal wrote it. It meets the board bar by (b),
 something false is said.
+
+**Closed 2026-12-23, #1789.** An acknowledgment that moved is still refused, as `rehearsal-library-moved`, saying it moved while the rehearsal ran, to plan again, and to report it if nothing else was minting one; one the rehearsal minted itself is still the defect (`docs/restart/r2973.md`).
 
 ---
 
@@ -1633,6 +1637,8 @@ then: nothing in the container can settle it.
 ---
 
 ## R-2979. label prune and export prune read a stale playlist as long as its count as whole, so an approved prune records a track still on it as taken off and never plans it again
+
+**Closed 2026-12-23, #1801.** Both prunes ask once more from past the start before they call a track already off, and the removal's own first reading is asked the same way when a track it was asked for is missing from it; a stale answer refuses with nothing sent or recorded (`docs/restart/r2979.md`).
 
 **Found:** at the review of #1793, R-2974, 2026-12-23.
 
@@ -1777,6 +1783,8 @@ run, or a process is found that writes one playlist twice. Ledger only.
 
 ## R-2986. The account mirror records what a playlist agreed on without a track its add left unconfirmed, so the product's own add later reads as a person's
 
+**Closed 2026-12-23, #1803.** The ledger keeps an unconfirmed add beside `agreed`, with when it was asked for; one the account lists is read as agreed and one it does not is asked for again (`mirror_edits.agreed_with`, `docs/restart/r2986.md`).
+
 **Found:** round one's review of R-2941, #1794, 2026-12-23.
 
 **The mechanism.** `mirror.apply` hands `ledger.record_mirror_agreed` the tracks known
@@ -1792,3 +1800,181 @@ instead, rekordbox wins and the step still says so.
 
 **Closes when:** the agreed record keeps an unconfirmed track apart, so the next plan
 that finds it on the account reads it as the product's, driven through organize.
+
+---
+
+## R-2987. A watched folder another process moved with no dislike's record naming the file is still said to be the rehearsal's own write
+
+**Found:** building #1788, R-2971, 2026-12-23.
+
+**The mechanism.** `rehearsal.assert_untouched` tells a folder another process
+moved from one the rehearsal moved by a `swipe apply` removal recorded
+while the rehearsal ran, which names the file that is gone. Four movements
+beside a rehearsal have no such record: a genre or an energy band chosen on the
+phone and written at an Approve, which rewrites the file under another
+workflow; the file of a dislike whose row left before the rehearsal began, by
+seconds or in a pass that stopped; a file another verb moves; and a file moved
+by hand. Nothing kept there separates them from a rehearsal that wrote the live
+folder itself, so each is refused as the defect, as before R-2971.
+
+**Measured cost.** On a disposable library, a genre chosen on the phone and
+applied beside a witness of the music folder: "a rehearsal changed the live
+folder, which rehearsal code must never touch; this is a defect, report it; the
+live database moved while the rehearsal ran too". A witness taken inside the
+service's own pass, once the row had left and before its file did, said the
+same. Nothing is lost; the person is told something false and rehearses again.
+The other two were not driven, and how often any happens on the Mac is
+unmeasured.
+
+**Closes when:** the genre and energy writes of a swipe pass vouch for the files
+they name as its removals do, and a pass that finishes an earlier removal does
+too, a rehearsal's own live write still refused as the defect. On the board
+bar: the product says something false.
+
+---
+
+## R-2988. A prune still records a track as taken off where it is the playlist's first and the old list differs in that track alone, or where the read from past the start is as old
+
+**Found:** while building R-2979, #1801, 2026-12-23.
+
+**The mechanism.** Before a prune calls a track already off, the adapter asks for the playlist from
+its second track on and refuses where the answer is not the rest of the list. Where the old list and
+the playlist differ in the first track alone, every later place agrees, as R-2975 records of
+`crate sync pair`; and a second read as old as the first agrees with it too. A track withheld as well
+makes the list short, which is judged as before.
+
+**Measured cost.** The first driven through both acts of `label prune` over a stand in for the
+provider, at the review: a year of three whose first track was swapped for the one to take off, the
+old three served. The prune ended clean and recorded it as pruned, and it stayed on. The product adds
+to the end of a playlist, so the track is first only where a person moved it there or the playlist
+holds one track. Never seen live.
+
+**Closes when:** a live reading shows something other than its tracks tells a stale read, such as the
+version tag. A refusal here would hold every track a person truly took off. Ledger only: it closes at
+an attended sitting alone.
+
+---
+
+## R-2989. A prune about to call a track already off says a playlist whose first item is a video was served stale, every time
+
+**Found:** at the review of #1801, R-2979, 2026-12-23.
+
+**The mechanism.** The read from past the start compares places in the track listing. Were a video to
+hold a place there and be left out of the page, as a withheld track is, one at the very start moves
+every later place, so the answer never matches.
+
+**Measured cost.** Driven at the review on the adapter over a stand in where a video holds a place:
+the plan says to wait a few minutes each time. Whether Tidal's track listing gives a video a place is
+unmeasured. The removal already refuses any playlist holding a video, so nothing that worked stops.
+
+**Closes when:** a playlist declaring a video is not asked, or is refused as the removal refuses it.
+Ledger only.
+
+---
+
+## R-2990. A removal planned on an old list that holds every asked track at other places takes the wrong tracks off, where the old list carries the playlist's current version tag
+
+**Found:** at the review of #1801, R-2979, 2026-12-23.
+
+**The mechanism.** `remove_tracks` in `src/cratekit/modules/outbound/tidal_account.py` sends places,
+read once. R-2979 asks from past the start only where an asked track is missing from that reading. An
+old list as long as the count that holds them all, at other places, is asked nothing more, and its
+places are sent.
+
+**Measured cost.** Driven at the review through both acts of `label prune` over a stand in for the
+provider: a year of four, the old four holding both tracks to take off at its first two places. Two
+other tracks came off, and the read back refused as `read-back-differs`, saying to check by hand. With
+the old list carrying its own old tag the provider refuses the removal and nothing is lost. Which tag
+a stale read carries was never measured live. The same before R-2979.
+
+**Closes when:** every removal asks from past the start before it sends places, one request more for
+each, or a live reading shows a stale read never carries the current tag. It earns an issue because
+tracks nobody named leave a playlist.
+
+---
+
+## R-2991. label heard, label playlists, export set and the other readers of an account playlist still take an old list as long as its count as whole, so label heard can remove a dated playlist holding a track it never saw
+
+**Found:** while building R-2979, #1801, 2026-12-23.
+
+**The mechanism.** `src/cratekit/modules/outbound/whole.py` refuses a playlist served stale, and for
+every reader but the two prunes that is judged only where the list is short of its count. After a
+change that adds as many tracks as it takes off, the old list is as long as the new count. R-2979 asks
+once more where a prune would call a track off, and in the adapter's removal; `label heard`, the year
+and dated playlists of `label playlists`, `export set`, a collection export, the set builder and
+`organize`'s debris step ask nothing.
+
+**Measured cost.** Driven through both acts of `label heard` on the adapter over a stand in for the
+provider: a dated playlist of four with one track taken off and one put on by hand, the old four
+served. The plan said every release on it was heard, and the approval removed the playlist with the
+track put on by hand still on it. The others were read in the code: `export set` says a person took
+off a track that is there, and an add can be sent again, which the client skips. The provider serving
+this state was set on the stand in, never seen live.
+
+**Closes when:** `label heard` asks from past the start before it removes a dated playlist, and each
+reader that says a track was taken off does the same before it says so (`playlist_listing`'s
+`leaving`). It earns an issue because a playlist leaves the account with a track nobody was shown.
+
+---
+
+## R-2992. A mirror add that landed before a later write of the same folder failed is read next as a person's
+
+**Found:** at round one of the review of R-2986, #1803, 2026-12-23.
+
+**The mechanism.** `mirror.apply` records what each playlist agreed on once every
+write of the folder landed. An add that landed on one playlist, followed by a
+write to the next that raises, is in no snapshot; and an add whose request landed
+and whose call then raised is recorded nowhere. R-2986 records only the adds that
+answered and were left unconfirmed.
+
+**Measured cost.** Driven by the reviewer on the stand in, the same on `main`: the
+row is then unfiled in rekordbox, and the next `crate organize` plans "put in on the
+account", writes the genre back and refiles the track, an edit nobody made. The
+raise came from a patched fake, not from the shipped adapter. A track asked for hours
+ago and lost, then asked again and landed before such a stop, keeps the older ask's
+time and reads the same.
+
+**Closes when:** each track the mirror asks for is recorded as asked for before its
+add is sent, or as it lands, and read as the unconfirmed ones are, driven through
+organize with a raise on the folder's next playlist and with one after a landed add.
+It earns an issue, since the product then writes the library for an edit it made itself.
+
+---
+
+## R-2993. A whole listing from before the mirror took a track off reads that track as a person's add, and files it back
+
+**Found:** at round two of the review of R-2986, #1803, 2026-12-23.
+
+**The mechanism.** The mirror's removal leaves the track out of the snapshot. A later
+listing from before that removal, as long as its count, is not told stale by
+`listing.read_is_stale`, so the track it still shows is on the account and in no
+snapshot. The pairs hold a listing to what their last write left (R-2942); the mirror
+does not.
+
+**Measured cost.** Driven by the reviewer on the stand in with the old listing
+simulated: the next organize plans "put in on the account" and files the row back. A
+confirmed add the mirror removed does the same on `main` before this. The provider
+serving such a list after a mirror removal was not driven.
+
+**Closes when:** a removal by the mirror is remembered with its time, and a track
+listed again with an added time before it is not read as an edit. Ledger only.
+
+---
+
+## R-2994. On a mirrored playlist that always lists short, an unconfirmed add is never forgotten, so a person's later add with no time is read as the mirror's
+
+**Found:** at round one of the review of R-2986, #1803, 2026-12-23.
+
+**The mechanism.** `PlaylistPlan.unlisted` holds an unconfirmed add while the listing
+is short, since a short listing may be leaving it out, and a track the provider counts
+and never lists keeps the playlist short for good. The six hours after which a whole
+listing forgets it never apply. Near it: on any playlist, a person who puts the track
+there within an hour of an ask that never landed is read as the mirror.
+
+**Measured cost.** Driven by the reviewer on the stand in: asked for thirty days before,
+rekordbox no longer files it, one other track hidden, and a person's add of it with no
+added time is taken off again with nothing said. With a time, the hour's rule tells it
+apart. No provider was driven that gives no time.
+
+**Closes when:** an ask older than the window needs a known added time to be read as the
+mirror's. Ledger only.

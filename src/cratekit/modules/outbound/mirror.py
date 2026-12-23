@@ -47,7 +47,7 @@ from typing import Any
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.modules.outbound import adds, folders, ledger
-from cratekit.modules.outbound.mirror_edits import Hold
+from cratekit.modules.outbound.mirror_edits import Hold, agreed_with
 from cratekit.modules.outbound.service import (
     ABSENT,
     AGREEING_RELEASES,
@@ -478,6 +478,8 @@ class PlaylistPlan:
     #: the snapshot then, the caller's hold, and whether the listing was short.
     held: frozenset[str] = frozenset()
     agreed: frozenset[str] | None = None
+    #: Tracks the mirror asked for before and could not say had landed (R-2986).
+    unconfirmed: frozenset[str] = frozenset()
     hold: Hold = field(default_factory=Hold)
     short: bool = False
     #: Tracks held on the account rather than taken off or added back (U201).
@@ -487,11 +489,14 @@ class PlaylistPlan:
     #: The rekordbox playlist it mirrors, recorded with a playlist made (U1160).
     node_id: str = ""
 
-    def unlisted(self, gone: frozenset[str] = frozenset()) -> frozenset[str]:
-        """Tracks a short listing's snapshot keeps its word on: agreed, not listed, not taken off."""
-        if not self.short or self.agreed is None:
+    def unlisted(self, settled: frozenset[str] = frozenset()) -> frozenset[str]:
+        """Tracks a short listing says nothing of, whose word is kept: agreed or unconfirmed, not listed.
+
+        ``settled`` is what this apply took off or put on, so nothing of it is in doubt.
+        """
+        if not self.short:
             return frozenset()
-        return frozenset(self.agreed) - self.held - gone
+        return (frozenset(self.agreed or ()) | self.unconfirmed) - self.held - settled
 
     @property
     def writes(self) -> bool:
@@ -715,6 +720,7 @@ def _reused(
         withdrawn=matched.withdrawn,
         held=frozenset(on),
         agreed=mine.agreed,
+        unconfirmed=frozenset(mine.unconfirmed),
         hold=hold,
         short=listing.short,
         kept=len(
@@ -753,7 +759,9 @@ def untaken(entry: ledger.MirrorPlaylist, listing: PlaylistListing) -> str:
     if entry.agreed is None:
         return "no snapshot says what the mirror last agreed on it, so an edit on it cannot be told"
     said: list[str] = []
-    put = [f"{artist} - {title}" for one, (artist, title) in listing.names.items() if one not in entry.agreed]
+    # AN ADD OF THE MIRROR'S OWN LEFT UNCONFIRMED IS NOBODY'S EDIT (R-2986).
+    agreed = agreed_with(entry.agreed, entry.unconfirmed, listing.names, listing.added) or frozenset()
+    put = [f"{artist} - {title}" for one, (artist, title) in listing.names.items() if one not in agreed]
     if put:
         said.append(f"{len(put)} track(s) were put in it on the account ({'; '.join(put)})")
     lacking = len(entry.agreed - set(listing.names))
@@ -1095,6 +1103,7 @@ def apply(
         def keep(came: adds.Added, name: str = step.name) -> None:
             added_to.setdefault(name, set()).update(came.landed)
             ledger.record_mirror_refused(cfg, planned.name, name, came.refused)
+            ledger.record_mirror_unconfirmed(cfg, planned.name, name, came.unconfirmed)
             adds.tally(done, name, came)
 
         for start in range(0, len(step.add), CHUNK):
@@ -1110,17 +1119,19 @@ def apply(
             continue
         done.removed[step.name] = len(gone)
         landed[step.name] = {str(one) for one in gone}
+        ledger.forget_mirror_unconfirmed(cfg, planned.name, step.name, gone)
     # THE SNAPSHOT, ONCE EVERY WRITE OF THE FOLDER LANDED (U201): what each
     # playlist held, less what came off, with what went on.
     snapshot = {}
     for step in planned.playlists:
         if step.name in remote_of:
             gone = frozenset(landed.get(step.name, set()))
-            after = (set(step.held) - gone) | added_to.get(step.name, set())
+            put = frozenset(added_to.get(step.name, set()))
+            after = (step.held - gone) | put
             snapshot[step.name] = (
                 remote_of[step.name],
                 frozenset(after),
-                step.hold.tracks | step.unlisted(gone),
+                step.hold.tracks | step.unlisted(gone | put),
             )
     ledger.record_mirror_agreed(cfg, planned.name, snapshot)
     # A RETIRED PLAYLIST GOES LAST, AND ITS RECORD AFTER IT (U150), so a ledger

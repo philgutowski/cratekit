@@ -1254,13 +1254,20 @@ database holds before and after (U1209): another program that only opens or
 closes the library beside it changes nothing, and one that writes it, even
 where the write is still in the database's log, ends the rehearsal
 `rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
-to plan again. A rehearsal that lists the library state reads the phones'
+to plan again. A rehearsal that watches the music folders says the same of a
+folder a disliked track's file left meanwhile (R-2971), since the removal the
+swipe service records names that file; a watched folder that moved in any other
+way, or alone, is refused as a defect to report. A rehearsal that lists the library state reads the phones'
 answers store the same way (R-2961): a phone's request that only reads changes
 nothing, and one that writes it, an answer, a deal or a pairing, ends the
 rehearsal with the same refusal, saying the phones' answers store moved, with
-the backup acknowledgment when the swipe service wrote it before applying
-answers. Any other library state file that changed is still refused as a defect
-to report. An adopt whose copy is
+the backup acknowledgment when that moved too, since the swipe service mints
+one before it applies answers. A backup acknowledgment minted by something else
+while the rehearsal ran, the menu bar app, a phone's landing approval or a
+session, ends it with the same refusal too (R-2973), saying the acknowledgment
+moved, to plan again, and to report it if nothing else was minting one. Any other library state file that
+changed, or an acknowledgment the rehearsal minted itself, is still refused as a
+defect to report. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
 shows `rehearsal_verdict`, `equal` or the lines that differ, and an apply over
@@ -1693,7 +1700,11 @@ crate match run /path/to/tracklist.txt
   playlists, `sync removed`, `sync twins`, `swipe unlist`, the inspiration
   playlists and the account mirror, its INBOX batches included, leave that
   playlist out, each naming the command to run again a few minutes later.
-  Tracks Tidal truly withholds are said as before. A track you moved off
+  Tracks Tidal truly withholds are said as before. The old list can also be as
+  long as the count, after a change that added as many as it took off: `label
+  prune` and `export prune` ask once more before they call a track already off,
+  and so does any verb taking tracks off a playlist when one of them is not on
+  it, refusing with nothing taken off that playlist or recorded for it. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
@@ -4498,6 +4509,14 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
+- A track the mirror added whose landing Tidal did not confirm is still the
+  mirror's own (R-2986). While rekordbox still files it there, the next organize
+  agrees it when the playlist lists it and asks for it again when it does not, so a
+  track you take off in between is put back once; once rekordbox does not, it is
+  taken off, and one you put back after that is your edit. Until then it is never
+  read as one you added, so nothing is filed or retagged for it, unless Tidal dates it more than an hour after the mirror asked: then you put it
+  there, and it is taken as your edit. One you put there yourself within that hour,
+  where the mirror's own add never landed, cannot be told from the mirror's.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:

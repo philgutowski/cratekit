@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import socket
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -127,6 +128,12 @@ class Acknowledgment:
     def valid_at(self, moment: datetime) -> bool:
         return moment < self.expires_at
 
+    def minted_here(self) -> bool:
+        """Whether this thread minted this very record (R-2973), so one another process,
+        or a request the swipe service answers on its own thread, minted is not.
+        It words a rehearsal's refusal and never lets a write through."""
+        return _MINTED.get() == self
+
     def to_json(self) -> dict[str, Any]:
         # No version bump for the two U138 keys, so older builds still read it.
         return {
@@ -158,6 +165,12 @@ class Acknowledgment:
                 str(data["decided_by"]) if data.get("decided_by") is not None else None
             ),
         )
+
+
+#: The acknowledgment this thread last minted (R-2973). A rehearsal shares the
+#: account, the machine and the actor the record names with whoever ran it, so
+#: those cannot say which of them minted it. No gate reads this.
+_MINTED: ContextVar[Acknowledgment | None] = ContextVar("cratekit_ack_minted", default=None)
 
 
 def has_controlling_terminal() -> bool:
@@ -552,6 +565,7 @@ def record_acknowledgment(
         rule=rule,
         decided_by=decided_by,
     )
+    _MINTED.set(acknowledgment)
     config.atomic_write_bytes(
         json.dumps(acknowledgment.to_json(), indent=2, sort_keys=True).encode("utf-8") + b"\n",
         ack_path(cfg),

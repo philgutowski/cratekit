@@ -20,7 +20,7 @@ import pytest
 from cratekit.cli import gates, swipe_serve
 from cratekit.core import config, preflight, session
 from cratekit.core.exit_codes import ExitCode
-from cratekit.intake import land_native
+from cratekit.intake import land_native, rehearsal
 from cratekit.swipe import auto_apply, landing, phones, service, status, store
 from tests import test_intake_land_native as land
 from tests.cli_drive import drive
@@ -32,6 +32,7 @@ from tests.test_intake_land_native import machine as machine  # noqa: PLC0414
 from tests.test_intake_land_native import native_library as native_library  # noqa: PLC0414
 from tests.test_intake_land_native import silence as silence  # noqa: PLC0414
 from tests.test_intake_land_rehearse import _bytes, _database
+from tests.test_rehearsal_scoped import BOTH, _elsewhere, _refused, _said_minted
 from tests.test_session_ack_by_session import _backed_up
 
 API = service.PREFIX
@@ -197,6 +198,31 @@ def test_a_landing_that_moved_since_the_phone_read_it_plans_again_and_writes_not
     again = _shown(app, token)
     assert again["run_id"] == asked["run_id"] and again["digest"] != shown["digest"]
     assert again["counts"]["land"] == 2
+
+
+@BOTH
+def test_a_landing_approval_the_mac_refuses_beside_a_rehearsal_is_never_said_to_be_its_write(
+        cfg, silence, monkeypatch, rehearse):
+    """R-2973: the phone's mint alone, by the real service, moves the acknowledgment only."""
+    app, phone, token, _asked = _ready(cfg)
+    shown = _shown(app, token)
+    land._stage(cfg, silence, "Two.flac")
+    session.record_acknowledgment(cfg, terminal=lambda: True)
+    opened, replies = rehearsal.open_area, []
+
+    def approving(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        if not replies:
+            # The service is another process: it acts outside the rehearsal's redirection.
+            _elsewhere(lambda: replies.append(_land(app, token, shown["run_id"], shown["digest"])))
+        return area
+
+    monkeypatch.setattr(rehearsal, "open_area", approving)
+    cause = _refused(rehearse, cfg, lambda: None)
+    (reply,) = replies
+    assert reply.status == 409 and reply.json()["error"]["code"] == "landing-stale"
+    assert session.read_acknowledgment(cfg).decided_by == phone
+    _said_minted(cause, cfg)
 
 
 def test_a_second_phone_approving_the_same_landing_is_told_which_phone_landed_it(cfg):

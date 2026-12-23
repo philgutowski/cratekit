@@ -37,6 +37,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from cratekit.acquire import listing
 from cratekit.core import config
 from cratekit.core.cause import CratekitError, Outcome, Scope, refuse
 from cratekit.modules.outbound import ledger, whole
@@ -54,6 +55,8 @@ SET = "set-prune"
 #: Each verb's own retry, named by a refusal and after a failure part way.
 LABEL_AGAIN = "run crate label prune again"
 EXPORT_AGAIN = "run crate export prune again"
+SET_AGAIN = "run crate export set --prune again"
+AGAIN = {LABEL: LABEL_AGAIN, EXPORTED: EXPORT_AGAIN, SET: SET_AGAIN}
 
 #: How many tracks one removal carries, so each is recorded as it lands.
 CHUNK = 50
@@ -162,13 +165,16 @@ def _step(
     On it once is taken off, more than once left alone, no longer on it
     settled; None when there is nothing to say. One that could not be read is
     left alone, said. One served stale refuses the plan, naming ``again``: a
-    track missing from it may still be there, so none is read as already off (R-2974).
+    track missing from it may still be there, so none is read as already off
+    (R-2974), though the old list is as long as the count (R-2979).
     """
     wanted = sorted(set(leaving))
     if not wanted:
         return None
     try:
-        names = whole.listed(account, remote_id, name, again, origin=_ORIGIN).names
+        names = whole.listed(
+            account, remote_id, name, again, origin=_ORIGIN, leaving=wanted
+        ).names
         order = account.playlist_tracks(remote_id)
     except CratekitError as exc:
         if exc.cause.reason != "unavailable-transient":
@@ -406,6 +412,26 @@ def _not_made(remote_id: str) -> CratekitError:
     )
 
 
+def _taken_off(
+    account: RemoteAccount, step: PlaylistPrune, chunk: tuple[str, ...], again: str
+) -> set[str]:
+    """What the account says is off after one removal, a stale reading refused as the plan's is.
+
+    The adapter refuses it with nothing sent; only the plan's words name the
+    playlist and the verb to run again (R-2979).
+    """
+    try:
+        return set(account.remove_tracks(step.remote_id, chunk))
+    except CratekitError as exc:
+        detail = exc.cause.detail or {}
+        if detail.get("problem") != listing.READ_STALE:
+            raise
+        raise whole.served_stale(
+            step.remote_id, step.name, again,
+            declared=detail.get("declared"), listed=detail.get("listed"), origin=_ORIGIN,
+        ) from exc
+
+
 def apply(cfg: config.Config, account: RemoteAccount, planned: Plan, done: Pruned) -> Pruned:
     """Take the planned tracks off, recording each chunk as it lands, into ``done``.
 
@@ -420,12 +446,13 @@ def apply(cfg: config.Config, account: RemoteAccount, planned: Plan, done: Prune
             raise _not_made(step.remote_id)
         # A SETTLED TRACK GOES THROUGH THE REMOVAL TOO, so the adapter's full
         # read vouches that it is off: the listing leaves out a track the
-        # account cannot play, which the plan's word alone would call gone.
+        # account cannot play, which the plan's word alone would call gone. One it
+        # lacks is recorded only where a read from further on agrees (R-2979).
         settling = set(step.settle)
         ids = [taken.remote_id for taken in step.take] + list(step.settle)
         for start in range(0, len(ids), CHUNK):
             chunk = tuple(ids[start : start + CHUNK])
-            gone = set(account.remove_tracks(step.remote_id, chunk))
+            gone = _taken_off(account, step, chunk, AGAIN[planned.kind])
             unsaid = [one for one in chunk if one not in gone]
             if unsaid:
                 raise refuse(
