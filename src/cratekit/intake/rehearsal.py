@@ -5,7 +5,8 @@ linked, so no live ledger or file is reached; the ISRC cache (U206) and provider
 gate (U278) stay live, and the rekordbox version record is carried in as a copy
 (U1099). :func:`assert_untouched` proves the live library unmoved, the database by
 its content and never by its files (U1209, :mod:`cratekit.intake.rehearsal_content`),
-and a watched folder by its listing, a dislike applied meanwhile told apart (R-2971).
+and a watched folder by its listing, what a swipe pass did meanwhile told apart
+(R-2971, R-2987).
 """
 
 from __future__ import annotations
@@ -246,6 +247,11 @@ def _carry_installation_state(area: Area) -> None:
 _RUNNING: list[Area] = []
 
 
+def running() -> bool:
+    """Whether a rehearsal's own body is running in this process now."""
+    return bool(_RUNNING)
+
+
 def assert_on_copy(db: Any, *, doing: str) -> None:
     """Refuse ``db`` unless it is open on the copy of the rehearsal running now (U1194).
 
@@ -338,8 +344,11 @@ def remove(area: Area) -> None:
 # The live library, before and after
 
 
-#: A folder's entries, each its name, size, time, inode and whether it is a folder.
-Listing = tuple[tuple[str, int, int, int, bool], ...]
+#: One entry of a folder: its name, size, time, inode and whether it is a folder.
+_Entry = tuple[str, int, int, int, bool]
+
+#: A folder's entries.
+Listing = tuple[_Entry, ...]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -351,9 +360,9 @@ class Witness:
     content: str | None
     folders: tuple[tuple[str, Listing | None], ...]
     #: Each folder directly in one of ``folders``, NEVER REFUSED FOR ITSELF: what it
-    #: held says whether a dislike alone moved the time ``folders`` lists it by.
+    #: held says whether a swipe pass alone moved the time ``folders`` lists it by.
     within: Mapping[str, Listing | None]
-    #: The library whose session log and prefix map say what a dislike took out.
+    #: The library whose session log and prefix map say what a swipe pass did.
     cfg: config.Config
     #: The live session log's records, ``None`` where it could not be read.
     log: frozenset[tuple[str, int, int]] | None
@@ -434,72 +443,110 @@ def witness(cfg: config.Config, folders: Iterable[Path]) -> Witness:
     )
 
 
-def _disliked_since(before: Witness) -> frozenset[str]:
-    """Each file a ``swipe apply`` record written since ``before`` names a removed row for.
+@dataclasses.dataclass(frozen=True, slots=True)
+class _Swiped:
+    """What the ``swipe apply`` records written since a witness say it did to the music files."""
+
+    #: Each file a removed row named: its record is written before the file leaves.
+    removed: frozenset[str] = frozenset()
+    #: Each file noted as it was rewritten or taken away, what it was to what it
+    #: became, each its size, time and inode, ``None`` for gone (R-2987).
+    steps: Mapping[str, Mapping[Any, Any]] = dataclasses.field(default_factory=dict)
+
+    def left(self, path: str) -> bool:
+        """Whether a record says the pass took ``path`` away, whatever the file was."""
+        path = locations.norm_for_compare(path)
+        return path in self.removed or None in self.steps.get(path, {}).values()
+
+    def led(self, path: str, was: _Entry, now: _Entry | None) -> bool:
+        """Whether the noted steps lead ``path`` from exactly what it was to exactly what it is.
+
+        SO A WRITE NO STEP NOTES BREAKS THE CHAIN, before a pass's or after it,
+        and the rehearsal's own is never read as the pass's.
+        """
+        steps = dict(self.steps.get(locations.norm_for_compare(path), {}))
+        at, to = was[1:4], None if now is None else now[1:4]
+        while at != to:
+            if at not in steps:
+                return False
+            at = steps.pop(at)
+        return True
+
+
+def _swiped_since(before: Witness) -> _Swiped:
+    """What each ``swipe apply`` record written since ``before`` says it did.
 
     A rehearsal's own records go to its area, so one in the live log is another
-    process's, written before its file is moved to the Trash. None where either
-    reading of the log failed: what cannot be read vouches for nothing.
+    process's. Nothing where either reading of the log failed: what cannot be
+    read vouches for nothing.
     """
     now = _logged(before.cfg) if before.log is not None else None
     if now is None or now == before.log:
-        return frozenset()
+        return _Swiped()
     from cratekit.core import session  # noqa: PLC0415 - the session spine, read at the check
     from cratekit.swipe import apply  # noqa: PLC0415 - a toggle owns the package
 
-    log, files = config.state_path("session_log", before.cfg), set()
+    log = config.state_path("session_log", before.cfg)
+    removed: set[str] = set()
+    steps: dict[str, dict[Any, Any]] = {}
     for name in {name for name, _size, _time in now - before.log if name.endswith(".json")}:
         # One this build cannot read names no file, so its folder stays the defect.
         with suppress(OSError, ValueError, KeyError, TypeError, AttributeError, CratekitError):
             record = session.SessionRecord.from_json(json.loads((log / name).read_text()))
-            files |= apply.files_removed(before.cfg, [record])
-    return frozenset(files)
+            removed |= apply.files_removed(before.cfg, [record])
+            for path, one in apply.files_stepped([record]).items():
+                steps.setdefault(path, {}).update(one)
+    return _Swiped(frozenset(removed), steps)
 
 
-def _named(folder: str, name: str, files: frozenset[str]) -> bool:
-    """Whether the entry gone from ``folder`` is one of ``files``, or the ``._`` file
-    macOS keeps beside one on a volume with no extended attributes."""
-    spelled = (str(Path(folder, one)) for one in (name, name.removeprefix("._")))
-    return any(locations.norm_for_compare(one) in files for one in spelled)
+def _accounted(folder: str, was: _Entry | None, now: _Entry | None, swiped: _Swiped) -> bool:
+    """Whether what became of one entry of ``folder`` is a swipe pass's: a file it took away or
+    rewrote, or gone, the ``._`` file macOS keeps beside one it took away on a volume with no
+    extended attributes. An entry added is nobody's."""
+    if was is None:
+        return False
+    path = str(Path(folder, was[0]))
+    if now is not None:
+        return swiped.led(path, was, now)
+    beside = was[0].startswith("._") and swiped.left(str(Path(folder, was[0][2:])))
+    return beside or locations.norm_for_compare(path) in swiped.removed or swiped.led(path, was, None)
 
 
-def _only_left(
-    folder: str, before: Listing | None, after: Listing | None, files: frozenset[str]
+def _only_swiped(
+    folder: str, before: Listing | None, after: Listing | None, swiped: _Swiped
 ) -> bool:
-    """Whether ``files`` leaving are all that moved in ``folder``: some gone, none other, none
-    added, none rewritten. A folder in it is held to being the same one, its time its own."""
-    was, now = (
-        {one[0]: one[3] if one[4] else one for one in rows or ()} for rows in (before, after)
-    )
-    gone = was.keys() - now.keys()
-    return (
-        bool(gone)
-        and all(_named(folder, name, files) for name in gone)
-        and all(was.get(name) == one for name, one in now.items())
+    """Whether a swipe pass's files are all that moved in ``folder``: some gone, none other, none
+    added, none rewritten but by it. A folder in it is held to being the same one, its time its own."""
+    was, now = ({one[0]: one for one in rows or ()} for rows in (before, after))
+    return bool(was.keys() - now.keys()) and all(
+        (one := was.get(name)) == (new := now.get(name))
+        or (one is not None and new is not None and one[4] and new[4] and one[3] == new[3])
+        or _accounted(folder, one, new, swiped)
+        for name in was.keys() | now.keys()
     )
 
 
-def _by_a_dislike(
-    folder: str, before: Listing | None, after: Listing | None, files: frozenset[str],
+def _by_a_swipe(
+    folder: str, before: Listing | None, after: Listing | None, swiped: _Swiped,
     was_within: Mapping[str, Listing | None], now_within: Mapping[str, Listing | None],
 ) -> bool:
-    """Whether everything that moved in ``folder`` is one of ``files`` leaving it or a folder in it.
+    """Whether everything that moved in ``folder`` is a swipe pass's, in it or in a folder in it.
 
-    ANYTHING ELSE, an entry added, rewritten or gone unnamed, is not a
-    dislike's, and neither is a folder in it that anything else moved too.
+    ANYTHING ELSE, an entry added, or rewritten or gone with no record saying
+    the pass did it, is not, and neither is a folder in it that anything else
+    moved too.
     """
     if before is None or after is None:
         return False
     was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
     for name in {one[0] for one in set(before) ^ set(after)}:
-        path = str(Path(folder, name))
-        if name not in now:
-            if _named(folder, name, files):
-                continue
-        elif name in was and was[name][3] == now[name][3]:
-            if _only_left(path, was_within.get(path), now_within.get(path), files):
-                continue
-        return False
+        path, one, new = str(Path(folder, name)), was.get(name), now.get(name)
+        if _accounted(folder, one, new, swiped):
+            continue
+        if one is None or new is None or one[3] != new[3]:
+            return False
+        if not _only_swiped(path, was_within.get(path), now_within.get(path), swiped):
+            return False
     return True
 
 
@@ -511,11 +558,17 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
     Who wrote it cannot be read here, and rehearsal code opens only its copy, so
     the refusal says it moved, never that the rehearsal did it, and to plan
     again. A live folder that moved is refused as the defect it would be, UNLESS
-    the database moved too and a dislike applied meanwhile accounts for every
-    difference in it (R-2971): that folder moved, as the database did.
+    what a swipe pass did meanwhile accounts for every difference in it: that
+    folder moved, as the database did. The pass's records say so two ways. A
+    file it noted as it rewrote it or took it away (R-2987) is followed from
+    what the witness listed to what is there now, whether the database moved or
+    not, since a hand mark is written to the file alone and a stopped pass's
+    files are finished after their rows left. A file a removed row named (R-2971)
+    is one it took away only where the database moved too.
 
-    A dislike commits its row, records it, then moves its file, so where a
-    folder moved the database is read again after it, and the session log last.
+    A dislike commits its row, records it, then moves its file and notes it, so
+    where a folder moved the database is read again after it, and the session
+    log last.
     A folder is listed before the ones in it, the witness's order turned round.
     """
     moved = committed_content(before.database) != before.content
@@ -529,11 +582,13 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
     if not moved and not changed:
         return
     now_within = {path: rows for folder in changed for path, rows in _within(folder, {}).items()}
-    files = _disliked_since(before) if moved and changed else frozenset()
+    swiped = _swiped_since(before) if changed else _Swiped()
+    if not moved:
+        swiped = dataclasses.replace(swiped, removed=frozenset())
     beside = [f"the live database {before.database}"] if moved else []
     wrote = []
     for folder, (listing, now) in changed.items():
-        excused = _by_a_dislike(folder, listing, now, files, before.within, now_within)
+        excused = _by_a_swipe(folder, listing, now, swiped, before.within, now_within)
         (beside if excused else wrote).append(f"the live folder {folder}")
     kept = tuple(kept)
     area = f"; the rehearsal area is kept at {', '.join(map(str, kept))}" if kept else ""
