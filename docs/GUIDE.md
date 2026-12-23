@@ -1927,7 +1927,13 @@ crate route pending
   that writes the mix with no bracket is read by its last words, so "Dixon
   Remix" also takes "Sunrise Mood - Alan Dixon Remix". Discogs' first style that names a folder is written, through the
   taxonomy's `[vocabulary.discogs]` table and its aliases; a style naming no
-  folder is a decline. A library set up before that table shipped gets it
+  folder is a decline. A release with no style at all is filed by its genre only
+  when that is Hip Hop or Jazz and the release lists no other genre;
+  Electronic, Funk / Soul, Pop, Rock and the rest stay declines, and among
+  the three releases read at most, one with styles is taken before one with a
+  genre alone, and of several with no style the first counts. The record says
+  which it was under `word_kind`, `style` or `genre` for Discogs and empty for
+  every other source. A library set up before that table shipped gets it
   with `crate taxonomy upgrade`, which doctor names; until then nine of the
   common dance styles, Nu-Disco and Techno among them, are declined. A library
   that has the table gets the six R&B, soul, jazz and drum and bass styles added

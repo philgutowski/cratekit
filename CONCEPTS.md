@@ -122,7 +122,8 @@ U318), a maker being the mix's words that are neither version words nor
 `titles.MIX_DESCRIPTIONS`, folded as a name is, accents off and "ø", "æ",
 "œ", "ß", "đ", "ł" and "þ" spelled plain (U324). Discogs alone is asked a second
 question, after a miss: the first credited artist, with a feature credit left
-out (`titles.first_credited`, `titles.without_feature_credit`, U1197).
+out (`titles.first_credited`, `titles.without_feature_credit`, U1197). Its word
+is a style, or, for a release with none, a lone genre Hip Hop or Jazz (U1210).
 Traxsource and Bandcamp, which answered a bot check, are no longer searched
 (their searchers removed, U1072) and are still counted in old records. Each source answers one of
 `matched`, `miss`, `unreachable`, `blocked` (bot check, block page, spent rate

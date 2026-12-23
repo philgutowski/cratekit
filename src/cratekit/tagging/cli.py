@@ -925,6 +925,8 @@ def handle(job, item, cfg) -> jobs.Produced:
                     "note": said.note,
                     # Which of Discogs' two questions this answers (U1197).
                     "question": said.question,
+                    # Whether Discogs' word was the release's style or genre (U1210).
+                    "word_kind": said.word_kind,
                 }
                 for said in result.answers
             ],

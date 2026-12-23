@@ -22,7 +22,8 @@ also carry one of the file's artists as a whole name. The outcome's ``question``
 says which one it answers.
 
 The styles ride the outcome in Discogs' order, for the walk to choose among;
-the coarse genres ride the note as context.
+the coarse genres ride the note as context, and the outcome apart from the
+styles, for the walk to read when a release lists no style (U1210).
 
 THE TOKEN IS A CREDENTIAL: read through ``core.secrets``, sent only in the
 ``Authorization`` header, and scrubbed from every note. No token is
@@ -91,6 +92,10 @@ DISCOGS_IDENTITY = f"{DISCOGS_API}/oauth/identity"
 #: so three is the cost a miss may spend.
 DISCOGS_RESULTS_PER_PAGE = 10
 DISCOGS_RELEASES_READ = 3
+
+#: What the word a Discogs answer gives was on the release, as its record keeps it.
+WORD_IS_STYLE = "style"
+WORD_IS_GENRE = "genre"
 
 #: At or under this remaining count the next request waits first: slowing
 #: down is cheaper than a 429 and the ladder behind it.
@@ -184,10 +189,12 @@ class _Release:
 
 
 def _words_of(value: object) -> tuple[str, ...] | None:
-    """The non empty strings of a list, or None when the field is not a list."""
+    """The non empty strings of a list, or None when the field is not a list, or
+    holds entries and no word among them, which is no reading of an empty one."""
     if not isinstance(value, list):
         return None
-    return tuple(word.strip() for word in value if isinstance(word, str) and word.strip())
+    words = tuple(word.strip() for word in value if isinstance(word, str) and word.strip())
+    return None if value and not words else words
 
 
 #: Discogs' numeral for a second artist of the same name, "Moodymann (2)".
@@ -546,9 +553,12 @@ class DiscogsAsker:
                 source_genre=release.styles[0] if release.styles else "",
                 note=_release_note(release),
                 words=release.styles,
+                word_kind=WORD_IS_STYLE if release.styles else "",
+                genres=release.genres,
             )
             if not release.styles:
-                # Kept, not returned: another pressing may carry the styles.
+                # Kept, not returned: another pressing may carry the styles. The
+                # first kept is the accepted one, whatever a later one's genre.
                 styleless = styleless or matched
                 continue
             return matched
