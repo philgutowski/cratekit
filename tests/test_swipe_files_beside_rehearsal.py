@@ -462,9 +462,8 @@ def test_a_file_that_cannot_be_read_is_noted_as_one_no_listing_holds(cfg, tmp_pa
     def refuses(path):
         raise PermissionError(path)
 
-    with file_steps.noted(cfg, record, file):
-        monkeypatch.setattr(file_steps.os, "lstat", refuses)
-    monkeypatch.undo()
+    with monkeypatch.context() as patched, file_steps.noted(cfg, record, file):
+        patched.setattr(file_steps.os, "lstat", refuses)
     entry = ("one.flac", was.st_size, was.st_mtime_ns, was.st_ino, False)
     swiped = rehearsal._Swiped(steps=file_steps.taken([record]))
     assert swiped.steps and not swiped.led(str(file), entry, None)
