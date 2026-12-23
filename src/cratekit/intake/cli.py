@@ -262,7 +262,7 @@ def list_playlist_readable(
     ``current`` also reads the client's unpaged read beside the window (U226)
     for a caller that plans a write from the order it reads, and answers a stale
     one in ``window``; any other caller has it refused, naming ``again`` (R-2939).
-    ``doubt`` doubts a listing as long as its count (R-2942); one it tells to be
+    ``doubt`` doubts a listing not already stale (R-2942, R-3007); one it tells to be
     from before a change is answered as a stale one is, with ``current`` or without
     (R-2998).
 

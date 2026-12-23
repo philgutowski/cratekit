@@ -1882,6 +1882,10 @@ dated playlist or year refuses every time, a debris copy is left, and the mirror
 person took a track off, each of which went through before. Still nothing is lost, and still unmeasured
 on Tidal.
 
+**Amended 2026-12-23, #1823.** Not only a first item. Driven at the review of R-3007 on the same stand in: a
+whole list over a hundred long with a video at its twentieth place is called stale where it is doubted, since
+the second hundred is asked by the list's own places. One short of its count is read on whatever its videos.
+
 **Closes when:** a playlist declaring a video is not asked, or is refused as the removal refuses it.
 Ledger only.
 
@@ -2323,6 +2327,8 @@ current one, as R-2975 says. Ledger only: a wait on one pair, said, and nothing 
 ---
 
 ## R-3007. An old list one short of its count because the playlist's last track is withheld is not asked about, so it still retires a playlist, vouches for a debris copy and proves a set
+
+**Closed 2026-12-23, #1823.** A doubted list short of its count is read on from its second place to the playlist's end, and the answers joined must be the list without its first track, or the whole of it where the first place is the withheld one (`short_start_is_stale` in `src/cratekit/acquire/listing.py`, `docs/restart/r3007.md`). An old list that is the playlist without its first place still reads as right, as a swap of the first track alone does (R-2988).
 
 **Found:** at the review of R-2998, #1817, 2026-12-23.
 

@@ -717,7 +717,7 @@ def playlist_listing_or_refuse(
     more, a short one one or two requests for each short page and one for each full
     page (R-2943). ``doubt`` is :func:`playlist_listing_judged`'s, and a listing it
     tells to be from before a change is refused the same though it is as long as the
-    count (R-2998).
+    count (R-2998), or short of it by withheld tracks alone (R-3007).
 
     One of the two places ``label-playlist-unreadable`` is earned, with
     :func:`_label_verifier`: a bound provider was asked about this playlist and
@@ -764,9 +764,11 @@ def playlist_listing_judged(
     past the first track a listing's ids are not what it expects, 0 for the first
     alone, None when they are, or each place to ask from where it cannot say
     (:func:`cratekit.acquire.listing.lacking`). One
-    that is not short and is doubted may be the list from before that write, so
-    :func:`cratekit.acquire.listing.start_is_stale` asks once more, and it is
-    ``WINDOW_STALE`` too (R-2942). Not given, nothing more is asked.
+    that is doubted may be the list from before that write, so
+    :func:`cratekit.acquire.listing.start_is_stale` asks once more, or
+    :func:`cratekit.acquire.listing.short_start_is_stale` of one still short of its
+    count (R-3007), and it is ``WINDOW_STALE`` too (R-2942). Not given, nothing more
+    is asked.
     """
     rows, short, window, _declared = _listed(found, reference, current=True, doubt=doubt)
     return rows, short, window
@@ -806,11 +808,16 @@ def _listed(
         if window == listing.WINDOW_AGREES and listing.read_is_stale(playlist, paged, pages):
             window = listing.WINDOW_STALE
         short = catalogue.ListingShortfall.of(rows, declared)
-        if doubt is not None and short is None and window != listing.WINDOW_LAGS:
+        if doubt is not None and window not in (listing.WINDOW_LAGS, listing.WINDOW_STALE):
             ids = [listing.row_id(row) for row in rows]
             differs = doubt(ids)
             places = (differs,) if isinstance(differs, int) else differs or ()
-            if any(listing.start_is_stale(playlist, ids, place) for place in places):
+            if short is not None:
+                # R-3007. A WITHHELD TRACK MOVES EVERY LATER PLACE, so none is asked alone.
+                old = differs is not None and listing.short_start_is_stale(playlist, ids)
+            else:
+                old = any(listing.start_is_stale(playlist, ids, place) for place in places)
+            if old:
                 window = listing.WINDOW_STALE
         return rows, short, window, declared
 

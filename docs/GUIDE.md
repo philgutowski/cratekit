@@ -1716,7 +1716,10 @@ crate match run /path/to/tracklist.txt
   playlists and the account mirror, its INBOX batches included, leave that
   playlist out, each naming the command to run again a few minutes later.
   Tracks Tidal truly withholds are said as before. The old list can also be as
-  long as the count, after a change that added as many as it took off: `label
+  long as the count, after a change that added as many as it took off, or short of it
+  only by a withheld track at the playlist's end. Each question below is asked of both,
+  one request for each hundred tracks, but for a removal, which refuses any list short of
+  its count: `label
   prune` and `export prune` ask once more before they call a track already off,
   and every verb taking tracks off a playlist asks once more before it takes
   any, refusing with nothing more taken off that playlist or recorded for it: what
@@ -3459,7 +3462,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   took off is as long as the count, so for six hours after a pair's sync a list
   that is not the one its last write left is asked about once more, and one that turns
   out old is left out the same way, saying the pair `was synced lately and served`
-  other tracks (R-2942). A change of your own on Tidal still syncs, though it can
+  other tracks (R-2942). One short of its count is asked about the same way, and is
+  left out saying how many it declares and served (R-3007). A change of your own on Tidal still syncs, though it can
   wait while Tidal serves the list two ways. Where only the first track differs
   from what that sync left, no second read tells an old list from a change made on
   Tidal, so the pair waits either way (R-2964): the message says it `served
@@ -3468,7 +3472,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   you swapped the first track on Tidal yourself, or Tidal
   relinked it to a new release, it syncs once six hours have passed since the
   pair's last sync. An order still owed stays owed until then. If the read
-  turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
+  turns stale after the plan, the write stops with nothing more written. Nothing new served by any of these means Tidal
   withholds the missing tracks, which `sync pair` says, removing and reordering
   nothing on that playlist. One new track put at the very front can still read
   as withheld: if you just added it, answer `skip` and run it again later.
