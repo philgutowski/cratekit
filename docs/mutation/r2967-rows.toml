@@ -1,0 +1,154 @@
+name = "r2967"
+pass_kind = "full"
+
+[[rows]]
+id = "G1_never_kept"
+description = "plan: a short listing is removed as a whole one is"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if action == REMOVE and unlisted != 0:
+'''
+new = '''    if action == REMOVE and unlisted == -1:
+'''
+
+[[rows]]
+id = "G2_no_count_removed"
+description = "plan: a playlist with no declared count is removed"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if action == REMOVE and unlisted != 0:
+'''
+new = '''    if action == REMOVE and unlisted:
+'''
+
+[[rows]]
+id = "G3_take_off_kept"
+description = "plan: any short playlist is kept, a named release's tracks left on it"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if action == REMOVE and unlisted != 0:
+'''
+new = '''    if unlisted != 0:
+'''
+
+[[rows]]
+id = "R1_short_reads_whole"
+description = "_read: a short listing hands back no count"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if served.short:
+'''
+new = '''    if served.stale:
+'''
+
+[[rows]]
+id = "R2_no_count_reads_whole"
+description = "_read: no declared count reads as none left out"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''        unlisted = None if served.declared is None else'''
+new = '''        unlisted = 0 if served.declared is None else'''
+
+[[rows]]
+id = "R3_count_is_declared"
+description = "_read: the whole declared count is said as not listed"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''else served.declared - served.listed
+'''
+new = '''else served.declared
+'''
+
+[[rows]]
+id = "H1_held_with_unheard"
+description = "held_back: a playlist with a release unheard reads as held back"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''        return self.action == KEEP and not self.unheard and self.unlisted != 0
+'''
+new = '''        return self.unlisted != 0
+'''
+
+[[rows]]
+id = "H2_kept_not_reported"
+description = "apply: a playlist held back is not reported kept"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    done = Heard(kept=planned.held_back)
+'''
+new = '''    done = Heard()
+'''
+
+[[rows]]
+id = "I1_item_silent"
+description = "items: the plan does not carry the count"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''                **({"not listed": self.unlisted} if self.unlisted else {}),
+'''
+new = ''''''
+
+[[rows]]
+id = "W1_why_unheard"
+description = "_why: a playlist held back is said as one with releases unheard"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if planned.held_back:
+        return (
+'''
+new = '''    if planned.held_back and planned.unheard:
+        return (
+'''
+
+[[rows]]
+id = "C1_gate_silent"
+description = "_shown: the gate does not say the count"
+file = "src/cratekit/label/heard_cli.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''        **({"not listed": _unlisted(planned)} if planned.unlisted_said else {}),
+'''
+new = ''''''
+
+[[rows]]
+id = "C2_report_silent"
+description = "_warnings: the report does not say the count"
+file = "src/cratekit/label/heard_cli.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if planned.unlisted_said:
+        said.append('''
+new = '''    if planned.unlisted_said and not planned.dated_id:
+        said.append('''
+
+[[rows]]
+id = "F1_ledger_after"
+description = "plan: the ledger's refusal is not asked of a removal (existing guard)"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if action in (REMOVE, TAKE_OFF) and not ledger.product_made(cfg, dated_id):
+'''
+new = '''    if action == TAKE_OFF and not ledger.product_made(cfg, dated_id):
+'''
+
+[[rows]]
+id = "F2_stale_taken"
+description = "_read: a playlist served stale is read as it was served (existing guard)"
+file = "src/cratekit/label/heard.py"
+surface = "user"
+tests = ["tests/test_label_heard.py"]
+old = '''    if served.stale:
+'''
+new = '''    if served.stale and served.short is None:
+'''

@@ -2871,7 +2871,7 @@ Other label verbs:
 | `label playlists LABEL [--releases]` | Keeps the label's account folder of private `<Label> <year>` playlists; adds, never removes, and never adds a track removed from the library on purpose (a tombstone `delete review`, a phone dislike's `swipe apply` or `intake unland` wrote). `--releases` reads only what the last go took. A full build over 500 calls stops at `label.playlists.crawl` first. |
 | `label mark LABEL --pass PASS` (or `--xml FILE`) | Records the year playlists a landed batch filed as taken; no title changes. |
 | `label prune LABEL` | Takes held or no longer confirmed tracks, and tracks removed from the library on purpose (tombstoned by `delete review`, `swipe apply` or `intake unland`), off the year playlists it made; a playlist left empty is said and kept. |
-| `label heard LABEL YEAR DATE [--release ID]` | Moves a dated `<Label> <year> new <date>` playlist's tracks into the year playlist and removes the dated one. |
+| `label heard LABEL YEAR DATE [--release ID]` | Moves a dated `<Label> <year> new <date>` playlist's tracks into the year playlist and removes the dated one. One holding tracks Tidal counts and does not list is kept, and the gate and the report say how many. |
 
 ### Bandcamp
 
@@ -4433,7 +4433,9 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   unmatched`, not asked again until the row changes or `--rematch`. A track
   Tidal still serves stays under `refused before`.
 - A dated label playlist older than `labels.new_playlist_age_days` (30) is
-  listed; `label heard` merges it.
+  listed; `label heard` merges it, and removes it unless Tidal counts tracks on
+  it that it does not list: those have no name to merge by, so the playlist
+  stays, and running it again adds nothing twice.
 
 ### Keep the library tidy
 
