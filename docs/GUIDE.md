@@ -639,7 +639,13 @@ per kind of change with a count above zero, then each track with its removal,
 favourite, genre, vocals answer, or energy band and folder move in words.
 Everything else the gate carries, the prompt, the digest, whether the gate is
 explicit and writes the database, every fact in key order and the cut when the
-run kept the screen short, sits under **Details**, closed by default. Any
+run kept the screen short, sits under **Details**, closed by default. Before
+it shows a gate that writes the database the window runs `crate --output json
+session ack --as app` (U1177), and when that neither mints nor finds an
+acknowledgment it offers no answer but Dismiss and says in its place what is
+missing: `Approve waits for a backup` when a backup is five days old or of
+unknown age, `Approve waits for the library drive` when the volume is away,
+with the check's ages and the engine's message under Details. Any
 other gate says it has no summary there, with its facts under Details too and
 any option it cannot answer said in view. A gate with no screen to show says
 so, its reason and the command that shows it again under Details, and offers
@@ -961,6 +967,14 @@ none, so a landing answered later never moves INBOX under its plan. Answer it
 in the approval window, or as the `crate-sync` skill says; it is never
 answered on rekordbox quit.
 
+After the rotation the same pass leaves the set archive waiting (U1202):
+`crate organize --only sets --if-writes` under a run of its own at
+`organize.account.apply`, so a set playlist whose download is proven leaves
+the top of the account for `Downloaded Sets <year>` with no step to remember.
+`data.summary.sets` names the sets to file and, under `left`, each still
+waiting with how many of its tracks the library holds and which it lacks; a
+library that could not be read is a warning and files nothing.
+
 Last, the same pass leaves the account mirror waiting (U1159): `crate
 organize --only mirror --if-writes` under a run of its own at
 `organize.account.apply`, planned after the rotation and every write the pass
@@ -991,8 +1005,9 @@ row and `data.summary.mirror` (`ceiling`, `ceiling_raised`, `ceiling_key`,
 `ceiling_held_to_hour`) name that ceiling. The
 `sync.land.mirror` row is info while it waits and a warning
 when it could not be planned, a folder of it was refused, or another run of
-`organize` waits at the account gate, in which case none is planned beside
-it, or two of the pass's own wait at once. A plan the hour's line stops says
+`organize` than the pass's own set archive waits at the account gate, in
+which case none is planned beside it, or two of the pass's own mirrors wait at
+once. A plan the hour's line stops says
 when the line frees; one the night's budget stops says so, and the next pass
 plans it. The calls of the last plan that reached its gate or had nothing to
 write, with no folder refused, are recorded (`mirror_whole`, in the
@@ -1092,8 +1107,25 @@ them under `pair_downloads_taken`.
   record is not kept: move what arrived out, then land the pass with the
   `crate intake land` the refusal names. `label sync --go`'s tail refuses the
   same way.
-- Two staged files with one ISRC stop `name apply`; keep one, move the other
-  out, and continue.
+- One recording downloaded from two releases is kept once (U1198). When files
+  this pass downloaded would take one name, `crate sync land` decodes them:
+  equal audio (samples, rate and channels) is one recording, so the copy with
+  the earliest release date is kept, an undated one last, then the lower
+  provider id, and the pass goes on. Each playlist that asked for either holds
+  the kept one, and no later pass downloads the other. Nothing is deleted: the
+  others move to a folder beside download staging, `<staging>-duplicates/<pass>/`,
+  where you may delete them, and the report's `one-recording` row and
+  `data.summary.set_aside` name each copy, where it went and which was kept,
+  as `crate sync night --last` does for a pass run at night. A pass
+  interrupted while it settles continues as usual and names the copies it had
+  already moved.
+- Any other two staged files of one name, or with one ISRC, stop at `name
+  apply` as before; keep one, move the other out, and continue. The pass's
+  `left-in-place` row says why it settled nothing: the audio differs, a file
+  does not decode whole, one is not this pass's own download or is in the
+  collection, the kept copy would not answer every row that asked, or a row
+  would gain another file. `name apply` run by hand, `label sync --go`,
+  `intake land-set` and `sync bandcamp` never settle one.
 - `crate sync land` says where its time went (U1127): `data.summary.timings`
   holds one row a step in the order it ran, `step`, `started`, `ended` and
   `seconds`, kept when a step refuses. A continued pass appends its rows to
@@ -1648,7 +1680,11 @@ crate match run /path/to/tracklist.txt
 - `intake file` plans one file. On the xml bridge it writes only with
   `--export`; once the intake tree is native it takes no export, plans one
   collection row and one INBOX playlist for the file where it sits (it must be
-  inside the library), and asks `intake.file.native`.
+  inside the library), and asks `intake.file.native`. A plan that only adds
+  goes straight to that gate; one that moves what INBOX holds, or the verb's
+  first since its write code changed, is refused `rehearsal-required` until
+  `intake file FILE --rehearse` wrote it on a copy (`--if-required` copies only
+  when the rule asks; U1194).
 - `intake set` identifies a recording or a mix URL (fetched with `yt-dlp` to
   scratch, then removed) and resolves its tracks; `intake identify` names the
   tracks and stops. A mix whose page names the set stops at
@@ -1794,6 +1830,7 @@ crate analyze run /path/to/staging
 crate analyze restamp /path/to/staging
 crate name apply --root /path/to/staging
 crate intake land --pass PASS
+crate route pending --rehearse
 crate route pending
 ```
 
@@ -1936,7 +1973,11 @@ crate route pending
 - `name apply` renames from your naming template behind
   `name.apply.confirm`. A relative `--root` is read against the library root.
 - `route pending` places tracks whose routing was decided before the library
-  held a row for them; on the xml bridge it has nothing to place.
+  held a row for them; on the xml bridge it has nothing to place. It asks no
+  question, so a pass that would place a track is refused `rehearsal-required`
+  before it writes until `route pending --rehearse`, with the same
+  `--session`, placed the same tracks on a copy (U1194). One with nothing to
+  place yet is never refused.
 
 ### Land a batch
 
@@ -2191,6 +2232,9 @@ in the export, and changes nothing while any is missing. The importable file
 itself is refused as the export. Files stay under `Music/<batch>` until
 `crate intake shelve BATCH` (or `--all`) files them under the processed
 folder by year and date, behind `intake.shelve.native`; `--report` plans only.
+Every shelve is rehearsed first (U1194): the same command with `--rehearse`
+rewrites the rows' paths on a copy of the database and renames no folder, which
+it says, and an apply with no equal rehearsal is refused `rehearsal-required`.
 
 **Database native** (`crate tree cutover inbox --export FILE`), the landing
 takes no export and refuses one. It writes each row itself, with artist,
@@ -2303,9 +2347,16 @@ analyze adopt` after the visit. Neither is a warning.
   `crate intake inspiration --job JOB` does the same for a set landed without
   it. The gate's `set tracks` is the count the playlist will hold: two heard
   versions resolving to one library row are held once, and a `set merged`
-  line says how many were (`1 heard twice, held once`).
+  line says how many were (`1 heard twice, held once`). `intake inspiration` is
+  on the rehearsal rule (U1180): its gate shows `plan writes`, `rehearsal
+  requirement` and `rehearsal_verdict`, each track it adds, the playlist and
+  the folder where it makes them an add, and each track the playlist already
+  holds that the write renumbers a change. A plan that only adds reads
+  `skipped` and is answered at once; an apply the rule requires a rehearsal for
+  is refused `rehearsal-required` until the same command with `--rehearse`
+  wrote it on a copy (`--if-required` rehearses only when the rule asks).
 - A row landed by an older version that will not load to a deck is mended by
-  `crate repair rows`.
+  `crate repair rows`, rehearsed first (`crate repair rows --rehearse`, below).
 
 #### Undo a false match
 
@@ -2821,7 +2872,10 @@ FOLDER --set JOB`, which stops at `intake.land.native`. Each set has a folder
 of its own, `set-JOB` inside download staging, so a set lands as its own batch
 with its own INSPIRATION playlist and a file another download left in
 staging is never moved or landed by it. A set whose every track is owned
-plans `intake inspiration --job JOB` to its gate instead. A refusal (two
+plans `intake inspiration --job JOB` to its gate instead, rehearsed on a copy
+first when the rule requires one (U1180), so the gate waits reading `equal` or
+`skipped`; a rehearsal it could not make is a warning naming the command that
+makes it. A refusal (two
 files `name apply` would give one name, a rehearsal that fails) ends that set
 alone, the files named and left in its folder, and the next set goes on; a
 track refused for good at the download is named and the set still lands. The
@@ -2878,7 +2932,21 @@ screen's `changed since it was shown` line names each playlist and track that
 moved since the answer; a run started by a build before this one has no frozen
 rows and names nothing.
 `export archive` with no name archives every recorded set whose download is
-proven.
+proven, as `crate organize --only sets` does, by the same three proofs asked
+in this order: an intake file named for the set at the library root, a
+playlist of its name in the INSPIRATION folder, or, for a list you typed and
+landed from a folder, the library holding every track on its playlist (U1202).
+A set short of a track stays where it is, and its line names each track the
+library lacks and how many it holds. Four kinds of track are not waited for,
+each named on the plan: one you deleted on purpose, one you took off the
+playlist, one the service answers it no longer offers, and one it would not
+add when the set was made. A set `export set` stopped part way through waits
+until that command is run again on its tracklist, corrected or not. A set you
+put in a folder of your own, nested or not, is left there by this proof. A library that cannot be read archives nothing by that
+proof and says so. Once a typed list is archived, `crate organize`'s
+`inspiration` step reads it as a downloaded set too, so it plans an
+INSPIRATION playlist for it behind its own gate. A list made before
+this version names a track that has since left the playlist by its number.
 
 ### Keep custom playlists in rekordbox
 
@@ -3160,6 +3228,18 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   that longer read cannot be taken whole while the paged read holds every
   track. The answer's
   `read_backs` say how many readings each write took and how long it waited.
+- Tidal can also keep declaring an old, lower track count for an hour or more
+  after a sync takes tracks off a playlist and puts others on. `sync pair`
+  asks for the count again on up to four readings. If it stays low, the order
+  is still sent when all four readings show the same order and hold exactly
+  the tracks this run's own writes left there; otherwise only that pair stops,
+  saying the track count is stale, and the `crate --run RUN sync pair` it
+  names tries the order again a few minutes later without repeating what
+  already landed. Nothing is ever taken off a playlist while its count is
+  stale. The reverse happens too: the count is right and Tidal serves only the
+  tracks from before the additions. `sync pair` then says the missing ones are
+  withheld and removes or reorders nothing. If the number withheld is about
+  what a recent sync added, answer `skip` and run it again later.
 
 ### Publish a playlist
 
@@ -4105,6 +4185,7 @@ The routes it calls are written down in `cratekit/swipe/web/CONTRACT.md`.
 
 ```bash
 crate organize --report
+crate organize --rehearse         # the rekordbox side on a copy, recorded
 crate organize
 crate organize --only file
 ```
@@ -4123,6 +4204,20 @@ mirrored folder's playlists made, removed and renamed, tracks added and taken
 off, and rows unmatched, and its `calls to continue` the `--calls` the apply needs:
 what the plan spent and a call a write, half again.
 
+The rekordbox side is always rehearsed (U1194): its gate shows the verdict on
+the rehearsals kept, and once both gates are answered an approved plan with no
+equal rehearsal is refused `rehearsal-required` before either side is written.
+`crate organize --rehearse`, with the same `--only` and `--as-of`, plans that
+side once and writes it step by step on a copy of the database and the library
+state. It never writes the account, queues no download and touches no file, so
+a queued download and any account edit but a peak move are named under `not
+written by a rehearsal`, there and on the gate. A step that another step of the
+same plan moves the ground from under (a rotation filing away the INBOX batch
+an account edit joined) is refused alone on the copy, as it is live. An edit to
+a batch the rotation has filed away is not taken by a later `organize`, so take
+the edits first with `--only mirror-edits`. A run of account kinds alone needs no
+rehearsal.
+
 | Side | Kind | Does |
 |---|---|---|
 | rekordbox | `adopt` | Files unfiled tracks into BY GENRE + ENERGY and its `with vox` subs, as `adopt apply`. |
@@ -4132,7 +4227,7 @@ what the plan spent and a call a write, half again.
 | rekordbox | `mirror-edits` | Carries your edits to mirrored playlists on the account back into the library (genre, energy, favourites, INBOX batches); an edit to a WIP playlist stays on the account. |
 | rekordbox | `mirror-downloads` | Queues once each track you added to a mirrored playlist, other than a WIP one, that the library lacks; the next new `sync land` pass takes the download. |
 | account | `labels` | Builds missing label folders and year playlists, and plans each label's dated `<Label> <year> new <date>` playlist of releases a go took that day. |
-| account | `sets` | Archives every set whose download is proven into `Downloaded Sets <year>`. |
+| account | `sets` | Archives every set whose download is proven into `Downloaded Sets <year>`, and names what each other set still lacks. |
 | account | `marks` | Marks every landed sync pass. |
 | account | `file` | Files each playlist a sync marked at the root into its `<year>` folder. |
 | account | `root` | Removes label debris whose tracks are all downloaded and empty root playlists, and empties legacy `<year> Custom Playlists` folders, each named on the gate. |
@@ -4216,6 +4311,7 @@ what the plan spent and a call a write, half again.
 ### Keep the library tidy
 
 ```bash
+crate route inbox --rehearse      # the filing on a copy, recorded
 crate route inbox                 # file the intake folder into the taxonomy
 crate route unplaced              # tracks no tree places
 crate route resort --rehearse     # the adds on a copy, recorded, no job queued
@@ -4230,12 +4326,16 @@ crate report library EXPORT
 crate report intake-aging EXPORT
 crate report genres
 crate repair paths
-crate repair numbers [--playlist NAME]
+crate repair numbers [--playlist NAME] [--rehearse]
+crate repair rows [--rehearse]
 crate inbox rotate
 ```
 
 - `route inbox` and `route unplaced` take `--export` for a tree still on the
   bridge and write `<name>_routed.xml` or `<name>_placed.xml` beside it.
+  Without it `route inbox` is always rehearsed (U1194): `--rehearse` files the
+  same plan on a copy, and an apply with no equal rehearsal is refused
+  `rehearsal-required`.
 - `route resort` shows every addition at `route.resort.apply` and files only
   the routing tree; the old membership stays and is named, and so does every
   playlist its check could not compare. It is rehearsed before every apply:
@@ -4271,7 +4371,8 @@ crate inbox rotate
   is queued, and the queued job is held to the same rule.
 - `converge` only reports. `rebuild` is the one repair for an unconverged
   tree, except a tree whose differences are `untagged` (below), which no
-  rebuild repairs; naming INBOX asks `rebuild.accept`. A driven rebuild names what it
+  rebuild repairs; naming INBOX asks `rebuild.accept`. The code asks no rehearsal
+  of a rebuild, because it is recovery (U1196). A driven rebuild names what it
   left behind and every playlist it could not compare, as `route resort` does.
 - The `vox` My Tag files a track into its genre folder's `with vox` on a
   calibrated library, the same for `adopt apply`, `rebuild`, `route resort`,
@@ -4338,7 +4439,15 @@ crate inbox rotate
   takes out the row whose stored number equals the row's shown position, so a
   playlist numbered with gaps loses the wrong track when you remove one by
   hand. Each playlist is shown with its row count and how far its numbers run,
-  at `repair.numbers.confirm`; no track joins or leaves. A playlist holding a
+  at `repair.numbers.confirm`; no track joins or leaves. It is rehearsed before
+  every apply that writes, as `repair rows` and `repair link` are (U1180):
+  `crate repair numbers --rehearse` writes the same plan on a copy of the
+  database, reads it back, checks the copy and records the digest, nothing in
+  the library written; each gate shows `plan writes`, `rehearsal requirement`
+  and `rehearsal_verdict`, and an approval no equal rehearsal of today's code
+  covers is refused `rehearsal-required`, whoever answered, naming the command
+  that rehearses it. A plan that writes nothing is asked as before and needs
+  none. A playlist holding a
   row whose removal mark cannot be read is shown and left alone. `crate
   doctor`'s `library.playlist_numbers` line counts the playlists it would
   number. Every track Cratekit adds to or removes from a playlist (`adopt
@@ -4371,7 +4480,13 @@ crate inbox rotate
   `--if-writes` ends a plan that writes nothing with no question. `inbox refill --pass
   PASS` refills a pass's mirrored INBOX playlists from the account, and `inbox
   refill --jobs JOB [JOB ...]` those a landing or `inbox split` gave jobs
-  named by hand (U1171). `crate
+  named by hand (U1171). It is on the rehearsal rule (U1180): each track it adds
+  is an add, and each row its playlist already holds that the write renumbers a
+  change, a removed row among them, so a playlist you emptied by hand in
+  rekordbox is refilled after `crate inbox refill --pass PASS --rehearse`, and
+  one that only gains tracks reads `skipped`. A track you take off the
+  playlist after a rehearsal makes a gap that rehearsal never closed, so the
+  gate asks for another, as `intake inspiration`'s does. `crate
   report intake-aging` reads every playlist in INBOX's Archive and its years,
   or in an `Old` not yet moved over, as `kept`, never stale, expired, undated
   or failed, whatever its age or date.
@@ -4389,7 +4504,7 @@ queued, and again by the job if a gap appears after. `crate adopt apply
 --rehearse` files the plan on a copy and records it under the plan's digest
 and its gaps, and `--if-required` answers `skipped` and copies nothing when
 no rehearsal is required; a plan that only adds is filed on handles marked
-adds only. `crate organize`'s adoption still rehearses every write. A row whose file resolves outside `library.root`,
+adds only. `crate organize`'s adoption is rehearsed with its rekordbox side, every time (U1194). A row whose file resolves outside `library.root`,
 such as rekordbox's own sampler presets made readable by a
 `location_prefix_map` rule, is counted `outside-root`, excluded, and named
 under `outside_root` at the gate; adoption, `adopt move` and the genre moves
@@ -4440,6 +4555,7 @@ Electronica / Other.
 | `tag set GENRE [--row ID] [--rows-from FILE] [--playlist PATH] [--leave ID] [--rehearse]` | Gives the rows named a genre the taxonomy declares, over the one they carry; writes file and row, and names `adopt apply`, and `adopt move` where a row leaves a genre folder, or names a row whose file is outside the library root as one neither files. |
 | `tag retag FOLDER` | Replaces a genre too coarse to be final, never one set by hand. |
 | `tag remap` | Rewrites genres a tag job filed by a mapping the taxonomy has since changed, never one set by hand. |
+| `tag measure [FOLDER] [--sample N] [--floor N] [--seed N]` | Measures how well a small model trained on the library's own tracks names a genre, beside `tag guess`'s rule and the commonest genre; writes no genre, only its report and its kept listening. |
 | `tag second GENRE \| --clear (--row ID \| --rows-file PATH \| --playlist PATH) [--leave ID]` | Sets or clears a second genre on chosen files, which files each track into that genre's folder too, in its own energy band; writes no row. |
 | `tag peak ROW... [--from-playlist PATH] [--clear] [--leave ID] [--rehearse]` | Marks chosen tracks Peak by hand, or clears the mark, on each file, and moves each track between its energy band and its genre's Peak playlist; writes file and tree, never an energy level. |
 | `taxonomy alias WORD GENRE [--folder]` | Saves an unplaced genre word as an alias of a genre folder and retags the files whose one genre is that word. |
@@ -4470,6 +4586,48 @@ run's gate refuses `decision-stale` too, and a plan with nothing to write
 rehearses nothing. An apply after an equal rehearsal that wrote every file and
 row records the verb as proven. `tag campaign` writes genres through its own
 gate and needs its own rehearsal, below; `swipe apply` writes through its own.
+
+**Measuring a genre model (U1203).** `crate tag measure` answers one question,
+whether a small model that learns from your own tracks could name a genre well
+enough to build on. It writes no genre, opens no database, asks no service and
+sends nothing anywhere. It needs the vocals extra, whose network turns each
+track into 2,048 numbers saying how it sounds, and prints the install command
+when the extra is missing.
+
+It learns only from genres a person or a catalogue gave. A genre `tag guess`,
+`tag suggest` or `tag campaign` wrote is never learned from or scored against,
+nor is one on a file every catalogue missed, a record label's genre, a file with
+two genres, or a word too broad to be a genre folder; the report counts each. A
+guess is known by this machine's tag write log, which goes back 90 days, and is
+followed through a rename by the words of the file's name; the report counts one
+it cannot follow. A file whose genre has no record of who gave it, which an old
+guess would be, is measured apart, and the report gives the figures without those
+files, which decide, and with them.
+
+Tracks are dealt into five parts, and each part is named by a model taught on
+the others, with every track taken out first that shares an artist, a guest, a
+remixer or a title with one being named, as the tags spell them. The report, `genre_measure.md` in the library's state folder,
+gives the share right overall and for each genre, the pairs it mixes up most,
+and how often it is right and how much it leaves unanswered when it may answer
+only at a given confidence. The same tracks go to `tag guess`'s rule, each with its
+own genre hidden and the rest of the library's genres as they are, and to always
+saying the commonest genre. The rule is given no playlist, where a sync pass also
+gives it the ones a track came in with, so in a pass it may do better. A model that does not beat both is reported as not worth
+building on. A genre with fewer than 30 tracks (`--floor`) or five artists is
+named and left out of the figures.
+
+```
+crate tag measure --sample 300   # listens to 300 tracks, and says the seconds each took
+crate tag measure                # the whole library, keeping what was already heard
+```
+
+A `FOLDER` measures the tracks in it alone; the rest of the library is still read,
+for the rule.
+
+Listening is the slow part, so each track's numbers are kept as they are made, in
+`genre_features.jsonl` beside the report. Stop the run whenever you like and run
+it again: only the tracks not yet heard, or changed since, are heard. The same
+kept numbers and the same `--seed` give the same figures.
 
 **Giving chosen tracks another genre.** `tag set GENRE` is for tracks you
 decide belong in another genre folder, whatever genre they carry now. Name the
@@ -4838,7 +4996,7 @@ crate analyze vocals /path/to/folder [--recursive] [--unscored]
 crate analyze restamp /path/to/folder [--recursive] [--scored-by RUN_JOB_ID]
 crate analyze calibrate LIBRARY_ROOT --recursive
 crate analyze validate /path/to/labelled-folder
-crate metadata mytags-vocals [--apply]
+crate metadata mytags-vocals [--apply | --rehearse [--if-required]]
 ```
 
 - `analyze run` needs the `analysis` extra; `analyze vocals` needs the
@@ -4943,7 +5101,11 @@ crate metadata mytags-vocals [--apply]
   which plans again and writes nothing if the digest moved. A plan that names
   no value, none at all or a No vocals answer alone, asks nothing; values
   already on their rows are still shown and asked, and the apply counts them
-  `already`. Without
+  `already`. It is on the rehearsal rule (U1180): every tag it writes is new, so
+  its gate reads `skipped` unless it adds more than `gates.rehearsal_threshold`
+  tags or its write is unproven or changed since its last equal rehearsal, when
+  `crate metadata mytags-vocals --rehearse` writes them on a copy first and an
+  approval without it is refused `rehearsal-required`. Without
   a current backup acknowledgment `--apply` refuses before the gate.
 
 ### Build a set, master a recording
@@ -4960,10 +5122,11 @@ crate master /path/to/REC001.wav /path/to/REC002.wav --lufs -16 --output-dir /pa
 ```
 
 `setbuild` ranks owned tracks compatible with the anchor in key and energy,
-offline. It reads the library itself and never Cratekit's own state folder or
-the download staging folder, so a rehearsal's working copy or a download not
-yet filed is never an anchor or a pick; an anchor given inside either, where
-it sits under the library, is refused saying which.
+offline. It reads the library itself and never Cratekit's own state folder,
+the download staging folder or the `<staging>-duplicates` folder beside it, so
+a rehearsal's working copy, a download not yet filed or a second copy a sync
+pass set aside is never an anchor or a pick; an anchor given inside any of
+them, where it sits under the library, is refused saying which.
 
 `setbuild --from-sets` answers a different question: what DJs actually played
 around the anchor. It takes the anchor the same three ways (a path,
@@ -5412,6 +5575,16 @@ needs `--discard SESSION_ID` for each.
   it; a library recovered after only one, refused again, backs up to empty
   folders instead.
 
+**A restore needs no rehearsal** (U1196). Many verbs that change what the
+library holds refuse an apply no rehearsal on a copy matched; `restore run`
+and `rebuild` never do, because both are what you reach for when the library
+is already wrong. The restore's gate says so under `rehearsal requirement`,
+and names under `dry run` the command that walks this same restore first, its
+session, its discards and, for a pull, its snapshot spelled in it. The walk
+asks the same question, passes the same checks and performs no step. Everything
+else a restore asks stays: the gate, each discard named, the backup
+acknowledgment, and rekordbox closed.
+
 **The snapshots each write leaves.** Every guarded write first copies the
 database into the library's snapshot store (about 280 MB at 11,000 tracks),
 the undo `restore run` spends. The store keeps the newest five and every one
@@ -5758,8 +5931,10 @@ crate session ack --as app
 
 It mints only while both backup ages are under five days, and refuses
 otherwise, or when either age is unknown, as
-`backup-acknowledgment-backup-too-old`; an acknowledgment already valid is
-reported, not minted again. When it can tell the library volume is not at
+`backup-acknowledgment-backup-too-old`; an acknowledgment already valid, of
+either rule, is reported, not minted again, only while both ages read under
+five days now, and over an older one it refuses the same way and leaves the
+record as it is (U1177). When it can tell the library volume is not at
 the configured root, every way of minting, from a terminal or in one
 command, refuses before it reads an age or writes
 anything, as `library-volume-unmounted` or `library-volume-mismatch`, and
@@ -5775,6 +5950,24 @@ system's mount folders. The app is held to the ages even at a terminal,
 and so is an answer to the gate given `--actor app`. The record says which
 rule minted it, `session-ages` or `terminal`, and in `decided_by` who
 answered, `session`, `app` or the name given.
+
+**The ages are read again at the write** (U1177). An acknowledgment minted
+by the ages rule, by a session, the app or a phone, answers for its twelve
+hours only while both backups stay under five days: every live write reads
+both ages again, after the library volume is checked and before the session
+lock is taken, and refuses `backup-acknowledgment-backup-too-old` with the
+remedy `run-backup` once either is five days old or of unknown age, so
+nothing is written, the session log included. Run `crate backup run`, which
+no age ever refuses, then answer again. An acknowledgment a person gave at a
+terminal is judged by its twelve hours alone, as before, and a restore or
+the rebuild's membership recovery reads no age at all. Every gate of a verb
+that writes the database shows the ages under `backup_ages`, as read when
+the gate stopped: each portion's age, the acknowledgment's rule, who decided
+it and when it expires, and for one the ages rule minted, `refuses_from`,
+when the oldest backup turns five days. It is for reading only: the gate's
+digest and what its answer binds to never include it. Each session record
+names the rule its acknowledgment was minted by and who decided it, in
+`acknowledgment_rule` and `acknowledgment_decided_by`.
 
 ## Safety
 

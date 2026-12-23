@@ -1,0 +1,141 @@
+name: Release
+
+# A release cut on a GitHub macOS runner, so one Phillip asks for needs no
+# sitting at his Mac (U1181). DISPATCHED BY HAND AND BY NOTHING ELSE: this
+# changes where a cut runs, never when, and a release is still cut only when
+# Phillip asks (U159). The release skill says who may dispatch it, and how.
+#
+# With `cut` left false it is a dry run: the plan and the battery, by jobs that
+# hold a read only token, and nothing is written or pushed. With `cut` true the
+# last job runs `scripts/release.py cut`, whose refusals are the safety. It is
+# the one job that may write, and it runs only over a battery this same run
+# measured green. The token is the workflow's own, and no other is read.
+#
+# `sha` is the commit the bump was judged on. The first job refuses a run
+# started on any other, before the battery's minutes are spent, and the cut
+# refuses again when `main` moved while the battery ran.
+#
+# A push made with the workflow's own token starts no other workflow, so CI and
+# the board sync do not run on the release commit, which carries the version alone.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "The version bump judged from the plan: patch, minor or major"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        required: true
+      sha:
+        description: "The full commit on main the bump was judged on"
+        type: string
+        required: true
+      cut:
+        description: "Cut and publish the release. Left off, this is a dry run that publishes nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One at a time, and a run in progress is never cancelled: it may be between
+# the push and the GitHub release. GitHub keeps one waiting run, the newest.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # An input reaches a script through the environment, never pasted into it.
+      - name: The commit the bump was judged on
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          refuse() { echo "release: refused, $1" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || refuse "this run is on $GITHUB_REF, not refs/heads/main"
+          [ "$SHA" = "$GITHUB_SHA" ] || refuse "the bump was judged on '$SHA' and main is at $GITHUB_SHA"
+      # Full history and tags: the plan reads every landing since the last tag.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          status=0
+          python scripts/release.py plan 2>&1 | tee "$RUNNER_TEMP/plan.txt" || status=$?
+          {
+            echo "## Release plan"
+            echo
+            echo '~~~~text'
+            cat "$RUNNER_TEMP/plan.txt"
+            echo '~~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  # The nightly run itself, called, so there is one definition of the battery.
+  # It writes the standing battery's line into this run's summary and into the
+  # artifact the cut reads, and it fails when any of the three checks is red.
+  battery:
+    needs: plan
+    uses: ./.github/workflows/macos-battery.yml
+
+  cut:
+    needs: [plan, battery]
+    if: ${{ inputs.cut == true && needs.plan.result == 'success' && needs.battery.result == 'success' }}
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # The branch as it stands now, not the commit this run started on, so a
+      # main that moved while the battery ran is seen and refused.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Outside the checkout, whose tree the cut requires clean.
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-battery-${{ github.sha }}
+          path: ${{ runner.temp }}/macos-battery
+      - name: Cut
+        env:
+          BUMP: ${{ inputs.bump }}
+          SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          status=0
+          python scripts/release.py cut --bump "$BUMP" --expect "$SHA" \
+            --battery-line "$RUNNER_TEMP/macos-battery/summary.txt" 2>&1 \
+            | tee "$RUNNER_TEMP/cut.txt" || status=$?
+          {
+            echo "## Release cut"
+            echo
+            grep '^released v' "$RUNNER_TEMP/cut.txt" || echo "No release was published. What the cut said:"
+            echo
+            echo '~~~~text'
+            cat "$RUNNER_TEMP/cut.txt"
+            echo '~~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

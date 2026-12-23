@@ -72,6 +72,11 @@ EXPORT_MODULE = account_area.EXPORT_MODULE
 _ORIGIN = ("organize.rekordbox",)
 
 
+def empty_area() -> Area:
+    """The area of a run that names none of its steps, which has nothing to write."""
+    return Area(name=AREA, only=())
+
+
 def acknowledgment(cfg: config.Config) -> CratekitError | None:
     """The backup acknowledgment's refusal, or ``None`` when one is in force."""
     try:
@@ -162,6 +167,13 @@ def _adoption(
     return planned_step(
         ADOPT, title, True, detail,
         digest=screen["digest"], counts=counts, items=screen["items"], apply=apply,
+        changes=[
+            f"file {entry.recorded or entry.content_id} into {entry.bucket} / {entry.sub}"
+            for entry in (*pending, *plan.vocal_additions())
+        ],
+        # THE GAPS ITS COMMITS CLOSE, as ``adopt apply`` binds its own rehearsal to them.
+        read_moves=lambda: apply_cli.reading(cfg, plan, declared, one_read=one_read).changed(),
+        rehearse=lambda area_cfg: apply_cli.filed_on_copy(area_cfg, plan, declared),
     )
 
 
@@ -217,6 +229,8 @@ def _rotation(
             **{key: totals[key] for key in ("move", "file", "keep", "left alone")},
             "repositioned": plan.repositioned,
         },
+        changes=rotate_cli.classify(plan).changed,
+        rehearse=lambda area_cfg: rotate_cli.written_on_copy(area_cfg, cfg, declared, plan),
     )
     step.warnings.extend(rotate_cli.records_warnings(plan))
     return step
@@ -281,6 +295,8 @@ def _inspiration(
         INSPIRATION, title, planned.writes, planned.detail(),
         digest=planned.digest(), counts=planned.counts(), items=planned.items(),
         apply=lambda _step: inspiration.apply(cfg, declared, planned).totals(),
+        changes=[f"create the INSPIRATION playlist {row.name!r}" for row in planned.creates],
+        rehearse=lambda area_cfg: inspiration.apply(area_cfg, declared, planned).totals(),
     )
     # UNREAD IS NOT NONE: a set whose tracks could not be listed is named on
     # the screen and in the warnings, never folded into the sets with no match.
@@ -418,15 +434,11 @@ def plan_area(
             area.steps.append(mirror_downloads.add_step(cfg, shared, one_read=one_read))
     if area.wants(YOURS):
         area.steps.append(_yours(cfg, declared, labels, area, one_read))
-    area.facts["rehearse"] = (
-        "every write here is a database write: rehearse it on a copy of the "
-        "database first, with library state redirected, and compare the digest"
-    )
     return area
 
 
 __all__ = [
     "ADOPT", "ADOPT_GATE", "ADOPT_HANDLER", "ADOPT_VERB", "AREA", "EXPORT_MODULE",
     "INSPIRATION", "MIRROR_DOWNLOADS", "MIRROR_EDITS", "RECORD_LABELS", "ROTATE", "STEPS",
-    "YOURS", "acknowledgment", "plan_area",
+    "YOURS", "acknowledgment", "empty_area", "plan_area",
 ]

@@ -40,10 +40,11 @@ to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`). With ``--pairs``, a
 pass that ends with no landing waiting at its gate, after its landing has
 landed or with nothing to land, also leaves ``inbox rotate`` waiting at its
 own gate, rehearsed, so INBOX keeps moving batches into Archive at 30 days and
-reads newest first (U1119), and last ``organize --only mirror`` waiting at
-the account gate, so the account's INBOX and genre tree follow rekordbox's
+reads newest first (U1119), then ``organize --only sets`` waiting at the
+account gate, so a set playlist whose tracks the library holds leaves the
+account's root (U1202), and last ``organize --only mirror`` waiting at the same gate, so the account's INBOX and genre tree follow rekordbox's
 with no step to remember (U1159); one whose landing waits or failed
-dispatches neither.
+dispatches none of them.
 
 ``--only PLAYLIST`` (U1167) hands each named account playlist to ``sync all``,
 the pass's one source filter before queuing, and changes nothing after it: the
@@ -58,8 +59,9 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import functools
 import shlex
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -1762,6 +1764,73 @@ def _arrived(
         return exc
 
 
+def _one_recording(
+    report: _Pass, cfg: config.Config, name: str, plan: Mapping[str, Any]
+) -> bool:
+    """Set aside the second copies of one recording ``name apply`` held back (U1198).
+
+    ``plan`` is the naming plan. Answers whether any was, and says each copy set
+    aside and each group left in place, with why, in the pass's report.
+    """
+    from cratekit.intake import one_recording  # noqa: PLC0415 - one module's reading
+
+    try:
+        with jobs.open_store() as store:
+            own = _own_downloads(store, name, cfg)
+    except (CratekitError, OSError):
+        return False
+    found = one_recording.Outcome()
+    try:
+        one_recording.settle(cfg, name, own, plan.get("items") or (), found)
+    finally:
+        # Said even when an interrupt ends it: a copy moved is out of the count.
+        if found.settled:
+            report.summary[one_recording.SET_ASIDE_KEY] = [
+                one.to_json() for one in found.settled
+            ]
+            said = "; ".join(one.sentence() for one in found.settled)
+            report.note("one-recording", "info", said)
+        if found.left:
+            said = "; ".join(one.sentence() for one in found.left)
+            report.note("left-in-place", "info", said)
+    return bool(found.settled)
+
+
+def _set_aside_before(report: _Pass, cfg: config.Config, name: str) -> None:
+    """Name the copies an earlier run of this pass set aside, in the summary too."""
+    from cratekit.intake import one_recording  # noqa: PLC0415 - one module's reading
+
+    folder = one_recording.aside_folder(cfg, name)
+    ours = {
+        copy["moved_to"] for one in report.summary.get(one_recording.SET_ASIDE_KEY) or ()
+        for copy in one["aside"]
+    }
+    try:
+        earlier = sorted(
+            path.name for path in folder.iterdir()
+            if str(path) not in ours and not path.name.startswith(".")
+        )
+    except OSError:
+        return
+    if earlier:
+        moved = [{"file": name, "moved_to": str(folder / name)} for name in earlier]
+        report.summary.setdefault(one_recording.SET_ASIDE_KEY, []).append(
+            {"kept": None, "aside": moved}
+        )
+        said = f"{len(earlier)} file(s) this pass set aside before it was continued are in {folder}"
+        report.note("one-recording", "info", f"{said}: {', '.join(earlier)}")
+
+
+def _less_set_aside(
+    report: _Pass, before: staged_reading.Settled
+) -> staged_reading.Settled:
+    """``before`` without the copies this tail set aside, so only an arrival changes the count."""
+    from cratekit.intake import one_recording  # noqa: PLC0415 - one module's key
+
+    gone = sum(len(one["aside"]) for one in report.summary.get(one_recording.SET_ASIDE_KEY) or ())
+    return dataclasses.replace(before, count=before.count - gone)
+
+
 def _planned_over(changed: CratekitError, stop: _Attend) -> CratekitError:
     """The arrival refusal for a landing already planned, saying not to answer its gate."""
     run = (stop.cause.detail or {}).get("run_id")
@@ -1996,7 +2065,12 @@ def _sync_land(ctx: Context) -> Envelope:
             report.summary["downloaded"] = _download(report, listed, cfg)
             before = _alone(report, cfg, staging, name, TAG)
         try:
-            folder = tail.through_name(report, staging, cfg, name)
+            settle = functools.partial(_one_recording, report, cfg, name)
+            try:
+                folder = tail.through_name(report, staging, cfg, name, settle)
+            finally:
+                before = _less_set_aside(report, before)
+                _set_aside_before(report, cfg, name)
             # Nothing may have arrived while the tail ran.
             changed = _arrived(cfg, staging, name, before)
             if changed is not None:
@@ -2051,6 +2125,8 @@ def _sync_land(ctx: Context) -> Envelope:
                 # U1119. NO LANDING WAITS, so the rotation is planned on INBOX as
                 # it stands, and nothing answered later moves it under the plan.
                 sync_owned_step.plan_rotate(report)
+                # U1202. THE SETS WHOSE TRACKS THE LIBRARY NOW HOLDS leave the root.
+                sync_owned_step.plan_sets(report)
                 # U1159. THE ACCOUNT MIRROR LAST, after every write the pass
                 # made, so its plan reads the tree those writes left.
                 sync_owned_step.plan_mirror(report, provider_gate.GateSettings.from_config(cfg))

@@ -26,7 +26,7 @@ from typing import Any, Callable, Iterable, Sequence
 from cratekit.cli.output import digest_of
 from cratekit.core import config, locations, rb_writer, session
 from cratekit.core.cause import CratekitError, Remedy, refuse
-from cratekit.intake import batch_name, landing, native, rotate
+from cratekit.intake import batch_name, landing, native, rehearsal, rotate
 from cratekit.write import routing_pass, trees
 
 #: The session workflow a shelve records under, and the one the landing's name
@@ -470,7 +470,8 @@ def _rename_back(moved: list[tuple[Path, Path]]) -> list[str]:
 
 
 def apply(
-    cfg: config.Config, db: Any, plan: ShelfPlan, *, analysis_roots: Iterable[Path | str]
+    cfg: config.Config, db: Any, plan: ShelfPlan, *, analysis_roots: Iterable[Path | str],
+    files: bool = True,
 ) -> Shelved:
     """Move every planned folder and write every planned row, in one commit.
 
@@ -478,7 +479,14 @@ def apply(
     this commit alone. THE RENAMES COME FIRST AND ARE UNDONE ON ANY FAILURE
     PAST THEM, newest first, since the filesystem has no transaction; a rename
     that will not go back is named in the refusal.
+
+    ``files`` is False only for A REHEARSAL ON A COPY OF THE DATABASE (U1194),
+    whose config keeps the library's own root, so a rename there would move the
+    real folder: the rows are written and no folder is renamed or made. REFUSED
+    ON ANY OTHER HANDLE, so a live apply cannot write rows ahead of their folder.
     """
+    if not files:
+        rehearsal.assert_on_copy(db, doing="a shelve that renames no folder")
     watched = rotate.watched_roots(analysis_roots)
     if not plan.batches:
         raise refuse(
@@ -500,7 +508,7 @@ def apply(
         try:
             for one in plan.batches:
                 _assert_still_as_planned(db, one)
-            for one in plan.batches:
+            for one in plan.batches if files else ():
                 config.mkdir_mounted(one.target.parent)
                 os.rename(one.source, one.target)
                 moved.append((one.source, one.target))

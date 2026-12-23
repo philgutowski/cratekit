@@ -67,7 +67,8 @@ class Account:
 
         def routed(argv: list[str]) -> tuple[int, dict[str, Any]]:
             words = list(argv[2:] if argv[:1] == ["--run"] else argv)
-            if words[:1] != ["organize"]:
+            # THE SET ARCHIVE IS THE SAME VERB (U1202), and is not what is counted here.
+            if words[:1] != ["organize"] or "mirror" not in words:
                 return inner(argv)
             # The dispatcher opens a command scope around every verb it runs;
             # organize declares a write to the account, so it may spend the

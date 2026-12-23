@@ -3,6 +3,8 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-22, U1203.
+    'cli/verbs/tag_measure.py': ['library-volume-unmounted', 'source-missing', 'utf-8'],
     'cli/restore_prune.py': ['internal-error', 'restore-prune-session-open'],  # 2026-12-10, U1101
     # 2026-11-30, U976. 2026-11-30, R-2140: the rebind names open account work.
     'cli/verbs/account.py': [
@@ -233,6 +235,8 @@ KEBAB_LITERALS = {
         'intake-list-unusable',  # 2026-11-11, R-1499: a staging folder it cannot list.
         'job-driver-held',
         'job-unknown',  # 2026-11-01, U183: a --pass-run that names no pass.
+        'left-in-place',  # 2026-12-22, U1198: the row of files held for one name and not settled.
+        'one-recording',  # 2026-12-22, U1198: the row of a second copy set aside.
         'outbound-export-required',
         'refused-by-policy',  # 2026-11-11, R-1499: a pass beside another download.
         'sync-land-download-refused',
@@ -290,6 +294,30 @@ KEBAB_LITERALS = {
         # 2026-11-23, U344: the restamp's no op when the run scored every staged file.
         'scored-by-run',
         'source-missing',
+    ],
+    # 2026-12-22, U1194: route inbox's and route pending's shells, moved up the same way.
+    'cli/verbs/route_inbox.py': [
+        'decision-stale', 'inbox-empty', 'inbox-rehearsed', 'no-native-tree', 'nothing-to-file',
+    ],
+    'cli/verbs/route_pending.py': ['no-native-tree', 'nothing-to-place', 'pending-rehearsed'],
+    # 2026-12-22, U1180: the three repair shells, moved above the write layer to rehearse.
+    'cli/verbs/repair_link.py': [
+        'rows-link-nothing-to-write',
+        'rows-link-rehearsed',
+        'rows-link-written',
+    ],
+    'cli/verbs/repair_numbers.py': [
+        'numbers-held',
+        'numbers-nothing-to-write',
+        'numbers-rehearsed',
+        'numbers-written',
+    ],
+    'cli/verbs/repair_rows.py': [
+        'rows-defaults-nothing-to-write',
+        'rows-defaults-rehearsed',
+        'rows-defaults-written',
+        'rows-file-id-undecidable',
+        'rows-file-id-unrenumbered',
     ],
     # 2026-12-17, U1138: route resort's shell, moved above the write layer to rehearse.
     'cli/verbs/route_resort.py': [
@@ -400,6 +428,8 @@ NAMED_WITH_OWN = {
 }
 
 LITERAL_HOLDERS = {
+    # 2026-12-22, U1203.
+    'cli/verbs/tag_measure.py': ['library-volume-unmounted', 'source-missing'],
     # 2026-12-22, U1199: the retry names the drive refusal it waits on, raised by core/config.py.
     'cli/night_retry.py': ['library-volume-not-mounted'],
     'cli/fork.py': ['fork-refused', 'rclone-missing', 'rekordbox-running'],  # 2026-11-30, U975
@@ -410,6 +440,7 @@ LITERAL_HOLDERS = {
         'internal-error', 'provider-account-mismatch', 'provider-account-rebind-held',
         'provider-account-rebind-no-terminal',
     ],
+    'cli/verbs/route_inbox.py': ['decision-stale'],  # 2026-12-22, U1194.
     'cli/label_sync.py': ['intake-list-unusable'],  # 2026-11-11, R-1499 round one.
     'cli/land_set.py': ['intake-list-unusable'],  # 2026-12-17, U1135.
     # 2026-10-28, U152: the sync pass driver joined. 2026-11-01, U190: five
@@ -534,6 +565,7 @@ LITERAL_HOLDERS = {
 
 # 2026-12-01, U1004: cli/doctor.py left the set when crate status moved out of it.
 LITERAL_HOLDERS_WITH_INTEGER = frozenset({
+    'cli/verbs/tag_measure.py',  # 2026-12-22, U1203: the fewest tracks a floor may be.
     'cli/verbs/adopt_backfill.py',  # 2026-12-12, U1117: how many entries did not read back.
     'cli/gates.py',  # 2026-11-01, U186: the sibling window's twelve hours.
     'cli/status.py',  # 2026-12-22, U1188: crate status's open runs and folded gates.

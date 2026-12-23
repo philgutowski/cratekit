@@ -98,9 +98,9 @@ def _built(cfg, name: str = NAME, list_name: str = "set.txt") -> None:
     assert _two_acts(["export", "set", str(path), "--name", name], BUILD)[0] == int(ExitCode.OK)
 
 
-def _proof(cfg) -> Path:
-    """An intake file for the archive to read as the set's proof."""
-    xml = cfg.library.root / "landed" / "set-batch_inboxed.xml"
+def _proof(cfg, *names: str) -> Path:
+    """An intake file for the archive to read as the set's proof, named for the set or not."""
+    xml = cfg.library.root / (f"{names[0]}_inboxed.xml" if names else "landed/set-batch_inboxed.xml")
     xml.parent.mkdir(parents=True, exist_ok=True)
     xml.write_bytes(b"<DJ_PLAYLISTS Version='1.0.0'></DJ_PLAYLISTS>\n")
     return xml
@@ -398,7 +398,7 @@ def test_export_set_backfill_names_playlists_already_made_when_one_fails(
 def test_export_archive_backfill_soft_skips_cratekit_errors(account, monkeypatch):
     cfg, _fake, held = account
     _built(cfg)
-    xml = _proof(cfg)
+    _proof(cfg, NAME)
 
     def boom(_cfg, _name, _xml):
         raise refuse(
@@ -406,7 +406,6 @@ def test_export_archive_backfill_soft_skips_cratekit_errors(account, monkeypatch
             remedy=Remedy.FIX_COMMAND_LINE, origin=("test",),
         )
     monkeypatch.setattr(set_cli, "plan_archive", boom)
-    monkeypatch.setattr(set_cli, "_proof_for_set", lambda _cfg, _name: xml)
     done = exited(_two_acts(["export", "archive"], ARCHIVE))
     assert done["outcome"] == "no_op"
     assert any(w["code"] == "export-archive-backfill-refused" for w in done["warnings"])
@@ -417,12 +416,11 @@ def test_export_archive_backfill_soft_skips_cratekit_errors(account, monkeypatch
 def test_export_archive_backfill_refuses_a_credential_error(account, monkeypatch):
     cfg, _fake, held = account
     _built(cfg)
-    xml = _proof(cfg)
+    _proof(cfg, NAME)
 
     def boom(_cfg, _name, _xml):
         raise secrets.CredentialError("no provider session is recorded")
     monkeypatch.setattr(set_cli, "plan_archive", boom)
-    monkeypatch.setattr(set_cli, "_proof_for_set", lambda _cfg, _name: xml)
     # CredentialError is raised while planning, before the gate: the first drive
     # refuses the verb rather than asking for a decision.
     done = failed(drive(["export", "archive"]))
@@ -442,8 +440,7 @@ def test_export_archive_backfill_names_playlists_already_archived_when_one_fails
     names = ["10_10_26 Other Friday Night Mix may 26", NAME]
     for name in names:
         _built(cfg, name, f"{name}.txt")
-    xml = _proof(cfg)
-    monkeypatch.setattr(set_cli, "_proof_for_set", lambda _cfg, _name: xml)
+        _proof(cfg, name)
     raised = (
         secrets.CredentialError("the provider session expired mid archive")
         if credential
