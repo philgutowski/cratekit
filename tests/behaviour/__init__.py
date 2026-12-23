@@ -233,7 +233,10 @@ def pin_noted_times(patch) -> None:
     two files written within one tick of the clock hold one time.
 
     What a note says a snapshot held is one digest over times nobody can settle or
-    count, so here it is taken over the names and sizes alone.
+    count, so here it is taken over the names and sizes alone. A step also keeps the size of
+    the session record it is written into (R-3015), and a record names the process and the
+    inodes it wrote, as long as this capture's happen to be, so that size reads 0; ``compare``
+    reads the record itself.
     """
     try:
         from cratekit.intake import file_steps
@@ -252,7 +255,7 @@ def pin_noted_times(patch) -> None:
         size, modified, inode = found
         if modified != settled:
             modified = seen.setdefault((str(path), modified), settled + len(seen) + 1)
-        return (size, modified, inode)
+        return (0 if Path(path).parent.name == "sessions" else size, modified, inode)
 
     patch.setattr(file_steps, "_stamp", stamp)
     digest = getattr(file_steps, "held_in", None)

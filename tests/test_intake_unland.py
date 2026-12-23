@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from cratekit.core import config, rb_writer, session
+from cratekit.core import config, locations, rb_writer, session
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode
 from cratekit.deletion import run as deletion_run
@@ -493,6 +493,8 @@ def test_a_file_unlanded_beside_a_rehearsal_is_said_to_have_moved_its_folder(lan
     before = watched(cfg)
     code, out = _apply(rows, refused)
     assert code == int(ExitCode.OK) and not music.exists(), out
-    (step,) = file_steps.taken(session.records(cfg)).values()
-    assert list(step.values()) == [None]
+    steps = file_steps.taken(session.records(cfg))
+    assert list(steps.pop(locations.norm_for_compare(str(music))).values()) == [None]
+    # Its tombstone is noted beside it (R-3015), and nothing else is.
+    assert [Path(one).name for one in steps] == ["tombstones.json"]
     assert_said_to_have_moved(before, music)

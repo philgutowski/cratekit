@@ -880,9 +880,10 @@ def finish_removed(
     advance is written, so ``delete review`` later reads a trashed row as gone
     with its deletion recorded, finished business. NOTHING IS UNLINKED.
 
-    ``noting``, given the row and its file, is what each move runs inside, the
-    undoing of one included: how the caller notes the file it takes in its removal's
-    record (R-2987, R-3000).
+    ``noting``, given the row and its file, is what each move and each tombstone runs
+    inside, the undoing of a move included: how the caller notes in its removal's record
+    the file it takes (R-2987, R-3000) and the tombstone it writes, for a file that
+    stayed or was gone already too (R-3015).
     """
     wanted = {str(one) for one in content_ids}
     seams = {"identity_provider": identity_provider, "mount_enumerator": mount_enumerator}
@@ -911,10 +912,12 @@ def finish_removed(
                 else item
             )
             _assert_the_volume_this_file_is_on(cfg, fresh, rules, **seams)
+            noted = (
+                nullcontext if noting is None
+                else functools.partial(noting, fresh.row.content_id, fresh.resolved or fresh.row.recorded)
+            )
             if fresh.deletable and fresh.resolved is not None:
-                with (
-                    nullcontext() if noting is None else noting(fresh.row.content_id, fresh.resolved)
-                ):
+                with noted():
                     target = _moved_to_trash(fresh.resolved, home=home)
                     if isinstance(target, Path):
                         record = _record_or_put_it_back(cfg, fresh, target, actor=actor)
@@ -926,12 +929,13 @@ def finish_removed(
                     continue
                 fresh = dataclasses.replace(fresh, problem=target)
             stayed.append(fresh)
-            if fresh.category is Category.GONE:
-                _settle_a_confirmed_absence(
-                    cfg, fresh, actor=actor, recorded=recorded_now, references=references
-                )
-            elif stores.identifiable(fresh.row):
-                stores.record_tombstone(cfg, fresh.row, actor=actor, trashed_to="")
+            with noted():
+                if fresh.category is Category.GONE:
+                    _settle_a_confirmed_absence(
+                        cfg, fresh, actor=actor, recorded=recorded_now, references=references
+                    )
+                elif stores.identifiable(fresh.row):
+                    stores.record_tombstone(cfg, fresh.row, actor=actor, trashed_to="")
             if stores.tombstone_predicate(cfg)(fresh.row):
                 tombstoned.append(fresh.row.content_id)
             logger.warning(
