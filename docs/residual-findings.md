@@ -1978,3 +1978,69 @@ apart. No provider was driven that gives no time.
 
 **Closes when:** an ask older than the window needs a known added time to be read as the
 mirror's. Ledger only.
+
+---
+
+## R-2995. A sync pair run continued over a list from before its own write, as long as its count, takes a right track off both sides, since the check never reads what the write left
+
+**Found:** round one's review of R-2982, #1802, 2026-12-23.
+
+**The mechanism.** A stopped write keeps on its pair what it left on the account
+(`PairStore.leave`), and a new plan holds a listing to it. The check a continue makes before
+it writes, `_as_planned` and `_beyond` in `src/cratekit/sync/pair_check.py`, takes a listing
+the plan itself read as the playlist not yet written, and never looks at that record.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2982. One track off
+and two on, one of the two not addable, the read back lost: the account held t2 and t3 and
+the pair kept that. Continued while the provider served t1 and t2 under a count of two, the
+run took t1 off by position, which was t2, and stopped saying the read back differed. The
+next sync took row 2 out of the rekordbox playlist. A park on the call ceiling prints that
+continue command, so a person may give it within minutes. The old list as long as its count
+was set on the fake; R-2942 and R-2979 say that state was not seen live.
+
+**Closes when:** a continue whose listing is not what the pair's own stopped write left asks
+again or refuses, as a new plan does, driven through `sync pair`. An issue: a right track
+can leave both sides.
+
+---
+
+## R-2996. An account write whose add request fails after a removal or an earlier request landed keeps nothing of it, so a sync pair can take a right track off both sides
+
+**Found:** at the build of R-2982, #1802, 2026-12-23, and widened by its review.
+
+**The mechanism.** `_write_account` keeps what a write left only when some track of the add
+is `unconfirmed`. A request that itself raises leaves none, so the pair keeps nothing: not a
+removal that landed just before it, and not what an earlier request of the same add landed,
+a request carrying `ADD_CHUNK` tracks. R-2982 covers only the read back that fails after
+the last request. The callers other than `sync pair` ask for one request's worth at a time.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2982. One track off
+and one on at the shipped request size: the removal landed, the add request landed and
+raised, and the pair kept no record. The provider then served the list from before the
+write, as long as its count: a fresh sync and a continue each took a right track off the
+account, and the sync after took its row out of the rekordbox playlist. The same with an
+add of several requests whose second failed. Through `adds.add`, 150 asked: 100 landed and
+none were kept. The old list as long as its count was set on the fake; R-2942 and R-2979
+say that state was not seen live.
+
+**Closes when:** whatever a pair's write is known to have landed before any request of it
+raised, removals included, is left on the pair, driven through `sync pair`. An issue:
+tracks can leave both sides.
+
+---
+
+## R-2997. An add whose read back listed the playlist and then failed asking whether it is stale calls a track it showed not known
+
+**Found:** round one's review of R-2982, #1802, 2026-12-23.
+
+**The mechanism.** `_added_read_back` lists the playlist and, where it is short of its count,
+asks past its end. When that question raises, `add_tracks` leaves every asked track no
+answer named unconfirmed, one the listing did show included.
+
+**Measured cost.** Driven through the adapter on fakes: a hidden track keeps the listing under
+its count, a track lands unnamed and is listed, and the question loses its connection. The
+track is unconfirmed, so it is never recorded as the product's own, which is R-2981's cost.
+Nothing is lost or added twice.
+
+**Closes when:** a track the listing showed counts as landed there too. Ledger only: it needs
+an unnamed track, a withheld one and a failure on the last request together.
