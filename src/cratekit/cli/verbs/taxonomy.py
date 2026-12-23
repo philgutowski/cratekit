@@ -1,4 +1,4 @@
-"""``crate taxonomy upgrade``: the shipped classes, buckets, vocabulary tables and Peak band a library's copy lacks, added (U132, U244, U1125).
+"""``crate taxonomy upgrade``: the shipped classes, buckets, vocabulary tables, later vocabulary rows and Peak band a library's copy lacks, added (U132, U244, U1125, U1208).
 
 Plans what the copy lacks, asks at an explicit gate, plans again and refuses
 a stale answer, keeps a dated backup, writes atomically and reads the copy
@@ -70,6 +70,10 @@ def items(found: taxonomy_upgrade.Plan) -> list[dict[str, Any]]:
     ]
     out += [{"kind": taxonomy_upgrade.TABLE, "id": i, "change": "add"} for i in found.tables]
     out += [
+        {"kind": taxonomy_upgrade.VOCABULARY_ROW, "id": word, "source": source, "change": "add"}
+        for source, word in found.rows
+    ]
+    out += [
         {"kind": one.kind, "id": one.id, "change": "held", "reasons": list(one.reasons)}
         for one in found.held
     ]
@@ -97,6 +101,7 @@ def payload(found: taxonomy_upgrade.Plan) -> dict[str, Any]:
             "buckets": len(found.buckets),
             "vocabularies": len(found.vocabularies),
             "tables": len(found.tables),
+            "rows": len(found.rows),
             "held": len(found.held),
         },
         "chunk": None,
@@ -105,7 +110,7 @@ def payload(found: taxonomy_upgrade.Plan) -> dict[str, Any]:
 
 def _held_name(one: taxonomy_upgrade.Held) -> str:
     """A held entry as the warning opens: its kind and id, or a table as a person reads it."""
-    if one.kind == taxonomy_upgrade.TABLE:
+    if one.kind in (taxonomy_upgrade.TABLE, taxonomy_upgrade.VOCABULARY_ROW):
         return taxonomy_upgrade.held_words(one)
     return f"{one.kind} {one.id}"
 
@@ -279,6 +284,7 @@ def taxonomy_upgrade_verb(ctx: "Context") -> Envelope:
         *fresh.buckets,
         *(f"[{taxonomy_upgrade.VOCABULARY}.{source}]" for source in fresh.vocabularies),
         *taxonomy_upgrade.table_words(fresh.tables),
+        *taxonomy_upgrade.row_words(fresh.rows),
     ]
     return ctx.envelope(
         data=data,

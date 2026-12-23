@@ -323,6 +323,16 @@ def _rehearsal_key(planned: Plan, left: Sequence[PairPlan]) -> str:
     return f"{planned.digest}+{part}"
 
 
+def _writing(argv: Sequence[str] | None) -> tuple[str, ...]:
+    """The run's own words without its rehearsal's, for a command named to finish the write (R-2926).
+
+    A run begun with ``--rehearse`` keeps the flag in its words, and continued
+    with it rehearses again and writes nothing.
+    """
+    words = tuple(word for word in argv or () if word not in ("--rehearse", "--if-required"))
+    return words or VERB_PATH
+
+
 def _verb(ctx) -> rehearsal_verbs.Verb:
     """The verb as this run's refusal names it: the command that rehearses this run's plan."""
     words = ["crate", "--run", ctx.run.run_id, *(ctx.run.argv or VERB_PATH), "--rehearse"]
@@ -455,7 +465,7 @@ def _stopped(
     if cause.reason != provider_gate.CEILING:
         # ANY OTHER PARK names the same command too, to give once it has passed.
         said += ", once that has passed: " + shlex.join(
-            ["crate", "--run", run_id, *(argv or VERB_PATH)]
+            ["crate", "--run", run_id, *_writing(argv)]
         )
     if cause.reason == provider_gate.CEILING:
         check_calls, write_calls = _expected(planned, steps)
@@ -478,7 +488,7 @@ def _stopped(
                     *(["--calls-per-hour", str(hour)] if hour is not None else []),
                     "--run",
                     run_id,
-                    *(argv or VERB_PATH),
+                    *_writing(argv),
                 ]
             )
         )
@@ -532,7 +542,7 @@ def _unordered(
             f"new answer, and moves nothing until its reading agrees with the "
             f"check's, while an order whose moves had begun is only read, never "
             f"moved again; first do what each refusal above asks, then: "
-            + (command := shlex.join(["crate", "--run", run_id, *(argv or VERB_PATH)]))
+            + (command := shlex.join(["crate", "--run", run_id, *_writing(argv)]))
         )
         detail.update({"run_id": run_id, "finished": finished})
     # EVERY REFUSAL'S STEPS, once each, since the message asks for each.
@@ -542,9 +552,10 @@ def _unordered(
         )
     )
     if command and any(
-        (one.order_refused.detail or {}).get("problem") == "count-stale" for one in unordered
+        (one.order_refused.detail or {}).get("problem") in ("count-stale", "read-stale")
+        for one in unordered
     ):
-        # U1201. Only the provider's own recount is waited on, so the retry is a step.
+        # U1201, R-2926. Only the provider is waited on, so the retry is a step.
         steps_said = (*steps_said, f"continue the run: {command}")
     return dataclasses.replace(
         first,
@@ -765,7 +776,7 @@ def sync_pair(ctx) -> Envelope:
                 + ", for example "
                 + shlex.join(
                     ["crate", "--calls", str(higher), *hour_words, "--run", run_id,
-                     *(ctx.run.argv or VERB_PATH)]
+                     *_writing(ctx.run.argv)]
                 )
                 + " once both gates are answered"
             )
@@ -796,7 +807,7 @@ def sync_pair(ctx) -> Envelope:
                 # THE REST, so the run stops on its park, never a clean no_op.
                 raise jobs.Parked(_unread_stop(planned))
             if not planned.pairs and not planned.unpaired and not (
-                planned.listed or planned.listed_back
+                planned.listed or planned.listed_back or planned.left_out
             ):
                 warnings.append(
                     {
@@ -813,7 +824,8 @@ def sync_pair(ctx) -> Envelope:
                     {
                         "code": NOTHING,
                         "message": (
-                            f"every pair is already the same list on both sides "
+                            f"every {'other ' if planned.left_out else ''}pair is already "
+                            f"the same list on both sides "
                             f"({len(planned.pairs)} pair(s) read), so no gate was asked "
                             f"and nothing was written"
                         ),
@@ -914,7 +926,12 @@ def sync_pair(ctx) -> Envelope:
             if held:
                 before = _spent()
                 try:
-                    listed = check(cfg, planned, steps, store=store, unread=steps_unread)
+                    listed = check(
+                        cfg, planned, steps, store=store, unread=steps_unread,
+                        continues=shlex.join(
+                            ["crate", "--run", run_id, *_writing(ctx.run.argv)]
+                        ),
+                    )
                 except CratekitError as exc:
                     if not refused_stale(exc):
                         raise

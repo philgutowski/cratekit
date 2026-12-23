@@ -36,7 +36,10 @@ nothing, so the pass names it, of any pass, until its twin is paired, with
 ``sync mark --job`` and ``sync twins --job``, which make its mark and its twin
 on their own gates (U1116). With ``--pairs``, after the pair step, both are
 dispatched and left waiting at those gates for the menu bar app or a session
-to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`). With ``--pairs``, a
+to answer (R-2667, :mod:`cratekit.cli.sync_owned_step`). With ``--pairs``, and
+``outbound.twin_homes`` mapping a folder, such a pass's end also leaves ``sync
+twins --moves`` waiting at its gate when a twin's account playlist changed
+folder (U1204). With ``--pairs``, a
 pass that ends with no landing waiting at its gate, after its landing has
 landed or with nothing to land, also leaves ``inbox rotate`` waiting at its
 own gate, rehearsed, so INBOX keeps moving batches into Archive at 30 days and
@@ -795,7 +798,7 @@ def _not_left(report: _Pass, cfg: config.Config, rows: list[dict[str, Any]]) -> 
     return [dict(row) for row in found.listed]
 
 
-def _owned_at_landing(report: _Pass, stop: _Attend) -> None:
+def _owned_at_landing(report: _Pass, stop: _Attend, homes: Mapping[str, str] | None = None) -> None:
     """Leave out, with why, each row whose twin this pass's waiting landing plans (U1139).
 
     The landing claims every playlist of its pass, an owned whole one too, and
@@ -803,7 +806,7 @@ def _owned_at_landing(report: _Pass, stop: _Attend) -> None:
     the pass that landing lands, unpaired, since the landing plans no twin of a
     paired one, and named there, is left out, so the
     list is true when the report is read; the mark is still offered. Any doubt
-    leaves it listed.
+    leaves it listed. ``homes`` is ``outbound.twin_homes`` (U1204).
     """
     from cratekit.intake import land_native  # noqa: PLC0415 - one module's path
 
@@ -816,7 +819,7 @@ def _owned_at_landing(report: _Pass, stop: _Attend) -> None:
     twinned = [
         row for row in rows
         if row["pass"] == landing and not row["paired"]
-        and land_native.twin_planned(fact, str(row["name"]))
+        and land_native.twin_planned(fact, str(row["name"]), homes)
     ]
     if not twinned:
         return
@@ -2122,6 +2125,9 @@ def _sync_land(ctx: Context) -> Envelope:
         if pairs:
             with report.timed(PAIR):
                 _plan_owned(report)
+                # U1204. THE TWINS WHOSE HOME CHANGED, only while a folder is mapped.
+                if cfg.outbound.twin_homes:
+                    sync_owned_step.plan_twin_moves(report)
                 # U1119. NO LANDING WAITS, so the rotation is planned on INBOX as
                 # it stands, and nothing answered later moves it under the plan.
                 sync_owned_step.plan_rotate(report)
@@ -2133,7 +2139,7 @@ def _sync_land(ctx: Context) -> Envelope:
     except _Attend as stop:
         if _at_landing_gate(stop):
             # U1139. A TWIN THE LANDING PLANS is no twin owed, before any plan.
-            _owned_at_landing(report, stop)
+            _owned_at_landing(report, stop, cfg.outbound.twin_homes)
         # U1089. THE PAIRS ARE PLANNED BESIDE THE LANDING'S GATE alone, the
         # pass's end; a stop anywhere else is continued, then planned.
         if pairs and _at_landing_gate(stop):

@@ -83,6 +83,7 @@ def behind() -> str:
     tagging soul as R&B."""
     text = _without(before_peak(before_genre_subs(_shipped())), FAVORITES_START, FAVORITES_END)
     text = _without(text, SOUL_START, SOUL_END)
+    text = _swap(text, _row("Neo Soul"), "")  # a row U1208 leaves out of a copy with no Soul folder
     return _version(_retag(text, "Soul & Funk", "Soul", "R&B"), 2)
 
 
@@ -138,8 +139,10 @@ def test_a_version_2_copy_gains_favorites_and_soul_in_place_and_keeps_every_line
     by_id = {b.id: b for b in after.buckets}
     for bucket in taxonomy.load_taxonomy(copy).buckets:
         assert by_id[bucket.id] == bucket
-    # One marker each for Favorites, Soul and the Peak band's table (U1125).
-    assert found.after.count("# Added by crate taxonomy upgrade") == 3
+    # Soul arrived in this run, so the one later Discogs row that waited on it did too (U1208).
+    assert found.rows == (("discogs", "Neo Soul"),)
+    # One marker each for Favorites, Soul, the Peak band's table (U1125) and the row.
+    assert found.after.count("# Added by crate taxonomy upgrade") == 4
     # An added entry sits where the shipped template puts it.
     assert [b.id for b in after.buckets] == [b.id for b in shipped.buckets]
     assert [c.id for c in after.sub_classes] == [c.id for c in shipped.sub_classes]
@@ -259,6 +262,7 @@ def _swap(text: str, old: str, new: str) -> str:
 def before_jazz() -> str:
     """The shipped text as it stood before U133: Jazz a style of NonElectronic."""
     text = _without(_shipped(), JAZZ_START, JAZZ_END)
+    text = _swap(text, _row("Soul-Jazz"), "")  # U1208 leaves it out of a copy with no Jazz folder
     text = _swap(text, '  "Indie Rock",\n  "Latin",', JAZZ_ALIAS)
     text = _swap(text, '[[bucket.sub]]\nid = "classical"', JAZZ_SUB + '[[bucket.sub]]\nid = "classical"')
     text = _swap(
@@ -522,6 +526,7 @@ def test_the_verb_asks_then_writes_the_upgraded_copy_and_keeps_the_old_one(confi
         ("sub_class", "favorites", "add"),
         ("bucket", "soul", "add"),
         ("table", "energy.peak", "add"),
+        ("vocabulary_row", "Neo Soul", "add"),
     }
     assert path.read_text(encoding="utf-8") == behind()
     _decided(run_id, "approve")
@@ -792,9 +797,11 @@ def test_a_discogs_table_the_copy_declares_is_never_touched():
 
 
 def test_an_empty_discogs_table_the_copy_declares_is_its_choice():
-    copy = without_discogs(_shipped()) + "\n[vocabulary.discogs]\nwords = []\n"
-    found = _plan(copy)
-    assert found.vocabularies == () and not found.writes
+    for empty in ("words = []", "words = [\n]"):
+        copy = without_discogs(_shipped()) + f"\n[vocabulary.discogs]\n{empty}\n"
+        found = _plan(copy)
+        assert found.vocabularies == () and not found.writes
+        assert found.held == () and not found.behind, "nor is it offered the later rows (U1208)"
 
 
 def before_r799() -> str:
@@ -873,6 +880,147 @@ def test_a_copy_made_before_u133_takes_the_discogs_table_and_loads_after_the_hol
     second = _plan(by_hand)
     assert second.buckets == ("jazz",) and second.held == ()
     assert taxonomy.load_taxonomy(second.after).vocabulary("discogs") is not None
+
+
+# U1208: the rows the Discogs table gained later, added inside a table the copy holds.
+
+LATER = upgrade.LATER_ROWS["discogs"]
+OPENING = "[vocabulary.discogs]\nwords = [\n"
+
+
+def _discogs(text: str) -> dict[str, str]:
+    return {row["word"]: row["tag"] for row in tomllib.loads(text)["vocabulary"]["discogs"]["words"]}
+
+
+def _row(word: str) -> str:
+    """The shipped line of one Discogs row."""
+    (line,) = [
+        line for line in _shipped().partition(DISCOGS_START)[2].splitlines(keepends=True)
+        if f'word = "{word}"' in line
+    ]
+    return line
+
+
+def before_u1208(text: str) -> str:
+    """``text`` as a copy made before U1208 has it: the Discogs table without the later rows."""
+    for word in LATER:
+        text = _swap(text, _row(word), "")
+    return text
+
+
+def test_a_copy_holding_the_discogs_table_gains_the_later_rows_and_keeps_every_line():
+    copy = before_u1208(_shipped())
+    found = _plan(copy)
+    assert found.rows == tuple(("discogs", word) for word in LATER) and len(LATER) == 6
+    assert (found.vocabularies, found.held, found.buckets) == ((), (), ())
+    assert found.behind and found.writes
+    assert _discogs(found.after) == _discogs(_shipped())
+    assert _subsequence(copy.splitlines(), found.after.splitlines())
+    assert "the [vocabulary.discogs] row 'Neo Soul'" in upgrade.gap(found)
+    assert "adds the [vocabulary.discogs] row 'Contemporary R&B'" in upgrade.remedy(found)
+    again = _plan(found.after)
+    assert not again.behind and not again.writes, "a rerun plans nothing"
+
+
+def test_the_first_discogs_rows_and_the_later_ones_are_all_the_shipped_table_holds():
+    """A row added to the table and not named in LATER_ROWS would reach no copy that holds it."""
+    assert list(_discogs(_shipped())) == [
+        "Nu-Disco", "Italo-Disco", "Boogie", "Electro", "Leftfield", "Acid House", "Techno",
+        "Garage House", "Soulful House", "Progressive Trance", "Progressive Rock",
+        "Progressive Metal", "Heavy Metal", *LATER,
+    ]
+
+
+def test_a_row_a_person_edited_or_took_out_is_left_as_it_is():
+    """Neo Soul kept as they file it, in their own case; Boogie, a first row, stays out."""
+    copy = _swap(before_u1208(_shipped()), _row("Boogie"), "")
+    copy = _swap(copy, OPENING, OPENING + '  { word = "neo soul", tag = "R&B" },\n')
+    copy = _swap(copy, 'word = "Techno", tag = "Techno"', 'word = "Techno", tag = "Tech House"')
+    found = _plan(copy)
+    after = _discogs(found.after)
+    assert [word for _, word in found.rows] == [word for word in LATER if word != "Neo Soul"]
+    assert after["neo soul"] == "R&B" and "Neo Soul" not in after
+    assert "Boogie" not in after and after["Techno"] == "Tech House"
+
+
+@pytest.mark.parametrize("table", ["held", "lacked"])
+def test_a_word_the_copy_files_by_an_alias_of_its_own_takes_no_row(table):
+    """The table is asked before the aliases, so a row would override the person's own answer."""
+    copy = before_u1208(_shipped()) if table == "held" else without_discogs(_shipped())
+    copy = _swap(copy, 'tag_aliases = [\n  "rnb",\n', 'tag_aliases = [\n  "rnb",\n  "neo soul",\n')
+    found = _plan(copy)
+    assert found.writes and "Neo Soul" not in _discogs(found.after)
+    assert "Soul-Jazz" in _discogs(found.after)
+    after = taxonomy.load_taxonomy(found.after)
+    assert routing.suggest_tag(after, "Neo Soul", source="discogs").tag == "R&B"
+
+
+@pytest.mark.parametrize("table", ["held", "lacked"])
+def test_a_copy_lacking_a_folder_loads_with_the_word_unmapped_until_the_folder_arrives(table):
+    """Jazz is still a style of NonElectronic there, and its bucket is held."""
+    old = before_jazz()
+    copy = old if table == "held" else without_discogs(old)
+    first = _plan(copy)
+    assert [held.id for held in first.held] == ["jazz"]
+    after = taxonomy.load_taxonomy(first.after)
+    assert "Soul-Jazz" not in _discogs(first.after) and "Neo Soul" in _discogs(first.after)
+    assert routing.suggest_tag(after, "Soul-Jazz", source="discogs").off_taxonomy
+    by_hand = _swap(_without_jazz_words(first.after), JAZZ_VOCABULARY_ROW, "")
+    second = _plan(by_hand)
+    assert second.buckets == ("jazz",) and second.rows == (("discogs", "Soul-Jazz"),)
+    then = taxonomy.load_taxonomy(second.after)
+    assert routing.suggest_tag(then, "Soul-Jazz", source="discogs").bucket_id == "jazz"
+
+
+def test_a_table_in_a_shape_the_verb_does_not_edit_is_held_with_the_rows_to_write():
+    """Two rows sharing the opening line: nothing is written, and the hand edit loads."""
+    copy = _swap(before_u1208(_shipped()), OPENING, OPENING.rstrip("\n"))
+    taxonomy.load_taxonomy(copy)
+    found = _plan(copy)
+    (held,) = found.held
+    assert (held.kind, held.id) == (upgrade.VOCABULARY_ROW, "discogs")
+    assert found.behind and not found.writes and found.rows == ()
+    (reason,) = held.reasons
+    for word in LATER:
+        assert _row(word).strip() in reason
+    by_hand = _swap(copy, "[vocabulary.discogs]\nwords = [", OPENING + "".join(map(_row, LATER)))
+    assert not _plan(by_hand).behind
+    assert "what [vocabulary.discogs] gained since is held" in upgrade.remedy(found)
+    assert "it lacks what [vocabulary.discogs] gained since" in upgrade.gap(found)
+    (said,) = upgrade_cli._held(found)
+    assert said["message"].startswith("what [vocabulary.discogs] gained since from the shipped")
+    assert "[vocabulary.discogs] is written in a shape" in upgrade.remedy(found)
+
+
+def test_rows_never_land_in_the_next_sources_table():
+    """The Discogs table on one line above Deezer's, whose rows do open on a line of their own."""
+    deezer = "[vocabulary.deezer]\nwords = [\n"
+    one_line = '[vocabulary.discogs]\nwords = [{ word = "Boogie", tag = "Nu Disco / Indie Dance" }]\n\n'
+    copy = _swap(without_discogs(_shipped()), deezer, one_line + deezer)
+    found = _plan(copy)
+    assert [held.kind for held in found.held] == [upgrade.VOCABULARY_ROW]
+    assert not found.writes
+
+
+def test_a_mistyped_rule_of_the_copys_own_for_a_later_word_does_not_stop_the_upgrade():
+    copy = before_u1208(_shipped())
+    copy += '\n[[suggest]]\nequals = ["neo soul"]\ndecline = "skip"\n'
+    found = _plan(copy)
+    assert [word for _, word in found.rows] == [word for word in LATER if word != "Neo Soul"]
+
+
+def test_the_verb_asks_then_adds_the_later_rows(configured):
+    copy = before_u1208(_shipped())
+    path = write_active(configured, copy)
+    run_id, refused = _asked()
+    shown = refused["cause"]["detail"]["shown"]
+    assert {"kind": "vocabulary_row", "id": "Neo Soul", "source": "discogs", "change": "add"} in shown["items"]
+    assert len(shown["items"]) == 6
+    _decided(run_id, "approve")
+    acted = _acted(run_id)
+    assert acted["data"]["totals"]["rows"] == 6
+    assert path.read_text(encoding="utf-8") == _plan(copy).after
+    assert "the [vocabulary.discogs] row 'Neo Soul'" in acted["warnings"][0]["message"]
 
 
 # U1125: the Peak band's own table, [energy.peak], added whole and never over one the copy holds.

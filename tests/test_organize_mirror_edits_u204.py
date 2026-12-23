@@ -364,8 +364,10 @@ def test_a_batch_in_old_is_not_read_and_not_written(world):
     area, step, _queue = world.run_all()
     assert step.state == NOTHING
     assert world.members(world.batch_a) == {"1"}
-    # The mirror retires the playlist of the batch that left INBOX, as U150 does.
-    assert any("left INBOX" in line for line in area.deletes)
+    # The playlist holding an edit no organize took is left and named, not retired (R-2917).
+    assert area.deletes == []
+    (inbox,) = [one for one in area.steps if one.key == "mirror:INBOX"]
+    assert "Artist of r2" in inbox.detail and world.remote(f"INBOX {BATCH_A}")
 
 
 def _land_and_file(world, *, matched_as: str) -> None:

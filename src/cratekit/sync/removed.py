@@ -824,6 +824,19 @@ def root_named(db: Any, folder: str) -> tuple[tuple[str, str], ...]:
     return tuple((node, tree.names[node]) for node in tree.roots.get(key, ()))
 
 
+def named_in(db: Any, parent: str, folder: str) -> tuple[tuple[str, str], ...]:
+    """Every live node directly in ``parent`` named ``folder``, as :func:`root_named` reads the root (U1204)."""
+    key = _shadow_key(folder)
+    return tuple(
+        (str(row.ID), str(getattr(row, "Name", "") or ""))
+        for row in db.get_playlist()
+        if key
+        and not rb_writer.node_removed(row)
+        and str(getattr(row, "ParentID", "") or "") == str(parent)
+        and _shadow_key(getattr(row, "Name", "")) == key
+    )
+
+
 def root_keys(db: Any) -> frozenset[str]:
     """The live root nodes' names as :func:`root_named` gathers them (U1133)."""
     return frozenset(_read_tree(db).roots)

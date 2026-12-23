@@ -172,8 +172,8 @@ hour. A count and its tracks are therefore not one fact:
 - **A read shorter than its count is a hidden track or a stale read.** Two
   hours later the halves had swapped: 58 declared, and both reads served the 8
   from before the additions, eight readings running, while a read from offset 8
-  served the other 50. A short read still writes nothing; the plan still calls
-  it withheld (R-2926).
+  served the other 50. A short read still writes nothing by position, and the
+  pair's plan tells the two apart (below).
 - **The two reads agreeing is not proof.** They agreed on the stale 8. What
   this run's own writes left is what an order over a low count is held to.
 - **A low count also ends the walks early.** The paged walk ended on a page
@@ -189,6 +189,23 @@ hour. A count and its tracks are therefore not one fact:
   say the playlist is the one that was read, so the same move is not sent again.
 - **A page the unpaged walk refuses gives its tag back.** The object must carry
   the tag of the tracks answered, or the next write by position is a 412.
+
+## Changed by R-2926, a stale read told from a withheld track
+
+- **Tracks served past the end are not enough.** The offset counts a withheld
+  track, so past one in the middle it serves the listing's own last tracks
+  again. Only tracks the listing does not hold, in its order, are proof
+  (`listing.read_is_stale`).
+- **The unpaged walk joined the two halves.** With the start served stale and
+  fewer tracks after it than it held, the walk's next page began on the last
+  track read and filled the declared count, so a list of two moments read as
+  whole and was planned from. It now stops where the window's first page ended
+  short at the same place, since no page size cut either.
+- **A longer playlist hides the gap in its middle.** A stale start of 8 on 250
+  tracks lists 8, then tracks 100 on, and asking past the last one shows
+  nothing. Each page that ended short is asked, not the listing's end.
+- **One track new at the very front looks the same as a withheld first track**
+  from every later offset, so it still reads as withheld.
 
 ## Still unmeasured
 

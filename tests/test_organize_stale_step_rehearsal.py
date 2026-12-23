@@ -11,7 +11,6 @@ from cratekit.core.exit_codes import ExitCode
 from cratekit.organize import cli as organize_cli
 from cratekit.organize import mirror_edits, rehearsed, rekordbox
 from cratekit.organize.steps import Area, planned_step
-from tests import _rehearse_witness as witness
 from tests.cli_drive import drive
 from tests.test_organize_mirror_edits_u204 import BATCH_A
 from tests.test_organize_mirror_edits_u204 import _field_policies as _field_policies  # noqa: PLC0414
@@ -24,7 +23,6 @@ from tests.test_organize_mirror_edits_u204 import world as world  # noqa: PLC041
 from tests.test_outbound_workers import bind
 
 OK = int(ExitCode.OK)
-VERB = ["organize", "--only", rekordbox.ROTATE, "--only", mirror_edits.KIND, "--as-of", "2026-11-20"]
 
 
 def _drive(argv: list[str]) -> tuple[int, dict]:
@@ -37,36 +35,8 @@ def _parent(world, playlist_id: str) -> str:
     return str(found)
 
 
-def test_a_rotation_that_moves_an_edited_batch_is_rehearsed_and_applies(world, monkeypatch):
-    bind(monkeypatch, world.account)
-    world.put_in(f"INBOX {BATCH_A}", "r2")
-    before = witness.live(world.cfg)
-
-    code, done = _drive([*VERB, "--rehearse"])
-
-    assert code == OK, done
-    kept = done["data"]["summary"]["rehearsal"]
-    assert kept["steps"][mirror_edits.KIND] == {"written": 0}, kept
-    assert any(rehearsed.LEFT_STALE in one for one in kept[rehearsed.NOT_REHEARSED]), kept
-    assert witness.live(world.cfg) == before and witness.areas_left(world.cfg) == []
-
-    code, asked = _drive(VERB)
-    shown = asked["cause"]["detail"]["shown"]
-    assert shown["rehearsal_verdict"]["verdict"] == "equal", shown
-    code, said = _drive(
-        ["run", "decide", asked["run_id"], organize_cli.REKORDBOX_GATE, "approve",
-         "--actor", "session", "--expect-digest", shown["digest"]]
-    )
-    assert code == OK, said
-    code, applied = _drive(["--run", asked["run_id"], *VERB])
-    # THE ROTATION LANDS AND THE EDIT IS REFUSED ALONE, as the copy did it.
-    assert code != OK and applied["cause"]["reason"] == "decision-stale", applied
-    assert _parent(world, world.batch_a) != str(world.inbox)
-    assert world.members(world.batch_a) == {"1"}
-
-
 def test_the_edits_taken_first_are_kept_when_the_batch_is_filed_away(world, monkeypatch):
-    """The order the stale step's words advise, driven whole."""
+    """Each kind in a run of its own, the edits first, driven whole."""
     bind(monkeypatch, world.account)
     world.put_in(f"INBOX {BATCH_A}", "r2")
     for kind in (mirror_edits.KIND, rekordbox.ROTATE):

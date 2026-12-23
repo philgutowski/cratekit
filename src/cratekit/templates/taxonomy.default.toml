@@ -1310,7 +1310,8 @@ kind = "kids"
 # skipped. Delete a
 # table and that source's words are filed by the aliases too, as before R-799,
 # until `crate taxonomy upgrade` adds the shipped table back: it adds any table
-# this template declares and a copy lacks, and never changes one a copy holds.
+# this template declares and a copy lacks, and never changes a row a copy holds.
+# Inside a table a copy holds it adds only the rows shipped after that table.
 #
 # MEASURED on 2026-10-01: the general catalogue's 27 top level words. The 11
 # below have a folder. Electro and Dance are too coarse for a dance track and
@@ -1353,11 +1354,15 @@ words = [
 # and they read a Discogs style by any word it contains: Progressive Trance,
 # Progressive Rock and Progressive Metal were filed as Progressive House. Those
 # three have rows below the nine, and Heavy Metal files with them as Rock.
-# Afro-Cuban and Afro-Cuban Jazz still file as Afro House: their folder would be
-# Jazz, which a copy made before that folder lacks, and a row naming it leaves
-# such a copy unloadable once the upgrade's hand edits are made. Electro House
-# and Progressive Breaks still file by those rules too, with no folder naming
-# them.
+# Afro-Cuban and Afro-Cuban Jazz still file as Afro House, and Electro House
+# and Progressive Breaks still file by those rules too.
+#
+# THE LAST SIX CAME LATER (U1208), R&B, soul, jazz and drum and bass styles
+# whose folder was already here. `crate taxonomy upgrade` adds each to a copy
+# that holds this table, unless a row, an alias or a tagging rule of the copy
+# already answers for the word, or it lacks the folder: there the word stays unmapped until it has one.
+# Tribal House, Broken Beat, Dub and Alt-Pop have no row on purpose: which
+# folder each belongs in is the author's to say.
 #
 # Edit a row's tag to file a style elsewhere in your copy; the upgrade never
 # changes a row you hold.
@@ -1376,4 +1381,10 @@ words = [
   { word = "Progressive Rock", tag = "Rock" },
   { word = "Progressive Metal", tag = "Rock" },
   { word = "Heavy Metal", tag = "Rock" },
+  { word = "Contemporary R&B", tag = "R&B" },
+  { word = "Rhythm & Blues", tag = "R&B" },
+  { word = "RnB/Swing", tag = "R&B" },
+  { word = "Neo Soul", tag = "Soul" },
+  { word = "Soul-Jazz", tag = "Jazz" },
+  { word = "Drum n Bass", tag = "Breaks / D&B / Dubstep" },
 ]
