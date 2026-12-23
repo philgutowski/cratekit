@@ -1,0 +1,87 @@
+name = "u1205"
+pass_kind = "light"
+
+[[rows]]
+id = "Q1_name_passed_at_the_queue"
+description = "intake_playlist: queue the job with no account name, as before U1205"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py"]
+old = '''            source_id=FAVORITES_SOURCE_ID if hearts else None,
+            name=name,'''
+new = '''            source_id=FAVORITES_SOURCE_ID if hearts else None,
+            name=None,'''
+
+[[rows]]
+id = "Q2_hearts_ask_no_name"
+description = "intake_playlist: favorites asks the account for a name and records what it answers"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py"]
+old = '''        name, unnamed = (None, ()) if hearts else _account_name(found, reference)'''
+new = '''        name, unnamed = _account_name(found, reference)'''
+
+[[rows]]
+id = "Q3_url_read_as_its_identifier"
+description = "_account_name: look the name up by the URL as typed, not the identifier in it"
+file = "src/cratekit/intake/cli.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py"]
+old = '''    name = names.get(_playlist_key(reference), "")'''
+new = '''    name = names.get(reference, "")'''
+
+[[rows]]
+id = "A1_account_of_reads_the_identifier"
+description = "account_of: the job's frozen source as typed, so a landing records the URL"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py", "tests/test_inbox_split.py"]
+old = '''    return playlists.recorded_as(job)'''
+new = '''    return playlists.playlist_of(job)'''
+
+[[rows]]
+id = "A2_only_unnamed_jobs_are_asked_for"
+description = "named_jobs: ask the account for every job's name, recorded or not"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py", "tests/test_inbox_split.py"]
+old = '''    unnamed = [job for job in found if _named(job) is None and job.job_id not in names]'''
+new = '''    unnamed = [job for job in found if job.job_id not in names]'''
+
+[[rows]]
+id = "A4_a_playlist_not_listed_refuses"
+description = "_asked_or_refuse: a playlist the account does not list is named by its identifier instead of refused"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py", "tests/test_inbox_split.py"]
+old = '''        name = names.get(identity, "")
+        if not name.strip():'''
+new = '''        name = names.get(identity, "") or identity
+        if not name.strip():'''
+
+[[rows]]
+id = "A5_not_answered_is_the_jobs_refusal"
+description = "_asked_or_refuse: the account's refusal drops its own remedy for the command line's"
+file = "src/cratekit/intake/account_playlists.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py", "tests/test_inbox_split.py"]
+old = '''        remedy=Remedy.FIX_COMMAND_LINE if inner is None else inner.remediation.remedy,'''
+new = '''        remedy=Remedy.FIX_COMMAND_LINE,'''
+
+[[rows]]
+id = "G1_the_landing_gate_shows_the_name"
+description = "_land_native: a name read from the account is not shown on the landing's gate"
+file = "src/cratekit/intake/land_cli.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py"]
+old = '''        shown.update(account_playlists.asked_facts(names_asked))'''
+new = '''        shown.update(account_playlists.asked_facts(()))'''
+
+[[rows]]
+id = "R1_the_apply_asks_nothing_again"
+description = "apply_refill: the plan taken again asks the account a second time in the run"
+file = "src/cratekit/intake/refill.py"
+surface = "user"
+tests = ["tests/test_hand_jobs_named_u1205.py"]
+old = '''records=records, asked_already=plan.asked,'''
+new = '''records=records, asked_already=(),'''

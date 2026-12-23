@@ -224,7 +224,8 @@ _ARGUMENTS: tuple[tuple[str, dict[str, Any], str], ...] = (
      "the succeeded intake playlist jobs these files were downloaded for when no "
      "pass queued them, as crate job list names them; each becomes its own INBOX "
      "playlist in the same commit, named and recorded as a pass's account playlist "
-     "is, and a job that is not a succeeded playlist job on this library is refused "
+     "is, and a job that is not a succeeded playlist job on this library is refused; "
+     "a job that recorded no account name has it read from the account "
      "(database native intake trees only; not with --pass or --set)"),
     ("--manifest", {"metavar": "JSON"},
      "the manifest written beside the list these files were acquired "
@@ -686,6 +687,7 @@ def _intake_land(ctx) -> Envelope:
                     manifest=manifest, label=label, label_from_tags=label_from_tags, claims=claims,
                     hearted=hearted, converted=converted, batch_without_hearts=batch_without_hearts,
                     inbox_base=inbox_base, inbox_base_without_hearts=inbox_base_without_hearts,
+                    names_asked=account_playlists.asked_names(named_jobs),
                 ),
                 converted,
             )
@@ -849,7 +851,8 @@ def shown_converted(shown: dict[str, Any], converted: convert.Conversions) -> di
 def _land_native(
     ctx, cfg: config.Config, planned: landing.Plan, *, medium: ingest.IntakeMedium,
     owned: tuple[account_playlists.HeartRow, ...] = (), rehearse: bool = False,
-    converted: convert.Conversions = convert.Conversions(), **asked,
+    converted: convert.Conversions = convert.Conversions(),
+    names_asked: tuple[tuple[str, str], ...] = (), **asked,
 ) -> Envelope:
     """Plan the rows against the database, ask, then move, write and file.
 
@@ -946,6 +949,8 @@ def _land_native(
         shown = land_native._native_shown(rows, folder=planned.folder, target=_folder(rows))
         # THE DAY THE NAMES CARRY WHEN IT IS NOT TODAY (U1146).
         shown.update(batch_name.named_on_facts())
+        # A NAME THE JOB NEVER RECORDED, READ FROM THE ACCOUNT (U1205).
+        shown.update(account_playlists.asked_facts(names_asked))
         shown["files after landing"] = filing.fact(rows.filing, why=unfiled, tree=declared.tree.id)
         if archive_planned is not None:
             shown["account archive"] = archive_planned.shown

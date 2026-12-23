@@ -1671,7 +1671,11 @@ crate match run /path/to/tracklist.txt
   symbols (width, spacing and an emoji's presentation aside), so the
   artist's `💧` beside a held `🔥` is offered for review rather than called
   owned, and an answer about one such title settles no other. It downloads
-  nothing and writes nothing to the account.
+  nothing and writes nothing to the account. The job records the name your
+  account gives the playlist, which `intake land --jobs` and `inbox split`
+  file its tracks by; a playlist that is not your account's own records none,
+  nor does `favorites`, and an account that would not list its playlists
+  queues the job with the warning `intake-playlist-unnamed` (U1205).
 - `intake playlist --job JOB` continues a job already queued from the
   source it froze, so the URL need not be typed again. Given with `--job`,
   a playlist other than the job's own is refused, naming both; the same
@@ -2073,7 +2077,13 @@ why, and each recorded with its job beside the account, so `inbox refill`,
 `inbox rotate`, the account mirror and a rerun of the jobs read it as a pass's.
 Each job must be a succeeded intake playlist job on this library, queued by
 hand, as `crate job list` names it; any other, a hearts job among them,
-refuses by name and nothing moves. Not with `--pass` or `--set`, and on database native intake
+refuses by name and nothing moves. The playlist's name is the one the job
+recorded when it was queued, never read again. A job queued before jobs
+recorded it (U1205) has its name read from the account by the playlist it
+froze, and the gate shows it under `names read from the account`; when the
+account does not answer, or no longer lists the playlist as its own, the job
+is refused `intake-jobs-unusable`, saying which and what to do. `inbox split`
+and `inbox refill --jobs` read a name the same way. Not with `--pass` or `--set`, and on database native intake
 trees only. A planned name an INBOX playlist made by hand already carries
 refuses the landing by name, since a landing only adds: land without
 `--jobs` and split the batch.

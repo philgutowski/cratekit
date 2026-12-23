@@ -158,6 +158,9 @@ class RefillPlan:
     #: it adds to would move (R-2585), as :func:`numbers.held_moves` reads them.
     #: Read by the verb's classification (U1180), and not in :func:`identity`.
     gaps: tuple[tuple[str, str, int, int], ...] = ()
+    #: Each job whose name was read from the account, and the name (U1205), so the
+    #: apply takes this plan again without asking. Not in :func:`identity`.
+    asked: tuple[tuple[str, str], ...] = ()
 
     @property
     def writes(self) -> bool:
@@ -208,18 +211,19 @@ class PassRead:
 
 
 def _named(
-    cfg: config.Config, pass_name: str, job_ids: Sequence[str]
+    cfg: config.Config, pass_name: str, job_ids: Sequence[str],
+    asked: Sequence[tuple[str, str]] = (),
 ) -> tuple[tuple[jobs.Job, str], ...]:
     """The jobs named outright, else the pass's, each with the account's name for it."""
     if job_ids:
-        return account_playlists.named_jobs(cfg, job_ids)
+        return account_playlists.named_jobs(cfg, job_ids, asked=asked)
     return account_playlists.playlist_jobs(cfg, pass_name)
 
 
 def read_pass(cfg: config.Config, plan: RefillPlan) -> PassRead:
     """What ``plan`` read of the job store, for the plan a rehearsal takes again on its copy."""
     wanted = {one.job_id for one in plan.targets}
-    named = _named(cfg, plan.pass_name, plan.jobs)
+    named = _named(cfg, plan.pass_name, plan.jobs, plan.asked)
     with jobs.open_store() as store:
         return PassRead(
             named=named,
@@ -460,6 +464,7 @@ def plan_refill(
     job_ids: Sequence[str] = (),
     read: PassRead | None = None,
     records: config.Config | None = None,
+    asked_already: Sequence[tuple[str, str]] = (),
 ) -> RefillPlan:
     """Plan the refill of every INBOX playlist the pass, or the jobs named, mirrored. Reads, writes nothing.
 
@@ -470,14 +475,14 @@ def plan_refill(
     ``read`` is the jobs and reports already read, and ``records`` the library
     whose session records and files are asked, ``cfg`` unless given: a
     rehearsal's area holds none of the three, so its plan is given the live
-    library's (U1180).
+    library's (U1180). ``asked_already`` is the names a first plan read (U1205).
     """
     reads = cfg if records is None else records
     tree_id = declared.intake.id
     root_id = anchored_root(db, tree_id, registry)
     if job_ids:
         pass_name = ""
-    named = _named(cfg, pass_name, job_ids) if read is None else read.named
+    named = _named(cfg, pass_name, job_ids, asked_already) if read is None else read.named
     if not named:
         raise _pass_unknown(cfg, pass_name)
     under = {str(row.ID): row for row in native.inbox_nodes(db, str(root_id))}
@@ -536,6 +541,7 @@ def plan_refill(
         log_unlisted=session.log_unlisted(unreadable, reads),
         jobs=tuple(job.job_id for job, _name in named) if job_ids else (),
         gaps=numbers.held_moves(db, [one.playlist_id for one in targets if one.adds]),
+        asked=account_playlists.asked_names(named) if job_ids else (),
     )
     return replace(plan, digest=digest_of(identity(plan)))
 
@@ -560,7 +566,7 @@ def apply_refill(
     registry = tree_registry.read(cfg)
     again = plan_refill(
         cfg, db, declared=declared, registry=registry, pass_name=plan.pass_name,
-        job_ids=plan.jobs, read=read, records=records,
+        job_ids=plan.jobs, read=read, records=records, asked_already=plan.asked,
     )
     if again.digest != plan.digest:
         raise refuse(
