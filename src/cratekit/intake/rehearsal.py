@@ -4,7 +4,8 @@ Each :class:`Area` is per run and never shared, its moved files CLONED and never
 linked, so no live ledger or file is reached; the ISRC cache (U206) and provider
 gate (U278) stay live, and the rekordbox version record is carried in as a copy
 (U1099). :func:`assert_untouched` proves the live library unmoved, the database by
-its content and never by its files (U1209, :mod:`cratekit.intake.rehearsal_content`).
+its content and never by its files (U1209, :mod:`cratekit.intake.rehearsal_content`),
+and a watched folder by its listing, a dislike applied meanwhile told apart (R-2971).
 """
 
 from __future__ import annotations
@@ -18,13 +19,14 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Iterable, Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
+from stat import S_ISDIR
 from typing import Any
 
-from cratekit.core import config, rb_writer
-from cratekit.core.cause import refuse
+from cratekit.core import config, locations, rb_writer
+from cratekit.core.cause import CratekitError, refuse
 from cratekit.core.exit_codes import Remedy
 from cratekit.intake.rehearsal_content import committed_content
 
@@ -336,6 +338,10 @@ def remove(area: Area) -> None:
 # The live library, before and after
 
 
+#: A folder's entries, each its name, size, time, inode and whether it is a folder.
+Listing = tuple[tuple[str, int, int, int, bool], ...]
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class Witness:
     """What the live library looked like before a rehearsal, to be asked again after."""
@@ -343,27 +349,158 @@ class Witness:
     database: Path
     #: What the database holds, by :func:`committed_content`; ``None`` where there is no file.
     content: str | None
-    folders: tuple[tuple[str, tuple[tuple[str, int, int, int], ...] | None], ...]
+    folders: tuple[tuple[str, Listing | None], ...]
+    #: Each folder directly in one of ``folders``, NEVER REFUSED FOR ITSELF: what it
+    #: held says whether a dislike alone moved the time ``folders`` lists it by.
+    within: Mapping[str, Listing | None]
+    #: The library whose session log and prefix map say what a dislike took out.
+    cfg: config.Config
+    #: The live session log's records, ``None`` where it could not be read.
+    log: frozenset[tuple[str, int, int]] | None
 
 
-def _listed(folder: Path) -> tuple[tuple[str, int, int, int], ...] | None:
+def _listed(folder: Path) -> Listing | None:
     if not folder.is_dir():
         return None
     rows = []
     for entry in sorted(folder.iterdir(), key=lambda p: p.name):
         stat = entry.lstat()
-        rows.append((entry.name, stat.st_size, stat.st_mtime_ns, stat.st_ino))
+        rows.append(
+            (entry.name, stat.st_size, stat.st_mtime_ns, stat.st_ino, S_ISDIR(stat.st_mode))
+        )
     return tuple(rows)
 
 
+def _within(folder: str, listed: Mapping[str, Listing | None]) -> dict[str, Listing | None]:
+    """The listing of each folder directly in ``folder``, taken from ``listed`` where it is there.
+
+    ONE THAT CANNOT BE READ IS ``None`` AND NEVER A REFUSAL, since nobody asked
+    for it to be watched: it says nothing of what left it.
+    """
+    found: dict[str, Listing | None] = {}
+    with suppress(OSError):
+        for one in [one.path for one in os.scandir(folder) if one.is_dir(follow_symlinks=False)]:
+            found[one] = listed.get(one)
+            if one not in listed:
+                with suppress(OSError):
+                    found[one] = _listed(Path(one))
+    return found
+
+
+def _depth(folder: str) -> int:
+    return len(Path(folder).parts)
+
+
+def _logged(cfg: config.Config) -> frozenset[tuple[str, int, int]] | None:
+    """The live session log's records, each its name, size and time; ``None`` where unread."""
+    found = set()
+    try:
+        for entry in config.state_path("session_log", cfg).iterdir():
+            # A record's own writer renames its temporary file away as this reads.
+            with suppress(FileNotFoundError):
+                stat = entry.lstat()
+                found.add((entry.name, stat.st_size, stat.st_mtime_ns))
+    except FileNotFoundError:
+        return frozenset()
+    except OSError:
+        return None
+    return frozenset(found)
+
+
 def witness(cfg: config.Config, folders: Iterable[Path]) -> Witness:
-    """The live database's content and each live folder's listing, now."""
+    """The live database's content and each live folder's listing, now.
+
+    THE SESSION LOG IS READ FIRST, so a removal recorded as this reads is one
+    written while the rehearsal ran. It is read only where a folder is watched.
+    A folder is listed before the one above it, so a file that leaves between
+    the two is one the listings still hold.
+    """
+    folders = tuple(str(folder) for folder in folders)
+    log = _logged(cfg) if folders else None
     database = rb_writer.live_db_path(cfg)
+    content = committed_content(database)
+    listed: dict[str, Listing | None] = {}
+    within: dict[str, Listing | None] = {}
+    for folder in sorted(folders, key=_depth, reverse=True):
+        within |= _within(folder, listed)
+        listed[folder] = _listed(Path(folder))
     return Witness(
         database=database,
-        content=committed_content(database),
-        folders=tuple((str(folder), _listed(folder)) for folder in folders),
+        content=content,
+        folders=tuple((folder, listed[folder]) for folder in folders),
+        within=within,
+        cfg=cfg,
+        log=log,
     )
+
+
+def _disliked_since(before: Witness) -> frozenset[str]:
+    """Each file a ``swipe apply`` record written since ``before`` names a removed row for.
+
+    A rehearsal's own records go to its area, so one in the live log is another
+    process's, written before its file is moved to the Trash. None where either
+    reading of the log failed: what cannot be read vouches for nothing.
+    """
+    now = _logged(before.cfg) if before.log is not None else None
+    if now is None or now == before.log:
+        return frozenset()
+    from cratekit.core import session  # noqa: PLC0415 - the session spine, read at the check
+    from cratekit.swipe import apply  # noqa: PLC0415 - a toggle owns the package
+
+    log, files = config.state_path("session_log", before.cfg), set()
+    for name in {name for name, _size, _time in now - before.log if name.endswith(".json")}:
+        # One this build cannot read names no file, so its folder stays the defect.
+        with suppress(OSError, ValueError, KeyError, TypeError, AttributeError, CratekitError):
+            record = session.SessionRecord.from_json(json.loads((log / name).read_text()))
+            files |= apply.files_removed(before.cfg, [record])
+    return frozenset(files)
+
+
+def _named(folder: str, name: str, files: frozenset[str]) -> bool:
+    """Whether the entry gone from ``folder`` is one of ``files``, or the ``._`` file
+    macOS keeps beside one on a volume with no extended attributes."""
+    spelled = (str(Path(folder, one)) for one in (name, name.removeprefix("._")))
+    return any(locations.norm_for_compare(one) in files for one in spelled)
+
+
+def _only_left(
+    folder: str, before: Listing | None, after: Listing | None, files: frozenset[str]
+) -> bool:
+    """Whether ``files`` leaving are all that moved in ``folder``: some gone, none other, none
+    added, none rewritten. A folder in it is held to being the same one, its time its own."""
+    was, now = (
+        {one[0]: one[3] if one[4] else one for one in rows or ()} for rows in (before, after)
+    )
+    gone = was.keys() - now.keys()
+    return (
+        bool(gone)
+        and all(_named(folder, name, files) for name in gone)
+        and all(was.get(name) == one for name, one in now.items())
+    )
+
+
+def _by_a_dislike(
+    folder: str, before: Listing | None, after: Listing | None, files: frozenset[str],
+    was_within: Mapping[str, Listing | None], now_within: Mapping[str, Listing | None],
+) -> bool:
+    """Whether everything that moved in ``folder`` is one of ``files`` leaving it or a folder in it.
+
+    ANYTHING ELSE, an entry added, rewritten or gone unnamed, is not a
+    dislike's, and neither is a folder in it that anything else moved too.
+    """
+    if before is None or after is None:
+        return False
+    was, now = {one[0]: one for one in before}, {one[0]: one for one in after}
+    for name in {one[0] for one in set(before) ^ set(after)}:
+        path = str(Path(folder, name))
+        if name not in now:
+            if _named(folder, name, files):
+                continue
+        elif name in was and was[name][3] == now[name][3]:
+            if _only_left(path, was_within.get(path), now_within.get(path), files):
+                continue
+        return False
+    return True
 
 
 def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
@@ -373,41 +510,57 @@ def assert_untouched(before: Witness, *, kept: Iterable[Path] = ()) -> None:
     beside the rehearsal never fails it and a commit still held in the log does.
     Who wrote it cannot be read here, and rehearsal code opens only its copy, so
     the refusal says it moved, never that the rehearsal did it, and to plan
-    again. A live folder that moved is refused as the defect it would be.
+    again. A live folder that moved is refused as the defect it would be, UNLESS
+    the database moved too and a dislike applied meanwhile accounts for every
+    difference in it (R-2971): that folder moved, as the database did.
+
+    A dislike commits its row, records it, then moves its file, so where a
+    folder moved the database is read again after it, and the session log last.
+    A folder is listed before the ones in it, the witness's order turned round.
     """
-    database = f"the live database {before.database}"
     moved = committed_content(before.database) != before.content
-    folders = [
-        f"the live folder {folder}"
-        for folder, listing in before.folders
-        if _listed(Path(folder)) != listing
-    ]
-    if not moved and not folders:
+    changed = {
+        folder: (listing, now)
+        for folder, listing in sorted(before.folders, key=lambda one: _depth(one[0]))
+        if (now := _listed(Path(folder))) != listing
+    }
+    if changed and not moved:
+        moved = committed_content(before.database) != before.content
+    if not moved and not changed:
         return
+    now_within = {path: rows for folder in changed for path, rows in _within(folder, {}).items()}
+    files = _disliked_since(before) if moved and changed else frozenset()
+    beside = [f"the live database {before.database}"] if moved else []
+    wrote = []
+    for folder, (listing, now) in changed.items():
+        excused = _by_a_dislike(folder, listing, now, files, before.within, now_within)
+        (beside if excused else wrote).append(f"the live folder {folder}")
     kept = tuple(kept)
     area = f"; the rehearsal area is kept at {', '.join(map(str, kept))}" if kept else ""
-    detail = {
-        "changed": [*([database] if moved else []), *folders],
-        "kept": [str(path) for path in kept],
-    }
-    if folders:
-        beside = f"; {database} moved while the rehearsal ran too" if moved else ""
+    detail = {"changed": [*beside, *wrote], "kept": [str(path) for path in kept]}
+    if wrote:
+        too = f"; {_and(beside)} moved while the rehearsal ran too" if beside else ""
         raise refuse(
             "internal-error",
-            f"a rehearsal changed {', '.join(folders)}, which rehearsal code must never "
-            f"touch; this is a defect, report it{beside}{area}",
+            f"a rehearsal changed {', '.join(wrote)}, which rehearsal code must never "
+            f"touch; this is a defect, report it{too}{area}",
             origin=_ORIGIN,
             detail=detail,
         )
     raise refuse(
         LIBRARY_MOVED,
-        f"{database} moved while the rehearsal ran, so what was rehearsed may no longer be "
+        f"{_and(beside)} moved while the rehearsal ran, so what was rehearsed may no longer be "
         f"what the library holds; plan again, and report it if nothing else was writing "
         f"the library{area}",
         remedy=Remedy.PLAN_AGAIN,
         origin=_ORIGIN,
         detail=detail,
     )
+
+
+def _and(named: list[str]) -> str:
+    """``named`` as one phrase: the last joined by "and", the rest by commas."""
+    return " and ".join(one for one in (", ".join(named[:-1]), named[-1]) if one)
 
 
 # The record a live run compares against

@@ -1,0 +1,151 @@
+name = "r2973"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_never_elsewhere"
+description = "_minted_elsewhere: an acknowledgment is never read as minted elsewhere, so the false defect returns"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    return found if held is not None and not held.minted_here() else []
+'''
+new = '''
+    return []
+'''
+
+[[rows]]
+id = "M2_own_mint_excused"
+description = "_minted_elsewhere: one the rehearsal minted itself is read as another's"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    return found if held is not None and not held.minted_here() else []
+'''
+new = '''
+    return found if held is not None else []
+'''
+
+[[rows]]
+id = "M3_gone_excused"
+description = "_minted_elsewhere: one that is gone afterwards is read as minted elsewhere"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    return found if held is not None and not held.minted_here() else []
+'''
+new = '''
+    return found if held is None or not held.minted_here() else []
+'''
+
+[[rows]]
+id = "M4_every_name"
+description = "_minted_elsewhere: any file that moved beside it is excused with it"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    found = [name for name in moved if root / name == path]
+'''
+new = '''
+    found = list(moved)
+'''
+
+[[rows]]
+id = "M5_hides_the_defect"
+description = "assert_state_untouched: an acknowledgment minted elsewhere hides another state file"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    if wrote:
+'''
+new = '''
+    if wrote and not minted:
+'''
+
+[[rows]]
+id = "M6_passes"
+description = "assert_state_untouched: an acknowledgment that moved alone passes"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    if after == before:
+        return
+    moved = sorted({str(one[0]) for one in set(before) ^ set(after)})
+'''
+new = '''
+    moved = sorted({str(one[0]) for one in set(before) ^ set(after)})
+    if not moved or moved == ["local/backup_ack.json"]:
+        return
+'''
+
+[[rows]]
+id = "M7_beside_unsaid"
+description = "assert_state_untouched: an acknowledgment beside another state file is not said to have moved"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+if requested or minted else ""
+'''
+new = '''
+if requested else ""
+'''
+
+[[rows]]
+id = "M8_mint_not_kept"
+description = "record_acknowledgment: the mint is not remembered"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+    _MINTED.set(acknowledgment)
+'''
+new = '''
+
+'''
+
+[[rows]]
+id = "M9_any_mint_is_own"
+description = "minted_here: any acknowledgment on record is this thread's once it has minted one"
+file = "src/cratekit/core/session_ack.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+        return _MINTED.get() == self
+'''
+new = '''
+        return _MINTED.get() is not None
+'''
+
+[[rows]]
+id = "M10_advice_dropped"
+description = "assert_state_untouched: the report advice names the wrong writer"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+"nothing else was minting one"
+'''
+new = '''
+"no phone was using it"
+'''
+
+[[rows]]
+id = "M11_unread_is_the_defect"
+description = "_minted_elsewhere: an acknowledgment that cannot be read is said to be the rehearsal's write"
+file = "src/cratekit/intake/rehearsal_scoped.py"
+surface = "user"
+tests = ["tests/test_rehearsal_scoped.py", "tests/test_swipe_landing.py", "tests/test_swipe_auto_apply.py"]
+old = '''
+TypeError, ValueError):
+        return found
+'''
+new = '''
+TypeError, ValueError):
+        return []
+'''
