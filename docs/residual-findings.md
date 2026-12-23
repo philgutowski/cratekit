@@ -2536,6 +2536,8 @@ attached. Ledger only until it is seen: it needs the two to overlap by an edge.
 
 ## R-3015. The tombstone a later swipe pass writes for a stopped dislike, in a folder a rehearsal does not watch, is still said to be the rehearsal's own write
 
+**Closed 2026-12-23, #1833.** The tombstones are noted in the removal's record beside the file they are written for, and each step keeps that record as it stood and the time it was then given, so a rehearsal follows a record it listed and refuses what the pass wrote as `rehearsal-library-moved`, saying to plan again (`docs/restart/r3015.md`).
+
 **Found:** building #1819, R-3001, 2026-12-23.
 
 **The mechanism.** A pass that stopped after a disliked row left the collection
