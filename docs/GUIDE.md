@@ -1275,8 +1275,13 @@ the backup acknowledgment when that moved too, since the swipe service mints
 one before it applies answers. A backup acknowledgment minted by something else
 while the rehearsal ran, the menu bar app, a phone's landing approval or a
 session, ends it with the same refusal too (R-2973), saying the acknowledgment
-moved, to plan again, and to report it if nothing else was minting one. Any other library state file that
-changed, or an acknowledgment the rehearsal minted itself, is still refused as a
+moved, to plan again, and to report it if nothing else was minting one. So does
+what a `crate swipe apply` pass or `crate tag set` wrote there while the database
+stayed as it was, a genre marked by hand, or an energy level written, on a file alone
+(R-3001): its session record, the snapshot it took, an old snapshot its close pruned,
+and the state files it rewrote, each only where that record accounts for it.
+Any other library state file that changed, one of those written by anything else
+too, or an acknowledgment the rehearsal minted itself, is still refused as a
 defect to report. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate

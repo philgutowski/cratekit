@@ -21,6 +21,12 @@ NOTHING IS NOTED WHILE A REHEARSAL'S OWN BODY RUNS in this process, and a
 rehearsal's own records go to its area, so no rehearsal can vouch for itself:
 which verb wrote a note is never asked.
 
+What else a verb writes, the library state beside its record, is told the same way
+(R-3001): each state file ``tag set`` and ``mirror-edits`` rewrite after the row is
+a step as a music file is, and WHAT ITS SNAPSHOT HELD AT THE FIRST STEP, the
+next thing after it was taken, is kept as one digest, so a file added to it or
+altered in it since is nobody's.
+
 A NOTE IS EVIDENCE AND NEVER A GATE: one that cannot be written is logged and
 the write goes on, and a rehearsal beside it reads the folder as it always did.
 """
@@ -28,6 +34,7 @@ the write goes on, and a rehearsal beside it reads the folder as it always did.
 from __future__ import annotations
 
 import functools
+import hashlib
 import logging
 import os
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -42,6 +49,13 @@ logger = logging.getLogger(__name__)
 #: Where a session record's detail keeps the steps. Named when ``swipe apply`` alone took
 #: them, and kept, so a service still running that build is read.
 KEY = "swipe_files"
+
+#: Where it keeps what the session's snapshot held, by :func:`held_in`.
+CAPTURE_KEY = "swipe_capture"
+
+#: Where a session's close names the captures it pruned, spelled as
+#: ``core.session.PRUNED_KEY`` spells it, so this package names no more of the core.
+PRUNED_KEY = "pruned_captures"
 
 #: A file's size, time and inode; empty where it could not be read, which no
 #: listing holds.
@@ -62,17 +76,35 @@ def _stamp(path: Path | str) -> Stamp | None:
     return (found.st_size, found.st_mtime_ns, found.st_ino)
 
 
+def held_in(folder: Path | str) -> str:
+    """A digest of every file under ``folder``, its name, size and time; empty where one
+    cannot be read or none is there, which vouches for nothing."""
+    found = []
+    try:
+        for root, _dirs, files in os.walk(folder):
+            for name in files:
+                path = os.path.join(root, name)
+                stat = os.lstat(path)
+                found.append(f"{os.path.relpath(path, folder)}\0{stat.st_size}\0{stat.st_mtime_ns}")
+    except OSError:
+        return ""
+    return hashlib.sha256(os.fsencode("\0\0".join(sorted(found)))).hexdigest() if found else ""
+
+
 @contextmanager
 def noted(cfg: config.Config, record: session.SessionRecord, path: Path | str) -> Iterator[None]:
     """Run the body, which may rewrite ``path`` or take it away, and note what it did in ``record``.
 
     PERSISTED AT ONCE, before the next file, so a rehearsal that ends part way
     through the verb can read it. A body that changed nothing notes nothing, and
-    neither does one a rehearsal runs.
+    neither does one a rehearsal runs. The first of a session notes what its
+    snapshot holds, taken just before it.
     """
     if rehearsal.running():
         yield
         return
+    if record.snapshot_path and CAPTURE_KEY not in record.detail:
+        record.detail[CAPTURE_KEY] = held_in(record.snapshot_path)
     before = _stamp(path)
     try:
         yield
@@ -128,4 +160,6 @@ def taken(records: Iterable[session.SessionRecord]) -> dict[str, dict[Stamp | No
     return found
 
 
-__all__ = ["KEY", "Noting", "Stamp", "leaving", "noted", "noting", "taken"]
+__all__ = [
+    "CAPTURE_KEY", "KEY", "PRUNED_KEY", "Noting", "Stamp", "held_in", "leaving", "noted", "noting", "taken",
+]
