@@ -3443,7 +3443,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   what landed (R-2996). Where its first add request fails with nothing known to have
   landed, nothing is said to have, and an order you made in rekordbox with it is kept: once
   Tidal serves the playlist as it stands, the next sync sends that order, whether or not
-  the add landed (R-3011). Where that request was sent and never answered, its tracks may be
+  the add landed (R-3011). Where Tidal did not answer that request with a refusal, its tracks may be
   on the playlist though a later sync asks for one again and Tidal neither names nor lists it,
   so for six hours after the last such failure the pair is left pending as above, its order
   still owed (R-3021). A track Tidal really will not add is read as refused by the first sync

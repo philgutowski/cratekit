@@ -2689,7 +2689,7 @@ not name, is left not known rather than refused while the stopped write is under
 old, driven through `sync pair`. An issue: the pair is said to be synced and the order a
 person made is undone.
 
-**Closed 2026-12-23, #1837.** What an add request sent and never answered asked for is kept with when, order owed or not, and a later refusal of it within six hours leaves the pair pending with its order owed (`pair_write._write_account`, `docs/restart/r3021.md`). `tests/test_sync_pair_failed_add_request.py` drives it. An add that was answered and left not known is filed apart.
+**Closed 2026-12-23, #1837.** What an add request that failed may have landed is kept with when, order owed or not, and a later refusal of it within six hours leaves the pair pending with its order owed (`pair_write._write_account`, `docs/restart/r3021.md`). `tests/test_sync_pair_failed_add_request.py` drives it. An add that was answered and left not known is filed apart.
 
 ---
 

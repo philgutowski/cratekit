@@ -7,9 +7,14 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+import requests
+from tidalapi import request as tidal_requests
+from tidalapi.exceptions import TooManyRequests
+from tidalapi.playlist import UserPlaylist
 
 from cratekit.cli.output import timestamp
 from cratekit.core import provider_gate
+from cratekit.core.cause import CratekitError
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs, tidal_account
 from cratekit.sync import held_plan, pair_read, pair_stopped, pair_write, unavailable
@@ -640,6 +645,92 @@ def test_an_add_that_was_never_sent_leaves_nothing_in_doubt(dropped, monkeypatch
     assert not [one for one in done["warnings"] if one["code"] == UNCONFIRMED]
     exited(sync())
     assert dropped.provider.members == ["t2", "t1"] == list(dropped.base())
+
+
+def _client(gate, *answers: tuple[str, int]):
+    """The shipped client's own add over a transport giving each ``(method, status)`` in turn, through our gate."""
+    def send(method, url, **kwargs):
+        (wanted, status), waiting[:] = waiting[0], waiting[1:]
+        assert method == wanted
+        response = requests.Response()
+        response.status_code, response._content, response.url = status, b"{}", url
+        response.headers["Retry-After"] = "7200"
+        response.request = requests.Request(method, url).prepare()
+        return response
+
+    waiting = [*answers]
+    session = SimpleNamespace(
+        request_session=SimpleNamespace(request=send), session_id="", country_code="", token_type="",
+        access_token="", refresh_token="", config=SimpleNamespace(item_limit=100, api_v1_location="https://x.invalid/"),
+    )
+    assert gate.attach(session)
+    client = tidal_requests.Requests.__new__(tidal_requests.Requests)
+    client.session, client.config, client.latest_err_response = session, session.config, None
+    client.client_version = client.user_agent = "1"
+    playlist = UserPlaylist.__new__(UserPlaylist)
+    playlist.request, playlist.session, playlist.id = client, session, "pl-1"
+    playlist._base_url, playlist.num_tracks, playlist._etag = "playlists/%s", 2, None
+    return playlist, waiting
+
+
+@pytest.mark.parametrize(
+    ("answers", "doubted"),
+    (
+        ((("POST", 400),), False),
+        ((("POST", 403),), False),
+        ((("POST", 412),), False),
+        ((("POST", 429),), False),
+        ((("POST", 500),), True),
+        ((("POST", 200), ("GET", 403)), True),
+        ((("POST", 200), ("GET", 429)), True),
+    ),
+    ids=("bad", "forbidden", "stale-tag", "limited-and-closed", "server", "read-refused", "read-limited"),
+)
+def test_an_add_tidal_refused_leaves_nothing_in_doubt_and_a_read_refused_after_it_does(
+    dropped, monkeypatch, tmp_path, answers, doubted
+):
+    """Over the client's own add, whose read again after the request fails in the same words."""
+    dropped.add("3")
+    _reordered(dropped.world, dropped.rekordbox, "2", "1", "3")
+    gate = provider_gate.Gate(provider_gate.GateSettings(min_interval_s=0.0), path=tmp_path / "gate.json")
+
+    read: list[bool] = []
+
+    def add(playlist, media_ids, allow_duplicates=False):
+        client, waiting = _client(gate, *answers)
+        with pytest.raises((requests.HTTPError, TooManyRequests, CratekitError)) as raised:
+            client.add(media_ids)
+        read.append(not waiting)
+        raise raised.value
+
+    with monkeypatch.context() as answered:
+        answered.setattr(DroppingPlaylist, "add", add)
+        failed(sync())
+    assert read and all(read), "the failure was not the answer this case is about"
+    dropped.right()
+    dropped.provider.wont = {"t3"}
+    done = exited(sync())
+    assert bool([one for one in done["warnings"] if one["code"] == UNCONFIRMED]) is doubted
+    exited(sync())
+    assert dropped.provider.members == (["t1", "t2"] if doubted else ["t2", "t1"])
+
+
+def test_a_later_requests_failure_forgets_no_track_an_earlier_command_left_in_doubt(dropped, monkeypatch):
+    """The continue is answered over 3, served the old list, and then loses 4's own request."""
+    monkeypatch.setattr(tidal_account, "ADD_CHUNK", 1)
+    dropped.add("3", "4")
+    _reordered(dropped.world, dropped.rekordbox, "1", "3", "4", "2")
+    dropped.provider.fails(lost, lands=True, add=1)
+    run_id = dropped.stops(lost)
+    dropped.serves("t1", "t2")
+    dropped.provider.fails(lost, lands=False, add=2)
+    failed(dropped.again("continued", run_id))
+    dropped.world.rekordbox_remove(dropped.rekordbox, "4")
+    dropped.serves("t1", "t2")
+    _pending(dropped, exited(sync()), "3")
+    dropped.right()
+    exited(sync())
+    _settled_as(dropped, "1", "3", "2")
 
 
 def _answered(run_id: str) -> tuple[int, dict]:

@@ -232,10 +232,10 @@ class RemoteAccount(Protocol):
         """
 
     def unanswered(self, playlist_id: str) -> tuple[str, ...]:
-        """The tracks of the request the last :meth:`add_tracks` there failed on, when it was sent (R-3021).
+        """The tracks the request the last :meth:`add_tracks` there failed on may have landed (R-3021).
 
-        Asks the provider nothing. Each may have landed all the same. Empty where the
-        failure came before a request, or after every one was answered.
+        Asks the provider nothing. Empty where the failure came before a request was sent,
+        where the provider answered it with a refusal, or after every one was answered.
         """
 
     def folders(self) -> dict[str, str]:

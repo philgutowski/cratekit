@@ -90,10 +90,10 @@ file = "src/cratekit/modules/outbound/tidal_account.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                    if not isinstance(exc, CratekitError) or provider_gate.process_spend().calls > spent:
+    if spent.calls == spent.rate_limited and (spent.calls or isinstance(exc, CratekitError)):
 '''
 new = '''
-                    if True:
+    if False:
 '''
 
 [[rows]]
@@ -103,10 +103,10 @@ file = "src/cratekit/modules/outbound/tidal_account.py"
 surface = "user"
 tests = ["tests/test_sync_pair_failed_add_request.py"]
 old = '''
-                    if not isinstance(exc, CratekitError) or provider_gate.process_spend().calls > spent:
+    if spent.calls == spent.rate_limited and (spent.calls or isinstance(exc, CratekitError)):
 '''
 new = '''
-                    if not isinstance(exc, CratekitError):
+    if isinstance(exc, CratekitError):
 '''
 
 [[rows]]
@@ -120,6 +120,56 @@ old = '''
                 named'''
 new = '''
                 named'''
+
+[[rows]]
+id = "R14_refusal_doubted"
+description = "_landed_nothing: an add Tidal answered with a refusal is doubted"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    return isinstance(status, int) and 400 <= status < 500 and method == "POST"
+'''
+new = '''
+    return False
+'''
+
+[[rows]]
+id = "R15_read_refused_taken_for_the_add"
+description = "_landed_nothing: a refusal of the client's read after the add is taken for the add's own"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+    return isinstance(status, int) and 400 <= status < 500 and method == "POST"
+'''
+new = '''
+    return isinstance(status, int) and 400 <= status < 500
+'''
+
+[[rows]]
+id = "R16_server_error_taken_for_a_refusal"
+description = "_landed_nothing: a server error over the add is taken for a refusal"
+file = "src/cratekit/modules/outbound/tidal_account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+400 <= status < 500'''
+new = '''
+400 <= status < 600'''
+
+[[rows]]
+id = "R17_earlier_doubt_forgotten"
+description = "mark_asked: a later failure forgets what an earlier command left in doubt"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+            self.steps.mark(self.key, STEP_ASKED, {**earlier, **asked})
+'''
+new = '''
+            self.steps.mark(self.key, STEP_ASKED, dict(asked))
+'''
 
 [[rows]]
 id = "R10_never_past"

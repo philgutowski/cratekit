@@ -367,7 +367,10 @@ class PairSteps:
         from cratekit.sync import held_plan
 
         try:
-            self.steps.mark(self.key, STEP_ASKED, dict(asked))
+            # BESIDE WHAT AN EARLIER COMMAND ASKED FOR, or a later request's failure forgets it.
+            before = self.get(STEP_ASKED) or self.carried(STEP_ASKED)
+            earlier = before if isinstance(before, Mapping) else {}
+            self.steps.mark(self.key, STEP_ASKED, {**earlier, **asked})
             held_plan.carry_step(self.steps, self.key, STEP_ASKED)
         except OSError:
             return
