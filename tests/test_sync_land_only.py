@@ -302,6 +302,13 @@ def test_a_released_playlist_an_open_job_holds_names_that_job_too(slim, monkeypa
     assert step() == WAYS
     hand = _hand_job(slim, "pl-2")
     assert step() == WAYS + already.format(hand.job_id, f"crate job resume {hand.job_id}")
+    # ONCE IT FINISHED, the way it took is not offered again as if untried.
+    _drive_intake()
+    assert step() == WAYS + (
+        f"; intake job {hand.job_id} already listed its tracks, so queue it again only for "
+        f"tracks added since (crate intake missing --job {hand.job_id} names what that one "
+        f"lacked)"
+    )
 
 
 # ---------------------------------------------------------------------------

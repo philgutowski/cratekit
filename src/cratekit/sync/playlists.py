@@ -6,9 +6,10 @@ queues it, plus the shared intake run (R29) and ``source_id``, by which this
 module finds its jobs again.
 
 **WHAT IS NEW, IN THE ORDER IT IS DECIDED.** A playlist is excluded when it is
-taken (:func:`is_taken`), is label batch debris (R-361), is in the cursor, is
-a favourites placeholder, has an open intake job, or lists no tracks. The rest
-are listed track by track and queued; an empty one is reported empty and an
+taken (:func:`is_taken`), is label batch debris (R-361), is one a verb of this
+product keeps or left (a label's, a set's, a pair's, a released pair's, a
+mirror's), is in the cursor, is a favourites placeholder, has an open intake
+job, or lists no tracks. The rest are listed track by track and queued; an empty one is reported empty and an
 unreadable one reported, never skipped in silence. A track with no title or
 artist is set aside and named while the rest queue (R-1289).
 
@@ -585,8 +586,9 @@ def _holders(found: Iterable[jobs.Job]) -> dict[str, tuple[jobs.Job, ...]]:
 def _released_step(named: str, playlist_id: str, found: Sequence[jobs.Job]) -> str:
     """Both ways to take a playlist whose pair was released (U1211).
 
-    An open intake job that already holds it is named too, since this reason is
-    told ahead of :attr:`Excluded.IN_FLIGHT` and a second job would list it twice.
+    The newest intake job that holds it open, or else the newest that finished
+    it, is named too, since this reason is told ahead of the two that name one
+    and a second job would list the same tracks again.
     """
     ways = (
         f"to take {named}, pair it again by hand with crate sync pair {playlist_id} "
@@ -595,7 +597,12 @@ def _released_step(named: str, playlist_id: str, found: Sequence[jobs.Job]) -> s
     )
     holder = next((job for job in found if job.is_open()), None)
     if holder is None:
-        return ways
+        done = next((job for job in found if job.state is jobs.JobState.SUCCEEDED), None)
+        return ways if done is None else (
+            f"{ways}; intake job {done.job_id} already listed its tracks, so queue it again "
+            f"only for tracks added since (crate intake missing --job {done.job_id} names "
+            f"what that one lacked)"
+        )
     run_id = str((holder.payload or {}).get("run_id") or "")
     return f"{ways}; intake job {holder.job_id} already holds it, so finish that one first with " + (
         f"crate sync land --pass-run {run_id}" if run_id else f"crate job resume {holder.job_id}"

@@ -496,7 +496,8 @@ removals applied, a conflict won by the later side (addition when unknown). A
 removal takes a membership, never a track. Unmatched account tracks are queued
 once through `intake.playlist`. Not allowed for hearts, label, set or Cratekit
 tree playlists, folders or smart playlists. A pair `sync pair` made itself is
-released when one side is gone: the side left stays as it was, its partner is
+released when one side is gone, or its rekordbox playlist is moved where no
+pair is kept: the side left stays as it was, its partner is
 never made again, and an account playlist left so is never new to a sync pass
 (U1211).
 

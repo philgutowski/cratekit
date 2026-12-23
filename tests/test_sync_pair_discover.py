@@ -18,7 +18,7 @@ from cratekit.label import catalogue
 from cratekit.label.catalogue import AccountPlaylist
 from cratekit.modules.outbound import account as account_module
 from cratekit.modules.outbound import pairs
-from cratekit.sync import pair_cli, pair_discover
+from cratekit.sync import mark_record, pair_cli, pair_discover
 from tests import outbound_fakes
 from tests._sync_builders import exited
 from tests.label_fakes import FakeCatalogue, catalogue_factory
@@ -430,6 +430,29 @@ def test_a_pass_never_takes_the_account_side_of_a_released_pair(world, cfg):
     assert world.account.playlists[made] == ["t1", "t2"]
 
 
+def test_a_pair_released_between_the_passs_two_reads_is_still_not_new(world, cfg, monkeypatch):
+    opener, made = _made_pair(world)
+    order: list[str] = []
+
+    def read_then_release(name: str):
+        real = getattr(pairs, name)
+
+        def read(cfg_):
+            answer = real(cfg_)
+            order.append(name)
+            if len(order) == 1:
+                # WHICHEVER READ COMES FIRST, the release lands right after it.
+                assert pairs.PairStore(cfg).release(made, opener, side=pairs.REKORDBOX_SIDE)
+            return answer
+
+        monkeypatch.setattr(pairs, name, read)
+
+    read_then_release("paired_ids")
+    read_then_release("released_account_ids")
+    assert made in _pass_plan().detail["excluded"]
+    assert sorted(order) == ["paired_ids", "released_account_ids"]
+
+
 def test_a_playlist_paired_again_after_its_release_reads_as_paired(world, cfg):
     opener, made = _made_pair(world)
     world.delete_rekordbox(opener)
@@ -708,7 +731,13 @@ def test_organize_never_says_a_sync_takes_a_playlist_whose_pair_was_released(cfg
     store.reserve_made_rekordbox("acc-left", name="Left", folder="F", create=lambda: "rb-1")
     store.release("acc-left", "rb-1", side=pairs.REKORDBOX_SIDE)
     fake = outbound_fakes.FakeAccount({})
-    fake.titles = {"acc-left": "Left", "acc-mine": "Mine"}
+    # ONE ALSO TAKEN keeps the words a taken one has.
+    store.reserve_made_rekordbox("acc-both", name="Both", folder="F", create=lambda: "rb-2")
+    store.release("acc-both", "rb-2", side=pairs.REKORDBOX_SIDE)
+    mark_record.MarkRecord(cfg).take(
+        [mark_record.Taken("acc-both", "Both", "probe-pass", mark_record.BY_PASS, "2026-12-01T00:00:00Z")]
+    )
+    fake.titles = {"acc-left": "Left", "acc-mine": "Mine", "acc-both": "Both"}
     listed = FakeCatalogue(
         account=[AccountPlaylist(playlist_id=one, name=name) for one, name in fake.titles.items()]
     )
@@ -716,6 +745,7 @@ def test_organize_never_says_a_sync_takes_a_playlist_whose_pair_was_released(cfg
     lazy = organize_account._Lazy
     organize_account._yours(cfg, area, (), lazy(lambda: listed), lazy(lambda: fake))
     assert {one["playlist_id"]: one["sync"] for one in area.yours} == {
+        "acc-both": "swept and marked by a sync",
         "acc-left": "no sync takes it, since its pair was released",
         "acc-mine": "a sync sweeps it as intake",
     }
