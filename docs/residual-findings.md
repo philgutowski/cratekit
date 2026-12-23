@@ -512,6 +512,8 @@ plain listing reads as withholding one track.
 
 ## R-2926. A sync pair reading that is stale and short of a right count is called withheld, and its empty plan could record the pair as synced with an order still owed
 
+**Closed 2026-12-23, #1749.** `crate sync pair` asks a short listing again past where it ended and says a stale one is stale, with nothing planned, written or recorded for that pair (`listing.read_is_stale`, `docs/restart/r2926.md`). What is left is R-2939 to R-2943.
+
 **Found:** measured on the live account by an attended session and put on #1711, U1201, 2026-12-22.
 
 **The mechanism.** The provider's count and its tracks go stale separately.
@@ -774,3 +776,132 @@ out of scope, so the line was left.
 **Closes when:** the next unit that edits the module names the release in that
 line. Ledger only. R-2913, over the same function, is a header that declares no
 length, a different finding.
+
+---
+
+## R-2939. The other readers of an account playlist still call a stale, short read withheld, so an intake or a harvest right after a change can take part of the list and say the provider withholds the rest
+
+**Found:** while building R-2926, #1749, 2026-12-22.
+
+**The mechanism.** R-2926 asks again past where a short listing ended, for the
+reading `crate sync pair` plans and checks a pair from
+(`playlist_listing_judged`). Every other reader of a playlist takes
+`playlist_listing_or_refuse`, which compares the rows with the declared count and
+asks nothing more: `intake playlist`, the label harvest, the inspiration
+playlists, `sync removed`, `swipe unlist`, the twins and the mirror's downloads. A
+playlist whose start is served from before a recent change reads there as tracks
+the provider withholds.
+
+**Measured cost.** Read from the code, not driven through each verb. On the
+stand in the listing itself was driven: 58 declared, 8 served from offset 0 and
+50 from offset 8 gives those readers 8 rows and a shortfall of 50. The live state
+was measured once, two hours after a sync pair's own write. No removal by
+position goes by it, since the adapter reads again and refuses.
+
+**Closes when:** those readers ask `listing.read_is_stale` too, and each says the
+read is stale and names its own retry. Each costs one or two requests on a short
+playlist, so their call estimates change with it. Earns an issue: the product
+says something false about tracks that are there.
+
+---
+
+## R-2940. One track new at the very front of an account playlist, served stale, still reads as a withheld track
+
+**Found:** while building R-2926, #1749, 2026-12-22.
+
+**The mechanism.** `listing.read_is_stale` looks for tracks a short listing does
+not hold, from offsets after its start. When the one missing track is the first
+one, every later offset serves the listing's own tracks in its own order, as it
+would past a first track the account cannot play. Only a read from offset 0 could
+show it, and that is the read being served stale.
+
+**Measured cost.** Driven on the stand in: 58 declared, the 57 old ones served
+from offset 0, one new at the front, read as withheld. Two or more in front, or
+one anywhere else, read as stale. `crate sync pair` then says one track is
+withheld, removes and orders nothing on the account and leaves the snapshot
+where it was, so an order still owed stays owed; it does record the links it
+matched and say the pair synced, as for any withheld track. Reachability with
+one track is unmeasured live.
+Beside R-2939, whose readers do not ask at all.
+
+**Closes when:** a sitting's readings (A297) name something else that differs, such
+as the version tag of a read from offset 0 beside one from a later offset. Ledger
+only: nothing is lost, and no read known today tells the two apart.
+
+---
+
+## R-2941. An account add whose answer was lost and whose read back is served stale records the pair as synced without the added track
+
+**Found:** while building R-2926, #1749, 2026-12-22.
+
+**The mechanism.** `add_tracks` reads the playlist again when the provider's
+answer leaves out an asked track, as a retried add does whose first answer was
+lost (U270). When that read is served from before the add, the track reads as
+refused. With no order to send, `_write_account` takes the same reading as the
+playlist after the write, and the pair's snapshot is recorded from it.
+
+**Measured cost.** Driven through the verb on the stand in: two tracks held, one
+added and landed, the answer empty and the read back stale. The run said 0 added
+on the account and recorded the two old tracks as the account's side, so taking
+that track off on Tidal before the next sync would read as one to put back. The
+next right read plans no wrong write by itself, since both sides hold the track.
+A lost answer and a stale read are each measured live; the two together are not.
+Beside R-2939, the readers that do not ask at all.
+
+**Closes when:** the read back after an unconfirmed add is held to the declared
+count, by `listing.read_is_stale`, and a stale one leaves the pair pending. Ledger
+only: both faults must fall on the same request.
+
+---
+
+## R-2942. A stale start as long as the declared count, or longer, is still planned from, so a sync pair can take a track off both sides that was only just added
+
+**Found:** while building R-2926, #1749, by the review's round one, 2026-12-22.
+
+**The mechanism.** R-2926 asks again only where a listing is short of its count.
+After a sync that adds as many tracks as it removes, the start of the list served
+from before the change holds as many tracks as the new count, so the listing
+reads as whole and nothing is asked. `crate sync pair` then plans from the old
+list: what the pass just added reads as taken off on Tidal, and what it just
+removed reads as put back.
+
+**Measured cost.** Driven through the verb on the stand in: a pair of three, one
+taken off and one added, synced, then the start served as the old three with
+three declared. The next sync took the added track out of the rekordbox playlist
+and put the removed one back. The same on the base this unit was built from. The
+gate shows both changes, and the pair's two sides still agree, so it is found by
+reading the screen alone. Never seen live: the one stale reading measured was
+short.
+
+**Closes when:** a whole listing is told from a stale one without a request on
+every playlist of every pass, such as by the version tag the write's own answer
+carried, or by asking once more only for a pair whose last write is minutes old.
+Earns an issue: a playlist loses a track that nobody removed. A297's readings say
+first whether the version tag differs. Beside the front track of
+R-2940, which the same reading would settle.
+
+---
+
+## R-2943. Two halves of an account playlist served from before and after a change are still joined into one listing where only the unpaged read is stale, or where a stale first page is full
+
+**Found:** while building R-2926, #1749, by the review's round one, 2026-12-22.
+
+**The mechanism.** The unpaged read of `acquire/listing.py` walks on from the end
+of its first answer and joins what it finds. R-2926 stops that walk where the
+paged read ended at the same short place. Two shapes are left. One: the paged
+read is right and short by its lag, and the unpaged read alone starts stale, so
+its old start and the current tail are joined, counted whole and planned from.
+Two: past 100 tracks, with a track truly withheld, the old first page is full, so
+no short page is there to ask past, and the joined list is called withheld.
+
+**Measured cost.** On made up histories against the stand in, 20,000 of each: the
+first planned from a joined list in 416, the same as on the base; the second in
+849, against 4,216 on the base. Neither shape was seen live, and the second plans
+no removal and no order, as for any withheld track.
+
+**Closes when:** a walk takes the current tail only when it follows the answer it
+continues, by asking from one track before the end and finding that track first.
+That is a request more on every playlist the account serves by the unpaged read,
+so the call estimate moves with it. Earns an issue: the first shape can plan
+from a list the account never held. It is the same function as R-2939's other
+readers and R-2942's whole listing, and one unit could take all three.
