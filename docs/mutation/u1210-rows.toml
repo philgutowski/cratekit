@@ -1,0 +1,93 @@
+name = "u1210"
+pass_kind = "light"
+
+[[rows]]
+id = "G1_rock_taken"
+description = "Rock joins the named genres and is written"
+file = "src/cratekit/core/taxonomy_model.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''("Hip Hop", "Jazz")}'''
+new = '''("Hip Hop", "Jazz", "Rock")}'''
+
+[[rows]]
+id = "G2_pop_taken"
+description = "Pop joins the named genres and is written as Dance / Pop"
+file = "src/cratekit/core/taxonomy_model.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''("Hip Hop", "Jazz")}'''
+new = '''("Hip Hop", "Jazz", "Pop")}'''
+
+[[rows]]
+id = "G3_any_genre"
+description = "any lone genre is taken, the aliases left to decide"
+file = "src/cratekit/tagging/searchers.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''    if not declared.files_by_genre(outcome.source, genre):'''
+new = '''    if False:'''
+
+[[rows]]
+id = "G4_beside_another"
+description = "a named genre listed first beside another is taken"
+file = "src/cratekit/tagging/searchers.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''or len(outcome.genres) != 1:
+        return outcome
+    (genre,) = outcome.genres'''
+new = '''or not outcome.genres:
+        return outcome
+    genre = outcome.genres[0]'''
+
+[[rows]]
+id = "G5_covers_a_style"
+description = "a lone genre is read though the release lists styles, so it covers an unmapped one"
+file = "src/cratekit/tagging/searchers.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''    if outcome.words or len('''
+new = '''    if len('''
+
+[[rows]]
+id = "G6_first_pressing_wins"
+description = "a release with a genre alone is returned at once, before a later pressing with styles"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''            if not release.styles:
+'''
+new = '''            if not release.styles and not release.genres:
+'''
+
+[[rows]]
+id = "G7_kind_said_style"
+description = "the record says no kind for a genre"
+file = "src/cratekit/tagging/searchers.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''words=(genre,), word_kind=WORD_IS_GENRE)'''
+new = '''words=(genre,))'''
+
+[[rows]]
+id = "G8_kind_dropped"
+description = "the walk drops the kind before the record"
+file = "src/cratekit/tagging/searchers.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''word_kind=said[source].word_kind,'''
+new = '''word_kind="",'''
+
+[[rows]]
+id = "G9_unread_outranked"
+description = "an unread pressing no longer outranks a genre alone"
+file = "src/cratekit/tagging/discogs.py"
+surface = "user"
+tests = ["tests/test_discogs_searcher.py", "tests/test_discogs_second_question.py", "tests/test_discogs_first.py", "tests/test_discogs_question.py", "tests/test_discogs_version.py", "tests/test_catalogue_searcher.py"]
+old = '''        if held is not None:
+            return held
+        if styleless'''
+new = '''        if held is not None and styleless is None:
+            return held
+        if styleless'''

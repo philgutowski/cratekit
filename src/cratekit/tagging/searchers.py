@@ -102,6 +102,7 @@ from cratekit.tagging.discogs import (
     DISCOGS_TOKEN_LOST,
     DISCOGS_TOKEN_REFUSED,
     DISCOGS_UNASKED_NOTES,
+    WORD_IS_GENRE,
     DiscogsAsker,
     NotAsked,
     TokenCheck,
@@ -437,6 +438,21 @@ def _unread_sources(
     ) + tuple(skipped.source for skipped in passed)
 
 
+def _by_genre(declared: Taxonomy, outcome: SourceOutcome) -> SourceOutcome:
+    """``outcome`` answering its release's genre when it lists no style (U1210).
+
+    Only a genre the taxonomy files by, and only when the release lists that
+    one alone: a second says the first is not the whole of it, and a tag is
+    written for good. A release with styles is never covered by its genre.
+    """
+    if outcome.words or len(outcome.genres) != 1:
+        return outcome
+    (genre,) = outcome.genres
+    if not declared.files_by_genre(outcome.source, genre):
+        return outcome
+    return replace(outcome, source_genre=genre, words=(genre,), word_kind=WORD_IS_GENRE)
+
+
 def _resolved(declared: Taxonomy, outcome: SourceOutcome) -> SearchHit:
     """Turn one catalogue's raw genre into the tag to write, or into a decline
     that still says what it declined. ``off_taxonomy`` rides only a genre that
@@ -720,7 +736,7 @@ def catalogue_searcher(
                 if isinstance(said, NotAsked):
                     passed.append(said)
                     continue
-                outcome = said
+                outcome = _by_genre(declared, said)
             else:
                 outcome = shop(source, artist, title, track)
             outcomes.append(outcome)

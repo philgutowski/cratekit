@@ -480,6 +480,11 @@ class Taxonomy:
         repr=False, default_factory=dict
     )
 
+    def files_by_genre(self, source: str, genre: str) -> bool:
+        """Whether ``source``'s coarse ``genre`` may file a match with no finer
+        word, by :data:`SOURCE_GENRES_WRITTEN` (U1210)."""
+        return genre in SOURCE_GENRES_WRITTEN.get(source, ())
+
     def vocabulary(self, source: str) -> Mapping[str, VocabularyWord] | None:
         """One source's own table, by lowercased word, or None when it has none.
 

@@ -22,10 +22,8 @@ also carry one of the file's artists as a whole name. The outcome's ``question``
 says which one it answers.
 
 The styles ride the outcome in Discogs' order, for the walk to choose among;
-the coarse genres ride the note as context. ONE GENRE STANDS IN FOR NO STYLE
-(U1210): a release that lists no style, and lists as its one genre a word of
-``taxonomy.SOURCE_GENRES_WRITTEN``, answers that genre, and the outcome's
-``word_kind`` says so. A style no folder holds is never covered by a genre.
+the coarse genres ride the note as context, and the outcome apart from the
+styles, for the walk to read when a release lists no style (U1210).
 
 THE TOKEN IS A CREDENTIAL: read through ``core.secrets``, sent only in the
 ``Authorization`` header, and scrubbed from every note. No token is
@@ -50,7 +48,6 @@ from cratekit import __version__
 from cratekit.core import secrets
 from cratekit.core.cause import CratekitError, Scope, refuse
 from cratekit.core.exit_codes import Remedy
-from cratekit.core.taxonomy import SOURCE_GENRES_WRITTEN
 from cratekit.tagging import titles
 from cratekit.tagging.catalogues import (
     _GONE_STATUSES,
@@ -331,20 +328,6 @@ def _another_version(numbers: Sequence[int], named: frozenset[titles.Words]) -> 
     )
 
 
-def _release_words(release: _Release) -> tuple[tuple[str, ...], str]:
-    """The words a release may be filed by, and which kind they are (U1210).
-
-    Its styles; with none, its genre when it lists one alone and that one is
-    in ``SOURCE_GENRES_WRITTEN``, since a second genre says the first is
-    not the whole of it and a tag is written for good. Else nothing.
-    """
-    if release.styles:
-        return release.styles, WORD_IS_STYLE
-    if len(release.genres) == 1 and release.genres[0] in SOURCE_GENRES_WRITTEN[DISCOGS]:
-        return release.genres, WORD_IS_GENRE
-    return (), ""
-
-
 def _release_note(release: _Release) -> str:
     styles = ", ".join(release.styles) or "none"
     genres = ", ".join(release.genres) or "none"
@@ -562,14 +545,14 @@ class DiscogsAsker:
                 refused_version.append(number)
             if carries is not _Carries.YES:
                 continue
-            words, kind = _release_words(release)
             matched = SourceOutcome(
                 DISCOGS,
                 Answer.MATCHED,
-                source_genre=words[0] if words else "",
+                source_genre=release.styles[0] if release.styles else "",
                 note=_release_note(release),
-                words=words,
-                word_kind=kind,
+                words=release.styles,
+                word_kind=WORD_IS_STYLE if release.styles else "",
+                genres=release.genres,
             )
             if not release.styles:
                 # Kept, not returned: another pressing may carry the styles.
