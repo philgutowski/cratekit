@@ -168,6 +168,8 @@ class FakeAccount:
         self.unaddable: set[str] = set()
         #: R-2941. Tracks an add lands and neither its answer nor the read back says.
         self.unsaid: set[str] = set()
+        #: R-2982. What the read back of an add that left some unsaid raises, once it landed.
+        self.read_back_fails: Exception | None = None
         self._unconfirmed: dict[str, tuple[str, ...]] = {}
         #: Every playlist created private, which is what the adapter does.
         self.private: set[str] = set()
@@ -279,6 +281,8 @@ class FakeAccount:
         self.chunks.append((playlist_id, fresh))
         self.added.extend((playlist_id, one) for one in fresh)
         self._unconfirmed[playlist_id] = tuple(one for one in fresh if one in self.unsaid)
+        if self._unconfirmed[playlist_id] and self.read_back_fails is not None:
+            raise self.read_back_fails
         return tuple(
             one for one in remote_ids
             if one in members and one not in self._unconfirmed[playlist_id]

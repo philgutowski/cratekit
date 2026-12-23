@@ -3398,8 +3398,12 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   pair pending with nothing recorded as synced for it, and names it
   (`sync-pair-add-unconfirmed`). Run `crate sync pair` again a few minutes
   later: it adds only what is not there and sends the order still owed. If Tidal
-  then serves the list from before that write, the pair is left out rather than
-  written again.
+  then serves the list from before that write, that new sync leaves the pair out
+  rather than write it again. Where the playlist cannot be read back at all, the connection
+  lost or the call ceiling met, the pair keeps the same and the whole run stops
+  there, saying what failed and how many tracks are not known. Continuing that run
+  does not check for a list from before its own write, so a few minutes later is
+  safer than at once.
 - Tidal can also keep declaring an old, lower track count for an hour or more
   after a sync takes tracks off a playlist and puts others on. `sync pair`
   asks for the count again on up to four readings. If it stays low, the order
@@ -3454,7 +3458,9 @@ nothing shows that the playlist read back after the add is from before it. Where
 something does, the tracks Tidal's answer named still count as added, and the rest are said as
 not known (`unconfirmed`), recorded as neither added nor refused: an export
 fails those items and names `crate job resume`, and any other verb settles them
-when it is run again.
+when it is run again. Where the playlist could not be read back at all, the
+tracks named are recorded the same, and the verb stops on what failed, saying how
+many are not known; running it again adds only what is not there.
 `export prune` takes off the remote playlist what the library playlist no
 longer holds.
 
@@ -4508,6 +4514,14 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   on Tidal since refuses as stale.
 - `--rematch` asks the provider again about rows the mirror remembers as
   unmatched.
+- A track the mirror added whose landing Tidal did not confirm is still the
+  mirror's own (R-2986). While rekordbox still files it there, the next organize
+  agrees it when the playlist lists it and asks for it again when it does not, so a
+  track you take off in between is put back once; once rekordbox does not, it is
+  taken off, and one you put back after that is your edit. Until then it is never
+  read as one you added, so nothing is filed or retagged for it, unless Tidal dates it more than an hour after the mirror asked: then you put it
+  there, and it is taken as your edit. One you put there yourself within that hour,
+  where the mirror's own add never landed, cannot be told from the mirror's.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:

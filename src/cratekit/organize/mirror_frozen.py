@@ -37,8 +37,8 @@ if TYPE_CHECKING:
 
 #: The frozen record's own schema version, raised whenever the record gains a
 #: field, so an older record is planned afresh rather than read with that field
-#: lost: 7 since U236 froze each mirrored folder's placements.
-VERSION = 7
+#: lost: 8 since R-2986 froze each playlist's unconfirmed adds.
+VERSION = 8
 
 #: How long a frozen plan is kept once another is written.
 KEPT_DAYS = 7
@@ -69,6 +69,9 @@ class Frozen:
     #: ``folder -> title -> track -> membership time``, read with the snapshot
     #: they stand beside.
     placed: Mapping[str, Mapping[str, Mapping[str, str]]] = field(default_factory=dict)
+    #: Each playlist's unconfirmed adds as the gate's plan read them (R-2986),
+    #: ``folder -> title -> track -> when asked``, read with the snapshot too.
+    unconfirmed: Mapping[str, Mapping[str, Mapping[str, str]]] = field(default_factory=dict)
     #: Each step of the area as the gate showed it (U222), by its key.
     steps: Mapping[str, Shown] = field(default_factory=dict)
     #: Whether a gate showed this plan, or a run that applies planned it afresh
@@ -203,6 +206,10 @@ def freeze(
             name: {title: dict(sorted(tracks.items())) for title, tracks in sorted(folder.placed.items())}
             for name, folder in sorted((recorded or {}).items())
         },
+        "unconfirmed": {
+            name: {title: dict(one.unconfirmed) for title, one in sorted(folder.playlists.items())}
+            for name, folder in sorted((recorded or {}).items())
+        },
         "steps": {step.key: _shown_json(step) for step in steps},
         "shown": shown,
     }
@@ -281,13 +288,14 @@ def load(cfg: config.Config, run_id: str) -> tuple[Frozen | None, str]:
         }
         agreed = _agreed_of(data["agreed"])
         placed = _placed_of(data["placed"])
+        unconfirmed = _placed_of(data["unconfirmed"])
         steps = _steps_of(data["steps"])
         shown = data["shown"]
         if not isinstance(shown, bool):
             raise ValueError(f"whether a gate showed it is {shown!r}, not true or false")
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         return None, f"the frozen mirror plan of run {run_id} is not one this build reads ({exc})"
-    return Frozen(library, matches, agreed, placed, steps, shown), ""
+    return Frozen(library, matches, agreed, placed, unconfirmed, steps, shown), ""
 
 
 def _text(value: Any, what: str) -> str:
@@ -356,7 +364,8 @@ def overlay(recorded: Mapping[str, ledger.MirrorFolder], frozen: Frozen) -> dict
         for title, one in folder.playlists.items():
             held = then.get(title)
             if held is not None and held[0] == one.remote_id:
-                one = replace(one, agreed=held[1])
+                asked = frozen.unconfirmed.get(name, {}).get(title, {})
+                one = replace(one, agreed=held[1], unconfirmed=asked)
             playlists[title] = one
         folders[name] = replace(folder, playlists=playlists, placed=frozen.placed.get(name, folder.placed))
     return folders

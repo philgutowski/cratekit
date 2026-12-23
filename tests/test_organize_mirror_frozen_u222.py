@@ -237,6 +237,18 @@ def test_the_frozen_snapshot_is_the_one_the_gates_plan_read_not_the_one_it_recor
     assert frozen.agreed["INBOX"][INBOX_A] == (world.remote(INBOX_A), before)
 
 
+def test_an_unconfirmed_add_the_gates_plan_settled_is_still_read_as_the_gate_read_it(world):
+    """R-2986. The gate finds the mirror's own add and agrees it; the apply rebuilds the same plan."""
+    world.put_in(INBOX_A, "r2")
+    ledger.record_mirror_unconfirmed(world.cfg, "INBOX", INBOX_A, ["r2"])
+    before = ledger.mirror_folders(world.cfg)["INBOX"].playlists[INBOX_A].unconfirmed
+    shown = _gate(world)
+    frozen, _said = mirror_frozen.load(world.cfg, GATE)
+    assert frozen.unconfirmed["INBOX"][INBOX_A] == before != {}
+    applied = _answered(world)
+    assert applied.digest() == shown.digest()
+
+
 def test_a_playlist_made_again_between_the_acts_reads_its_snapshot_now():
     now, then = frozenset({"now"}), frozenset({"then"})
     inbox = {"kept": _mp("kept", "p1", now), "made again": _mp("made again", "p3", now), "new": _mp("new", "p4", None)}
@@ -276,9 +288,10 @@ def test_an_older_record_or_an_unreadable_snapshot_or_step_is_planned_afresh(wor
     _gate(world)
     path = config.state_path("mirror_plans", world.cfg) / f"{GATE}.json"
     document = json.loads(path.read_text(encoding="utf-8"))
-    assert document["version"] == mirror_frozen.VERSION == 7
+    assert document["version"] == mirror_frozen.VERSION == 8
     for changed in (
-        {"version": 5}, {"version": 6}, {"placed": {"Favorites": {"Favorites 2026-10": "r1"}}},
+        {"version": 6}, {"version": 7}, {"unconfirmed": {"INBOX": {INBOX_A: ["r1"]}}},
+        {"placed": {"Favorites": {"Favorites 2026-10": "r1"}}},
         {"placed": {"Favorites": {"Favorites 2026-10": ["r1"]}}},
         {"placed": {"Favorites": {"Favorites 2026-10": {"r1": 7}}}},
         {"agreed": {"INBOX": {INBOX_A: ["p1", "not a list"]}}}, {"agreed": {"INBOX": {INBOX_A: [7, None]}}},

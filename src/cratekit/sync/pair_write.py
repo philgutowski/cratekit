@@ -573,6 +573,12 @@ def apply_pair(
                 account_listed=account_listed,
                 rekordbox_after=rekordbox_after,
             )
+        except Exception:
+            if done.pending:
+                # R-2982. The add's read back failed: the pair keeps what one left
+                # pending does, and the run stops on that failure.
+                _leave_pending(cfg, one, done, rekordbox_after)
+            raise
         finally:
             done.read_backs = list(remote.read_backs()[first:])
         if account_after is None:
@@ -581,12 +587,7 @@ def apply_pair(
                     tuple(rekordbox_after) if rekordbox_after is not None else None
                 )
             if done.pending:
-                # R-2941. THE LINKS AND NO SNAPSHOT, as a side skipped at its gate
-                # leaves them, so a row this write linked still reads as its track.
-                _record(cfg, one, rekordbox_after=rekordbox_after, account_after=None)
-                # AND WHAT IT LEFT THERE, beside the snapshot that did not move, so the
-                # next plan knows a list from before this write for one (R-2942).
-                pairs.PairStore(cfg).leave(playlist_id, done.left, at=timestamp())
+                _leave_pending(cfg, one, done, rekordbox_after)
             return done
     done.snapshot = _record(
         cfg, one, rekordbox_after=rekordbox_after, account_after=account_after
@@ -598,6 +599,23 @@ def apply_pair(
     steps.let_go()
     return done
 
+
+
+def _leave_pending(
+    cfg: config.Config,
+    one: PairPlan,
+    done: Done,
+    rekordbox_after: Sequence[playlist_pair.Row] | None,
+) -> None:
+    """Keep what a pair whose add is not known whole still knows (R-2941)."""
+    from cratekit.modules.outbound import pairs
+
+    # THE LINKS AND NO SNAPSHOT, as a side skipped at its gate leaves them, so a
+    # row this write linked still reads as its track.
+    _record(cfg, one, rekordbox_after=rekordbox_after, account_after=None)
+    # AND WHAT IT LEFT THERE, beside the snapshot that did not move, so the next
+    # plan knows a list from before this write for one (R-2942).
+    pairs.PairStore(cfg).leave(one.target.account_id, done.left, at=timestamp())
 
 
 def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> dict[str, Any]:
@@ -657,6 +675,8 @@ def _write_account(
     Apart from :func:`apply_pair` so the adapter's readings are kept however it ends (U226).
     """
     from cratekit.favorites import placeholders
+    from cratekit.modules.outbound import adds
+
     account_after: tuple[str, ...]
     removed: tuple[str, ...] = ()
     added: tuple[str, ...] = ()
@@ -674,6 +694,7 @@ def _write_account(
         else None
     )
     asked = False
+    unread: Exception | None = None
     if held is not None and held.isdisjoint(one.account_removes):
         removed = one.account_removes
         done.account_removed = len(removed)
@@ -686,9 +707,16 @@ def _write_account(
         done.account_added = len(set(added))
     elif one.account_adds:
         asked = True
-        added = tuple(remote.add_tracks(playlist_id, one.account_adds))
+        came: list[adds.Added] = []
+        try:
+            adds.add(remote, playlist_id, one.account_adds, came.append)
+        except Exception as exc:
+            if not came:
+                raise
+            # R-2982. THE READ BACK FAILED, raised below once what is known is kept.
+            unread = exc
+        added, done.unconfirmed = came[0].landed, came[0].unconfirmed
         done.account_added = len(set(added))
-        done.unconfirmed = tuple(remote.unconfirmed(playlist_id))
     start = pair_merge.appended(one.account_before or one.account_now, removed, added)
 
     def begin_order(left: Sequence[str] | None) -> None:
@@ -718,6 +746,9 @@ def _write_account(
             # The run's steps unreadable or gone, the carried record still says the moves went.
             moving = steps.carried(STEP_MOVING)
         if isinstance(moving, Mapping):
+            if unread is not None:
+                # Those moves' own record says what this playlist holds.
+                raise unread
             # U231. AN EARLIER COMMAND BEGAN SENDING THESE MOVES, how many landed
             # unknown, and sent again a move lands on whatever stands at its position.
             # So none is sent; the order is read after the other pairs.
@@ -745,6 +776,8 @@ def _write_account(
         done.order_held = bool(one.account_order)
         if one.account_order and steps.steps is not None:
             begin_order(None)
+        if unread is not None:
+            raise unread
         return None
     if one.account_order:
         if steps.steps is None:

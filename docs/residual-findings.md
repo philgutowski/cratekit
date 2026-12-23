@@ -1715,6 +1715,8 @@ and nothing kept of what the write left, so a new sync would trust a list from b
 rest unconfirmed, still raising a stop the caller must see, driven through
 `export set` and `sync pair`.
 
+**Closed 2026-12-23, #1802.** The tracks the answers named are recorded and the rest left unconfirmed before the read back's own failure is raised, by every verb that adds; a pair keeps its links, what its write left and the order it owes, and no snapshot (`adds.add`, `docs/restart/r2982.md`).
+
 ---
 
 ## R-2983. A track an unconfirmed add did land, taken off by a person before the next sync of its pair, is put back on both sides
@@ -1780,6 +1782,8 @@ run, or a process is found that writes one playlist twice. Ledger only.
 ---
 
 ## R-2986. The account mirror records what a playlist agreed on without a track its add left unconfirmed, so the product's own add later reads as a person's
+
+**Closed 2026-12-23, #1803.** The ledger keeps an unconfirmed add beside `agreed`, with when it was asked for; one the account lists is read as agreed and one it does not is asked for again (`mirror_edits.agreed_with`, `docs/restart/r2986.md`).
 
 **Found:** round one's review of R-2941, #1794, 2026-12-23.
 
@@ -1918,3 +1922,133 @@ this state was set on the stand in, never seen live.
 **Closes when:** `label heard` asks from past the start before it removes a dated playlist, and each
 reader that says a track was taken off does the same before it says so (`playlist_listing`'s
 `leaving`). It earns an issue because a playlist leaves the account with a track nobody was shown.
+
+---
+
+## R-2992. A mirror add that landed before a later write of the same folder failed is read next as a person's
+
+**Found:** at round one of the review of R-2986, #1803, 2026-12-23.
+
+**The mechanism.** `mirror.apply` records what each playlist agreed on once every
+write of the folder landed. An add that landed on one playlist, followed by a
+write to the next that raises, is in no snapshot; and an add whose request landed
+and whose call then raised is recorded nowhere. R-2986 records only the adds that
+answered and were left unconfirmed.
+
+**Measured cost.** Driven by the reviewer on the stand in, the same on `main`: the
+row is then unfiled in rekordbox, and the next `crate organize` plans "put in on the
+account", writes the genre back and refiles the track, an edit nobody made. The
+raise came from a patched fake, not from the shipped adapter. A track asked for hours
+ago and lost, then asked again and landed before such a stop, keeps the older ask's
+time and reads the same.
+
+**Closes when:** each track the mirror asks for is recorded as asked for before its
+add is sent, or as it lands, and read as the unconfirmed ones are, driven through
+organize with a raise on the folder's next playlist and with one after a landed add.
+It earns an issue, since the product then writes the library for an edit it made itself.
+
+---
+
+## R-2993. A whole listing from before the mirror took a track off reads that track as a person's add, and files it back
+
+**Found:** at round two of the review of R-2986, #1803, 2026-12-23.
+
+**The mechanism.** The mirror's removal leaves the track out of the snapshot. A later
+listing from before that removal, as long as its count, is not told stale by
+`listing.read_is_stale`, so the track it still shows is on the account and in no
+snapshot. The pairs hold a listing to what their last write left (R-2942); the mirror
+does not.
+
+**Measured cost.** Driven by the reviewer on the stand in with the old listing
+simulated: the next organize plans "put in on the account" and files the row back. A
+confirmed add the mirror removed does the same on `main` before this. The provider
+serving such a list after a mirror removal was not driven.
+
+**Closes when:** a removal by the mirror is remembered with its time, and a track
+listed again with an added time before it is not read as an edit. Ledger only.
+
+---
+
+## R-2994. On a mirrored playlist that always lists short, an unconfirmed add is never forgotten, so a person's later add with no time is read as the mirror's
+
+**Found:** at round one of the review of R-2986, #1803, 2026-12-23.
+
+**The mechanism.** `PlaylistPlan.unlisted` holds an unconfirmed add while the listing
+is short, since a short listing may be leaving it out, and a track the provider counts
+and never lists keeps the playlist short for good. The six hours after which a whole
+listing forgets it never apply. Near it: on any playlist, a person who puts the track
+there within an hour of an ask that never landed is read as the mirror.
+
+**Measured cost.** Driven by the reviewer on the stand in: asked for thirty days before,
+rekordbox no longer files it, one other track hidden, and a person's add of it with no
+added time is taken off again with nothing said. With a time, the hour's rule tells it
+apart. No provider was driven that gives no time.
+
+**Closes when:** an ask older than the window needs a known added time to be read as the
+mirror's. Ledger only.
+
+---
+
+## R-2995. A sync pair run continued over a list from before its own write, as long as its count, takes a right track off both sides, since the check never reads what the write left
+
+**Found:** round one's review of R-2982, #1802, 2026-12-23.
+
+**The mechanism.** A stopped write keeps on its pair what it left on the account
+(`PairStore.leave`), and a new plan holds a listing to it. The check a continue makes before
+it writes, `_as_planned` and `_beyond` in `src/cratekit/sync/pair_check.py`, takes a listing
+the plan itself read as the playlist not yet written, and never looks at that record.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2982. One track off
+and two on, one of the two not addable, the read back lost: the account held t2 and t3 and
+the pair kept that. Continued while the provider served t1 and t2 under a count of two, the
+run took t1 off by position, which was t2, and stopped saying the read back differed. The
+next sync took row 2 out of the rekordbox playlist. A park on the call ceiling prints that
+continue command, so a person may give it within minutes. The old list as long as its count
+was set on the fake; R-2942 and R-2979 say that state was not seen live.
+
+**Closes when:** a continue whose listing is not what the pair's own stopped write left asks
+again or refuses, as a new plan does, driven through `sync pair`. An issue: a right track
+can leave both sides.
+
+---
+
+## R-2996. An account write whose add request fails after a removal or an earlier request landed keeps nothing of it, so a sync pair can take a right track off both sides
+
+**Found:** at the build of R-2982, #1802, 2026-12-23, and widened by its review.
+
+**The mechanism.** `_write_account` keeps what a write left only when some track of the add
+is `unconfirmed`. A request that itself raises leaves none, so the pair keeps nothing: not a
+removal that landed just before it, and not what an earlier request of the same add landed,
+a request carrying `ADD_CHUNK` tracks. R-2982 covers only the read back that fails after
+the last request. The callers other than `sync pair` ask for one request's worth at a time.
+
+**Measured cost.** Driven on fakes through `sync pair`, the same before R-2982. One track off
+and one on at the shipped request size: the removal landed, the add request landed and
+raised, and the pair kept no record. The provider then served the list from before the
+write, as long as its count: a fresh sync and a continue each took a right track off the
+account, and the sync after took its row out of the rekordbox playlist. The same with an
+add of several requests whose second failed. Through `adds.add`, 150 asked: 100 landed and
+none were kept. The old list as long as its count was set on the fake; R-2942 and R-2979
+say that state was not seen live.
+
+**Closes when:** whatever a pair's write is known to have landed before any request of it
+raised, removals included, is left on the pair, driven through `sync pair`. An issue:
+tracks can leave both sides.
+
+---
+
+## R-2997. An add whose read back listed the playlist and then failed asking whether it is stale calls a track it showed not known
+
+**Found:** round one's review of R-2982, #1802, 2026-12-23.
+
+**The mechanism.** `_added_read_back` lists the playlist and, where it is short of its count,
+asks past its end. When that question raises, `add_tracks` leaves every asked track no
+answer named unconfirmed, one the listing did show included.
+
+**Measured cost.** Driven through the adapter on fakes: a hidden track keeps the listing under
+its count, a track lands unnamed and is listed, and the question loses its connection. The
+track is unconfirmed, so it is never recorded as the product's own, which is R-2981's cost.
+Nothing is lost or added twice.
+
+**Closes when:** a track the listing showed counts as landed there too. Ledger only: it needs
+an unnamed track, a withheld one and a failure on the last request together.

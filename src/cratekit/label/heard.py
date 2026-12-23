@@ -463,7 +463,7 @@ def _failed_part_way(exc: Exception, done: Heard, planned: HeardPlan) -> Crateki
         f"{done.taken_off} taken off {planned.name!r}"
         + (f", and {planned.name!r} was removed" if done.removed else "")
         + "; no release was marked heard"
-        if done.added or done.taken_off or done.removed
+        if done.added or done.unconfirmed or done.taken_off or done.removed
         else "nothing was written before this failed"
     )
     again = (
@@ -504,9 +504,8 @@ def apply(cfg: config.Config, account, planned: HeardPlan) -> Heard:
     done = Heard(kept=planned.held_back)
     try:
         held: set[str] = set(planned.merging) - set(planned.add)
-        for start in range(0, len(planned.add), folders.CHUNK):
-            chunk = planned.add[start : start + folders.CHUNK]
-            came = adds.add(account, planned.year_id, chunk)
+
+        def keep(came: adds.Added) -> None:
             done.added += len(came.landed)
             done.unconfirmed.extend(came.unconfirmed)
             held.update(came.landed)
@@ -519,6 +518,9 @@ def apply(cfg: config.Config, account, planned: HeardPlan) -> Heard:
                     added=came.landed,
                     refused=came.refused,
                 )
+
+        for start in range(0, len(planned.add), folders.CHUNK):
+            adds.add(account, planned.year_id, planned.add[start : start + folders.CHUNK], keep)
         done.missing = [one for one in planned.merging if one not in held]
         if planned.action == REMOVE:
             if done.missing:
