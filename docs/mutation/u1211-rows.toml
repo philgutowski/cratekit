@@ -1,0 +1,157 @@
+name = "u1211"
+pass_kind = "light"
+
+[[rows]]
+id = "G1_guard_gone"
+description = "a released playlist is not excluded"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+    if playlist.playlist_id in released:
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "G2_before_paired"
+description = "released is asked before paired, so one paired again reads as released"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+    if playlist.playlist_id in paired:
+        return Excluded.PAIRED
+    if playlist.playlist_id in released:
+        return Excluded.RELEASED
+'''
+new = '''
+    if playlist.playlist_id in released:
+        return Excluded.RELEASED
+    if playlist.playlist_id in paired:
+        return Excluded.PAIRED
+'''
+
+[[rows]]
+id = "G3_not_handed_to_exclusion"
+description = "plan takes the set and never hands it to the exclusion"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+            released=released,
+'''
+new = '''
+            released=frozenset(),
+'''
+
+[[rows]]
+id = "G4_not_handed_to_plan"
+description = "the source reads the set and hands the sweep none"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+            released=released,
+'''
+new = '''
+            released=frozenset(),
+'''
+
+[[rows]]
+id = "G5_rekordbox_side"
+description = "the reader answers the rekordbox side"
+file = "src/cratekit/modules/outbound/pairs.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+    return PairStore(cfg).released().account
+'''
+new = '''
+    return PairStore(cfg).released().rekordbox
+'''
+
+[[rows]]
+id = "G6_step_gone"
+description = "--only refuses a released playlist with no way to take it"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+            if reason is Excluded.RELEASED
+'''
+new = '''
+            if False
+'''
+
+[[rows]]
+id = "G7_open_job_unsaid"
+description = "an open job that already holds it is not named"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+    if holder is None:
+        done = '''
+new = '''
+    if True:
+        done = '''
+
+[[rows]]
+id = "G8_cancelled_job_named"
+description = "a cancelled job is said to hold it"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+    holder = next((job for job in found if job.is_open()), None)
+    if holder is None:
+        done = '''
+new = '''
+    holder = next(iter(found), None)
+    if holder is None:
+        done = '''
+
+[[rows]]
+id = "G9_organize_words"
+description = "organize says a sync sweeps a released playlist"
+file = "src/cratekit/organize/account.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+                    if one.playlist_id in released
+'''
+new = '''
+                    if False
+'''
+
+[[rows]]
+id = "G10_reads_swapped"
+description = "the released set is read before the pairs, so a release between the two is in neither"
+file = "src/cratekit/sync/cli.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+    paired = pairs.paired_ids(cfg)
+    # NOR IS THE SIDE A RELEASED PAIR LEFT ON THE ACCOUNT (U1211), read after the
+    # pairs, so one released between the two reads is still in the second.
+    released = pairs.released_account_ids(cfg)
+'''
+new = '''
+    released = pairs.released_account_ids(cfg)
+    paired = pairs.paired_ids(cfg)
+'''
+
+[[rows]]
+id = "G11_finished_job_unsaid"
+description = "a job that already listed its tracks is not named, so the same way is offered as untried"
+file = "src/cratekit/sync/playlists.py"
+surface = "user"
+tests = ["tests/test_sync_pair_discover.py", "tests/test_sync_land_only.py", "tests/test_sync_pair.py", "tests/test_sync_all.py", "tests/test_setbuild_from_sets.py"]
+old = '''
+        return ways if done is None else (
+'''
+new = '''
+        return ways if True else (
+'''

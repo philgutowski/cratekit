@@ -1164,8 +1164,10 @@ them under `pair_downloads_taken`.
   marks` files them, and the next full pass does not offer them again. A
   playlist the account does not list, a name two of its playlists share, and
   one the pass would not take (already marked, taken by an earlier pass, held
-  by an open intake job, empty, or a label, set, paired or mirrored playlist)
-  refuse `sync-only-refused` by name before any job is queued. One an
+  by an open intake job, empty, or a label, set, paired or mirrored playlist,
+  or one whose pair was released)
+  refuse `sync-only-refused` by name before any job is queued. One whose pair
+  was released names both ways to take it (U1211, under `sync pair` below). One an
   earlier pass took or still holds names that pass's `crate sync land
   --pass-run RUN`, the way it lands; one an intake job queued by hand holds
   says so and names `crate job cancel JOB`, after which `--only` takes it as
@@ -3165,6 +3167,15 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   one private playlist titled folder first (`GIG READY Opener`); a root
   playlist goes in `Playlists`. A playlist you make in such an account folder
   comes into rekordbox at the next sync.
+- **A released pair's Tidal playlist is never new music (U1211).** When you
+  delete a rekordbox playlist `sync pair` had paired by itself, or move it
+  where no pair is kept, the next `sync pair` unpairs it, says so, and leaves
+  its Tidal playlist as it was. No sync takes that playlist from then on: a
+  pass, a night and `sync all` leave it out with the reason `pair-released`,
+  and `sync land --only` refuses it by name. To take it, pair it again by hand
+  (`crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID`), after which it reads
+  as paired, or bring its tracks in with `crate intake playlist ACCOUNT_ID`.
+  Delete it on Tidal if you no longer want it; Cratekit never does.
 - Never found by a bare `sync pair`: Cratekit's own trees, Favorites, twins
   (a twin is paired with its account playlist when it is made), smart
   playlists, another app's folder, folders `outbound.pair_skip_folders`

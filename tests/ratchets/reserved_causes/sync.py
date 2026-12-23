@@ -115,6 +115,7 @@ KEBAB_LITERALS = {
         'label-debris',
         'label-folder',
         'label-playlist-unreadable',
+        'pair-released',  # 2026-12-23, U1211: the account side of a released pair.
         'resolved-not-acquired',
         'set-playlist',
         'sync-only-refused',  # 2026-12-22, U1167: --only names what the pass cannot take.
@@ -250,6 +251,7 @@ NAMED_WITH_OWN = {
         'in-flight',
         'label-debris',
         'label-folder',
+        'pair-released',  # 2026-12-23, U1211: the account side of a released pair.
         'set-playlist',
         'sync-only-refused',  # 2026-12-22, U1167: the --only refusal.
     ],
