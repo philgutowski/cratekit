@@ -1,0 +1,187 @@
+name = "r3000"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_the_passs_records_alone"
+description = "_recorded: a step is read from the swipe pass's own workflows alone, as before"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+            for path, one in file_steps.taken([record]).items():
+'''
+new = '''
+            for path, one in file_steps.taken([record] if record.workflow.startswith("swipe") else []).items():
+'''
+
+[[rows]]
+id = "A2_no_step_read"
+description = "_recorded: no step is read at all"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+            for path, one in file_steps.taken([record]).items():
+'''
+new = '''
+            for path, one in file_steps.taken([]).items():
+'''
+
+[[rows]]
+id = "A3_an_entry_added_is_followed"
+description = "_accounted: an entry the witness did not list is another verb's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+    if name not in was:
+        return False
+'''
+new = '''
+    if name not in was:
+        return True
+'''
+
+[[rows]]
+id = "A4_the_end_unread"
+description = "led: a chain that starts at what the file was is enough, wherever it ends"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+            at = steps.pop(at)
+        return True
+'''
+new = '''
+            return True
+        return True
+'''
+
+[[rows]]
+id = "B1_a_rehearsal_notes"
+description = "noted: a rehearsal's own body notes what it writes"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+    if rehearsal.running():
+'''
+new = '''
+    if False:
+'''
+
+[[rows]]
+id = "B2_never_kept"
+description = "noted: the step stays in memory and the record on disk never says it"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+                session.write_record(record, cfg)
+'''
+new = '''
+                pass
+'''
+
+[[rows]]
+id = "B3_a_failed_note_stops_the_write"
+description = "noted: a note that cannot be written ends the verb"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+                logger.warning("the step on %s could not be noted", path, exc_info=True)
+'''
+new = '''
+                raise
+'''
+
+[[rows]]
+id = "C1_a_tag_set_notes_nothing"
+description = "tag set writes its files with no note"
+file = "src/cratekit/tagging/genre_set.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_tag_rows.py"]
+old = '''
+        noting = file_steps.noting(cfg, record)
+'''
+new = '''
+        noting = nullcontext
+'''
+
+[[rows]]
+id = "C2_the_mirrors_writer_notes_nothing"
+description = "mirror-edits, tag peak and a band write with no note"
+file = "src/cratekit/organize/mirror_edits.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py", "tests/test_tag_peak.py", "tests/test_organize_mirror_edits.py"]
+old = '''
+            with file_steps.noted(cfg, record, change.path):
+                took = _write_tags(change)
+'''
+new = '''
+            took = _write_tags(change)
+'''
+
+[[rows]]
+id = "C3_a_copied_hand_word_is_not_noted"
+description = "tag rows copies a word to its file with no note"
+file = "src/cratekit/tagging/rows.py"
+surface = "user"
+tests = ["tests/test_tag_rows.py"]
+old = '''
+            copy_files(db, plan.copies, names, on=date.today(), noting=noting) if files else ((), ())
+'''
+new = '''
+            copy_files(db, plan.copies, names, on=date.today()) if files else ((), ())
+'''
+
+[[rows]]
+id = "C4_a_suggested_genre_is_not_noted"
+description = "tag suggest's write is handed the note and leaves it"
+file = "src/cratekit/tagging/suggest_cli.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py"]
+old = '''
+suggest.write_files(plan, noting=noting)'''
+new = '''
+suggest.write_files(plan)'''
+
+[[rows]]
+id = "C5_an_adopted_head_is_not_noted"
+description = "analyze adopt writes its files with no note"
+file = "src/cratekit/analysis/head_adopt.py"
+surface = "user"
+tests = ["tests/test_analyze_adopt.py"]
+old = '''
+write_files(writes, noting=file_steps.noting(cfg, record))'''
+new = '''
+write_files(writes)'''
+
+[[rows]]
+id = "C6_an_unlanded_file_is_not_noted"
+description = "intake unland trashes its files with no note"
+file = "src/cratekit/intake/unland.py"
+surface = "user"
+tests = ["tests/test_intake_unland.py"]
+old = '''
+            noting=file_steps.leaving(cfg, dict.fromkeys(ids, removal.session_id)),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "C7_a_write_outside_its_note"
+description = "suggest.write_files: the write runs before the note is taken"
+file = "src/cratekit/tagging/suggest.py"
+surface = "user"
+tests = ["tests/test_tag_suggest.py", "tests/test_music_file_writers.py"]
+old = '''
+        with noting(target):
+            wrote = tags.write_tags(target, fields)
+'''
+new = '''
+        wrote = tags.write_tags(target, fields)
+        with noting(target):
+            pass
+'''

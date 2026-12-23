@@ -55,9 +55,12 @@ def _bind_defaults() -> None:
     scoring.bind_default()
 
 
-def _write_or_refuse(path: Path, fields: dict[str, Any]) -> None:
+def _write_or_refuse(cfg: config.Config, path: Path, fields: dict[str, Any]) -> None:
+    from cratekit.intake import file_steps  # noqa: PLC0415 - only the write needs it
+
     try:
-        written = tags.write_tags(path, fields)
+        with file_steps.noted(cfg, None, path):
+            written = tags.write_tags(path, fields)
     except tags.UnsupportedContainer as exc:
         raise refuse(
             "analysis-write-failed",
@@ -292,6 +295,7 @@ def handle(job, item, cfg) -> jobs.Produced:
         # U974): a detector left naming rekordbox would hold it to rekordbox's
         # cut. ``analyze adopt`` takes rekordbox's back.
         _write_or_refuse(
+            cfg,
             path,
             {"voxlevel": level, "voxgender": gender, "voxgenderconf": conf, "voxdetector": detector},
         )

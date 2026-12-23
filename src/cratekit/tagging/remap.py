@@ -23,6 +23,7 @@ from typing import Any
 
 from cratekit.cli.output import digest_of
 from cratekit.core import config, tags, taxonomy
+from cratekit.intake import file_steps
 from cratekit.tagging import artifacts, published
 from cratekit.tagging.tag import file_genres
 from cratekit.write import hand_marks
@@ -409,7 +410,9 @@ def apply(cfg: config.Config, remap_plan: RemapPlan) -> Written:
             # MARKED SET BY HAND SINCE THE PLAN is a file moved since it too.
             moved.append(item.path)
             continue
-        if not tags.write_genre(target, item.wanted):
+        with file_steps.noted(cfg, None, target):
+            took = tags.write_genre(target, item.wanted)
+        if not took:
             failed.append(item.path)
             continue
         written += 1

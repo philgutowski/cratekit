@@ -1,0 +1,338 @@
+name = "r3013"
+pass_kind = "light"
+
+[[rows]]
+id = "A1_an_arrival_is_nobodys"
+description = "_accounted: an entry the witness did not list is the defect, as before"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+        return swiped.led(path, was.get(name), now[name])
+'''
+new = '''
+        return name in was and swiped.led(path, was[name], now[name])
+'''
+
+[[rows]]
+id = "A2_an_arrival_no_step_names"
+description = "_accounted: any entry added is another verb's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py", "tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+        return swiped.led(path, was.get(name), now[name])
+'''
+new = '''
+        return name not in was or swiped.led(path, was[name], now[name])
+'''
+
+[[rows]]
+id = "A3_a_step_held_before"
+description = "_swiped_since: a step the journal held before the rehearsal vouches too"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+        if step not in before.noted:
+'''
+new = '''
+        if True:
+'''
+
+[[rows]]
+id = "A4_a_journal_unread_at_the_start"
+description = "witness: a journal that could not be read is one that held nothing"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+        noted=None if journal is None else frozenset(journal),
+'''
+new = '''
+        noted=frozenset(journal or ()),
+'''
+
+[[rows]]
+id = "A5_a_new_folder_emptied"
+description = "_only_swiped: a folder with nothing gone or brought in it is a verb's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+    return bool(was.keys() ^ now.keys()) and all(
+'''
+new = '''
+    return all(
+'''
+
+[[rows]]
+id = "B1_a_rehearsal_notes"
+description = "noted: a step is noted while a rehearsal's own body runs"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+    if rehearsal.running():
+        yield
+        return
+'''
+new = '''
+'''
+
+[[rows]]
+id = "B2_a_failed_note_raises"
+description = "noted: a note that cannot be written ends the verb"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+            except Exception:  # noqa: BLE001 - evidence for a rehearsal, never the write's own error
+'''
+new = '''
+            except KeyError:
+'''
+
+[[rows]]
+id = "B3_the_old_name_is_not_noted"
+description = "brought: only the new name is noted"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py", "tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+    return noted(cfg, None, path, target, target.with_name'''
+new = '''
+    return noted(cfg, None, target, target.with_name'''
+
+[[rows]]
+id = "B4_the_file_beside_is_not_noted"
+description = "brought: the ._ file macOS makes beside the new name is not noted"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+    return noted(cfg, None, path, target, target.with_name(f"._{target.name}"))
+'''
+new = '''
+    return noted(cfg, None, path, target)
+'''
+
+[[rows]]
+id = "B5_no_line_is_ever_dropped"
+description = "_aged: the journal is never past its time"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+    return at is None or at < now - KEPT_FOR - SLACK
+'''
+new = '''
+    return False
+'''
+
+[[rows]]
+id = "B6_a_cut_line_swallows_the_next"
+description = "_journalled: an append does not open a line of its own"
+file = "src/cratekit/intake/file_steps.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+"\n" + json.dumps({"at": now.isoformat(), **step}) for'''
+new = '''
+json.dumps({"at": now.isoformat(), **step}) + "\n" for'''
+
+[[rows]]
+id = "C1_second"
+description = "tag second writes with no note"
+file = "src/cratekit/tagging/second_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+second.apply(plan, noting=file_steps.noting(cfg))'''
+new = '''
+second.apply(plan)'''
+
+[[rows]]
+id = "C3_retag"
+description = "tag retag writes with no note"
+file = "src/cratekit/tagging/retag.py"
+surface = "user"
+tests = ["tests/test_tag_workers.py"]
+old = '''
+    with noting(candidate.path):
+        took = tags.write_genre(candidate.path, answer)
+'''
+new = '''
+    took = tags.write_genre(candidate.path, answer)
+'''
+
+[[rows]]
+id = "C5_a_cover_repaired"
+description = "tag folder repairs a cover with no note"
+file = "src/cratekit/tagging/tag.py"
+surface = "user"
+tests = ["tests/test_tag_workers.py"]
+old = '''
+    with noting(path):
+        repair = art.repair_in_place(path)
+'''
+new = '''
+    repair = art.repair_in_place(path)
+'''
+
+[[rows]]
+id = "C6_guess"
+description = "tag guess writes with no note"
+file = "src/cratekit/tagging/guess_cli.py"
+surface = "user"
+tests = ["tests/test_tag_guess.py"]
+old = '''
+guess.write(found, noting=file_steps.noting(cfg))'''
+new = '''
+guess.write(found)'''
+
+[[rows]]
+id = "C7_an_alias"
+description = "taxonomy alias writes with no note"
+file = "src/cratekit/cli/verbs/taxonomy_word.py"
+surface = "user"
+tests = ["tests/test_taxonomy_word.py"]
+old = '''
+_retag(planned.files.of(WRITE), fresh.display, file_steps.noting(cfg))'''
+new = '''
+_retag(planned.files.of(WRITE), fresh.display)'''
+
+[[rows]]
+id = "C8_analyze_run"
+description = "analyze run writes with no note"
+file = "src/cratekit/analysis/cli.py"
+surface = "user"
+tests = ["tests/test_analysis_workers.py"]
+old = '''
+path, fields, untouched="The file is untouched", noting=file_steps.noting(cfg)
+'''
+new = '''
+path, fields, untouched="The file is untouched"
+'''
+
+[[rows]]
+id = "C10_vocals"
+description = "analyze vocals writes with no note"
+file = "src/cratekit/vocals/cli.py"
+surface = "user"
+tests = ["tests/test_vocals_cli.py"]
+old = '''
+        with file_steps.noted(cfg, None, path):
+            written = tags.write_tags(path, fields)
+'''
+new = '''
+        written = tags.write_tags(path, fields)
+'''
+
+[[rows]]
+id = "C11_the_title_a_rename_writes"
+description = "name apply writes the title with no note"
+file = "src/cratekit/write/naming_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+        with noted(cfg, None, path):
+            titled = tags.write_tags(path, {"title": rendered.title_tag})
+'''
+new = '''
+        titled = tags.write_tags(path, {"title": rendered.title_tag})
+'''
+
+[[rows]]
+id = "C12_a_rename"
+description = "name apply renames with no note"
+file = "src/cratekit/write/naming_cli.py"
+surface = "user"
+tests = ["tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+            with brought(cfg, path, target):
+'''
+new = '''
+            if True:
+'''
+
+[[rows]]
+id = "C13_repair_paths"
+description = "repair paths renames with no note"
+file = "src/cratekit/intake/repair_cli.py"
+surface = "user"
+tests = ["tests/intake/test_repair_apply.py"]
+old = '''
+        with file_steps.brought(cfg, path, target):
+'''
+new = '''
+        if True:
+'''
+
+[[rows]]
+id = "C14_a_landing"
+description = "intake land moves with no note"
+file = "src/cratekit/intake/landing.py"
+surface = "user"
+tests = ["tests/test_landing.py"]
+old = '''
+            with file_steps.brought(cfg, item, final):
+                os.replace(item, final)
+'''
+new = '''
+            os.replace(item, final)
+'''
+
+[[rows]]
+id = "A6_a_brought_file_gone"
+description = "assert_untouched: a file brought and gone again by nobody noted is not looked for"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py", "tests/test_swipe_files_beside_rehearsal.py"]
+old = '''
+    lost = _lost(before, swiped)
+'''
+new = '''
+    lost = set()
+'''
+
+[[rows]]
+id = "A7_the_notes_not_read_again"
+description = "_lost: a verb still taking files on is judged by the first reading of its notes"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+    if missing:
+        missing &='''
+new = '''
+    if False:
+        missing &='''
+
+[[rows]]
+id = "A8_the_file_beside_one_taken_on"
+description = "left: the ._ file that went with one a verb took on is the defect"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_file_steps_journal.py"]
+old = '''
+        if path in self.removed or (beside != path and beside in self.steps and not self.left(beside)):
+'''
+new = '''
+        if path in self.removed:
+'''
+
+[[dropped]]
+id = "C2_remap"
+description = "tag remap writes with no note"
+reason = "past the cap: the shape of C10, one with around one write"
+
+[[dropped]]
+id = "C4_a_cover"
+description = "tag folder writes a cover with no note"
+reason = "past the cap: the shape of C5 in the same verb"
+
+[[dropped]]
+id = "C9_restamp"
+description = "analyze restamp writes with no note"
+reason = "past the cap: the shape of C8, a keyword to the same writer"

@@ -556,3 +556,17 @@ def test_the_tail_over_the_real_verbs_leaves_every_title_headless_for_the_landin
         assert (meta["name"], meta["tonality"]) == (title, ""), path.name
     assert "vocal_rescore" not in held.summary
     assert not [c for c in held.checks if "vocal" in c["key"] or c["key"].endswith(".rescore")]
+
+
+def test_a_restamp_beside_a_rehearsal_is_said_to_have_moved_its_folder(
+    cfg, folder, silence, measuring, calibrated  # noqa: F811
+):
+    """R-3013: the verb keeps no session record, so the journal alone names its write."""
+    from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
+
+    path = place(folder, silence, "a")
+    envelope = queue_restamp(folder)
+    before = watched(cfg, folder)
+    code, resumed = drive(resume_argv(envelope["data"]["job_id"]))
+    assert code == int(ExitCode.OK) and energy_of(path) is not None, resumed
+    assert_said_to_have_moved(before, path)

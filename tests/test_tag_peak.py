@@ -24,6 +24,7 @@ from cratekit.organize import mirror_edits
 from cratekit.tagging import peak, peak_cli
 from cratekit.write import hand_marks, rebuild, routing_pass
 from tests import _today
+from tests._beside_a_rehearsal import assert_said_to_have_moved, watched
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DECLARED, DEEP, _closed
 from tests.test_genre_favorites import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -713,3 +714,11 @@ def test_a_run_crossing_midnight_marks_peak_with_the_day_it_read(filed, monkeypa
     cfg, _ids = filed
     _applied("1")
     assert tags.read_tag(_file(cfg, "1"), "peakhand") == hand_marks.stamp(day) == "2026-12-11"
+
+
+def test_a_peak_mark_beside_a_rehearsal_is_said_to_have_moved_its_folder(filed):
+    """R-3000: the mirror's writer notes its files for each verb that writes through it."""
+    cfg, _ids = filed
+    before = watched(cfg)
+    _applied("1")
+    assert_said_to_have_moved(before, _file(cfg, "1"))

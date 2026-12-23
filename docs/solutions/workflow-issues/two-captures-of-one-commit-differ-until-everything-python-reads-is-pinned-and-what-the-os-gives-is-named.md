@@ -58,14 +58,19 @@ Each of these looked like the last one.
    table's foreign keys in an order that changes per process, which the
    schema comparison found on its first run. The dump reads a table's
    constraints in one order.
+9. **A file's time read back inside the command that wrote it.** A verb that
+   writes a music file's tags notes the file as it stood before and after
+   (R-3000), and item 6 sets times only between commands. The stage answers
+   the nth such time as the instant and n nanoseconds. Counted, not constant:
+   a file written twice must still read as changed, or its note is not made.
 
 ## What to do
 
-Read the diff, find which of the eight it is, and if it is a ninth, pin it
+Read the diff, find which of the nine it is, and if it is a tenth, pin it
 where Python reads it or record it as a capture's own word, in the stage
 (`tests/behaviour/__init__.py`) and never in the scenario. A pinned name asks
 whether the pins are on each time it is called, so a reference that outlives
 the scenario is the real thing again. Do not scrub a capture: what it holds
 is what the commands printed and wrote. A file's own times read back inside
-the command that wrote it, and its change time, are not held still, and no
-shipped scenario records one.
+the command that wrote it are held still for those notes alone, and its change
+time nowhere; no shipped scenario records another.

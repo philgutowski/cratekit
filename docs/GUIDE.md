@@ -1255,14 +1255,25 @@ closes the library beside it changes nothing, and one that writes it, even
 where the write is still in the database's log, ends the rehearsal
 `rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
 to plan again. A rehearsal that watches the music folders says the same of a
-folder whose only change is what a `crate swipe apply` pass did to its files
-meanwhile, run by the swipe service or at the terminal: a disliked track's file
-gone to the Trash (R-2971), in the pass that took its row out or a later one that
-finished it, and a file given a genre, an energy band or a Peak mark chosen on the
-phone (R-2987). The pass's own record notes each file as it was and as it left it,
-so a watched folder that moved in any other way, a file another verb wrote or a
-person moved, or the same file written by anything else too, is refused as a
-defect to report. A rehearsal that lists the library state reads the phones'
+folder whose only change is what another command did to its files meanwhile and
+noted. A `crate swipe apply` pass, run by the swipe service or at the terminal,
+notes a disliked track's file gone to the Trash (R-2971), in the pass that took
+its row out or a later one that finished it, and a file given a genre, an energy
+band or a Peak mark chosen on the phone (R-2987). `crate tag set`, `tag rows`,
+`tag suggest`, `tag peak`, `analyze adopt`, the account's edits taken into
+rekordbox by a sync pass, `intake unland` and `tag campaign`'s rows and suggest
+steps note theirs too (R-3000), each in its own session record. A command that keeps no such record
+notes its files in a journal of their own, `file_steps.jsonl` in the
+installation's state folder, which `crate restore list` never shows and which
+keeps a step two days at least (R-3013): `tag second`, `tag remap`, `tag retag`, `tag folder`,
+`tag guess`, `taxonomy alias` and `tag campaign`'s words step, `analyze run`, `analyze restamp` and `analyze
+vocals`. A file brought to a new name is noted there too, its old name and its
+new one, by `name apply`, `repair paths` and `intake land`. Each note holds the
+file as it was and as the command left it, so a watched folder that moved in any
+other way is refused as a defect to report: a file written, moved or added by a
+command that notes none, `crate delete review`, `adopt apply`, `intake shelve` or
+a download into staging among them, one a person moved, or the same file written
+by anything else too. A rehearsal that lists the library state reads the phones'
 answers store the same way (R-2961): a phone's request that only reads changes
 nothing, and one that writes it, an answer, a deal or a pairing, ends the
 rehearsal with the same refusal, saying the phones' answers store moved, with
@@ -1270,8 +1281,13 @@ the backup acknowledgment when that moved too, since the swipe service mints
 one before it applies answers. A backup acknowledgment minted by something else
 while the rehearsal ran, the menu bar app, a phone's landing approval or a
 session, ends it with the same refusal too (R-2973), saying the acknowledgment
-moved, to plan again, and to report it if nothing else was minting one. Any other library state file that
-changed, or an acknowledgment the rehearsal minted itself, is still refused as a
+moved, to plan again, and to report it if nothing else was minting one. So does
+what a `crate swipe apply` pass or `crate tag set` wrote there while the database
+stayed as it was, a genre marked by hand, or an energy level written, on a file alone
+(R-3001): its session record, the snapshot it took, an old snapshot its close pruned,
+and the state files it rewrote, each only where that record accounts for it.
+Any other library state file that changed, one of those written by anything else
+too, or an acknowledgment the rehearsal minted itself, is still refused as a
 defect to report. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
@@ -1706,7 +1722,10 @@ crate match run /path/to/tracklist.txt
   playlists and the account mirror, its INBOX batches included, leave that
   playlist out, each naming the command to run again a few minutes later.
   Tracks Tidal truly withholds are said as before. The old list can also be as
-  long as the count, after a change that added as many as it took off: `label
+  long as the count, after a change that added as many as it took off, or short of it
+  only by a withheld track at the playlist's end. Each question below is asked of both,
+  one request for each hundred tracks, but for a removal, which refuses any list short of
+  its count: `label
   prune` and `export prune` ask once more before they call a track already off,
   and every verb taking tracks off a playlist asks once more before it takes
   any, refusing with nothing more taken off that playlist or recorded for it: what
@@ -1717,10 +1736,11 @@ crate match run /path/to/tracklist.txt
   downloaded playlist that says one of its tracks is filed. `export set` and the set builder
   ask once more before they say you took a track off, and the account mirror before
   it reads one as your edit, or removes a batch that left INBOX or says you took a
-  track off it, though not yet before it says you put one in.
+  track off it or put one in.
   `sync removed` asks once more where a track a pass downloaded from the playlist is
-  missing, and `organize` and `export archive` where one `export set` added is, before
-  either calls it taken off. A track you moved off
+  missing, and of every synced playlist before it offers a row, and `organize` and
+  `export archive` where a track `export set` added is missing, and before either files
+  a set as taken because the library holds its tracks. A track you moved off
   another genre playlist, or off All Favorites, waits for the next run too.
   `organize` leaves out the whole label whose playlist it was, its other years
   and dated playlist with it. A `LIBRARY` debris playlist is not removed while
@@ -2793,7 +2813,12 @@ not been measured.
   with the track count and the last updated stamp the account listed just
   before the read, so running `crate sync removed` again, with or without a
   higher ceiling, reads only what is left, and the stop says how many are
-  held. A held read is used for six hours after it was made, and only while
+  held. **A run about to offer a row reads each synced playlist once more** and asks
+  Tidal whether that list is from before a change (R-3008), since an old one can lack a
+  track you put on it since: on an account of 717 synced playlists about 5,250 calls in
+  all, five hours at the default line, where a run that offers nothing makes about 2,270.
+  That is held as well, so a stop there goes on with the playlists still to ask, and the
+  stop says how many. A held read is used for six hours after it was made, and only while
   the account still lists the playlist with that count and stamp, so a
   playlist you or Cratekit wrote since is read again. `crate sync pair` keeps
   its own reads in the same file (U1115), and a read either makes keeps the
@@ -2801,11 +2826,11 @@ not been measured.
   when it holds as many tracks as the account counts and the stamp is at
   least half an hour old, since the service serves a playlist's old tracks for
   minutes after a change; a playlist changed lately is read on every run until
-  then. A playlist the account lists with no stamp, one it does not list,
+  then, twice where a row would be offered. A playlist the account lists with no stamp, one it does not list,
   one that holds a track twice (its count then differs from the tracks
   read), the hearts, and a playlist gone, unreadable, short or empty are read
   on every run. Runs that need more than the hour's line of 1,125 calls go on in the
-  next hour, and the one after, with nothing read twice, as long as the whole
+  next hour, and the ones after, with no held read made again but to ask about it, as long as the whole
   read and your answer at the gate come within the six hours. The plan, and
   the gate when it asks, say how many playlists were taken from held reads.
   `crate swipe unlist` reads and holds the same reads, each held with its
@@ -3448,7 +3473,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   took off is as long as the count, so for six hours after a pair's sync a list
   that is not the one its last write left is asked about once more, and one that turns
   out old is left out the same way, saying the pair `was synced lately and served`
-  other tracks (R-2942). A change of your own on Tidal still syncs, though it can
+  other tracks (R-2942). One short of its count is asked about the same way, and is
+  left out saying how many it declares and served (R-3007). A change of your own on Tidal still syncs, though it can
   wait while Tidal serves the list two ways. Where only the first track differs
   from what that sync left, no second read tells an old list from a change made on
   Tidal, so the pair waits either way (R-2964): the message says it `served
@@ -3457,7 +3483,7 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   you swapped the first track on Tidal yourself, or Tidal
   relinked it to a new release, it syncs once six hours have passed since the
   pair's last sync. An order still owed stays owed until then. If the read
-  turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
+  turns stale after the plan, the write stops with nothing more written. Nothing new served by any of these means Tidal
   withholds the missing tracks, which `sync pair` says, removing and reordering
   nothing on that playlist. One new track put at the very front can still read
   as withheld: if you just added it, answer `skip` and run it again later.
@@ -4547,9 +4573,16 @@ does not hold the batch: it is filed, and its playlist kept and named after.
   read as one you added, so nothing is filed or retagged for it, unless Tidal dates it more than an hour after the mirror asked: then you put it
   there, and it is taken as your edit. One you put there yourself within that hour,
   where the mirror's own add never landed, or where you had moved that add away and
-  put it back, cannot be told from the mirror's. This covers what the mirror adds: if
-  it stopped after taking a track off another playlist of the same folder, the next
-  organize can still read that removal as yours, so read its `mirror-edits` lines.
+  put it back, cannot be told from the mirror's.
+- A track the mirror took off a playlist is its own removal too, though a later write of
+  the same folder failed or the removal's own call raised after it landed (R-3004): a row
+  you file back is mirrored there again, and one you unfile is not filed back. Where the
+  removal raised and had not landed, a track you take off there yourself before the next
+  organize cannot be told from the mirror's, so if rekordbox files it there it is put back
+  once. If the removal's own call raised after it landed, a track you put back on Tidal before
+  the next organize is taken off again unless rekordbox files it there. And if Tidal still
+  serves the list from before the removal to the next organize, the one after can read the
+  removal as yours, so read its `mirror-edits` lines.
 - A track Tidal refused to add to a mirrored playlist is checked once each
   organize, one read per track on the plan's request line. When Tidal no
   longer has it or will not play it, its row is matched again by its ISRC:
@@ -6311,7 +6344,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, the tag write log (`tag_writes.jsonl`), the latest pass's timings (`pass_timings.json`), the owned whole playlists passes left (`owned_left.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, the tag write log (`tag_writes.jsonl`), the music file steps a rehearsal reads (`file_steps.jsonl`), the latest pass's timings (`pass_timings.json`), the owned whole playlists passes left (`owned_left.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |

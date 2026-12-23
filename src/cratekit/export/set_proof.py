@@ -34,7 +34,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from cratekit.acquire import listing as provider_listing
 from cratekit.acquire import match
@@ -45,6 +45,9 @@ from cratekit.core.exit_codes import Remedy
 from cratekit.export.set_common import _ARCHIVE, set_name
 from cratekit.modules.outbound import ledger, sets
 from cratekit.sync import mark_cli, mark_record
+
+if TYPE_CHECKING:
+    from cratekit.intake import cli as intake_cli
 
 #: What answers for a set, one word each. The first three are proofs.
 INTAKE = "intake"
@@ -200,10 +203,27 @@ class Proofs:
         found = self._once("catalogue", lambda: catalogue.resolve(self._cfg))
         # A TRACK EXPORT SET ADDED AND IT LACKS IS CALLED TAKEN OFF, so an old list as
         # long as the count is asked about there (R-2998).
+        again = "run crate organize again"
         listing = intake_cli.list_playlist_readable(
-            found, recorded.remote_id, again="run crate organize again",
-            doubt=provider_listing.lacking(recorded.added),
+            found, recorded.remote_id, again=again, doubt=provider_listing.lacking(recorded.added),
         )
+        proof = self._judged(name, recorded, lead, listing)
+        if not proof.proven or recorded.added - set(listing.order):
+            return proof
+        # ONE THAT LACKS NOTHING ADDED CAN STILL BE FROM BEFORE A TRACK WAS PUT ON
+        # (R-3008), so a set about to be proven is listed again and asked about.
+        again_listed = intake_cli.list_playlist_readable(
+            found, recorded.remote_id, again=again,
+            doubt=lambda ids: provider_listing.every_page(len(ids)),
+        )
+        return proof if again_listed == listing else self._judged(name, recorded, lead, again_listed)
+
+    def _judged(
+        self, name: str, recorded: ledger.SetPlaylist, lead: str, listing: intake_cli.Readable
+    ) -> Proof:
+        """The library's answer over one listing of the set's playlist."""
+        from cratekit.intake import cli as intake_cli  # noqa: PLC0415 - only a waiting set lists
+
         if not listing.order:
             said = f"{lead}, and its playlist lists no track, so nothing says it was downloaded"
             return Proof(name, WAITING, f"{said}; {_way_on(name)}")

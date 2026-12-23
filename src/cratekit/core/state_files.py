@@ -1298,6 +1298,13 @@ STATE_FILES: tuple[StateFile, ...] = (
         "never on the music volume, so no backup carries it; rows age out after 90 days.",
     ),
     _installation(
+        "file_steps", "file_steps.jsonl",
+        "R-3013: one line per music file a verb with no session record wrote, took away or "
+        "brought, as it was and as it became, so a rehearsal beside it reads the folder as moved. "
+        "Installation-scoped, never in the library state a rehearsal lists, nor in the session "
+        "log a restore lists; a later note drops lines over two days old once one is over three, and losing it loses only that wording.",
+    ),
+    _installation(
         "pass_timings", "pass_timings.json",
         "U1127: the latest sync pass's timing record, each step's start, end and seconds and "
         "each verb an attended pass ran after it, shown by sync land --timings. It describes "

@@ -1120,6 +1120,8 @@ QUALIFIED_MUTATIONS = frozenset(
         "restore_retention.prune",
         "restore_retention.prune_after_write",
         "restore_retention.retention_plan",
+        # The same close, naming in its own record the captures it pruned.
+        "session._record_pruned",
         "rb_copies.snapshot_db",
         "rb_probes._candidate_app_paths",
         # U978: the rekordbox version record, written at a write open and after a commit.

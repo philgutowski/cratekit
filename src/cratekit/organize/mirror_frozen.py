@@ -37,8 +37,8 @@ if TYPE_CHECKING:
 
 #: The frozen record's own schema version, raised whenever the record gains a
 #: field, so an older record is planned afresh rather than read with that field
-#: lost: 8 since R-2986 froze each playlist's unconfirmed adds.
-VERSION = 8
+#: lost: 9 since R-3004 froze each playlist's removals not answered for.
+VERSION = 9
 
 #: How long a frozen plan is kept once another is written.
 KEPT_DAYS = 7
@@ -72,6 +72,9 @@ class Frozen:
     #: Each playlist's unconfirmed adds as the gate's plan read them (R-2986),
     #: ``folder -> title -> track -> when asked``, read with the snapshot too.
     unconfirmed: Mapping[str, Mapping[str, Mapping[str, str]]] = field(default_factory=dict)
+    #: Each playlist's removals not answered for, as the gate's plan read them (R-3004),
+    #: ``folder -> title -> tracks``, read with the snapshot they are still in.
+    removing: Mapping[str, Mapping[str, frozenset[str]]] = field(default_factory=dict)
     #: Each step of the area as the gate showed it (U222), by its key.
     steps: Mapping[str, Shown] = field(default_factory=dict)
     #: Whether a gate showed this plan, or a run that applies planned it afresh
@@ -149,9 +152,9 @@ def _library_of(data: Mapping[str, Any]) -> Any:
 
 
 def _titles(value: Any) -> frozenset[str]:
-    """Frozen titles, refused as unreadable unless a list of text: a string is no list."""
+    """Frozen titles or tracks, refused as unreadable unless a list of text: a string is no list."""
     if not isinstance(value, list) or not all(isinstance(one, str) for one in value):
-        raise ValueError(f"a folder's present titles are {value!r}, not a list of text")
+        raise ValueError(f"a folder's titles or a playlist's removals are {value!r}, not a list of text")
     return frozenset(value)
 
 
@@ -208,6 +211,10 @@ def freeze(
         },
         "unconfirmed": {
             name: {title: dict(one.unconfirmed) for title, one in sorted(folder.playlists.items())}
+            for name, folder in sorted((recorded or {}).items())
+        },
+        "removing": {
+            name: {title: sorted(one.removing) for title, one in sorted(folder.playlists.items())}
             for name, folder in sorted((recorded or {}).items())
         },
         "steps": {step.key: _shown_json(step) for step in steps},
@@ -289,13 +296,17 @@ def load(cfg: config.Config, run_id: str) -> tuple[Frozen | None, str]:
         agreed = _agreed_of(data["agreed"])
         placed = _placed_of(data["placed"])
         unconfirmed = _placed_of(data["unconfirmed"])
+        removing = {
+            str(name): {str(title): _titles(tracks) for title, tracks in titles.items()}
+            for name, titles in data["removing"].items()
+        }
         steps = _steps_of(data["steps"])
         shown = data["shown"]
         if not isinstance(shown, bool):
             raise ValueError(f"whether a gate showed it is {shown!r}, not true or false")
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         return None, f"the frozen mirror plan of run {run_id} is not one this build reads ({exc})"
-    return Frozen(library, matches, agreed, placed, unconfirmed, steps, shown), ""
+    return Frozen(library, matches, agreed, placed, unconfirmed, removing, steps, shown), ""
 
 
 def _text(value: Any, what: str) -> str:
@@ -365,7 +376,8 @@ def overlay(recorded: Mapping[str, ledger.MirrorFolder], frozen: Frozen) -> dict
             held = then.get(title)
             if held is not None and held[0] == one.remote_id:
                 asked = frozen.unconfirmed.get(name, {}).get(title, {})
-                one = replace(one, agreed=held[1], unconfirmed=asked)
+                taking = frozen.removing.get(name, {}).get(title, frozenset())
+                one = replace(one, agreed=held[1], unconfirmed=asked, removing=taking)
             playlists[title] = one
         folders[name] = replace(folder, playlists=playlists, placed=frozen.placed.get(name, folder.placed))
     return folders

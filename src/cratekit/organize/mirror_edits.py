@@ -31,7 +31,6 @@ Layer: modules.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -1296,7 +1295,6 @@ def _month_rows(placed: Any) -> dict[str, str]:
 def write(
     cfg: config.Config, db: Any, approved: Planned, *, tree_id: str, registry: Any, intake_id: str = "",
     workflow: str = WORKFLOW, files: bool = True,
-    noting: Callable[[Any, Path], AbstractContextManager[None]] | None = None,
 ) -> Applied:
     """Write every change in one guarded session on the write handle ``db``, and read it back.
 
@@ -1309,8 +1307,9 @@ def write(
     joins and leaves (R-2917) are admitted, so a caller cannot leave a genre
     edit's file behind its row.
 
-    ``noting`` is ``swipe apply``'s alone (R-2987): what notes each file written
-    in this session's record, for a rehearsal that watches the folder beside it.
+    Each file written is noted in this session's record, for a rehearsal that
+    watches the folder beside it (:mod:`cratekit.intake.file_steps`), and the
+    fingerprint after the rows, for one that lists the library state (R-3001).
 
     THE TREE'S OWN LATCH FIRST: the routing tree's for a genre edit, the intake
     tree's for an INBOX edit; the Favorites folder is nobody's tree, so for it alone
@@ -1318,6 +1317,7 @@ def write(
     """
     from cratekit.core import analysis_store, convergence, rb_writer, session
     from cratekit.favorites import placement
+    from cratekit.intake import file_steps
     from cratekit.modules.outbound import mirror_edits as edits
     from cratekit.organize import account_mirror
     from cratekit.write import metadata, row_baseline, trees
@@ -1358,6 +1358,7 @@ def write(
                 for one in peaks
             ]
         record, capture = trees.attached_capture(gates, cfg, db)
+        noted = file_steps.noting(cfg, record)
         # THE FILES FIRST, each read back, and only a file that took has its row
         # written, so the database never says what the file does not.
         taken: list[Change] = []
@@ -1365,7 +1366,7 @@ def write(
             if change.tree != edits.GENRE or not files:
                 taken.append(change)
                 continue
-            with nullcontext() if noting is None else noting(record, Path(change.path)):
+            with noted(Path(change.path)):
                 took = _write_tags(change)
             if took:
                 taken.append(change)
@@ -1428,7 +1429,8 @@ def write(
             raise
         _record_commit(record, cfg, done)
         if done.wrote:
-            convergence.record_fingerprint(cfg, db)
+            with noted(config.state_path("tree_convergence", cfg)):
+                convergence.record_fingerprint(cfg, db)
         if done.genre_rows:
             # So this write is never read as a hand change in rekordbox (U1026).
             row_baseline.record_genres(cfg, db, [one.content_id for one in taken if one.genre])

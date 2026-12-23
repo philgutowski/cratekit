@@ -1504,6 +1504,13 @@ written or lost.
 **Closes when:** the refusal for a library that moved names the failure it
 stands in front of. Ledger only: it costs one more rehearsal.
 
+**Amended 2026-12-23, at the review of #1818, R-3000.** The same order stands in
+front of a state file the rehearsal's own body wrote: driven with such a write
+planted in `repair numbers --rehearse` and a `tag set` beside it, the refusal
+is `rehearsal-library-moved` and names no state file, where before R-3000 the
+music folder was called the defect. No shipped body writes one, and a move of
+the live database already hid it.
+
 ---
 
 ## R-2973. A backup acknowledgment another process mints beside a rehearsal, with no answer from a phone, is still said to be the rehearsal's own write
@@ -1875,6 +1882,10 @@ dated playlist or year refuses every time, a debris copy is left, and the mirror
 person took a track off, each of which went through before. Still nothing is lost, and still unmeasured
 on Tidal.
 
+**Amended 2026-12-23, #1823.** Not only a first item. Driven at the review of R-3007 on the same stand in: a
+whole list over a hundred long with a video at its twentieth place is called stale where it is doubted, since
+the second hundred is asked by the list's own places. One short of its count is read on whatever its videos.
+
 **Closes when:** a playlist declaring a video is not asked, or is refused as the removal refuses it.
 Ledger only.
 
@@ -1972,6 +1983,14 @@ serving such a list after a mirror removal was not driven.
 
 **Closes when:** a removal by the mirror is remembered with its time, and a track
 listed again with an added time before it is not read as an edit. Ledger only.
+
+**Amended 2026-12-23, #1822 (R-3004).** The same old list also drops the mirror's word on
+a removal whose own call raised after it landed. Driven by the reviewer over the shipped
+adapter's reads and removal on a stand in provider: the next organize meets the list from
+before, its removal is refused with nothing sent, and the folder's snapshot takes the
+track as still there. Once the provider catches up, a row filed back is read as taken off
+by a person. After a stop on a later write, what came off is out of the snapshot at once,
+so the old list can read it as put there one run sooner than before; not driven.
 
 ---
 
@@ -2130,6 +2149,8 @@ that tells one. Ledger only: it closes at an attended sitting alone.
 
 ## R-3000. A music file another verb writes, or a person moves by hand, beside a rehearsal that watches its folder is still said to be the rehearsal's own write
 
+**Closed 2026-12-23, #1818.** `tag set`, `mirror-edits`, `tag peak`, `intake unland`, `tag rows`, `tag suggest` and `analyze adopt` note each music file they write in their own session record, and a watched folder those notes account for in full is refused as `rehearsal-library-moved`, saying to plan again (`docs/restart/r3000.md`). The verbs left are R-3013. A file a person moves by hand has no note and stays the defect.
+
 **Found:** building #1805, R-2987, 2026-12-23.
 
 **The mechanism.** What R-2987 left out of its scope. `rehearsal.assert_untouched` tells a folder a swipe pass
@@ -2156,6 +2177,8 @@ the board bar by (b), something false is said of what happened.
 ---
 
 ## R-3001. A file a swipe pass writes in a folder a rehearsal does not watch, the database unmoved, is still said to be the rehearsal's own write of the library state
+
+**Closed 2026-12-23, #1819.** The state files a hand mark rewrites are noted in the session record as its music files are, beside what its snapshot held and the captures its close pruned, and a rehearsal that lists the library state refuses what such a record accounts for as `rehearsal-library-moved`, saying to plan again (`docs/restart/r3001.md`). A pass the rehearsal meets part way is R-3014, and a stopped dislike's tombstone R-3015.
 
 **Found:** at the review of #1805, R-2987, 2026-12-23.
 
@@ -2224,9 +2247,17 @@ each file's own checks and its move to the Trash are the larger part.
 notes are kept apart from the removal's rows. Ledger only: a cost in time no
 measured pass pays.
 
+**Amended 2026-12-23, building #1818, R-3000.** `tag set`, `tag rows`, `tag suggest`,
+`mirror-edits` and `analyze adopt` note their files in their own records now, each
+of which holds every file's old value, so they pay it too. The notes alone, on this
+container with the test suite running beside them: 300 files 1.3 seconds, 1000
+files 10.6, 3000 files 77. No run of that size was driven.
+
 ---
 
 ## R-3004. A mirror removal that landed before a later write of the same folder failed is read next as a person's
+
+**Closed 2026-12-23, #1822.** What came off leaves the playlist's snapshot as the removal lands, and each track is named before its removal is sent, so one whose own call raised is read as the mirror's once a whole listing lacks it (`mirror.apply`, `docs/restart/r3004.md`).
 
 **Found:** while building R-2992, #1810, 2026-12-23.
 
@@ -2297,6 +2328,8 @@ current one, as R-2975 says. Ledger only: a wait on one pair, said, and nothing 
 
 ## R-3007. An old list one short of its count because the playlist's last track is withheld is not asked about, so it still retires a playlist, vouches for a debris copy and proves a set
 
+**Closed 2026-12-23, #1823.** A doubted list short of its count is read on from its second place to the playlist's end, and the answers joined must be the list without its first track, or the whole of it where the first place is the withheld one (`short_start_is_stale` in `src/cratekit/acquire/listing.py`, `docs/restart/r3007.md`). An old list that is the playlist without its first place still reads as right, as a swap of the first track alone does (R-2988).
+
 **Found:** at the review of R-2998, #1817, 2026-12-23.
 
 **The mechanism.** Every reader that doubts a list asks past its start only where the list is not short
@@ -2322,6 +2355,8 @@ account with a track nobody was shown.
 ---
 
 ## R-3008. `sync removed` takes another synced playlist's old list as lacking a track that is on it, and the set proof and a batch that left INBOX an old list that lacks nothing recorded
+
+**Closed 2026-12-23, #1824.** Each is asked as written above, every synced playlist where a row would be offered: 5,248 requests in place of 2,269 on a stand in of 717 playlists (`docs/restart/r3008.md`).
 
 **Found:** while building R-2998, #1817, and at its review, 2026-12-23.
 
@@ -2409,3 +2444,182 @@ no move sent, as one beside an add not known is, driven through `sync pair`. An 
 order a person made in rekordbox is undone.
 
 **Closed 2026-12-23, #1828.** The order owed is recorded as begun with no move sent and nothing else is kept, so the next new sync that is served the playlist as it stands leaves rekordbox's order as it is and sends it (`pair_write._write_account`, `docs/restart/r3011.md`). `tests/test_sync_pair_failed_add_request.py` drives it. An old list served then still loses it, and so can a second stop over an earlier one; both are filed apart.
+
+---
+
+## R-3012. After a mirror removal whose own call raised, what a person does to that track on the account before the next organize can be read as the mirror's
+
+**Found:** while building R-3004, #1822, 2026-12-23.
+
+**The mechanism.** A removal that raised leaves its tracks named on the playlist. The
+account dates no removal, so a named track gone from the listing is read as the mirror's
+whether the mirror or a person took it off, and one listed again is read as never taken
+off, though its added time could say it was put back since.
+
+**Measured cost.** Driven through organize on the disposable library and the strict fake.
+The removal raised and never landed, the row was filed back in rekordbox, and a person took
+the track off on the account: the mirror puts it back once, and a second removal is read as
+theirs. A track put back after one that landed is taken off again, as it was before R-3004.
+
+**Closes when:** a named track listed with an added time later than the removal was sent is
+read as put there by a person. The removal half cannot be told from the account. Ledger only.
+
+---
+
+## R-3013. A music file written by a verb that keeps no session record, or brought to a new name by any verb, beside a rehearsal that watches its folder is still said to be the rehearsal's own write
+
+**Closed 2026-12-23, #1830.** A verb with no session record notes its files in a journal in the installation's state, which `crate restore list` never shows, and a rename or a landing notes the old name and the new. The verbs and arrivals still unnoted are R-3018.
+
+**Found:** building #1818, R-3000, 2026-12-23.
+
+**The mechanism.** What R-3000 left. A verb notes a music file in the session
+record its write already keeps, and these keep none: `crate delete review`,
+`tag second`, `tag remap`, `tag retag`, `tag folder`, `tag guess`, `analyze run`,
+`analyze vocals`, `adopt apply` with its revert, `name apply`, and
+`taxonomy alias`, the words step of `tag campaign` with it. `acquire bandcamp-fetch`
+and `acquire fallback` tag files in staging, which `intake land --rehearse` watches. A restore's file half keeps one and is
+core's, which may not reach the notes. A record opened for the note alone would
+stand in `crate restore`'s list with nothing to restore. And a file that arrives
+at a name the witness did not list is nobody's, whoever brought it: `intake
+land`, `intake shelve`, `name apply`, `repair paths` and the keeping of one
+recording of two.
+`tests/test_music_file_writers.py` names each writer of a tag, of cover art or of a Trash move,
+as one that notes or one left; it reads no rename.
+
+**Measured cost.** Driven with `tag second`'s writer beside a witness of the
+music folder, with `tag campaign` retagging a word's files, and with a tag
+written in a staging folder a landing's rehearsal watches: `internal-error`, "a
+rehearsal changed the live folder". The others were read and not driven. Nothing is lost; the person is told something
+false and rehearses again. How often it happens on the Mac is unmeasured.
+
+**Closes when:** a verb with no record has somewhere to note a file that
+`crate restore` does not list, and a file's arrival is noted as its leaving is.
+It meets the board bar by (b), something false is said of what happened; the
+tag writers a sitting runs most are the ones taken.
+
+---
+
+## R-3014. A rehearsal that begins or ends while a swipe pass is part way through still calls the state the pass writes its own write
+
+**Found:** building #1819, R-3001, 2026-12-23.
+
+**The mechanism.** R-3001 lets a swipe pass's session record vouch for the
+library state the pass wrote only where the record is new since the rehearsal
+began and holds a step. A pass opens its record, takes its snapshot, and notes
+its first step at its first file, so a rehearsal that ends before that finds a
+record with no step and a snapshot no record names yet. One that begins after
+the record was opened finds the record there already, and changed. Both keep
+the defect. So does a pass that raised, whose record is abandoned, since any
+process may abandon a dead one's, and a library's very first gated session,
+which also writes `local/volume.json` before its record opens. It is the wider
+form of R-3002, which is the instant between one file and its note.
+
+Two writes of a pass are named by no record, found at the review of #1819: a
+prune that fails part way, which names none of the captures it had taken, and
+the flag a pass raises in `coupled/tree_convergence.json` before its session
+opens, where it finds the database restored outside Cratekit. And a record the
+rehearsal's body rewrote other than through `session.write_record`, as no code
+here does, is still read as the pass's.
+
+**Measured cost.** Driven by asking the check over a record with no step, over
+one the library held before, over an abandoned one, over a prune made to fail at
+its second capture, and beside a database whose update count was put back: `internal-error`, the
+rehearsal's own write. Nothing is lost, and the refusal is the one given before
+R-3001. How long a pass spends before its first step on the library's volume,
+which is the copy of the database, is unmeasured.
+
+**Closes when:** the holder a record names, another process still running, is
+read as evidence for a pass under way, with the snapshot tied to it before it is
+attached. Ledger only until it is seen: it needs the two to overlap by an edge.
+
+---
+
+## R-3015. The tombstone a later swipe pass writes for a stopped dislike, in a folder a rehearsal does not watch, is still said to be the rehearsal's own write
+
+**Found:** building #1819, R-3001, 2026-12-23.
+
+**The mechanism.** A pass that stopped after a disliked row left the collection
+leaves its file to a later pass, which trashes it with the database as it was.
+That pass opens no session of its own: it adds its step to the record of the
+removal, which the library held before the rehearsal began, and it writes the
+version's tombstone, `coupled/tombstones.json`. `rehearsal_scoped.assert_state_untouched`
+excuses a record only where it is new, and no step names the tombstones, so
+both files are said to be the rehearsal's own write where it watches no folder
+that moved. The music file itself is told apart by R-2987.
+
+**Measured cost.** Driven on a disposable library through the real service, a
+dislike stopped before its file and finished beside the check: `internal-error`,
+"a rehearsal changed the live library state", naming the record and the
+tombstones. Nothing is lost; the person is told something false and rehearses
+again. It takes a pass that stopped part way, so it is rare, and how often it
+happens on the Mac is unmeasured.
+
+**Closes when:** the tombstones are noted beside the file they are written for,
+and each step also keeps its record as it stood before it, so a record the
+witness listed is followed as any other file is. It meets the board bar by (b),
+something false is said of what happened.
+
+---
+
+## R-3016. `sync removed` offers a row on the hearts' list alone, which is never asked about past its start
+
+**Found:** at the review of #1824, R-3008, 2026-12-23.
+
+**The mechanism.** A heart keeps a track, so an offer rests on the hearts as on every synced
+playlist. `read_hearts` in `src/cratekit/sync/removed.py` reads them once and asks nothing, so a
+list from before a heart was put on, as long as the count, lacks it.
+
+**Measured cost.** Driven on a stand in, before R-3008 and after: a track taken off its playlist and
+hearted was offered on the old hearts. No provider was seen serving hearts so.
+
+**Closes when:** the hearts are asked past their start where a row would be offered, as the playlists
+are. Ledger only: the state was never seen, and the row still stops at its gate.
+
+---
+
+## R-3017. A `sync removed` with a row to offer reads each playlist the store cannot hold twice on every run, so over a hundred of them never pass the default ceiling
+
+**Found:** at the review of #1824, R-3008, 2026-12-23.
+
+**The mechanism.** A playlist listed with no stamp, written in the last half hour, or holding a track
+twice (R-2005) is never held, so every run reads it, and since R-3008 reads it once more to ask about
+it where a row would be offered.
+
+**Measured cost.** On a stand in at three calls a playlist, 110 with no stamp stopped at the 500 call
+ceiling on four runs in a row, the stop saying a rerun reads only the rest; before, 337 calls reached
+the gate, and about 160 would have stopped the same. A raised `--calls`, which the stop's next command
+names, passes it. Sitting 112 read 42 such playlists on the measured account.
+
+**Closes when:** the stop says how many cannot be held, or the ask of one read in the same run needs no
+second listing. Ledger only: a raised ceiling passes it, and no account was seen holding that many.
+
+---
+
+## R-3018. A music file taken away by `crate delete review`, written by `crate adopt apply` or a restore, tagged or downloaded into staging, or moved with its whole folder by `crate intake shelve`, beside a rehearsal that watches its folder is still said to be the rehearsal's own write
+
+**Found:** building #1830, R-3013, 2026-12-23.
+
+**The mechanism.** What R-3013 left. The journal (`file_steps.jsonl`) takes any step
+a verb hands it, so each of these is a call not yet made: the files `crate delete
+review` trashes; `adopt apply` and its revert, in `adopt/revert.py`; `acquire
+bandcamp-fetch` and `acquire fallback`, which tag and rename in staging, and every
+download that lands a file there, which `intake land --rehearse` watches; a staged
+file converted or set aside as the second copy of one recording; and the parts `master
+split` writes. A restore's file half is core's, which may not reach the notes.
+`intake shelve` renames a whole folder, and a step names one file.
+`tests/test_music_file_writers.py` lists each of them as left, with why, but the
+files copied or encoded into place, which it does not read.
+
+A new folder a verb brought files to is that verb's only where every entry in it is a
+file the verb brought, so one holding a further new folder stays the defect. So does a folder under the
+watched one that ends with the names it began with, a file brought to it and taken out
+again or one put where another was, each step noted.
+
+**Measured cost.** `tag second` and `name apply` were driven before the change and
+answered `internal-error`, "a rehearsal changed the live folder"; those left take the
+same path and were read, not driven. Nothing is lost: the person is told something
+false and rehearses again.
+
+**Closes when:** each writer in `LEFT` and `RENAMES_LEFT` whose folder a rehearsal
+watches notes its files, driven beside one. Ledger only until a sitting meets it, since
+the verbs a sitting runs most are taken.

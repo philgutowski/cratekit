@@ -19,6 +19,7 @@ from typing import Any
 from cratekit.cli.output import Envelope, confirm_gate, load_config
 from cratekit.core import active_taxonomy
 from cratekit.core.cause import Outcome, refuse
+from cratekit.intake import file_steps
 from cratekit.tagging import plan_verbs, second
 from cratekit.tagging.plan_verbs import counted, named, warning
 
@@ -220,7 +221,7 @@ def tag_second(ctx) -> Envelope:
         return ctx.envelope(data=data, outcome=Outcome.NO_OP, warnings=_left(plan))
 
     def apply() -> second.Written:
-        written = second.apply(plan)
+        written = second.apply(plan, noting=file_steps.noting(cfg))
         assert_written(written)
         return written
 

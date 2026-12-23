@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import Path
@@ -33,6 +34,7 @@ from cratekit.adopt.plan import Placements
 from cratekit.cli.output import digest_of
 from cratekit.core import config, tags, taxonomy
 from cratekit.core.cause import CratekitError, refuse
+from cratekit.intake import file_steps
 from cratekit.tagging import file_half, rows, searchers
 from cratekit.tagging.tag import PublishedGenre, Searcher, SearchHit
 from cratekit.write import hand_marks, metadata, trees
@@ -877,11 +879,14 @@ class FilesWritten:
         return not (self.moved or self.failed or self.wrong)
 
 
-def write_files(plan: SuggestPlan, *, on: date | None = None) -> FilesWritten:
+def write_files(
+    plan: SuggestPlan, *, on: date | None = None, noting: file_steps.Noting = nullcontext
+) -> FilesWritten:
     """Write each planned genre onto its file and read it back, a ``--set`` pick
     with its hand mark for ``on``, today when not given. EACH FILE IS READ
     AGAIN FIRST, and one carrying a genre by now is named and left. Nothing
-    raises for one file. REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1179)."""
+    raises for one file. REFUSED WHILE A REHEARSAL HOLDS THE FILE HALF (U1179).
+    Each write runs inside ``noting`` of its file."""
     file_half.assert_free(len(plan.writes))
     read_back: list[str] = []
     moved: list[str] = []
@@ -899,7 +904,9 @@ def write_files(plan: SuggestPlan, *, on: date | None = None) -> FilesWritten:
         fields: dict[str, object] = {"genre": item.genre}
         if item.chosen:
             fields[hand_marks.mark_of("genre")] = hand_marks.stamp(on)
-        if not tags.write_tags(target, fields):
+        with noting(target):
+            wrote = tags.write_tags(target, fields)
+        if not wrote:
             failed.append(item.content_id)
             continue
         if rows._file_word(target)[0] != item.genre or (
