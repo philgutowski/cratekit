@@ -95,7 +95,8 @@ else. Nothing is scrubbed out of a capture to arrange this: what a capture
 holds is what the commands printed and wrote. What is not covered is a file's
 own times read back within the command that wrote it: a verb's note of a music
 or state file it wrote records them, and the stage counts those (R-3000); its
-digest of a snapshot is taken there without them.
+digest of a snapshot is taken there without them, and the size it keeps of the
+session record it is written into reads 0 there (R-3015).
 
 A byte count taken over files that hold those words moves
 with their length: a rehearsal record counts the bytes of the library state it
