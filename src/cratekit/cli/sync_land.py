@@ -1244,7 +1244,7 @@ def _continued_only(
     than an empty one. Answers their identifiers, so a new pass a stop names keeps
     its ``--only`` though the command that continued this one gave none.
     """
-    if not only and run_id not in _land_runs_of([run_id], ONLY_ROLE):
+    if run_id not in _land_runs_of([run_id], ONLY_ROLE):
         return tuple(only)
     took = _pass_playlists(cfg, run_id)
     if not took:

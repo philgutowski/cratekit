@@ -223,7 +223,14 @@ def named_ids(
                 "name each playlist by its URL, its id or its exact name on the account",
             ),
             origin=("sync.playlists",),
-            detail={"unknown": list(unknown), "shared": shared},
+            detail={
+                "unknown": list(unknown),
+                "shared": shared,
+                # Why the pass would not take each, empty for a new one.
+                "shared_reasons": {
+                    one: str((reasons or {}).get(one) or "") for ids in shared.values() for one in ids
+                },
+            },
         )
     return named
 
@@ -588,6 +595,19 @@ def _run_of(job: jobs.Job | None) -> str:
     return str(((job.payload if job is not None else None) or {}).get("run_id") or "")
 
 
+def jobs_over(
+    store, cfg: config.Config, *, handler_key: str
+) -> tuple[frozenset[str], frozenset[str]]:
+    """The playlists an open intake job holds, and those whose newest finished job a
+    pass queued, so a second job over either would take the same tracks again (U1184)."""
+    found = playlist_jobs(store, cfg, handler_key=handler_key)
+    return open_playlists(found), frozenset(
+        identity
+        for identity, over in _holders(found).items()
+        if _run_of(_holder(Excluded.RECORDED, over))
+    )
+
+
 def _landed_step(cfg: config.Config, named: str, run_id: str) -> str | None:
     """The way on for a playlist whose pass already landed, or None while it has not (R-2859).
 
@@ -610,7 +630,8 @@ def _landed_step(cfg: config.Config, named: str, run_id: str) -> str | None:
         return None
     return (
         f"{named} was taken by the pass under run {run_id}, which already landed, so "
-        f"continuing that pass lands nothing; it waits for its mark: {command}"
+        f"continuing that pass lands nothing; it waits for its mark: {command} (which "
+        f"leaves it alone while a track of it is still missing; the next pass lists that)"
     )
 
 
@@ -706,8 +727,6 @@ def _all_taken(
                     "name": names.get(playlist_id, ""),
                     "typed": (sweep.named or {}).get(playlist_id, ""),
                     "reason": str(reason),
-                    # The pass that holds it, empty for a job queued by hand or none.
-                    "pass_run": _run_of(_holder(reason, (holders or {}).get(playlist_id, ()))),
                 }
                 for playlist_id, reason in refused.items()
             }

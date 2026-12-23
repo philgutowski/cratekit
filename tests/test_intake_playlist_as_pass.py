@@ -10,14 +10,19 @@ playlist here is made up.
 
 from __future__ import annotations
 
+import io
+import json
 from datetime import datetime, timezone
 
 import pytest
 
+from cratekit import cli
 from cratekit.cli import gates, registry, sync_land
 from cratekit.cli.verbs import intake_playlist
 from cratekit.core import jobs, provider_gate, rb_writer
+from cratekit.core.cause import refuse
 from cratekit.core.exit_codes import ExitCode
+from cratekit.favorites import placeholders
 from cratekit.intake import cli as intake_cli
 from cratekit.intake import land_cli, missing_cli
 from cratekit.label import catalogue
@@ -219,10 +224,20 @@ def test_a_preflight_stop_names_the_same_pass_of_one(machine, monkeypatch, tail)
             "2 were named: 'pl-1', 'Basement Tools'",
             "take them together in one pass: crate sync land --only pl-1 --only 'Basement Tools'",
         ),
+        (
+            ["intake", "playlist", "pl-1", "--as-pass", "pl-2"],
+            "2 were named: 'pl-1', 'pl-2'",
+            "take them together in one pass: crate sync land --only pl-1 --only pl-2",
+        ),
+        (
+            _as_pass("Basement", "Tools"),
+            "2 were named: 'Basement', 'Tools'",
+            "or, if they are one name, quote it: crate intake playlist 'Basement Tools' --as-pass",
+        ),
         (_as_pass(), "names no playlist", "name one account playlist by its URL"),
         (_as_pass(" "), "names no playlist", "name one account playlist by its URL"),
     ],
-    ids=["favorites", "job", "job-alone", "two", "none", "blank"],
+    ids=["favorites", "job", "job-alone", "two", "after-the-flag", "unquoted", "none", "blank"],
 )
 def test_what_a_pass_of_one_does_not_take_is_refused_by_name(
     machine, monkeypatch, tail, argv, said, step
@@ -239,6 +254,13 @@ def test_two_playlists_without_the_flag_are_refused_and_neither_is_queued(slim, 
     cause = _refuses(["intake", "playlist", "pl-1", "pl-2"])
     assert "takes one playlist, and 2 were named" in cause["message"]
     assert fake.playlists_asked_for == []
+    # Each command it names can be run: the hand route reads no account name.
+    steps = _steps(_refuses(["intake", "playlist", THEIRS, "Rooftop Grooves"]))
+    assert steps == [
+        f"queue {THEIRS!r} on its own: crate intake playlist {THEIRS}",
+        "take 'Rooftop Grooves', an account name, as a pass: "
+        "crate intake playlist 'Rooftop Grooves' --as-pass",
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -288,6 +310,37 @@ def test_a_shared_name_names_each_playlist_by_its_id(machine, monkeypatch, tail)
     assert hand.endswith("crate intake playlist pl-6, or crate intake playlist pl-7")
 
 
+def test_a_shared_name_offers_no_hand_job_over_one_a_job_holds_or_a_pass_took(
+    machine, monkeypatch, tail
+):
+    cfg, _script = machine
+    _account(
+        monkeypatch, ("pl-6", "Twin Name", ("601",)), ("pl-7", "Twin Name", ("701",)),
+        ("pl-8", "Twin Name", ("801",)),
+    )
+    exited(drive(["sync", "all", "--only", "pl-7"]))
+    _drive_intake()
+    _hand_job(cfg, "pl-6")
+    (hand,) = _hand_steps(_refuses(_as_pass("Twin Name")))
+    assert hand.endswith("mark of a pass: crate intake playlist pl-8")
+
+
+def test_a_marked_playlist_a_hand_job_holds_offers_no_second_one(machine, monkeypatch, tail):
+    cfg, _script = machine
+    _account(monkeypatch, *FIVE)
+    _marked(cfg, "pl-2", "Basement Tools")
+    _hand_job(cfg, "pl-2")
+    assert _hand_steps(_refuses(_as_pass("Basement Tools"))) == []
+
+
+def test_a_name_that_starts_with_a_dash_is_a_name(machine, monkeypatch, tail):
+    _cfg, script = machine
+    _account(monkeypatch, ("pl-9", "-Minus Room", ("901",)), script=script)
+    argv = ["intake", "playlist", "--as-pass=-Minus Room"]
+    ended = exited(drive(argv), ExitCode.PENDING_HUMAN)
+    assert _summary(ended)[sync_land.ONLY_KEY]["taken"] == ["-Minus Room"]
+
+
 def test_a_marked_playlist_is_refused_with_the_hand_route_by_its_id(machine, monkeypatch, tail):
     cfg, _script = machine
     _account(monkeypatch, *FIVE)
@@ -305,6 +358,21 @@ def test_an_empty_playlist_is_refused_with_no_hand_route(machine, monkeypatch, t
     _account(monkeypatch, *FIVE, ("pl-8", "Hollow Set", ()))
     cause = _refuses(_as_pass("Hollow Set"))
     assert "Hollow Set (pl-8): it lists no tracks" in cause["message"]
+    assert _hand_steps(cause) == []
+
+
+def test_one_no_track_of_which_could_be_read_or_a_placeholder_has_no_hand_route(
+    machine, monkeypatch, tail
+):
+    _account(monkeypatch, *FIVE, ("pl-0", placeholders.PLACEHOLDER_PREFIX + placeholders.BACKLOG, ("1",)))
+    assert _hand_steps(_refuses(_as_pass("pl-0"))) == []
+
+    def unread(_found, _playlist_id, **_kw):
+        raise refuse("label-playlist-unreadable", "the listing would not load", steps=("again",))
+
+    monkeypatch.setattr(intake_cli, "list_playlist_readable", unread)
+    cause = _refuses(_as_pass("pl-1"))
+    assert "the listing would not load" in cause["message"]
     assert _hand_steps(cause) == []
 
 
@@ -365,7 +433,7 @@ def test_a_playlist_whose_native_landing_committed_waits_for_its_mark(slim, monk
     _record_landing(slim, name, stamp="130000")
     first = _steps(_refuses(["sync", "all", "--only", "pl-1"]))[0]
     assert "already landed" in first and "waits for its mark" in first
-    assert first.endswith(f"crate sync mark --pass {name}")
+    assert f"crate sync mark --pass {name} (which leaves it alone while a track" in first
     assert "--pass-run" not in first
 
 
@@ -375,6 +443,16 @@ def test_a_playlist_whose_landing_wrote_its_intake_file_waits_for_its_mark(slim,
     written.write_text("<DJ_PLAYLISTS/>")
     first = _steps(_refuses(["sync", "all", "--only", "pl-1"]))[0]
     assert "waits for its mark: crate sync mark --xml " in first and written.name in first
+
+
+def test_an_open_job_of_a_landed_pass_is_still_continued(slim, monkeypatch):
+    """Its job is not done, so continuing the pass is what finishes it."""
+    _account(monkeypatch, *FIVE)
+    run_id = exited(drive(["sync", "all", "--only", "pl-1"]))["data"]["summary"]["run_id"]
+    written = slim.library.root / f"{missing_cli.synced_name(run_id)}{land_cli.INTAKE_SUFFIX}"
+    written.write_text("<DJ_PLAYLISTS/>")
+    first = _steps(_refuses(["sync", "all", "--only", "pl-1"]))[0]
+    assert first.endswith(f"crate sync land --pass-run {run_id}") and "landed" not in first
 
 
 def test_a_landing_that_cannot_be_read_is_said_to_be_unread(slim, monkeypatch):
@@ -451,9 +529,81 @@ def test_a_playlist_no_pass_would_take_says_nothing_of_one(slim, monkeypatch):
     assert _line(exited(drive(["intake", "playlist", "pl-1"]))) == []
 
 
+def _excluded_by(monkeypatch, cfg, how: str) -> None:
+    from cratekit.modules.outbound import ledger, pairs
+
+    held = lambda _cfg: frozenset({"pl-1"})  # noqa: E731 - a stand in
+    if how == "marked":
+        _marked(cfg, "pl-1", "Sunrise Edits")
+    elif how in {"taken-by-hand", "held-by-another"}:
+        _hand_job(cfg, "pl-1")
+        if how == "taken-by-hand":
+            _drive_intake()
+    elif how == "paired":
+        monkeypatch.setattr(pairs, "paired_ids", held)
+    else:
+        monkeypatch.setattr(ledger, how, held)
+
+
+@pytest.mark.parametrize(
+    "how",
+    [
+        "marked", "taken-by-hand", "held-by-another", "paired", "label_playlist_ids",
+        "set_playlist_ids", "mirror_playlist_ids",
+    ],
+)
+def test_a_playlist_something_else_keeps_from_a_pass_is_sent_to_none(slim, monkeypatch, how):
+    """Cancelling this job would not let a pass take it, so the line would be a circle."""
+    _bound(monkeypatch, "Sunrise Edits")
+    _excluded_by(monkeypatch, slim, how)
+    envelope = exited(drive(["intake", "playlist", "pl-1"]))
+    assert envelope["data"]["state"] == "queued" and _line(envelope) == []
+
+
+def test_a_record_that_cannot_be_read_still_queues_and_says_so(slim, monkeypatch):
+    _bound(monkeypatch, "Sunrise Edits")
+
+    def fails(_cfg):
+        raise OSError("the record is away")
+
+    monkeypatch.setattr(playlists, "taken_ids", fails)
+    envelope = exited(drive(["intake", "playlist", "pl-1"]))
+    assert envelope["data"]["state"] == "queued"
+    (line,) = _line(envelope)
+    assert "whether it is a new playlist on your account could not be read" in line
+
+
+def test_a_stopped_or_refused_pass_of_one_answers_as_the_pass(machine, monkeypatch, tail):
+    """Its envelope and its events, the refusal's as much as the answer's."""
+    _cfg, script = machine
+    _account(monkeypatch, *FIVE, script=script)
+    assert drive(_as_pass("Nowhere Mix"))[1]["verb"] == "sync.land"
+    # A refusal before the hand off is this verb's own.
+    assert drive(_as_pass("favorites"))[1]["verb"] == "intake.playlist"
+    out, err = io.StringIO(), io.StringIO()
+    tail.work[sync_land.ANALYZE] = _broken
+    cli.run(
+        ["--output", "json", "--progress", "json", *_as_pass("pl-1")], stdout=out, stderr=err
+    )
+    envelope = json.loads(out.getvalue())
+    assert envelope["cause"] and envelope["verb"] == "sync.land"
+    events = [json.loads(one) for one in err.getvalue().splitlines() if one[0] == "{"]
+    assert events[-1]["kind"] == "end"
+    assert {(one["verb"], one["run_id"]) for one in events} == {("sync.land", envelope["run_id"])}
+
+
+def test_only_beside_pass_run_never_makes_a_full_pass_a_filtered_one(machine, monkeypatch, tail):
+    _cfg, script = machine
+    _account(monkeypatch, FIVE[0], script=script)
+    run_id = _summary(exited(drive(["sync", "land"]), ExitCode.PENDING_HUMAN))["pass_run"]
+    argv = ["sync", "land", "--pass-run", run_id]
+    for typed in ([*argv, "--only", "pl-1"], argv):
+        again = exited(drive(typed), ExitCode.PENDING_HUMAN)
+        assert sync_land.ONLY_KEY not in _summary(again)
+
+
 def test_the_flag_spends_what_the_pass_it_runs_spends(slim):
     """The verb's own declaration decides the hour's reserve, so it must match the pass's."""
-    from cratekit import cli
 
     ours, theirs = registry.entry("intake.playlist"), registry.entry("sync.land")
     assert ours.module == "cratekit.cli.verbs.intake_playlist"

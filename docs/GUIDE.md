@@ -1168,7 +1168,8 @@ them under `pair_downloads_taken`.
   refuse `sync-only-refused` by name before any job is queued. One an
   earlier pass took or still holds names that pass's `crate sync land
   --pass-run RUN`, the way it lands, or, when that pass already landed, its
-  mark, `crate sync mark` (R-2859); one an intake job queued by hand holds
+  mark, `crate sync mark` (R-2859), which leaves it alone while a track of it
+  is still missing; one an intake job queued by hand holds
   says so and names `crate job cancel JOB`, after which `--only` takes it as
   a pass; one a hand job already took is said to be so, with no command. The
   last step names the rest to run again, or says none is left. Every way on
@@ -1178,7 +1179,7 @@ them under `pair_downloads_taken`.
   left under `left`, as its `sync.land.sync` row does. Such a pass plans no other source, and leaves
   the downloads `crate organize` or `sync pair` queued for the next full
   pass, saying so. `--pass-run` alone continues it from its own jobs, without
-  listing the account again, so a continued pass names what it took under
+  listing the account again, so a continued pass `--only` filtered names what it took under
   `data.summary.only.taken` and carries no `left`, which the run that started
   it holds;
   `--only` beside `--pass-run` must name exactly that pass's playlists.
@@ -1710,16 +1711,19 @@ crate match run /path/to/tracklist.txt
   sync pass of one. It is `crate sync land --only REF`, whole: the playlist
   lands with its INBOX playlist, its twin and its mark, the run stops at the
   landing's gate, and no job is queued by hand. REF is the playlist's URL, its
-  id or its exact name on the account. The envelope and every way on it prints
-  are `sync land`'s, so a stop is continued with `crate sync land --pass-run
-  RUN`. What `--only` refuses is refused with the same reason and steps
+  id or its exact name on the account. The run is `sync land`'s once the pass
+  starts: its record, its envelope, a refusal's included, and the ways on it
+  prints, so a stop is continued with `crate sync land --pass-run RUN`. Only
+  the command a stop at the call ceiling prints is this one again. What `--only` refuses is refused with the same reason and steps
   (`sync-only-refused`), with the hand route, `crate intake playlist ID`,
-  named where it can take the playlist. `favorites`, `--job` and a second
-  playlist are refused by name.
-- Without `--as-pass` the job is queued by hand, as it always was. A playlist
-  on your account then says so in the warning `intake-playlist-by-hand`: the
-  job holds the playlist from a pass of one, once it has run no pass takes it,
-  and `crate job cancel JOB` before that lets it go.
+  named where it can take the playlist and no job already holds it.
+  `favorites`, `--job` and a second playlist are refused by name.
+- Without `--as-pass` the job is queued by hand, as it always was. A new
+  playlist on your account, one a pass would take but for this job, then says
+  so in the warning `intake-playlist-by-hand`: the job holds the playlist from
+  a pass of one, once it has run no pass takes it, and `crate job cancel JOB`
+  before that lets it go. One already taken, paired, mirrored or held by
+  another job says nothing of a pass, since none would take it.
 - `intake playlist --job JOB` continues a job already queued from the
   source it froze, so the URL need not be typed again. Given with `--job`,
   a playlist other than the job's own is refused, naming both; the same

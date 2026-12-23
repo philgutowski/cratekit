@@ -38,6 +38,9 @@ AS_PASS_FLAG = "--as-pass"
 #: The verb the flag hands its run to.
 PASS_VERB = "sync.land"
 
+#: The key the playlist jobs of both routes are queued under.
+HANDLER = "intake.playlist"
+
 #: The line a job queued by hand carries, naming the other route and the hold.
 BY_HAND = "intake-playlist-by-hand"
 
@@ -52,10 +55,14 @@ def build(parser: argparse.ArgumentParser, entry: registry.Entry) -> None:
     intake_cli.build_playlist(parser, entry)
     # Read so that a second playlist is refused by name, never as a stray word.
     parser.add_argument("more", nargs="*", default=[], help=argparse.SUPPRESS)
+    # REF may follow the flag too, so one after it is read, never a stray word.
     parser.add_argument(
         AS_PASS_FLAG,
-        action="store_true",
+        nargs="?",
+        const=True,
+        default=False,
         dest="as_pass",
+        metavar="REF",
         help=(
             "take this one new account playlist as a sync pass of one, the whole of "
             "crate sync land --only: it lands with its INBOX playlist, twin and mark, "
@@ -80,6 +87,26 @@ def _refused(message: str, *steps: str, **detail: Any) -> CratekitError:
         origin=_ORIGIN,
         detail=detail,
     )
+
+
+def _listable(text: str) -> bool:
+    """Whether the hand route can read ``text``: the hearts, a playlist URL or an identifier."""
+    from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
+
+    if intake_cli.is_favorites(text):
+        return True
+    try:
+        catalogue.playlist_id(text)
+    except catalogue.PlaylistReferenceInvalid:
+        return False
+    return True
+
+
+def _one_name(named: Sequence[str]) -> list[str]:
+    """The step for several words that may be one account name typed without quotes."""
+    if any(_listable(one) or " " in one for one in named):
+        return []
+    return [f"or, if they are one name, quote it: {_typed(' '.join(named), AS_PASS_FLAG)}"]
 
 
 def _one_or_refuse(named: Sequence[str], job_id: str | None) -> str:
@@ -114,6 +141,7 @@ def _one_or_refuse(named: Sequence[str], job_id: str | None) -> str:
             f"{AS_PASS_FLAG} takes one playlist, and {len(named)} were named: "
             + ", ".join(repr(one) for one in named),
             f"take them together in one pass: {shlex.join(several)}",
+            *_one_name(named),
             named=list(named),
         )
     return named[0]
@@ -125,40 +153,56 @@ def _by_hand(detail: Mapping[str, Any]) -> list[str]:
     THE HAND ROUTE LISTS ANY PLAYLIST THE PROVIDER ANSWERS FOR, so it is named
     except where it would take nothing or take the same tracks twice: one that
     lists nothing or could not be read, the hearts' placeholder, one an open
-    job holds, and one a pass already took, whose way on the refusal names.
-    By identifier, since that route reads no account name.
+    job holds whatever else refused it, and one a pass took, whose way on the
+    refusal names. By identifier, since that route reads no account name.
     """
-    from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
     from cratekit.sync.playlists import Excluded  # noqa: PLC0415 - one module's reasons
 
-    never = {
-        str(one)
-        for one in (
-            Excluded.EMPTY, Excluded.UNREADABLE, Excluded.PLACEHOLDER, Excluded.IN_FLIGHT,
-        )
+    refused = {
+        str(one): str(said.get("reason") or "")
+        for one, said in (detail.get("refused") or {}).items()
     }
+    shared = [str(one) for ids in (detail.get("shared") or {}).values() for one in ids]
+    reasons = {**refused, **{one: "" for one in shared}, **(detail.get("shared_reasons") or {})}
+    never = {
+        str(one) for one in (Excluded.EMPTY, Excluded.UNREADABLE, Excluded.PLACEHOLDER)
+    }
+    held, by_a_pass = _jobs_over() if reasons else (frozenset(), frozenset())
     steps: list[str] = []
-    takes: list[str] = []
-    for playlist_id, one in (detail.get("refused") or {}).items():
-        reason = str(one.get("reason") or "")
-        if reason not in never and not one.get("pass_run"):
-            takes.append(str(playlist_id))
-    for text in detail.get("unknown") or ():
-        try:
-            takes.append(catalogue.playlist_id(str(text)))
-        except catalogue.PlaylistReferenceInvalid:
-            continue
-    for ids in (detail.get("shared") or {}).values():
+    if shared:
         steps.append(
-            "name one by its id: " + ", or ".join(_typed(str(one), AS_PASS_FLAG) for one in ids)
+            "name one by its id: " + ", or ".join(_typed(one, AS_PASS_FLAG) for one in shared)
         )
-        takes += [str(one) for one in ids]
+    takes = [
+        identity
+        for identity, reason in reasons.items()
+        if reason not in never
+        and identity not in held
+        and not (reason == Excluded.RECORDED and identity in by_a_pass)
+    ]
+    # One the account does not list, where it was named by what that route reads.
+    takes += [_identity(one) for one in detail.get("unknown") or () if _listable(str(one))]
     if takes:
         steps.append(
             "or take its tracks by hand, with no INBOX playlist, twin or mark of a pass: "
             + ", or ".join(_typed(one) for one in takes)
         )
     return steps
+
+
+def _identity(text: str) -> str:
+    from cratekit.label import catalogue  # noqa: PLC0415 - labels is toggleable
+
+    return catalogue.playlist_id(str(text))
+
+
+def _jobs_over() -> tuple[frozenset[str], frozenset[str]]:
+    """The playlists an open intake job holds, and those a pass's finished job took."""
+    from cratekit.core import config  # noqa: PLC0415 - read only for a refusal
+    from cratekit.sync import playlists  # noqa: PLC0415 - one module's reading
+
+    with jobs.open_store() as store:
+        return playlists.jobs_over(store, config.load(), handler_key=HANDLER)
 
 
 def _as_pass(ctx: Context, reference: str) -> Envelope:
@@ -172,15 +216,13 @@ def _as_pass(ctx: Context, reference: str) -> Envelope:
     # THE RECORD IS THE PASS'S, or --pass-run would not know this run as one.
     ctx.run.verb = entry.name
     ctx.run.argv = (*entry.path, sync_land.ONLY_FLAG, reference)
-    progress = ctx.progress
-    if progress is not None and getattr(progress, "events", False):
-        progress = progress.beside(entry.name)
-        progress.run_id = ctx.run.run_id
+    if ctx.progress is not None:
+        # Its events too, the last one the dispatcher writes included.
+        ctx.progress.verb = entry.name
     passed = dataclasses.replace(
         ctx,
         entry=entry,
         args=parser.parse_args([f"{sync_land.ONLY_FLAG}={reference}"]),
-        progress=progress,
     )
     try:
         return sync_land.sync_land(passed)
@@ -204,26 +246,45 @@ def _as_pass(ctx: Context, reference: str) -> Envelope:
 def _with_the_other_route(envelope: Envelope, reference: str) -> Envelope:
     """``envelope`` with the line a playlist queued by hand carries, or as it came.
 
-    Only for a job this run queued over a playlist the account may list as its
-    own: a pass takes no other, so somebody else's is told nothing.
+    ONLY WHERE THE LINE IS TRUE: for a job this run queued over a playlist on
+    the account that nothing but that job keeps from a pass, by the pass's own
+    rule. What cannot be read is said to be unread, since the job is queued
+    and refusing over it now would hide that.
     """
+    from cratekit.core import config  # noqa: PLC0415 - read only once a job is queued
+    from cratekit.sync import cli as sync_cli  # noqa: PLC0415 - one module's rule
+
     data = envelope.data
     job_id = str(data.get("job_id") or "")
     if data.get("state") != str(jobs.JobState.QUEUED) or not job_id:
         return envelope
-    with jobs.open_store() as store:
-        payload = jobs.get(store, job_id).payload or {}
     unread = any(one.get("code") == intake_cli.PLAYLIST_UNNAMED for one in envelope.warnings)
-    if not payload.get(intake_cli.PLAYLIST_NAME) and not unread:
-        return envelope
+    with jobs.open_store() as store:
+        job = jobs.get(store, job_id)
+        name = str((job.payload or {}).get(intake_cli.PLAYLIST_NAME) or "")
+        if not name and not unread:
+            return envelope
+        try:
+            if sync_cli.kept_from_a_pass(store, config.load(), job, name=name) is not None:
+                return envelope
+        except (CratekitError, OSError):
+            unread = True
+    lands = (
+        f"lands with all three as a pass of one, {_typed(reference, AS_PASS_FLAG)}. "
+    )
     line = {
         "code": BY_HAND,
         "message": (
-            f"queued by hand, so its INBOX playlist, twin and mark each take a step of "
-            f"their own; a new account playlist lands with all three as a pass of one, "
-            f"{_typed(reference, AS_PASS_FLAG)}. Job {job_id} now holds this playlist from "
-            f"that pass, and once it has run no pass takes it, so to go that way "
-            f"cancel it first: crate job cancel {job_id}"
+            "queued by hand, so its INBOX playlist, twin and mark each take a step of "
+            "their own; "
+            + (
+                "whether it is a new playlist on your account could not be read, and one that is "
+                if unread
+                else "a new account playlist "
+            )
+            + lands
+            + f"Job {job_id} now holds this playlist from that pass, and once it has run "
+            f"no pass takes it, so to go that way cancel it first: crate job cancel {job_id}"
         ),
     }
     return dataclasses.replace(envelope, warnings=(*envelope.warnings, line))
@@ -233,13 +294,23 @@ def intake_playlist(ctx: Context) -> Envelope:
     """The playlist as a pass of one with ``--as-pass``, else the intake module's verb."""
     more = [str(one) for one in getattr(ctx.args, "more", None) or ()]
     given = ctx.args.source
-    if getattr(ctx.args, "as_pass", False):
-        named = [one for one in (str(given or "").strip(), *(m.strip() for m in more)) if one]
+    flag = getattr(ctx.args, "as_pass", False)
+    if flag is not False:
+        words = (str(given or ""), *more, "" if flag is True else str(flag))
+        named = [one.strip() for one in words if one.strip()]
         return _as_pass(ctx, _one_or_refuse(named, ctx.args.job))
     if more:
+        named = [str(given), *more]
         raise _refused(
-            f"crate intake playlist takes one playlist, and {1 + len(more)} were named",
-            *(f"queue {one!r} on its own: {_typed(one)}" for one in (str(given), *more)),
+            f"crate intake playlist takes one playlist, and {len(named)} were named",
+            *(f"queue {one!r} on its own: {_typed(one)}" for one in named if _listable(one)),
+            *(
+                f"take {one!r}, an account name, as a pass: {_typed(one, AS_PASS_FLAG)}"
+                for one in named
+                if not _listable(one)
+            ),
+            *_one_name(named),
+            named=named,
         )
     envelope = intake_cli.intake_playlist(ctx)
     if ctx.args.job or intake_cli.is_favorites(str(given)):
@@ -250,6 +321,7 @@ def intake_playlist(ctx: Context) -> Envelope:
 __all__ = [
     "AS_PASS_FLAG",
     "BY_HAND",
+    "HANDLER",
     "PASS_VERB",
     "build",
     "intake_playlist",
