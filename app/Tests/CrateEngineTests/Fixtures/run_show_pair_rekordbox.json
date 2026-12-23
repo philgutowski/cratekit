@@ -105,7 +105,7 @@
             "adds": 1,
             "changes": 1
           },
-          "provider calls": "the plan took 0; the command that writes is expected to make about 11, 3 to check the lists and 8 to write; one command may make 500",
+          "provider calls": "the plan took 0; the command that writes is expected to make about 12, 3 to check the lists and 9 to write; one command may make 500",
           "rehearsal requirement": "a rehearsal is required (1 add(s), 1 change(s)): the plan holds 1 change(s) to what the library already holds",
           "rehearsal_verdict": {
             "at": null,
