@@ -207,6 +207,42 @@ hour. A count and its tracks are therefore not one fact:
 - **One track new at the very front looks the same as a withheld first track**
   from every later offset, so it still reads as withheld.
 
+## Changed by R-2943, two halves joined past a full page or by the unpaged read alone
+
+- **One track back proves only that track.** A start from before a change can end
+  on the track that stands there now, its middle different, and the walk then
+  joined it to the current tail and filled the count. The unpaged walk first asks
+  from the second track, which must serve the rest of its first answer again.
+- **A full page has no short end to ask past.** `read_is_stale` asks each full page
+  of a short listing from its second track. Nothing is hidden inside a full page,
+  so the answer must match place by place, and a track put first shows there.
+- **Where the two reads differ at the first track alone, nothing is joined.** No
+  later offset tells which first track is the old one.
+- **A stale start can be exactly as long as a stale count**, and then a first
+  answer refused reads as the whole playlist. One whose tracks do not lead into the
+  next ones is handed back a track short, so the judge holds it as a lag; one
+  refused on another version tag is kept whole, whatever its tracks, since the
+  later page may be the old one.
+- **The walk keeps its own offsets**, one before each page's end, since a paged
+  read of the same offset can be the one that lags.
+
+## Changed by R-2942, a stale read as long as its count
+
+- **A count proves nothing after a swap.** A write that adds as many tracks as it
+  takes off leaves the old start as long as the new count, both reads alike, so the
+  listing read as whole and a sync pair undid its own last sync on both sides.
+- **The pair's own record says which listing to doubt.** Every pair of a run that
+  writes gets a new `synced`, so recency alone would ask about every playlist of the
+  next pass. A listing equal to what the last write left needs no asking; one that is
+  not, within six hours of it, is asked for once more from offset 1
+  (`listing.start_is_stale`), or on a long playlist from where it first differs,
+  since an addition goes to the end, and must be answered its own rows from there on.
+- **A held read's moment is its own field's.** `sync removed` renews the entry's
+  `read_at` and keeps the pair's field, so the pair's read carries its own.
+- **What it cannot see:** a swap of the first track alone, a read stale from offset 1
+  as well, and a stale read equal to what the last write left, which hides a person's
+  later edit. The version tag might tell all three; A297 has not read one yet.
+
 ## Still unmeasured
 
 How long the provider's reads lag its writes, so the pauses (1, 2 and 4

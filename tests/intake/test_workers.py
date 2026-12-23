@@ -30,6 +30,7 @@ from tests.label_fakes import (
     PROTOCOL_METHODS,
     FakeCatalogue,
     FakePagedPlaylist,
+    StalePlaylist,
     StrictCatalogue,
     UnreadableCatalogue,
     catalogue_factory,
@@ -1476,3 +1477,18 @@ def test_a_hearts_job_freezes_when_each_heart_was_made_and_a_playlist_job_does_n
     envelope = ok(drive(["intake", "playlist", "pl-1"]))
     frozen = job_of(envelope["data"]["job_id"]).payload[intake_cli.TRACKS]
     assert intake_cli.HEARTED not in frozen["301"]
+
+
+def test_a_playlist_served_stale_refuses_and_queues_nothing(cfg, monkeypatch):
+    """R-2939. The eight it served were queued, and the rest said to be withheld."""
+    tracks = [Track(str(100 + one), f"Artist {one}", f"Title {one}") for one in range(58)]
+    fake = FakeCatalogue(playlists={"pl-1": StalePlaylist(tracks)})
+    monkeypatch.setattr(catalogue, "resolve", catalogue_factory(fake))
+    code, refused = drive(["intake", "playlist", "pl-1"])
+    assert code == int(ExitCode.UPSTREAM_UNAVAILABLE), refused
+    cause = refused["cause"]
+    assert cause["detail"]["problem"] == "read-stale"
+    assert "then run crate intake playlist pl-1 again" in cause["message"]
+    assert "run crate intake playlist pl-1 again" in " ".join(cause["remediation"]["steps"])
+    assert "withh" not in str(refused)
+    assert no_jobs()

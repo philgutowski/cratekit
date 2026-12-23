@@ -1164,8 +1164,10 @@ them under `pair_downloads_taken`.
   marks` files them, and the next full pass does not offer them again. A
   playlist the account does not list, a name two of its playlists share, and
   one the pass would not take (already marked, taken by an earlier pass, held
-  by an open intake job, empty, or a label, set, paired or mirrored playlist)
-  refuse `sync-only-refused` by name before any job is queued. One an
+  by an open intake job, empty, or a label, set, paired or mirrored playlist,
+  or one whose pair was released)
+  refuse `sync-only-refused` by name before any job is queued. One whose pair
+  was released names both ways to take it (U1211, under `sync pair` below). One an
   earlier pass took or still holds names that pass's `crate sync land
   --pass-run RUN`, the way it lands; one an intake job queued by hand holds
   says so and names `crate job cancel JOB`, after which `--only` takes it as
@@ -1249,7 +1251,13 @@ database holds before and after (U1209): another program that only opens or
 closes the library beside it changes nothing, and one that writes it, even
 where the write is still in the database's log, ends the rehearsal
 `rehearsal-library-moved`, saying the live database moved while the rehearsal ran and
-to plan again. An adopt whose copy is
+to plan again. A rehearsal that lists the library state reads the phones'
+answers store the same way (R-2961): a phone's request that only reads changes
+nothing, and one that writes it, an answer, a deal or a pairing, ends the
+rehearsal with the same refusal, saying the phones' answers store moved, with
+the backup acknowledgment when the swipe service wrote it before applying
+answers. Any other library state file that changed is still refused as a defect
+to report. An adopt whose copy is
 short of an analysis folder the library holds is refused
 `rehearsal-copy-incomplete` rather than planned differently. The live gate
 shows `rehearsal_verdict`, `equal` or the lines that differ, and an apply over
@@ -1672,6 +1680,17 @@ crate intake identify /path/to/recording.wav
 crate match run /path/to/tracklist.txt
 ```
 
+- Right after a playlist changes, Tidal can serve only the tracks from before
+  the change. These ask again when a playlist lists short of its count, and
+  take nothing from a stale read: `intake playlist`, `label harvest` and
+  `label heard` refuse, and a sync's new playlists, `sync removed`, `sync
+  twins`, `swipe unlist`, the inspiration playlists and the account mirror
+  leave that playlist out, each naming the command to run again a few minutes
+  later. Tracks Tidal truly withholds are said as before. A track you
+  moved off another genre playlist, or off All Favorites, waits for
+  the next run too. `export set`, the set builder, `label playlists`, a
+  collection export and an INBOX batch do not ask yet, and right after a change
+  the first two can say a track was taken off that is still there.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
@@ -2664,8 +2683,8 @@ not been measured.
   playlist's id, as does a playlist whose parents do not reach the root (a
   parent row missing, or marked removed). The plan's digest covers the folders, so changing the
   setting moves it.
-- A synced playlist or the hearts not read whole (unreadable, short of the
-  count declared, or empty with nothing saying they hold none) stop every
+- A synced playlist or the hearts not read whole (unreadable, served stale,
+  short of the count declared, or empty with nothing saying they hold none) stop every
   offer, and are named, save the hearts short only by what the provider
   withholds and a retired playlist, both below. A synced playlist neither the account's list nor its
   id finds is named as gone: it offers none of its own tracks, and is read as
@@ -3154,6 +3173,15 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   one private playlist titled folder first (`GIG READY Opener`); a root
   playlist goes in `Playlists`. A playlist you make in such an account folder
   comes into rekordbox at the next sync.
+- **A released pair's Tidal playlist is never new music (U1211).** When you
+  delete a rekordbox playlist `sync pair` had paired by itself, or move it
+  where no pair is kept, the next `sync pair` unpairs it, says so, and leaves
+  its Tidal playlist as it was. No sync takes that playlist from then on: a
+  pass, a night and `sync all` leave it out with the reason `pair-released`,
+  and `sync land --only` refuses it by name. To take it, pair it again by hand
+  (`crate sync pair ACCOUNT_ID --rekordbox PLAYLIST_ID`), after which it reads
+  as paired, or bring its tracks in with `crate intake playlist ACCOUNT_ID`.
+  Delete it on Tidal if you no longer want it; Cratekit never does.
 - Never found by a bare `sync pair`: Cratekit's own trees, Favorites, twins
   (a twin is paired with its account playlist when it is made), smart
   playlists, another app's folder, folders `outbound.pair_skip_folders`
@@ -3226,7 +3254,8 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   playlist changed on Tidal, changed in the last half hour, synced in the last
   half hour, or with an order pending or stopped on it, is read again, and so
   is one `sync removed` or `swipe unlist` last read under another count or
-  time. Tidal keeps the count and the time when it relinks a track to a new
+  time, and one whose kept read is from before a sync in the last six hours and
+  is not the list that sync left (R-2942). Tidal keeps the count and the time when it relinks a track to a new
   release, so such a swap is found only by the check before the write, which
   refuses and lets that playlist's read go, as above.
 - With no argument, a plan the call ceiling or the hour's budget stops part
@@ -3329,11 +3358,17 @@ crate --run RUN sync pair --rehearse    # or --if-required: the rekordbox half o
   stale.
 - The reverse happens too: the count is right and Tidal serves only the tracks
   from before a recent change. When a playlist lists short of its count,
-  `sync pair` asks Tidal again from where the listing ended. Tracks it had not
-  listed mean the read is stale: that pair is left out with nothing written or
+  `sync pair` asks Tidal again from where the listing ended, and past 100 tracks
+  from inside each full page. Tracks it had not listed, or listed in another
+  place, mean the read is stale: that pair is left out with nothing written or
   recorded, every other pair still syncs, and the message names the command
   that tries it again a few minutes later (`crate sync pair PLAYLIST_ID` for a
-  pair already kept). An order still owed stays owed until then. If the read
+  pair already kept). A list from before a change that added as many tracks as it
+  took off is as long as the count, so for six hours after a pair's sync a list
+  that is not the one that sync left is asked about once more, and one that turns
+  out old is left out the same way, saying the pair `was synced lately and served`
+  other tracks (R-2942). A change of your own on Tidal still syncs, though it can
+  wait while Tidal serves the list two ways. An order still owed stays owed until then. If the read
   turns stale after the plan, the write stops with nothing more written. Nothing new served there means Tidal
   withholds the missing tracks, which `sync pair` says, removing and reordering
   nothing on that playlist. One new track put at the very front can still read

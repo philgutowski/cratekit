@@ -24,7 +24,7 @@ from cratekit.write import playlist_pair
 from tests import outbound_fakes
 from tests._sync_builders import exited, failed, pair_decide
 from tests.cli_drive import drive
-from tests.label_fakes import FakeCatalogue, catalogue_factory
+from tests.label_fakes import FakeCatalogue, StalePlaylist, catalogue_factory
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414
 from tests.test_rb_writer_db import _build_disposable_database
 from tests.test_rebuild import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -1105,3 +1105,15 @@ def test_a_backfill_whose_read_back_refuses_proves_nothing(world, cfg, monkeypat
     monkeypatch.setattr(twins, "assert_read_back", short)
     assert failed(backfill())["cause"]["reason"] == "session-committed-unverified"
     assert rehearsal_rule.last_proven(twins_cli.VERB.name) is None
+
+
+def test_a_playlist_served_stale_gets_no_twin_and_names_the_retry(world, cfg):
+    """R-2939. A twin of the first tracks alone was made, and paired."""
+    _phil(world)
+    tracks = [Listed(f"t{number}", "") for number in range(100, 158)]
+    world.catalogue.playlists[PHIL] = StalePlaylist(tracks)
+    envelope = exited(drive(VERB))
+    (left,) = _rows(envelope, twins.LEFT)
+    assert "served 8" in left["why"] and "run crate sync twins again" in left["why"]
+    assert pairs.PairStore(cfg).get(PHIL) is None
+    assert twins_cli.SHORT not in _codes(envelope)
