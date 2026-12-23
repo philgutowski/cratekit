@@ -197,12 +197,23 @@ new = '''        self._judged.discard(identifier)
 '''
 
 [[rows]]
-id = "R20_unread_debris_stops_the_step"
-description = "_still_planned: a debris playlist that cannot be read again stops every later removal"
+id = "R20_deleted_debris_stops_the_step"
+description = "_still_planned: a debris playlist deleted since the plan stops every later removal"
 file = "src/cratekit/organize/root.py"
 surface = "user"
 tests = ["tests/test_organize_root.py"]
-old = '''            return f"it could not be read again before its removal: {exc.cause.message}"
+old = '''            return "the account no longer has it, so there was nothing to remove"
 '''
 new = '''            raise exc
+'''
+
+[[rows]]
+id = "R21_rejected_session_kept_quietly"
+description = "_still_planned: a rejected session or an outage at the recheck keeps the row and passes the step"
+file = "src/cratekit/organize/root.py"
+surface = "user"
+tests = ["tests/test_organize_root.py"]
+old = '''            if exc.cause.detail.get("problem") != ABSENT:
+'''
+new = '''            if exc.cause.detail.get("problem") == "none":
 '''
