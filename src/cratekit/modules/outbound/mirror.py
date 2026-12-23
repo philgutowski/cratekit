@@ -40,7 +40,7 @@ Layer: modules.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -799,6 +799,7 @@ def plan(
     matcher: Matcher,
     holds: Mapping[str, Hold] | None = None,
     listings: Mapping[str, PlaylistListing] | None = None,
+    unread: Collection[str] = (),
     tie: Any = None,
     held: frozenset[str] = frozenset(),
 ) -> FolderPlan:
@@ -807,7 +808,8 @@ def plan(
     ``root`` is the account's root folders, identifier to name, read once for
     every folder; two of the name raise :func:`ambiguous`. ``holds`` is each
     playlist's hold by title (U201), ``listings`` each recorded playlist's
-    listing already read, by remote identifier. ``recorded`` is keyed by
+    listing already read, by remote identifier, and ``unread`` those whose edits
+    could not be read, never written this run (R-2939). ``recorded`` is keyed by
     rekordbox's names (U1160), and a name the account still carries is renamed;
     ``tie`` is what the apply records first; ``held`` every root folder another
     record holds, which is never adopted by its name.
@@ -860,6 +862,15 @@ def plan(
                 why = (
                     "the playlist recorded for it is not in the folder and could not be read, so "
                     "it may have been deleted on the account; nothing is made in its place"
+                )
+                steps.append(PlaylistPlan(source.name, UNREADABLE, mine.remote_id, why=why))
+                continue
+            if mine.remote_id in unread:
+                # R-2939. ITS EDITS WERE NOT READ THIS RUN, so a track put on it
+                # would be taken off again as one rekordbox does not hold.
+                why = (
+                    "it could not be read when the account's edits were, so it is left as "
+                    "it is and the next run reads it"
                 )
                 steps.append(PlaylistPlan(source.name, UNREADABLE, mine.remote_id, why=why))
                 continue

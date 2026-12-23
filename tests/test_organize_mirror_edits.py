@@ -792,7 +792,9 @@ def _served(machine, monkeypatch, title: str, how: str, *, without: tuple[str, .
         read = real(playlist_id)
         if playlist_id != remote_id or not state["on"]:
             return read
-        if how == "failed":
+        if how == "failed once":
+            state["on"] = False
+        if how.startswith("failed"):
             raise refuse("unavailable-transient", "the playlist could not be listed")
         names = {one: name for one, name in read.names.items() if one not in without}
         return dataclasses.replace(
@@ -803,7 +805,7 @@ def _served(machine, monkeypatch, title: str, how: str, *, without: tuple[str, .
     return state
 
 
-@pytest.mark.parametrize("how", ["stale", "failed"])
+@pytest.mark.parametrize("how", ["stale", "failed", "failed once"])
 def test_a_track_moved_into_a_playlist_not_read_is_not_unfiled(machine, monkeypatch, how):
     """R-2939. Its new playlist's silence read as a removal, clearing the genre and energy tags."""
     places, genre = machine.places("1"), tags.read_genre_from_file(machine.files["1"])
@@ -858,3 +860,12 @@ def test_a_favourite_taken_off_beside_a_month_served_stale_is_held():
     held = _month_move(edits.SERVED_STALE)
     assert held.outcome == edits.HELD and "May Favorites was served stale" in held.why
     assert _month_move("").outcome == edits.UNFAVOURITE
+
+
+def test_a_playlist_deleted_on_the_account_holds_no_edit(machine):
+    """No track was put on a playlist that is gone, so none waits for it to be read."""
+    machine.account.playlists.pop(machine.remote("Tech House Med"))
+    machine.take_off("Deep House Low", "r1")
+    _area, step = machine.run()
+    assert [one.get("edit") or one["outcome"] for one in step.items] == [edits.UNFILE]
+    assert machine.places("1") == set()

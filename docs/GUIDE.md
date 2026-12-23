@@ -1673,9 +1673,10 @@ crate match run /path/to/tracklist.txt
   twins`, `swipe unlist`, the inspiration playlists and the account mirror
   leave that playlist out, each naming the command to run again a few minutes
   later. Tracks Tidal truly withholds are said as before. A track you
-  moved off another genre playlist, or off All Favorites, waits for the next
-  run too. `export set` and the set builder do not ask yet, so right after a
-  change they can say a track was taken off that is still there.
+  moved off another genre playlist, or off All Favorites, waits for
+  the next run too. `export set`, the set builder, `label playlists`, a
+  collection export and an INBOX batch do not ask yet, and right after a change
+  the first two can say a track was taken off that is still there.
 - `intake playlist` queues a job that sorts each track into owned, offered
   (another version is held, or a recording whose title resembles it: a review
   item) or missing. The title is judged on its own as well as with the
