@@ -6,47 +6,57 @@ id = "J1_no_proof_of_the_first_answer"
 description = "playlist_tracks_unpaged: the first answer is not asked for again before the walk joins"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''other_first or after(1, rows[1:]) is None'''
-new = '''other_first'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+proof = after(1, rows[1:])'''
+new = '''
+proof = rows'''
 
 [[rows]]
-id = "J2_proof_compares_the_last_track_alone"
+id = "J2_proof_compares_the_second_track_alone"
 description = "the proof holds the first answer to its second track alone"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''after(1, rows[1:]) is None'''
-new = '''after(1, rows[1:2]) is None'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+after(1, rows[1:])'''
+new = '''
+after(1, rows[1:2])'''
 
 [[rows]]
 id = "J3_first_track_differing_joins"
 description = "reads that differ at the first track alone are joined"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''other_first or after(1, rows[1:]) is None'''
-new = '''after(1, rows[1:]) is None'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+if list(window[1:step]) == ids[1:] and window[0] != ids[0]:'''
+new = '''
+if False:'''
 
 [[rows]]
-id = "J4_first_track_rule_ignores_the_second"
-description = "any differing first track stops the walk, a move to the front included"
+id = "J4_first_track_rule_ignores_the_rest"
+description = "a window behind at its first track and others stops the walk too"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''other_first = list(window[1:2]) == ids[1:2] and window[0] != ids[0]'''
-new = '''other_first = bool(window) and window[0] != ids[0]'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+if list(window[1:step]) == ids[1:] and'''
+new = '''
+if list(window[1:2]) == ids[1:2] and'''
 
 [[rows]]
 id = "J5_refused_tag_kept"
 description = "a refused page leaves its own version tag on the playlist"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''            playlist._etag = tag
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+            playlist._etag = tag
             return None
 '''
-new = '''            return None
+new = '''
+            return None
 '''
 
 [[rows]]
@@ -54,19 +64,73 @@ id = "J6_later_page_need_not_follow"
 description = "a later page is taken whatever track it starts on"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''after(len(rows) - 1, rows[-1:])'''
-new = '''after(len(rows) - 1, [])'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+after(len(rows) - 1, rows[-1:])'''
+new = '''
+after(len(rows) - 1, [])'''
+
+[[rows]]
+id = "J7_proof_skipped_past_a_low_count"
+description = "an answer as long as a stale count is not proven"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+if len(rows) < declared or beside > declared:
+        ids'''
+new = '''
+if len(rows) < declared:
+        ids'''
+
+[[rows]]
+id = "J8_unfollowed_answer_reads_whole"
+description = "an answer the next tracks do not follow is handed back whole"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+return rows[:-1] if len(rows) == declared else rows'''
+new = '''
+return rows'''
+
+[[rows]]
+id = "J9_too_long_page_reads_whole"
+description = "an answer followed by more than it held is handed back whole"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+        if not page or len(page) > step:
+            return part()
+'''
+new = '''
+        if not page or len(page) > step:
+            break
+'''
+
+[[rows]]
+id = "J10_tag_refusal_shortened"
+description = "an answer refused for a later page's tag alone is shortened too"
+file = "src/cratekit/acquire/listing.py"
+surface = "user"
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+return rows if proof is None else part()'''
+new = '''
+return part()'''
 
 [[rows]]
 id = "F1_full_page_skipped"
 description = "read_is_stale: a full page is not asked again"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''        if served >= size:
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+        if served >= size:
             page ='''
-new = '''        if served > size:
+new = '''
+        if served > size:
             page ='''
 
 [[rows]]
@@ -74,51 +138,63 @@ id = "F2_full_page_nothing_served"
 description = "a full page nothing is served past the start of is not stale"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''len(beyond) < served - 1 or beyond'''
-new = '''beyond'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+len(beyond) < served - 1 or beyond'''
+new = '''
+beyond'''
 
 [[rows]]
 id = "F3_full_page_place_ignored"
 description = "a full page's answer is held to the page's first track, not its second"
 file = "src/cratekit/acquire/listing.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''rest, at = at + 1, at + served'''
-new = '''rest, at = at, at + served'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+rest, at = at + 1, at + served'''
+new = '''
+rest, at = at, at + served'''
 
 [[rows]]
 id = "E1_proof_not_estimated"
 description = "unpaged_calls: the proving request is not counted"
 file = "src/cratekit/sync/pair_calls.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''UNPAGED_READ + 1 + math'''
-new = '''UNPAGED_READ + math'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+UNPAGED_READ + 1 + math'''
+new = '''
+UNPAGED_READ + math'''
 
 [[rows]]
 id = "E2_full_pages_not_estimated"
 description = "check: a full page's request is not counted"
 file = "src/cratekit/sync/pair_calls.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''calls += served + min(hidden, served)'''
-new = '''calls += 2 * min(hidden, served)'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+calls += served + min(hidden, served)'''
+new = '''
+calls += 2 * min(hidden, served)'''
 
 [[rows]]
 id = "C1_reader_hands_no_window"
 description = "the listing a pair is planned from hands the unpaged read no window"
 file = "src/cratekit/label/cli.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''pages_read=pages, window=paged'''
-new = '''pages_read=pages'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+pages_read=pages, window=paged'''
+new = '''
+pages_read=pages'''
 
 [[rows]]
 id = "C2_writer_hands_no_window"
 description = "a write by position hands the unpaged read no window"
 file = "src/cratekit/modules/outbound/tidal_account.py"
 surface = "user"
-tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py"]
-old = '''pages_read=pages, window=paged'''
-new = '''pages_read=pages'''
+tests = ["tests/test_listing_joined_halves.py", "tests/test_listing_stale_read.py", "tests/test_outbound_window_lag.py", "tests/test_outbound_stale_count.py", "tests/test_sync_pair_calls.py", "tests/test_sync_pair_held.py", "tests/test_outbound_order.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+pages_read=pages, window=paged'''
+new = '''
+pages_read=pages'''

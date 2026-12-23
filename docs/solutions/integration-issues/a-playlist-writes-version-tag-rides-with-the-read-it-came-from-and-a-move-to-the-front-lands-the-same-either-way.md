@@ -218,6 +218,10 @@ hour. A count and its tracks are therefore not one fact:
   so the answer must match place by place, and a track put first shows there.
 - **Where the two reads differ at the first track alone, nothing is joined.** No
   later offset tells which first track is the old one.
+- **A stale start can be exactly as long as a stale count**, and then a first
+  answer refused reads as the whole playlist. One whose tracks do not lead into the
+  next ones is handed back a track short, so the judge holds it as a lag; one
+  refused for the later page's tag alone is kept whole.
 - **The walk keeps its own offsets**, one before each page's end, since a paged
   read of the same offset can be the one that lags.
 
