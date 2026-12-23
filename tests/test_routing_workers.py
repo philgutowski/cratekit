@@ -284,8 +284,14 @@ def _fail_other_trees(monkeypatch, failure=lambda: RuntimeError("this tree is no
     monkeypatch.setattr(rebuild, "rebuild_governed_tree", one_of_two)
 
 
+APPLY_INBOX = ["-d", "route.inbox.apply=apply", "route", "inbox"]
+
+
 def _apply_inbox() -> tuple[int, dict]:
-    return _drive(["-d", "route.inbox.apply=apply", "route", "inbox"])
+    """The inbox applied, rehearsed first as a sitting does, since every filing is (U1194)."""
+    rehearsed, envelope = _drive_once(["route", "inbox", "--rehearse"])
+    assert rehearsed == int(ExitCode.OK), envelope
+    return _drive(APPLY_INBOX)
 
 
 def _decline_inbox() -> tuple[int, dict]:
@@ -518,8 +524,10 @@ def test_a_confirmed_inbox_names_the_file_it_could_not_file_and_why(acknowledged
 
 def test_the_human_output_names_the_skipped_file(acknowledged, native):
     (_intake_dir(acknowledged) / UNIMPORTED).write_bytes(b"")
+    rehearsed, envelope = _drive_once(["route", "inbox", "--rehearse"])
+    assert rehearsed == int(ExitCode.OK), envelope
     out, err = io.StringIO(), io.StringIO()
-    argv = ["--output", "human", "-d", "route.inbox.apply=apply", "route", "inbox"]
+    argv = ["--output", "human", *APPLY_INBOX]
     code = cli.run(argv, stdout=out, stderr=err)
     assert code == int(ExitCode.OK), err.getvalue()
     assert UNIMPORTED in out.getvalue(), out.getvalue()
@@ -1325,7 +1333,7 @@ def test_a_gate_answer_this_verb_does_not_recognise_writes_nothing(
     acknowledged, native, monkeypatch
 ):
     """The branch direction, which no drive through the shipped gate can reach."""
-    monkeypatch.setattr(routing_cli, "_apply_gate", lambda ctx, plan, shown: "later")
+    monkeypatch.setattr(routing_cli, "apply_gate", lambda ctx, plan, shown: "later")
     envelope = exited(_drive(["route", "inbox"]))
     assert envelope["outcome"] == str(Outcome.NO_OP), envelope
     assert envelope["data"]["totals"]["applied"] is False
@@ -2392,7 +2400,7 @@ def test_a_vox_tag_that_cannot_be_read_refuses_the_inbox_before_its_gate(
         raise refuse("soft-delete-marker-unreadable", "the marker cannot be read", origin=("test",))
 
     monkeypatch.setattr(vox_tag, "vox_tagged", unreadable)
-    refused = _fails(_apply_inbox())
+    refused = _fails(_drive(APPLY_INBOX))
     assert refused["cause"]["reason"] == "soft-delete-marker-unreadable", refused
     assert _membership(acknowledged, native) == set()
 
@@ -2412,7 +2420,7 @@ def test_a_corrupt_calibration_refuses_the_inbox_and_writes_nothing(
 ):
     _calibrate(acknowledged, '{"threshold": 5.')
     vox_levels[ARRIVED] = 6
-    refused = _fails(_apply_inbox())
+    refused = _fails(_drive(APPLY_INBOX))
     assert refused["cause"]["reason"] == "vocal-calibration-unreadable", refused
     assert _membership(acknowledged, native) == set()
 

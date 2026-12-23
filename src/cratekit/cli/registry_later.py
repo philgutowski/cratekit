@@ -47,7 +47,7 @@ LATER_VERBS: tuple[Entry, ...] = (
     Entry(
         name="route.pending",
         summary="place tracks whose routing was decided before the library held a row for them",
-        module="cratekit.write.routing_cli", builder="build_pending", handler_key="route.pending",
+        module="cratekit.cli.verbs.route_pending", builder="build_pending", handler_key="route.pending",
         feature_rows=(13,), emits=frozenset({"plan"}), output_schema="plan/1",
         writes=frozenset({"db_tree"}), destructive=True,
         doctor_checks=(
@@ -1006,6 +1006,20 @@ LATER_VERBS: tuple[Entry, ...] = (
         #: No gate, as ``tag.folder``: every guess is written (U172).
         writes=frozenset({"files"}), destructive=True, taxonomy_terms=("genre_energy",),
         doctor_checks=("library.mounted",),
+    ),
+    # ── How well a model of the library's own names a genre (U1203) ──────────
+    Entry(
+        name="tag.measure",
+        summary=(
+            "measure how well a small model trained on the library's own tracks names a "
+            "genre, against tag guess's rule; writes a report and no genre"
+        ),
+        module="cratekit.cli.verbs.tag_measure", builder="build", handler_key="tag.measure",
+        # No feature row or source script. The ``vocals`` extra's network listens.
+        module_id="vocals", extras="vocals", extras_modules=("torch", "panns_inference"),
+        emits=frozenset({"diagnostic"}), output_schema="diagnostic/1",
+        #: Library scoped state files need the library, but are not ``writes``.
+        doctor_checks=("library.mounted", "binary.ffmpeg"),
     ),
     # ── Tracks taken off a downloaded playlist (U287) ───────────────────────
     Entry(

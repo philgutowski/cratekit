@@ -25,6 +25,7 @@ area's own root, the locks, and the backup facts another process writes
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -144,9 +145,12 @@ def asked(
 
 def assert_may_apply(
     verb: rehearsal_verbs.Verb, gate: str, found: dict[str, Any],
-    needed: rehearsal_rule.Requirement, *, actor: str,
+    needed: rehearsal_rule.Requirement, *, actor: str, again: str = "plan and answer it again",
 ) -> None:
-    """Refuse, for every actor, an apply the rule requires a rehearsal for and none equals."""
+    """Refuse, for every actor, an apply the rule requires a rehearsal for and none equals.
+
+    ``again`` is what follows the rehearsal, said otherwise by a verb that asks nothing.
+    """
     if not needed.required or found["verdict"] == VERDICT_EQUAL:
         return
     kept = (
@@ -158,7 +162,7 @@ def assert_may_apply(
     raise refuse(
         rehearsal_verbs.REHEARSAL_REQUIRED,
         f"{needed.sentence()}; {kept}, so nothing was written; rehearse it with "
-        f"{verb.rehearse}, then plan and answer it again",
+        f"{verb.rehearse}, then {again}",
         remedy=Remedy.ANSWER_DECISION,
         origin=_ORIGIN,
         detail={
@@ -166,6 +170,13 @@ def assert_may_apply(
             "rehearsal_requirement": needed.facts(), "rehearse": verb.rehearse,
         },
     )
+
+
+def reading_live_music(area: rehearsal.Area, live: config.Config) -> config.Config:
+    """The area's config reading THE LIVE MUSIC FOLDER, which a verb that places
+    memberships reads and never writes; every other library path is the area's (U1194)."""
+    library = dataclasses.replace(area.cfg.library, music_dir=live.library.music_dir)
+    return dataclasses.replace(area.cfg, library=library)
 
 
 # What the area holds, and the live state around it
@@ -438,5 +449,5 @@ def area_removed(area: rehearsal.Area) -> bool:
 __all__ = [
     "COPY_INCOMPLETE", "LINES_SHOWN", "VERDICT_EQUAL", "VERDICT_NONE", "VERDICT_WRITES",
     "area_removed", "assert_may_apply", "assert_state_untouched", "removal_said", "carry_analysis", "copied", "copied_sentence",
-    "facts", "megabytes", "rehearse", "state_listing", "verdict",
+    "facts", "megabytes", "reading_live_music", "rehearse", "state_listing", "verdict",
 ]

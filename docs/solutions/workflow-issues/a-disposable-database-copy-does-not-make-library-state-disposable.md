@@ -116,10 +116,12 @@ gate shows `equal` or the lines that differ. The adopt refuses a copy short of
 an analysis folder rather than planning differently, and maps the copy's
 share back to the live one in its digest, since a reason may name the file it
 looked for. A copy is still built by hand, by the rules above, only for a
-verb that takes no `--rehearse` of its own: `crate sync removed`, a
+verb that takes no `--rehearse` of its own: a
 `crate analyze check` read on a copy, and any other verb CLAUDE.md's
 rehearsal rule holds without one. Look for the flag in the verb's `--help`
-first.
+first. `crate organize`, `intake shelve`, `intake file`, `route inbox` and
+`route pending` take it too (U1194), and what a copy cannot make, a folder
+rename, a file's tags or a queued download, each names as not rehearsed.
 
 ## Related
 

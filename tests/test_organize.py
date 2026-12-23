@@ -282,9 +282,16 @@ def _two_acts(argv: list[str], gate: str, option: str = "apply") -> tuple[int, d
     return drive(["--run", refused["run_id"], *argv])
 
 
+def _rehearsed(argv: list[str]) -> dict:
+    """The rekordbox side of ``argv`` rehearsed, as a sitting does before it approves it (U1194)."""
+    return _ok([*argv, "--rehearse"])
+
+
 def _answered(db: str = "approve", acct: str = "apply", *extra: str) -> tuple[int, dict, dict]:
     """Both explicit gates answered by their two acts, then the run that writes."""
     argv = [*VERB, *extra]
+    if db == "approve":
+        _rehearsed(argv)
     first = _refused(argv, DB_GATE)
     run_id = first["run_id"]
     _decided(run_id, DB_GATE, db)
@@ -1236,6 +1243,7 @@ def test_only_a_database_kind_asks_the_database_alone(world, monkeypatch):
     cfg, _fake, held, _inbox, _ids = world
     monkeypatch.setattr(account_area, "plan_area", _not_planned)
     collection.reset_cache()
+    _rehearsed([*VERB, "--only", rekordbox.ADOPT])
     done = _two_acts_ok([*VERB, "--only", rekordbox.ADOPT], DB_GATE, "approve")
     assert [step["step"] for step in _steps(done, rekordbox.AREA).values()] == [rekordbox.ADOPT]
     assert _filed(cfg) == ["r-one", "r-two"]
@@ -1706,6 +1714,7 @@ def test_a_stale_rekordbox_refusal_shows_the_moved_plan_and_the_decide_after_it_
     detail = _stale_shown(stale, DB_GATE)
     assert late in _planned_playlists(detail["shown"]["items"])
     assert _parent(cfg, landed) == inbox
+    _rehearsed(VERB)
     _decided(run_id, DB_GATE, "approve")
     assert gates.load(run_id).decisions[DB_GATE].digest == detail["shown"]["digest"]
     code, second = _again(run_id)

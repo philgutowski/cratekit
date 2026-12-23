@@ -149,7 +149,8 @@ KEBAB_LITERALS = {
         'nothing-to-file',
     ],
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
-    'intake/file_cli.py': ['intake-list-unusable'],
+    # 2026-12-22, U1194: intake file and intake shelve rehearse themselves.
+    'intake/file_cli.py': ['intake-file-nothing-to-rehearse', 'intake-file-rehearsed', 'intake-list-unusable'],
     # 2026-11-22, U307: re-measured after the intake split: literals moved with their code or left with dead code, none joined.
     'intake/land_native.py': [
         'account-archive',
@@ -181,6 +182,7 @@ KEBAB_LITERALS = {
         'batch-already-filed',
         'batch-skipped',
         'intake-list-unusable',
+        'shelve-rehearsed',
     ],
     'intake/imported_cli.py': [
         'intake-export-is-stub',

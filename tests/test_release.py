@@ -637,3 +637,151 @@ def test_plan_refuses_what_it_cannot_plan_or_print(repo, capsys, monkeypatch):
     assert capsys.readouterr().out == "", "notes were printed over a range two releases wide"
     with pytest.raises(release.ReleaseError, match="is not behind"):
         _plan(repo, monkeypatch, since="v0.3.0", tip="v0.2.0")
+
+
+# The commit the bump was judged on, and the battery line a run wrote (U1181).
+
+SUMMARY_SCRIPT = ROOT / "scripts" / "macos_battery_summary.py"
+
+
+def _ready(repo: Path) -> str:
+    """A clean `main` with one landing after the last tag, pushed; its HEAD."""
+    _tag(repo)
+    _merge(repo, "cloud/2-a", "merge(u2): a verb")
+    _git(repo, "push", "-q", "origin", "main")
+    return _git(repo, "rev-parse", "HEAD")
+
+
+def _green(sha: str, passed: int = 3) -> str:
+    return f"macOS battery green at {sha}: {passed} passed, 1 skipped, ruff and scan clean\n"
+
+
+def _line_file(tmp_path: Path, text: str) -> Path:
+    path = tmp_path / "summary.txt"
+    path.write_text(text)
+    return path
+
+
+def _cut_with(repo, **flags):
+    runner, calls = _fake_gh()
+    args = SimpleNamespace(**{"bump": "minor", "mac_battery": False, "repo": "o/r", **flags})
+    return release.cmd_cut(args, runner=runner, root=repo), calls
+
+
+def _assert_nothing_written(repo: Path, head: str, calls) -> None:
+    assert not _published(calls)
+    assert release.read_versions(repo) == ("0.1.0", "0.1.0")
+    assert (repo / "README.md").read_text() == _readme("0.1.0")
+    assert _git(repo, "rev-parse", "HEAD") == head
+    assert _git(repo, "ls-remote", "origin", "refs/heads/main").split()[0] == head
+    assert _git(repo, "status", "--porcelain") == ""
+    assert _git(repo, "tag", "--list") == "v0.1.0"
+
+
+def test_expect_cuts_on_the_commit_the_bump_was_judged_on(repo):
+    head = _ready(repo)
+    _verdict(repo)
+    code, calls = _cut_with(repo, expect=head)
+    assert code == 0 and len(_published(calls)) == 1
+    assert release.read_versions(repo) == ("0.2.0", "0.2.0")
+
+
+@pytest.mark.parametrize("judged", ["another", "short", "empty"])
+def test_expect_refuses_any_other_commit_naming_both_and_writes_nothing(repo, capsys, judged):
+    head = _ready(repo)
+    _verdict(repo)
+    expect = {"another": _git(repo, "rev-parse", "HEAD~1"), "short": head[:12], "empty": ""}[judged]
+    code, calls = _cut_with(repo, expect=expect)
+    out = capsys.readouterr().out
+    assert code == 1 and "release: refused" in out
+    assert f"judged on {expect!r} and HEAD is {head}" in out
+    _assert_nothing_written(repo, head, calls)
+
+
+def test_a_green_battery_line_for_head_clears_the_cut_with_no_other_verdict(repo, tmp_path):
+    head = _ready(repo)
+    assert not (repo / release.VERDICT).exists()
+    tail = "  no earlier run's failing ids were found, so nothing is compared\n"
+    line = _line_file(tmp_path, _green(head) + tail)
+    code, calls = _cut_with(repo, expect=head, battery_line=line)
+    assert code == 0 and len(_published(calls)) == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        ("macOS battery red at {head}: 3 passed, 1 failed, 1 skipped, ruff success, "
+         "suite failure, scan success\n  tests.test_b::test_bad\n", "does not say green"),
+        ("macOS battery red at {head}: no junit report, ruff success, suite failure, "
+         "scan success\n", "does not say green"),
+        ("macOS battery red at {head}: 3 passed\n" + _green("{head}"), "does not say green"),
+        (_green("{head}").replace(" clean", " clean, 1 failed"), "does not say green"),
+        (_green("{head}", 0), "does not say green"),
+        (_green("{short}"), "does not say green"),
+        (_green("{parent}"), "another commit"),
+        ("", "does not say green"),
+        ("{head} clean\n", "does not say green"),
+        (None, "could not be read"),
+        (b"\xff\xfe\x00", "could not be read"),
+    ],
+    ids=["red", "no-report", "red-then-green", "green-and-more", "none-passed", "short-commit",
+         "another-commit", "empty", "a-cloud-verdict", "missing", "not-text"],
+)
+def test_any_other_battery_line_refuses_and_writes_nothing(repo, tmp_path, capsys, text, words):
+    """A clean `cloud_battery.py` verdict on the same commit does not stand in for the line."""
+    head = _ready(repo)
+    _verdict(repo)
+    line = tmp_path / "summary.txt"
+    if isinstance(text, bytes):
+        line.write_bytes(text)
+    elif text is not None:
+        parent = _git(repo, "rev-parse", "HEAD~1")
+        line.write_text(text.format(head=head, parent=parent, short=head[:12]))
+    code, calls = _cut_with(repo, battery_line=line)
+    out = capsys.readouterr().out
+    assert code == 1 and "release: refused" in out and words in out
+    _assert_nothing_written(repo, head, calls)
+
+
+def test_a_green_line_and_the_expected_commit_lift_no_other_refusal(repo, tmp_path):
+    _ready(repo)
+    head = _commit(repo, "local.txt", "feat: unpushed")
+    (repo / "stray.txt").write_text("stray\n")
+    problems = release.refusals(
+        release.run, repo, mac_battery=False, expect=head,
+        battery_line=_line_file(tmp_path, _green(head)),
+    )
+    assert [("not clean" in p, "origin/main" in p) for p in problems] == [
+        (True, False), (False, True),
+    ]
+
+
+def test_the_line_the_summary_script_prints_is_the_line_the_cut_reads(tmp_path):
+    """Written by the one script and read by the other, so the two cannot drift."""
+    head = "c" * 40
+    report = tmp_path / "junit.xml"
+    outcomes = ["--ruff", "success", "--suite", "success", "--scan", "success"]
+    for case, clears in (("", True), ("<failure/>", False)):
+        report.write_text(f'<testsuite><testcase name="a">{case}</testcase></testsuite>')
+        printed = subprocess.run(
+            [sys.executable, str(SUMMARY_SCRIPT), str(report), "--sha", head, *outcomes],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        problem = release.battery_line_problem(_line_file(tmp_path, printed), head)
+        assert (problem is None) is clears, problem
+
+
+def test_the_command_line_reads_the_line_from_where_it_was_typed(tmp_path, monkeypatch, capsys):
+    seen = []
+    monkeypatch.setattr(release, "cmd_cut", lambda args: seen.append(args) or 0)
+    monkeypatch.chdir(tmp_path)
+    argv = ["cut", "--bump", "patch", "--expect", "d" * 40, "--battery-line", "summary.txt"]
+    assert release.main(argv) == 0
+    assert seen[0].battery_line == tmp_path / "summary.txt"
+    assert seen[0].expect == "d" * 40 and seen[0].mac_battery is False
+    monkeypatch.chdir(tmp_path)
+    assert release.main(["cut", "--bump", "patch"]) == 0
+    assert (seen[1].expect, seen[1].battery_line) == (None, None)
+    with pytest.raises(SystemExit):
+        release.main([*argv, "--mac-battery"])
+    assert "not allowed with" in capsys.readouterr().err

@@ -51,10 +51,16 @@ goes, the folder and sub-playlist per file and the vocal sub it also files
 into, and stops at a named gate before it writes anything. The gate shows that
 plan, its counts, the trees the write goes into and any warning, so the answer
 is given over what will be written. The gate is `route.inbox.apply`, it offers
-`apply` and `abort`, and nothing answers it implicitly. Run it once to read the
-plan, then answer:
+`apply` and `abort`, and nothing answers it implicitly.
+
+Every filing is rehearsed first. `--rehearse` files the same plan on a copy of
+the database and the library state, records it, removes the copy and writes
+nothing in the library. The gate then says whether an equal rehearsal was kept,
+and an apply with none is refused `rehearsal-required`, naming the command.
+Rehearse, run it once to read the plan, then answer:
 
 ```bash
+crate route inbox --rehearse
 crate route inbox
 crate --decision route.inbox.apply=apply route inbox
 ```
@@ -229,9 +235,17 @@ decision and the write are separated by a human step, and `route pending` is
 the verb that closes the gap once the rows exist.
 
 ```bash
+crate route pending --rehearse
 crate route pending
+crate route pending --session SESSION_ID --rehearse
 crate route pending --session SESSION_ID
 ```
+
+It asks no question, so it refuses instead: a pass that would place a track
+stops before its first write unless the same pass was rehearsed, and the
+refusal names the command that rehearses it. The rehearsal places the tracks on
+a copy, so every track is still outstanding and every run still open after it.
+A pass with nothing to place needs none.
 
 With no `--session` it works every open run. Naming one works that run alone,
 which is what you want when a single run is waiting on a person and the others

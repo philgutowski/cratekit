@@ -134,7 +134,7 @@ DECLARED_UNFOLLOWED = {
 #: The opens R-2132 found, which the trace must reach and find asking to write.
 TREE_WRITES = {
     "cratekit.write.routing_cli:apply_inbox",
-    "cratekit.write.routing_cli:route_pending",
+    "cratekit.write.routing_cli:apply_pending",
     "cratekit.write.rebuild:_opened",
 }
 

@@ -91,7 +91,8 @@ class Mirror:
 
         def routed(argv: list[str]) -> tuple[int, dict[str, Any]]:
             words = list(argv[2:] if argv[:1] == ["--run"] else argv)
-            if words[:1] == ["organize"]:
+            # THE SET ARCHIVE IS THE SAME VERB (U1202), and its own suite drives it.
+            if words[:1] == ["organize"] and "mirror" in words:
                 self.calls.append(list(argv))
                 # THE CALLS THE PLAN SPENT, as the provider gate counts this process's.
                 self.spent = provider_gate.Spend(self.spent.calls + spend, self.spent.rate_limited)
@@ -164,7 +165,7 @@ def test_the_mirror_is_planned_after_the_rotation_and_every_other_step_of_the_pa
 ):
     _stand, envelope = _pass(machine, monkeypatch, tail)
     commands = [" ".join(one) for one in _summary(envelope)["commands"]]
-    (mirror_at,) = [n for n, one in enumerate(commands) if " organize " in f" {one} "]
+    (mirror_at,) = [n for n, one in enumerate(commands) if " --only mirror " in f" {one} "]
     assert mirror_at == len(commands) - 1, commands
     assert any(" inbox rotate " in f" {one} " for one in commands[:mirror_at]), commands
 

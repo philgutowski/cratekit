@@ -1,9 +1,9 @@
 """The file half of a genre write, held off while a rehearsal writes its row half (U1179).
 
-A rehearsal of ``tag rows``, ``tag suggest`` or ``tag set`` writes a disposable
-copy of the database, WHOSE ROWS NAME THE LIBRARY'S OWN MUSIC FILES, so a file
-written there is a live file written (R-1810, R-1927). Each apply is told to
-leave its file half out (``files=False``). This is the guard behind that
+A rehearsal of ``tag rows``, ``tag suggest``, ``tag set`` or ``tag campaign``
+(U1195) writes a disposable copy of the database, WHOSE ROWS NAME THE LIBRARY'S
+OWN MUSIC FILES, so a file written there is a live file written (R-1810,
+R-1927). Each apply is told to leave its file half out (``files=False``). This is the guard behind that
 switch: while a rehearsal holds the file half, every function that writes a
 music file for these verbs refuses before it touches one, so a rehearsal whose
 switch was lost refuses rather than writes.

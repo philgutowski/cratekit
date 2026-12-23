@@ -78,7 +78,15 @@ def _as_landed_before_u164(cfg: config.Config, batch: str) -> None:
         conn.execute(sql, (suffix, f"/{batch}/", f"%{suffix}%"))
 
 
+def _rehearsed(verb: list[str]) -> None:
+    code, envelope = drive([*verb, "--rehearse"])
+    assert code == int(ExitCode.OK), envelope
+
+
 def _two_acts_of(verb: list[str], gate: str) -> tuple[int, dict, dict]:
+    """Rehearsed first, as a sitting does, since every shelving is (U1194), then approved."""
+    if verb[:2] == ["intake", "shelve"]:
+        _rehearsed(verb)
     return _gated(verb, gate=gate, answer="apply")
 
 
@@ -254,8 +262,9 @@ def test_every_refusal_and_failure_leaves_the_batch_and_its_rows_as_they_were(
 
     def refuse_commit(db, **kwargs):
         raise RuntimeError("the disk went away")
+    _rehearsed(_shelve(BATCH))
     monkeypatch.setattr(rb_writer, "commit_guarded", refuse_commit)
-    code, acted, _refused = _two_acts_of(_shelve(BATCH), GATE)
+    code, acted, _refused = _gated(_shelve(BATCH), gate=GATE, answer="apply")
     assert code == int(ExitCode.INTERNAL), acted
     cause = acted["cause"]
     assert "renamed back" in cause["message"]
@@ -394,6 +403,8 @@ def test_a_row_under_the_target_refuses_the_commit_and_the_free_target_rule_pass
         cfg, silence, monkeypatch):
     """A folder moved since leaves rows with nothing on disk, which no plan may choose."""
     before = _land_three(cfg, silence)
+    # REHEARSED BEFORE THE GHOST ROW, which the copy would refuse as live does.
+    _rehearsed(_shelve(BATCH))
     ghost = _processed(cfg) / "2026" / FILED
     _plant_ghost_row(cfg, ghost / "ghost.flac")
     assert not ghost.exists()
@@ -402,7 +413,7 @@ def test_a_row_under_the_target_refuses_the_commit_and_the_free_target_rule_pass
     def unguarded(root, name, planned, *, stored_dirs, spell):
         return real(root, name, planned, stored_dirs=frozenset(), spell=spell)
     monkeypatch.setattr(shelve, "_free_target", unguarded)
-    code, acted, _ = _two_acts_of(_shelve(BATCH), GATE)
+    code, acted, _ = _gated(_shelve(BATCH), gate=GATE, answer="apply")
     assert code == int(ExitCode.REFUSED_BY_POLICY), acted
     assert "did not plan" in acted["cause"]["message"]
     assert acted["cause"]["detail"]["renamed_back"] == [str(_music(cfg) / BATCH)]

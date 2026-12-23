@@ -12,7 +12,9 @@ writes nothing.
 
 `cut` refuses unless the checkout is on `main`, clean, equal to `origin/main`,
 and the battery is clean on that commit (the `cloud_battery.py compare`
-verdict, or `--mac-battery` here). It then writes the version into three files,
+verdict, `--mac-battery` here, or `--battery-line`, the standing line the
+release workflow's own macOS battery wrote, U1181). `--expect` refuses any
+commit but the one the bump was judged on. It then writes the version into three files,
 `pyproject.toml`, `src/cratekit/__init__.py` and the README's install lines
 (U1182), reads all three back, commits them alone as `release: vX.Y.Z`, tags, pushes both atomically, and publishes a
 GitHub release over REST, since GraphQL is refused on a cloud container.
@@ -37,6 +39,12 @@ INIT = Path("src") / "cratekit" / "__init__.py"
 README = Path("README.md")
 VERDICT = Path(".cloud-battery") / "last-compare.txt"
 DEFAULT_REPO = "philgutowski/cratekit"
+
+# The first line `scripts/macos_battery_summary.py` writes over a green run, whole,
+# so a red line, a short commit or a run that passed nothing is never read as green.
+GREEN_LINE_RE = re.compile(
+    r"macOS battery green at ([0-9a-f]{40}): [1-9]\d* passed, \d+ skipped, ruff and scan clean"
+)
 
 BUMPS = ("patch", "minor", "major")
 
@@ -349,7 +357,14 @@ def write_version(root: Path, version: str) -> None:
         raise ReleaseError(f"the README read back wrong: {problem}")
 
 
-def refusals(runner: Runner, root: Path, *, mac_battery: bool) -> list[str]:
+def refusals(
+    runner: Runner,
+    root: Path,
+    *,
+    mac_battery: bool,
+    expect: str | None = None,
+    battery_line: Path | None = None,
+) -> list[str]:
     """Every reason this checkout may not be released, empty when it may."""
     problems = []
     branch = git(runner, "rev-parse", "--abbrev-ref", "HEAD")
@@ -363,7 +378,12 @@ def refusals(runner: Runner, root: Path, *, mac_battery: bool) -> list[str]:
         problems.append("there is no origin/main to compare against; fetch it")
     elif remote.stdout.strip() != head:
         problems.append("HEAD is not origin/main as last fetched; fetch and pull or push first")
-    problem = mac_battery_problem(runner) if mac_battery else verdict_problem(root, head)
+    if expect is not None and expect != head:
+        problems.append(f"the bump was judged on {expect!r} and HEAD is {head}; plan it again")
+    if battery_line is not None:
+        problem = battery_line_problem(battery_line, head)
+    else:
+        problem = mac_battery_problem(runner) if mac_battery else verdict_problem(root, head)
     if problem:
         problems.append(problem)
     if not README_PIN_RES[0].search(readme_text(root)):
@@ -384,6 +404,21 @@ def verdict_problem(root: Path, head: str) -> str | None:
         return "the battery verdict is for another commit; run `cloud_battery.py compare` again"
     if fields[1] != "clean":
         return f"the battery is {fields[1]} on this commit"
+    return None
+
+
+def battery_line_problem(path: Path, head: str) -> str | None:
+    """Why the standing battery line in ``path`` does not clear ``head`` (U1181)."""
+    try:
+        lines = path.read_text().splitlines()
+    except (OSError, UnicodeDecodeError) as exc:
+        return f"the battery line could not be read: {exc}"
+    first = lines[0] if lines else ""
+    green = GREEN_LINE_RE.fullmatch(first)
+    if green is None:
+        return f"the battery line does not say green: {first!r}"
+    if green.group(1) != head:
+        return f"the battery line is for {green.group(1)}, another commit, and HEAD is {head}"
     return None
 
 
@@ -508,7 +543,13 @@ def cmd_plan(args, runner: Runner = run) -> int:
 
 def cmd_cut(args, runner: Runner = run, root: Path = ROOT) -> int:
     sync_history(runner)
-    problems = refusals(runner, root, mac_battery=args.mac_battery)
+    problems = refusals(
+        runner,
+        root,
+        mac_battery=args.mac_battery,
+        expect=getattr(args, "expect", None),
+        battery_line=getattr(args, "battery_line", None),
+    )
     if problems:
         print("release: refused")
         for line in problems:
@@ -571,10 +612,19 @@ def main(argv: Sequence[str]) -> int:
     plan.add_argument("--notes", action="store_true", help=notes_help)
     cut = sub.add_parser("cut", help="write the version, tag, push and publish the release")
     cut.add_argument("--bump", choices=BUMPS, required=True)
-    cut.add_argument(
+    cut.add_argument("--expect", metavar="SHA", help="refuse unless HEAD is this full commit")
+    battery = cut.add_mutually_exclusive_group()
+    battery.add_argument(
         "--mac-battery",
         action="store_true",
         help="run the full battery here instead of reading cloud_battery's verdict",
+    )
+    battery.add_argument(
+        "--battery-line",
+        metavar="FILE",
+        # Absolute before `main` moves to the checkout's root.
+        type=lambda text: Path(text).absolute(),
+        help="read the line macos_battery_summary.py wrote for this commit instead",
     )
     args = parser.parse_args(argv)
     os.chdir(ROOT)

@@ -1,0 +1,144 @@
+name = "u1203"
+pass_kind = "light"
+
+[[rows]]
+id = "M1_a_guess_outranks_a_catalogue"
+description = "_recorded: a catalogue's record is read before the log's guess, so a guessed genre can teach"
+file = "src/cratekit/tagging/genre_sources.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''    if not _guess_keys(track).isdisjoint(records.guessed):
+        return GUESSED
+    word = genre_key(track.genre)
+    if any(word in records.catalogue.get(key, ()) for key in keys):
+        return BY_CATALOGUE
+'''
+new = '''    word = genre_key(track.genre)
+    if any(word in records.catalogue.get(key, ()) for key in keys):
+        return BY_CATALOGUE
+    if not _guess_keys(track).isdisjoint(records.guessed):
+        return GUESSED
+'''
+
+[[rows]]
+id = "M2_a_guess_follows_the_recording"
+description = "_guess_keys: a file's name and title words are not asked, so a guess renamed since is not known"
+file = "src/cratekit/tagging/genre_sources.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''    return _keys(track) | ({_name_key(text) for text in texts} - {None})'''
+new = '''    return _keys(track)'''
+
+[[rows]]
+id = "M3_no_shared_key_in_training"
+description = "split: a track sharing an artist or a title with a scored one stays in training"
+file = "src/cratekit/tagging/measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''if at not in held and heard.isdisjoint(keys[at])'''
+new = '''if at not in held'''
+
+[[rows]]
+id = "M4_the_rule_never_sees_the_genre"
+description = "Rule.answer: the track's own genre is left among its artist's"
+file = "src/cratekit/tagging/measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''for path, word in self.library.get(key, ()) if path != track.path)'''
+new = '''for path, word in self.library.get(key, ()))'''
+
+[[rows]]
+id = "M5_beats_both"
+description = "figures: beating the commonest genre alone is enough"
+file = "src/cratekit/tagging/measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''right > ruled and right > common'''
+new = '''right > common'''
+
+[[rows]]
+id = "M6_the_floor_asks_for_artists"
+description = "sized: a genre with one artist is scored"
+file = "src/cratekit/tagging/measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''        if count >= floor and len(artists[name]) >= MIN_ARTISTS
+'''
+new = '''        if count >= floor
+'''
+
+[[rows]]
+id = "M7_a_changed_file_is_heard_again"
+description = "Cache.get: a vector is used though its file changed since"
+file = "src/cratekit/tagging/feature_cache.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''        if held is None or held[0] != _stamp(path):
+'''
+new = '''        if held is None:
+'''
+
+[[rows]]
+id = "M8_the_headline_is_the_tracks_on_record"
+description = "tag_measure: tracks with no record of a source join the figures that decide"
+file = "src/cratekit/cli/verbs/tag_measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''"on_record": scored(genre_sources.ON_RECORD)'''
+new = '''"on_record": scored(genre_sources.USABLE)'''
+
+[[rows]]
+id = "M9_a_model_that_will_not_load_stops"
+description = "_hear: a network that will not load is blamed on each track"
+file = "src/cratekit/cli/verbs/tag_measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''    if why == vocals.REASON_MODEL_UNAVAILABLE:
+'''
+new = '''    if False:
+'''
+
+[[rows]]
+id = "M10_the_head_comes_off_a_title"
+description = "keys_of: a landed title's key and tempo head stays in its key"
+file = "src/cratekit/tagging/measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''titles.question(track.title, track.artist).title.translate('''
+new = '''track.title.translate('''
+
+[[rows]]
+id = "M11_the_rule_reads_the_whole_library"
+description = "tag_measure: the rule is given the folder's tracks alone"
+file = "src/cratekit/cli/verbs/tag_measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''for one in read.values() if one.readable]'''
+new = '''for one in tracks if one.readable]'''
+
+[[rows]]
+id = "M12_a_guess_after_a_hand_mark"
+description = "_recorded: a hand mark stands though a later guess filled the file"
+file = "src/cratekit/tagging/genre_sources.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''    if track.by_hand is not None and all(day <= track.by_hand for day in later):'''
+new = '''    if track.by_hand is not None:'''
+
+[[rows]]
+id = "M13_a_makers_describing_words"
+description = "_makers: a maker is read with describing words off its ends alone, the leak round two found"
+file = "src/cratekit/tagging/measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''if key in known or (1 < size <= ends and not all(plain[:size])):'''
+new = '''if False:'''
+
+[[rows]]
+id = "M14_the_library_is_read_beside_a_folder"
+description = "_walk: the rest of the library is not read beside a named folder"
+file = "src/cratekit/cli/verbs/tag_measure.py"
+surface = "user"
+tests = ["tests/test_tag_measure.py"]
+old = '''    return asked, list(dict.fromkeys([*asked, *(root / item for item in whole.items)])), warnings'''
+new = '''    return asked, asked, warnings'''

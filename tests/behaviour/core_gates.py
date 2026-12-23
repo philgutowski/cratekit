@@ -51,6 +51,9 @@ def test_an_application_version_off_its_pin(stage, native_library, monkeypatch):
     _make(cfg, folder_id, "Undated", "2026-08", "2026-09")
     _fill(cfg, source_id)
 
+    # The order is rehearsed on a copy before its approval acts (U1193).
+    rehearsed = stage.json(*ORDER, "--rehearse")
+    assert rehearsed.code == OK, rehearsed.stdout
     refused = stage.json(*ORDER)
     assert refused.code == DECISION, refused.stdout
     run_id = refused.envelope["run_id"]

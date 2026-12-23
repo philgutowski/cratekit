@@ -15,25 +15,53 @@ resolving its path under the root, and it is spelled under the root as
 configured, as the native landing spells its targets. The native playlist is
 the bare stem, as the native landing names its own batch.
 
+THE NATIVE MEDIUM IS ON THE REHEARSAL RULE (U1194), classified as the landing
+classifies its own plan (``land_native.classify``): a file that only adds, of a
+verb proven, goes straight to its gate and is written on a handle marked adds
+only; one that moves what is there is refused without an equal rehearsal.
+``--rehearse`` writes it on a copy. The bridge writes no database row and asks
+nothing new.
+
 Layer: modules. The builder's parameters are unannotated so this file does not
 import the CLI registry (KTD23).
 """
 
 from __future__ import annotations
 
+import dataclasses
+import shlex
 from pathlib import Path
 from typing import Any
 
-from cratekit.cli.output import Envelope, digest_of
-from cratekit.core import analysis_store, config, rb_writer
+from cratekit.cli.output import Envelope, approving_actor, digest_of
+from cratekit.core import analysis_store, config, rb_writer, session
 from cratekit.core.cause import Outcome, Remedy, refuse
 from cratekit.core.exit_codes import ExitCode
 from cratekit.intake import cli as intake_cli
-from cratekit.intake import inbox_order, ingest, land_cli, landing, native, normalize, pipeline
+from cratekit.intake import (
+    inbox_order,
+    ingest,
+    land_cli,
+    land_native,
+    landing,
+    native,
+    normalize,
+    pipeline,
+    rehearsal_rule,
+    rehearsal_verbs,
+)
 
 #: The gate the native medium asks, looked up by name. Not ``NATIVE_GATE``,
 #: which is the landing's own gate.
 FILE_GATE = "intake.file.native"
+
+#: The verb on the rehearsal rule, as its records and refusals name it (U1194).
+VERB = rehearsal_verbs.Verb(name="intake file", rehearse="crate intake file FILE --rehearse")
+
+#: The file's row written on a copy and recorded, and a rehearsal asked of a
+#: medium that writes no row.
+REHEARSED = "intake-file-rehearsed"
+NOTHING_TO_REHEARSE = "intake-file-nothing-to-rehearse"
 
 #: What a row this run added is marked on the report; a row already held keeps
 #: the engine's ``native.PRESENT``.
@@ -54,6 +82,26 @@ def build_file(parser, entry) -> None:
             "where the file joins the collection through the database"
         ),
     )
+    parser.add_argument(
+        "--rehearse",
+        action="store_true",
+        help=(
+            "rehearse the file instead of asking to add it, on a database native intake "
+            "tree: write its row and its playlist on a copy of the database in a scratch "
+            "area of this run's own, check the copy, record the plan's digest and remove "
+            "the area; nothing in the library is written"
+        ),
+    )
+    parser.add_argument(
+        "--if-required",
+        action="store_true",
+        help=(
+            "rehearse only when the rehearsal rule requires it: the plan moves what INBOX "
+            "already holds, or the verb's write is unproven or changed since its last equal "
+            "rehearsal; otherwise nothing is copied and the answer says skipped, adds "
+            "only, and why; implies --rehearse"
+        ),
+    )
     parser.set_defaults(_handler=intake_file)
 
 
@@ -69,6 +117,15 @@ def intake_file(ctx) -> Envelope:
     medium = ingest.intake_medium(cfg)
     if medium.native:
         return _file_native(ctx, cfg, path, plan, medium)
+    if _rehearsing(ctx):
+        said = (
+            "the intake tree is on the xml bridge, where this verb writes no database row, "
+            "so there is nothing to rehearse and nothing was written"
+        )
+        return ctx.envelope(
+            data=plan, outcome=Outcome.NO_OP,
+            warnings=[{"code": NOTHING_TO_REHEARSE, "message": said}],
+        )
     export = ctx.args.export
     if not export:
         return ctx.envelope(data=plan, outcome=Outcome.OK)
@@ -89,6 +146,22 @@ def intake_file(ctx) -> Envelope:
         code=ExitCode.PENDING_HUMAN,
         pending=ingest.persisted_pending(cfg, result.placed),
     )
+
+
+def _rehearsing(ctx) -> bool:
+    """Whether this run rehearses. --if-required ALONE IS A REHEARSAL ONLY WHEN THE RULE REQUIRES ONE."""
+    return bool(ctx.args.rehearse or ctx.args.if_required)
+
+
+def classify(rows: native.NativePlan) -> rehearsal_rule.Classified:
+    """The landing's own classification (:func:`land_native.classify`), with the file counted.
+
+    A landing counts a row it adds over a target that is free, since its files
+    move there; this verb's file never moves and already stands at its target.
+    """
+    found = land_native.classify(rows)
+    standing = sum(1 for row in rows.to_add() if row.target.exists())
+    return dataclasses.replace(found, adds=found.adds + standing)
 
 
 def _in_the_library(path: Path, cfg: config.Config) -> Path:
@@ -165,6 +238,52 @@ def _native_reported(payload: dict, landed: native.NativeLanded) -> dict:
     return {**payload, "items": [item, land_cli.playlist_item(landed)], "totals": totals}
 
 
+def _command(path: Path) -> str:
+    """The command that rehearses this file."""
+    return shlex.join(["crate", "intake", "file", str(path), "--rehearse"])
+
+
+def _rehearse(ctx, cfg: config.Config, target: Path, planned_on, payload_of) -> Envelope:
+    """``--rehearse``: the file's row written on a copy and recorded, or skipped when not required."""
+    # BEFORE THE PLAN IS BUILT (R-733), as the apply asks it before its gate.
+    session.assert_backup_acknowledged(cfg)
+    db = rb_writer.open_db(
+        rb_writer.live_db_path(cfg), require_closed=False, check_app_version=False, cfg=cfg
+    )
+    try:
+        rows = planned_on(db)
+    finally:
+        rb_writer.close_db(db)
+    data = payload_of(rows)
+    needed = rehearsal_verbs.requirement(VERB, classify(rows), cfg)
+    if ctx.args.if_required and not needed.required:
+        said = rehearsal_verbs.skipped(data["digest"], needed)
+        return ctx.envelope(data={**data, "totals": {**data["totals"], "rehearsal": said}})
+
+    def write(area_cfg: config.Config, copy: Any) -> dict[str, Any]:
+        landed = native.apply_rows(
+            area_cfg, copy, rows, analysis_roots=analysis_store.watch_roots(area_cfg)
+        )
+        native.assert_rows_gridless(landed)
+        native.assert_rows_identified(landed)
+        return {"added": len(landed.added), "memberships": landed.memberships_added}
+
+    facts = rehearsal_verbs.rehearse(
+        cfg, ctx.run.run_id, VERB, digest=data["digest"],
+        plan=[str(item) for item in data["items"]], needed=needed, write=write,
+        folders=[target.parent], witness_state=True,
+    )
+    said = (
+        f"the file was rehearsed on a copy: {facts['added']} row(s) added and "
+        f"{facts['memberships']} membership(s), read back and the copy checked; nothing in "
+        f"the library was written, so run the same command without --rehearse to add it"
+    )
+    return ctx.envelope(
+        data={**data, "totals": {**data["totals"], "rehearsal": facts}},
+        warnings=[{"code": REHEARSED, "message": said}],
+    )
+
+
 def _file_native(ctx, cfg: config.Config, path: Path, plan: dict, medium) -> Envelope:
     """Plan the row against the database, ask, then write it; other refusals come first."""
     declared, registry = medium.declared, medium.registry
@@ -202,11 +321,42 @@ def _file_native(ctx, cfg: config.Config, path: Path, plan: dict, medium) -> Env
             detail={"source": str(path)},
         )
 
+    spec = land_cli.gate_named(ctx.entry, FILE_GATE)
+
+    def planned_on(db) -> native.NativePlan:
+        return native.plan_rows(
+            cfg,
+            db,
+            tree_id=tree_id,
+            registry=registry,
+            batch=path.stem,
+            files=[(target, target)],
+            old_display=inbox_order.archive_display(declared),
+        )
+
+    if _rehearsing(ctx):
+        return _rehearse(ctx, cfg, target, planned_on, lambda rows: _native_payload(plan, rows))
+
+    def judged(rows: native.NativePlan) -> tuple[Any, dict[str, Any]]:
+        needed = rehearsal_verbs.requirement(VERB, classify(rows), cfg)
+        return needed, rehearsal_verbs.verdict(VERB, _native_payload(plan, rows)["digest"], needed)
+
+    # THE VERDICT THE APPLY WAS ADMITTED OVER, proven once the write read back.
+    ruled: list[tuple[Any, dict[str, Any]]] = []
+
     def write(db, rows: native.NativePlan) -> native.NativeLanded:
+        needed, found = judged(rows)
+        # ANY ANSWER ONLY OVER A REHEARSAL THE RULE REQUIRES (U1194).
+        rehearsal_verbs.assert_may_apply(
+            dataclasses.replace(VERB, rehearse=_command(path)), spec.name, found, needed,
+            actor=approving_actor(ctx, spec),
+        )
+        ruled.append((needed, found))
         try:
-            return native.apply_rows(
-                cfg, db, rows, analysis_roots=analysis_store.watch_roots(cfg)
-            )
+            with rb_writer.adds_only(db, needed.classified.adds_only):
+                return native.apply_rows(
+                    cfg, db, rows, analysis_roots=analysis_store.watch_roots(cfg)
+                )
         except Exception as exc:
             # The database is all or nothing and the file never moved.
             raise landing.refuse_past(
@@ -220,24 +370,21 @@ def _file_native(ctx, cfg: config.Config, path: Path, plan: dict, medium) -> Env
     payload, landed = land_cli.ask_then_write(
         ctx,
         cfg,
-        land_cli.gate_named(ctx.entry, FILE_GATE),
-        plan=lambda db: native.plan_rows(
-            cfg,
-            db,
-            tree_id=tree_id,
-            registry=registry,
-            batch=path.stem,
-            files=[(target, target)],
-            old_display=inbox_order.archive_display(declared),
-        ),
+        spec,
+        plan=planned_on,
         payload=lambda rows: _native_payload(plan, rows),
-        shown=lambda rows: {"file": str(target), **land_cli.collection_facts(rows)},
+        shown=lambda rows: {
+            "file": str(target), **land_cli.collection_facts(rows),
+            **rehearsal_verbs.facts(*judged(rows)),
+        },
         write=write,
     )
     if landed is None:
         return ctx.envelope(data=payload, outcome=Outcome.NO_OP)
     native.assert_rows_gridless(landed)
     native.assert_rows_identified(landed)
+    for needed, found in ruled:
+        rehearsal_verbs.prove(VERB, ctx.run.run_id, found, needed)
     return ctx.envelope(
         data=_native_reported(payload, landed),
         warnings=[

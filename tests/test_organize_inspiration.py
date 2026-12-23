@@ -203,6 +203,11 @@ def _by_set(step: dict) -> dict[str, dict]:
 def _approved(option: str = "approve") -> tuple[int, dict, dict]:
     """The rekordbox area's gate answered by its two acts, then the run that writes."""
     collection.reset_cache()
+    if option == "approve":
+        # REHEARSED FIRST, as a sitting does, since every write of the side is (U1194).
+        code, rehearsed = drive([*VERB, "--rehearse"])
+        assert code == int(ExitCode.OK), rehearsed
+        collection.reset_cache()
     code, refused = drive(VERB)
     assert code == int(ExitCode.DECISION_REQUIRED), refused
     assert refused["cause"]["detail"]["gate"] == GATE

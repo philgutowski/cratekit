@@ -707,6 +707,38 @@ def _read_back(cfg: config.Config):
     return review.open_store(cfg)
 
 
+class OwnedNow:
+    """One reading of the library as it stands, each track read as a mark settles it.
+
+    ``acquire match``'s own view, tombstones included, and the review queue's
+    answer read back and never offered. :func:`_settle` reads by it, and since
+    U1202 a set's proof does, so neither has a match of its own.
+    """
+
+    def __init__(self, cfg: config.Config) -> None:
+        self._index, self._suppresses, self._identify = match_cli.library_view(cfg)
+        self._items = _read_back(cfg)
+
+    @property
+    def files(self) -> int:
+        """How many files the library was read as holding."""
+        return len(self._index)
+
+    def read(self, wanted: match.Wanted) -> tuple[match.TrackMatch, review.Item | None]:
+        found = match.resolve_one(
+            wanted, self._index, suppresses=self._suppresses, suppression_id=self._identify
+        )
+        if found.state is not match.MatchState.NEEDS_REVIEW or self._items is None:
+            return found, None
+        return match_cli.read_answer(
+            self._items, found, suppresses=self._suppresses, suppression_id=self._identify
+        )
+
+    def close(self) -> None:
+        if self._items is not None:
+            self._items.close()
+
+
 def _settle(
     decided: list[_Playlist],
     named: frozenset[str],
@@ -736,22 +768,12 @@ def _settle(
     if not asking and not logged:
         return frozenset()
     refused = refusals or {}
-    index, suppresses, identify = match_cli.library_view(cfg)
-    items = _read_back(cfg)
+    reading = OwnedNow(cfg)
     gone: set[str] = set()
-
-    def resolved(wanted: match.Wanted) -> tuple[match.TrackMatch, review.Item | None]:
-        found = match.resolve_one(wanted, index, suppresses=suppresses, suppression_id=identify)
-        if found.state is not match.MatchState.NEEDS_REVIEW or items is None:
-            return found, None
-        return match_cli.read_answer(
-            items, found, suppresses=suppresses, suppression_id=identify
-        )
-
     try:
         for entry in asking:
             for wanted in entry.wanted:
-                found, held = resolved(wanted)
+                found, held = reading.read(wanted)
                 if found.state is match.MatchState.MATCHED:
                     held_paths = {_comparable(path) for path in found.paths}
                     entry.settled[LANDED if held_paths & named else OWNED] += 1
@@ -816,12 +838,11 @@ def _settle(
         for one in logged:
             # AN ENTRY LEAVES once the library settles its track: landed, owned,
             # answered keep, or deleted on purpose since.
-            found, _held = resolved(intake_cli.thawed(one.track))
+            found, _held = reading.read(intake_cli.thawed(one.track))
             if found.state in (match.MatchState.MATCHED, match.MatchState.SUPPRESSED):
                 gone.add(one.track_id)
     finally:
-        if items is not None:
-            items.close()
+        reading.close()
     return frozenset(gone)
 
 

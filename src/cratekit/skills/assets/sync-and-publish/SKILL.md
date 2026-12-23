@@ -227,6 +227,18 @@ streaming account: it records the playlist as taken in Cratekit's own record,
 so no later sync offers it again. Marking first is how a crash would leave a
 playlist taken while the library has nothing to import.
 
+A playlist made from a tracklist with `crate export set` is never swept, so no
+pass marks it. It leaves the top of the account by a step of its own, once an
+intake file or an INSPIRATION playlist carries its name or the library holds
+its tracks. A set still short of a track stays and names what it lacks, and a
+library that cannot be read files nothing. The step stops at the same account
+gate as the marks, and a `--pairs` pass leaves it waiting there.
+
+```bash
+crate organize --report --only sets
+crate organize --only sets
+```
+
 Playlists the account carries with an old `DOWNLOADED ` prefix still read as
 taken. To retire that prefix, run `crate sync taken` once, which records every
 one of them, then `crate sync strip`, which takes the prefix off each behind

@@ -3,6 +3,16 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-22, U1203: who gave a genre, and what the measurement's report says.
+    'tagging/genre_sources.py': [
+        'by-catalogue', 'by-hand', 'by-label', 'catalogue-missed', 'no-artist', 'no-genre',
+        'no-record', 'several-genres', 'too-coarse',
+    ],
+    'tagging/measure_report.py': [
+        'left-out', 'not-worth-building-on', 'nothing-scored', 'records-unread',
+        'vocal-audio-too-large', 'vocal-audio-undecodable', 'vocal-inference-failed',
+        'vocal-no-decoder', 'with-no-record', 'worth-building-on',
+    ],
     # 2026-12-22, U1179: the file half held off a rehearsal, and a rehearsal of another plan.
     'tagging/file_half.py': ['internal-error'],
     'tagging/rehearsed.py': ['decision-stale', 'output-exists'],
