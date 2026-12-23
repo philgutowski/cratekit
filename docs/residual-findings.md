@@ -1826,3 +1826,87 @@ unmeasured.
 they name as its removals do, and a pass that finishes an earlier removal does
 too, a rehearsal's own live write still refused as the defect. On the board
 bar: the product says something false.
+
+---
+
+## R-2988. A prune still records a track as taken off where it is the playlist's first and the old list differs in that track alone, or where the read from past the start is as old
+
+**Found:** while building R-2979, #1801, 2026-12-23.
+
+**The mechanism.** Before a prune calls a track already off, the adapter asks for the playlist from
+its second track on and refuses where the answer is not the rest of the list. Where the old list and
+the playlist differ in the first track alone, every later place agrees, as R-2975 records of
+`crate sync pair`; and a second read as old as the first agrees with it too. A track withheld as well
+makes the list short, which is judged as before.
+
+**Measured cost.** The first driven through both acts of `label prune` over a stand in for the
+provider, at the review: a year of three whose first track was swapped for the one to take off, the
+old three served. The prune ended clean and recorded it as pruned, and it stayed on. The product adds
+to the end of a playlist, so the track is first only where a person moved it there or the playlist
+holds one track. Never seen live.
+
+**Closes when:** a live reading shows something other than its tracks tells a stale read, such as the
+version tag. A refusal here would hold every track a person truly took off. Ledger only: it closes at
+an attended sitting alone.
+
+---
+
+## R-2989. A prune about to call a track already off says a playlist whose first item is a video was served stale, every time
+
+**Found:** at the review of #1801, R-2979, 2026-12-23.
+
+**The mechanism.** The read from past the start compares places in the track listing. Were a video to
+hold a place there and be left out of the page, as a withheld track is, one at the very start moves
+every later place, so the answer never matches.
+
+**Measured cost.** Driven at the review on the adapter over a stand in where a video holds a place:
+the plan says to wait a few minutes each time. Whether Tidal's track listing gives a video a place is
+unmeasured. The removal already refuses any playlist holding a video, so nothing that worked stops.
+
+**Closes when:** a playlist declaring a video is not asked, or is refused as the removal refuses it.
+Ledger only.
+
+---
+
+## R-2990. A removal planned on an old list that holds every asked track at other places takes the wrong tracks off, where the old list carries the playlist's current version tag
+
+**Found:** at the review of #1801, R-2979, 2026-12-23.
+
+**The mechanism.** `remove_tracks` in `src/cratekit/modules/outbound/tidal_account.py` sends places,
+read once. R-2979 asks from past the start only where an asked track is missing from that reading. An
+old list as long as the count that holds them all, at other places, is asked nothing more, and its
+places are sent.
+
+**Measured cost.** Driven at the review through both acts of `label prune` over a stand in for the
+provider: a year of four, the old four holding both tracks to take off at its first two places. Two
+other tracks came off, and the read back refused as `read-back-differs`, saying to check by hand. With
+the old list carrying its own old tag the provider refuses the removal and nothing is lost. Which tag
+a stale read carries was never measured live. The same before R-2979.
+
+**Closes when:** every removal asks from past the start before it sends places, one request more for
+each, or a live reading shows a stale read never carries the current tag. It earns an issue because
+tracks nobody named leave a playlist.
+
+---
+
+## R-2991. label heard, label playlists, export set and the other readers of an account playlist still take an old list as long as its count as whole, so label heard can remove a dated playlist holding a track it never saw
+
+**Found:** while building R-2979, #1801, 2026-12-23.
+
+**The mechanism.** `src/cratekit/modules/outbound/whole.py` refuses a playlist served stale, and for
+every reader but the two prunes that is judged only where the list is short of its count. After a
+change that adds as many tracks as it takes off, the old list is as long as the new count. R-2979 asks
+once more where a prune would call a track off, and in the adapter's removal; `label heard`, the year
+and dated playlists of `label playlists`, `export set`, a collection export, the set builder and
+`organize`'s debris step ask nothing.
+
+**Measured cost.** Driven through both acts of `label heard` on the adapter over a stand in for the
+provider: a dated playlist of four with one track taken off and one put on by hand, the old four
+served. The plan said every release on it was heard, and the approval removed the playlist with the
+track put on by hand still on it. The others were read in the code: `export set` says a person took
+off a track that is there, and an add can be sent again, which the client skips. The provider serving
+this state was set on the stand in, never seen live.
+
+**Closes when:** `label heard` asks from past the start before it removes a dated playlist, and each
+reader that says a track was taken off does the same before it says so (`playlist_listing`'s
+`leaving`). It earns an issue because a playlist leaves the account with a track nobody was shown.
