@@ -207,6 +207,20 @@ hour. A count and its tracks are therefore not one fact:
 - **One track new at the very front looks the same as a withheld first track**
   from every later offset, so it still reads as withheld.
 
+## Changed by R-2943, two halves joined past a full page or by the unpaged read alone
+
+- **One track back proves only that track.** A start from before a change can end
+  on the track that stands there now, its middle different, and the walk then
+  joined it to the current tail and filled the count. The unpaged walk first asks
+  from the second track, which must serve the rest of its first answer again.
+- **A full page has no short end to ask past.** `read_is_stale` asks each full page
+  of a short listing from its second track. Nothing is hidden inside a full page,
+  so the answer must match place by place, and a track put first shows there.
+- **Where the two reads differ at the first track alone, nothing is joined.** No
+  later offset tells which first track is the old one.
+- **The walk keeps its own offsets**, one before each page's end, since a paged
+  read of the same offset can be the one that lags.
+
 ## Still unmeasured
 
 How long the provider's reads lag its writes, so the pauses (1, 2 and 4
