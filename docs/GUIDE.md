@@ -1261,13 +1261,19 @@ notes a disliked track's file gone to the Trash (R-2971), in the pass that took
 its row out or a later one that finished it, and a file given a genre, an energy
 band or a Peak mark chosen on the phone (R-2987). `crate tag set`, `tag rows`,
 `tag suggest`, `tag peak`, `analyze adopt`, the account's edits taken into
-rekordbox by a sync pass, and `intake unland` note theirs too (R-3000), and so do
-the rows and suggest steps of `tag campaign`, its words step not.
-The command's own session record notes each file as it was and as it left it, so a
-watched folder that moved in any other way is refused as a defect to report: a
-file written by a command that keeps no session record, `crate delete review` or
-`crate tag second` for two, a file added or renamed, one a person moved, or the
-same file written by anything else too. A rehearsal that lists the library state reads the phones'
+rekordbox by a sync pass, `intake unland` and `tag campaign` note theirs too
+(R-3000), each in its own session record. A command that keeps no such record
+notes its files in a journal of their own, `file_steps.jsonl` in the
+installation's state folder, which `crate restore` never lists and which keeps a
+step about two days (R-3013): `tag second`, `tag remap`, `tag retag`, `tag folder`,
+`tag guess`, `taxonomy alias`, `analyze run`, `analyze restamp` and `analyze
+vocals`. A file brought to a new name is noted there too, its old name and its
+new one, by `name apply`, `repair paths` and `intake land`. Each note holds the
+file as it was and as the command left it, so a watched folder that moved in any
+other way is refused as a defect to report: a file written, moved or added by a
+command that notes none, `crate delete review`, `adopt apply`, `intake shelve` or
+a download into staging among them, one a person moved, or the same file written
+by anything else too. A rehearsal that lists the library state reads the phones'
 answers store the same way (R-2961): a phone's request that only reads changes
 nothing, and one that writes it, an answer, a deal or a pairing, ends the
 rehearsal with the same refusal, saying the phones' answers store moved, with
@@ -6318,7 +6324,7 @@ A cancelled job is its own state, never a failure.
 | What | Where |
 |---|---|
 | Configuration | `config.toml` in the platform config folder (`~/Library/Application Support/cratekit/` on macOS; `CRATEKIT_CONFIG_DIR` overrides) |
-| Job queue, the tag write log (`tag_writes.jsonl`), the latest pass's timings (`pass_timings.json`), the owned whole playlists passes left (`owned_left.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
+| Job queue, the tag write log (`tag_writes.jsonl`), the music file steps a rehearsal reads (`file_steps.jsonl`), the latest pass's timings (`pass_timings.json`), the owned whole playlists passes left (`owned_left.json`), ISRC answers, swipe clips and covers (`swipe_clips/`), the rekordbox versions accepted and their database fingerprint (`rekordbox_versions.json`) | the installation's state folder (`CRATEKIT_STATE_DIR` overrides); doctor's `provider.isrc-cache` line names the ISRC file |
 | Provider pacing and the hour's budget | the platform's own state folder, which `CRATEKIT_STATE_DIR` does NOT move, so a copy run spends from the live hour; `CRATEKIT_PROVIDER_GATE_DIR` overrides; doctor's `provider.budget` line names the file |
 | Library state, active taxonomy, write sessions, snapshots, which volume the state belongs to, a fork's record | `.cratekit/` under the library root |
 | Credentials | the OS keychain |
