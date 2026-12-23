@@ -3,6 +3,8 @@
 Read and explained by ``tests/_pinned_reserved_populations.py``."""
 
 KEBAB_LITERALS = {
+    # 2026-12-23, U1184: the line a playlist queued by hand carries, a warning code.
+    'cli/verbs/intake_playlist.py': ['intake-playlist-by-hand'],
     # 2026-12-22, U1203.
     'cli/verbs/tag_measure.py': ['library-volume-unmounted', 'source-missing', 'utf-8'],
     'cli/restore_prune.py': ['internal-error', 'restore-prune-session-open'],  # 2026-12-10, U1101
