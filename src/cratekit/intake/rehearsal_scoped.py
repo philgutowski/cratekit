@@ -23,7 +23,8 @@ before and after, leaving out the
 area's own root, the locks, and the backup facts another process writes
 (:data:`STATE_NOT_WITNESSED`) with its writer's temporary file. The phones'
 answers store in that folder is read by its content too (R-2961), and what another
-verb wrote there meanwhile is told apart by its own session record (R-3001).
+verb wrote there meanwhile is told apart by its own session record (R-3001), one it
+made or one it added to (R-3015).
 """
 
 from __future__ import annotations
@@ -342,40 +343,52 @@ def _by_another_verb(
     """Of the names that moved, those the session record of another verb accounts for (R-3001).
 
     A hand mark leaves the database as it was, so its state files alone say a swipe
-    pass, or ``tag set``, ran. ONLY A RECORD MADE SINCE ``before`` AND HOLDING A STEP
-    VOUCHES, under its own id: nothing notes one while a rehearsal's body runs in the
+    pass, or ``tag set``, ran. ONLY A RECORD HOLDING A STEP TAKEN SINCE ``before`` VOUCHES,
+    under its own id: nothing notes one while a rehearsal's body runs in the
     process (:mod:`cratekit.intake.file_steps`), so none is the rehearsal's. One this thread
-    wrote too does not (``SessionRecord.written_here``), nor one abandoned, since any
+    wrote too does not (``SessionRecord.written_here``), nor a new one abandoned, since any
     process may abandon a dead one's. It vouches for itself; for the snapshot it took,
     a folder no capture is made over, where it holds what it held at the first step;
     for a capture its close pruned, where it is gone; and for a state file its
     steps lead from what ``before`` lists to what is there now.
+
+    A RECORD ``before`` LISTS is one a later pass added to, finishing a stopped removal's
+    files (R-3015). Its steps since are read, and it vouches for itself and the state
+    files they lead, only where they account for every write of it (``file_steps.since``);
+    never for a snapshot or a capture, which were there or gone before.
     """
     root, log = config.library_state_dir(cfg), config.state_path("session_log", cfg)
     was, now = ({str(one[0]): one[1:] for one in rows} for rows in (before, after))
     paths = {name: root / name for name in moved}
-    new = {path.name: name for name, path in paths.items() if path.parent == log and name not in was}
+    logged = {path.name: name for name, path in paths.items() if path.parent == log and name in now}
     found: set[str] = set()
     steps: dict[str, dict[Any, Any]] = {}
-    for file, record in rehearsal.logged_records(cfg, new):
+    for file, record in rehearsal.logged_records(cfg, logged):
         # One whose detail is not as written vouches for nothing.
-        with suppress(AttributeError, KeyError, TypeError, ValueError):
+        with suppress(AttributeError, IndexError, KeyError, TypeError, ValueError):
+            name = logged[file]
+            held_before = name in was
             if (
                 f"{rehearsal.slug(record.session_id)}.json" != file
                 or record.written_here()
-                or record.state is session.SessionState.ABANDONED
-                or not (stepped := file_steps.taken([record]))
+                or (record.state is session.SessionState.ABANDONED and not held_before)
+                or not (stepped := (
+                    file_steps.since(record, was[name], now[name]) if held_before
+                    else file_steps.taken([record])
+                ))
             ):
                 continue
             # ALL OF IT READ BEFORE ANY OF IT VOUCHES.
             held, took = record.detail.get(file_steps.CAPTURE_KEY), Path(record.snapshot_path or "")
             inside = {name for name, path in paths.items() if path.is_relative_to(took)}
             pruned = [Path(one) for one in record.detail.get(file_steps.PRUNED_KEY) or ()]
-            found |= {new[file]} | (inside if held and held == file_steps.held_in(took) else set())
-            found |= {
-                name for name, path in paths.items()
-                if name not in now and any(path.is_relative_to(one) for one in pruned)
-            }
+            found.add(name)
+            if not held_before:
+                found |= inside if held and held == file_steps.held_in(took) else set()
+                found |= {
+                    name for name, path in paths.items()
+                    if name not in now and any(path.is_relative_to(one) for one in pruned)
+                }
             for path, taken in stepped.items():
                 # A listing holds a size and a time, and no inode.
                 steps.setdefault(path, {}).update(

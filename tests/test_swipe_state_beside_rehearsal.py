@@ -3,8 +3,9 @@ it was, is never said to be the rehearsal's own write.
 
 Driven through the real service, a phone's answers and its Approve, on its own thread as a request
 has, beside ``crate tag set --rehearse`` and beside the check alone. A state file no pass's record
-accounts for, and one of the pass's that anything else wrote too, stays the defect. D1 applies:
-every name is synthesized.
+accounts for, and one of the pass's that anything else wrote too, stays the defect. So it is for a
+pass that finishes a stopped dislike's file, adding to a record the library held already (R-3015).
+D1 applies: every name is synthesized.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ import json
 import os
 import shutil
 import sqlite3
+import time
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -23,6 +25,7 @@ import pytest
 from cratekit.core import config, restore_retention, session, tag_write_log, tags
 from cratekit.core.cause import CratekitError
 from cratekit.core.exit_codes import ExitCode, Remedy
+from cratekit.deletion import run as deletion_run
 from cratekit.intake import file_steps, rehearsal, rehearsal_scoped
 from tests.cli_drive import drive
 from tests.test_genre_favorites import AFRO, DEEP
@@ -31,7 +34,7 @@ from tests.test_swipe_apply import _file
 from tests.test_swipe_apply import on as on  # noqa: PLC0414
 from tests.test_swipe_apply_energy import banded as banded  # noqa: PLC0414
 from tests.test_swipe_apply_genres import silence as silence  # noqa: PLC0414
-from tests.test_swipe_files_beside_rehearsal import _stopped
+from tests.test_swipe_files_beside_rehearsal import _rows, _stopped
 from tests.test_swipe_files_beside_rehearsal import phone as phone  # noqa: PLC0414
 from tests.test_swipe_plan import _platform_seams as _platform_seams  # noqa: PLC0414
 from tests.test_swipe_plan import _release_process_locks as _release_process_locks  # noqa: PLC0414
@@ -45,6 +48,7 @@ from tests.test_swipe_plan import tree as tree  # noqa: PLC0414
 from tests.test_tag_rows import SET_GATE, acts
 
 BASELINE, CONVERGENCE = "coupled/row_baseline.json", "coupled/tree_convergence.json"
+TOMBSTONES = "coupled/tombstones.json"
 HAND_MARK = ("1", "genre", DEEP.display)
 
 
@@ -116,6 +120,27 @@ def _in_a_folder_of_its_own(cfg, row: str) -> Path:
     return at
 
 
+#: A shipped rehearsal of row 2, which lists the library state.
+REHEARSE = ["tag", "set", AFRO.display, "--row", "2", "--rehearse"]
+
+
+def _rehearsed_beside(monkeypatch, passes) -> tuple[int, dict]:
+    """What the rehearsal says where ``passes`` ran once, part way through it."""
+    opened, ran = rehearsal.open_area, []
+
+    def beside(*args, **kwargs):
+        area = opened(*args, **kwargs)
+        if not ran:
+            ran.append(1)
+            passes()
+        return area
+
+    monkeypatch.setattr(rehearsal, "open_area", beside)
+    code, out = drive(REHEARSE)
+    assert ran and not list(rehearsal.local_root().glob("*.json"))
+    return code, out
+
+
 STRAYS = {
     "none": lambda cfg: None,
     "a file of its own": lambda cfg: (_state(cfg) / "written.json").write_text("{}"),
@@ -128,21 +153,13 @@ def test_a_hand_mark_in_a_folder_a_shipped_rehearsal_does_not_watch_is_a_library
         swiping, monkeypatch, stray):
     cfg, sending = swiping
     _in_a_folder_of_its_own(cfg, "2")
-    verb = ["tag", "set", AFRO.display, "--row", "2", "--rehearse"]
-    opened, sent = rehearsal.open_area, []
 
-    def beside(*args, **kwargs):
-        area = opened(*args, **kwargs)
-        if not sent:
-            sent.append(1)
-            sending(HAND_MARK)
-            STRAYS[stray](cfg)
-        return area
+    def passes():
+        sending(HAND_MARK)
+        STRAYS[stray](cfg)
 
-    monkeypatch.setattr(rehearsal, "open_area", beside)
-    code, out = drive(verb)
-    assert sent and tags.read_tag(_file(cfg, "1"), "genrehand")
-    assert not list(rehearsal.local_root().glob("*.json"))
+    code, out = _rehearsed_beside(monkeypatch, passes)
+    assert tags.read_tag(_file(cfg, "1"), "genrehand")
     message = out["cause"]["message"]
     if stray != "none":
         assert out["cause"]["reason"] == "internal-error", message
@@ -156,7 +173,7 @@ def test_a_hand_mark_in_a_folder_a_shipped_rehearsal_does_not_watch_is_a_library
     assert "a rehearsal changed" not in message and "plan again" in message
     assert _record_name(cfg) in out["cause"]["detail"]["changed"]
     # Planned again, as it says, it rehearses.
-    code, out = drive(verb)
+    code, out = drive(REHEARSE)
     assert code == int(ExitCode.OK), out
 
 
@@ -365,16 +382,239 @@ def test_a_record_the_rehearsals_own_body_wrote_too_vouches_for_nothing(swiping)
     assert _record_name(cfg) in cause.message
 
 
-def test_a_dislike_finished_later_keeps_the_defect(swiping, monkeypatch):
-    """No step ties its tombstone, nor what its old record held before: the safe half."""
+# A dislike stopped after its row left, its file finished beside the rehearsal (R-3015)
+
+
+@pytest.fixture
+def stopping(swiping, phone, monkeypatch):
+    """The library, what stops a pass after each row left, and what finishes it as the service does."""
     cfg, sending = swiping
-    _stopped(monkeypatch, lambda *rows, status: sending(*rows, status=status))
-    before = rehearsal_scoped.state_listing(cfg)
-    record = max(one.session_id for one in session.records(cfg) if one.workflow == "swipe-apply")
-    sending(HAND_MARK)
+
+    def stops(*rows: str) -> str:
+        _stopped(monkeypatch, lambda *more, status: sending(*more, status=status), *rows)
+        assert not set(rows) & _rows(cfg) and all(_file(cfg, row).exists() for row in rows)
+        return _removal_name(cfg)
+
+    return cfg, stops, lambda **more: _elsewhere(lambda: phone[1].again(**more))
+
+
+def _removal_name(cfg) -> str:
+    """The record of the newest removal, by its name in the listing."""
+    found = max(one.session_id for one in session.records(cfg) if one.workflow == "swipe-apply")
+    return session.log_path(found, cfg).relative_to(_state(cfg)).as_posix()
+
+
+def _changed(cfg, name: str) -> None:
+    """The record rewritten with a word more, by something that keeps no note."""
+    path = _state(cfg) / name
+    path.write_text(json.dumps({**json.loads(path.read_text()), "ended": "made up"}))
+
+
+def _written_elsewhere(cfg, name: str) -> None:
+    """The record written again as it stands by Cratekit's own writer, on another thread."""
+    _elsewhere(lambda: session.write_record(session.read_record(Path(name).stem, cfg), cfg))
+
+
+#: What anything else does once the pass finished, and whether the record is what it wrote.
+AFTER = {
+    "a file of its own": (lambda cfg, record: (_state(cfg) / "written.json").write_text("{}"), "written.json"),
+    "the tombstones again": (lambda cfg, record: _again(_state(cfg) / TOMBSTONES), TOMBSTONES),
+    "the tombstones changed": (lambda cfg, record: (_state(cfg) / TOMBSTONES).write_text("{}"), TOMBSTONES),
+    "the record's time": (lambda cfg, record: _again(_state(cfg) / record), None),
+    "the record changed": (_changed, None),
+    "the record written elsewhere": (_written_elsewhere, None),
+    "the record gone": (lambda cfg, record: (_state(cfg) / record).unlink(), None),
+}
+
+
+@pytest.mark.parametrize("after", ["none", *sorted(AFTER)])
+def test_a_dislike_finished_in_a_folder_a_shipped_rehearsal_does_not_watch_is_a_library_that_moved(
+        stopping, monkeypatch, after):
+    cfg, stops, finishes = stopping
+    _in_a_folder_of_its_own(cfg, "2")
+    record = stops("1")
+    does, named = AFTER.get(after, (lambda cfg, record: None, None))
+
+    def passes():
+        finishes()
+        does(cfg, record)
+
+    code, out = _rehearsed_beside(monkeypatch, passes)
+    message = out["cause"]["message"]
     assert not _file(cfg, "1").exists()
-    _defect(_judged(cfg, before), "coupled/tombstones.json",
-            session.log_path(record, cfg).relative_to(_state(cfg)).as_posix())
+    if after != "none":
+        assert out["cause"]["reason"] == "internal-error", message
+        named = [named] if named else [TOMBSTONES, record]
+        assert f"a rehearsal changed the live library state ({', '.join(named)}), which" in message
+        assert ("the library state another verb wrote (" in message) is (len(named) == 1)
+        return
+    assert code == int(ExitCode.EXTERNAL_WRITER), out
+    assert out["cause"]["reason"] == "rehearsal-library-moved", message
+    assert "a rehearsal changed" not in message and "plan again" in message
+    assert {record, TOMBSTONES} <= set(out["cause"]["detail"]["changed"])
+    # Planned again, as it says, it rehearses.
+    code, out = drive(REHEARSE)
+    assert code == int(ExitCode.OK), out
+
+
+def test_a_finished_dislikes_state_is_said_to_have_moved_each_file_named(stopping):
+    cfg, stops, finishes = stopping
+    record = stops("1")
+    before, held = rehearsal_scoped.state_listing(cfg), rehearsal.witness(cfg, ()).content
+    finishes()
+    assert rehearsal.witness(cfg, ()).content == held, "the database is as it was"
+    cause = _judged(cfg, before)
+    _moved(cause)
+    assert f"the library state another verb wrote ({TOMBSTONES}, {record})" in cause.message
+    assert set(cause.detail["changed"]) - {"local/backup_ack.json"} == {
+        record, TOMBSTONES, "local/swipe/answers.db"}
+
+
+@pytest.mark.parametrize("left", ["gone", "refused"])
+def test_the_tombstone_of_a_file_that_was_not_trashed_is_noted_too(stopping, monkeypatch, left):
+    """A file a person moved since the stop, and one the Trash refused: the tombstone is written."""
+    cfg, stops, finishes = stopping
+    record = stops("1")
+    if left == "gone":
+        _file(cfg, "1").unlink()
+    else:
+        monkeypatch.setattr(deletion_run, "_moved_to_trash", lambda *_args, **_kwargs: "the Trash refused it")
+    before = rehearsal_scoped.state_listing(cfg)
+    finishes()
+    assert _file(cfg, "1").exists() is (left == "refused")
+    cause = _judged(cfg, before)
+    _moved(cause)
+    assert {record, TOMBSTONES} <= set(cause.detail["changed"])
+
+
+def _at_the_second_file(monkeypatch, does) -> None:
+    """``does`` just before a pass looks at its second file again, outside any note."""
+    real, seen = deletion_run.candidate_rules.recheck, []
+
+    def looks(*args, **kwargs):
+        seen.append(1)
+        if len(seen) == 2:
+            does()
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(deletion_run.candidate_rules, "recheck", looks)
+
+
+@pytest.mark.parametrize("between", ["none", "record", "tombstones"])
+def test_two_files_of_one_removal_are_followed_one_after_the_other(stopping, monkeypatch, between):
+    cfg, stops, finishes = stopping
+    record = stops("1", "2")
+    before = rehearsal_scoped.state_listing(cfg)
+    touched = {"record": record, "tombstones": TOMBSTONES}.get(between)
+    _at_the_second_file(monkeypatch, lambda: touched and _again(_state(cfg) / touched))
+    finishes()
+    assert not _file(cfg, "1").exists() and not _file(cfg, "2").exists()
+    cause = _judged(cfg, before)
+    if between == "none":
+        _moved(cause)
+    else:
+        _defect(cause, *{"record": (record, TOMBSTONES), "tombstones": (TOMBSTONES,)}[between])
+
+
+def test_a_removal_finished_in_two_passes_is_followed_from_what_the_rehearsal_listed(
+        stopping, monkeypatch):
+    """The rehearsal began between them, so the first pass's step is none of what it asks after."""
+    cfg, stops, finishes = stopping
+    stops("1", "2")
+    first = rehearsal_scoped.state_listing(cfg)
+    with monkeypatch.context() as patched:
+        def again():
+            raise RuntimeError("stopped part way")
+
+        _at_the_second_file(patched, again)
+        finishes(status=409)
+    assert _file(cfg, "1").exists() is not _file(cfg, "2").exists()
+    before = rehearsal_scoped.state_listing(cfg)
+    assert before != first
+    finishes()
+    assert not _file(cfg, "1").exists() and not _file(cfg, "2").exists()
+    _moved(_judged(cfg, before))
+    _moved(_judged(cfg, first))
+
+
+def test_a_record_abandoned_before_the_rehearsal_is_followed_as_any_other(stopping):
+    cfg, stops, finishes = stopping
+    record = _state(cfg) / stops("1")
+    record.write_text(json.dumps({**json.loads(record.read_text()), "state": "abandoned"}))
+    before = rehearsal_scoped.state_listing(cfg)
+    finishes()
+    _moved(_judged(cfg, before))
+
+
+def test_a_record_a_pass_added_to_vouches_for_no_snapshot_and_no_capture(stopping):
+    """Both are of the pass that made it, before the rehearsal began."""
+    cfg, stops, finishes = stopping
+    record = _state(cfg) / stops("1")
+    body = json.loads(record.read_text())
+    took = Path(body["snapshot_path"])
+    (old,) = _old_captures(cfg, 1)
+    body["detail"].update({
+        file_steps.CAPTURE_KEY: file_steps.held_in(took), file_steps.PRUNED_KEY: [str(old)]})
+    record.write_text(json.dumps(body))
+    kept = took / "capture.json"
+    was = kept.stat()
+    os.utime(kept, ns=(1, 1))
+    before = rehearsal_scoped.state_listing(cfg)
+    finishes()
+    _moved(_judged(cfg, before))
+    os.utime(kept, ns=(was.st_atime_ns, was.st_mtime_ns))
+    _defect(_judged(cfg, before), kept.relative_to(_state(cfg)).as_posix())
+    os.utime(kept, ns=(1, 1))
+    _moved(_judged(cfg, before))
+    shutil.rmtree(old)
+    cause = _judged(cfg, before)
+    assert cause.reason == "internal-error"
+    assert f"(history/snapshots/{old.name}/" in cause.message
+
+
+def test_a_removal_the_rehearsals_own_body_finished_is_the_defect(stopping):
+    """It notes nothing, so the record is as it was and nothing vouches for the tombstone."""
+    cfg, stops, finishes = stopping
+    record = stops("1")
+    before, held = rehearsal_scoped.state_listing(cfg), (_state(cfg) / record).read_bytes()
+    area = rehearsal.open_area(cfg, "made-up-run")
+    with rehearsal.redirected(area):
+        finishes()
+    rehearsal.remove(area)
+    assert not _file(cfg, "1").exists(), "the live file was trashed"
+    assert (_state(cfg) / record).read_bytes() == held
+    cause = _judged(cfg, before)
+    _defect(cause, TOMBSTONES)
+    assert "another verb wrote" not in cause.message
+
+
+def test_a_record_the_rehearsals_own_thread_finished_vouches_for_nothing(stopping, phone):
+    cfg, stops, _finishes = stopping
+    record = stops("1")
+    before = rehearsal_scoped.state_listing(cfg)
+    phone[1].again()
+    cause = _judged(cfg, before)
+    assert cause.reason == "internal-error" and "another verb wrote" not in cause.message
+    assert record in cause.message and TOMBSTONES in cause.message
+
+
+def test_a_record_that_cannot_be_given_its_time_leaves_the_file_trashed_and_the_defect(
+        stopping, monkeypatch):
+    cfg, stops, finishes = stopping
+    record = stops("1")
+    before = rehearsal_scoped.state_listing(cfg)
+    with monkeypatch.context() as patched:
+        real = os.utime
+
+        def refuses(path, *args, **kwargs):
+            if Path(path).parent == session.log_dir(cfg):
+                raise PermissionError("made up")
+            return real(path, *args, **kwargs)
+
+        patched.setattr(file_steps.os, "utime", refuses)
+        finishes()
+    assert not _file(cfg, "1").exists()
+    _defect(_judged(cfg, before), record, TOMBSTONES)
 
 
 # A capture the close pruned
@@ -532,3 +772,54 @@ def test_a_snapshot_is_noted_once_and_as_it_was_before_the_first_file(cfg, tmp_p
     with file_steps.noted(cfg, bare, file):
         file.unlink()
     assert file_steps.CAPTURE_KEY not in bare.detail
+
+
+def _step(record, given, *, after=(2, 2, 2)):
+    return {"path": "one", "before": [1, 1, 1], "after": list(after), "record": record, "given": given}
+
+
+@pytest.mark.parametrize(("steps", "now", "found"), [
+    ([_step([10, 5], 20)], (11, 20), True),
+    ([_step([7, 3], 5), _step([10, 5], 20), _step([11, 20], 40)], (12, 40), True),
+    ([_step([10, 5], 20), _step([10, 5], 20)], (12, 20), True),
+    ([_step([10, 5], 20)], (11, 21), False),
+    ([_step([9, 5], 20)], (11, 20), False),
+    ([_step([10, 4], 20)], (11, 20), False),
+    ([_step([10, 5], 20), _step([11, 21], 40)], (12, 40), False),
+    ([_step([10, 5], 20), _step([11, 20], 40)], (11, 20), False),
+    ([{"path": "one", "before": [1, 1, 1], "after": [2, 2, 2]}], (11, 20), False),
+    ([_step([], 20)], (11, 20), False),
+    ([], (11, 20), False),
+], ids=["one step", "one before it too", "two of one write", "written since", "another size",
+        "another time", "written between", "the last write undone", "an older build's",
+        "a record unread", "no step"])
+def test_a_records_steps_since_are_read_only_where_they_account_for_every_write(steps, now, found):
+    record = session.SessionRecord(session_id="made-up", workflow="swipe-apply", started="")
+    record.detail[file_steps.KEY] = steps
+    read = file_steps.since(record, (10, 5), now)
+    assert read == ({"one": {(1, 1, 1): (2, 2, 2)}} if found else {})
+
+
+def test_the_steps_before_the_listing_are_none_of_what_is_followed():
+    record = session.SessionRecord(session_id="made-up", workflow="swipe-apply", started="")
+    record.detail[file_steps.KEY] = [
+        {**_step([7, 3], 5), "path": "two"}, _step([10, 5], 20)]
+    assert list(file_steps.since(record, (10, 5), (11, 20))) == ["one"]
+
+
+def test_a_record_is_given_the_time_its_last_step_names(cfg, tmp_path):
+    """A whole two seconds, which every volume keeps as it was given."""
+    record = session.SessionRecord(session_id="made-up", workflow="swipe-apply", started="")
+    at = session.write_record(record, cfg)
+    file, beside = tmp_path / "one.flac", tmp_path / "two.json"
+    for data in (b"one", b"three"):
+        stood = at.stat()
+        with file_steps.noted(cfg, record, file, beside, tmp_path / "not written"):
+            file.write_bytes(data)
+            beside.write_bytes(data)
+        steps = session.read_record("made-up", cfg).detail[file_steps.KEY][-2:]
+        assert [one["path"] for one in steps] == [str(file), str(beside)]
+        for one in steps:
+            assert one["record"] == [stood.st_size, stood.st_mtime_ns]
+            assert one["given"] == at.stat().st_mtime_ns and one["given"] % 2_000_000_000 == 0
+            assert 0 <= time.time_ns() - one["given"] < 60_000_000_000
