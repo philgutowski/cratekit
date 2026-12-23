@@ -660,6 +660,19 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
     return said
 
 
+def _said_by_the_stopped(one: PairPlan, rekordbox_after: Sequence[playlist_pair.Row] | None) -> bool:
+    """Whether the stopped order this plan finishes is left as the record of the order owed (R-3011).
+
+    Where the plan's additions stand last, that write's record already leaves them there.
+    AND WHERE IT COMMITTED REKORDBOX AND THIS ONE DID NOT, or a record that folds nothing
+    would hide it, and a track taken off since would come back.
+    """
+    if not one.finishing_order:
+        return False
+    last = tuple(one.account_order or ())[-len(one.account_adds) :]
+    return last == tuple(one.account_adds) or (one.finishing_folded and rekordbox_after is None)
+
+
 def _write_account(
     one: PairPlan,
     remote: Any,
@@ -683,16 +696,39 @@ def _write_account(
     # U1201. WHAT AN EARLIER COMMAND OF THIS RUN LEFT THERE. A listing holding
     # exactly that shows its removals and additions landed, so they are not asked
     # again: a removal needs a count the provider may still be serving low.
-    left = (
-        pair_stopped.left_by(steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING))
-        if one.account_order
-        else None
+    ordering = (
+        (steps.get(STEP_ORDERING) or steps.carried(STEP_ORDERING)) if one.account_order else None
     )
+    left = pair_stopped.left_by(ordering)
     held = (
         frozenset(left)
         if left is not None and account_listed is not None and set(account_listed) == set(left)
         else None
     )
+
+    def begin_order(left: Sequence[str] | None, *, add_failed: bool = False) -> None:
+        """Record what this order is doing, in the run's steps and past the run."""
+        start = pair_merge.appended(one.account_before or one.account_now, removed, added)
+        steps.mark(
+            STEP_ORDERING,
+            pair_stopped.ordering_step(
+                at=timestamp(),
+                start=start,
+                target=one.account_order,
+                leader=one.merged.leader,
+                rekordbox=(
+                    [(row.content_id, row.row_id) for row in rekordbox_after]
+                    if rekordbox_after is not None
+                    else one.rekordbox_before
+                ),
+                written=rekordbox_after is not None,
+                links=one.links,
+                left=left,
+                add_failed=add_failed,
+            ),
+        )
+        steps.carry()
+
     asked = False
     stopped: Exception | None = None
     if held is not None and held.isdisjoint(one.account_removes):
@@ -727,6 +763,11 @@ def _write_account(
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
             if not came and not removed:
+                if one.account_order and not ordering and not _said_by_the_stopped(one, rekordbox_after):
+                    # R-3011. THE ORDER OWED IS KEPT, AND NOTHING ELSE: the request may have
+                    # landed all the same, and a new plan would read its track as placed last
+                    # by a person. The list is said to be as it was before the write.
+                    begin_order(None, add_failed=True)
                 raise
             # R-2982, R-2996. THE READ BACK FAILED, or a request after one that landed,
             # raised below once what is known is kept.
@@ -735,28 +776,6 @@ def _write_account(
         what = came[0] if came else adds.Added(unconfirmed=tuple(one.account_adds))
         added, done.unconfirmed = what.landed, what.unconfirmed
         done.account_added = len(set(added))
-    start = pair_merge.appended(one.account_before or one.account_now, removed, added)
-
-    def begin_order(left: Sequence[str] | None) -> None:
-        """Record what this order is doing, in the run's steps and past the run."""
-        steps.mark(
-            STEP_ORDERING,
-            pair_stopped.ordering_step(
-                at=timestamp(),
-                start=start,
-                target=one.account_order,
-                leader=one.merged.leader,
-                rekordbox=(
-                    [(row.content_id, row.row_id) for row in rekordbox_after]
-                    if rekordbox_after is not None
-                    else one.rekordbox_before
-                ),
-                written=rekordbox_after is not None,
-                links=one.links,
-                left=left,
-            ),
-        )
-        steps.carry()
 
     if one.account_order:
         moving = steps.get(STEP_MOVING)
@@ -790,7 +809,7 @@ def _write_account(
         # no move sent, so the next plan finishes the person's order (U225).
         done.pending = True
         done.name = one.name
-        done.left = start
+        done.left = pair_merge.appended(one.account_before or one.account_now, removed, added)
         done.order_held = bool(one.account_order)
         if one.account_order and steps.steps is not None:
             begin_order(None)
@@ -821,7 +840,8 @@ def _write_account(
         # R-1420. WHETHER AN EARLIER COMMAND BEGAN THIS ORDER, read before this
         # one marks it: one begun with no move sent stopped before any, so its
         # continue agrees first. The carried record counts when the steps are gone.
-        continued = steps.has(STEP_ORDERING) or steps.carried(STEP_ORDERING) is not None
+        # R-3011. Not one whose add alone failed, since this command asked it again.
+        continued = pair_stopped.begun(ordering)
         # U1201. WHAT THIS COMMAND ITSELF WROTE, else what an earlier one of the run
         # recorded: an adapter a long lived process keeps may know another run's.
         if asked:

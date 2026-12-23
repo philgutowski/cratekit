@@ -1,0 +1,166 @@
+name = "r3011"
+pass_kind = "light"
+
+[[rows]]
+id = "R1_order_not_kept"
+description = "_write_account: a first add request that fails keeps no order owed beside it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if one.account_order and not ordering and not _said_by_the_stopped(one, rekordbox_after):
+'''
+new = '''
+                if False:
+'''
+
+[[rows]]
+id = "R2_kept_with_no_order_owed"
+description = "_write_account: a first add request that fails records an order where none is owed"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if one.account_order and not ordering and not _said_by_the_stopped(one, rekordbox_after):
+'''
+new = '''
+                if not ordering and not _said_by_the_stopped(one, rekordbox_after):
+'''
+
+[[rows]]
+id = "R3_earlier_record_replaced"
+description = "_write_account: an order an earlier command of the run recorded is recorded over"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                if one.account_order and not ordering and not _said_by_the_stopped(one, rekordbox_after):
+'''
+new = '''
+                if one.account_order and not _said_by_the_stopped(one, rekordbox_after):
+'''
+
+[[rows]]
+id = "R4_said_to_have_landed"
+description = "_write_account: the tracks asked for are said to have landed in the order kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                    begin_order(None, add_failed=True)
+                raise
+'''
+new = '''
+                    added = tuple(one.account_adds)
+                    begin_order(None, add_failed=True)
+                raise
+'''
+
+[[rows]]
+id = "R5_pair_left_pending"
+description = "_write_account: the pair is left pending with a list too, not the order alone"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                    begin_order(None, add_failed=True)
+                raise
+'''
+new = '''
+                    begin_order(None, add_failed=True)
+                    done.pending = True
+                raise
+'''
+
+[[rows]]
+id = "R6_failure_swallowed"
+description = "_write_account: the first request's own failure is not raised once the order is kept"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+                    begin_order(None, add_failed=True)
+                raise
+'''
+new = '''
+                    begin_order(None, add_failed=True)
+                    return None
+                raise
+'''
+
+[[rows]]
+id = "R7_continue_held_to_the_listing"
+description = "ordering_step: the order kept does not say the add failed, so a continue that adds again refuses its own track"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py"]
+old = '''
+        **({ADD_FAILED: True} if add_failed else {}),
+'''
+new = '''
+'''
+
+[[rows]]
+id = "R8_no_order_begun"
+description = "begun: no ordering step reads as an order an earlier command came to"
+file = "src/cratekit/sync/pair_stopped.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_failed_add_read_back.py", "tests/test_sync_pair_stale_count.py"]
+old = '''
+    return step is not None and not (isinstance(step, Mapping) and step.get(ADD_FAILED) is True)
+'''
+new = '''
+    return not (isinstance(step, Mapping) and step.get(ADD_FAILED) is True)
+'''
+
+[[rows]]
+id = "R9_stopped_order_hidden"
+description = "_said_by_the_stopped: a run whose additions stand last hides the stopped order it finishes behind its own record"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+    return last == tuple(one.account_adds) or (one.finishing_folded and rekordbox_after is None)
+'''
+new = '''
+    return one.finishing_folded and rekordbox_after is None
+'''
+
+[[rows]]
+id = "R10_fold_hidden"
+description = "_said_by_the_stopped: a write that skipped rekordbox hides one that committed it"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+    return last == tuple(one.account_adds) or (one.finishing_folded and rekordbox_after is None)
+'''
+new = '''
+    return last == tuple(one.account_adds)
+'''
+
+[[rows]]
+id = "R11_second_order_dropped"
+description = "_said_by_the_stopped: a run finishing a stopped order never keeps the order its own rows owe"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+    return last == tuple(one.account_adds) or (one.finishing_folded and rekordbox_after is None)
+'''
+new = '''
+    return True
+'''
+
+[[rows]]
+id = "R12_rekordbox_said_unwritten"
+description = "begin_order: the record says rekordbox was not written"
+file = "src/cratekit/sync/pair_write.py"
+surface = "user"
+tests = ["tests/test_sync_pair_failed_add_request.py", "tests/test_sync_pair_stopped_order.py"]
+old = '''
+                written=rekordbox_after is not None,
+'''
+new = '''
+                written=False,
+'''
