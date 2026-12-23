@@ -660,17 +660,11 @@ def rekordbox_half(cfg: config.Config, db: Any, pairs: Sequence[PairPlan]) -> di
     return said
 
 
-def _said_by_the_stopped(one: PairPlan, rekordbox_after: Sequence[playlist_pair.Row] | None) -> bool:
-    """Whether the stopped order this plan finishes is left as the record of the order owed (R-3011).
-
-    Where the plan's additions stand last, that write's record already leaves them there.
-    AND WHERE IT COMMITTED REKORDBOX AND THIS ONE DID NOT, or a record that folds nothing
-    would hide it, and a track taken off since would come back.
-    """
+def _said_by_the_stopped(one: PairPlan) -> bool:
+    """Whether the stopped order this plan finishes already leaves its additions where they go, last (R-3011)."""
     if not one.finishing_order:
         return False
-    last = tuple(one.account_order or ())[-len(one.account_adds) :]
-    return last == tuple(one.account_adds) or (one.finishing_folded and rekordbox_after is None)
+    return tuple(one.account_order or ())[-len(one.account_adds) :] == tuple(one.account_adds)
 
 
 def _write_account(
@@ -706,8 +700,13 @@ def _write_account(
         else None
     )
 
-    def begin_order(left: Sequence[str] | None, *, add_failed: bool = False) -> None:
-        """Record what this order is doing, in the run's steps and past the run."""
+    def begin_order(
+        left: Sequence[str] | None, *, add_failed: bool = False, moves: bool = False
+    ) -> None:
+        """Record what this order is doing, in the run's steps and past the run.
+
+        ``moves``: its moves are sent next, so this record is the one that says how far they got.
+        """
         start = pair_merge.appended(one.account_before or one.account_now, removed, added)
         steps.mark(
             STEP_ORDERING,
@@ -725,6 +724,11 @@ def _write_account(
                 links=one.links,
                 left=left,
                 add_failed=add_failed,
+                finishes=one.finishing if one.finishing_order else "",
+                # R-3020. WHERE THE STOPPED WRITE COMMITTED REKORDBOX AND THIS ONE DID
+                # NOT, this order is read beside that write: a record that folds nothing
+                # would hide it, and a track taken off since would come back.
+                beside=not moves and one.finishing_folded and rekordbox_after is None,
             ),
         )
         steps.carry()
@@ -763,7 +767,7 @@ def _write_account(
             adds.add(remote, playlist_id, one.account_adds, came.append)
         except Exception as exc:
             if not came and not removed:
-                if one.account_order and not ordering and not _said_by_the_stopped(one, rekordbox_after):
+                if one.account_order and not ordering and not _said_by_the_stopped(one):
                     # R-3011. THE ORDER OWED IS KEPT, AND NOTHING ELSE: the request may have
                     # landed all the same, and a new plan would read its track as placed last
                     # by a person. The list is said to be as it was before the write.
@@ -855,7 +859,7 @@ def _write_account(
         # R-1372. AND KEPT PAST THE RUN: the run's steps are pruned, but a part
         # ordered pair stays so, and a later plan reads this whatever its age until
         # the pair's snapshot passes it.
-        begin_order(left)
+        begin_order(left, moves=True)
         # U220. AN ORDER THIS RUN SAW REFUSED moves nothing until the adapter's
         # reading agrees with the check's listing. R-1420: nor one an earlier
         # command began and stopped before any move, whatever stopped it; a

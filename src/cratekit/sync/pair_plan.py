@@ -477,9 +477,12 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             moved_nothing = False
             unread_moved = True
     if stopped_write is not None and not reordered_since_stop:
+        # R-3020. The order a later stop owed while finishing this write, where one did.
+        # ITS ORDER ALONE: the moves, the readings and the fold are this write's.
+        ordered = stopped_write.ordered
         holding = set(account_keys)
         finishing_keys = pair_merge.distinct(
-            alias(one) for one in stopped_write.target if alias(one) in holding
+            alias(one) for one in ordered.target if alias(one) in holding
         )
         # As the write would have left it had it finished, a track added since
         # staying where it stood.
@@ -487,7 +490,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
             pair_merge.distinct(
                 alias(one)
                 for one in pair_stopped.finished(
-                    listed_order or account_now, stopped_write.target
+                    listed_order or account_now, ordered.target
                 )
                 if alias(one) in holding
             )
@@ -495,9 +498,9 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         stopped = pair_merge.Stopped(
             account=finishing_keys,
             rekordbox=tuple(
-                as_key(content_id) for content_id, _row in stopped_write.rekordbox
+                as_key(content_id) for content_id, _row in ordered.rekordbox
             ),
-            leader=stopped_write.leader,
+            leader=ordered.leader,
         )
     # U231, R-1416. Read once, before the merge, so the merge and the account
     # write agree; a first sync whose order is not kept is led by rekordbox.
@@ -638,9 +641,11 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
                 [one for key in wanted_keys for one in after if alias(one) == key],
                 after,
                 (
-                    stopped_write.target
+                    stopped_write.ordered.target
                     if not unread_moved
-                    else tuple(one for one in stopped_write.target if one not in moved_unread)
+                    else tuple(
+                        one for one in stopped_write.ordered.target if one not in moved_unread
+                    )
                     if moved_unread
                     else ()
                 )
