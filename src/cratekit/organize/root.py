@@ -203,7 +203,7 @@ class _LabelFolders:
 
         TAKEN BY THE RECORD OR BY THE OLD PREFIX (U242). The record is read
         once, the first time a folder is asked about. One served stale refuses
-        (R-2974): a track it leaves out is still downloaded.
+        (R-2974): a track it leaves out may be downloaded all the same.
         """
         from cratekit.modules.outbound import whole
 

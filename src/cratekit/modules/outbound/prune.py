@@ -162,7 +162,7 @@ def _step(
     On it once is taken off, more than once left alone, no longer on it
     settled; None when there is nothing to say. One that could not be read is
     left alone, said. One served stale refuses the plan, naming ``again``: a
-    track missing from it is still there, never already off (R-2974).
+    track missing from it may still be there, so none is read as already off (R-2974).
     """
     wanted = sorted(set(leaving))
     if not wanted:
