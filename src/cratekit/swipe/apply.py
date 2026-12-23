@@ -248,8 +248,13 @@ def files_stepped(
 ) -> dict[str, dict[file_steps.Stamp | None, file_steps.Stamp | None]]:
     """Each file this pass rewrote or took away, by the records its own writes keep (R-2987):
     what it was to what it became."""
+    return file_steps.taken(stepping(records))
+
+
+def stepping(records: Iterable[session.SessionRecord]) -> tuple[session.SessionRecord, ...]:
+    """Those of ``records`` this pass wrote and noted a step in, which no rehearsal's body does."""
     mine = (WORKFLOW, energies.WORKFLOW, genre_set.WORKFLOW)
-    return file_steps.taken(record for record in records if record.workflow in mine)
+    return tuple(one for one in records if one.workflow in mine and one.detail.get(file_steps.KEY))
 
 
 def _gone(db: Any, content_id: str) -> bool:
@@ -885,7 +890,7 @@ def rehearse(cfg: config.Config, run_id: str, live: ApplyPlan, **planned: Any) -
 
 
 __all__ = [
-    "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "files_removed", "files_stepped",
+    "ACTOR", "Applied", "ApplyPlan", "FINISH", "STOPPED", "WORKFLOW", "apply", "files_removed", "files_stepped", "stepping",
     "genre_half", "UNATTENDED_KINDS", "identity", "plan_apply", "rehearse", "removed_by_swipe", "unattended",
     "undone_after_removal", "waiting_work",
 ]

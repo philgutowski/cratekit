@@ -160,6 +160,9 @@ SNAPSHOT_KEY = "snapshot_path"
 #: The ``detail`` key naming the process that owns an open record.
 HOLDER_KEY = "holder"
 
+#: The ``detail`` key naming the captures the session's close pruned.
+PRUNED_KEY = "pruned_captures"
+
 #: What the writer's snapshot-protection scan reads, derived from the above.
 RUN_STATE_VOCABULARY = rb_writer.RunStateVocabulary(
     state_key=STATE_KEY,
@@ -711,7 +714,23 @@ def assert_gates(
         ):
             from cratekit.core import restore_retention
 
-            restore_retention.prune_after_write(resolved, now=now)
+            _record_pruned(record, restore_retention.prune_after_write(resolved, now=now), resolved)
+
+
+def _record_pruned(
+    record: SessionRecord, pruned: Sequence[Path], cfg: config.Config
+) -> None:
+    """Say in the record which captures its close pruned (R-3001), so a rehearsal beside it
+    knows who took them. NEVER RAISES: the write has committed and the record is closed."""
+    if not pruned:
+        return
+    record.detail[PRUNED_KEY] = [str(one) for one in pruned]
+    try:
+        write_record(record, cfg)
+    except Exception:  # noqa: BLE001 - the write it follows has committed
+        logger.warning(
+            "session %s could not record the captures it pruned", record.session_id, exc_info=True
+        )
 
 
 # ---------------------------------------------------------------------------

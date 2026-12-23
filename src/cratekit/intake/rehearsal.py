@@ -463,27 +463,40 @@ class _Swiped:
         SO A WRITE NO STEP NOTES BREAKS THE CHAIN, before a pass's or after it,
         and the rehearsal's own is never read as the pass's.
         """
-        steps = dict(self.steps.get(locations.norm_for_compare(path), {}))
-        at, to = was[1:4], None if now is None else now[1:4]
-        while at != to:
-            if at not in steps:
-                return False
-            at = steps.pop(at)
-        return True
+        steps = self.steps.get(locations.norm_for_compare(path), {})
+        return leads(steps, was[1:4], None if now is None else now[1:4])
+
+
+def leads(steps: Mapping[Any, Any], at: Any, to: Any) -> bool:
+    """Whether ``steps``, each what a file was to what it became, lead from ``at`` to ``to``."""
+    left = dict(steps)
+    while at != to:
+        if at not in left:
+            return False
+        at = left.pop(at)
+    return True
+
+
+def logged_records(cfg: config.Config, names: Iterable[str]) -> Iterator[tuple[str, Any]]:
+    """Each session record among the files ``names`` of the live log, with its name. One this
+    build cannot read is passed over, and so vouches for nothing."""
+    from cratekit.core import session  # noqa: PLC0415 - the session spine, read at the check
+
+    log = config.state_path("session_log", cfg)
+    for name in sorted(name for name in names if name.endswith(".json")):
+        with suppress(OSError, ValueError, KeyError, TypeError, AttributeError, CratekitError):
+            yield name, session.SessionRecord.from_json(json.loads((log / name).read_text()))
 
 
 def _recorded(cfg: config.Config, logged: Iterable[tuple[str, int, int]]) -> _Swiped:
     """What the ``swipe apply`` records among ``logged`` say it did."""
-    from cratekit.core import session  # noqa: PLC0415 - the session spine, read at the check
     from cratekit.swipe import apply  # noqa: PLC0415 - a toggle owns the package
 
-    log = config.state_path("session_log", cfg)
     removed: set[str] = set()
     steps: dict[str, dict[Any, Any]] = {}
-    for name in sorted({name for name, _size, _time in logged if name.endswith(".json")}):
-        # One this build cannot read names no file, so its folder stays the defect.
+    for _name, record in logged_records(cfg, {name for name, _size, _time in logged}):
+        # One whose detail is not as written names no file, so its folder stays the defect.
         with suppress(OSError, ValueError, KeyError, TypeError, AttributeError, CratekitError):
-            record = session.SessionRecord.from_json(json.loads((log / name).read_text()))
             removed |= apply.files_removed(cfg, [record])
             for path, one in apply.files_stepped([record]).items():
                 steps.setdefault(path, {}).update(one)
