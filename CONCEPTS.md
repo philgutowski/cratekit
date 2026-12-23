@@ -685,7 +685,9 @@ R-2939). A stale read can also be as long as the count, after a change that
 adds as many as it removes: `sync pair` asks once more where
 the pair was synced in the last six hours and the list is not the one that sync
 left (R-2942), and leaves the pair out for those hours where only the first track
-differs, which no second read tells from a change made by hand (R-2964). A prune
+differs, which no second read tells from a change made by hand (R-2964). A run
+continued after its own stopped write asks the same of what that write left
+(R-2995). A prune
 about to call a track already off, and every removal before it takes its first track,
 ask once more and refuse (R-2979, R-2990). So does a reader about to remove a
 playlist on the list, or to say a person took a track off it (R-2991).

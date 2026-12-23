@@ -2018,6 +2018,8 @@ was set on the fake; R-2942 and R-2979 say that state was not seen live.
 again or refuses, as a new plan does, driven through `sync pair`. An issue: a right track
 can leave both sides.
 
+**Closed 2026-12-23, #1811.** The check before the write holds a listing to what the pair's stopped write left, or its order began from, by its tracks and for six hours: an old one is asked about once more and stops on a wait and a continue, and one whose first track alone differs refuses naming a new run (`_left_there` in `src/cratekit/sync/pair_check.py`, `docs/restart/r2995.md`).
+
 ---
 
 ## R-2996. An account write whose add request fails after a removal or an earlier request landed keeps nothing of it, so a sync pair can take a right track off both sides
