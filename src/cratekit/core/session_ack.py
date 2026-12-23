@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import socket
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -85,6 +86,11 @@ RECOVERY_INTENT = "recovery"
 #: Which rule minted an acknowledgment; an older record reads as the terminal rule.
 RULE_TERMINAL = "terminal"
 RULE_SESSION_AGES = "session-ages"
+
+#: The bytes of the acknowledgment this thread last minted (R-2973). A rehearsal
+#: shares the account, the machine and the actor the record names with whoever ran
+#: it, so the record cannot say which of them minted it. No gate reads this.
+_MINTED: ContextVar[bytes | None] = ContextVar("cratekit_backup_ack_minted", default=None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -552,11 +558,26 @@ def record_acknowledgment(
         rule=rule,
         decided_by=decided_by,
     )
-    config.atomic_write_bytes(
-        json.dumps(acknowledgment.to_json(), indent=2, sort_keys=True).encode("utf-8") + b"\n",
-        ack_path(cfg),
-    )
+    written = json.dumps(acknowledgment.to_json(), indent=2, sort_keys=True).encode("utf-8") + b"\n"
+    _MINTED.set(written)
+    config.atomic_write_bytes(written, ack_path(cfg))
     return acknowledgment
+
+
+def minted_here(cfg: config.Config) -> bool:
+    """Whether the acknowledgment on record is the one this thread minted (R-2973).
+
+    True only when the file holds the bytes this thread wrote, so one another
+    process, or another thread as a request to the swipe service is, minted over
+    it is not. It words a rehearsal's refusal and never lets a write through.
+    """
+    written = _MINTED.get()
+    if written is None:
+        return False
+    try:
+        return ack_path(cfg).read_bytes() == written
+    except OSError:
+        return False
 
 
 def read_acknowledgment(cfg: config.Config) -> Acknowledgment | None:

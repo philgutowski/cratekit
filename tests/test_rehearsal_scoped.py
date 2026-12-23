@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
+import threading
 from contextlib import closing
+from datetime import timedelta
 
 import pytest
 
@@ -27,6 +29,7 @@ from tests.test_intake_land_native import acknowledged as acknowledged  # noqa: 
 from tests.test_intake_land_native import library as library  # noqa: PLC0414
 from tests.test_intake_land_native import machine as machine  # noqa: PLC0414
 from tests.test_intake_land_native import native_library as native_library  # noqa: PLC0414
+from tests.test_session_ack_by_session import _backed_up
 
 VERB = rehearsal_verbs.Verb(name="a made up verb", rehearse="crate made up --rehearse")
 KEY = {"scope": "made-up"}
@@ -451,14 +454,166 @@ def test_the_acknowledgment_the_service_mints_after_an_answer_is_said_to_have_mo
     assert cause.detail["changed"] == ["local/backup_ack.json", "local/swipe/answers.db"]
 
 
+# The backup acknowledgment, minted beside a rehearsal with no answer (R-2973)
+
+ACK = "local/backup_ack.json"
+MINTERS = pytest.mark.parametrize(
+    "decided_by", [None, "a made up person", "session", "app", "phone-0123456789ab"])
+
+
+def _elsewhere(call) -> None:
+    """``call`` on a thread of its own, as a request to the swipe service has, joined."""
+    failed: list[BaseException] = []
+
+    def run():
+        try:
+            call()
+        except BaseException as exc:  # noqa: BLE001 - raised again on the test's own thread
+            failed.append(exc)
+
+    other = threading.Thread(target=run)
+    other.start()
+    other.join()
+    if failed:
+        raise failed[0]
+
+
+@pytest.fixture
+def backed_up(answered):
+    """Both backups a day old, so every actor may mint, and one acknowledgment on record."""
+    cfg, path = answered
+    _backed_up(cfg, files=timedelta(days=1), database=timedelta(days=1))
+    session.record_acknowledgment(cfg, terminal=lambda: True)
+    return cfg, path
+
+
+def _mint(cfg, decided_by="app") -> None:
+    session.record_acknowledgment(cfg, terminal=lambda: True, decided_by=decided_by)
+
+
+def _said_minted(cause, cfg) -> None:
+    """The brief's refusal: it moved, plan again, and report it if nothing else was minting one."""
+    assert cause.reason == "rehearsal-library-moved"
+    assert cause.code is ExitCode.EXTERNAL_WRITER
+    assert cause.remediation.remedy is Remedy.PLAN_AGAIN
+    assert (f"the backup acknowledgment {session.ack_path(cfg)} moved while the rehearsal ran"
+            ) in cause.message
+    assert "plan again, and report it if nothing else was minting one" in cause.message
+    assert "a rehearsal changed" not in cause.message and "defect" not in cause.message
+    assert "answers store" not in cause.message and "phone" not in cause.message
+    assert cause.detail["changed"] == [ACK]
+
+
 @BOTH
-def test_an_acknowledgment_written_with_no_answer_beside_it_is_still_the_defect(
-        answered, rehearse):
-    cfg, _path = answered
-    cause = _refused(rehearse, cfg, lambda: _minted(cfg))
+@MINTERS
+def test_an_acknowledgment_minted_elsewhere_alone_is_refused_as_having_moved(
+        backed_up, rehearse, decided_by):
+    cfg, _path = backed_up
+    _said_minted(_refused(rehearse, cfg, lambda: _elsewhere(lambda: _mint(cfg, decided_by))), cfg)
+
+
+def test_the_first_acknowledgment_of_a_library_minted_elsewhere_is_said_to_have_moved(backed_up):
+    cfg, _path = backed_up
+    session.ack_path(cfg).unlink()
+    before = rehearsal_scoped.state_listing(cfg)
+    _elsewhere(lambda: _mint(cfg))
+    with pytest.raises(CratekitError) as refused:
+        rehearsal_scoped.assert_state_untouched(cfg, before)
+    _said_minted(refused.value.cause, cfg)
+
+
+@BOTH
+def test_an_acknowledgment_minted_elsewhere_beside_a_rehearsal_that_failed_is_said(
+        backed_up, rehearse):
+    cfg, _path = backed_up
+
+    def during():
+        _elsewhere(lambda: _mint(cfg))
+        raise RuntimeError("the made up body failed")
+
+    _said_minted(_refused(rehearse, cfg, during), cfg)
+
+
+@BOTH
+@MINTERS
+def test_an_acknowledgment_the_rehearsals_own_body_minted_is_still_the_defect(
+        backed_up, rehearse, decided_by):
+    cfg, _path = backed_up
+    cause = _refused(rehearse, cfg, lambda: _mint(cfg, decided_by))
     assert cause.reason == "internal-error"
-    assert "a rehearsal changed the live library state (local/backup_ack.json)" in cause.message
-    assert "answers store" not in cause.message
+    assert f"a rehearsal changed the live library state ({ACK})" in cause.message
+    assert "this is a defect, report it" in cause.message
+    assert "moved while the rehearsal ran" not in cause.message
+    assert cause.detail["changed"] == [ACK]
+
+
+@BOTH
+def test_an_answer_beside_an_acknowledgment_the_rehearsal_minted_does_not_hide_it(
+        backed_up, rehearse):
+    cfg, path = backed_up
+
+    def during():
+        with store.open_store(path=path) as held:
+            _send(held, 2)
+        _mint(cfg)
+
+    cause = _refused(rehearse, cfg, during)
+    assert cause.reason == "internal-error"
+    assert f"a rehearsal changed the live library state ({ACK})" in cause.message
+    assert f"; the phones' answers store {path} moved while the rehearsal ran too" in cause.message
+    assert "swipe service writes" not in cause.message
+
+
+@BOTH
+def test_an_acknowledgment_a_rehearsal_minted_before_another_did_is_the_others(backed_up, rehearse):
+    """The body's own mint before the rehearsal never claims the one minted during it."""
+    cfg, _path = backed_up
+    assert session.minted_here(cfg)
+    _said_minted(_refused(rehearse, cfg, lambda: _elsewhere(lambda: _mint(cfg))), cfg)
+    assert not session.minted_here(cfg)
+
+
+@BOTH
+def test_an_acknowledgment_gone_after_a_rehearsal_is_still_the_defect(backed_up, rehearse):
+    cfg, _path = backed_up
+    cause = _refused(rehearse, cfg, session.ack_path(cfg).unlink)
+    assert cause.reason == "internal-error"
+    assert f"a rehearsal changed the live library state ({ACK})" in cause.message
+    assert "moved while the rehearsal ran" not in cause.message
+
+
+@BOTH
+@pytest.mark.parametrize("answer", [False, True], ids=["alone", "with an answer"])
+def test_another_state_file_beside_an_acknowledgment_minted_elsewhere_is_still_the_defect(
+        backed_up, rehearse, answer):
+    cfg, path = backed_up
+
+    def during():
+        if answer:
+            with store.open_store(path=path) as held:
+                _send(held, 2)
+        _elsewhere(lambda: _mint(cfg))
+        (config.library_state_dir(cfg) / "written.json").write_text("{}")
+
+    cause = _refused(rehearse, cfg, during)
+    assert cause.reason == "internal-error"
+    assert "a rehearsal changed the live library state (written.json), which" in cause.message
+    said = (f"the phones' answers store {path} and the backup acknowledgment the swipe service "
+            f"writes before it applies answers" if answer
+            else f"the backup acknowledgment {session.ack_path(cfg)}")
+    assert f"report it; {said} moved while the rehearsal ran too" in cause.message
+    assert ACK in cause.detail["changed"] and "written.json" in cause.detail["changed"]
+
+
+def test_an_acknowledgment_this_thread_did_not_mint_or_cannot_read_is_never_called_its_own(
+        backed_up):
+    cfg, _path = backed_up
+    assert session.minted_here(cfg)
+    seen: list[bool] = []
+    _elsewhere(lambda: seen.append(session.minted_here(cfg)))
+    assert seen == [False]
+    session.ack_path(cfg).unlink()
+    assert not session.minted_here(cfg)
 
 
 @BOTH
