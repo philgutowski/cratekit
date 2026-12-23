@@ -27,95 +27,94 @@ surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
         if name not in now:
+            if _named
 '''
 new = '''
         return False
         if name not in now:
+            if _named
 '''
 
 [[rows]]
 id = "A3_any_file_gone"
-description = "_by_a_dislike: any file gone is excused, named by a record or not"
+description = "_named: any file gone is a dislike's, named by a record or not"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-            if path in files or beside in files:
+    return any(locations.norm_for_compare(one) in files for one in spelled)
 '''
 new = '''
-            if files:
+    return bool(files) and any(spelled)
 '''
 
 [[rows]]
 id = "A4_no_sidecar"
-description = "_by_a_dislike: the file macOS keeps beside a track is not excused with it"
+description = "_named: the file macOS keeps beside a track is not taken with it"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-            if path in files or beside in files:
+for one in (name, name.removeprefix("._")))
 '''
 new = '''
-            if path in files:
+for one in (name,))
 '''
 
 [[rows]]
-id = "A5_subfolder_never"
-description = "_by_a_dislike: a subfolder a named file left is not excused in the folder above"
+id = "A5_not_normalised"
+description = "_named: a name a disk lists decomposed is not the one recorded"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-            if any(one.startswith(path + os.sep) for one in files):
+    return any(locations.norm_for_compare(one) in files for one in spelled)
 '''
 new = '''
-            if False:
+    return any(one in files for one in spelled)
 '''
 
 [[rows]]
 id = "A6_subfolder_always"
-description = "_by_a_dislike: any subfolder that moved is excused, a named file in it or not"
+description = "_by_a_dislike: any subfolder that moved is excused"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-            if any(one.startswith(path + os.sep) for one in files):
+            if _only_left(path, was_within.get(path), now_within.get(path), files):
 '''
 new = '''
             if True:
 '''
 
 [[rows]]
-id = "A7_inode_unread"
-description = "_by_a_dislike: a subfolder made again in the place of one is excused"
+id = "A7_subfolder_never"
+description = "_by_a_dislike: a subfolder a named file left is not excused in the folder above"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-        elif name in was and was[name][3] == now[name][3] and Path(folder, name).is_dir():
+            if _only_left(path, was_within.get(path), now_within.get(path), files):
 '''
 new = '''
-        elif name in was and Path(folder, name).is_dir():
+            if False:
 '''
 
 [[rows]]
-id = "A8_folder_gone"
-description = "_by_a_dislike: a watched folder that is gone, or new, is judged by its entries"
+id = "A8_remade_subfolder"
+description = "_by_a_dislike: a subfolder made again in the place of one is judged as the one"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-    if before is None or after is None:
-        return False
-    was, now
+        elif name in was and was[name][3] == now[name][3]:
 '''
 new = '''
-    before, after = before or (), after or ()
-    was, now
+        elif name in was:
 '''
 
 [[rows]]
-id = "A9_missing_folder_excused"
+id = "A9_missing_folder"
 description = "_by_a_dislike: a watched folder that is gone, or new, is excused"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
@@ -129,6 +128,46 @@ new = '''
     if before is None or after is None:
         return True
     was, now
+'''
+
+[[rows]]
+id = "B1_nothing_gone"
+description = "_only_left: a folder nothing left, its time moved, is a dislike's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        bool(gone)
+        and all(_named
+'''
+new = '''
+        all(_named
+'''
+
+[[rows]]
+id = "B2_other_gone"
+description = "_only_left: a folder another file left too is a dislike's"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        and all(_named(folder, name, files) for name in gone)
+'''
+new = '''
+        and any(_named(folder, name, files) for name in gone)
+'''
+
+[[rows]]
+id = "B3_added"
+description = "_only_left: a file added beside the one that left, or put over another, is not read"
+file = "src/cratekit/intake/rehearsal.py"
+surface = "user"
+tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
+old = '''
+        and all(was.get(name) == inode for name, inode in now.items())
+'''
+new = '''
+        and True
 '''
 
 [[rows]]
@@ -162,16 +201,16 @@ new = '''
 '''
 
 [[rows]]
-id = "D3_damaged_record_raises"
-description = "_disliked_since: a record this build cannot read ends the check in its own error"
+id = "D3_record_not_an_object"
+description = "_disliked_since: a record that is no object ends the check in its own error"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-        with suppress(OSError, ValueError, KeyError, TypeError, CratekitError):
+TypeError, AttributeError, CratekitError
 '''
 new = '''
-        with suppress(OSError):
+TypeError, CratekitError
 '''
 
 [[rows]]
@@ -217,31 +256,21 @@ new = '''
 '''
 
 [[rows]]
-id = "U4_database_first"
-description = "assert_untouched: the database is read before the folders"
+id = "U4_database_once"
+description = "assert_untouched: the database is not read again after a folder that moved"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-    changed = [
-        (folder, listing, now)
-        for folder, listing in before.folders
-        if (now := _listed(Path(folder))) != listing
-    ]
-    moved = committed_content(before.database) != before.content
+    if changed and not moved:
 '''
 new = '''
-    moved = committed_content(before.database) != before.content
-    changed = [
-        (folder, listing, now)
-        for folder, listing in before.folders
-        if (now := _listed(Path(folder))) != listing
-    ]
+    if False:
 '''
 
 [[rows]]
 id = "U5_folders_pass"
-description = "assert_untouched: a folder that moved with the database still passes when excused"
+description = "assert_untouched: a folder a dislike's file left passes"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
@@ -270,16 +299,16 @@ new = '''
 '''
 
 [[rows]]
-id = "W2_log_never_read"
-description = "witness: the session log is never read, so nothing is excused"
+id = "W2_within_unread"
+description = "witness: a folder nobody watches is not read, so none is excused"
 file = "src/cratekit/intake/rehearsal.py"
 surface = "user"
 tests = ["tests/test_swipe_auto_apply.py", "tests/test_rehearsal_content.py"]
 old = '''
-    log = _logged(cfg) if folders else None
+        within=_within(listed),
 '''
 new = '''
-    log = None
+        within={},
 '''
 
 [[rows]]
