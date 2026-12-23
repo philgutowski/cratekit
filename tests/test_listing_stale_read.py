@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from cratekit.acquire import listing
+from cratekit.label import cli as label_cli
 from cratekit.sync import pair_calls
 from tests.test_outbound_order import _adapter, _refused
 from tests.test_outbound_stale_count import Behind, BehindClient, SwappedClient, _names
@@ -48,8 +49,8 @@ def _read(playlist: Served) -> tuple[bool, list[tuple[int, int]]]:
         (58, {0: _names(200, 8)}, [(100, 8)]),
         (58, {0: []}, [(100, 1)]),
         (250, {0: _names(0, 8)}, [(100, 8)]),
-        (250, {200: _names(200, 5)}, [(100, 205)]),
-        (150, {100: []}, [(100, 99)]),
+        (250, {200: _names(200, 5)}, [(100, 1), (100, 101), (100, 205)]),
+        (150, {100: []}, [(100, 1)]),
     ],
     ids=["the-measured", "another-list", "nothing-served", "past-a-page", "last-page", "empty-page"],
 )
@@ -66,9 +67,9 @@ def test_tracks_served_past_where_a_page_ended_make_the_read_stale(count, stale,
         (10, {"t2", "t5", "t9"}, 2),
         (3, {"t0", "t1", "t2"}, 1),
         (1, {"t0"}, 1),
-        (250, {"t3"}, 2),
+        (250, {"t3"}, 3),
         (250, {"t3", "t120", "t249"}, 5),
-        (250, {f"t{one}" for one in range(100, 200)}, 1),
+        (250, {f"t{one}" for one in range(100, 200)}, 2),
     ],
     ids=["end", "middle", "start", "several", "all", "only", "first-page", "every-page", "a-page"],
 )
@@ -80,7 +81,7 @@ def test_tracks_truly_withheld_are_not_a_stale_read(count, hidden, asks):
 
 def test_a_page_with_a_withheld_track_does_not_hide_a_later_page_served_stale():
     playlist = Served(_names(0, 260), hidden={"t3"}, stale={200: _names(200, 5)})
-    assert _read(playlist) == (True, [(100, 99), (100, 1), (100, 205)])
+    assert _read(playlist) == (True, [(100, 99), (100, 1), (100, 101), (100, 205)])
 
 
 @pytest.mark.parametrize("at", [0, 1, 30, 56])
@@ -143,8 +144,8 @@ def test_the_check_expects_the_requests_a_withheld_playlist_takes(count, hidden)
     )
     opened = 1
     expected, asked = pair_calls.check([pair], create="create"), opened + len(playlist.asked)
-    # Never under what is asked, driven on 99,705 made up playlists; a few over.
-    assert asked <= expected <= asked + 4
+    # Never under what is asked, driven on 60,000 made up playlists; a few over.
+    assert asked <= expected <= asked + 5
 
 
 def test_the_read_past_the_end_waits_out_a_failure_as_a_page_does():
@@ -240,3 +241,75 @@ def test_a_removal_over_withheld_tracks_refuses_as_before(installed):
     assert cause.detail["problem"] == "positions-unknown"
     assert "cannot play" in " ".join(cause.remediation.steps)
     assert provider.removals == []
+
+
+# ── R-2942: a listing as long as its count ──────────────────────────────────
+
+
+@pytest.mark.parametrize("count", [0, 1, 3, 100, 101, 250])
+def test_a_right_listing_is_answered_its_own_tracks_from_its_second_on(count):
+    playlist = Served(_names(0, count))
+    assert not listing.start_is_stale(playlist, _names(0, count))
+    assert playlist.asked == [(100, 1)], "one request, whatever the length"
+
+
+@pytest.mark.parametrize(
+    ("now", "old"),
+    [
+        (["a", "c", "d"], ["a", "b", "c"]),
+        (["a", "d"], ["a", "b", "c"]),
+        (["c", "b", "a"], ["a", "b", "c"]),
+        (["a", "c", "b"], ["a", "b", "c"]),
+        ([*_names(0, 50), *_names(51, 200)], _names(0, 250)[:249]),
+        (["a", "b"], []),
+    ],
+    ids=["as-long", "longer", "another-order", "the-first-kept", "past-a-page", "nothing-served"],
+)
+def test_an_old_listing_is_not_what_a_read_from_its_second_track_serves(now, old):
+    assert listing.start_is_stale(Served(now), old)
+
+
+@pytest.mark.parametrize(("differs", "start"), [(0, 1), (100, 1), (101, 101), (150, 150)])
+def test_a_change_past_the_first_page_is_asked_about_where_it_is(differs, start):
+    now = _names(0, 200)
+    playlist = Served(now)
+    old = [*now[:differs], "gone", *now[differs + 1 :]]
+    if differs:
+        assert listing.start_is_stale(playlist, old, differs)
+    assert not listing.start_is_stale(playlist, now, differs)
+    assert set(playlist.asked) == {(100, start)}
+
+
+def test_a_swap_of_the_first_track_alone_is_not_seen():
+    """The one shape no later offset shows, as R-2940 records of a short listing."""
+    assert not listing.start_is_stale(Served(["d", "b", "c"]), ["a", "b", "c"])
+
+
+@pytest.mark.parametrize(
+    ("first", "whole", "window", "asked"),
+    [
+        (["a", "b", "c"], ["a", "b", "c"], listing.WINDOW_STALE, [(100, 0), (None, 0), (100, 1)]),
+        (["a", "b", "c"], ["a", "c", "d"], listing.WINDOW_UNPAGED, [(100, 0), (None, 0), (100, 1)]),
+        (["a", "c", "d"], ["a", "b", "c"], listing.WINDOW_STALE, [(100, 0), (None, 0), (100, 1)]),
+        (["a", "b", "c"], ["b", "a"], listing.WINDOW_LAGS, [(100, 0), (None, 0), (None, 1)]),
+    ],
+    ids=["both-old", "paged-old", "unpaged-old", "lags"],
+)
+def test_the_listing_judged_is_the_one_asked_about(first, whole, window, asked):
+    """``a, c, d`` now: the paged read serves ``first`` and the unpaged one ``whole``."""
+
+    class Two(Served):
+        def tracks(self, limit=None, offset=0):
+            self.stale = {0: first if limit else whole}
+            return super().tracks(limit, offset)
+
+    playlist = Two(["a", "c", "d"])
+    found = SimpleNamespace(playlist_for=lambda reference: playlist)
+    judged = label_cli.playlist_listing_judged(found, "pl-1", doubt=lambda ids: 0)
+    assert judged[2] == window and playlist.asked == asked
+    playlist.asked.clear()
+    label_cli.playlist_listing_judged(found, "pl-1", doubt=lambda ids: None)
+    assert (100, 1) not in playlist.asked
+    playlist.asked.clear()
+    label_cli.playlist_listing_judged(found, "pl-1")
+    assert (100, 1) not in playlist.asked

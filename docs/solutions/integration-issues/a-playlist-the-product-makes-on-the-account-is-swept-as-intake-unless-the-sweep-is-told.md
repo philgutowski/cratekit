@@ -59,3 +59,12 @@ prefix under the mirror. `Excluded.MIRROR`, handed in from
 `ledger.mirror_playlist_ids`. The same unit found the rule has a second half,
 `sync pair`: a playlist another writer keeps must also be refused as a pair,
 or two writers each remove what the other adds (`pair_model._scope_account`).
+
+U1211 found a third half: **the record has to outlive the reason it was
+written for.** `sync pair` excluded its playlists by the pairs held NOW, and
+releasing a pair takes it out of that set while its account playlist stays, so
+deleting a playlist in rekordbox turned its account side into new music an hour
+later. The release was already recorded, under `released.account`, and nothing
+told the sweep. `Excluded.RELEASED`, from `pairs.released_account_ids`. When a
+verb stops keeping a playlist it leaves on the account, say in the same unit
+what the next pass does with it.

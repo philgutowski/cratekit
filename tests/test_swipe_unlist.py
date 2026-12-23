@@ -27,7 +27,7 @@ from cratekit.swipe import unlist as engine
 from cratekit.sync import playlists, removed, removed_kept, unavailable
 from cratekit.sync.watermarks import WatermarkStore
 from tests.cli_drive import drive
-from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, catalogue_factory
+from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, StalePlaylist, catalogue_factory
 from tests.outbound_fakes import FakeAccount, account_factory
 from tests.test_outbound_workers import _less_work as _less_work  # noqa: PLC0414 - fixture
 from tests.test_outbound_workers import installed as installed  # noqa: PLC0414 - fixture
@@ -726,3 +726,20 @@ def test_the_verb_matches_a_headed_version_nothing_names_by_its_title_head_off(s
     assert code == int(ExitCode.OK), out
     assert scene.account.playlists["pl-a"] == ["t2"]
     assert out["data"]["totals"]["applied"]["settled"] == [1]
+
+
+def test_a_playlist_served_stale_is_left_with_its_retry_and_nothing_settles(scene):
+    """R-2939."""
+    scene.lists("pl-a", Listed("t1", "Dusk"))
+    rows = [Listed(f"x{one}", f"Other {one}") for one in range(58)]
+    scene.lists("pl-x", *rows)
+    scene.catalogue.playlists["pl-x"] = StalePlaylist(rows)
+    scene.synced("pl-a", "pl-x")
+    scene.disliked("Dusk")
+    code, out = _decide(drive(VERB)[1], "apply")
+    assert code == int(ExitCode.OK), out
+    (left,) = [one for one in out["data"]["items"] if one["kind"] == "playlist"]
+    assert (left["id"], left["state"]) == ("pl-x", engine.UNREADABLE)
+    assert "served 8" in left["why"] and "run crate swipe unlist again" in left["why"]
+    assert scene.account.taken == [("pl-a", ("t1",))]
+    assert ledger.settled_dislikes(scene.cfg) == frozenset()

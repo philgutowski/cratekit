@@ -24,7 +24,12 @@ from cratekit.organize import filing
 from cratekit.sync import mark_cli, mark_record
 from tests._containers import synth_container
 from tests.cli_drive import drive
-from tests.label_fakes import FakePagedPlaylist, UnreadableCatalogue, catalogue_factory
+from tests.label_fakes import (
+    FakePagedPlaylist,
+    StalePlaylist,
+    UnreadableCatalogue,
+    catalogue_factory,
+)
 from tests.test_export_set import ARCHIVE as ARCHIVE_GATE
 from tests.test_export_set import ROWS, _tagged
 from tests.test_intake_missing import tombstone
@@ -522,3 +527,17 @@ def test_the_filings_line_says_what_a_set_waits_for_and_the_command_that_files_i
 def test_a_recorded_name_survives_the_round_trip_and_a_record_without_one_reads(typed):
     recorded = ledger.set_playlist(typed.cfg, SET_NAME)
     assert dict(recorded.names) == NAMES
+
+
+def test_a_set_playlist_served_stale_keeps_the_set_waiting_and_says_so(typed):
+    """R-2939. What it served was counted as the whole playlist."""
+    typed.holds(*IDS)
+    typed.lists(*IDS)
+    typed.fake.playlists[typed.remote] = StalePlaylist(
+        typed.fake.playlists[typed.remote]._tracks, served=2
+    )
+    step = typed.step()
+    assert step["state"] == "listed", step
+    assert f"declares {len(IDS)} track(s) and served 2" in step["detail"]
+    assert "run crate organize again" in step["detail"]
+    assert "does not list" not in step["detail"]

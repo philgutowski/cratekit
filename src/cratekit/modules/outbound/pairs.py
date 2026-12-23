@@ -784,7 +784,17 @@ def paired_ids(cfg: config.Config) -> frozenset[str]:
     return frozenset(PairStore(cfg).all())
 
 
+def released_account_ids(cfg: config.Config) -> frozenset[str]:
+    """Every account playlist whose made pair lost its rekordbox side (U1211).
+
+    A playlist paired again stays recorded here, so a reader asks
+    :func:`paired_ids` first.
+    """
+    return PairStore(cfg).released().account
+
+
 __all__ = [
     "ACCOUNT_SIDE", "PAIRS_VERSION", "REKORDBOX_SIDE", "Document", "MadeFolder", "Membership",
     "Miss", "Pair", "PairStore", "Released", "StopReading", "conflict", "paired", "paired_ids",
+    "released_account_ids",
 ]

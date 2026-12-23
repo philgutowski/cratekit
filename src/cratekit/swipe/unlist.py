@@ -277,7 +277,9 @@ def _read(found: Any, playlist_id: str, shown: Any, name: str) -> tuple[Read, re
             "the account no longer lists it, so it holds nothing and blocks no settle",
         ))
     try:
-        readable = intake_cli.list_playlist_readable(found, playlist_id)
+        readable = intake_cli.list_playlist_readable(
+            found, playlist_id, again="run crate swipe unlist again"
+        )
     except CratekitError as exc:
         if exc.cause.reason not in playlists.PER_PLAYLIST_REASONS:
             raise

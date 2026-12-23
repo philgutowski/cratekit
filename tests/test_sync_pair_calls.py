@@ -134,10 +134,10 @@ def test_a_listings_pages_are_what_the_listing_seam_asks(client, count, requests
 
 
 @pytest.mark.parametrize(
-    ("count", "requests"), [(0, 1), (1, 1), (100, 1), (101, 2), (199, 2), (200, 3), (250, 3)]
+    ("count", "requests"), [(0, 1), (1, 1), (100, 1), (101, 3), (199, 3), (200, 4), (250, 4)]
 )
 def test_an_unpaged_reads_requests_are_what_its_walk_asks(client, count, requests):
-    """R-1360: the unpaged read, capped at a page, walks on one track back per request."""
+    """R-1360: the unpaged read, capped at a page, walks on one track back per request, once proven (R-2943)."""
     listing.playlist_tracks_unpaged(Playlist(client.counter, "acc", ids(1, count)))
     assert client.counter.requests == requests == pair_calls.unpaged_calls(count)
 

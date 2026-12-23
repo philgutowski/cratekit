@@ -495,7 +495,11 @@ one. Each sync merges both sides against the pair snapshot: additions kept,
 removals applied, a conflict won by the later side (addition when unknown). A
 removal takes a membership, never a track. Unmatched account tracks are queued
 once through `intake.playlist`. Not allowed for hearts, label, set or Cratekit
-tree playlists, folders or smart playlists.
+tree playlists, folders or smart playlists. A pair `sync pair` made itself is
+released when one side is gone, or its rekordbox playlist is moved where no
+pair is kept: the side left stays as it was, its partner is
+never made again, and an account playlist left so is never new to a sync pass
+(U1211).
 
 *Avoid:* an export or an intake, which go one way.
 
@@ -670,9 +674,14 @@ dislike takes out of the collection, whose heart `swipe unheart` takes off
 A track the provider counts in a collection but leaves off every page (usually
 unplayable). Listings report "N declared, M listed, K withheld by the provider"
 and carry the shortfall beside the rows; which tracks is never known. A listing
-short because its read is **stale** is not withheld: `sync pair` asks again from
-where it ended, and tracks it had not listed mean the read is from before a recent
-change (R-2926).
+short because its read is **stale** is not withheld: every reader of an account
+playlist that names a shortfall asks again from where it ended, and from inside each
+full page (R-2943), and tracks it had not listed, or listed in another place, mean
+the read is from before a recent change, so nothing is taken from it (R-2926,
+R-2939). A stale read can also be as long as the count, after a change that
+adds as many as it removes: `sync pair` asks once more where
+the pair was synced in the last six hours and the list is not the one that sync
+left (R-2942).
 
 *Avoid:* the review store's withhold (see Held release), or adoption's withheld
 (see Held elsewhere).

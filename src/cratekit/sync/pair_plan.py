@@ -90,7 +90,7 @@ def plan_pair(reader: _Reader, target: Target, held, *, home: Any = None) -> Pai
         if listing.window == provider_listing.WINDOW_LAGS:
             raise _lagging(target.account_id, name)
         if listing.window == provider_listing.WINDOW_STALE:
-            raise _served_stale(target, name, listing.short)
+            raise _served_stale(target, name, listing.short, len(listing.order))
         tracks, short, dates, unread, listed_order = (
             listing.tracks,
             listing.short,

@@ -13,7 +13,8 @@ nobody recognised is a report; a set nobody answered is a failure.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import shlex
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -175,12 +176,14 @@ def list_playlist(found: catalogue.Catalogue, reference: str) -> dict[str, dict[
 
 
 def list_playlist_declared(
-    found: catalogue.Catalogue, reference: str
+    found: catalogue.Catalogue, reference: str, *, again: str = "read it again"
 ) -> tuple[dict[str, dict[str, Any]], catalogue.ListingShortfall | None]:
-    """:func:`list_playlist`, and the shortfall when it listed short (R-515)."""
+    """:func:`list_playlist`, and the shortfall when it listed short (R-515).
+
+    ``again`` is the retry a listing served stale is refused with (R-2939)."""
     from cratekit.label import cli as label_cli  # noqa: PLC0415 - labels is toggleable
 
-    rows, short = label_cli.playlist_listing_or_refuse(found, reference)
+    rows, short = label_cli.playlist_listing_or_refuse(found, reference, again=again)
     return frozen_rows(_read_rows(rows, reference)), short
 
 
@@ -244,7 +247,12 @@ def set_aside(row: object) -> Unreadable:
 
 
 def list_playlist_readable(
-    found: catalogue.Catalogue, reference: str, *, current: bool = False
+    found: catalogue.Catalogue,
+    reference: str,
+    *,
+    current: bool = False,
+    doubt: Callable[[Sequence[str]], int | None] | None = None,
+    again: str = "read it again",
 ) -> Readable:
     """:func:`list_playlist_declared`, with a row the reader refuses set aside, not fatal (U213).
 
@@ -252,7 +260,10 @@ def list_playlist_readable(
     with no title must not stop every other playlist. A single playlist verb
     keeps :func:`list_playlist_declared`, whose refusal is the answer there.
     ``current`` also reads the client's unpaged read beside the window (U226)
-    for a caller that plans a write from the order it reads.
+    for a caller that plans a write from the order it reads, and answers a stale
+    one in ``window``; any other caller has it refused, naming ``again`` (R-2939).
+    ``doubt``, read only with ``current``, doubts a listing as long as its count
+    (R-2942).
 
     The listing as a whole still refuses where the declared reader does,
     since a track with no id cannot be named, set aside or asked about.
@@ -261,9 +272,11 @@ def list_playlist_readable(
 
     window = listing.WINDOW_AGREES
     if current:
-        rows, short, window = label_cli.playlist_listing_judged(found, reference)
+        rows, short, window = label_cli.playlist_listing_judged(
+            found, reference, doubt=doubt
+        )
     else:
-        rows, short = label_cli.playlist_listing_or_refuse(found, reference)
+        rows, short = label_cli.playlist_listing_or_refuse(found, reference, again=again)
     read: list[Wanted] = []
     refused: dict[str, Unreadable] = {}
     order: dict[str, None] = {}
@@ -976,7 +989,8 @@ def intake_playlist(ctx) -> Envelope:
             tracks, short = list_favorites(found)
             warned = withheld_warning
         else:
-            tracks, short = list_playlist_declared(found, reference)
+            again = f"run {shlex.join(('crate', 'intake', 'playlist', reference))} again"
+            tracks, short = list_playlist_declared(found, reference, again=again)
             warned = lambda short: playlist_withheld_warning(short, reference)
         # A short listing is said whatever else the run does (R-504, R-515).
         extra = {"shortfall": short.block()} if short is not None else {}

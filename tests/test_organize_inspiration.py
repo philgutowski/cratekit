@@ -37,7 +37,7 @@ from cratekit.sync import playlists as sync_playlists
 from tests import adopt_fixtures, cutover_fixtures, outbound_fakes
 from tests._containers import synth_container
 from tests.cli_drive import drive
-from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, catalogue_factory
+from tests.label_fakes import FakeCatalogue, FakePagedPlaylist, StalePlaylist, catalogue_factory
 from tests.test_config import valid_data
 from tests.test_intake_land_native import DECLARED, _cut_over_intake, _seed_binding_rows
 from tests.test_intake_land_native import _platform_seams as _platform_seams  # noqa: PLC0414
@@ -737,3 +737,15 @@ def test_a_report_reads_inspiration_twice_through_one_handle_and_locks_nothing_m
     assert step["state"] == "planned" and _by_set(step)[FEMME]["tracks"] == 3
     assert opened == ["handle"] and len(released) == 2
     assert taken == [True]
+
+
+def test_a_set_served_stale_is_shown_unread_with_its_retry_and_not_written(machine, account, silence):
+    """R-2939. It was matched from the tracks served and the rest called withheld."""
+    _owned(machine, silence, "Cut 01")
+    playlist_id = account.add_set(f"DOWNLOADED {FEMME}", [f"Cut {one:02}" for one in range(1, 59)])
+    account.found.playlists[playlist_id] = StalePlaylist(account.found.playlists[playlist_id]._tracks)
+    envelope = _report()
+    shown = _by_set(_step(envelope))[FEMME]
+    assert "served 8" in shown["reason"] and "run crate organize again" in shown["reason"]
+    assert "withheld" not in shown
+    assert _unread_warned(envelope, FEMME)

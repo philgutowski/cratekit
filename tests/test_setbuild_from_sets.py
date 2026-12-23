@@ -579,7 +579,7 @@ def test_sync_queues_a_pairings_playlist_and_excludes_none(world, monkeypatch):
     monkeypatch.setattr(sync_playlists, "plan", plan)
     with pytest.raises(Stop):
         sync_cli._plan_playlists(SimpleNamespace(handler_key="intake.playlist"), None)
-    assert set(handed) == {"label_built", "set_built", "paired", "mirrored"}
+    assert set(handed) == {"label_built", "set_built", "paired", "released", "mirrored"}
     for playlist_id in made:
         listed = AccountPlaylist(playlist_id=playlist_id, name="Night Garden", tracks=3)
         assert sync_playlists.exclusion(
